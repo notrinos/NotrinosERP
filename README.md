@@ -2,7 +2,7 @@
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 [![PHP](https://img.shields.io/badge/PHP-8.1%20–%208.4-blue.svg)](https://php.net)
-[![MySQL](https://img.shields.io/badge/MySQL-4.1%2B%20%2F%20MariaDB-blue.svg)](https://mariadb.org)
+[![MariaDB](https://img.shields.io/badge/MariaDB-10.5%2B%20%2F%20MySQL%208.0%2B-blue.svg)](https://mariadb.org)
 
 [<img src="https://github.com/notrinos/NotrinosERP/raw/master/themes/default/images/notrinos_erp.jpg" width="350" />](http://notrinos.com)
 
@@ -52,10 +52,12 @@ NotrinosERP is an open-source, web-based Enterprise Resource Planning (ERP) syst
 |---|---|
 | Web server | Apache, Nginx, or IIS with `mod_rewrite` or equivalent |
 | PHP | 8.1 – 8.4 (PDO MySQL or mysqli extension, and the `curl` and `zip` extensions required) |
-| Database | MySQL 4.1+ or any MariaDB version (InnoDB engine enabled) |
+| Database | MariaDB 10.5+ (10.6 or later recommended) or MySQL 8.0+, InnoDB engine, utf8mb4 text |
 | Browser | Any modern browser with HTML5 support |
 
 **Optional PHP extensions:** `gd` (chart/graph reports), `mbstring` (UTF-8 handling), `openssl` (TLS mail)
+
+A database installed before utf8mb4 keeps 3-byte `utf8` tables, which cannot store emoji or some Asian characters, and tables of mixed collations. System Diagnostics lists them; after a backup, `php admin/convert_database_charset.php convert --company=0` converts one company to utf8mb4 with one collation, `utf8mb4_general_ci`.
 
 ---
 

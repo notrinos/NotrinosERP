@@ -10375,6 +10375,10 @@ msgstr ""
 msgid "Payroll retro correction plan %d"
 msgstr ""
 
+#, php-format
+msgid "Payroll journal finance review %d"
+msgstr ""
+
 msgid "The shared tracking admission is unavailable, so the payroll posting is refused."
 msgstr ""
 
@@ -20273,6 +20277,9 @@ msgid "Benefit Life Event"
 msgstr ""
 
 msgid "Payroll Retro Correction Plan"
+msgstr ""
+
+msgid "Payroll Journal Finance Review"
 msgstr ""
 
 msgid "You do not have permission to recover leave approvals."
