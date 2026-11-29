@@ -8,9 +8,9 @@ include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/hrm/includes/hrm_constants.inc');
 include_once($path_to_root.'/hrm/includes/db/hrm_anl_001_department_employment_type_headcount_db.inc');
 
-page(_('Governed Headcount Matrix'));
+page(_('Headcount Matrix'));
 if (!function_exists('get_company_pref') || version_compare((string)get_company_pref('version_id', true), '1.0.926', '<')) {
-    display_error(_('Governed department x employment-type headcount is not enabled until database version 1.0.926.'));
+    display_error(_('Headcount by department and employment type is not enabled until database version 1.0.926.'));
     end_page(); exit;
 }
 $result=false; $error=null; $action=isset($_POST['anl_action'])?(string)$_POST['anl_action']:'';
@@ -21,7 +21,7 @@ elseif ($action==='run') {
     else {
         $as_of_utc=date2sql($as_at).' 23:59:59';
         $result=hrm_anl_001_execute_department_employment_type_headcount($as_of_utc, HRM_ANL_001_DEPARTMENT_EMPLOYMENT_TYPE_HEADCOUNT_PURPOSE, false, false, $error);
-        if ($result===false) display_error(_('Governed headcount matrix query rejected: ').$error);
+        if ($result===false) display_error(_('Headcount matrix query refused: ').$error);
     }
 }
 

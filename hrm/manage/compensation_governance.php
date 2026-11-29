@@ -71,7 +71,7 @@ text_row_ex(_('Minimum:'),'minimum_amount',20,24);
 text_row_ex(_('Midpoint:'),'midpoint_amount',20,24);
 text_row_ex(_('Maximum:'),'maximum_amount',20,24);
 array_selector_row(_('Source:'),'source_kind','employer',array('employer'=>_('Employer'),'collective'=>_('Collective'),'legacy_review'=>_('Legacy Review'),
-	'governed_correction'=>_('Governed Correction')));
+	'governed_correction'=>_('Correction')));
 text_row_ex(_('Source Reference:'),'source_ref',40,160);
 text_row_ex(_('Evidence SHA-256:'),'evidence_sha256',68,64);
 end_table(1);
@@ -105,6 +105,6 @@ text_row_ex(_('Evidence SHA-256:'),'evidence_sha256',68,64);
 end_table(1);
 submit_center('create_budget',_('Create Budget Version'));
 end_form();
-display_note(_('CMP-001 stores immutable effective-dated configuration. No statutory rates, currency conversions or country defaults are inferred.'));
+display_note(_('Compensation setup is stored as effective-dated versions that cannot be changed. No statutory rates, currency conversions or country defaults are assumed.'));
 end_page();
 ?>

@@ -5,7 +5,7 @@ $path_to_root='../..';
 include($path_to_root.'/includes/session.inc');
 include_once($path_to_root.'/includes/ui.inc');
 include_once($path_to_root.'/hrm/includes/db/hrm_cmp_001_governance_db.inc');
-page(_('Governed Base Compensation Award'));
+page(_('Base Compensation Award'));
 if(isset($_POST['submit_award'])){
 	if(!check_csrf_token())display_error(_('Invalid CSRF token.'));
 	else{

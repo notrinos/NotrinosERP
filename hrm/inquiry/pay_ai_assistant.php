@@ -9,11 +9,11 @@ include_once($path_to_root.'/hrm/includes/db/pay_ai_001_runtime_db.inc');
 
 page(_('Assistive Headcount Review'));
 if (!function_exists('get_company_pref') || version_compare((string)get_company_pref('version_id', true), '1.0.936', '<')) {
-    display_error(_('PAY-AI-001 assistive review is not enabled until database version 1.0.936.'));
+    display_error(_('Assistive headcount review is not enabled until database version 1.0.936.'));
     end_page(); exit;
 }
 if (pay_ai_001_force_disabled() || pay_ai_001_company_opted_out()) {
-    display_error(_('PAY-AI-001 is disabled or opted out for this deployment.'));
+    display_error(_('Assistive headcount review is turned off for this installation.'));
     end_page(); exit;
 }
 
@@ -41,7 +41,7 @@ if ($action !== '' && !check_csrf_token()) {
     else display_notification(_('Human review recorded as immutable hash evidence. Review ID: ').(int)$review['ai_review_id']);
 }
 
-display_note(_('This screen compares only the already-governed total active-headcount aggregate. Output is deterministic, structured, assistive and non-authoritative. No external provider or network call is made; no employee identity, bank/tax detail, raw prompt, generated prose, export, drill-down, payroll mutation, approval, payment, GL or filing authority is available.'), 0, 1);
+display_note(_('This screen compares only the total active headcount from the headcount summary. The result is advisory: it is calculated the same way every time, and it changes and authorizes nothing. No outside service is called; no employee identity, bank or tax detail, free text, export, drill-down, payroll change, approval, payment, GL posting or filing is available.'), 0, 1);
 
 start_form(); hidden('_token', ensure_csrf_token()); hidden('pai_action', 'analyze');
 start_table(TABLESTYLE2);

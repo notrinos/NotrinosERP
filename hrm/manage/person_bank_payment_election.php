@@ -61,7 +61,7 @@ if(!hrm_bank_payment_election_route_authenticated()||$employee_ref===false){
     page(_($help_context='Bank Payment Election'));display_error(_('Dedicated bank payment-election authority is required.'));end_page();exit;
 }
 if(!hrm_bank_payment_election_route_ready()){
-    page(_($help_context='Bank Payment Election'));display_error(_('Software Upgrade must be completed before governed payment elections are available.'));end_page();exit;
+    page(_($help_context='Bank Payment Election'));display_error(_('Software Upgrade must be completed before payment elections are available.'));end_page();exit;
 }
 
 $action=isset($_POST['route_action'])?(string)$_POST['route_action']:'';
@@ -166,7 +166,7 @@ if($bank_payment_election_raw_method==='POST'&&$action==='confirm_checker'){
             $generic_error=_('The payment-election approval custody changed before confirmation.');
         }else{
             $approval=get_approval_workflow_service();
-            $result=is_object($approval)?$approval->approve((int)$candidate['approval_draft_id'],_('Approved through governed bank payment-election continuation.')):false;
+            $result=is_object($approval)?$approval->approve((int)$candidate['approval_draft_id'],_('Approved in the bank payment election step.')):false;
             if(is_array($result)&&($result['status']??'')==='approved'){
                 $flash=array('payment_election_id'=>(int)$candidate['payment_election_id'],'approval_draft_id'=>(int)$candidate['approval_draft_id'],'status'=>'approved');
                 if(hrm_bank_payment_election_route_set_flash($employee_ref,$flash)){
@@ -222,7 +222,7 @@ if(is_array($assured)){
     $default_effective=gmdate('Y-m-d H:i:s',$now+3600);
     $banks=get_hrm_bank_payment_election_browser_bank_candidates_masked($employee_ref,$default_effective);
     echo '<h3>'._('Create payment election').'</h3>';
-    if(!is_array($banks)||count($banks)===0)display_warning(_('No verified and approved governed bank account is currently eligible.'));
+    if(!is_array($banks)||count($banks)===0)display_warning(_('No verified and approved bank account can be chosen now.'));
     else{
         start_form(false,$bank_payment_election_script_name);hidden('_token',ensure_csrf_token());hidden('route_action','start_submit_step_up');hidden('employee_id',$employee_ref);start_table(TABLESTYLE2);
         echo '<tr><td class="label">'._('Currency:').'</td><td><input name="currency_code" maxlength="3" pattern="[A-Z]{3}" autocomplete="off" required></td></tr>';

@@ -30,7 +30,7 @@ page(_('Department Tracking Check'));
 
 $report = hrm_dimension_compat_report();
 if (empty($report['authorized'])) {
-	display_error(_('You are not authorized to read HRM tracking compatibility diagnostics.'));
+	display_error(_('You are not authorized to view the department tracking check.'));
 	end_page();
 	exit;
 }
@@ -115,6 +115,6 @@ foreach ($report['time_records'] as $table => $entry)
 		: _('columns not present'));
 end_table(1);
 
-display_note(_('An effective-dated Finance mapping command is not provided here. It would need its own governed migration under the existing Department, Assignment and payroll owner contracts; the Department and Employee areas are not payroll mapping authority.'));
+display_note(_('This page does not change Finance mappings. An effective-dated mapping change would need its own approved conversion under the Department, Assignment and payroll rules; the Department and Employee access areas do not allow payroll mapping changes.'));
 
 end_page();

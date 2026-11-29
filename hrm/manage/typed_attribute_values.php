@@ -28,7 +28,7 @@ $loaded = false;
 
 if ($method === 'POST') {
     if (!check_csrf_token()) {
-        $message = _('The governed Typed Attribute request was rejected.');
+        $message = _('The custom field request was refused.');
     } elseif ($subject_type === false || $subject_id === false
         || !hrm_typed_attribute_value_subject_exists($subject_type, $subject_id, false)) {
         $message = _('The selected normalized subject does not exist or is not available.');
@@ -47,19 +47,19 @@ if ($method === 'POST') {
             'effective_from'=>$effective_from,
         ));
         if ($result === false)
-            $message = _('The governed Typed Attribute value was not written. Authorization, definition, predecessor custody, or validation failed closed.');
+            $message = _('The custom field value was not saved: your access, the field definition, the previous value or the validation did not allow it.');
         else
-            display_notification(_('Governed Typed Attribute value version appended successfully.'));
+            display_notification(_('Custom field value saved.'));
         unset($value, $_POST['attribute_value']);
     } else {
-        $message = _('Unsupported Typed Attribute route action.');
+        $message = _('Unknown custom field action.');
     }
 }
 
 page(_($help_context = 'Employee Custom Fields'));
 
 if (!function_exists('user_check_access') || !user_check_access('SA_EMPLOYEE')) {
-    display_error(_('Employee-management authority is also required for governed Typed Attribute values.'));
+    display_error(_('Custom field values also need the employee management access area.'));
     end_page();
     exit;
 }
@@ -75,14 +75,14 @@ $subject_options = array('person'=>_('Person'), 'worker'=>_('Worker'), 'employme
 label_row(_('Subject type:'), array_selector('subject_type', $subject_type === false ? 'worker' : $subject_type, $subject_options));
 text_row(_('Subject ID:'), 'subject_id', $subject_id_raw, 20, 20);
 end_table(1);
-submit_center('load', _('Load Governed Values'));
+submit_center('load', _('Show Values'));
 end_form();
 
 if ($loaded && $subject_type !== false && $subject_id !== false) {
     $as_of = hrm_typed_attribute_browser_now();
     $rows = get_hrm_typed_attribute_current_values($subject_type, $subject_id, $as_of, 50);
     if ($rows === false) {
-        display_error(_('Current Typed Attribute values are unavailable because authorization, definition, value-chain, or encrypted custody is ambiguous.'));
+        display_error(_('Current custom field values cannot be shown because your access, a field definition, the value history or the encrypted storage is unclear.'));
     } else {
         echo '<h3>'._('Current Authorized Values').'</h3>';
         start_table(TABLESTYLE, "width='100%'");
@@ -121,12 +121,12 @@ if ($loaded && $subject_type !== false && $subject_id !== false) {
         echo '<tr><td class="label">'._('New value:').'</td><td><input type="password" name="attribute_value" value="" maxlength="1024" autocomplete="new-password" required></td></tr>';
         text_row(_('Effective from (YYYY-MM-DD HH:MM:SS):'), 'effective_from', $as_of, 19, 19);
         end_table(1);
-        submit_center('append', _('Append Governed Value Version'));
+        submit_center('append', _('Save New Value'));
         end_form();
     } elseif ($choices === false) {
-        display_error(_('Writable Typed Attribute definitions are unavailable because authorization or definition custody is ambiguous.'));
+        display_error(_('No custom field can be edited because your access or the field definitions are unclear.'));
     } else {
-        display_note(_('No currently effective Typed Attribute definition is writable for this subject under the current explicit object-scope permissions.'), 0, 1);
+        display_note(_('Your access allows no currently effective custom field to be edited for this employee.'), 0, 1);
     }
 }
 

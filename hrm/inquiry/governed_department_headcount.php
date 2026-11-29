@@ -7,9 +7,9 @@ include_once($path_to_root.'/includes/ui.inc');
 include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/hrm/includes/db/hrm_anl_001_department_headcount_db.inc');
 
-page(_('Governed Headcount by Department'));
+page(_('Headcount by Department'));
 if (!function_exists('get_company_pref') || version_compare((string)get_company_pref('version_id', true), '1.0.918', '<')) {
-    display_error(_('Governed department headcount is not enabled until database version 1.0.918.'));
+    display_error(_('Headcount by department is not enabled until database version 1.0.918.'));
     end_page();
     exit;
 }
@@ -27,7 +27,7 @@ if ($action !== '' && !check_csrf_token()) {
         $as_of_utc = date2sql($as_at).' 23:59:59';
         $result = hrm_anl_001_execute_department_headcount($as_of_utc, HRM_ANL_001_DEPARTMENT_HEADCOUNT_PURPOSE, false, false, $error);
         if ($result === false)
-            display_error(_('Governed department headcount query rejected: ').$error);
+            display_error(_('Headcount by department query refused: ').$error);
     }
 }
 

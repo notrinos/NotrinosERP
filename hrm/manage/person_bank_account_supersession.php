@@ -50,10 +50,10 @@ $employee_ref=parse_employee_reference(
     isset($_POST['employee_id'])?$_POST['employee_id']:(isset($_GET['employee_id'])?$_GET['employee_id']:'')
 );
 if(!hrm_person_bank_supersession_route_authenticated()||$employee_ref===false){
-    page(_($help_context='Governed Bank Detail Change'));display_error(_('Restricted bank-detail change authority is required.'));end_page();exit;
+    page(_($help_context='Bank Detail Change'));display_error(_('Restricted bank-detail change authority is required.'));end_page();exit;
 }
 if(!hrm_person_bank_supersession_route_ready()){
-    page(_($help_context='Governed Bank Detail Change'));display_error(_('Software Upgrade must be completed before governed bank-detail changes are available.'));end_page();exit;
+    page(_($help_context='Bank Detail Change'));display_error(_('Software Upgrade must be completed before bank-detail changes are available.'));end_page();exit;
 }
 
 function hrm_person_bank_supersession_browser_payload_from_post()
@@ -81,7 +81,7 @@ $action=isset($_POST['route_action'])?(string)$_POST['route_action']:'';
 $generic_error='';
 if($person_bank_supersession_raw_method==='POST' && $action==='start_step_up'){
     if(!check_csrf_token()||!session_transport_is_https()||!hrm_person_bank_supersession_route_consume_attempt($now)){
-        $generic_error=_('The governed bank-detail change could not be prepared.');
+        $generic_error=_('The bank-detail change could not be prepared.');
     } else {
         $candidate=isset($_POST['bank_candidate'])?(string)$_POST['bank_candidate']:'';
         $parts=explode(':',$candidate,2);
@@ -101,7 +101,7 @@ if($person_bank_supersession_raw_method==='POST' && $action==='start_step_up'){
             &&federation_oidc_redirect_to_provider((string)$result['authorization_url']))exit;
         $generic_error=is_array($result)&&($result['status']??'')==='retry_later'
             ?_('Reauthentication is temporarily unavailable. No bank-detail change was made.')
-            :_('The governed bank-detail change could not be prepared. No bank-detail change was made.');
+            :_('The bank-detail change could not be prepared. No bank-detail change was made.');
         unset($new_payload,$prepared,$step_up_csrf,$result);
     }
 }
@@ -110,7 +110,7 @@ $assured=hrm_person_bank_supersession_route_assured($employee_ref,$now);
 if($person_bank_supersession_raw_method==='POST' && $action==='confirm_supersession'){
     if(!check_csrf_token()||!is_array($assured)
         ||!hrm_person_bank_supersession_route_consume_confirm_csrf($assured,isset($_POST['confirm_csrf'])?(string)$_POST['confirm_csrf']:'',$now)){
-        $generic_error=_('The governed bank-detail confirmation was rejected.');
+        $generic_error=_('The bank-detail confirmation was refused.');
     } else {
         $new_payload=hrm_person_bank_supersession_browser_payload_from_post();
         $prepared=hrm_person_bank_supersession_prepare_browser_action($employee_ref,(int)$assured['person_bank_account_id'],
@@ -124,20 +124,20 @@ if($person_bank_supersession_raw_method==='POST' && $action==='confirm_supersess
                 hrm_person_bank_supersession_route_clear_assured();
                 hrm_person_bank_supersession_route_redirect_local($person_bank_supersession_script_name,$employee_ref,'success');exit;
             }
-            $generic_error=_('The governed bank-detail change was not completed. No partial bank change was retained.');
+            $generic_error=_('The bank-detail change was not completed. No partial bank change was kept.');
         }
         unset($new_payload,$prepared,$result);
     }
     $assured=hrm_person_bank_supersession_route_assured($employee_ref,$now);
 }
 
-page(_($help_context='Governed Bank Detail Change'));
+page(_($help_context='Bank Detail Change'));
 echo '<div class="center" style="max-width:760px;margin:0 auto;">';
 echo '<p>'._('This route replaces one current verified and independently approved normalized bank account with a new unverified successor. Stored bank details are never revealed.').'</p>';
 if($generic_error!=='')display_error($generic_error);
 $flash=hrm_person_bank_supersession_route_take_flash($employee_ref);
 if(is_array($flash)){
-    display_notification(_('Governed bank-account successor created. The successor remains unverified and unapproved.'));
+    display_notification(_('New bank account recorded. It stays unverified and unapproved until it is verified.'));
     echo '<p>'._('The successor must complete the accepted independent bank verification request, approval, opaque evidence registration, and verification-promotion workflow before it can be treated as verified. It is not a payment election or payment binding.').'</p>';
     echo '<p><a href="person_bank_account_verification_request.php?employee_id='.rawurlencode($employee_ref).'">'._('Continue to Bank Verification Request').'</a></p>';
 }
@@ -160,9 +160,9 @@ if(is_array($assured)){
     end_table(1);submit_center('confirm',_('Create Unverified Bank Successor'));end_form();
 } else {
     $candidates=get_hrm_person_bank_supersession_candidates_masked($employee_ref);
-    echo '<h3>'._('Prepare governed bank-detail change').'</h3>';
+    echo '<h3>'._('Prepare bank-detail change').'</h3>';
     if(!is_array($candidates)||count($candidates)===0){
-        display_warning(_('No current verified and independently approved normalized bank account is eligible for governed supersession.'));
+        display_warning(_('No current verified and independently approved bank account can be replaced.'));
     } else {
         start_form(false,$person_bank_supersession_script_name);
         hidden('_token',ensure_csrf_token());hidden('route_action','start_step_up');hidden('employee_id',$employee_ref);
@@ -179,7 +179,7 @@ if(is_array($assured)){
         echo '<tr><td class="label">'._('Account number / IBAN:').'</td><td><input type="password" name="bank_account" value="" maxlength="255" autocomplete="new-password"></td></tr>';
         echo '<tr><td class="label">'._('Routing / BIC:').'</td><td><input type="password" name="bank_routing" value="" maxlength="255" autocomplete="new-password"></td></tr>';
         echo '<tr><td class="label">'._('Payment method:').'</td><td><select name="payment_method">'.hrm_person_bank_supersession_browser_payment_method_options().'</select></td></tr>';
-        end_table(1);submit_center('reauthenticate',_('Reauthenticate for Governed Bank Change'));end_form();
+        end_table(1);submit_center('reauthenticate',_('Sign In Again to Change Bank Details'));end_form();
     }
 }
 echo '<p><a href="employees.php?employee_id='.rawurlencode($employee_ref).'">'._('Back to Employee Maintenance').'</a></p></div>';

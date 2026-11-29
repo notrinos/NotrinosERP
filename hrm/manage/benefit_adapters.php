@@ -30,6 +30,6 @@ text_row_ex(_('Predecessor Adapter Version ID:'),'predecessor_adapter_version_id
 end_table(1);
 submit_center('adapter_submit',_('Append Adapter Version'));
 end_form();
-display_note(_('Provider adapters receive only explicitly minimized hashed participant/dependant references and governed plan/effective-date data.'));
+display_note(_('Provider adapters receive only hashed participant and dependant references and the plan and effective-date data.'));
 end_page();
 ?>

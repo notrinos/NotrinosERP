@@ -11,7 +11,7 @@ include_once($path_to_root . '/hrm/includes/db/leave_type_db.inc');
 include_once($path_to_root . '/hrm/includes/db/hrm_lve_001_governance_db.inc');
 
 $js = user_use_date_picker() ? get_js_date_picker() : '';
-page(_('Governed Leave Policies'), false, false, '', $js);
+page(_('Leave Policies'), false, false, '', $js);
 simple_page_mode(false);
 
 function lve1_ui_optional_int($name)
@@ -89,7 +89,7 @@ if ($Mode === 'ADD_ITEM') {
     if ($result === false) {
         display_error(_('Leave policy was not created: ') . $error);
     } else {
-        display_notification(_('Governed leave policy version created. Immutable SHA-256: ') . $result['policy_sha256']);
+        display_notification(_('Leave policy version created. Its fingerprint (SHA-256): ') . $result['policy_sha256']);
         $Mode = 'RESET';
     }
 }
@@ -144,7 +144,7 @@ while ($q && ($row = db_fetch_assoc($q))) {
 }
 end_table(1);
 
-display_note(_('Policy versions are immutable. Create a new effective-dated successor to change governed policy. No statutory or jurisdictional defaults are assumed.'));
+display_note(_('Policy versions cannot be changed. To change a policy, create a new version with its own effective date. No statutory or local defaults are assumed.'));
 
 start_outer_table(TABLESTYLE2);
 table_section(1);
@@ -154,9 +154,9 @@ text_row_ex(_('Version Token:'), 'version_token', 24, 64);
 leave_types_list_row(_('Leave Type:'), 'leave_id', null, false, false);
 array_selector_row(_('Authoritative Source:'), 'source_kind', null, array(
     'employer' => _('Employer Policy'),
-    'pack' => _('Governed Country/Policy Pack'),
+    'pack' => _('Country/Policy Pack'),
     'collective' => _('Collective Agreement'),
-    'legacy_migration' => _('Legacy Migration Evidence'),
+    'legacy_migration' => _('Opening Balance Evidence'),
 ));
 text_row_ex(_('Source Reference:'), 'source_ref', 42, 160);
 text_row_ex(_('Source Evidence SHA-256:'), 'source_evidence_sha256', 68, 64);

@@ -36,8 +36,11 @@ class NotrinosErp {
 	public $menu;
 
 	function add_application($app) {	
-		if ($app->enabled) // skip inactive modules
-			$this->applications[$app->id] = $app;
+		if (!$app->enabled) // skip inactive modules
+			return;
+		if (method_exists($app, 'tidy_menu_profile_modules'))
+			$app->tidy_menu_profile_modules();
+		$this->applications[$app->id] = $app;
 	}
 	function get_application($id) {
 		if (isset($this->applications[$id]))

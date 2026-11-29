@@ -37,10 +37,10 @@ if (isset($_POST['grant_proxy']) || isset($_POST['revoke_proxy'])) {
 hrm_ess_002_emit_shell_start(_('ESS Delegation'), 'proxy');
 if ($message !== null)
     hrm_ess_002_ui_status($message, $is_error);
-echo '<p>'._('This layer narrows an already-approved ESS-001 direct-team delegation. It never expands the delegator’s authority, bypasses effective dates, or grants payroll/accounting authority.').'</p>';
+echo '<p>'._('This narrows a direct-team delegation that is already approved. It never widens the delegator’s authority, skips effective dates, or gives payroll or accounting authority.').'</p>';
 echo '<h2>'._('Grant capability').'</h2><form class="ess2-form" method="post">';
 echo '<input type="hidden" name="_token" value="'.hrm_ess_002_h(ensure_csrf_token()).'">';
-echo '<label>'._('ESS-001 delegation ID').'<input name="delegation_id" inputmode="numeric" required></label>';
+echo '<label>'._('Team delegation ID').'<input name="delegation_id" inputmode="numeric" required></label>';
 echo '<label>'._('Legal Entity ID').'<input name="legal_entity_id" inputmode="numeric" required></label>';
 echo '<label>'._('Capability').'<select name="capability" required>';
 foreach (hrm_ess_002_proxy_capabilities() as $capability)

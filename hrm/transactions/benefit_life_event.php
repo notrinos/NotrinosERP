@@ -54,6 +54,6 @@ if(user_check_access('SA_HRM_MANAGE_BENEFITS')){
 	submit_center('type_submit',_('Append Configured Event Type'));
 	end_form();
 }
-display_note(_('BEN does not invent national qualifying-life-event definitions; event types must come from explicit governed configuration.'));
+display_note(_('Benefits defines no national qualifying life events itself; event types must be set up explicitly.'));
 display_note(_('A life event whose type needs approval is approved by another user in the Approval Dashboard.'));end_page();
 ?>

@@ -64,11 +64,11 @@ class HrmApp extends application {
 		$this->add_lapp_function(1, _('Department &Tracking Check'), 'hrm/inquiry/tracking_compatibility.php?',               'SA_DEPARTMENT',       MENU_INQUIRY, MENU_PROFILE_ADVANCED);
 		$this->add_lapp_function(1, _('Pa&yslip History'),         'hrm/inquiry/payslip_inquiry.php?',                    'SA_PAYSLIPINQUIRY',   MENU_INQUIRY);
 		$this->add_lapp_function(1, _('Payroll &Summary'),          'hrm/inquiry/payroll_summary.php?',                    'SA_PAYROLLSUMMARY',   MENU_INQUIRY);
-		$this->add_lapp_function(1, _('Governed &Headcount'),       'hrm/inquiry/governed_headcount.php?',                  'SA_HRMREPORTS',       MENU_INQUIRY, MENU_PROFILE_ADVANCED);
+		$this->add_lapp_function(1, _('Headcount &Summary'),       'hrm/inquiry/governed_headcount.php?',                  'SA_HRMREPORTS',       MENU_INQUIRY, MENU_PROFILE_ADVANCED);
 		$this->add_lapp_function(1, _('Payroll &Operations'),       'hrm/inquiry/payroll_operations.php?',                  'SA_HRMREPORTS',       MENU_INQUIRY, MENU_PROFILE_ADVANCED);
-		$this->add_lapp_function(1, _('Governed Headcount by &Department'),'hrm/inquiry/governed_department_headcount.php?',        'SA_HRMREPORTS',       MENU_INQUIRY, MENU_PROFILE_ADVANCED);
-		$this->add_lapp_function(1, _('Governed Headcount by Employment &Type'),'hrm/inquiry/governed_employment_type_headcount.php?', 'SA_HRMREPORTS',       MENU_INQUIRY, MENU_PROFILE_ADVANCED);
-		$this->add_lapp_function(1, _('Governed Headcount &Matrix'),'hrm/inquiry/governed_department_employment_type_headcount.php?', 'SA_HRMREPORTS',       MENU_INQUIRY, MENU_PROFILE_ADVANCED);
+		$this->add_lapp_function(1, _('Headcount by &Department'),'hrm/inquiry/governed_department_headcount.php?',        'SA_HRMREPORTS',       MENU_INQUIRY, MENU_PROFILE_ADVANCED);
+		$this->add_lapp_function(1, _('Headcount by Employment &Type'),'hrm/inquiry/governed_employment_type_headcount.php?', 'SA_HRMREPORTS',       MENU_INQUIRY, MENU_PROFILE_ADVANCED);
+		$this->add_lapp_function(1, _('Headcount &Matrix'),'hrm/inquiry/governed_department_employment_type_headcount.php?', 'SA_HRMREPORTS',       MENU_INQUIRY, MENU_PROFILE_ADVANCED);
 		$this->add_lapp_function(1, _('Assistive Headcount &Review'), 'hrm/inquiry/pay_ai_assistant.php?', 'SA_HRMREPORTS', MENU_INQUIRY, MENU_PROFILE_ADVANCED);
 
 		$this->add_rapp_function(1, _('Employee &Directory'),       'hrm/inquiry/employee_directory.php?',                 'SA_EMPLOYEEREP',      MENU_INQUIRY);

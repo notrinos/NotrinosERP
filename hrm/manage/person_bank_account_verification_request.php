@@ -54,7 +54,7 @@ if(!hrm_bank_account_verification_request_route_authenticated()||$employee_ref==
     page(_($help_context='Bank Verification Request'));display_error(_('Restricted bank-detail change authority is required.'));end_page();exit;
 }
 if(!hrm_bank_account_verification_request_route_ready()){
-    page(_($help_context='Bank Verification Request'));display_error(_('Software Upgrade must be completed before governed bank verification requests are available.'));end_page();exit;
+    page(_($help_context='Bank Verification Request'));display_error(_('Software Upgrade must be completed before bank verification requests are available.'));end_page();exit;
 }
 
 $action=isset($_POST['route_action'])?(string)$_POST['route_action']:'';
@@ -113,7 +113,7 @@ if($person_bank_request_raw_method==='POST' && $action==='confirm_request'){
 
 page(_($help_context='Bank Verification Request'));
 echo '<div class="center" style="max-width:760px;margin:0 auto;">';
-echo '<p>'._('This route starts verification only for a current unverified bank-account successor created by governed supersession and only when the requester is not the original supersession maker. It shows masked metadata only and does not verify or approve the bank account.').'</p>';
+echo '<p>'._('This page starts verification only for a current unverified bank account that replaced an earlier one, and only when you did not enter the change yourself. It shows masked details only and does not verify or approve the bank account.').'</p>';
 if($generic_error!=='')display_error($generic_error);
 $flash=hrm_bank_account_verification_request_route_take_flash($employee_ref);
 if(is_array($flash)){
@@ -141,7 +141,7 @@ if(is_array($assured)){
     $candidates=get_hrm_bank_account_verification_request_browser_candidates_masked($employee_ref);
     echo '<h3>'._('Prepare bank verification request').'</h3>';
     if(!is_array($candidates)||count($candidates)===0){
-        display_warning(_('No current unverified governed-supersession bank successor is eligible for a verification request by this requester.'));
+        display_warning(_('No current unverified replacement bank account is waiting for a verification request from you.'));
     } else {
         start_form(false,$person_bank_request_script_name);
         hidden('_token',ensure_csrf_token());hidden('route_action','start_step_up');hidden('employee_id',$employee_ref);
@@ -157,6 +157,6 @@ if(is_array($assured)){
         end_table(1);submit_center('reauthenticate',_('Reauthenticate for Bank Verification Request'));end_form();
     }
 }
-echo '<p><a href="person_bank_account_supersession.php?employee_id='.rawurlencode($employee_ref).'">'._('Back to Governed Bank Detail Change').'</a></p>';
+echo '<p><a href="person_bank_account_supersession.php?employee_id='.rawurlencode($employee_ref).'">'._('Back to Bank Detail Change').'</a></p>';
 echo '<p><a href="employees.php?employee_id='.rawurlencode($employee_ref).'">'._('Back to Employee Maintenance').'</a></p></div>';
 end_page();

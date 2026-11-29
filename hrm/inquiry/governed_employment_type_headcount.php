@@ -8,9 +8,9 @@ include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/hrm/includes/hrm_constants.inc');
 include_once($path_to_root.'/hrm/includes/db/hrm_anl_001_employment_type_headcount_db.inc');
 
-page(_('Governed Headcount by Employment Type'));
+page(_('Headcount by Employment Type'));
 if (!function_exists('get_company_pref') || version_compare((string)get_company_pref('version_id', true), '1.0.922', '<')) {
-    display_error(_('Governed employment-type headcount is not enabled until database version 1.0.922.'));
+    display_error(_('Headcount by employment type is not enabled until database version 1.0.922.'));
     end_page(); exit;
 }
 $result=false; $error=null; $action=isset($_POST['anl_action'])?(string)$_POST['anl_action']:'';
@@ -21,7 +21,7 @@ elseif ($action==='run') {
     else {
         $as_of_utc=date2sql($as_at).' 23:59:59';
         $result=hrm_anl_001_execute_employment_type_headcount($as_of_utc, HRM_ANL_001_EMPLOYMENT_TYPE_HEADCOUNT_PURPOSE, false, false, $error);
-        if ($result===false) display_error(_('Governed employment-type headcount query rejected: ').$error);
+        if ($result===false) display_error(_('Headcount by employment type query refused: ').$error);
     }
 }
 

@@ -7,9 +7,9 @@ include_once($path_to_root.'/includes/ui.inc');
 include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/hrm/includes/db/hrm_anl_001_headcount_db.inc');
 
-page(_('Governed Headcount'));
+page(_('Headcount Summary'));
 if (!function_exists('get_company_pref') || version_compare((string)get_company_pref('version_id', true), '1.0.914', '<')) {
-    display_error(_('Governed headcount inquiry is not enabled until database version 1.0.914.'));
+    display_error(_('Headcount summary is not enabled until database version 1.0.914.'));
     end_page();
     exit;
 }
@@ -27,11 +27,11 @@ if ($action !== '' && !check_csrf_token()) {
         $as_of_utc = date2sql($as_at).' 23:59:59';
         $result = hrm_anl_001_execute_headcount_metric($as_of_utc, HRM_ANL_001_HEADCOUNT_PURPOSE, false, false, $error);
         if ($result === false)
-            display_error(_('Governed headcount query rejected: ').$error);
+            display_error(_('Headcount query refused: ').$error);
     }
 }
 
-display_note(_('Screen-only governed aggregate. Company scope is taken from the authenticated session. The runtime requires the exact two-person-approved built-in catalog, reconciles independent source totals, suppresses cohorts below five, and records immutable snapshot/query evidence. Export, drill-down, department detail and employee identifiers remain unavailable.'), 0, 1);
+display_note(_('Totals for the signed-in company, shown on screen only. They use the built-in headcount catalog approved by two users, are checked against the source records, hide any group smaller than five and are logged. Export, drill-down, department detail and employee identifiers are not available.'), 0, 1);
 
 start_form();
 hidden('_token', ensure_csrf_token());
@@ -39,7 +39,7 @@ hidden('anl_action', 'run');
 start_table(TABLESTYLE2);
 date_row(_('As at date:'), 'as_at_date', isset($_POST['as_at_date']) ? $_POST['as_at_date'] : Today());
 end_table(1);
-submit_center('run_governed_headcount', _('Run Governed Headcount'));
+submit_center('run_governed_headcount', _('Show Headcount'));
 end_form();
 
 if (is_array($result)) {

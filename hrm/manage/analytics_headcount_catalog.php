@@ -6,9 +6,9 @@ include($path_to_root.'/includes/session.inc');
 include_once($path_to_root.'/includes/ui.inc');
 include_once($path_to_root.'/hrm/includes/db/hrm_anl_001_catalog_db.inc');
 
-page(_('Governed Headcount Catalog'));
+page(_('Headcount Analytics Catalog'));
 if (!function_exists('get_company_pref') || version_compare((string)get_company_pref('version_id', true), '1.0.913', '<')) {
-    display_error(_('Governed headcount catalog UI is not enabled until database version 1.0.913.'));
+    display_error(_('The headcount analytics catalog is not enabled until database version 1.0.913.'));
     end_page();
     exit;
 }

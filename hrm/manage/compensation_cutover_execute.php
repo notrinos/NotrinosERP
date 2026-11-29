@@ -12,15 +12,15 @@ if(isset($_POST['execute_cutover'])){
 	else{
 		$e=null;
 		$r=hrm_cmp_001_execute_cutover((int)$_POST['cutover_plan_id'],$e);
-		$r===false?display_error(_('Cutover execution rejected: ').$e):display_notification(_('Cutover completed: ').$r['cutover_sha256']);
+		$r===false?display_error(_('Go-live refused: ').$e):display_notification(_('Go-live completed: ').$r['cutover_sha256']);
 	}
 }
 start_form();
 hidden('_token',ensure_csrf_token());
 start_table(TABLESTYLE2);
-text_row_ex(_('Approved Cutover Plan ID:'),'cutover_plan_id',12,12);
+text_row_ex(_('Approved Go-Live Plan ID:'),'cutover_plan_id',12,12);
 end_table(1);
-submit_center('execute_cutover',_('Execute Governed Cutover'));
+submit_center('execute_cutover',_('Execute Go-Live'));
 end_form();
 end_page();
 ?>

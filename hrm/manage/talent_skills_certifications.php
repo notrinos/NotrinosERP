@@ -13,7 +13,7 @@ include_once($path_to_root.'/hrm/includes/ui/hrm_tal_001_ui.inc');
 
 page(_('Talent Skills & Certifications'));
 if (!function_exists('get_company_pref') || !hrm_tal_001_governed_admin_ui_allowed_for_database_version((string)get_company_pref('version_id', true))) {
-    display_error(_('Governed talent browser access is not enabled until database version 1.0.945.'));
+    display_error(_('Talent records are not enabled until database version 1.0.945.'));
     end_page();
     exit;
 }
@@ -100,7 +100,7 @@ if ($action !== '' && !check_csrf_token()) {
     $cert_rows = hrm_tal_001_read_certification_evidence_for_employee($employee_id, $error);
     if ($cert_rows === false) display_error(_('Certification evidence query rejected: ').$error);
 } elseif (in_array($action, array('performance_cycle','performance_subject','performance_assessment','performance_read'), true) && !$performance_browser_enabled) {
-    display_error(_('Governed performance browser access is not enabled until database version 1.0.960.'));
+    display_error(_('Performance records are not enabled until database version 1.0.960.'));
 } elseif ($action === 'performance_cycle') {
     $error = null;
     $result = hrm_tal_001_register_performance_cycle_definition(array(
@@ -144,7 +144,7 @@ if ($action !== '' && !check_csrf_token()) {
     $performance_rows = hrm_tal_001_read_performance_for_employee(htal1_ui_value('performance_read_employee_id'), $error);
     if ($performance_rows === false) display_error(_('Performance query rejected: ').$error);
 } elseif ($action === 'performance_workflow_transition' && !$performance_workflow_enabled) {
-    display_error(_('Governed performance workflow transitions are not enabled until database version 1.0.964.'));
+    display_error(_('Performance review steps are not enabled until database version 1.0.964.'));
 } elseif ($action === 'performance_workflow_transition') {
     $error = null;
     $result = hrm_tal_001_record_performance_workflow_transition(
@@ -168,7 +168,7 @@ if ($action !== '' && !check_csrf_token()) {
     else display_notification(_('Performance finalized with immutable event ID ').(int)$result['performance_workflow_event_id']._(' and deterministic aggregate rating ').htmlspecialchars((string)$result['aggregate_rating_value'], ENT_QUOTES, 'UTF-8'));
 }
 
-display_note(_('This governed surface is limited to authenticated company-scoped SA_HRSETTINGS users. It appends immutable definitions/evidence and reads one exact employee at a time. From database version 1.0.960 the bounded performance surface may register cycles, review subjects and minimized assessment evidence. From 1.0.964 it may append only open-to-submitted and submitted-to-reviewed workflow events; from 1.0.965 reviewed subjects may be finalized using a deterministic mean of immutable manager/reviewer numeric ratings. These workflow/score artifacts are descriptive evidence only: they cannot mutate legacy appraisal, compensation, payroll/accounting, or make employment decisions. performance export remains disabled.'),
+display_note(_('This page is for users with the HR settings access area in this company. It adds definitions and evidence that cannot be changed afterwards, and shows one employee at a time. From database version 1.0.960 it can record review cycles, the employees under review and their assessments. From 1.0.964 a review can move from open to submitted and from submitted to reviewed; from 1.0.965 a reviewed employee can be finalized with the average of the manager and reviewer ratings. These steps and scores are records only: they do not change appraisals, compensation, payroll or accounting, and they make no employment decisions. Performance export stays turned off.'),
 	0, 1);
 
 start_form(); hidden('_token', ensure_csrf_token()); hidden('tal_action', 'skill_definition');
@@ -201,7 +201,7 @@ end_table(1); submit_center('record_certification_evidence', _('Record Certifica
 
 start_form(); hidden('_token', ensure_csrf_token()); hidden('tal_action', 'read_employee');
 start_table(TABLESTYLE2); table_section_title(_('Restricted employee evidence view')); text_row_ex(_('Exact Employee ID:'), 'read_employee_id', 24, 20); end_table(1);
-submit_center('read_employee_talent', _('View Governed Talent Evidence')); end_form();
+submit_center('read_employee_talent', _('View Talent Records')); end_form();
 
 if ($performance_browser_enabled) {
     start_form(); hidden('_token', ensure_csrf_token()); hidden('tal_action', 'performance_cycle');
@@ -232,7 +232,7 @@ if ($performance_browser_enabled) {
 
     start_form(); hidden('_token', ensure_csrf_token()); hidden('tal_action', 'performance_read');
     start_table(TABLESTYLE2); table_section_title(_('Restricted performance view')); text_row_ex(_('Exact Employee ID:'), 'performance_read_employee_id', 24, 20); end_table(1);
-    submit_center('read_employee_performance', _('View Governed Performance Evidence')); end_form();
+    submit_center('read_employee_performance', _('View Performance Records')); end_form();
 
     if ($performance_workflow_enabled) {
         start_form(); hidden('_token', ensure_csrf_token()); hidden('tal_action', 'performance_workflow_transition');
@@ -255,7 +255,7 @@ if (function_exists('get_company_pref') && hrm_tal_001_performance_export_browse
     echo "<form method='post' action='talent_performance_export.php'>";
     hidden('_token', ensure_csrf_token());
     echo "<table class='".TABLESTYLE2."'><tr><td>"._('Exact Employee ID for bounded performance export:')."</td><td><input type='text' name='employee_id' maxlength='20'></td></tr></table>";
-    echo "<div class='submit'><input type='submit' value='"._('Export Governed Performance CSV')."'></div>";
+    echo "<div class='submit'><input type='submit' value='"._('Export Performance CSV')."'></div>";
     echo "</form>";
 }
 
@@ -263,7 +263,7 @@ if (function_exists('get_company_pref') && hrm_tal_001_export_browser_allowed_fo
     echo "<form method='post' action='talent_export.php'>";
     hidden('_token', ensure_csrf_token());
     echo "<table class='".TABLESTYLE2."'><tr><td>"._('Exact Employee ID for bounded export:')."</td><td><input type='text' name='employee_id' maxlength='20'></td></tr></table>";
-    echo "<div class='submit'><input type='submit' value='"._('Export Governed Talent CSV')."'></div>";
+    echo "<div class='submit'><input type='submit' value='"._('Export Talent CSV')."'></div>";
     echo "</form>";
 }
 

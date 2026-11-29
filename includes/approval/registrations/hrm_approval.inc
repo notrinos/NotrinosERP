@@ -182,7 +182,7 @@ function ensure_hrm_approval_transaction_registration()
 			TB_PREF . 'hrm_comp_award_commands', null, 'award_command_id', 'award_command_id', 'created_at'
 		));
 		ApprovalWorkflow::registerTransactionType(ST_HRM_COMPENSATION_AWARD, array(
-			'label'          => _('Governed Base Compensation Award'),
+			'label'          => _('Base Compensation Award'),
 			'application'    => 'HRM',
 			'executor'       => 'execute_approved_hrm_cmp_001_award',
 			'rejector'       => 'reject_hrm_cmp_001_award_draft',
@@ -2034,14 +2034,14 @@ function reconcile_pending_payroll_period_approval($period_id)
 	$pay_core_010_state = hrm_pay_core_010_state_for_period($period_id, true, $pay_core_010_state_error);
 	if ($pay_core_010_state === false) {
 		cancel_transaction();
-		return array('status'=>'error','message'=>sprintf(_('PAY-CORE-010 approval scope could not be verified (%s).'), $pay_core_010_state_error));
+		return array('status'=>'error','message'=>sprintf(_('The payroll result approval scope could not be verified (%s).'), $pay_core_010_state_error));
 	}
 	if ($pay_core_010_state['state'] === 'active_new') {
 		$intent_key = 'approval-recovery-' . $period_id . '-' . substr($pay_core_010_state['transition_sha256'], 0, 24);
 		$pay_core_010_intent = hrm_pay_core_010_prepare_approval_intent($period_id, $intent_key, $pay_core_010_intent_error);
 		if ($pay_core_010_intent === false) {
 			cancel_transaction();
-			return array('status'=>'error','message'=>sprintf(_('PAY-CORE-010 approval intent could not be recovered (%s).'), $pay_core_010_intent_error));
+			return array('status'=>'error','message'=>sprintf(_('The payroll result approval could not be recovered (%s).'), $pay_core_010_intent_error));
 		}
 		$draft_data = array_merge($draft_data, hrm_pay_core_010_approval_draft_fields($pay_core_010_intent));
 	}
@@ -3123,7 +3123,7 @@ function render_payroll_period_draft($draft_data)
 		$review_error=null;$review=pay_glb_001_native_reader_review($draft_data,$review_error);
 		if($review===false){
 			error_log('S39 native review unavailable: '.substr(preg_replace('/[^A-Za-z0-9_.-]/','_',($review_error===null?'unavailable':$review_error)),0,160));
-			display_notification(_('Governed native payroll review is unavailable.'));return;
+			display_notification(_('Payroll review is unavailable.'));return;
 		}
 		$html='<table class="tablestyle2">';
 		foreach(array('period_start'=>_('From Date'),'period_end'=>_('To Date'),'currency'=>_('Currency'),

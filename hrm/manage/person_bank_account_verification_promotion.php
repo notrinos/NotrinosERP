@@ -51,7 +51,7 @@ if($bank_account_verification_promotion_raw_method==='POST'&&isset($_POST['route
 
 page(_($help_context='Bank Account Verification Promotion'));
 echo '<div class="center" style="max-width:860px;margin:0 auto;">';
-echo '<p>'._('This final-checker continuation promotes only an exact current governed bank-account successor whose approved request and opaque evidence remain bound to the same final checker and to the already-consumed evidence-registration assurance. It never reveals bank plaintext and consumes no second assurance event.').'</p>';
+echo '<p>'._('This final approval step approves only the current replacement bank account whose approved request and evidence are assigned to you as the final checker, using the sign-in check you already completed. It never shows the full bank details and asks for no second sign-in check.').'</p>';
 if($generic_error!=='')display_error($generic_error);
 $flash=hrm_bank_account_verification_promotion_route_take_flash($employee_ref);
 if(is_array($flash)){

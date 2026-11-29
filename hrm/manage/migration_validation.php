@@ -43,13 +43,13 @@ $error_count = $status_counts['error'];
 $blocking_count = $profile['summary']['blocking_finding_count'];
 
 if ($error_count > 0 || $skipped_count > 0)
-	display_error(sprintf(_('Migration profile is incomplete: %s error(s), %s skipped check(s).'), $error_count, $skipped_count));
+	display_error(sprintf(_('HR data check is incomplete: %s error(s), %s skipped check(s).'), $error_count, $skipped_count));
 elseif ($blocking_count > 0)
-	display_error(sprintf(_('Migration profile found %s blocking check(s). No migration or cutover is authorized.'), $blocking_count));
+	display_error(sprintf(_('HR data check found %s blocking problem(s). Do not import or go live until they are fixed.'), $blocking_count));
 elseif ($finding_count > 0)
-	display_warning(sprintf(_('Migration profile found %s review item(s).'), $finding_count));
+	display_warning(sprintf(_('HR data check found %s item(s) to review.'), $finding_count));
 else
-	display_notification(_('Migration profile completed with no aggregate anomalies.'));
+	display_notification(_('HR data check completed with no problems found.'));
 
 start_form();
 submit_center('refresh_validation', _('Re-run Validation'));

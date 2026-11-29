@@ -25,7 +25,7 @@ if (isset($_POST['ess2_overtime'])) {
         $reason = isset($_POST['reason']) ? $_POST['reason'] : '';
         $nonce = isset($_POST['request_nonce']) ? $_POST['request_nonce'] : '';
         $result = hrm_ess_002_submit_overtime($request_id, $work_date, $hours, $reason, $nonce, $error);
-        $message = $result === false ? hrm_ess_002_safe_error($error) : _('Overtime request submitted through the governed workflow.');
+        $message = $result === false ? hrm_ess_002_safe_error($error) : _('Overtime request submitted for approval.');
         $is_error = $result === false;
     }
 }

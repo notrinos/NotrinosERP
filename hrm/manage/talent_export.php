@@ -6,7 +6,7 @@ include($path_to_root.'/includes/session.inc');
 include_once($path_to_root.'/hrm/includes/db/hrm_tal_001_export_db.inc');
 
 if (!function_exists('get_company_pref') || !hrm_tal_001_export_browser_allowed_for_database_version((string)get_company_pref('version_id', true))) {
-    page(_('Talent Export')); display_error(_('Governed talent export is not enabled for this company version.')); end_page(); exit;
+    page(_('Talent Export')); display_error(_('Talent export is not enabled for this company version.')); end_page(); exit;
 }
 if (!isset($_SERVER['REQUEST_METHOD']) || strtoupper((string)$_SERVER['REQUEST_METHOD']) !== 'POST' || !check_csrf_token()) {
     page(_('Talent Export')); display_error(_('Invalid talent export request.')); end_page(); exit;

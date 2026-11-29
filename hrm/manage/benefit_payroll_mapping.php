@@ -22,7 +22,7 @@ elseif($a==='payroll'){
 		'effective_to'=>empty($_POST['effective_to'])?null:(is_date($_POST['effective_to'])?date2sql($_POST['effective_to']):'invalid'),
 		'balance_definition_id'=>(int)$_POST['balance_definition_id'],'predecessor_balance_mapping_id'=>empty($_POST['predecessor_balance_mapping_id'])?null:(int)$_POST['predecessor_balance_mapping_id']),
 		$e);
-	$r===false?display_error(_('Balance mapping rejected: ').$e):display_notification(_('PAY-CORE-006 boundary mapping created: ')
+	$r===false?display_error(_('Balance mapping rejected: ').$e):display_notification(_('Payroll balance mapping created: ')
 		.$r['mapping_sha256']);
 }
 start_form();
@@ -39,7 +39,7 @@ text_row_ex(_('Input Definition ID:'),'input_definition_id',12,12);
 text_row_ex(_('Unit Code:'),'unit_code',24,32);
 text_row_ex(_('Predecessor Mapping ID:'),'predecessor_mapping_id',12,12);
 end_table(1);
-submit_center('payroll_map',_('Create PAY-CORE-003 Mapping'));
+submit_center('payroll_map',_('Create Payroll Input Mapping'));
 end_form();
 start_form();
 hidden('_token',ensure_csrf_token());
@@ -50,10 +50,10 @@ text_row_ex(_('Plan Version ID:'),'plan_version_id',12,12);
 array_selector_row(_('Portion:'),'portion_code','employee',array('employee'=>_('Employee'),'employer'=>_('Employer')));
 date_row(_('Effective From:'),'effective_from');
 date_row(_('Effective To:'),'effective_to');
-text_row_ex(_('PAY-CORE-006 Balance Definition ID:'),'balance_definition_id',12,12);
+text_row_ex(_('Payroll Balance Definition ID:'),'balance_definition_id',12,12);
 text_row_ex(_('Predecessor Balance Mapping ID:'),'predecessor_balance_mapping_id',12,12);
 end_table(1);
-submit_center('balance_map',_('Create PAY-CORE-006 Boundary Mapping'));
+submit_center('balance_map',_('Create Payroll Balance Mapping'));
 end_form();
 display_note(_('BEN never calculates final payroll, posts payroll/GL, executes payments, or calculates statutory tax.'));
 end_page();

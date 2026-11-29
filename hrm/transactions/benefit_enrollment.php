@@ -42,7 +42,7 @@ text_row_ex(_('Election Evidence SHA-256:'),'election_evidence_sha256',68,64);
 text_row_ex(_('Predecessor Enrollment ID:'),'predecessor_enrollment_id',12,12);
 text_row_ex(_('Idempotency Key:'),'idempotency_key',50,128);
 end_table(1);
-submit_center('enroll_submit',_('Record Governed Election'));
+submit_center('enroll_submit',_('Record Election'));
 end_form();
 if(user_check_access('SA_HRM_MANAGE_BENEFIT_PRIVATE')){
 	start_form();

@@ -141,7 +141,7 @@ if ($policy_authorized) {
 	table_section_title(_('Declared rules (optional)'));
 	textarea_row(_('Rules:'), 'policy_rules', htmlspecialchars($policy_rule_text, ENT_QUOTES, 'UTF-8'), 60, 5, 4000,
 		_('One rule per line: account:<category>:<account type> or pair:<category 1 value>:<category 2 value>; * means any value; # starts a comment'));
-	label_row(_('Posting enforcement:'), _('Declared rules are recorded and explained here; new-event enforcement belongs to DIM-FND-005/DIM-FND-007.'));
+	label_row(_('Posting enforcement:'), _('Declared rules are recorded and explained here; new transactions are checked against them where they are entered.'));
 	submit_center('publish_policy', _('Publish version'), true, _('Append a new immutable policy version'), false);
 	end_outer_table(1);
 } else {

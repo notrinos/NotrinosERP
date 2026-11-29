@@ -64,7 +64,7 @@ function hrm_ess_002_safe_error($error){
 		'not_pending')!==false)return _('The record or approval state changed. Reload and review it before trying again.');
 	if(strpos($error,'invalid')!==false||strpos($error,'mismatch')!==false||strpos($error,'window')!==false)return _('Some required details are invalid. Check the form and try again.');
 	if(strpos($error,'workflow')!==false||strpos($error,'approval')!==false||strpos($error,'insert_failed')!==false||strpos($error,
-		'execution')!==false)return _('The governed workflow could not complete this action. Contact HR support if the problem persists.');
+		'execution')!==false)return _('The approval workflow could not complete this action. Contact HR support if the problem persists.');
 	return _('This action could not be completed. Try again or contact HR support.');
 }
 ?>

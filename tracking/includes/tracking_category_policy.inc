@@ -793,7 +793,7 @@ function dimension_category_axis_impact($axis)
 				$rules, $name);
 		}
 	}
-	$impact['pending_approval_drafts_note'] = _('Pending approval payloads are validated at execution (DIM-APR-001) and are listed for information only.');
+	$impact['pending_approval_drafts_note'] = _('Pending approvals are checked again when they are executed and are listed here for information only.');
 	$impact['session_draft_rows'] = $drafts;
 	return $impact;
 }

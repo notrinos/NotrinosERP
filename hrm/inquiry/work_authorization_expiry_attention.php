@@ -22,7 +22,7 @@ if (!hrm_work_authorization_user_can_view_masked()) {
 $as_of = date2sql(Today());
 $rows = get_hrm_work_authorization_expiry_attention_feed($as_of, 100);
 if ($rows === false) {
-    display_error(_("Work Authorization expiry attention is unavailable because governed policy/readiness custody is ambiguous or incomplete."));
+    display_error(_("Work authorization expiry alerts are unavailable because the expiry policy or its setup is missing or unclear."));
     end_page();
     exit;
 }
@@ -50,7 +50,7 @@ foreach ($rows as $row) {
     end_row();
 }
 if (!$rows)
-    label_row(_("Status"), _("No governed Work Authorization expiry-attention candidates are currently available."), "colspan=1", "colspan=4");
+    label_row(_("Status"), _("No work authorizations need expiry attention now."), "colspan=1", "colspan=4");
 end_table(1);
 
 end_page();

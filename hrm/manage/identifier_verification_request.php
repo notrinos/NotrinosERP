@@ -53,7 +53,7 @@ if(!hrm_identifier_verification_request_route_authenticated()||$employee_ref===f
     page(_($help_context='Identifier Verification Request'));display_error(_('Restricted identity verification authority is required.'));end_page();exit;
 }
 if(!hrm_identifier_verification_request_route_ready()){
-    page(_($help_context='Identifier Verification Request'));display_error(_('Software Upgrade must be completed before governed identifier verification requests are available.'));end_page();exit;
+    page(_($help_context='Identifier Verification Request'));display_error(_('Software Upgrade must be completed before identifier verification requests are available.'));end_page();exit;
 }
 
 $action=isset($_POST['route_action'])?(string)$_POST['route_action']:'';
@@ -112,7 +112,7 @@ if($identifier_verification_request_raw_method==='POST' && $action==='confirm_re
 
 page(_($help_context='Identifier Verification Request'));
 echo '<div class="center" style="max-width:760px;margin:0 auto;">';
-echo '<p>'._('This route starts verification only for a current unverified successor created by governed identifier supersession. It shows masked metadata only and does not verify or approve the identifier.').'</p>';
+echo '<p>'._('This page starts verification only for a current unverified identifier that replaced an earlier one. It shows masked details only and does not verify or approve the identifier.').'</p>';
 if($generic_error!=='')display_error($generic_error);
 $flash=hrm_identifier_verification_request_route_take_flash($employee_ref);
 if(is_array($flash)){
@@ -138,7 +138,7 @@ if(is_array($assured)){
     $candidates=get_hrm_identifier_verification_request_browser_candidates_masked($employee_ref);
     echo '<h3>'._('Prepare identifier verification request').'</h3>';
     if(!is_array($candidates)||count($candidates)===0){
-        display_warning(_('No current unverified governed-supersession successor is eligible for a verification request.'));
+        display_warning(_('No current unverified replacement identifier is waiting for a verification request.'));
     } else {
         start_form(false,$identifier_verification_request_script_name);
         hidden('_token',ensure_csrf_token());hidden('route_action','start_step_up');hidden('employee_id',$employee_ref);
@@ -154,6 +154,6 @@ if(is_array($assured)){
         end_table(1);submit_center('reauthenticate',_('Reauthenticate for Verification Request'));end_form();
     }
 }
-echo '<p><a href="identifier_supersession.php?employee_id='.rawurlencode($employee_ref).'">'._('Back to Governed Identifier Change').'</a></p>';
+echo '<p><a href="identifier_supersession.php?employee_id='.rawurlencode($employee_ref).'">'._('Back to Identifier Change').'</a></p>';
 echo '<p><a href="employees.php?employee_id='.rawurlencode($employee_ref).'">'._('Back to Employee Maintenance').'</a></p></div>';
 end_page();

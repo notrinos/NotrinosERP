@@ -41,7 +41,7 @@ if ($performance_enabled) {
 }
 
 hrm_ess_002_emit_shell_start(_('Team Talent Profile'), 'team');
-echo '<p>' . _('This read-only view uses the authenticated manager session and the current effective date only. Direct team membership and explicitly approved, unrevoked ESS-002 team-view delegation are resolved server-side; this route accepts no employee selector or historical as-of date. Evidence hashes, source/credential/actor references, payroll/compensation data and export are excluded.')
+echo '<p>' . _('This read-only view uses only the signed-in manager and today’s effective date. Direct team members and approved, unrevoked team-view delegations are worked out on the server; this page accepts no employee choice or earlier as-of date. Evidence hashes, source, credential and actor references, payroll and compensation data and export are left out.')
 	. '</p>';
 hrm_ess_002_ui_table(
     _('Skills'),

@@ -135,7 +135,7 @@ class HrmNotificationProvider implements NotificationProvider
 			'probation_ending' => array('id' => 'hrm-probation-ending', 'area' => 'SA_EMPLOYEEREP', 'title' => _('Probation Periods Ending'), 'summary' => _('%d employees reach end of probation in next 30 days'), 'url' => $path_to_root.'/hrm/inquiry/employee_directory.php?sel_app=hrm', 'type' => 'warning'),
 			'pending_appraisals' => array('id' => 'hrm-appraisal-pending', 'area' => 'SA_EMPLOYEE', 'title' => _('Pending Appraisals'), 'summary' => _('%d employee appraisals awaiting approval'), 'url' => $path_to_root.'/hrm/manage/appraisals.php?sel_app=hrm', 'type' => 'pending'),
 			'work_authorization_expiry' => array('id' => 'hrm-work-authorization-expiry', 'area' => 'SA_EMPLOYEE', 'sensitive_field' => 'restricted_work_authorization',
-				'sensitive_action' => 'view', 'title' => _('Work Authorization Expiry Attention'), 'summary' => _('%d governed work authorizations require expiry attention'),
+				'sensitive_action' => 'view', 'title' => _('Work Authorization Expiry Attention'), 'summary' => _('%d work authorizations need expiry attention'),
 				'url' => $path_to_root.'/hrm/inquiry/work_authorization_expiry_attention.php?sel_app=hrm', 'type' => 'warning'),
 		);
 	}

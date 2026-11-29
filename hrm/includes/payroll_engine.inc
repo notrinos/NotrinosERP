@@ -746,7 +746,7 @@ function payroll_apply_legacy_gl_side_effects(&$payslip_doc, $plan, $result_cont
         && function_exists('pay_gl_001_legacy_posting_authority_active')
         && pay_gl_001_legacy_posting_authority_active($pay_gl_legal, $pay_gl_group, $pay_gl_date)
     ) {
-        display_error(_('PAY-GL-001 dual posting authority denied: governed payroll must post through the reconciled journal-intent bridge.'));
+        display_error(_('Direct payroll posting refused: this payroll posts to the GL only through its reconciled payroll journal.'));
         return false;
     }
 

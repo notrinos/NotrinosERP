@@ -127,7 +127,7 @@ if(isset($_GET['step_up'])&&$_GET['step_up']==='failed')display_error(_('Indepen
 if(isset($_GET['step_up'])&&$_GET['step_up']==='retry')display_warning(_('Independent reauthentication must be restarted. No profile state was changed.'));
 
 echo '<h2 id="ess-self-title">'._('My Profile Change').'</h2>';
-echo '<p>'._('Request changes only to your own bounded contact/private profile. The request does not change your profile until an independent checker approves it and a distinct governed executor applies it. Bank, tax, identifier and compensation data are not available here.').'</p>';
+echo '<p>'._('Request changes to your own contact and private details only. Your profile does not change until another user approves the request and it is applied. Bank, tax, identifier and compensation data cannot be changed here.').'</p>';
 $auth_method=hrm_ess_self_change_route_auth_method();$assured=hrm_ess_self_change_route_assured(null,$now);
 $open=hrm_ess_self_change_route_open_request();
 if($open===false){display_error(_('Current self-profile request custody could not be resolved safely.'));}

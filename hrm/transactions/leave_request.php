@@ -162,7 +162,7 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
             set_focus('from_date');
         } elseif ($selected_id != '') {
             if (function_exists('hrm_lve_001_tables_ready') && hrm_lve_001_tables_ready()) {
-                display_error(_('Governed pending leave requests are immutable after reservation. Cancel this request and create a successor request.'));
+                display_error(_('A pending leave request cannot be changed once its days are reserved. Cancel it and create a new request.'));
                 $Mode = 'RESET';
             } else {
             update_leave_request(
@@ -193,7 +193,7 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
             $lve_receipt = hrm_lve_001_reserve_request($request_id, $lve_error);
             if ($lve_receipt === false) {
                 cancel_transaction();
-                display_error(sprintf(_('Leave request was not created because governed leave validation failed: %s'), $lve_error));
+                display_error(sprintf(_('Leave request was not created because the leave check failed: %s'), $lve_error));
                 $Mode = 'RESET';
                 if (isset($Ajax)) $Ajax->activate('_page_body');
             } else {
@@ -291,10 +291,10 @@ if ($Mode == 'Delete') {
                 })
             ) {
                 cancel_transaction();
-                display_error(sprintf(_('The governed leave request could not be cancelled: %s'), $lve_error));
+                display_error(sprintf(_('The leave request could not be cancelled: %s'), $lve_error));
             } else {
                 commit_transaction();
-                display_notification(_('Selected pending request has been cancelled with governed reservation release evidence.'));
+                display_notification(_('The selected pending request has been cancelled and its reserved days released.'));
             }
         }
     } else {

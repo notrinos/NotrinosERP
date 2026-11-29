@@ -515,7 +515,7 @@ function tab_personal($employee_id, $new_employee) {
 		label_row(
 			_('Identity / Tax Changes:'),
 			"<a href='".htmlspecialchars($identifier_change_url, ENT_QUOTES, 'UTF-8')."'>"
-			.escape_employee_restricted_display(_('Governed identifier change'))."</a> | "
+			.escape_employee_restricted_display(_('Change identifier'))."</a> | "
 			."<a href='".htmlspecialchars($identifier_request_url, ENT_QUOTES, 'UTF-8')."'>"
 			.escape_employee_restricted_display(_('Submit identifier verification request'))."</a> | "
 			."<a href='".htmlspecialchars($identifier_evidence_url, ENT_QUOTES, 'UTF-8')."'>"
@@ -586,7 +586,7 @@ function tab_personal($employee_id, $new_employee) {
 		label_row(
 			_('Bank Detail Changes:'),
 			"<a href='".htmlspecialchars($bank_change_url, ENT_QUOTES, 'UTF-8')."'>"
-			.escape_employee_restricted_display(_('Governed bank-detail change'))."</a> | "
+			.escape_employee_restricted_display(_('Change bank details'))."</a> | "
 			."<a href='".htmlspecialchars($bank_verification_request_url, ENT_QUOTES, 'UTF-8')."'>"
 			.escape_employee_restricted_display(_('Submit bank verification request'))."</a> | "
 			."<a href='".htmlspecialchars($bank_verification_evidence_url, ENT_QUOTES, 'UTF-8')."'>"
@@ -607,7 +607,7 @@ function tab_personal($employee_id, $new_employee) {
 		label_row(
 			_('Payment Election:'),
 			"<a href='".htmlspecialchars($payment_election_url, ENT_QUOTES, 'UTF-8')."'>"
-			.escape_employee_restricted_display(_('Manage governed bank payment election'))."</a>"
+			.escape_employee_restricted_display(_('Manage bank payment election'))."</a>"
 		);
 	} else {
 		label_row(_('Payment Election:'), _('Restricted'));

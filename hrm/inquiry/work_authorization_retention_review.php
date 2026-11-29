@@ -33,5 +33,5 @@ foreach ($rows as $row) {
     label_cell(htmlspecialchars((string)$row['review_state'],ENT_QUOTES,'UTF-8'));
     end_row();
 }
-if (!$rows) label_row(_("Status"),_("No Work Authorization records are available for governed retention review."),"colspan=1","colspan=7");
+if (!$rows) label_row(_("Status"),_("No work authorization records are due for retention review."),"colspan=1","colspan=7");
 end_table(1); end_page();

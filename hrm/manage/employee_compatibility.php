@@ -18,11 +18,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif (isset($_POST['apply'])) {
         $result = hrm_employee_projection_control((string)get_post('projection_mode'),(int)get_post('policy_revision'));
     }
-    if ($result === false) display_error(_('Compatibility operation refused. Check current revision, ownership, parity and audit availability.'));
-    else display_notification(_('Compatibility operation completed.'));
+    if ($result === false) display_error(_('Record sync refused. Check the current revision, ownership, matching records and that the audit trail is available.'));
+    else display_notification(_('Record sync completed.'));
 }
 $policy = hrm_employee_projection_policy();
-if (!$policy) { display_error(_('Company compatibility policy is unavailable.')); end_page(); exit; }
+if (!$policy) { display_error(_('The company record sync setting is unavailable.')); end_page(); exit; }
 start_form();
 start_table(TABLESTYLE2);
 label_row(_('Current mode'), htmlspecialchars($policy['mode']));
@@ -31,7 +31,7 @@ hidden('policy_revision',(int)$policy['revision']);
 label_row(_('Requested mode'),array_selector('projection_mode',$policy['mode'],array('shadow'=>_('Shadow'),'active'=>_('Active'),'fallback'=>_('Fallback'))));
 end_table(1);
 submit_center('apply',_('Compare and Apply Mode'));
-display_note(_('Active mode requires full company parity. Fallback keeps compatibility reads; payroll still requires verified inputs.'));
+display_note(_('Active mode needs every employee record to match. Fallback mode keeps reading the older employee records; payroll still needs verified inputs.'));
 start_table(TABLESTYLE2);
 text_row(_('Employee number to rebuild'),'employee_number',null,12,12);
 end_table(1);

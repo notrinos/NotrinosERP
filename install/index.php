@@ -163,7 +163,7 @@ function do_install() {
 		}
 		include_once($path_to_root.'/hrm/includes/db/employee_projection_control_db.inc');
 		if (!initialize_hrm_fresh_employee_projection()) {
-			display_error(_('Cannot initialize Employee compatibility for this new company.'));
+			display_error(_('Cannot set up employee record sync for this new company.'));
 			return false;
 		}
 		$admin = get_user_by_login('admin');

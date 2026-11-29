@@ -19,7 +19,7 @@ elseif($a==='inventory'){
 }elseif($a==='plan'){
 	$e=null;
 	$r=hrm_cmp_001_plan_cutover((int)$_POST['opening_review_id'],trim((string)$_POST['request_key']),$e);
-	$r===false?display_error(_('Cutover plan rejected: ').$e):display_notification(sprintf(_('Cutover plan %d recorded, %s.'),
+	$r===false?display_error(_('Go-live plan refused: ').$e):display_notification(sprintf(_('Go-live plan %d recorded, %s.'),
 		$r['cutover_plan_id'],$approval_text[$r['approval_status']]));
 }
 start_form();
@@ -34,7 +34,7 @@ text_row_ex(_('Evidence SHA-256:'),'evidence_sha256',68,64);
 end_table(1);
 submit_center('inventory',_('Record Opening Inventory'));
 end_form();
-start_form();hidden('_token',ensure_csrf_token());hidden('cmp_action','plan');start_table(TABLESTYLE2);text_row_ex(_('Approved Opening Review ID:'),'opening_review_id',12,12);text_row_ex(_('Idempotency Request Key:'),'request_key',50,128);end_table(1);submit_center('plan',_('Create Cutover Plan'));end_form();
-display_note(_('A different user approves each opening inventory and cutover plan in the Approval Dashboard. A third user executes the approved plan.'));
+start_form();hidden('_token',ensure_csrf_token());hidden('cmp_action','plan');start_table(TABLESTYLE2);text_row_ex(_('Approved Opening Review ID:'),'opening_review_id',12,12);text_row_ex(_('Idempotency Request Key:'),'request_key',50,128);end_table(1);submit_center('plan',_('Create Go-Live Plan'));end_form();
+display_note(_('A different user approves each opening inventory and go-live plan in the Approval Dashboard. A third user executes the approved plan.'));
 end_page();
 ?>

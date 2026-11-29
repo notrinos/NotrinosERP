@@ -111,7 +111,7 @@ foreach ($_POST as $name => $value) {
                 $pay_core_010_state = hrm_pay_core_010_state_for_period($period_id, true, $pay_core_010_state_error);
                 if ($pay_core_010_state === false) {
                     cancel_transaction();
-                    display_error(sprintf(_('PAY-CORE-010 approval scope could not be verified (%s).'), $pay_core_010_state_error));
+                    display_error(sprintf(_('The payroll result approval scope could not be verified (%s).'), $pay_core_010_state_error));
                     continue;
                 }
                 if ($pay_core_010_state['state'] === 'active_new') {
@@ -119,7 +119,7 @@ foreach ($_POST as $name => $value) {
                     $pay_core_010_intent = hrm_pay_core_010_prepare_approval_intent($period_id, $intent_key, $pay_core_010_intent_error);
                     if ($pay_core_010_intent === false) {
                         cancel_transaction();
-                        display_error(sprintf(_('PAY-CORE-010 approval intent could not be created (%s).'), $pay_core_010_intent_error));
+                        display_error(sprintf(_('The payroll result approval could not be created (%s).'), $pay_core_010_intent_error));
                         continue;
                     }
                     $payroll_draft_data = array_merge($payroll_draft_data, hrm_pay_core_010_approval_draft_fields($pay_core_010_intent));

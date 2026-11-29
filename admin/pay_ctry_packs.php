@@ -14,7 +14,7 @@ if (isset($_POST['verify_country_pack'])) {
     if (!$ok) display_error(_('The country-pack request was stale or already used. Reload and try again.'));
     elseif (empty($_POST['site_only_ack'])) display_error(_('Confirm that verification registers only a site artifact and does not activate payroll.'));
     elseif (!isset($_FILES['country_pack']) || !is_array($_FILES['country_pack']) || (int)$_FILES['country_pack']['error']!==UPLOAD_ERR_OK || !is_uploaded_file($_FILES['country_pack']['tmp_name'])) display_error(_('A valid uploaded country-pack archive is required.'));
-    elseif ((int)$_FILES['country_pack']['size']<=0 || (int)$_FILES['country_pack']['size']>PAY_CTRY_001_MAX_ARCHIVE_BYTES) display_error(_('The uploaded archive exceeds the governed size limit.'));
+    elseif ((int)$_FILES['country_pack']['size']<=0 || (int)$_FILES['country_pack']['size']>PAY_CTRY_001_MAX_ARCHIVE_BYTES) display_error(_('The uploaded archive exceeds the allowed size limit.'));
     else {
         $name=(string)$_FILES['country_pack']['name'];$ext=strtolower(pathinfo($name,PATHINFO_EXTENSION));
         if (!in_array($ext,array('zip','cpack'),true)) display_error(_('Country packs must use the .zip or .cpack archive extension.'));

@@ -3011,7 +3011,7 @@ msgstr ""
 msgid "A valid uploaded country-pack archive is required."
 msgstr ""
 
-msgid "The uploaded archive exceeds the governed size limit."
+msgid "The uploaded archive exceeds the allowed size limit."
 msgstr ""
 
 msgid "Country packs must use the .zip or .cpack archive extension."
@@ -4235,19 +4235,19 @@ msgstr ""
 msgid "Payroll &Summary"
 msgstr ""
 
-msgid "Governed &Headcount"
+msgid "Headcount &Summary"
 msgstr ""
 
 msgid "Payroll &Operations"
 msgstr ""
 
-msgid "Governed Headcount by &Department"
+msgid "Headcount by &Department"
 msgstr ""
 
-msgid "Governed Headcount by Employment &Type"
+msgid "Headcount by Employment &Type"
 msgstr ""
 
-msgid "Governed Headcount &Matrix"
+msgid "Headcount &Matrix"
 msgstr ""
 
 msgid "Assistive Headcount &Review"
@@ -9485,7 +9485,7 @@ msgstr ""
 msgid "The election was rejected by CSRF protection."
 msgstr ""
 
-msgid "Benefit election recorded by HRM-BEN-001 authority."
+msgid "Benefit election recorded."
 msgstr ""
 
 msgid "Coverage basis"
@@ -9521,7 +9521,7 @@ msgstr ""
 msgid "Election evidence SHA-256"
 msgstr ""
 
-msgid "Record governed election"
+msgid "Record election"
 msgstr ""
 
 msgid "Employee Self Service"
@@ -9536,28 +9536,28 @@ msgstr ""
 msgid "Profile change"
 msgstr ""
 
-msgid "Submit a governed personal-data change request through HRM-ESS-001."
+msgid "Ask HR to change your personal data."
 msgstr ""
 
-msgid "Reviewed and approved time plus governed overtime requests."
-msgstr ""
-
-msgid "Governed leave projections and requests."
+msgid "Reviewed and approved time, and overtime requests."
 msgstr ""
 
 msgid "Leave"
 msgstr ""
 
+msgid "Leave balances and requests."
+msgstr ""
+
 msgid "Benefits"
 msgstr ""
 
-msgid "Eligible optional-benefit elections from HRM-BEN-001."
+msgid "Optional benefits you can elect."
 msgstr ""
 
 msgid "Skills & Certifications"
 msgstr ""
 
-msgid "Your governed read-only skills and certification evidence."
+msgid "Your skills and certifications (read only)."
 msgstr ""
 
 msgid "Pay"
@@ -9593,13 +9593,13 @@ msgstr ""
 msgid "Delegation custody recorded."
 msgstr ""
 
-msgid "This layer narrows an already-approved ESS-001 direct-team delegation. It never expands the delegators authority, bypasses effective dates, or grants payroll/accounting authority."
+msgid "This narrows a direct-team delegation that is already approved. It never widens the delegators authority, skips effective dates, or gives payroll or accounting authority."
 msgstr ""
 
 msgid "Grant capability"
 msgstr ""
 
-msgid "ESS-001 delegation ID"
+msgid "Team delegation ID"
 msgstr ""
 
 msgid "Legal Entity ID"
@@ -9641,10 +9641,10 @@ msgstr ""
 msgid "The request was rejected by CSRF protection."
 msgstr ""
 
-msgid "Leave request submitted through the governed workflow."
+msgid "Leave request submitted for approval."
 msgstr ""
 
-msgid "Governed leave balances"
+msgid "Leave balances"
 msgstr ""
 
 msgid "Leave type"
@@ -9762,7 +9762,7 @@ msgstr ""
 msgid "Independent reauthentication must be restarted. No profile state was changed."
 msgstr ""
 
-msgid "Request changes only to your own bounded contact/private profile. The request does not change your profile until an independent checker approves it and a distinct governed executor applies it. Bank, tax, identifier and compensation data are not available here."
+msgid "Request changes to your own contact and private details only. Your profile does not change until another user approves the request and it is applied. Bank, tax, identifier and compensation data cannot be changed here."
 msgstr ""
 
 msgid "Current self-profile request custody could not be resolved safely."
@@ -10145,7 +10145,7 @@ msgstr ""
 msgid "Team performance scope could not be resolved safely."
 msgstr ""
 
-msgid "This read-only view uses the authenticated manager session and the current effective date only. Direct team membership and explicitly approved, unrevoked ESS-002 team-view delegation are resolved server-side; this route accepts no employee selector or historical as-of date. Evidence hashes, source/credential/actor references, payroll/compensation data and export are excluded."
+msgid "This read-only view uses only the signed-in manager and todays effective date. Direct team members and approved, unrevoked team-view delegations are worked out on the server; this page accepts no employee choice or earlier as-of date. Evidence hashes, source, credential and actor references, payroll and compensation data and export are left out."
 msgstr ""
 
 msgid "Employee"
@@ -10157,7 +10157,7 @@ msgstr ""
 msgid "My Time"
 msgstr ""
 
-msgid "Overtime request submitted through the governed workflow."
+msgid "Overtime request submitted for approval."
 msgstr ""
 
 msgid "Minutes"
@@ -10323,7 +10323,7 @@ msgstr ""
 msgid "Required HRM tables"
 msgstr ""
 
-msgid "All core HRM tables required for migration validation are available."
+msgid "All core HRM tables needed for the HR data check are available."
 msgstr ""
 
 msgid "Salary structure references"
@@ -10615,7 +10615,7 @@ msgstr ""
 msgid "Some required details are invalid. Check the form and try again."
 msgstr ""
 
-msgid "The governed workflow could not complete this action. Contact HR support if the problem persists."
+msgid "The approval workflow could not complete this action. Contact HR support if the problem persists."
 msgstr ""
 
 msgid "This action could not be completed. Try again or contact HR support."
@@ -10700,7 +10700,7 @@ msgstr ""
 msgid "A non-voided payslip already overlaps the selected employee and period."
 msgstr ""
 
-msgid "PAY-GL-001 dual posting authority denied: governed payroll must post through the reconciled journal-intent bridge."
+msgid "Direct payroll posting refused: this payroll posts to the GL only through its reconciled payroll journal."
 msgstr ""
 
 msgid "Payroll Element"
@@ -11397,10 +11397,10 @@ msgstr ""
 msgid "Payment Transactions"
 msgstr ""
 
-msgid "Governed Headcount Matrix"
+msgid "Headcount Matrix"
 msgstr ""
 
-msgid "Governed department x employment-type headcount is not enabled until database version 1.0.926."
+msgid "Headcount by department and employment type is not enabled until database version 1.0.926."
 msgstr ""
 
 msgid "Invalid CSRF token."
@@ -11409,7 +11409,7 @@ msgstr ""
 msgid "A valid as-at date is required."
 msgstr ""
 
-msgid "Governed headcount matrix query rejected: "
+msgid "Headcount matrix query refused: "
 msgstr ""
 
 msgid "Screen-only department x employment-type aggregates for the already-approved active-headcount metric. The matrix exactly reconciles to the company total. If any non-zero matrix cell is below the minimum cohort threshold, every non-zero cell is suppressed to prevent reconstruction by subtraction. Employee detail, row/column marginals, arbitrary filters, export and drill-down remain unavailable."
@@ -11442,13 +11442,13 @@ msgstr ""
 msgid "Evidence recorded under snapshot ID "
 msgstr ""
 
-msgid "Governed Headcount by Department"
+msgid "Headcount by Department"
 msgstr ""
 
-msgid "Governed department headcount is not enabled until database version 1.0.918."
+msgid "Headcount by department is not enabled until database version 1.0.918."
 msgstr ""
 
-msgid "Governed department headcount query rejected: "
+msgid "Headcount by department query refused: "
 msgstr ""
 
 msgid "Screen-only department aggregates for the already-approved active-headcount metric. Small cohorts are suppressed and complementary suppression is applied when needed to prevent subtraction disclosure. Employee detail, arbitrary filters, export and drill-down remain unavailable."
@@ -11460,13 +11460,13 @@ msgstr ""
 msgid ". No source-total hash, raw suppressed count, employee identifier, export file or drill-down token is exposed by this screen."
 msgstr ""
 
-msgid "Governed Headcount by Employment Type"
+msgid "Headcount by Employment Type"
 msgstr ""
 
-msgid "Governed employment-type headcount is not enabled until database version 1.0.922."
+msgid "Headcount by employment type is not enabled until database version 1.0.922."
 msgstr ""
 
-msgid "Governed employment-type headcount query rejected: "
+msgid "Headcount by employment type query refused: "
 msgstr ""
 
 msgid "Screen-only employment-type aggregates for the already-approved active-headcount metric. The five fixed HRM employment-type codes plus an other bucket are reconciled to the company total. Small cohorts are suppressed and complementary suppression is applied when needed. Employee detail, arbitrary filters, export and drill-down remain unavailable."
@@ -11475,19 +11475,19 @@ msgstr ""
 msgid "Run Employment-Type Headcount"
 msgstr ""
 
-msgid "Governed Headcount"
+msgid "Headcount Summary"
 msgstr ""
 
-msgid "Governed headcount inquiry is not enabled until database version 1.0.914."
+msgid "Headcount summary is not enabled until database version 1.0.914."
 msgstr ""
 
-msgid "Governed headcount query rejected: "
+msgid "Headcount query refused: "
 msgstr ""
 
-msgid "Screen-only governed aggregate. Company scope is taken from the authenticated session. The runtime requires the exact two-person-approved built-in catalog, reconciles independent source totals, suppresses cohorts below five, and records immutable snapshot/query evidence. Export, drill-down, department detail and employee identifiers remain unavailable."
+msgid "Totals for the signed-in company, shown on screen only. They use the built-in headcount catalog approved by two users, are checked against the source records, hide any group smaller than five and are logged. Export, drill-down, department detail and employee identifiers are not available."
 msgstr ""
 
-msgid "Run Governed Headcount"
+msgid "Show Headcount"
 msgstr ""
 
 msgid "As of UTC"
@@ -11523,10 +11523,10 @@ msgstr ""
 msgid "Assistive Headcount Review"
 msgstr ""
 
-msgid "PAY-AI-001 assistive review is not enabled until database version 1.0.936."
+msgid "Assistive headcount review is not enabled until database version 1.0.936."
 msgstr ""
 
-msgid "PAY-AI-001 is disabled or opted out for this deployment."
+msgid "Assistive headcount review is turned off for this installation."
 msgstr ""
 
 msgid "Valid current and baseline dates are required."
@@ -11541,7 +11541,7 @@ msgstr ""
 msgid "Human review recorded as immutable hash evidence. Review ID: "
 msgstr ""
 
-msgid "This screen compares only the already-governed total active-headcount aggregate. Output is deterministic, structured, assistive and non-authoritative. No external provider or network call is made; no employee identity, bank/tax detail, raw prompt, generated prose, export, drill-down, payroll mutation, approval, payment, GL or filing authority is available."
+msgid "This screen compares only the total active headcount from the headcount summary. The result is advisory: it is calculated the same way every time, and it changes and authorizes nothing. No outside service is called; no employee identity, bank or tax detail, free text, export, drill-down, payroll change, approval, payment, GL posting or filing is available."
 msgstr ""
 
 msgid "Anomaly ranking"
@@ -11691,7 +11691,7 @@ msgstr ""
 msgid "Department Tracking Check"
 msgstr ""
 
-msgid "You are not authorized to read HRM tracking compatibility diagnostics."
+msgid "You are not authorized to view the department tracking check."
 msgstr ""
 
 msgid "This page is read-only. It changes no Department, Employee, Assignment or ledger row and creates no Finance mapping."
@@ -11783,7 +11783,7 @@ msgstr ""
 msgid "columns not present"
 msgstr ""
 
-msgid "An effective-dated Finance mapping command is not provided here. It would need its own governed migration under the existing Department, Assignment and payroll owner contracts; the Department and Employee areas are not payroll mapping authority."
+msgid "This page does not change Finance mappings. An effective-dated mapping change would need its own approved conversion under the Department, Assignment and payroll rules; the Department and Employee access areas do not allow payroll mapping changes."
 msgstr ""
 
 msgid "Work Authorization Expiry Attention"
@@ -11792,7 +11792,7 @@ msgstr ""
 msgid "You are not authorized to view restricted Work Authorization expiry attention."
 msgstr ""
 
-msgid "Work Authorization expiry attention is unavailable because governed policy/readiness custody is ambiguous or incomplete."
+msgid "Work authorization expiry alerts are unavailable because the expiry policy or its setup is missing or unclear."
 msgstr ""
 
 msgid "Read-only restricted view. Results are capped at 100 and contain no permit identifier, sponsor, restriction text, evidence identifier, email-delivery state, or payroll decision."
@@ -11807,7 +11807,7 @@ msgstr ""
 msgid "Valid To"
 msgstr ""
 
-msgid "No governed Work Authorization expiry-attention candidates are currently available."
+msgid "No work authorizations need expiry attention now."
 msgstr ""
 
 msgid "Work Authorization Retention Review"
@@ -11834,13 +11834,13 @@ msgstr ""
 msgid "Review State"
 msgstr ""
 
-msgid "No Work Authorization records are available for governed retention review."
+msgid "No work authorization records are due for retention review."
 msgstr ""
 
-msgid "Governed Headcount Catalog"
+msgid "Headcount Analytics Catalog"
 msgstr ""
 
-msgid "Governed headcount catalog UI is not enabled until database version 1.0.913."
+msgid "The headcount analytics catalog is not enabled until database version 1.0.913."
 msgstr ""
 
 msgid "Catalog review rejected: "
@@ -12134,7 +12134,7 @@ msgstr ""
 msgid "Append Adapter Version"
 msgstr ""
 
-msgid "Provider adapters receive only explicitly minimized hashed participant/dependant references and governed plan/effective-date data."
+msgid "Provider adapters receive only hashed participant and dependant references and the plan and effective-date data."
 msgstr ""
 
 msgid "Benefit Contributions, Arrears and Continuation"
@@ -12230,7 +12230,7 @@ msgstr ""
 msgid "Source Obligation SHA-256:"
 msgstr ""
 
-msgid "Open Governed Arrears"
+msgid "Open Arrears"
 msgstr ""
 
 msgid "Arrears ID:"
@@ -12374,7 +12374,7 @@ msgstr ""
 msgid "Balance mapping rejected: "
 msgstr ""
 
-msgid "PAY-CORE-006 boundary mapping created: "
+msgid "Payroll balance mapping created: "
 msgstr ""
 
 msgid "Element Version ID:"
@@ -12386,16 +12386,16 @@ msgstr ""
 msgid "Predecessor Mapping ID:"
 msgstr ""
 
-msgid "Create PAY-CORE-003 Mapping"
+msgid "Create Payroll Input Mapping"
 msgstr ""
 
-msgid "PAY-CORE-006 Balance Definition ID:"
+msgid "Payroll Balance Definition ID:"
 msgstr ""
 
 msgid "Predecessor Balance Mapping ID:"
 msgstr ""
 
-msgid "Create PAY-CORE-006 Boundary Mapping"
+msgid "Create Payroll Balance Mapping"
 msgstr ""
 
 msgid "BEN never calculates final payroll, posts payroll/GL, executes payments, or calculates statutory tax."
@@ -12502,10 +12502,10 @@ msgid "Opening inventory rejected: "
 msgstr ""
 
 #, php-format
-msgid "Cutover plan %d recorded, %s."
+msgid "Go-live plan %d recorded, %s."
 msgstr ""
 
-msgid "Cutover plan rejected: "
+msgid "Go-live plan refused: "
 msgstr ""
 
 msgid "As-of Date:"
@@ -12520,28 +12520,28 @@ msgstr ""
 msgid "Approved Opening Review ID:"
 msgstr ""
 
-msgid "Create Cutover Plan"
+msgid "Create Go-Live Plan"
 msgstr ""
 
 msgid "Idempotency Request Key:"
 msgstr ""
 
-msgid "A different user approves each opening inventory and cutover plan in the Approval Dashboard. A third user executes the approved plan."
+msgid "A different user approves each opening inventory and go-live plan in the Approval Dashboard. A third user executes the approved plan."
 msgstr ""
 
 msgid "Execute Compensation Go-Live"
 msgstr ""
 
-msgid "Cutover completed: "
+msgid "Go-live completed: "
 msgstr ""
 
-msgid "Cutover execution rejected: "
+msgid "Go-live refused: "
 msgstr ""
 
-msgid "Approved Cutover Plan ID:"
+msgid "Approved Go-Live Plan ID:"
 msgstr ""
 
-msgid "Execute Governed Cutover"
+msgid "Execute Go-Live"
 msgstr ""
 
 msgid "Compensation Governance"
@@ -12586,7 +12586,7 @@ msgstr ""
 msgid "Legacy Review"
 msgstr ""
 
-msgid "Governed Correction"
+msgid "Correction"
 msgstr ""
 
 msgid "Source Reference:"
@@ -12628,7 +12628,7 @@ msgstr ""
 msgid "Create Budget Version"
 msgstr ""
 
-msgid "CMP-001 stores immutable effective-dated configuration. No statutory rates, currency conversions or country defaults are inferred."
+msgid "Compensation setup is stored as effective-dated versions that cannot be changed. No statutory rates, currency conversions or country defaults are assumed."
 msgstr ""
 
 msgid "Compensation Payroll Mapping"
@@ -12640,10 +12640,10 @@ msgstr ""
 msgid "Mapping rejected: "
 msgstr ""
 
-msgid "PAY-CORE-003 Element Version ID:"
+msgid "Payroll Element Version ID:"
 msgstr ""
 
-msgid "PAY-CORE-003 Input Definition ID:"
+msgid "Payroll Input Definition ID:"
 msgstr ""
 
 msgid "Create Mapping Successor"
@@ -12844,13 +12844,13 @@ msgstr ""
 msgid "Employee maintenance access is also required."
 msgstr ""
 
-msgid "Compatibility operation refused. Check current revision, ownership, parity and audit availability."
+msgid "Record sync refused. Check the current revision, ownership, matching records and that the audit trail is available."
 msgstr ""
 
-msgid "Compatibility operation completed."
+msgid "Record sync completed."
 msgstr ""
 
-msgid "Company compatibility policy is unavailable."
+msgid "The company record sync setting is unavailable."
 msgstr ""
 
 msgid "Current mode"
@@ -12871,7 +12871,7 @@ msgstr ""
 msgid "Compare and Apply Mode"
 msgstr ""
 
-msgid "Active mode requires full company parity. Fallback keeps compatibility reads; payroll still requires verified inputs."
+msgid "Active mode needs every employee record to match. Fallback mode keeps reading the older employee records; payroll still needs verified inputs."
 msgstr ""
 
 msgid "Employee number to rebuild"
@@ -12945,7 +12945,7 @@ msgstr ""
 msgid "Identity / Tax Changes:"
 msgstr ""
 
-msgid "Governed identifier change"
+msgid "Change identifier"
 msgstr ""
 
 msgid "Submit identifier verification request"
@@ -12984,7 +12984,7 @@ msgstr ""
 msgid "Bank Detail Changes:"
 msgstr ""
 
-msgid "Governed bank-detail change"
+msgid "Change bank details"
 msgstr ""
 
 msgid "Submit bank verification request"
@@ -12996,7 +12996,7 @@ msgstr ""
 msgid "Payment Election:"
 msgstr ""
 
-msgid "Manage governed bank payment election"
+msgid "Manage bank payment election"
 msgstr ""
 
 msgid "Emergency Contact"
@@ -13689,37 +13689,37 @@ msgstr ""
 msgid "Save Working Days"
 msgstr ""
 
-msgid "Governed Identifier Change"
+msgid "Identifier Change"
 msgstr ""
 
 msgid "Restricted identity verification authority is required."
 msgstr ""
 
-msgid "Software Upgrade must be completed before governed identifier changes are available."
+msgid "Software Upgrade must be completed before identifier changes are available."
 msgstr ""
 
-msgid "The governed change could not be prepared."
+msgid "The change could not be prepared."
 msgstr ""
 
 msgid "Reauthentication is temporarily unavailable. No identifier change was made."
 msgstr ""
 
-msgid "The governed change could not be prepared. No identifier change was made."
+msgid "The change could not be prepared. No identifier change was made."
 msgstr ""
 
-msgid "The governed change confirmation was rejected."
+msgid "The change confirmation was refused."
 msgstr ""
 
 msgid "The entered details do not match the action that was reauthenticated. Re-enter the exact prepared details."
 msgstr ""
 
-msgid "The governed identifier change was not completed. No partial identifier change was retained."
+msgid "The identifier change was not completed. No partial identifier change was kept."
 msgstr ""
 
 msgid "This route replaces one current verified and independently approved identifier with a new unverified successor. It never reveals the stored identifier value."
 msgstr ""
 
-msgid "Governed identifier successor created. The successor remains unverified and unapproved."
+msgid "New identifier recorded. It stays unverified and unapproved until it is verified."
 msgstr ""
 
 msgid "Continue with the existing identifier verification request, independent approval, opaque evidence registration, and verification-promotion workflow before the successor can be treated as verified."
@@ -13759,16 +13759,16 @@ msgstr ""
 msgid "Create Unverified Successor"
 msgstr ""
 
-msgid "Prepare governed identifier change"
+msgid "Prepare identifier change"
 msgstr ""
 
-msgid "No current verified and independently approved identifier is eligible for governed supersession."
+msgid "No current verified and independently approved identifier can be replaced."
 msgstr ""
 
 msgid "Current identifier:"
 msgstr ""
 
-msgid "Reauthenticate for Governed Change"
+msgid "Sign In Again to Change"
 msgstr ""
 
 msgid "Back to Employee Maintenance"
@@ -13808,7 +13808,7 @@ msgstr ""
 msgid "Evidence #%d is now bound to the approved request and final checker."
 msgstr ""
 
-msgid "The identifier remains unverified and unapproved until the accepted evidence-bound promotion command is invoked through its separately governed continuation. No promotion ran from this page."
+msgid "The identifier stays unverified and unapproved until a separate approval step accepts the evidence. Nothing was approved on this page."
 msgstr ""
 
 msgid "Continue to Identifier Verification Promotion"
@@ -13956,7 +13956,7 @@ msgstr ""
 msgid "Identifier Verification Request"
 msgstr ""
 
-msgid "Software Upgrade must be completed before governed identifier verification requests are available."
+msgid "Software Upgrade must be completed before identifier verification requests are available."
 msgstr ""
 
 msgid "The verification request could not be prepared."
@@ -13977,7 +13977,7 @@ msgstr ""
 msgid "The verification request was not submitted. No partial verification state was retained."
 msgstr ""
 
-msgid "This route starts verification only for a current unverified successor created by governed identifier supersession. It shows masked metadata only and does not verify or approve the identifier."
+msgid "This page starts verification only for a current unverified identifier that replaced an earlier one. It shows masked details only and does not verify or approve the identifier."
 msgstr ""
 
 msgid "Identifier verification request submitted for independent approval."
@@ -14007,13 +14007,13 @@ msgstr ""
 msgid "Prepare identifier verification request"
 msgstr ""
 
-msgid "No current unverified governed-supersession successor is eligible for a verification request."
+msgid "No current unverified replacement identifier is waiting for a verification request."
 msgstr ""
 
 msgid "Reauthenticate for Verification Request"
 msgstr ""
 
-msgid "Back to Governed Identifier Change"
+msgid "Back to Identifier Change"
 msgstr ""
 
 msgid "Import/Export Attendance"
@@ -14034,7 +14034,7 @@ msgid "Batch quarantined. Accepted: %s, Quarantined: %s"
 msgstr ""
 
 #, php-format
-msgid "Governed raw-event import complete. Accepted/replayed: %s, Quarantined: %s"
+msgid "Time event import complete. Accepted or already imported: %s, held for review: %s"
 msgstr ""
 
 msgid "CSV File:"
@@ -14301,13 +14301,13 @@ msgstr ""
 msgid "The selected Job is outside the maintained administrator-writer scope."
 msgstr ""
 
-msgid "Governed Leave Policies"
+msgid "Leave Policies"
 msgstr ""
 
 msgid "Leave policy was not created: "
 msgstr ""
 
-msgid "Governed leave policy version created. Immutable SHA-256: "
+msgid "Leave policy version created. Its fingerprint (SHA-256): "
 msgstr ""
 
 msgid "Version ID"
@@ -14319,7 +14319,7 @@ msgstr ""
 msgid "SHA-256"
 msgstr ""
 
-msgid "Policy versions are immutable. Create a new effective-dated successor to change governed policy. No statutory or jurisdictional defaults are assumed."
+msgid "Policy versions cannot be changed. To change a policy, create a new version with its own effective date. No statutory or local defaults are assumed."
 msgstr ""
 
 msgid "Policy Code:"
@@ -14331,13 +14331,13 @@ msgstr ""
 msgid "Employer Policy"
 msgstr ""
 
-msgid "Governed Country/Policy Pack"
+msgid "Country/Policy Pack"
 msgstr ""
 
 msgid "Collective Agreement"
 msgstr ""
 
-msgid "Legacy Migration Evidence"
+msgid "Opening Balance Evidence"
 msgstr ""
 
 msgid "Employment Type ID (optional):"
@@ -14542,18 +14542,18 @@ msgid "HR Data Check"
 msgstr ""
 
 #, php-format
-msgid "Migration profile is incomplete: %s error(s), %s skipped check(s)."
+msgid "HR data check is incomplete: %s error(s), %s skipped check(s)."
 msgstr ""
 
 #, php-format
-msgid "Migration profile found %s blocking check(s). No migration or cutover is authorized."
+msgid "HR data check found %s blocking problem(s). Do not import or go live until they are fixed."
 msgstr ""
 
 #, php-format
-msgid "Migration profile found %s review item(s)."
+msgid "HR data check found %s item(s) to review."
 msgstr ""
 
-msgid "Migration profile completed with no aggregate anomalies."
+msgid "HR data check completed with no problems found."
 msgstr ""
 
 msgid "Re-run Validation"
@@ -14840,37 +14840,37 @@ msgstr ""
 msgid "Maximum Salary:"
 msgstr ""
 
-msgid "Governed Bank Detail Change"
+msgid "Bank Detail Change"
 msgstr ""
 
 msgid "Restricted bank-detail change authority is required."
 msgstr ""
 
-msgid "Software Upgrade must be completed before governed bank-detail changes are available."
+msgid "Software Upgrade must be completed before bank-detail changes are available."
 msgstr ""
 
-msgid "The governed bank-detail change could not be prepared."
+msgid "The bank-detail change could not be prepared."
 msgstr ""
 
 msgid "Reauthentication is temporarily unavailable. No bank-detail change was made."
 msgstr ""
 
-msgid "The governed bank-detail change could not be prepared. No bank-detail change was made."
+msgid "The bank-detail change could not be prepared. No bank-detail change was made."
 msgstr ""
 
-msgid "The governed bank-detail confirmation was rejected."
+msgid "The bank-detail confirmation was refused."
 msgstr ""
 
 msgid "The entered bank details do not match the action that was reauthenticated. Re-enter the exact prepared details."
 msgstr ""
 
-msgid "The governed bank-detail change was not completed. No partial bank change was retained."
+msgid "The bank-detail change was not completed. No partial bank change was kept."
 msgstr ""
 
 msgid "This route replaces one current verified and independently approved normalized bank account with a new unverified successor. Stored bank details are never revealed."
 msgstr ""
 
-msgid "Governed bank-account successor created. The successor remains unverified and unapproved."
+msgid "New bank account recorded. It stays unverified and unapproved until it is verified."
 msgstr ""
 
 msgid "The successor must complete the accepted independent bank verification request, approval, opaque evidence registration, and verification-promotion workflow before it can be treated as verified. It is not a payment election or payment binding."
@@ -14916,10 +14916,10 @@ msgstr ""
 msgid "Create Unverified Bank Successor"
 msgstr ""
 
-msgid "Prepare governed bank-detail change"
+msgid "Prepare bank-detail change"
 msgstr ""
 
-msgid "No current verified and independently approved normalized bank account is eligible for governed supersession."
+msgid "No current verified and independently approved bank account can be replaced."
 msgstr ""
 
 msgid "Current bank account:"
@@ -14928,7 +14928,7 @@ msgstr ""
 msgid "verified / approved"
 msgstr ""
 
-msgid "Reauthenticate for Governed Bank Change"
+msgid "Sign In Again to Change Bank Details"
 msgstr ""
 
 msgid "Bank Account Verification Evidence"
@@ -14982,7 +14982,7 @@ msgstr ""
 msgid "The bank account was not promoted. The command retained no partial verification or approval state."
 msgstr ""
 
-msgid "This final-checker continuation promotes only an exact current governed bank-account successor whose approved request and opaque evidence remain bound to the same final checker and to the already-consumed evidence-registration assurance. It never reveals bank plaintext and consumes no second assurance event."
+msgid "This final approval step approves only the current replacement bank account whose approved request and evidence are assigned to you as the final checker, using the sign-in check you already completed. It never shows the full bank details and asks for no second sign-in check."
 msgstr ""
 
 msgid "Bank-account verification and approval promoted."
@@ -15019,7 +15019,7 @@ msgstr ""
 msgid "Bank Verification Request"
 msgstr ""
 
-msgid "Software Upgrade must be completed before governed bank verification requests are available."
+msgid "Software Upgrade must be completed before bank verification requests are available."
 msgstr ""
 
 msgid "The bank verification request could not be prepared."
@@ -15037,7 +15037,7 @@ msgstr ""
 msgid "The bank verification request was not submitted. No partial bank verification state was retained."
 msgstr ""
 
-msgid "This route starts verification only for a current unverified bank-account successor created by governed supersession and only when the requester is not the original supersession maker. It shows masked metadata only and does not verify or approve the bank account."
+msgid "This page starts verification only for a current unverified bank account that replaced an earlier one, and only when you did not enter the change yourself. It shows masked details only and does not verify or approve the bank account."
 msgstr ""
 
 msgid "Bank-account verification request submitted for independent approval."
@@ -15064,7 +15064,7 @@ msgstr ""
 msgid "Prepare bank verification request"
 msgstr ""
 
-msgid "No current unverified governed-supersession bank successor is eligible for a verification request by this requester."
+msgid "No current unverified replacement bank account is waiting for a verification request from you."
 msgstr ""
 
 msgid "unverified / unapproved"
@@ -15073,7 +15073,7 @@ msgstr ""
 msgid "Reauthenticate for Bank Verification Request"
 msgstr ""
 
-msgid "Back to Governed Bank Detail Change"
+msgid "Back to Bank Detail Change"
 msgstr ""
 
 msgid "Bank Payment Election"
@@ -15082,7 +15082,7 @@ msgstr ""
 msgid "Dedicated bank payment-election authority is required."
 msgstr ""
 
-msgid "Software Upgrade must be completed before governed payment elections are available."
+msgid "Software Upgrade must be completed before payment elections are available."
 msgstr ""
 
 msgid "The payment-election action could not be prepared."
@@ -15121,7 +15121,7 @@ msgstr ""
 msgid "The payment-election approval custody changed before confirmation."
 msgstr ""
 
-msgid "Approved through governed bank payment-election continuation."
+msgid "Approved in the bank payment election step."
 msgstr ""
 
 msgid "Final approval was not committed. The approval action, assurance consumption, and election promotion were rolled back together."
@@ -15183,7 +15183,7 @@ msgstr ""
 msgid "Create payment election"
 msgstr ""
 
-msgid "No verified and approved governed bank account is currently eligible."
+msgid "No verified and approved bank account can be chosen now."
 msgstr ""
 
 msgid "Reauthenticate to Submit Election"
@@ -15525,10 +15525,10 @@ msgstr ""
 msgid "Current Access Role"
 msgstr ""
 
-msgid "Governed talent export is not enabled for this company version."
+msgid "Talent Export"
 msgstr ""
 
-msgid "Talent Export"
+msgid "Talent export is not enabled for this company version."
 msgstr ""
 
 msgid "Invalid talent export request."
@@ -15537,10 +15537,10 @@ msgstr ""
 msgid "Talent export rejected: "
 msgstr ""
 
-msgid "Governed performance export is not enabled for this company version."
+msgid "Performance Export"
 msgstr ""
 
-msgid "Performance Export"
+msgid "Performance export is not enabled for this company version."
 msgstr ""
 
 msgid "Invalid performance export request."
@@ -15549,7 +15549,7 @@ msgstr ""
 msgid "Performance export rejected: "
 msgstr ""
 
-msgid "Governed talent browser access is not enabled until database version 1.0.945."
+msgid "Talent records are not enabled until database version 1.0.945."
 msgstr ""
 
 msgid "Skill definition rejected: "
@@ -15582,7 +15582,7 @@ msgstr ""
 msgid "Certification evidence query rejected: "
 msgstr ""
 
-msgid "Governed performance browser access is not enabled until database version 1.0.960."
+msgid "Performance records are not enabled until database version 1.0.960."
 msgstr ""
 
 msgid "Performance cycle rejected: "
@@ -15606,7 +15606,7 @@ msgstr ""
 msgid "Performance query rejected: "
 msgstr ""
 
-msgid "Governed performance workflow transitions are not enabled until database version 1.0.964."
+msgid "Performance review steps are not enabled until database version 1.0.964."
 msgstr ""
 
 msgid "Performance workflow transition rejected: "
@@ -15627,7 +15627,7 @@ msgstr ""
 msgid "Performance finalized with immutable event ID "
 msgstr ""
 
-msgid "This governed surface is limited to authenticated company-scoped SA_HRSETTINGS users. It appends immutable definitions/evidence and reads one exact employee at a time. From database version 1.0.960 the bounded performance surface may register cycles, review subjects and minimized assessment evidence. From 1.0.964 it may append only open-to-submitted and submitted-to-reviewed workflow events; from 1.0.965 reviewed subjects may be finalized using a deterministic mean of immutable manager/reviewer numeric ratings. These workflow/score artifacts are descriptive evidence only: they cannot mutate legacy appraisal, compensation, payroll/accounting, or make employment decisions. performance export remains disabled."
+msgid "This page is for users with the HR settings access area in this company. It adds definitions and evidence that cannot be changed afterwards, and shows one employee at a time. From database version 1.0.960 it can record review cycles, the employees under review and their assessments. From 1.0.964 a review can move from open to submitted and from submitted to reviewed; from 1.0.965 a reviewed employee can be finalized with the average of the manager and reviewer ratings. These steps and scores are records only: they do not change appraisals, compensation, payroll or accounting, and they make no employment decisions. Performance export stays turned off."
 msgstr ""
 
 msgid "Register skill definition"
@@ -15726,7 +15726,7 @@ msgstr ""
 msgid "Restricted employee evidence view"
 msgstr ""
 
-msgid "View Governed Talent Evidence"
+msgid "View Talent Records"
 msgstr ""
 
 msgid "Register performance cycle"
@@ -15798,7 +15798,7 @@ msgstr ""
 msgid "Restricted performance view"
 msgstr ""
 
-msgid "View Governed Performance Evidence"
+msgid "View Performance Records"
 msgstr ""
 
 msgid "Append performance workflow event"
@@ -15822,13 +15822,13 @@ msgstr ""
 msgid "Exact Employee ID for bounded performance export:"
 msgstr ""
 
-msgid "Export Governed Performance CSV"
+msgid "Export Performance CSV"
 msgstr ""
 
 msgid "Exact Employee ID for bounded export:"
 msgstr ""
 
-msgid "Export Governed Talent CSV"
+msgid "Export Talent CSV"
 msgstr ""
 
 msgid "Employee skill evidence"
@@ -16062,25 +16062,25 @@ msgstr ""
 msgid "Course"
 msgstr ""
 
-msgid "The governed Typed Attribute request was rejected."
+msgid "The custom field request was refused."
 msgstr ""
 
 msgid "The selected normalized subject does not exist or is not available."
 msgstr ""
 
-msgid "The governed Typed Attribute value was not written. Authorization, definition, predecessor custody, or validation failed closed."
+msgid "The custom field value was not saved: your access, the field definition, the previous value or the validation did not allow it."
 msgstr ""
 
-msgid "Governed Typed Attribute value version appended successfully."
+msgid "Custom field value saved."
 msgstr ""
 
-msgid "Unsupported Typed Attribute route action."
+msgid "Unknown custom field action."
 msgstr ""
 
 msgid "Employee Custom Fields"
 msgstr ""
 
-msgid "Employee-management authority is also required for governed Typed Attribute values."
+msgid "Custom field values also need the employee management access area."
 msgstr ""
 
 msgid "This route operates on one exact normalized Person, Worker, Employment, or Assignment at a time. It does not enumerate subjects, map legacy custom_data, provide bulk import/export, retire definitions, or feed payroll."
@@ -16098,10 +16098,10 @@ msgstr ""
 msgid "Subject ID:"
 msgstr ""
 
-msgid "Load Governed Values"
+msgid "Show Values"
 msgstr ""
 
-msgid "Current Typed Attribute values are unavailable because authorization, definition, value-chain, or encrypted custody is ambiguous."
+msgid "Current custom field values cannot be shown because your access, a field definition, the value history or the encrypted storage is unclear."
 msgstr ""
 
 msgid "Current Authorized Values"
@@ -16131,13 +16131,13 @@ msgstr ""
 msgid "Effective from (YYYY-MM-DD HH:MM:SS):"
 msgstr ""
 
-msgid "Append Governed Value Version"
+msgid "Save New Value"
 msgstr ""
 
-msgid "Writable Typed Attribute definitions are unavailable because authorization or definition custody is ambiguous."
+msgid "No custom field can be edited because your access or the field definitions are unclear."
 msgstr ""
 
-msgid "No currently effective Typed Attribute definition is writable for this subject under the current explicit object-scope permissions."
+msgid "Your access allows no currently effective custom field to be edited for this employee."
 msgstr ""
 
 msgid "Manage Work Locations"
@@ -16683,7 +16683,7 @@ msgstr ""
 msgid "Predecessor Enrollment ID:"
 msgstr ""
 
-msgid "Record Governed Election"
+msgid "Record Election"
 msgstr ""
 
 msgid "Authoritative Dependant ID:"
@@ -16780,7 +16780,7 @@ msgstr ""
 msgid "Append Configured Event Type"
 msgstr ""
 
-msgid "BEN does not invent national qualifying-life-event definitions; event types must come from explicit governed configuration."
+msgid "Benefits defines no national qualifying life events itself; event types must be set up explicitly."
 msgstr ""
 
 msgid "A life event whose type needs approval is approved by another user in the Approval Dashboard."
@@ -16807,16 +16807,16 @@ msgstr ""
 msgid "Benefit Payroll and Balance Handoff"
 msgstr ""
 
-msgid "PAY-CORE-003 handoff recorded: "
-msgstr ""
-
 msgid "Payroll handoff rejected: "
 msgstr ""
 
-msgid "Authoritative PAY-CORE-006 movement receipt recorded: "
+msgid "Payroll input handoff recorded: "
 msgstr ""
 
 msgid "Balance handoff rejected: "
+msgstr ""
+
+msgid "Payroll balance movement receipt recorded: "
 msgstr ""
 
 msgid "Payroll Period ID:"
@@ -16825,25 +16825,25 @@ msgstr ""
 msgid "Command Key:"
 msgstr ""
 
-msgid "Send Governed Approved Input"
+msgid "Send Approved Input"
 msgstr ""
 
 msgid "Balance Mapping ID:"
 msgstr ""
 
-msgid "PAY-CORE-006 Movement ID:"
+msgid "Payroll Balance Movement ID:"
 msgstr ""
 
-msgid "PAY-CORE-006 Movement SHA-256:"
+msgid "Payroll Balance Movement SHA-256:"
 msgstr ""
 
 msgid "Record Verified Balance Movement Boundary"
 msgstr ""
 
-msgid "The balance boundary records only a verified authoritative PAY-CORE-006 movement; BEN cannot create balance movements here."
+msgid "This records only a verified payroll balance movement; Benefits cannot create balance movements here."
 msgstr ""
 
-msgid "Governed Base Compensation Award"
+msgid "Base Compensation Award"
 msgstr ""
 
 msgid "Award request rejected: "
@@ -16897,7 +16897,7 @@ msgstr ""
 msgid "Compensation Payroll Handoff"
 msgstr ""
 
-msgid "PAY-CORE-003 approved input recorded: "
+msgid "Approved payroll input recorded: "
 msgstr ""
 
 msgid "Award Receipt ID:"
@@ -16906,7 +16906,7 @@ msgstr ""
 msgid "Handoff Idempotency Key:"
 msgstr ""
 
-msgid "Send Approved Base Award to PAY-CORE-003"
+msgid "Send Approved Base Award to Payroll"
 msgstr ""
 
 msgid "This route does not calculate payroll, post payroll, create GL entries, execute payments, or calculate tax."
@@ -17424,7 +17424,7 @@ msgstr ""
 msgid "New Work Location selection is invalid."
 msgstr ""
 
-msgid "Work Authorization Jurisdiction is required and must be an explicit governed jurisdiction code."
+msgid "Work Authorization Jurisdiction is required and must be a set-up jurisdiction code."
 msgstr ""
 
 msgid "New Manager selection is invalid."
@@ -17445,7 +17445,7 @@ msgstr ""
 msgid "A secure server-owned Employee Transfer retry key could not be created. No transfer was submitted or applied."
 msgstr ""
 
-msgid "Could not submit the Employee Transfer lifecycle command. Work Authorization readiness, governed jurisdiction custody, and maker/checker prerequisites must all pass. No direct transfer fallback exists; no employee or assignment change was applied."
+msgid "Could not submit the employee transfer. The work authorization setup, the jurisdiction and the maker/checker approval setup must all be ready. There is no direct transfer; no employee or assignment change was made."
 msgstr ""
 
 #, php-format
@@ -17558,14 +17558,14 @@ msgstr ""
 msgid "Leave days must be greater than zero."
 msgstr ""
 
-msgid "Governed pending leave requests are immutable after reservation. Cancel this request and create a successor request."
+msgid "A pending leave request cannot be changed once its days are reserved. Cancel it and create a new request."
 msgstr ""
 
 msgid "Leave request has been updated."
 msgstr ""
 
 #, php-format
-msgid "Leave request was not created because governed leave validation failed: %s"
+msgid "Leave request was not created because the leave check failed: %s"
 msgstr ""
 
 msgid "Leave request has been created and automatically approved."
@@ -17594,10 +17594,10 @@ msgid "The leave request could not be cancelled."
 msgstr ""
 
 #, php-format
-msgid "The governed leave request could not be cancelled: %s"
+msgid "The leave request could not be cancelled: %s"
 msgstr ""
 
-msgid "Selected pending request has been cancelled with governed reservation release evidence."
+msgid "The selected pending request has been cancelled and its reserved days released."
 msgstr ""
 
 msgid "Only pending requests can be edited."
@@ -17863,11 +17863,11 @@ msgid "Payroll period is already pending in the core approval workflow."
 msgstr ""
 
 #, php-format
-msgid "PAY-CORE-010 approval scope could not be verified (%s)."
+msgid "The payroll result approval scope could not be verified (%s)."
 msgstr ""
 
 #, php-format
-msgid "PAY-CORE-010 approval intent could not be created (%s)."
+msgid "The payroll result approval could not be created (%s)."
 msgstr ""
 
 #, php-format
@@ -18946,13 +18946,13 @@ msgstr ""
 msgid "Item standard costs"
 msgstr ""
 
-msgid "Independently review governed payroll journal intent and mapping evidence"
+msgid "Independently review payroll journal intent and mapping evidence"
 msgstr ""
 
-msgid "Post independently approved governed payroll journals to GL"
+msgid "Post independently approved payroll journals to GL"
 msgstr ""
 
-msgid "Reverse or repost governed payroll journals under controlled recovery"
+msgid "Reverse or repost payroll journals under controlled recovery"
 msgstr ""
 
 msgid "GL analytical reports and inquiries"
@@ -19102,97 +19102,97 @@ msgstr ""
 msgid "Approve reviewed employee identity links"
 msgstr ""
 
-msgid "Propose governed employee bank-detail supersession"
+msgid "Propose employee bank-detail supersession"
 msgstr ""
 
-msgid "Manage governed employee bank payment elections"
+msgid "Manage employee bank payment elections"
 msgstr ""
 
-msgid "Manage governed employee work authorization"
+msgid "Manage employee work authorization"
 msgstr ""
 
-msgid "Verify governed employee work authorization"
+msgid "Verify employee work authorization"
 msgstr ""
 
-msgid "Manage governed typed attribute definitions"
+msgid "Manage custom field definitions"
 msgstr ""
 
-msgid "Approve governed typed attribute definitions"
+msgid "Approve custom field definitions"
 msgstr ""
 
-msgid "Manage governed typed attribute values"
+msgid "Manage custom field values"
 msgstr ""
 
-msgid "View governed typed attribute values"
+msgid "View custom field values"
 msgstr ""
 
-msgid "Access confidential/restricted typed attribute values"
+msgid "Access confidential/restricted custom field values"
 msgstr ""
 
-msgid "Access HR-owned typed attribute values"
+msgid "Access HR-owned custom field values"
 msgstr ""
 
-msgid "Access payroll-owned typed attribute values"
+msgid "Access payroll-owned custom field values"
 msgstr ""
 
-msgid "Access security-owned typed attribute values"
+msgid "Access security-owned custom field values"
 msgstr ""
 
-msgid "Access localization-owned typed attribute values"
+msgid "Access localization-owned custom field values"
 msgstr ""
 
-msgid "Manage typed attribute definition lifecycle"
+msgid "Manage custom field definition lifecycle"
 msgstr ""
 
-msgid "Approve typed attribute definition lifecycle"
+msgid "Approve custom field definition lifecycle"
 msgstr ""
 
-msgid "View restricted legacy typed attribute mapping inventory"
+msgid "View restricted legacy custom field mapping inventory"
 msgstr ""
 
-msgid "Manage explicit legacy typed attribute mappings"
+msgid "Manage explicit legacy custom field mappings"
 msgstr ""
 
-msgid "Approve explicit legacy typed attribute mappings"
+msgid "Approve explicit legacy custom field mappings"
 msgstr ""
 
-msgid "Execute approved legacy typed attribute conversion"
+msgid "Execute approved legacy custom field conversion"
 msgstr ""
 
-msgid "View legacy typed attribute conversion reconciliation status"
+msgid "View legacy custom field conversion reconciliation status"
 msgstr ""
 
-msgid "View bounded legacy typed attribute bulk-conversion candidates"
+msgid "View bounded legacy custom field bulk-conversion candidates"
 msgstr ""
 
-msgid "Create bounded legacy typed attribute conversion batch drafts"
+msgid "Create bounded legacy custom field conversion batch drafts"
 msgstr ""
 
-msgid "Approve bounded legacy typed attribute conversion batches"
+msgid "Approve bounded legacy custom field conversion batches"
 msgstr ""
 
-msgid "Execute approved bounded legacy typed attribute conversion batches"
+msgid "Execute approved bounded legacy custom field conversion batches"
 msgstr ""
 
-msgid "Forward-reauthorize expired unexecuted legacy typed attribute conversion batches"
+msgid "Forward-reauthorize expired unexecuted legacy custom field conversion batches"
 msgstr ""
 
-msgid "View legacy Typed Attribute bulk-conversion reconciliation evidence"
+msgid "View legacy custom field bulk-conversion reconciliation evidence"
 msgstr ""
 
-msgid "Create recovery-bound legacy Typed Attribute cleanup authorization requests"
+msgid "Create recovery-bound legacy custom field cleanup authorization requests"
 msgstr ""
 
-msgid "Approve recovery-bound legacy Typed Attribute cleanup authorization requests"
+msgid "Approve recovery-bound legacy custom field cleanup authorization requests"
 msgstr ""
 
-msgid "Execute approved reconciled legacy Typed Attribute cleanup requests"
+msgid "Execute approved reconciled legacy custom field cleanup requests"
 msgstr ""
 
-msgid "Forward-reauthorize expired unexecuted legacy Typed Attribute cleanup requests"
+msgid "Forward-reauthorize expired unexecuted legacy custom field cleanup requests"
 msgstr ""
 
-msgid "View post-cleanup legacy Typed Attribute completion evidence"
+msgid "View post-cleanup legacy custom field completion evidence"
 msgstr ""
 
 msgid "Create reviewed ESS account-to-Worker identity link requests"
@@ -19219,160 +19219,160 @@ msgstr ""
 msgid "Execute approved bounded ESS self-profile changes"
 msgstr ""
 
-msgid "Manage PAY-RULE decision/rate artifact and import candidates"
+msgid "Manage payroll rule decision and rate tables and import candidates"
 msgstr ""
 
-msgid "Independently review PAY-RULE legacy import packages"
+msgid "Independently review payroll rule legacy import packages"
 msgstr ""
 
-msgid "Execute approved PAY-RULE imports for simulation custody"
+msgid "Execute approved payroll rule imports for simulation"
 msgstr ""
 
-msgid "Author governed PAY-RULE lifecycle drafts"
+msgid "Author payroll rule lifecycle drafts"
 msgstr ""
 
-msgid "Independently review governed PAY-RULE lifecycle drafts"
+msgid "Independently review payroll rule lifecycle drafts"
 msgstr ""
 
-msgid "Publish reviewed PAY-RULE lifecycle versions as governance evidence"
+msgid "Publish reviewed payroll rule lifecycle versions as governance evidence"
 msgstr ""
 
-msgid "Withdraw or supersede published PAY-RULE lifecycle versions"
+msgid "Withdraw or supersede published payroll rule lifecycle versions"
 msgstr ""
 
-msgid "Declare restricted emergency PAY-RULE version changes"
+msgid "Declare restricted emergency payroll rule version changes"
 msgstr ""
 
-msgid "Manage governed PAY-RULE jurisdiction facts and applicability metadata"
+msgid "Manage payroll rule jurisdiction facts and applicability metadata"
 msgstr ""
 
-msgid "Execute governed PAY-RULE jurisdiction and precedence resolution"
+msgid "Execute payroll rule jurisdiction and precedence resolution"
 msgstr ""
 
-msgid "Inventory and custody PAY-RULE legacy migration candidates"
+msgid "Inventory payroll rule legacy conversion candidates"
 msgstr ""
 
-msgid "Independently review PAY-RULE migration exceptions and bindings"
+msgid "Independently review payroll rule conversion exceptions and bindings"
 msgstr ""
 
-msgid "Execute non-authoritative PAY-RULE shadow comparisons"
+msgid "Execute non-authoritative payroll rule shadow comparisons"
 msgstr ""
 
-msgid "Approve evidence-complete PAY-RULE activation eligibility"
+msgid "Approve evidence-complete payroll rule activation eligibility"
 msgstr ""
 
-msgid "Execute approved scoped PAY-RULE activation commands"
+msgid "Execute approved scoped payroll rule activation commands"
 msgstr ""
 
-msgid "Execute authorized PAY-RULE failback to the legacy rule path"
+msgid "Execute authorized payroll rule failback to the legacy rule path"
 msgstr ""
 
-msgid "Propose governed PAY-CORE calendar, group and migration changes"
+msgid "Propose payroll calendar, group and conversion changes"
 msgstr ""
 
-msgid "Independently review governed PAY-CORE proposals and migrations"
+msgid "Independently review payroll proposals and conversions"
 msgstr ""
 
-msgid "Execute approved bounded PAY-CORE seed and migration commands"
+msgid "Execute approved bounded payroll seed and conversion commands"
 msgstr ""
 
-msgid "Write approved PAY-CORE payroll inputs under explicit evidence custody"
+msgid "Write approved payroll inputs with their evidence"
 msgstr ""
 
-msgid "Write reason-bound governed PAY-CORE approved-input overrides"
+msgid "Write reason-bound payroll approved-input overrides"
 msgstr ""
 
-msgid "Seal immutable PAY-CORE execution input snapshots"
+msgid "Seal immutable payroll execution input snapshots"
 msgstr ""
 
-msgid "Write immutable PAY-CORE execution results, lines and minimized traces"
+msgid "Write immutable payroll execution results, lines and minimized traces"
 msgstr ""
 
-msgid "Independently verify PAY-CORE immutable result integrity"
+msgid "Independently verify payroll immutable result integrity"
 msgstr ""
 
-msgid "Record governed PAY-CORE reconciliation and recovery evidence"
+msgid "Record payroll reconciliation and recovery evidence"
 msgstr ""
 
-msgid "Record non-destructive PAY-CORE archive and restore evidence"
+msgid "Record non-destructive payroll archive and restore evidence"
 msgstr ""
 
-msgid "Execute deterministic PAY-CORE calculation plans against sealed snapshots"
+msgid "Execute deterministic payroll calculation plans against sealed snapshots"
 msgstr ""
 
-msgid "Define governed PAY-CORE balance and accumulator definitions"
+msgid "Define payroll balance and accumulator definitions"
 msgstr ""
 
-msgid "Independently review PAY-CORE balance opening and reconciliation evidence"
+msgid "Independently review payroll balance opening and reconciliation evidence"
 msgstr ""
 
-msgid "Append governed PAY-CORE balance movements and opening conversions"
+msgid "Append payroll balance movements and opening conversions"
 msgstr ""
 
-msgid "View scoped governed PAY-CORE balance projections"
+msgid "View scoped payroll balance projections"
 msgstr ""
 
-msgid "Propose governed PAY-CORE retro, correction and reversal commands"
+msgid "Propose payroll retro, correction and reversal commands"
 msgstr ""
 
-msgid "Independently review PAY-CORE retro evidence and correction plans"
+msgid "Independently review payroll retro evidence and correction plans"
 msgstr ""
 
-msgid "Execute approved bounded PAY-CORE retro correction and recovery commands"
+msgid "Execute approved bounded payroll retro correction and recovery commands"
 msgstr ""
 
-msgid "View scoped PAY-CORE retro lineage and obligation evidence"
+msgid "View scoped payroll retro lineage and obligation evidence"
 msgstr ""
 
-msgid "Manage governed PAY-CORE validation definitions and threshold policies"
+msgid "Manage payroll validation definitions and threshold policies"
 msgstr ""
 
-msgid "Execute scoped PAY-CORE validators and variance commands"
+msgid "Execute scoped payroll validators and variance commands"
 msgstr ""
 
-msgid "Independently review PAY-CORE validation and reconciliation evidence"
+msgid "Independently review payroll validation and reconciliation evidence"
 msgstr ""
 
-msgid "Resolve governed PAY-CORE validation findings"
+msgid "Resolve payroll validation findings"
 msgstr ""
 
-msgid "Sign off exact immutable PAY-CORE readiness evidence"
+msgid "Sign off exact immutable payroll readiness evidence"
 msgstr ""
 
-msgid "Start governed restartable PAY-CORE payroll runs"
+msgid "Start restartable payroll runs"
 msgstr ""
 
-msgid "Execute bounded PAY-CORE payroll run chunks and finalization"
+msgid "Execute bounded payroll run chunks and finalization"
 msgstr ""
 
-msgid "Execute forward-only PAY-CORE run recovery and reconciliation"
+msgid "Execute forward-only payroll run recovery and reconciliation"
 msgstr ""
 
-msgid "Prepare governed PAY-CORE approval and legacy projection evidence"
+msgid "Prepare payroll approval and legacy projection evidence"
 msgstr ""
 
-msgid "Independently review PAY-CORE shadow parity and cutover readiness"
+msgid "Independently review payroll shadow parity and go-live readiness"
 msgstr ""
 
-msgid "Execute active PAY-CORE legacy payslip projection writes"
+msgid "Execute active payroll legacy payslip projection writes"
 msgstr ""
 
-msgid "Approve exact immutable PAY-CORE result sets through the central workflow"
+msgid "Approve exact immutable payroll result sets through the central workflow"
 msgstr ""
 
-msgid "Activate evidence-complete PAY-CORE projection authority"
+msgid "Activate evidence-complete payroll projection authority"
 msgstr ""
 
-msgid "Execute governed PAY-CORE projection fallback"
+msgid "Execute payroll projection fallback"
 msgstr ""
 
-msgid "Record forward-only PAY-CORE projection recovery evidence"
+msgid "Record forward-only payroll projection recovery evidence"
 msgstr ""
 
-msgid "Manage governed effective-dated work patterns"
+msgid "Manage effective-dated work patterns"
 msgstr ""
 
-msgid "Ingest governed raw time events"
+msgid "Ingest raw time events"
 msgstr ""
 
 msgid "Review assignment-scoped interpreted time evidence"
@@ -19381,43 +19381,43 @@ msgstr ""
 msgid "Approve reviewed time under independent evidence custody"
 msgstr ""
 
-msgid "Migrate legacy attendance into governed time custody"
+msgid "Convert legacy attendance into time records"
 msgstr ""
 
-msgid "Manage explicit approved-time to PAY-CORE-003 mappings"
+msgid "Manage explicit approved-time to payroll input mappings"
 msgstr ""
 
-msgid "Execute approved-time PAY-CORE-003 input adapters"
+msgid "Execute approved-time payroll input adapters"
 msgstr ""
 
-msgid "Manage governed overtime qualification policy evidence"
+msgid "Manage overtime qualification policy evidence"
 msgstr ""
 
-msgid "Qualify approved time under governed overtime policy"
+msgid "Qualify approved time under overtime policy"
 msgstr ""
 
-msgid "Ingest governed external time batches into raw-event custody"
+msgid "Ingest external time batches into raw time events"
 msgstr ""
 
-msgid "Manage governed external time connector contracts"
+msgid "Manage external time connector contracts"
 msgstr ""
 
-msgid "Execute qualified-overtime PAY-CORE-003 adapters"
+msgid "Execute qualified-overtime payroll input adapters"
 msgstr ""
 
-msgid "Manage governed effective-dated leave policy successors"
+msgid "Manage effective-dated leave policy successors"
 msgstr ""
 
-msgid "Inventory legacy leave evidence for governed opening migration"
+msgid "Inventory legacy leave balances for the opening conversion"
 msgstr ""
 
-msgid "Independently review leave opening migration evidence"
+msgid "Independently review leave opening conversion evidence"
 msgstr ""
 
-msgid "Execute governed leave ledger reservations, consumption and lifecycle movements"
+msgid "Execute leave ledger reservations, consumption and lifecycle movements"
 msgstr ""
 
-msgid "Append governed leave reconciliation and recovery evidence"
+msgid "Append leave reconciliation and recovery evidence"
 msgstr ""
 
 msgid "Execute explicitly authorized leave donation quantity transfers"
@@ -19426,40 +19426,40 @@ msgstr ""
 msgid "Record authorized leave cash-out quantity custody without payment authority"
 msgstr ""
 
-msgid "Manage explicit leave-to-PAY-CORE-003 mappings"
+msgid "Manage explicit leave-to-payroll-input mappings"
 msgstr ""
 
-msgid "Execute approved-leave PAY-CORE-003 input adapters"
+msgid "Execute approved-leave payroll input adapters"
 msgstr ""
 
-msgid "Manage governed compensation ranges, cycles, budgets and award requests"
+msgid "Manage compensation ranges, cycles, budgets and award requests"
 msgstr ""
 
-msgid "Independently review governed compensation custody and awards"
+msgid "Independently review compensation records and awards"
 msgstr ""
 
-msgid "Execute independently approved compensation cutovers and awards"
+msgid "Execute independently approved compensation go-lives and awards"
 msgstr ""
 
-msgid "Inventory and plan governed legacy compensation cutover"
+msgid "Inventory and plan the compensation go-live"
 msgstr ""
 
-msgid "Reconcile and recover governed compensation projections"
+msgid "Reconcile and recover compensation projections"
 msgstr ""
 
-msgid "Manage explicit compensation-to-PAY-CORE-003 mappings"
+msgid "Manage explicit compensation-to-payroll-input mappings"
 msgstr ""
 
-msgid "Execute compensation PAY-CORE-003 approved-input adapters"
+msgid "Execute compensation payroll input adapters"
 msgstr ""
 
-msgid "Manage governed optional benefit plans, versions and enrollment windows"
+msgid "Manage optional benefit plans, versions and enrollment windows"
 msgstr ""
 
-msgid "Create governed optional benefit elections and waivers"
+msgid "Create optional benefit elections and waivers"
 msgstr ""
 
-msgid "Independently review governed benefit life events"
+msgid "Independently review benefit life events"
 msgstr ""
 
 msgid "Execute independently reviewed benefit life events"
@@ -19474,7 +19474,7 @@ msgstr ""
 msgid "Manage minimized provider adapter contracts"
 msgstr ""
 
-msgid "Execute governed benefit contribution costing and arrears custody"
+msgid "Execute benefit contribution costing and arrears"
 msgstr ""
 
 msgid "Execute minimized benefit provider operations"
@@ -19486,7 +19486,7 @@ msgstr ""
 msgid "Manage explicit benefit-to-payroll and balance mappings"
 msgstr ""
 
-msgid "Execute governed benefit PAY-CORE handoffs"
+msgid "Execute benefit payroll handoffs"
 msgstr ""
 
 msgid "View server-scoped employee self service"
@@ -19498,7 +19498,7 @@ msgstr ""
 msgid "Submit server-scoped ESS leave requests"
 msgstr ""
 
-msgid "Initiate server-scoped governed benefit elections"
+msgid "Initiate server-scoped benefit elections"
 msgstr ""
 
 msgid "View server-scoped sensitive pay and payslip data"
@@ -19513,7 +19513,7 @@ msgstr ""
 msgid "Narrow and revoke effective-dated ESS delegation capabilities"
 msgstr ""
 
-msgid "Create governed country-pack activation lifecycle proposals"
+msgid "Create country-pack activation lifecycle proposals"
 msgstr ""
 
 msgid "Independently review country-pack activation impact and proposals"
@@ -19522,10 +19522,10 @@ msgstr ""
 msgid "Execute independently approved country-pack activation lifecycle changes"
 msgstr ""
 
-msgid "Recover or suspend governed country-pack activation lifecycle state"
+msgid "Recover or suspend country-pack activation lifecycle state"
 msgstr ""
 
-msgid "Technically validate governed country-pack certification evidence"
+msgid "Technically validate country-pack certification evidence"
 msgstr ""
 
 msgid "Independently review country-pack payroll certification evidence"
@@ -19543,7 +19543,7 @@ msgstr ""
 msgid "Emergency suspend or revoke country-pack certification claims"
 msgstr ""
 
-msgid "Reconcile and recover governed country-pack certification state"
+msgid "Reconcile and recover country-pack certification state"
 msgstr ""
 
 msgid "Manage scoped regulatory country-pack update audiences and recipients"
@@ -19552,7 +19552,7 @@ msgstr ""
 msgid "Acknowledge assigned scoped regulatory country-pack updates"
 msgstr ""
 
-msgid "Record governed reminders and escalations for scoped country-pack updates"
+msgid "Record reminders and escalations for scoped country-pack updates"
 msgstr ""
 
 msgid "Resolve scoped regulatory country-pack update notices with evidence"
@@ -19561,76 +19561,76 @@ msgstr ""
 msgid "Dispatch scoped regulatory country-pack update notifications to approved in-app provider"
 msgstr ""
 
-msgid "Prepare approved-result-bound governed payroll journal intent"
+msgid "Prepare approved-result-bound payroll journal intent"
 msgstr ""
 
-msgid "Prepare governed payroll payment intents and batches"
+msgid "Prepare payroll payment intents and batches"
 msgstr ""
 
-msgid "Independently review governed payroll payment intents and batches"
+msgid "Independently review payroll payment intents and batches"
 msgstr ""
 
 msgid "Release independently approved payroll payment batches"
 msgstr ""
 
-msgid "Transmit approved payroll payment artifacts through governed providers"
+msgid "Transmit approved payroll payment files through payment providers"
 msgstr ""
 
-msgid "Recover, return, reissue and reconcile governed payroll payments"
+msgid "Recover, return, reissue and reconcile payroll payments"
 msgstr ""
 
-msgid "Prepare governed statutory filing obligations and source custody"
+msgid "Prepare statutory filing obligations and source data"
 msgstr ""
 
-msgid "Independently review governed statutory filing obligations"
+msgid "Independently review statutory filing obligations"
 msgstr ""
 
-msgid "Authorize governed statutory filing artifacts after independent review"
+msgid "Authorize statutory filing files after independent review"
 msgstr ""
 
-msgid "Submit authorized statutory filing artifacts through governed connectors"
+msgid "Submit authorized statutory filing files through filing connectors"
 msgstr ""
 
-msgid "Recover, correct and amend governed statutory filing evidence"
+msgid "Recover, correct and amend statutory filing evidence"
 msgstr ""
 
-msgid "Create governed PAY-API provisioning requests"
+msgid "Create payroll API provisioning requests"
 msgstr ""
 
-msgid "Independently review governed PAY-API provisioning requests"
+msgid "Independently review payroll API provisioning requests"
 msgstr ""
 
-msgid "Independently approve reviewed PAY-API provisioning requests"
+msgid "Independently approve reviewed payroll API provisioning requests"
 msgstr ""
 
-msgid "Execute approved PAY-API provisioning requests"
+msgid "Execute approved payroll API provisioning requests"
 msgstr ""
 
-msgid "Request governed PAY-API dead-letter reprocess authorization"
+msgid "Request payroll API dead-letter reprocess authorization"
 msgstr ""
 
-msgid "Independently review PAY-API dead-letter reprocess requests"
+msgid "Independently review payroll API dead-letter reprocess requests"
 msgstr ""
 
-msgid "Independently approve reviewed PAY-API dead-letter reprocess requests"
+msgid "Independently approve reviewed payroll API dead-letter reprocess requests"
 msgstr ""
 
-msgid "Execute separately authorized PAY-API dead-letter reprocess dispatch"
+msgid "Execute separately authorized payroll API dead-letter reprocess dispatch"
 msgstr ""
 
-msgid "Prepare governed payroll reconciliation profiles, evidence sets and checklists"
+msgid "Prepare payroll reconciliation profiles, evidence sets and checklists"
 msgstr ""
 
-msgid "Independently review governed payroll reconciliation evidence"
+msgid "Independently review payroll reconciliation evidence"
 msgstr ""
 
 msgid "Independently approve reviewed payroll reconciliation close evidence"
 msgstr ""
 
-msgid "Execute separately authorized governed payroll close after current reconciliation"
+msgid "Execute separately authorized payroll close after current reconciliation"
 msgstr ""
 
-msgid "Recover and correct governed payroll reconciliation close evidence"
+msgid "Recover and correct payroll reconciliation close evidence"
 msgstr ""
 
 msgid "Employee transactions view"
@@ -19672,58 +19672,58 @@ msgstr ""
 msgid "View masked employee identity and tax details"
 msgstr ""
 
-msgid "View PAY-RULE artifact/import custody evidence"
+msgid "View payroll rule table and import evidence"
 msgstr ""
 
-msgid "View PAY-RULE lifecycle and regulatory evidence"
+msgid "View payroll rule lifecycle and regulatory evidence"
 msgstr ""
 
-msgid "View PAY-RULE jurisdiction and resolution evidence"
+msgid "View payroll rule jurisdiction and resolution evidence"
 msgstr ""
 
-msgid "View PAY-RULE migration, shadow and cutover evidence"
+msgid "View payroll rule conversion, shadow and go-live evidence"
 msgstr ""
 
-msgid "View PAY-CORE calendar, group, relationship and migration evidence"
+msgid "View payroll calendar, group, relationship and conversion evidence"
 msgstr ""
 
-msgid "View restricted PAY-CORE trace digests under compensation scope"
+msgid "View restricted payroll trace digests under compensation scope"
 msgstr ""
 
-msgid "View scoped PAY-CORE validation, variance and signoff evidence"
+msgid "View scoped payroll validation, variance and signoff evidence"
 msgstr ""
 
-msgid "View safe scoped PAY-CORE run state and checkpoint summaries"
+msgid "View safe scoped payroll run state and checkpoint summaries"
 msgstr ""
 
-msgid "View scoped PAY-CORE approval, projection, parity and cutover evidence"
+msgid "View scoped payroll approval, projection, parity and go-live evidence"
 msgstr ""
 
-msgid "View scoped governed work-pattern and approved-time evidence"
+msgid "View scoped work-pattern and approved-time evidence"
 msgstr ""
 
 msgid "View scoped overtime qualification and import custody evidence"
 msgstr ""
 
-msgid "View scoped governed leave policy, ledger and reconciliation evidence"
+msgid "View scoped leave policy, ledger and reconciliation evidence"
 msgstr ""
 
-msgid "View scoped governed compensation ranges, awards and reconciliation evidence"
+msgid "View scoped compensation ranges, awards and reconciliation evidence"
 msgstr ""
 
 msgid "View assigned scoped regulatory country-pack update notices"
 msgstr ""
 
-msgid "View scoped governed payroll journal and allocation evidence"
+msgid "View scoped payroll journal and allocation evidence"
 msgstr ""
 
-msgid "View scoped governed payroll payment intent and batch evidence"
+msgid "View scoped payroll payment intent and batch evidence"
 msgstr ""
 
-msgid "View scoped governed statutory filing obligation and source evidence"
+msgid "View scoped statutory filing obligation and source evidence"
 msgstr ""
 
-msgid "View scoped governed payroll reconciliation and close evidence"
+msgid "View scoped payroll reconciliation and close evidence"
 msgstr ""
 
 msgid "CRM module settings"
@@ -20189,7 +20189,7 @@ msgstr ""
 msgid "The sealed classification names %d line(s) but the draft payload carries %d line(s) that cannot be mapped exactly."
 msgstr ""
 
-msgid "Legacy compatibility: this draft carries no versioned classification snapshot. The source executor keeps its existing behavior and no classification is recalculated."
+msgid "Older draft: it carries no tracking classification snapshot. It is executed as before and no classification is recalculated."
 msgstr ""
 
 msgid "Classification snapshot version 2 was verified against its exact durable source revisions."
@@ -20233,7 +20233,7 @@ msgstr ""
 msgid "Revision store unavailable"
 msgstr ""
 
-msgid "Not governed"
+msgid "Not covered"
 msgstr ""
 
 msgid "Unknown state"
@@ -20497,7 +20497,7 @@ msgid "The payroll result/control evidence could not be reconciled. No changes w
 msgstr ""
 
 #, php-format
-msgid "PAY-CORE-010 approval intent could not be recovered (%s)."
+msgid "The payroll result approval could not be recovered (%s)."
 msgstr ""
 
 #, php-format
@@ -20605,7 +20605,7 @@ msgstr ""
 msgid "Recommendation"
 msgstr ""
 
-msgid "Governed native payroll review is unavailable."
+msgid "Payroll review is unavailable."
 msgstr ""
 
 msgid "Approval Evidence Contract"
@@ -21405,7 +21405,7 @@ msgid "Pending Appraisals"
 msgstr ""
 
 #, php-format
-msgid "%d governed work authorizations require expiry attention"
+msgid "%d work authorizations need expiry attention"
 msgstr ""
 
 msgid "This page is usable only with javascript enabled browsers."
@@ -22616,7 +22616,7 @@ msgstr ""
 msgid "Cannot initialize the default HRM Legal Entity for this new company."
 msgstr ""
 
-msgid "Cannot initialize Employee compatibility for this new company."
+msgid "Cannot set up employee record sync for this new company."
 msgstr ""
 
 msgid "Cannot save system configuration file 'config.php'."
@@ -40709,7 +40709,7 @@ msgstr ""
 msgid "One rule per line: account:<category>:<account type> or pair:<category 1 value>:<category 2 value>; * means any value; # starts a comment"
 msgstr ""
 
-msgid "Declared rules are recorded and explained here; new-event enforcement belongs to DIM-FND-005/DIM-FND-007."
+msgid "Declared rules are recorded and explained here; new transactions are checked against them where they are entered."
 msgstr ""
 
 msgid "Posting enforcement:"
@@ -41915,7 +41915,7 @@ msgstr ""
 msgid "The published policy still declares %1$d rule(s) for %2$s; publish a version without them first."
 msgstr ""
 
-msgid "Pending approval payloads are validated at execution (DIM-APR-001) and are listed for information only."
+msgid "Pending approvals are checked again when they are executed and are listed here for information only."
 msgstr ""
 
 msgid "The purchase order has no valid order date."

@@ -49,17 +49,17 @@ $employee_ref=parse_employee_reference(
     isset($_POST['employee_id'])?$_POST['employee_id']:(isset($_GET['employee_id'])?$_GET['employee_id']:'')
 );
 if(!hrm_identifier_supersession_route_authenticated()||$employee_ref===false){
-    page(_($help_context='Governed Identifier Change'));display_error(_('Restricted identity verification authority is required.'));end_page();exit;
+    page(_($help_context='Identifier Change'));display_error(_('Restricted identity verification authority is required.'));end_page();exit;
 }
 if(!hrm_identifier_supersession_route_ready()){
-    page(_($help_context='Governed Identifier Change'));display_error(_('Software Upgrade must be completed before governed identifier changes are available.'));end_page();exit;
+    page(_($help_context='Identifier Change'));display_error(_('Software Upgrade must be completed before identifier changes are available.'));end_page();exit;
 }
 
 $action=isset($_POST['route_action'])?(string)$_POST['route_action']:'';
 $generic_error='';
 if($identifier_supersession_raw_method==='POST' && $action==='start_step_up'){
     if(!check_csrf_token()||!session_transport_is_https()||!hrm_identifier_supersession_route_consume_attempt($now)){
-        $generic_error=_('The governed change could not be prepared.');
+        $generic_error=_('The change could not be prepared.');
     } else {
         $candidate=isset($_POST['identifier_candidate'])?(string)$_POST['identifier_candidate']:'';
         $parts=explode(':',$candidate,2);
@@ -79,7 +79,7 @@ if($identifier_supersession_raw_method==='POST' && $action==='start_step_up'){
             &&federation_oidc_redirect_to_provider((string)$result['authorization_url']))exit;
         $generic_error=is_array($result)&&($result['status']??'')==='retry_later'
             ?_('Reauthentication is temporarily unavailable. No identifier change was made.')
-            :_('The governed change could not be prepared. No identifier change was made.');
+            :_('The change could not be prepared. No identifier change was made.');
         unset($new_value,$prepared,$step_up_csrf,$result);
     }
 }
@@ -88,7 +88,7 @@ $assured=hrm_identifier_supersession_route_assured($employee_ref,$now);
 if($identifier_supersession_raw_method==='POST' && $action==='confirm_supersession'){
     if(!check_csrf_token()||!is_array($assured)
         ||!hrm_identifier_supersession_route_consume_confirm_csrf($assured,isset($_POST['confirm_csrf'])?(string)$_POST['confirm_csrf']:'',$now)){
-        $generic_error=_('The governed change confirmation was rejected.');
+        $generic_error=_('The change confirmation was refused.');
     } else {
         $new_value=isset($_POST['new_identifier_value'])?(string)$_POST['new_identifier_value']:'';
         $jurisdiction=isset($_POST['issuing_jurisdiction'])?(string)$_POST['issuing_jurisdiction']:'';
@@ -104,20 +104,20 @@ if($identifier_supersession_raw_method==='POST' && $action==='confirm_supersessi
                 hrm_identifier_supersession_route_clear_assured();
                 hrm_identifier_supersession_route_redirect_local($identifier_supersession_script_name,$employee_ref,'success');exit;
             }
-            $generic_error=_('The governed identifier change was not completed. No partial identifier change was retained.');
+            $generic_error=_('The identifier change was not completed. No partial identifier change was kept.');
         }
         unset($new_value,$prepared,$result);
     }
     $assured=hrm_identifier_supersession_route_assured($employee_ref,$now);
 }
 
-page(_($help_context='Governed Identifier Change'));
+page(_($help_context='Identifier Change'));
 echo '<div class="center" style="max-width:760px;margin:0 auto;">';
 echo '<p>'._('This route replaces one current verified and independently approved identifier with a new unverified successor. It never reveals the stored identifier value.').'</p>';
 if($generic_error!=='')display_error($generic_error);
 $flash=hrm_identifier_supersession_route_take_flash($employee_ref);
 if(is_array($flash)){
-    display_notification(_('Governed identifier successor created. The successor remains unverified and unapproved.'));
+    display_notification(_('New identifier recorded. It stays unverified and unapproved until it is verified.'));
     echo '<p>'._('Continue with the existing identifier verification request, independent approval, opaque evidence registration, and verification-promotion workflow before the successor can be treated as verified.').'</p>';
     echo '<p><a href="identifier_verification_request.php?employee_id='.rawurlencode($employee_ref).'">'._('Continue to Identifier Verification Request').'</a></p>';
 }
@@ -138,9 +138,9 @@ if(is_array($assured)){
     end_table(1);submit_center('confirm',_('Create Unverified Successor'));end_form();
 } else {
     $candidates=get_hrm_identifier_supersession_candidates_masked($employee_ref);
-    echo '<h3>'._('Prepare governed identifier change').'</h3>';
+    echo '<h3>'._('Prepare identifier change').'</h3>';
     if(!is_array($candidates)||count($candidates)===0){
-        display_warning(_('No current verified and independently approved identifier is eligible for governed supersession.'));
+        display_warning(_('No current verified and independently approved identifier can be replaced.'));
     } else {
         start_form(false,$identifier_supersession_script_name);
         hidden('_token',ensure_csrf_token());hidden('route_action','start_step_up');hidden('employee_id',$employee_ref);
@@ -155,7 +155,7 @@ if(is_array($assured)){
         echo '<tr><td class="label">'._('New identifier:').'</td><td><input type="password" name="new_identifier_value" value="" maxlength="255" autocomplete="new-password" required></td></tr>';
         text_row(_('Issuing jurisdiction:'),'issuing_jurisdiction','',16,16);
         echo '<tr><td class="label">'._('Valid to (YYYY-MM-DD, optional):').'</td><td><input type="text" name="valid_to" value="" maxlength="10" autocomplete="off"></td></tr>';
-        end_table(1);submit_center('reauthenticate',_('Reauthenticate for Governed Change'));end_form();
+        end_table(1);submit_center('reauthenticate',_('Sign In Again to Change'));end_form();
     }
 }
 echo '<p><a href="employees.php?employee_id='.rawurlencode($employee_ref).'">'._('Back to Employee Maintenance').'</a></p></div>';

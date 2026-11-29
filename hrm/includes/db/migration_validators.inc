@@ -109,7 +109,7 @@ function hrm_validate_required_tables() {
 	if (!empty($missing))
 		return hrm_migration_result(_('Required HRM tables'), 'fail', sprintf(_('Missing tables: %s'), implode(', ', $missing)));
 
-	return hrm_migration_result(_('Required HRM tables'), 'pass', _('All core HRM tables required for migration validation are available.'));
+	return hrm_migration_result(_('Required HRM tables'), 'pass', _('All core HRM tables needed for the HR data check are available.'));
 }
 
 /**

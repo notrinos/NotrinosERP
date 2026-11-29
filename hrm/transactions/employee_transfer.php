@@ -244,7 +244,7 @@ if (isset($_POST['Process'])) {
         set_focus('new_work_location_id');
     } elseif (!function_exists('hrm_work_authorization_validate_jurisdiction')
         || !hrm_work_authorization_validate_jurisdiction(strtoupper(trim((string)$_POST['work_authorization_jurisdiction'])))) {
-        display_error(_('Work Authorization Jurisdiction is required and must be an explicit governed jurisdiction code.'));
+        display_error(_('Work Authorization Jurisdiction is required and must be a set-up jurisdiction code.'));
         set_focus('work_authorization_jurisdiction');
     } elseif (strlen(trim((string)$_POST['new_manager_employee_id'])) > 20) {
         display_error(_('New Manager selection is invalid.'));
@@ -283,7 +283,7 @@ if (isset($_POST['Process'])) {
                     strtoupper(trim((string)$_POST['work_authorization_jurisdiction']))
                 );
                 if (!is_array($result) || !isset($result['status']) || $result['status'] !== 'pending') {
-                    display_error(_('Could not submit the Employee Transfer lifecycle command. Work Authorization readiness, governed jurisdiction custody, and maker/checker prerequisites must all pass. No direct transfer fallback exists; no employee or assignment change was applied.'));
+                    display_error(_('Could not submit the employee transfer. The work authorization setup, the jurisdiction and the maker/checker approval setup must all be ready. There is no direct transfer; no employee or assignment change was made.'));
                 } elseif (!empty($result['exact_retry'])) {
                     display_notification(sprintf(
                         _('Employee Transfer request #%d was already submitted and remains pending approval.'),

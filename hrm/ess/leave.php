@@ -21,7 +21,7 @@ if(isset($_POST['ess2_leave'])){
 		$e=null;
 		$res=hrm_ess_002_submit_leave((int)$_POST['leave_id'],$_POST['from_date'],$_POST['to_date'],(isset($_POST['half_day'])?$_POST['half_day']:'0'),
 			(isset($_POST['reason'])?$_POST['reason']:''),(isset($_POST['request_nonce'])?$_POST['request_nonce']:''),$e);
-		$msg=$res===false?hrm_ess_002_safe_error($e):_('Leave request submitted through the governed workflow.');
+		$msg=$res===false?hrm_ess_002_safe_error($e):_('Leave request submitted for approval.');
 		$err=$res===false;
 	}
 }
@@ -29,7 +29,7 @@ $bal=hrm_ess_002_self_leave();
 $req=hrm_ess_002_self_leave_requests();
 hrm_ess_002_emit_shell_start(_('My Leave'),'leave');
 if($msg)hrm_ess_002_ui_status($msg,$err);
-hrm_ess_002_ui_table(_('Governed leave balances'),array(_('Leave type'),_('Available'),_('Reserved'),_('Consumed'),_('Unit')),
+hrm_ess_002_ui_table(_('Leave balances'),array(_('Leave type'),_('Available'),_('Reserved'),_('Consumed'),_('Unit')),
 	is_array($bal)?$bal:array(),array('leave_id','available_units','reserved_units','consumed_units','unit_code'));
 hrm_ess_002_ui_table(_('Leave requests'),array(_('From'),_('To'),_('Days'),_('Status')),is_array($req)?$req:array(),array('from_date',
 	'to_date','days','status'));

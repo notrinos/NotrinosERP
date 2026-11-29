@@ -55,7 +55,7 @@ if (isset($_POST['import_attendance'])) {
         else if ($result['status']==='quarantined')
             display_error(sprintf(_('Batch quarantined. Accepted: %s, Quarantined: %s'),$result['accepted'],$result['quarantined']));
         else
-            display_notification(sprintf(_('Governed raw-event import complete. Accepted/replayed: %s, Quarantined: %s'),$result['accepted'],$result['quarantined']));
+            display_notification(sprintf(_('Time event import complete. Accepted or already imported: %s, held for review: %s'),$result['accepted'],$result['quarantined']));
     }
 }
 if (!isset($_POST['from_date'])) $_POST['from_date'] = begin_month(Today());

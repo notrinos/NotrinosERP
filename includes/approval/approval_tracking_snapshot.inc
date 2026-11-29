@@ -1189,7 +1189,7 @@ function approval_dimension_snapshot_restore($data, $snapshot, $validation)
 function approval_dimension_snapshot_notice($state)
 {
 	if ($state === 'legacy')
-		return _('Legacy compatibility: this draft carries no versioned classification snapshot. The source executor keeps its existing behavior and no classification is recalculated.');
+		return _('Older draft: it carries no tracking classification snapshot. It is executed as before and no classification is recalculated.');
 	if ($state === 'versioned' || $state === 'valid')
 		return _('Classification snapshot version 2 was verified against its exact durable source revisions.');
 	return '';
@@ -1310,7 +1310,7 @@ function approval_dimension_snapshot_review_label($state)
 		'invalid' => _('Classification no longer valid'),
 		'tamper' => _('Snapshot failed verification'),
 		'unavailable' => _('Revision store unavailable'),
-		'not_governed' => _('Not governed'));
+		'not_governed' => _('Not covered'));
 	return isset($labels[$state]) ? $labels[$state] : _('Unknown state');
 }
 

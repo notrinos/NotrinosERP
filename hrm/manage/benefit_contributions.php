@@ -78,7 +78,7 @@ array_selector_row(_('Portion:'),'portion_code','employee',array('employee'=>_('
 text_row_ex(_('Reason Code:'),'reason_code',36,64);
 text_row_ex(_('Source Obligation SHA-256:'),'source_obligation_sha256',68,64);
 end_table(1);
-submit_center('arrears_submit',_('Open Governed Arrears'));
+submit_center('arrears_submit',_('Open Arrears'));
 end_form();
 start_form();
 hidden('_token',ensure_csrf_token());
