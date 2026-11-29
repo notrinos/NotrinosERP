@@ -112,6 +112,7 @@ class Formula_Compiler_SyntaxValidator
     public function visitLiteral(Formula_Compiler_AST_LiteralNode $node)
     {
         $this->checkDepth();
+        $this->depth--;
     }
 
     // -----------------------------------------------------------------------
@@ -130,13 +131,16 @@ class Formula_Compiler_SyntaxValidator
     public function visitVariable(Formula_Compiler_AST_VariableNode $node)
     {
         $this->checkDepth();
-
-        if ($node->identifier === '') {
-            $this->result->addError(
-                'Variable reference has an empty identifier.',
-                $node->getSourceLine(),
-                $node->getSourceColumn()
-            );
+        try {
+            if ($node->identifier === '') {
+                $this->result->addError(
+                    'Variable reference has an empty identifier.',
+                    $node->getSourceLine(),
+                    $node->getSourceColumn()
+                );
+            }
+        } finally {
+            $this->depth--;
         }
     }
 
@@ -159,54 +163,57 @@ class Formula_Compiler_SyntaxValidator
     public function visitFunction(Formula_Compiler_AST_FunctionNode $node)
     {
         $this->checkDepth();
+        try {
+            if ($node->functionName === '') {
+                $this->result->addError(
+                    'Function call has an empty function name.',
+                    $node->getSourceLine(),
+                    $node->getSourceColumn()
+                );
+            }
 
-        if ($node->functionName === '') {
-            $this->result->addError(
-                'Function call has an empty function name.',
-                $node->getSourceLine(),
-                $node->getSourceColumn()
-            );
-        }
+            if ($this->functionRegistry !== null) {
+                $function = $this->functionRegistry->get($node->functionName);
+                if ($function !== null) {
+                    $metadata = $function->getMetadata();
+                    $argCount  = count($node->arguments);
+                    $minArgs   = $metadata->minArgs;
+                    $maxArgs   = $metadata->maxArgs;
 
-        if ($this->functionRegistry !== null) {
-            $function = $this->functionRegistry->get($node->functionName);
-            if ($function !== null) {
-                $metadata = $function->getMetadata();
-                $argCount  = count($node->arguments);
-                $minArgs   = $metadata->minArgs;
-                $maxArgs   = $metadata->maxArgs;
+                    if ($minArgs >= 0 && $argCount < $minArgs) {
+                        $this->result->addError(
+                            sprintf(
+                                "Function '%s' expects at least %d argument(s), got %d.",
+                                $node->functionName,
+                                $minArgs,
+                                $argCount
+                            ),
+                            $node->getSourceLine(),
+                            $node->getSourceColumn()
+                        );
+                    }
 
-                if ($minArgs >= 0 && $argCount < $minArgs) {
-                    $this->result->addError(
-                        sprintf(
-                            "Function '%s' expects at least %d argument(s), got %d.",
-                            $node->functionName,
-                            $minArgs,
-                            $argCount
-                        ),
-                        $node->getSourceLine(),
-                        $node->getSourceColumn()
-                    );
-                }
-
-                if ($maxArgs >= 0 && $argCount > $maxArgs) {
-                    $this->result->addError(
-                        sprintf(
-                            "Function '%s' expects at most %d argument(s), got %d.",
-                            $node->functionName,
-                            $maxArgs,
-                            $argCount
-                        ),
-                        $node->getSourceLine(),
-                        $node->getSourceColumn()
-                    );
+                    if ($maxArgs >= 0 && $argCount > $maxArgs) {
+                        $this->result->addError(
+                            sprintf(
+                                "Function '%s' expects at most %d argument(s), got %d.",
+                                $node->functionName,
+                                $maxArgs,
+                                $argCount
+                            ),
+                            $node->getSourceLine(),
+                            $node->getSourceColumn()
+                        );
+                    }
                 }
             }
-        }
 
-        // Recurse into argument expressions
-        foreach ($node->arguments as $argument) {
-            $argument->accept($this);
+            // Recurse into argument expressions
+            foreach ($node->arguments as $argument) {
+                $argument->accept($this);
+            }
+        } finally {
+            $this->depth--;
         }
     }
 
@@ -228,38 +235,41 @@ class Formula_Compiler_SyntaxValidator
     public function visitBinary(Formula_Compiler_AST_BinaryOperatorNode $node)
     {
         $this->checkDepth();
+        try {
+            if ($node->left === null) {
+                $this->result->addError(
+                    sprintf("Binary operator '%s' is missing its left operand.", $node->operator),
+                    $node->getSourceLine(),
+                    $node->getSourceColumn()
+                );
+            }
 
-        if ($node->left === null) {
-            $this->result->addError(
-                sprintf("Binary operator '%s' is missing its left operand.", $node->operator),
-                $node->getSourceLine(),
-                $node->getSourceColumn()
-            );
-        }
+            if ($node->right === null) {
+                $this->result->addError(
+                    sprintf("Binary operator '%s' is missing its right operand.", $node->operator),
+                    $node->getSourceLine(),
+                    $node->getSourceColumn()
+                );
+            }
 
-        if ($node->right === null) {
-            $this->result->addError(
-                sprintf("Binary operator '%s' is missing its right operand.", $node->operator),
-                $node->getSourceLine(),
-                $node->getSourceColumn()
-            );
-        }
+            // Validate operator is known
+            $validOps = array('+', '-', '*', '/', '%', '^', '??');
+            if (!in_array($node->operator, $validOps, true)) {
+                $this->result->addError(
+                    sprintf("Unknown binary operator: '%s'.", $node->operator),
+                    $node->getSourceLine(),
+                    $node->getSourceColumn()
+                );
+            }
 
-        // Validate operator is known
-        $validOps = array('+', '-', '*', '/', '%', '^', '??');
-        if (!in_array($node->operator, $validOps, true)) {
-            $this->result->addError(
-                sprintf("Unknown binary operator: '%s'.", $node->operator),
-                $node->getSourceLine(),
-                $node->getSourceColumn()
-            );
-        }
-
-        if ($node->left !== null) {
-            $node->left->accept($this);
-        }
-        if ($node->right !== null) {
-            $node->right->accept($this);
+            if ($node->left !== null) {
+                $node->left->accept($this);
+            }
+            if ($node->right !== null) {
+                $node->right->accept($this);
+            }
+        } finally {
+            $this->depth--;
         }
     }
 
@@ -281,26 +291,29 @@ class Formula_Compiler_SyntaxValidator
     public function visitUnary(Formula_Compiler_AST_UnaryOperatorNode $node)
     {
         $this->checkDepth();
+        try {
+            if ($node->operand === null) {
+                $this->result->addError(
+                    sprintf("Unary operator '%s' is missing its operand.", $node->operator),
+                    $node->getSourceLine(),
+                    $node->getSourceColumn()
+                );
+            }
 
-        if ($node->operand === null) {
-            $this->result->addError(
-                sprintf("Unary operator '%s' is missing its operand.", $node->operator),
-                $node->getSourceLine(),
-                $node->getSourceColumn()
-            );
-        }
+            $validOps = array('-', '+', 'NOT');
+            if (!in_array($node->operator, $validOps, true)) {
+                $this->result->addError(
+                    sprintf("Unknown unary operator: '%s'.", $node->operator),
+                    $node->getSourceLine(),
+                    $node->getSourceColumn()
+                );
+            }
 
-        $validOps = array('-', '+', 'NOT');
-        if (!in_array($node->operator, $validOps, true)) {
-            $this->result->addError(
-                sprintf("Unknown unary operator: '%s'.", $node->operator),
-                $node->getSourceLine(),
-                $node->getSourceColumn()
-            );
-        }
-
-        if ($node->operand !== null) {
-            $node->operand->accept($this);
+            if ($node->operand !== null) {
+                $node->operand->accept($this);
+            }
+        } finally {
+            $this->depth--;
         }
     }
 
@@ -323,39 +336,42 @@ class Formula_Compiler_SyntaxValidator
     public function visitConditional(Formula_Compiler_AST_ConditionalNode $node)
     {
         $this->checkDepth();
+        try {
+            if ($node->condition === null) {
+                $this->result->addError(
+                    'IF expression is missing its condition.',
+                    $node->getSourceLine(),
+                    $node->getSourceColumn()
+                );
+            }
 
-        if ($node->condition === null) {
-            $this->result->addError(
-                'IF expression is missing its condition.',
-                $node->getSourceLine(),
-                $node->getSourceColumn()
-            );
-        }
+            if ($node->trueBranch === null) {
+                $this->result->addError(
+                    'IF expression is missing its true-branch.',
+                    $node->getSourceLine(),
+                    $node->getSourceColumn()
+                );
+            }
 
-        if ($node->trueBranch === null) {
-            $this->result->addError(
-                'IF expression is missing its true-branch.',
-                $node->getSourceLine(),
-                $node->getSourceColumn()
-            );
-        }
+            if ($node->falseBranch === null) {
+                $this->result->addError(
+                    'IF expression is missing its false-branch.',
+                    $node->getSourceLine(),
+                    $node->getSourceColumn()
+                );
+            }
 
-        if ($node->falseBranch === null) {
-            $this->result->addError(
-                'IF expression is missing its false-branch.',
-                $node->getSourceLine(),
-                $node->getSourceColumn()
-            );
-        }
-
-        if ($node->condition !== null) {
-            $node->condition->accept($this);
-        }
-        if ($node->trueBranch !== null) {
-            $node->trueBranch->accept($this);
-        }
-        if ($node->falseBranch !== null) {
-            $node->falseBranch->accept($this);
+            if ($node->condition !== null) {
+                $node->condition->accept($this);
+            }
+            if ($node->trueBranch !== null) {
+                $node->trueBranch->accept($this);
+            }
+            if ($node->falseBranch !== null) {
+                $node->falseBranch->accept($this);
+            }
+        } finally {
+            $this->depth--;
         }
     }
 
@@ -377,37 +393,40 @@ class Formula_Compiler_SyntaxValidator
     public function visitComparison(Formula_Compiler_AST_ComparisonNode $node)
     {
         $this->checkDepth();
+        try {
+            if ($node->left === null) {
+                $this->result->addError(
+                    sprintf("Comparison operator '%s' is missing its left operand.", $node->operator),
+                    $node->getSourceLine(),
+                    $node->getSourceColumn()
+                );
+            }
 
-        if ($node->left === null) {
-            $this->result->addError(
-                sprintf("Comparison operator '%s' is missing its left operand.", $node->operator),
-                $node->getSourceLine(),
-                $node->getSourceColumn()
-            );
-        }
+            if ($node->right === null) {
+                $this->result->addError(
+                    sprintf("Comparison operator '%s' is missing its right operand.", $node->operator),
+                    $node->getSourceLine(),
+                    $node->getSourceColumn()
+                );
+            }
 
-        if ($node->right === null) {
-            $this->result->addError(
-                sprintf("Comparison operator '%s' is missing its right operand.", $node->operator),
-                $node->getSourceLine(),
-                $node->getSourceColumn()
-            );
-        }
+            $validOps = array('>', '<', '>=', '<=', '==', '!=', '<>');
+            if (!in_array($node->operator, $validOps, true)) {
+                $this->result->addError(
+                    sprintf("Unknown comparison operator: '%s'.", $node->operator),
+                    $node->getSourceLine(),
+                    $node->getSourceColumn()
+                );
+            }
 
-        $validOps = array('>', '<', '>=', '<=', '==', '!=', '<>');
-        if (!in_array($node->operator, $validOps, true)) {
-            $this->result->addError(
-                sprintf("Unknown comparison operator: '%s'.", $node->operator),
-                $node->getSourceLine(),
-                $node->getSourceColumn()
-            );
-        }
-
-        if ($node->left !== null) {
-            $node->left->accept($this);
-        }
-        if ($node->right !== null) {
-            $node->right->accept($this);
+            if ($node->left !== null) {
+                $node->left->accept($this);
+            }
+            if ($node->right !== null) {
+                $node->right->accept($this);
+            }
+        } finally {
+            $this->depth--;
         }
     }
 
@@ -429,37 +448,40 @@ class Formula_Compiler_SyntaxValidator
     public function visitLogical(Formula_Compiler_AST_LogicalNode $node)
     {
         $this->checkDepth();
+        try {
+            if ($node->left === null) {
+                $this->result->addError(
+                    sprintf("Logical operator '%s' is missing its left operand.", $node->operator),
+                    $node->getSourceLine(),
+                    $node->getSourceColumn()
+                );
+            }
 
-        if ($node->left === null) {
-            $this->result->addError(
-                sprintf("Logical operator '%s' is missing its left operand.", $node->operator),
-                $node->getSourceLine(),
-                $node->getSourceColumn()
-            );
-        }
+            if ($node->right === null) {
+                $this->result->addError(
+                    sprintf("Logical operator '%s' is missing its right operand.", $node->operator),
+                    $node->getSourceLine(),
+                    $node->getSourceColumn()
+                );
+            }
 
-        if ($node->right === null) {
-            $this->result->addError(
-                sprintf("Logical operator '%s' is missing its right operand.", $node->operator),
-                $node->getSourceLine(),
-                $node->getSourceColumn()
-            );
-        }
+            $validOps = array('AND', 'OR', 'XOR');
+            if (!in_array($node->operator, $validOps, true)) {
+                $this->result->addError(
+                    sprintf("Unknown logical operator: '%s'.", $node->operator),
+                    $node->getSourceLine(),
+                    $node->getSourceColumn()
+                );
+            }
 
-        $validOps = array('AND', 'OR', 'XOR');
-        if (!in_array($node->operator, $validOps, true)) {
-            $this->result->addError(
-                sprintf("Unknown logical operator: '%s'.", $node->operator),
-                $node->getSourceLine(),
-                $node->getSourceColumn()
-            );
-        }
-
-        if ($node->left !== null) {
-            $node->left->accept($this);
-        }
-        if ($node->right !== null) {
-            $node->right->accept($this);
+            if ($node->left !== null) {
+                $node->left->accept($this);
+            }
+            if ($node->right !== null) {
+                $node->right->accept($this);
+            }
+        } finally {
+            $this->depth--;
         }
     }
 
@@ -479,21 +501,24 @@ class Formula_Compiler_SyntaxValidator
     public function visitRange(Formula_Compiler_AST_RangeNode $node)
     {
         $this->checkDepth();
+        try {
+            if ($node->startCell === '') {
+                $this->result->addError(
+                    'Cell range is missing its start reference.',
+                    $node->getSourceLine(),
+                    $node->getSourceColumn()
+                );
+            }
 
-        if ($node->startCell === '') {
-            $this->result->addError(
-                'Cell range is missing its start reference.',
-                $node->getSourceLine(),
-                $node->getSourceColumn()
-            );
-        }
-
-        if ($node->endCell === '') {
-            $this->result->addError(
-                'Cell range is missing its end reference.',
-                $node->getSourceLine(),
-                $node->getSourceColumn()
-            );
+            if ($node->endCell === '') {
+                $this->result->addError(
+                    'Cell range is missing its end reference.',
+                    $node->getSourceLine(),
+                    $node->getSourceColumn()
+                );
+            }
+        } finally {
+            $this->depth--;
         }
     }
 
@@ -512,6 +537,7 @@ class Formula_Compiler_SyntaxValidator
     public function visitNull(Formula_Compiler_AST_NullNode $node)
     {
         $this->checkDepth();
+        $this->depth--;
     }
 
     // -----------------------------------------------------------------------
@@ -521,7 +547,8 @@ class Formula_Compiler_SyntaxValidator
     /**
      * Check the current AST depth against the configured maximum.
      *
-     * Records an error if the depth limit is exceeded. This prevents
+     * Records an error if the depth limit is exceeded; each visit releases
+     * its level when it returns, so this is the nesting depth. This prevents
      * stack overflow from deeply nested formulas like ((((...)))).
      *
      * @return void

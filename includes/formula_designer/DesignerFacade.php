@@ -616,6 +616,9 @@ class DesignerFacade
      *     @type string $module              Module identifier (hrm, purchasing, etc.).
      *     @type string $textareaName        Unique name for the modal's hidden textarea.
      *     @type string $targetFieldSelector jQuery selector for the page-level field.
+     *     @type string $formulaMarker       Optional text the page field uses to mark a designer formula (payroll
+     *                                       uses "="). It is removed before the designer shows the formula and
+     *                                       put back in front of the formula "Create Formula" writes.
      * }
      * @return void
      */
@@ -625,6 +628,10 @@ class DesignerFacade
         $module = isset($config['module']) ? (string)$config['module'] : 'hrm';
         $textareaName = isset($config['textareaName']) ? (string)$config['textareaName'] : 'formula_designer_modal';
         $targetFieldSelector = isset($config['targetFieldSelector']) ? (string)$config['targetFieldSelector'] : 'textarea[name="formula"]';
+        $formulaMarker = isset($config['formulaMarker']) ? (string)$config['formulaMarker'] : '';
+        if ($formulaMarker !== '' && strpos(ltrim($formulaValue), $formulaMarker) === 0) {
+            $formulaValue = ltrim(substr(ltrim($formulaValue), strlen($formulaMarker)));
+        }
 
         // Modal HTML shell
         echo '<div class="fd-modal-overlay" id="fd-modal-overlay" style="display:none;">';
@@ -659,6 +666,7 @@ class DesignerFacade
         // to the DOM after this script runs.
         $escapedTextareaName = addslashes($textareaName);
         $escapedTargetSelector = addslashes($targetFieldSelector);
+        $markerJson = json_encode($formulaMarker);
         add_js_source("
             jQuery(function(\$) {
                 \$(document).on('click', '#fd-modal-overlay', function(e) {
@@ -678,6 +686,13 @@ class DesignerFacade
                 });
                 \$(document).on('click', '.fd-modal-action--create', function() {
                     var modalVal = \$('textarea[name=\"{$escapedTextareaName}\"]').val();
+                    var marker = {$markerJson};
+                    if (marker !== '') {
+                        modalVal = \$.trim(modalVal || '');
+                        if (modalVal !== '' && modalVal.indexOf(marker) !== 0) {
+                            modalVal = marker + modalVal;
+                        }
+                    }
                     \$('{$escapedTargetSelector}').val(modalVal).trigger('input');
                     \$('#fd-modal-overlay').hide();
                 });

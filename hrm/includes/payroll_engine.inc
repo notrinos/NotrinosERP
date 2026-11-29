@@ -58,6 +58,8 @@ class payroll_formula_blocked_exception extends RuntimeException {
  * payroll formulas have always used, so a runnable formula pays what it paid before. Payroll refuses, instead of
  * paying a different amount, where the old engine paid 0: a variable whose value prints in exponent form (at least
  * 1e15 or below 0.0001), a negative value written straight after "-" (read as "--") and a division by zero.
+ * A Formula Designer formula (it starts with "=") is new syntax with no old result to keep, so only the division by
+ * zero and a result that is not a finite number refuse it; it runs on hrm_payroll_designer_formula_engine().
  *
  * @param string $formula Stored formula text.
  * @param array $variables Payroll variables by name.
@@ -78,13 +80,14 @@ function payroll_evaluate_formula_on_engine($formula, array $variables, $element
             sprintf(_('This formula is blocked and payroll will not calculate it until it is rewritten: %s'),
                 hrm_payroll_formula_block_reason_message($check['reason']))));
     $engine_formula = $check['engine_formula'];
+    $designer = isset($check['syntax']) && $check['syntax'] === 'designer';
 
     $values = array();
     foreach ($variables as $name => $value)
         $values[strtoupper(trim((string)$name))] = (string)(float)$value;
     foreach ($values as $name => $text) {
         $values[$name] = (float)$text;
-        if (!preg_match('/\b'.preg_quote($name, '/').'\b/', $engine_formula))
+        if ($designer || !preg_match('/\b'.preg_quote($name, '/').'\b/', $engine_formula))
             continue;
         if (preg_match('/[EN]/', $text))
             throw new payroll_formula_blocked_exception(sprintf(_('Pay element "%s": %s'), $label,
@@ -108,13 +111,23 @@ function payroll_evaluate_formula_on_engine($formula, array $variables, $element
     }
 
     try {
-        if (!isset($compiled[$engine_formula]))
-            $compiled[$engine_formula] = $compiler->compile($engine_formula);
         $context = Formula_Context_FormulaContextBuilder::create()
             ->withVariables($values)
+            ->withBusinessData('payroll', $values)
             ->withCompatibilityMode(false)
             ->build();
-        $result = $runtime->execute($compiled[$engine_formula], $context);
+        if ($designer) {
+            // Formula Designer syntax ("=" marker): the designer engine knows only its payroll functions and fields.
+            $designer_engine = hrm_payroll_designer_formula_engine();
+            $key = '='.$engine_formula;
+            if (!isset($compiled[$key]))
+                $compiled[$key] = $designer_engine['compiler']->compile($engine_formula);
+            $result = $designer_engine['runtime']->execute($compiled[$key], $context);
+        } else {
+            if (!isset($compiled[$engine_formula]))
+                $compiled[$engine_formula] = $compiler->compile($engine_formula);
+            $result = $runtime->execute($compiled[$engine_formula], $context);
+        }
     } catch (Formula_Exceptions_DivideByZeroException $e) {
         throw new payroll_formula_blocked_exception(sprintf(_('Pay element "%s": %s'), $label,
             _('payroll will not calculate this formula because it divides by zero for this employee.')));

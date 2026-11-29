@@ -151,7 +151,8 @@ class Formula_Compiler_FormulaCompiler implements Formula_Contracts_CompilerInte
         $parser      = new Formula_Compiler_Parser(
             $tokenStream,
             $this->functionRegistry,
-            $this->variableRegistry
+            $this->variableRegistry,
+            $this->maxAstDepth
         );
         $ast = $parser->parse();
 

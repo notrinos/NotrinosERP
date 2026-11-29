@@ -132,7 +132,6 @@ class Formula_Compiler_DeadBranchEliminator
             $node->getSourceLine(),
             $node->getSourceColumn()
         );
-        $newNode->nodeMetadata = $node->nodeMetadata;
         return $newNode;
     }
 
@@ -156,7 +155,6 @@ class Formula_Compiler_DeadBranchEliminator
             $node->getSourceLine(),
             $node->getSourceColumn()
         );
-        $newNode->nodeMetadata = $node->nodeMetadata;
         return $newNode;
     }
 
@@ -182,7 +180,6 @@ class Formula_Compiler_DeadBranchEliminator
             $node->getSourceLine(),
             $node->getSourceColumn()
         );
-        $newNode->nodeMetadata = $node->nodeMetadata;
         return $newNode;
     }
 
@@ -208,7 +205,6 @@ class Formula_Compiler_DeadBranchEliminator
             $node->getSourceLine(),
             $node->getSourceColumn()
         );
-        $newNode->nodeMetadata = $node->nodeMetadata;
         return $newNode;
     }
 
@@ -241,7 +237,6 @@ class Formula_Compiler_DeadBranchEliminator
             $node->getSourceLine(),
             $node->getSourceColumn()
         );
-        $newNode->nodeMetadata = $node->nodeMetadata;
         return $newNode;
     }
 
@@ -309,7 +304,6 @@ class Formula_Compiler_DeadBranchEliminator
             $node->getSourceLine(),
             $node->getSourceColumn()
         );
-        $newNode->nodeMetadata = $node->nodeMetadata;
         return $newNode;
     }
 

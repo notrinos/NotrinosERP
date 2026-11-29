@@ -10825,11 +10825,27 @@ msgstr ""
 msgid "it uses a character or function payroll formulas do not support"
 msgstr ""
 
+msgid "the Formula Designer formula after \"=\" could not be read"
+msgstr ""
+
+msgid "it uses a function payroll formulas do not support"
+msgstr ""
+
+msgid "it uses a field that payroll does not calculate"
+msgstr ""
+
+msgid "it uses text, a cell range or an empty value where payroll needs a number"
+msgstr ""
+
 msgid "it is not a valid payroll formula"
 msgstr ""
 
 #, php-format
 msgid "%s. Payroll formulas use numbers, the payroll variables (BASIC, GROSS, DAYS_WORKED, PAYABLE_DAYS, WORKING_DAYS, DAYS_IN_MONTH, LEAVE_DAYS, PAID_LEAVE_DAYS, ABSENT_DAYS, OVERTIME_HOURS, UNPAID_LEAVE_DAYS, HOURLY_RATE), + - * / and parentheses."
+msgstr ""
+
+#, php-format
+msgid "A formula that starts with \"=\" is a Formula Designer formula: it can also use the Payroll fields (Payroll.Basic, Payroll.DaysWorked and the other payroll variables), comparisons, IF, AND, OR, NOT and the functions %s."
 msgstr ""
 
 #, php-format

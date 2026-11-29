@@ -249,7 +249,6 @@ class Formula_Compiler_ConstantFolder
             $node->getSourceColumn()
         );
         // Preserve metadata
-        $newNode->nodeMetadata = $node->nodeMetadata;
 
         return $newNode;
     }
@@ -303,7 +302,6 @@ class Formula_Compiler_ConstantFolder
             $node->getSourceLine(),
             $node->getSourceColumn()
         );
-        $newNode->nodeMetadata = $node->nodeMetadata;
 
         return $newNode;
     }
@@ -363,7 +361,6 @@ class Formula_Compiler_ConstantFolder
             $node->getSourceLine(),
             $node->getSourceColumn()
         );
-        $newNode->nodeMetadata = $node->nodeMetadata;
 
         return $newNode;
     }
@@ -426,7 +423,6 @@ class Formula_Compiler_ConstantFolder
             $node->getSourceLine(),
             $node->getSourceColumn()
         );
-        $newNode->nodeMetadata = $node->nodeMetadata;
 
         return $newNode;
     }
@@ -523,7 +519,6 @@ class Formula_Compiler_ConstantFolder
             $node->getSourceLine(),
             $node->getSourceColumn()
         );
-        $newNode->nodeMetadata = $node->nodeMetadata;
 
         return $newNode;
     }
@@ -558,7 +553,6 @@ class Formula_Compiler_ConstantFolder
             $node->getSourceLine(),
             $node->getSourceColumn()
         );
-        $newNode->nodeMetadata = $node->nodeMetadata;
 
         return $newNode;
     }

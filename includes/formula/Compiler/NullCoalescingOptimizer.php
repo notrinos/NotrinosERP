@@ -134,7 +134,6 @@ class Formula_Compiler_NullCoalescingOptimizer
                 $node->operator, $left, $right,
                 $node->getSourceLine(), $node->getSourceColumn()
             );
-            $newNode->nodeMetadata = $node->nodeMetadata;
             return $newNode;
         }
 
@@ -169,7 +168,6 @@ class Formula_Compiler_NullCoalescingOptimizer
             '??', $left, $right,
             $node->getSourceLine(), $node->getSourceColumn()
         );
-        $newNode->nodeMetadata = $node->nodeMetadata;
         return $newNode;
     }
 
@@ -182,7 +180,6 @@ class Formula_Compiler_NullCoalescingOptimizer
             $node->operator, $operand,
             $node->getSourceLine(), $node->getSourceColumn()
         );
-        $new->nodeMetadata = $node->nodeMetadata;
         return $new;
     }
 
@@ -196,7 +193,6 @@ class Formula_Compiler_NullCoalescingOptimizer
             $node->operator, $left, $right,
             $node->getSourceLine(), $node->getSourceColumn()
         );
-        $new->nodeMetadata = $node->nodeMetadata;
         return $new;
     }
 
@@ -210,7 +206,6 @@ class Formula_Compiler_NullCoalescingOptimizer
             $node->operator, $left, $right,
             $node->getSourceLine(), $node->getSourceColumn()
         );
-        $new->nodeMetadata = $node->nodeMetadata;
         return $new;
     }
 
@@ -229,7 +224,6 @@ class Formula_Compiler_NullCoalescingOptimizer
             $node->functionName, $optimizedArgs,
             $node->getSourceLine(), $node->getSourceColumn()
         );
-        $new->nodeMetadata = $node->nodeMetadata;
         return $new;
     }
 
@@ -245,7 +239,6 @@ class Formula_Compiler_NullCoalescingOptimizer
             $cond, $true, $false,
             $node->getSourceLine(), $node->getSourceColumn()
         );
-        $new->nodeMetadata = $node->nodeMetadata;
         return $new;
     }
 

@@ -123,7 +123,6 @@ class Formula_Compiler_AlgebraicSimplifier
         if ($left === $node->left && $right === $node->right) { return $node; }
         $new = new Formula_Compiler_AST_ComparisonNode($node->operator, $left, $right,
             $node->getSourceLine(), $node->getSourceColumn());
-        $new->nodeMetadata = $node->nodeMetadata;
         return $new;
     }
 
@@ -135,7 +134,6 @@ class Formula_Compiler_AlgebraicSimplifier
         if ($left === $node->left && $right === $node->right) { return $node; }
         $new = new Formula_Compiler_AST_LogicalNode($node->operator, $left, $right,
             $node->getSourceLine(), $node->getSourceColumn());
-        $new->nodeMetadata = $node->nodeMetadata;
         return $new;
     }
 
@@ -152,7 +150,6 @@ class Formula_Compiler_AlgebraicSimplifier
         if (!$argsChanged) { return $node; }
         $new = new Formula_Compiler_AST_FunctionNode($node->functionName, $optimizedArgs,
             $node->getSourceLine(), $node->getSourceColumn());
-        $new->nodeMetadata = $node->nodeMetadata;
         return $new;
     }
 
@@ -166,7 +163,6 @@ class Formula_Compiler_AlgebraicSimplifier
             && $false === $node->falseBranch) { return $node; }
         $new = new Formula_Compiler_AST_ConditionalNode($cond, $true, $false,
             $node->getSourceLine(), $node->getSourceColumn());
-        $new->nodeMetadata = $node->nodeMetadata;
         return $new;
     }
 
@@ -294,7 +290,6 @@ class Formula_Compiler_AlgebraicSimplifier
         $newNode = new Formula_Compiler_AST_BinaryOperatorNode(
             $op, $left, $right, $line, $col
         );
-        $newNode->nodeMetadata = $node->nodeMetadata;
         return $newNode;
     }
 
@@ -340,7 +335,6 @@ class Formula_Compiler_AlgebraicSimplifier
             $node->getSourceLine(),
             $node->getSourceColumn()
         );
-        $newNode->nodeMetadata = $node->nodeMetadata;
         return $newNode;
     }
 

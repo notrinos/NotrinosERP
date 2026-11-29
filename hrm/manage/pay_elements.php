@@ -247,6 +247,7 @@ if ($designer_available) {
         'module'              => 'hrm',
         'textareaName'        => 'formula_designer_modal',
         'targetFieldSelector' => 'textarea[name="formula"]',
+        'formulaMarker'       => '=',
     ));
 }
 

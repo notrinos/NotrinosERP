@@ -98,17 +98,20 @@ class Formula_Compiler_Parser
      * @param Formula_Compiler_TokenStream     $tokenStream       Token stream from lexer
      * @param Formula_Registry_FunctionRegistry $functionRegistry  Function registry for validation
      * @param Formula_Registry_VariableRegistry $variableRegistry  Variable registry for validation
+     * @param int|null                          $maxDepth          Maximum rule nesting depth (default FORMULA_MAX_AST_DEPTH)
      */
     public function __construct(
         Formula_Compiler_TokenStream $tokenStream,
         Formula_Registry_FunctionRegistry $functionRegistry,
-        Formula_Registry_VariableRegistry $variableRegistry
+        Formula_Registry_VariableRegistry $variableRegistry,
+        $maxDepth = null
     ) {
         $this->tokens           = $tokenStream;
         $this->functionRegistry  = $functionRegistry;
         $this->variableRegistry  = $variableRegistry;
         $this->depth            = 0;
-        $this->maxDepth         = defined('FORMULA_MAX_AST_DEPTH') ? FORMULA_MAX_AST_DEPTH : 100;
+        $this->maxDepth         = $maxDepth !== null ? (int)$maxDepth
+            : (defined('FORMULA_MAX_AST_DEPTH') ? FORMULA_MAX_AST_DEPTH : 100);
         $this->warnings         = array();
     }
 
@@ -191,24 +194,27 @@ class Formula_Compiler_Parser
     private function parseExpression()
     {
         $this->guardDepth();
+        try {
+            $left = $this->parseLogical();
 
-        $left = $this->parseLogical();
+            // Null coalescing: lowest precedence, left-associative
+            while ($this->tokens->check(Formula_Compiler_TokenType::T_NULL_COALESCE)) {
+                $operator = $this->tokens->current();
+                $this->tokens->advance(); // consume ??
+                $right = $this->parseLogical();
+                $left = new Formula_Compiler_AST_BinaryOperatorNode(
+                    '??',
+                    $left,
+                    $right,
+                    $operator->line,
+                    $operator->column
+                );
+            }
 
-        // Null coalescing: lowest precedence, left-associative
-        while ($this->tokens->check(Formula_Compiler_TokenType::T_NULL_COALESCE)) {
-            $operator = $this->tokens->current();
-            $this->tokens->advance(); // consume ??
-            $right = $this->parseLogical();
-            $left = new Formula_Compiler_AST_BinaryOperatorNode(
-                '??',
-                $left,
-                $right,
-                $operator->line,
-                $operator->column
-            );
+            return $left;
+        } finally {
+            $this->depth--;
         }
-
-        return $left;
     }
 
     // -----------------------------------------------------------------------
@@ -229,45 +235,48 @@ class Formula_Compiler_Parser
     private function parseLogical()
     {
         $this->guardDepth();
+        try {
+            $left = $this->parseComparison();
 
-        $left = $this->parseComparison();
+            while (true) {
+                $current = $this->tokens->current();
+                if ($current === null) {
+                    break;
+                }
 
-        while (true) {
-            $current = $this->tokens->current();
-            if ($current === null) {
-                break;
+                $operator = null;
+                $type = $current->type;
+
+                if ($type === Formula_Compiler_TokenType::T_AND) {
+                    $operator = 'AND';
+                } elseif ($type === Formula_Compiler_TokenType::T_OR) {
+                    $operator = 'OR';
+                } elseif ($type === Formula_Compiler_TokenType::T_XOR) {
+                    $operator = 'XOR';
+                }
+
+                if ($operator === null) {
+                    break;
+                }
+
+                $opToken = $current;
+                $this->tokens->advance(); // consume AND/OR/XOR
+
+                $right = $this->parseComparison();
+
+                $left = new Formula_Compiler_AST_LogicalNode(
+                    $operator,
+                    $left,
+                    $right,
+                    $opToken->line,
+                    $opToken->column
+                );
             }
 
-            $operator = null;
-            $type = $current->type;
-
-            if ($type === Formula_Compiler_TokenType::T_AND) {
-                $operator = 'AND';
-            } elseif ($type === Formula_Compiler_TokenType::T_OR) {
-                $operator = 'OR';
-            } elseif ($type === Formula_Compiler_TokenType::T_XOR) {
-                $operator = 'XOR';
-            }
-
-            if ($operator === null) {
-                break;
-            }
-
-            $opToken = $current;
-            $this->tokens->advance(); // consume AND/OR/XOR
-
-            $right = $this->parseComparison();
-
-            $left = new Formula_Compiler_AST_LogicalNode(
-                $operator,
-                $left,
-                $right,
-                $opToken->line,
-                $opToken->column
-            );
+            return $left;
+        } finally {
+            $this->depth--;
         }
-
-        return $left;
     }
 
     // -----------------------------------------------------------------------
@@ -287,31 +296,34 @@ class Formula_Compiler_Parser
     private function parseComparison()
     {
         $this->guardDepth();
+        try {
+            $left = $this->parseAddition();
 
-        $left = $this->parseAddition();
+            $current = $this->tokens->current();
+            if ($current === null) {
+                return $left;
+            }
 
-        $current = $this->tokens->current();
-        if ($current === null) {
-            return $left;
+            $operator = $this->getComparisonOperator($current->type);
+            if ($operator === null) {
+                return $left;
+            }
+
+            $opToken = $current;
+            $this->tokens->advance(); // consume comparison operator
+
+            $right = $this->parseAddition();
+
+            return new Formula_Compiler_AST_ComparisonNode(
+                $operator,
+                $left,
+                $right,
+                $opToken->line,
+                $opToken->column
+            );
+        } finally {
+            $this->depth--;
         }
-
-        $operator = $this->getComparisonOperator($current->type);
-        if ($operator === null) {
-            return $left;
-        }
-
-        $opToken = $current;
-        $this->tokens->advance(); // consume comparison operator
-
-        $right = $this->parseAddition();
-
-        return new Formula_Compiler_AST_ComparisonNode(
-            $operator,
-            $left,
-            $right,
-            $opToken->line,
-            $opToken->column
-        );
     }
 
     // -----------------------------------------------------------------------
@@ -330,39 +342,42 @@ class Formula_Compiler_Parser
     private function parseAddition()
     {
         $this->guardDepth();
+        try {
+            $left = $this->parseMultiplication();
 
-        $left = $this->parseMultiplication();
+            while (true) {
+                $current = $this->tokens->current();
+                if ($current === null) {
+                    break;
+                }
 
-        while (true) {
-            $current = $this->tokens->current();
-            if ($current === null) {
-                break;
+                $type = $current->type;
+                if ($type === Formula_Compiler_TokenType::T_PLUS) {
+                    $operator = '+';
+                } elseif ($type === Formula_Compiler_TokenType::T_MINUS) {
+                    $operator = '-';
+                } else {
+                    break;
+                }
+
+                $opToken = $current;
+                $this->tokens->advance(); // consume + or -
+
+                $right = $this->parseMultiplication();
+
+                $left = new Formula_Compiler_AST_BinaryOperatorNode(
+                    $operator,
+                    $left,
+                    $right,
+                    $opToken->line,
+                    $opToken->column
+                );
             }
 
-            $type = $current->type;
-            if ($type === Formula_Compiler_TokenType::T_PLUS) {
-                $operator = '+';
-            } elseif ($type === Formula_Compiler_TokenType::T_MINUS) {
-                $operator = '-';
-            } else {
-                break;
-            }
-
-            $opToken = $current;
-            $this->tokens->advance(); // consume + or -
-
-            $right = $this->parseMultiplication();
-
-            $left = new Formula_Compiler_AST_BinaryOperatorNode(
-                $operator,
-                $left,
-                $right,
-                $opToken->line,
-                $opToken->column
-            );
+            return $left;
+        } finally {
+            $this->depth--;
         }
-
-        return $left;
     }
 
     // -----------------------------------------------------------------------
@@ -381,41 +396,44 @@ class Formula_Compiler_Parser
     private function parseMultiplication()
     {
         $this->guardDepth();
+        try {
+            $left = $this->parsePower();
 
-        $left = $this->parsePower();
+            while (true) {
+                $current = $this->tokens->current();
+                if ($current === null) {
+                    break;
+                }
 
-        while (true) {
-            $current = $this->tokens->current();
-            if ($current === null) {
-                break;
+                $type = $current->type;
+                if ($type === Formula_Compiler_TokenType::T_MULTIPLY) {
+                    $operator = '*';
+                } elseif ($type === Formula_Compiler_TokenType::T_DIVIDE) {
+                    $operator = '/';
+                } elseif ($type === Formula_Compiler_TokenType::T_MODULO) {
+                    $operator = '%';
+                } else {
+                    break;
+                }
+
+                $opToken = $current;
+                $this->tokens->advance(); // consume operator
+
+                $right = $this->parsePower();
+
+                $left = new Formula_Compiler_AST_BinaryOperatorNode(
+                    $operator,
+                    $left,
+                    $right,
+                    $opToken->line,
+                    $opToken->column
+                );
             }
 
-            $type = $current->type;
-            if ($type === Formula_Compiler_TokenType::T_MULTIPLY) {
-                $operator = '*';
-            } elseif ($type === Formula_Compiler_TokenType::T_DIVIDE) {
-                $operator = '/';
-            } elseif ($type === Formula_Compiler_TokenType::T_MODULO) {
-                $operator = '%';
-            } else {
-                break;
-            }
-
-            $opToken = $current;
-            $this->tokens->advance(); // consume operator
-
-            $right = $this->parsePower();
-
-            $left = new Formula_Compiler_AST_BinaryOperatorNode(
-                $operator,
-                $left,
-                $right,
-                $opToken->line,
-                $opToken->column
-            );
+            return $left;
+        } finally {
+            $this->depth--;
         }
-
-        return $left;
     }
 
     // -----------------------------------------------------------------------
@@ -435,27 +453,30 @@ class Formula_Compiler_Parser
     private function parsePower()
     {
         $this->guardDepth();
+        try {
+            $left = $this->parseUnary();
 
-        $left = $this->parseUnary();
+            $current = $this->tokens->current();
+            if ($current !== null && $current->isType(Formula_Compiler_TokenType::T_POWER)) {
+                $opToken = $current;
+                $this->tokens->advance(); // consume ^
 
-        $current = $this->tokens->current();
-        if ($current !== null && $current->isType(Formula_Compiler_TokenType::T_POWER)) {
-            $opToken = $current;
-            $this->tokens->advance(); // consume ^
+                // Right-associative: the right operand is parsed as another power expression
+                $right = $this->parsePower();
 
-            // Right-associative: the right operand is parsed as another power expression
-            $right = $this->parsePower();
+                $left = new Formula_Compiler_AST_BinaryOperatorNode(
+                    '^',
+                    $left,
+                    $right,
+                    $opToken->line,
+                    $opToken->column
+                );
+            }
 
-            $left = new Formula_Compiler_AST_BinaryOperatorNode(
-                '^',
-                $left,
-                $right,
-                $opToken->line,
-                $opToken->column
-            );
+            return $left;
+        } finally {
+            $this->depth--;
         }
-
-        return $left;
     }
 
     // -----------------------------------------------------------------------
@@ -479,61 +500,64 @@ class Formula_Compiler_Parser
     private function parseUnary()
     {
         $this->guardDepth();
+        try {
+            $current = $this->tokens->current();
+            if ($current === null) {
+                throw new Formula_Exceptions_SyntaxErrorException(
+                    'Unexpected end of formula — expected expression',
+                    1,
+                    1,
+                    '',
+                    'expression'
+                );
+            }
 
-        $current = $this->tokens->current();
-        if ($current === null) {
-            throw new Formula_Exceptions_SyntaxErrorException(
-                'Unexpected end of formula — expected expression',
-                1,
-                1,
-                '',
-                'expression'
-            );
+            $type = $current->type;
+
+            // NOT keyword
+            if ($type === Formula_Compiler_TokenType::T_NOT) {
+                $opToken = $current;
+                $this->tokens->advance(); // consume NOT
+                $operand = $this->parseUnary(); // right-recursive for stacking: NOT NOT X
+                return new Formula_Compiler_AST_UnaryOperatorNode(
+                    'NOT',
+                    $operand,
+                    $opToken->line,
+                    $opToken->column
+                );
+            }
+
+            // Unary minus
+            if ($type === Formula_Compiler_TokenType::T_MINUS) {
+                $opToken = $current;
+                $this->tokens->advance(); // consume -
+                $operand = $this->parseUnary(); // right-recursive: --X
+                return new Formula_Compiler_AST_UnaryOperatorNode(
+                    '-',
+                    $operand,
+                    $opToken->line,
+                    $opToken->column
+                );
+            }
+
+            // Unary plus (no-op, but parsed for compatibility)
+            if ($type === Formula_Compiler_TokenType::T_PLUS) {
+                $opToken = $current;
+                $this->tokens->advance(); // consume +
+                $operand = $this->parseUnary();
+                return new Formula_Compiler_AST_UnaryOperatorNode(
+                    '+',
+                    $operand,
+                    $opToken->line,
+                    $opToken->column
+                );
+            }
+
+            // Not a unary operator → parse primary
+            return $this->parsePrimary();
+        } finally {
+            $this->depth--;
         }
-
-        $type = $current->type;
-
-        // NOT keyword
-        if ($type === Formula_Compiler_TokenType::T_NOT) {
-            $opToken = $current;
-            $this->tokens->advance(); // consume NOT
-            $operand = $this->parseUnary(); // right-recursive for stacking: NOT NOT X
-            return new Formula_Compiler_AST_UnaryOperatorNode(
-                'NOT',
-                $operand,
-                $opToken->line,
-                $opToken->column
-            );
-        }
-
-        // Unary minus
-        if ($type === Formula_Compiler_TokenType::T_MINUS) {
-            $opToken = $current;
-            $this->tokens->advance(); // consume -
-            $operand = $this->parseUnary(); // right-recursive: --X
-            return new Formula_Compiler_AST_UnaryOperatorNode(
-                '-',
-                $operand,
-                $opToken->line,
-                $opToken->column
-            );
-        }
-
-        // Unary plus (no-op, but parsed for compatibility)
-        if ($type === Formula_Compiler_TokenType::T_PLUS) {
-            $opToken = $current;
-            $this->tokens->advance(); // consume +
-            $operand = $this->parseUnary();
-            return new Formula_Compiler_AST_UnaryOperatorNode(
-                '+',
-                $operand,
-                $opToken->line,
-                $opToken->column
-            );
-        }
-
-        // Not a unary operator → parse primary
-        return $this->parsePrimary();
     }
 
     // -----------------------------------------------------------------------
@@ -559,143 +583,146 @@ class Formula_Compiler_Parser
     private function parsePrimary()
     {
         $this->guardDepth();
+        try {
+            $current = $this->tokens->current();
+            if ($current === null) {
+                throw new Formula_Exceptions_SyntaxErrorException(
+                    'Unexpected end of formula — expected expression',
+                    1,
+                    1,
+                    '',
+                    'number, string, identifier, or ('
+                );
+            }
 
-        $current = $this->tokens->current();
-        if ($current === null) {
+            $type = $current->type;
+
+            // -------------------------------------------------------------------
+            //  Literal: integer
+            // -------------------------------------------------------------------
+            if ($type === Formula_Compiler_TokenType::T_INTEGER) {
+                $this->tokens->advance();
+                return new Formula_Compiler_AST_LiteralNode(
+                    (int)$current->value,
+                    'integer',
+                    $current->line,
+                    $current->column
+                );
+            }
+
+            // -------------------------------------------------------------------
+            //  Literal: decimal
+            // -------------------------------------------------------------------
+            if ($type === Formula_Compiler_TokenType::T_DECIMAL) {
+                $this->tokens->advance();
+                return new Formula_Compiler_AST_LiteralNode(
+                    (float)$current->value,
+                    'decimal',
+                    $current->line,
+                    $current->column
+                );
+            }
+
+            // -------------------------------------------------------------------
+            //  Literal: string
+            // -------------------------------------------------------------------
+            if ($type === Formula_Compiler_TokenType::T_STRING) {
+                $this->tokens->advance();
+                return new Formula_Compiler_AST_LiteralNode(
+                    $current->value,
+                    'string',
+                    $current->line,
+                    $current->column
+                );
+            }
+
+            // -------------------------------------------------------------------
+            //  Literal: boolean TRUE
+            // -------------------------------------------------------------------
+            if ($type === Formula_Compiler_TokenType::T_TRUE) {
+                $this->tokens->advance();
+                return new Formula_Compiler_AST_LiteralNode(
+                    true,
+                    'boolean',
+                    $current->line,
+                    $current->column
+                );
+            }
+
+            // -------------------------------------------------------------------
+            //  Literal: boolean FALSE
+            // -------------------------------------------------------------------
+            if ($type === Formula_Compiler_TokenType::T_FALSE) {
+                $this->tokens->advance();
+                return new Formula_Compiler_AST_LiteralNode(
+                    false,
+                    'boolean',
+                    $current->line,
+                    $current->column
+                );
+            }
+
+            // -------------------------------------------------------------------
+            //  Literal: NULL
+            // -------------------------------------------------------------------
+            if ($type === Formula_Compiler_TokenType::T_NULL) {
+                $this->tokens->advance();
+                return new Formula_Compiler_AST_NullNode(
+                    $current->line,
+                    $current->column
+                );
+            }
+
+            // -------------------------------------------------------------------
+            //  Parenthesized expression: ( Expression )
+            // -------------------------------------------------------------------
+            if ($type === Formula_Compiler_TokenType::T_LPAREN) {
+                $this->tokens->advance(); // consume (
+
+                $inner = $this->parseExpression();
+
+                $this->expect(Formula_Compiler_TokenType::T_RPAREN, 'closing parenthesis )');
+
+                return $inner;
+            }
+
+            // -------------------------------------------------------------------
+            //  Identifier or Namespace-qualified variable
+            // -------------------------------------------------------------------
+            if ($type === Formula_Compiler_TokenType::T_IDENTIFIER || $type === Formula_Compiler_TokenType::T_NAMESPACE) {
+                return $this->parseIdentifierOrFunction();
+            }
+
+            // -------------------------------------------------------------------
+            //  Cell reference (spreadsheet context)
+            // -------------------------------------------------------------------
+            if ($type === Formula_Compiler_TokenType::T_CELL_REF) {
+                return $this->parseCellReference();
+            }
+
+            // -------------------------------------------------------------------
+            //  Dollar sign: $A$1 absolute cell reference
+            // -------------------------------------------------------------------
+            if ($type === Formula_Compiler_TokenType::T_DOLLAR) {
+                return $this->parseCellReference();
+            }
+
+            // -------------------------------------------------------------------
+            //  Anything else is a syntax error
+            // -------------------------------------------------------------------
             throw new Formula_Exceptions_SyntaxErrorException(
-                'Unexpected end of formula — expected expression',
-                1,
-                1,
-                '',
-                'number, string, identifier, or ('
-            );
-        }
-
-        $type = $current->type;
-
-        // -------------------------------------------------------------------
-        //  Literal: integer
-        // -------------------------------------------------------------------
-        if ($type === Formula_Compiler_TokenType::T_INTEGER) {
-            $this->tokens->advance();
-            return new Formula_Compiler_AST_LiteralNode(
-                (int)$current->value,
-                'integer',
+                sprintf(
+                    'Unexpected token: %s',
+                    $current->value !== '' ? $current->value : Formula_Compiler_TokenType::getName($type)
+                ),
                 $current->line,
-                $current->column
-            );
-        }
-
-        // -------------------------------------------------------------------
-        //  Literal: decimal
-        // -------------------------------------------------------------------
-        if ($type === Formula_Compiler_TokenType::T_DECIMAL) {
-            $this->tokens->advance();
-            return new Formula_Compiler_AST_LiteralNode(
-                (float)$current->value,
-                'decimal',
-                $current->line,
-                $current->column
-            );
-        }
-
-        // -------------------------------------------------------------------
-        //  Literal: string
-        // -------------------------------------------------------------------
-        if ($type === Formula_Compiler_TokenType::T_STRING) {
-            $this->tokens->advance();
-            return new Formula_Compiler_AST_LiteralNode(
+                $current->column,
                 $current->value,
-                'string',
-                $current->line,
-                $current->column
+                'number, string, identifier, TRUE, FALSE, NULL, or ('
             );
+        } finally {
+            $this->depth--;
         }
-
-        // -------------------------------------------------------------------
-        //  Literal: boolean TRUE
-        // -------------------------------------------------------------------
-        if ($type === Formula_Compiler_TokenType::T_TRUE) {
-            $this->tokens->advance();
-            return new Formula_Compiler_AST_LiteralNode(
-                true,
-                'boolean',
-                $current->line,
-                $current->column
-            );
-        }
-
-        // -------------------------------------------------------------------
-        //  Literal: boolean FALSE
-        // -------------------------------------------------------------------
-        if ($type === Formula_Compiler_TokenType::T_FALSE) {
-            $this->tokens->advance();
-            return new Formula_Compiler_AST_LiteralNode(
-                false,
-                'boolean',
-                $current->line,
-                $current->column
-            );
-        }
-
-        // -------------------------------------------------------------------
-        //  Literal: NULL
-        // -------------------------------------------------------------------
-        if ($type === Formula_Compiler_TokenType::T_NULL) {
-            $this->tokens->advance();
-            return new Formula_Compiler_AST_NullNode(
-                $current->line,
-                $current->column
-            );
-        }
-
-        // -------------------------------------------------------------------
-        //  Parenthesized expression: ( Expression )
-        // -------------------------------------------------------------------
-        if ($type === Formula_Compiler_TokenType::T_LPAREN) {
-            $this->tokens->advance(); // consume (
-
-            $inner = $this->parseExpression();
-
-            $this->expect(Formula_Compiler_TokenType::T_RPAREN, 'closing parenthesis )');
-
-            return $inner;
-        }
-
-        // -------------------------------------------------------------------
-        //  Identifier or Namespace-qualified variable
-        // -------------------------------------------------------------------
-        if ($type === Formula_Compiler_TokenType::T_IDENTIFIER || $type === Formula_Compiler_TokenType::T_NAMESPACE) {
-            return $this->parseIdentifierOrFunction();
-        }
-
-        // -------------------------------------------------------------------
-        //  Cell reference (spreadsheet context)
-        // -------------------------------------------------------------------
-        if ($type === Formula_Compiler_TokenType::T_CELL_REF) {
-            return $this->parseCellReference();
-        }
-
-        // -------------------------------------------------------------------
-        //  Dollar sign: $A$1 absolute cell reference
-        // -------------------------------------------------------------------
-        if ($type === Formula_Compiler_TokenType::T_DOLLAR) {
-            return $this->parseCellReference();
-        }
-
-        // -------------------------------------------------------------------
-        //  Anything else is a syntax error
-        // -------------------------------------------------------------------
-        throw new Formula_Exceptions_SyntaxErrorException(
-            sprintf(
-                'Unexpected token: %s',
-                $current->value !== '' ? $current->value : Formula_Compiler_TokenType::getName($type)
-            ),
-            $current->line,
-            $current->column,
-            $current->value,
-            'number, string, identifier, TRUE, FALSE, NULL, or ('
-        );
     }
 
     // -----------------------------------------------------------------------
@@ -1116,9 +1143,10 @@ class Formula_Compiler_Parser
     /**
      * Guard against excessive recursion depth.
      *
-     * Each grammar rule method calls this on entry. If the recursion depth
-     * exceeds FORMULA_MAX_AST_DEPTH, a ResourceExhaustedException is thrown
-     * to prevent stack overflow.
+     * Each grammar rule method calls this on entry and releases the level in
+     * its finally block, so the depth measures how deeply rules are nested,
+     * not how many rules ran. If it exceeds the parser's maximum depth, a
+     * ResourceExhaustedException is thrown to prevent stack overflow.
      *
      * @return void
      * @throws Formula_Exceptions_ResourceExhaustedException

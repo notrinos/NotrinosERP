@@ -164,7 +164,6 @@ class Formula_Compiler_BooleanSimplifier
             $node->getSourceLine(),
             $node->getSourceColumn()
         );
-        $newNode->nodeMetadata = $node->nodeMetadata;
         return $newNode;
     }
 
@@ -218,7 +217,6 @@ class Formula_Compiler_BooleanSimplifier
             $node->getSourceLine(),
             $node->getSourceColumn()
         );
-        $newNode->nodeMetadata = $node->nodeMetadata;
         return $newNode;
     }
 
@@ -244,7 +242,6 @@ class Formula_Compiler_BooleanSimplifier
             $node->getSourceLine(),
             $node->getSourceColumn()
         );
-        $newNode->nodeMetadata = $node->nodeMetadata;
         return $newNode;
     }
 
@@ -367,7 +364,6 @@ class Formula_Compiler_BooleanSimplifier
             $node->getSourceLine(),
             $node->getSourceColumn()
         );
-        $newNode->nodeMetadata = $node->nodeMetadata;
         return $newNode;
     }
 
@@ -400,7 +396,6 @@ class Formula_Compiler_BooleanSimplifier
             $node->getSourceLine(),
             $node->getSourceColumn()
         );
-        $newNode->nodeMetadata = $node->nodeMetadata;
         return $newNode;
     }
 
@@ -429,7 +424,6 @@ class Formula_Compiler_BooleanSimplifier
             $node->getSourceLine(),
             $node->getSourceColumn()
         );
-        $newNode->nodeMetadata = $node->nodeMetadata;
         return $newNode;
     }
 

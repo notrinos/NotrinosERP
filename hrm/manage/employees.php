@@ -1978,6 +1978,7 @@ if ($designer_available) {
         'module'              => 'hrm',
         'textareaName'        => 'formula_designer_modal_sal',
         'targetFieldSelector' => 'textarea[name="sal_formula"]',
+        'formulaMarker'       => '=',
     ));
 }
 

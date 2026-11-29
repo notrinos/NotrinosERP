@@ -217,6 +217,177 @@ function hrm_legacy_formula_normalize_decimal_points($formula) {
 }
 
 /**
+ * Return a payroll formula as the user typed it.
+ *
+ * Formulas are saved through db_escape(), which stores & < > " and ' as HTML entities, so a stored Formula Designer
+ * formula holds "&gt;" where the user typed ">". The other payroll formulas cannot contain these characters (they
+ * are refused), so decoding changes none of them.
+ *
+ * @param mixed $formula Stored or posted formula text.
+ * @return string
+ */
+function hrm_payroll_formula_typed_text($formula) {
+    return html_entity_decode(hrm_legacy_formula_normalize($formula), ENT_QUOTES | ENT_HTML401, 'UTF-8');
+}
+
+/**
+ * Return the Formula Designer functions a payroll formula may call: the pure, deterministic math and financial
+ * functions of includes/formula. Date functions (TODAY and NOW change with the clock, and payroll passes no dates)
+ * and ERP functions (they read the database) are not offered. IF, AND, OR and NOT are part of the formula syntax.
+ *
+ * @return string[] Upper-case function names.
+ */
+function hrm_payroll_designer_formula_functions() {
+    return array(
+        'ABS', 'ROUND', 'INT', 'SQRT', 'EXP', 'LN', 'LOG10', 'SIN', 'COS', 'TAN', 'ATAN', 'SIGN', 'MOD',
+        'PV', 'FV', 'NPER', 'PMT', 'RATE', 'SLN', 'SYD', 'DDB'
+    );
+}
+
+/**
+ * Return the Formula Designer payroll fields a payroll formula may use, each mapped to the payroll variable it reads.
+ *
+ * The keys are the upper-case field names after "Payroll." (Payroll.DaysWorked is DAYSWORKED); only the fields
+ * payroll calculates for every payslip are listed.
+ *
+ * @return array Field name => payroll variable name.
+ */
+function hrm_payroll_designer_formula_fields() {
+    $fields = array();
+    foreach (array_keys(hrm_legacy_formula_variable_catalog()) as $variable)
+        $fields[str_replace('_', '', $variable)] = $variable;
+    return $fields;
+}
+
+/**
+ * Return the includes/formula compiler and runtime that read and calculate Formula Designer payroll formulas.
+ *
+ * Only the functions of hrm_payroll_designer_formula_functions() are registered and only the Payroll namespace is
+ * known, so a formula naming any other function or namespace does not compile. No optimizer passes run, so a
+ * division by zero anywhere in the formula refuses it, as it does for the other payroll formulas.
+ *
+ * @return array compiler (Formula_Compiler_FormulaCompiler) and runtime (Formula_Runtime_FormulaRuntime).
+ */
+function hrm_payroll_designer_formula_engine() {
+    global $path_to_root;
+    static $engine = null;
+    if ($engine !== null)
+        return $engine;
+
+    require_once($path_to_root.'/includes/formula/formula_bootstrap.inc');
+    // The parser reads IF(...) as a condition only when IF is registered.
+    $allowed = array_flip(array_merge(hrm_payroll_designer_formula_functions(), array('IF')));
+    $functions = new Formula_Registry_FunctionRegistry();
+    foreach (formula_discover_provider_classes() as $class_name) {
+        if (!class_exists($class_name, false))
+            continue;
+        $reflection = new ReflectionClass($class_name);
+        if (!$reflection->isInstantiable()
+            || !$reflection->implementsInterface('Formula_Contracts_FormulaFunctionInterface'))
+            continue;
+        $function = $reflection->newInstance();
+        $name = strtoupper($function->getName());
+        if (isset($allowed[$name]) && !$functions->has($name))
+            $functions->register($function);
+    }
+    $functions->freeze();
+    $variables = new Formula_Registry_VariableRegistry();
+    $variables->register('Payroll', new Formula_Providers_PayrollVariableProvider());
+    $variables->freeze();
+    $known = array_keys(hrm_legacy_formula_variable_catalog());
+
+    $engine = array(
+        'compiler' => new Formula_Compiler_FormulaCompiler($functions, $variables, array(), array(),
+            FORMULA_MAX_AST_DEPTH, HRM_LEGACY_FORMULA_MAX_LENGTH, $known),
+        'runtime' => new Formula_Runtime_FormulaRuntime($functions, $variables, $known)
+    );
+    return $engine;
+}
+
+/**
+ * Decide whether a Formula Designer payroll formula (the text after the leading "=") runs on includes/formula.
+ *
+ * The formula compiles (so every function it calls is one of hrm_payroll_designer_formula_functions()), and every
+ * other part of it is a number, a true/false value, a payroll variable (BASIC or Payroll.Basic), an operator, a
+ * comparison, IF, AND, OR or NOT.
+ * Text, cell ranges, empty values and other fields are refused, because payroll pays a number.
+ *
+ * @param string $body Formula text without the leading "=".
+ * @return array runnable (bool), reason (stable code), engine_formula (string, '' when blocked) and syntax.
+ */
+function hrm_payroll_designer_formula_check($body) {
+    $body = trim((string)$body);
+    $decision = array('runnable' => false, 'reason' => 'designer_syntax', 'engine_formula' => '', 'syntax' => 'designer');
+    if ($body === '' || $body[0] === '=')
+        return $decision;
+    if (strlen($body) > HRM_LEGACY_FORMULA_MAX_LENGTH) {
+        $decision['reason'] = 'length_limit';
+        return $decision;
+    }
+    if (preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', $body)) {
+        $decision['reason'] = 'control_character';
+        return $decision;
+    }
+
+    $engine = hrm_payroll_designer_formula_engine();
+    try {
+        $compiled = $engine['compiler']->compile($body);
+    } catch (Formula_Exceptions_UnknownFunctionException $e) {
+        $decision['reason'] = 'designer_function';
+        return $decision;
+    } catch (Formula_Exceptions_UnknownVariableException $e) {
+        $decision['reason'] = 'designer_field';
+        return $decision;
+    } catch (Throwable $e) {
+        return $decision;
+    }
+
+    $fields = hrm_payroll_designer_formula_fields();
+    $variables = hrm_legacy_formula_variable_catalog();
+    // A function call compiles only when its function is registered, and the designer engine registers only the
+    // payroll functions.
+    $operators = array(
+        'Formula_Compiler_AST_FunctionNode' => true,
+        'Formula_Compiler_AST_BinaryOperatorNode' => true,
+        'Formula_Compiler_AST_ComparisonNode' => true,
+        'Formula_Compiler_AST_ConditionalNode' => true,
+        'Formula_Compiler_AST_LogicalNode' => true,
+        'Formula_Compiler_AST_UnaryOperatorNode' => true
+    );
+    $pending = array($compiled->getAST());
+    while (!empty($pending)) {
+        $node = array_pop($pending);
+        if ($node === null)
+            continue;
+        $class = get_class($node);
+        if ($node instanceof Formula_Compiler_AST_VariableNode) {
+            $name = strtoupper($node->identifier);
+            $known = $node->namespace === '' ? isset($variables[$name])
+                : (strcasecmp($node->namespace, 'Payroll') === 0 && isset($fields[$name]));
+            if (!$known) {
+                $decision['reason'] = 'designer_field';
+                return $decision;
+            }
+        } elseif ($node instanceof Formula_Compiler_AST_LiteralNode) {
+            if (!in_array($node->dataType, array('integer', 'decimal', 'boolean'), true)) {
+                $decision['reason'] = 'designer_value';
+                return $decision;
+            }
+        } elseif (!isset($operators[$class])) {
+            $decision['reason'] = 'designer_value';
+            return $decision;
+        }
+        foreach ((array)$node->getChildren() as $child)
+            $pending[] = $child;
+    }
+
+    $decision['runnable'] = true;
+    $decision['reason'] = 'runnable';
+    $decision['engine_formula'] = $body;
+    return $decision;
+}
+
+/**
  * Decide whether a payroll formula runs on includes/formula with the result payroll has always paid.
  *
  * Decision D-05: payroll formulas run on includes/formula. A formula is runnable only when it uses the shared
@@ -226,14 +397,21 @@ function hrm_legacy_formula_normalize_decimal_points($formula) {
  * Any other formula is blocked until a user rewrites it. The returned engine formula is upper-case with decimal
  * points written in full; the formula text itself is never logged.
  *
+ * A formula that starts with "=" is a Formula Designer formula and is read with the includes/formula syntax by
+ * hrm_payroll_designer_formula_check(). No formula starting with "=" ever ran (the old reader refused the "="), so
+ * the marker changes the meaning of no stored formula.
+ *
  * @param mixed $formula
- * @return array runnable (bool), reason (stable code) and engine_formula (string, '' when blocked)
+ * @return array runnable (bool), reason (stable code), engine_formula (string, '' when blocked) and syntax
+ *               ('payroll' or 'designer').
  */
 function hrm_payroll_formula_engine_check($formula) {
     $formula = hrm_legacy_formula_normalize($formula);
-    $decision = array('runnable' => false, 'reason' => 'empty', 'engine_formula' => '');
+    $decision = array('runnable' => false, 'reason' => 'empty', 'engine_formula' => '', 'syntax' => 'payroll');
     if ($formula === '')
         return $decision;
+    if ($formula[0] === '=')
+        return hrm_payroll_designer_formula_check(substr(hrm_payroll_formula_typed_text($formula), 1));
 
     $classification = hrm_legacy_formula_classify($formula);
     if ($classification['classification'] !== 'legacy_compatible') {
@@ -286,10 +464,16 @@ function hrm_payroll_formula_block_reason_message($reason) {
         'increment_operator' => _('it contains "++" or "--" (old payroll paid 0 for it)'),
         'integer_remainder' => _('it uses "%" (old payroll cut both sides to whole numbers)'),
         'unsupported_identifier' => _('it uses a name that is not a payroll variable'),
-        'hostile_or_unknown_token' => _('it uses a character or function payroll formulas do not support')
+        'hostile_or_unknown_token' => _('it uses a character or function payroll formulas do not support'),
+        'designer_syntax' => _('the Formula Designer formula after "=" could not be read'),
+        'designer_function' => _('it uses a function payroll formulas do not support'),
+        'designer_field' => _('it uses a field that payroll does not calculate'),
+        'designer_value' => _('it uses text, a cell range or an empty value where payroll needs a number')
     );
     $why = isset($reasons[$reason]) ? $reasons[$reason] : _('it is not a valid payroll formula');
-    return sprintf(_('%s. Payroll formulas use numbers, the payroll variables (BASIC, GROSS, DAYS_WORKED, PAYABLE_DAYS, WORKING_DAYS, DAYS_IN_MONTH, LEAVE_DAYS, PAID_LEAVE_DAYS, ABSENT_DAYS, OVERTIME_HOURS, UNPAID_LEAVE_DAYS, HOURLY_RATE), + - * / and parentheses.'), $why);
+    return sprintf(_('%s. Payroll formulas use numbers, the payroll variables (BASIC, GROSS, DAYS_WORKED, PAYABLE_DAYS, WORKING_DAYS, DAYS_IN_MONTH, LEAVE_DAYS, PAID_LEAVE_DAYS, ABSENT_DAYS, OVERTIME_HOURS, UNPAID_LEAVE_DAYS, HOURLY_RATE), + - * / and parentheses.'), $why)
+        .' '.sprintf(_('A formula that starts with "=" is a Formula Designer formula: it can also use the Payroll fields (Payroll.Basic, Payroll.DaysWorked and the other payroll variables), comparisons, IF, AND, OR, NOT and the functions %s.'),
+            implode(', ', hrm_payroll_designer_formula_functions()));
 }
 
 /**
@@ -320,7 +504,7 @@ function hrm_legacy_formula_change_decision($source, $old_formula, $new_formula)
     if (!isset($catalog[$source]))
         return $decision;
 
-    if (hash_equals(hash('sha256', $old), hash('sha256', $new))) {
+    if (hash_equals(hash('sha256', hrm_payroll_formula_typed_text($old)), hash('sha256', hrm_payroll_formula_typed_text($new)))) {
         $decision['allowed'] = true;
         $decision['reason'] = 'unchanged';
         return $decision;
