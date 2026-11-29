@@ -13,9 +13,10 @@
 /**
  * HRM Module Formula Provider.
  *
- * Registers HRM-specific fields (Employee.*, Payroll.* namespaces)
- * and templates with the Visual Formula Designer via the provider
- * bridge.
+ * Registers the payroll fields (Payroll.* namespace), the payroll
+ * templates and the payroll palette limits with the Visual Formula
+ * Designer via the provider bridge. The 'hrm' designer is used by the
+ * payroll formula pages, so it offers only what payroll calculates.
  *
  * This file is auto-discovered by {@see formula_designer_autodiscover_providers()}
  * when the designer bootstrap loads during a full NotrinosERP session.
@@ -46,39 +47,21 @@ function hrm_formula_designer_register_fields(
         return;
     }
 
+    // Only the fields payroll calculates for every payslip (hrm_payroll_designer_formula_fields()): a payroll
+    // formula naming any other field is refused on save and by payroll, so the palette does not offer one.
     $fields = array(
-        // Employee namespace
-        array('namespace' => 'Employee', 'name' => 'Id',              'label' => 'Employee ID',             'type' => 'number',  'description' => 'Employee database ID.'),
-        array('namespace' => 'Employee', 'name' => 'Name',            'label' => 'Employee Name',           'type' => 'text',    'description' => 'Employee full name.'),
-        array('namespace' => 'Employee', 'name' => 'FirstName',       'label' => 'First Name',              'type' => 'text',    'description' => 'Employee first name.'),
-        array('namespace' => 'Employee', 'name' => 'LastName',        'label' => 'Last Name',               'type' => 'text',    'description' => 'Employee last name.'),
-        array('namespace' => 'Employee', 'name' => 'BasicSalary',     'label' => 'Basic Salary',            'type' => 'number',  'description' => 'Employee basic monthly salary.',        'requiredPermission' => 'SA_HRM_VIEW_SALARY'),
-        array('namespace' => 'Employee', 'name' => 'GrossSalary',     'label' => 'Gross Salary',            'type' => 'number',  'description' => 'Employee gross salary.',               'requiredPermission' => 'SA_HRM_VIEW_SALARY'),
-        array('namespace' => 'Employee', 'name' => 'Department',      'label' => 'Department',              'type' => 'text',    'description' => 'Employee department.'),
-        array('namespace' => 'Employee', 'name' => 'Designation',     'label' => 'Designation',             'type' => 'text',    'description' => 'Employee designation.'),
-        array('namespace' => 'Employee', 'name' => 'JoinDate',        'label' => 'Join Date',               'type' => 'date',    'description' => 'Employee joining date.'),
-        array('namespace' => 'Employee', 'name' => 'ConfirmationDate','label' => 'Confirmation Date',         'type' => 'date',    'description' => 'Employee confirmation date.'),
-        array('namespace' => 'Employee', 'name' => 'TerminationDate', 'label' => 'Termination Date',          'type' => 'date',    'description' => 'Employee termination date.'),
-        array('namespace' => 'Employee', 'name' => 'IsActive',        'label' => 'Is Active',               'type' => 'boolean', 'description' => 'Whether the employee is active.'),
-        array('namespace' => 'Employee', 'name' => 'BankAccount',     'label' => 'Bank Account',            'type' => 'text',    'description' => 'Employee bank account number.',         'requiredPermission' => 'SA_DENIED'),
-        array('namespace' => 'Employee', 'name' => 'TaxId',           'label' => 'Tax ID',                  'type' => 'text',    'description' => 'Employee tax identifier.',              'requiredPermission' => 'SA_DENIED'),
-        array('namespace' => 'Employee', 'name' => 'EmployeeCode',    'label' => 'Employee Code',           'type' => 'text',    'description' => 'Employee code.'),
-        // Payroll namespace
-        array('namespace' => 'Payroll',  'name' => 'Basic',           'label' => 'Basic',                   'type' => 'number',  'description' => 'Payroll basic amount for the period.'),
-        array('namespace' => 'Payroll',  'name' => 'Gross',           'label' => 'Gross',                   'type' => 'number',  'description' => 'Payroll gross amount for the period.'),
-        array('namespace' => 'Payroll',  'name' => 'DaysWorked',      'label' => 'Days Worked',             'type' => 'number',  'description' => 'Days worked in the period.'),
-        array('namespace' => 'Payroll',  'name' => 'PayableDays',     'label' => 'Payable Days',            'type' => 'number',  'description' => 'Payable days in the period.'),
-        array('namespace' => 'Payroll',  'name' => 'WorkingDays',     'label' => 'Working Days',            'type' => 'number',  'description' => 'Configured working days in the period.'),
-        array('namespace' => 'Payroll',  'name' => 'DaysInMonth',     'label' => 'Days In Month',           'type' => 'number',  'description' => 'Days in the current month.'),
-        array('namespace' => 'Payroll',  'name' => 'LeaveDays',       'label' => 'Leave Days',              'type' => 'number',  'description' => 'Leave days taken in the period.'),
-        array('namespace' => 'Payroll',  'name' => 'PaidLeaveDays',   'label' => 'Paid Leave Days',         'type' => 'number',  'description' => 'Paid leave days in the period.'),
-        array('namespace' => 'Payroll',  'name' => 'AbsentDays',      'label' => 'Absent Days',             'type' => 'number',  'description' => 'Absent days in the period.'),
-        array('namespace' => 'Payroll',  'name' => 'OvertimeHours',   'label' => 'Overtime Hours',          'type' => 'number',  'description' => 'Overtime hours worked in the period.'),
-        array('namespace' => 'Payroll',  'name' => 'UnpaidLeaveDays', 'label' => 'Unpaid Leave Days',       'type' => 'number',  'description' => 'Unpaid leave days in the period.'),
-        array('namespace' => 'Payroll',  'name' => 'HourlyRate',      'label' => 'Hourly Rate',             'type' => 'number',  'description' => 'Calculated hourly rate.'),
-        array('namespace' => 'Payroll',  'name' => 'TaxRate',         'label' => 'Tax Rate',                'type' => 'number',  'description' => 'Payroll tax rate for the employee.'),
-        array('namespace' => 'Payroll',  'name' => 'PeriodStart',     'label' => 'Period Start',            'type' => 'date',    'description' => 'Payroll period start date.'),
-        array('namespace' => 'Payroll',  'name' => 'PeriodEnd',       'label' => 'Period End',              'type' => 'date',    'description' => 'Payroll period end date.'),
+        array('namespace' => 'Payroll',  'name' => 'Basic',           'label' => 'Basic Salary',            'type' => 'number',  'description' => 'Basic salary of the employee for the period (BASIC).'),
+        array('namespace' => 'Payroll',  'name' => 'Gross',           'label' => 'Gross Salary',            'type' => 'number',  'description' => 'Gross salary of the employee for the period (GROSS).'),
+        array('namespace' => 'Payroll',  'name' => 'DaysWorked',      'label' => 'Days Worked',             'type' => 'number',  'description' => 'Days worked in the period (DAYS_WORKED).'),
+        array('namespace' => 'Payroll',  'name' => 'PayableDays',     'label' => 'Payable Days',            'type' => 'number',  'description' => 'Payable days in the period (PAYABLE_DAYS).'),
+        array('namespace' => 'Payroll',  'name' => 'WorkingDays',     'label' => 'Working Days',            'type' => 'number',  'description' => 'Configured working days in the period (WORKING_DAYS).'),
+        array('namespace' => 'Payroll',  'name' => 'DaysInMonth',     'label' => 'Days In Month',           'type' => 'number',  'description' => 'Days in the month of the period (DAYS_IN_MONTH).'),
+        array('namespace' => 'Payroll',  'name' => 'LeaveDays',       'label' => 'Leave Days',              'type' => 'number',  'description' => 'Leave days taken in the period (LEAVE_DAYS).'),
+        array('namespace' => 'Payroll',  'name' => 'PaidLeaveDays',   'label' => 'Paid Leave Days',         'type' => 'number',  'description' => 'Paid leave days in the period (PAID_LEAVE_DAYS).'),
+        array('namespace' => 'Payroll',  'name' => 'AbsentDays',      'label' => 'Absent Days',             'type' => 'number',  'description' => 'Absent days in the period (ABSENT_DAYS).'),
+        array('namespace' => 'Payroll',  'name' => 'OvertimeHours',   'label' => 'Overtime Hours',          'type' => 'number',  'description' => 'Overtime hours worked in the period (OVERTIME_HOURS).'),
+        array('namespace' => 'Payroll',  'name' => 'UnpaidLeaveDays', 'label' => 'Unpaid Leave Days',       'type' => 'number',  'description' => 'Unpaid leave days in the period (UNPAID_LEAVE_DAYS).'),
+        array('namespace' => 'Payroll',  'name' => 'HourlyRate',      'label' => 'Hourly Rate',             'type' => 'number',  'description' => 'Hourly rate calculated from the basic salary (HOURLY_RATE).'),
     );
 
     foreach ($fields as $field) {
@@ -110,8 +93,7 @@ function hrm_formula_designer_register_templates(
         return;
     }
 
-    // Delegate to the existing PayrollTemplateProvider
-    // which already defines 10 HRM/payroll templates.
+    // Delegate to PayrollTemplateProvider, whose templates payroll can calculate.
     if (class_exists('FormulaDesigner_Templates_PayrollTemplateProvider')) {
         $templates = FormulaDesigner_Templates_PayrollTemplateProvider::all();
         foreach ($templates as $template) {
@@ -120,6 +102,34 @@ function hrm_formula_designer_register_templates(
             }
         }
     }
+}
+
+// ---------------------------------------------------------------------------
+// Palette limits
+// ---------------------------------------------------------------------------
+
+/**
+ * Return what the 'hrm' designer palette may offer: the Payroll field namespace and the functions a payroll formula
+ * may call (hrm_payroll_designer_formula_functions() plus IF, AND, OR and NOT). Other fields and functions are
+ * refused on save and by payroll, so the palette does not offer them.
+ *
+ * Called by DesignerFacade when it builds the field and function palettes.
+ *
+ * @param string $module
+ * @return array namespaces (string[]) and functions (string[]); empty array for other modules.
+ */
+function hrm_formula_designer_palette_limits($module)
+{
+    if ($module !== 'hrm') {
+        return array();
+    }
+
+    require_once dirname(__FILE__) . '/payroll_formula_policy.inc';
+
+    return array(
+        'namespaces' => array('Payroll'),
+        'functions'  => array_merge(hrm_payroll_designer_formula_functions(), array('IF', 'AND', 'OR', 'NOT')),
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -137,6 +147,12 @@ if (!isset($GLOBALS['formula_designer_provider_templates'])) {
     $GLOBALS['formula_designer_provider_templates'] = array();
 }
 $GLOBALS['formula_designer_provider_templates']['hrm'][] = 'hrm_formula_designer_register_templates';
+
+// Register palette limit callback
+if (!isset($GLOBALS['formula_designer_provider_palette_limits'])) {
+    $GLOBALS['formula_designer_provider_palette_limits'] = array();
+}
+$GLOBALS['formula_designer_provider_palette_limits']['hrm'][] = 'hrm_formula_designer_palette_limits';
 
 // Also tell the bridge where this file lives
 if (function_exists('formula_designer_register_provider')) {

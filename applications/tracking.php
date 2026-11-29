@@ -33,27 +33,27 @@ class DimensionsApp extends application {
 		// DIM-UX-003: the end-user guide; read-only and open to every Dimension viewer.
 		$this->add_lapp_function($dim > 0 ? 1 : 0, _('&User Guide'), 'tracking/user_guide.php?', 'SA_DIMTRANSVIEW', MENU_INQUIRY);
 		// DIM-UX-001: the three-step guide, the made-up examples and the disabled-history view; read-only and open to every Dimension viewer.
-		$this->add_lapp_function($dim > 0 ? 1 : 0, _('&Getting Started'), 'tracking/getting_started.php?', 'SA_DIMTRANSVIEW', MENU_INQUIRY);
+		$this->add_lapp_function($dim > 0 ? 1 : 0, _('&Getting Started'), 'tracking/getting_started.php?', 'SA_DIMTRANSVIEW', MENU_INQUIRY, MENU_PROFILE_STANDARD);
 		$this->add_lapp_function($dim > 0 ? 1 : 0, _('&Find Tracking Values'), 'tracking/inquiry/search_tracking_values.php?', 'SA_DIMTRANSVIEW', MENU_INQUIRY);
 		// DIM-REP-003: the shared workspace (Cost & Profit Explorer); the page itself also requires GL analytics.
-		$this->add_lapp_function($dim > 0 ? 1 : 0, _('Cost & Profit &Explorer'), 'tracking/inquiry/cost_profit_explorer.php?', 'SA_DIMTRANSVIEW', MENU_INQUIRY);
+		$this->add_lapp_function($dim > 0 ? 1 : 0, _('Cost & Profit &Explorer'), 'tracking/inquiry/cost_profit_explorer.php?', 'SA_DIMTRANSVIEW', MENU_INQUIRY, MENU_PROFILE_STANDARD);
 		// DIM-REP-005: customer and project economics; the page itself also requires GL analytics and sales view.
-		$this->add_lapp_function($dim > 0 ? 1 : 0, _('&Customer Economics'), 'tracking/inquiry/customer_economics.php?', 'SA_DIMTRANSVIEW', MENU_INQUIRY);
+		$this->add_lapp_function($dim > 0 ? 1 : 0, _('&Customer Economics'), 'tracking/inquiry/customer_economics.php?', 'SA_DIMTRANSVIEW', MENU_INQUIRY, MENU_PROFILE_ADVANCED);
 		// DIM-REP-006: comparisons, account matrix and the exception work queue; the page also requires GL analytics.
-		$this->add_lapp_function($dim > 0 ? 1 : 0, _('&Missing or Invalid Tracking'), 'tracking/inquiry/missing_or_invalid_tracking.php?', 'SA_DIMTRANSVIEW', MENU_INQUIRY);
+		$this->add_lapp_function($dim > 0 ? 1 : 0, _('&Missing or Invalid Tracking'), 'tracking/inquiry/missing_or_invalid_tracking.php?', 'SA_DIMTRANSVIEW', MENU_INQUIRY, MENU_PROFILE_STANDARD);
 		// DIM-ADV-002: optional effective hierarchy and portfolio rollups; the page also requires GL analytics to read a rollup.
 		// DIM-BUD-004: cost budgets at their warning or limit threshold; the page also requires GL analytics or budget entry.
-		$this->add_lapp_function($dim > 0 ? 1 : 0, _('Budget &Alerts'), 'tracking/inquiry/budget_alerts.php?', 'SA_DIMTRANSVIEW', MENU_INQUIRY);
-		$this->add_lapp_function($dim > 0 ? 1 : 0, _('Tracking &Hierarchy'), 'tracking/tracking_hierarchy.php?', 'SA_DIMTRANSVIEW', MENU_INQUIRY);
+		$this->add_lapp_function($dim > 0 ? 1 : 0, _('Budget &Alerts'), 'tracking/inquiry/budget_alerts.php?', 'SA_DIMTRANSVIEW', MENU_INQUIRY, MENU_PROFILE_STANDARD);
+		$this->add_lapp_function($dim > 0 ? 1 : 0, _('Tracking &Hierarchy'), 'tracking/tracking_hierarchy.php?', 'SA_DIMTRANSVIEW', MENU_INQUIRY, MENU_PROFILE_ADVANCED);
 		$this->add_rapp_function($dim > 0 ? 1 : 0, _('Cost & Profit &Reports'), 'reporting/reports_main.php?Class=4', 'SA_DIMENSIONREP', MENU_REPORT);
 
 		$this->add_module(_('Maintenance'));
-		$this->add_lapp_function($dim > 0 ? 2 : 1, _('Trac&king Tags'), 'admin/tags.php?type=dimension', 'SA_DIMTAGS', MENU_MAINTENANCE);
+		$this->add_lapp_function($dim > 0 ? 2 : 1, _('Trac&king Tags'), 'admin/tags.php?type=dimension', 'SA_DIMTAGS', MENU_MAINTENANCE, MENU_PROFILE_STANDARD);
 
 		// DIM-CFG-001: the category policy and the read-only transition preview live under Company Setup
 		// authority; publishing additionally requires the Dimension master authority.
 		$this->add_module(_('Setup'));
-		$this->add_lapp_function($dim > 0 ? 3 : 2, _('Tracking Categor&ies'), 'tracking/category_policy.php?', 'SA_SETUPCOMPANY', MENU_SETTINGS);
+		$this->add_lapp_function($dim > 0 ? 3 : 2, _('Tracking Categor&ies'), 'tracking/category_policy.php?', 'SA_SETUPCOMPANY', MENU_SETTINGS, MENU_PROFILE_STANDARD);
 
 		$this->add_extensions();
 	}

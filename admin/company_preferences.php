@@ -80,6 +80,8 @@ function get_advanced_company_pref_definitions() {
 		'default_matching_tolerance_pct' => array('category' => 'purchase', 'type' => 'smallint', 'length' => 6, 'default' => '5', 'checkbox' => false),
 		'use_procurement_planning' => array('category' => 'purchase', 'type' => 'smallint', 'length' => 1, 'default' => '0', 'checkbox' => true),
 		'use_purchase_dashboard' => array('category' => 'purchase', 'type' => 'smallint', 'length' => 1, 'default' => '1', 'checkbox' => true),
+		// A company that never chose a menu profile keeps every menu entry.
+		'menu_profile' => array('category' => 'setup.company', 'type' => 'varchar', 'length' => 10, 'default' => MENU_PROFILE_ADVANCED, 'checkbox' => false),
 		'warranty_provision_enabled' => array('category' => 'tracking', 'type' => 'TINYINT', 'length' => 1, 'default' => '0', 'checkbox' => true),
 		'warranty_provision_account' => array('category' => 'tracking', 'type' => 'VARCHAR', 'length' => 15, 'default' => '', 'checkbox' => false),
 		'warranty_expense_account' => array('category' => 'tracking', 'type' => 'VARCHAR', 'length' => 15, 'default' => '', 'checkbox' => false),
@@ -199,7 +201,14 @@ if (isset($_POST['update']) && $_POST['update'] != '') {
 		|| (int)$current_company_preferences['use_hrm'] !== (int)check_value('use_hrm')
 		|| (int)@$current_company_preferences['use_crm'] !== (int)check_value('use_crm');
 	$application_navigation_changed = $optional_modules_changed
-		|| have_navigation_company_preferences_changed($current_company_preferences, get_application_navigation_pref_names());
+		|| have_navigation_company_preferences_changed($current_company_preferences, get_application_navigation_pref_names())
+		|| (string)@$current_company_preferences['menu_profile'] !== (string)get_post('menu_profile');
+
+	if (!array_key_exists((string)get_post('menu_profile'), menu_profile_options())) {
+		display_error(_('Choose one of the menu profiles.'));
+		set_focus('menu_profile');
+		$input_error = 1;
+	}
 
 	if (!check_num('login_tout', 10)) {
 		display_error(_('Login timeout must be positive number not less than 10.'));
@@ -499,6 +508,7 @@ check_row(_('Enable Purchase Dashboard and Analytics:'), 'use_purchase_dashboard
 table_section(1);
 table_section_title(_('User Interface Options'));
 
+array_selector_row(_('Menu Profile:'), 'menu_profile', $_POST['menu_profile'], menu_profile_options());
 check_row(_('Short Name and Name in List:'), 'shortname_name_in_list', $_POST['shortname_name_in_list']);
 check_row(_('Open Print Dialog Direct on Reports:'), 'print_dialog_direct', null);
 text_row_ex(_('Login Timeout:'), 'login_tout', 10, 10, '', null, null, _('seconds'));

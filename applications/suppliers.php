@@ -68,7 +68,7 @@ class SuppliersApp extends application {
 		}
 		$this->add_lapp_function(1, _('Purchase Orders &Inquiry'), 'purchasing/inquiry/po_search_completed.php?', 'SA_SUPPTRANSVIEW', MENU_INQUIRY);
 		$this->add_lapp_function(1, _('Supplier Transaction &Inquiry'), 'purchasing/inquiry/supplier_inquiry.php?', 'SA_SUPPTRANSVIEW', MENU_INQUIRY);
-		$this->add_lapp_function(1, _('Supplier Allocation &Inquiry'), 'purchasing/inquiry/supplier_allocation_inquiry.php?', 'SA_SUPPLIERALLOC', MENU_INQUIRY);
+		$this->add_lapp_function(1, _('Supplier Allocation &Inquiry'), 'purchasing/inquiry/supplier_allocation_inquiry.php?', 'SA_SUPPLIERALLOC', MENU_INQUIRY, MENU_PROFILE_STANDARD);
 
 		$this->add_rapp_function(1, _('Supplier and Purchasing &Reports'), 'reporting/reports_main.php?Class=1', 'SA_SUPPTRANSVIEW', MENU_REPORT);
 

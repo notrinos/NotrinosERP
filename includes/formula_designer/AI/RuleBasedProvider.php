@@ -508,30 +508,30 @@ class FormulaDesigner_AI_RuleBasedProvider implements FormulaDesigner_Contracts_
     private function buildPatternLibrary()
     {
         return array(
-            // ---- Payroll / HRM ----
+            // ---- Payroll / HRM: only the Payroll fields and functions payroll calculates ----
             'salary-net-deduction' => array(
                 'keywords'    => array('net', 'salary', 'deduct', 'deduction', 'pension', 'tax', 'basic'),
-                'formula'     => 'Employee.BasicSalary - Employee.BasicSalary * 0.05',
+                'formula'     => 'Payroll.Basic - Payroll.Basic * 0.05',
                 'explanation' => 'Net salary = Basic salary minus 5% pension deduction.',
             ),
             'salary-days-worked' => array(
                 'keywords'    => array('salary', 'days', 'worked', 'prorate', 'prorated', 'monthly'),
-                'formula'     => 'Employee.BasicSalary * (Payroll.DaysWorked / Payroll.WorkingDays)',
+                'formula'     => 'Payroll.Basic * (Payroll.DaysWorked / Payroll.WorkingDays)',
                 'explanation' => 'Prorated salary = Basic salary × (Days worked ÷ Total working days).',
             ),
             'overtime-calculation' => array(
                 'keywords'    => array('overtime', 'rate', 'hours', 'extra'),
-                'formula'     => 'Employee.OvertimeHours * Employee.OvertimeRate',
-                'explanation' => 'Overtime pay = Overtime hours × Overtime rate per hour.',
+                'formula'     => 'ROUND(Payroll.OvertimeHours * Payroll.HourlyRate * 1.5, 2)',
+                'explanation' => 'Overtime pay = Overtime hours × Hourly rate × 1.5.',
             ),
             'tax-above-threshold' => array(
                 'keywords'    => array('tax', 'threshold', 'above', 'income', 'taxable'),
-                'formula'     => 'MAX(Employee.TaxableIncome - 5000, 0) * 0.20',
-                'explanation' => 'Tax = 20% of taxable income above 5000. Only positive amounts are taxed.',
+                'formula'     => 'IF(Payroll.Gross > 5000, (Payroll.Gross - 5000) * 0.20, 0)',
+                'explanation' => 'Tax = 20% of the gross salary above 5000. Only positive amounts are taxed.',
             ),
             'bonus-percentage' => array(
                 'keywords'    => array('bonus', 'percentage', 'percent'),
-                'formula'     => 'Employee.BasicSalary * 0.10',
+                'formula'     => 'Payroll.Basic * 0.10',
                 'explanation' => 'Bonus = 10% of basic salary.',
             ),
             // ---- Sales / Pricing ----

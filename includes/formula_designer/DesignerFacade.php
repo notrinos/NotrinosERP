@@ -115,6 +115,7 @@ class DesignerFacade
     private static function buildFieldSections($module)
     {
         $registry = self::createFieldRegistry($module);
+        $limits = self::getPaletteLimits($module);
         $sections = array();
 
         foreach ($registry->all() as $field) {
@@ -125,6 +126,9 @@ class DesignerFacade
             }
 
             $namespace = isset($item['namespace']) ? (string)$item['namespace'] : 'General';
+            if ($limits['namespaces'] !== null && !in_array($namespace, $limits['namespaces'], true)) {
+                continue;
+            }
             if (!isset($sections[$namespace])) {
                 $sections[$namespace] = array(
                     'namespace' => $namespace,
@@ -159,8 +163,14 @@ class DesignerFacade
             self::$functionCatalog = self::discoverFunctionCatalog();
         }
 
+        $limits = self::getPaletteLimits($module);
         $sections = array();
         foreach (self::$functionCatalog as $item) {
+            if ($limits['functions'] !== null
+                && !in_array(strtoupper(isset($item['name']) ? (string)$item['name'] : ''), $limits['functions'], true)) {
+                continue;
+            }
+
             $category = isset($item['category']) ? (string)$item['category'] : 'General';
             if (!isset($sections[$category])) {
                 $sections[$category] = array(
@@ -181,6 +191,50 @@ class DesignerFacade
         }
 
         return array_values($sections);
+    }
+
+    /**
+     * Get the palette limits the module providers declare for a module.
+     *
+     * A module whose formulas accept only some fields or functions (payroll accepts only the payroll fields and the
+     * pure math, financial and logical functions) registers a callback in
+     * $GLOBALS['formula_designer_provider_palette_limits'][module]. The callback receives the module and returns
+     * 'namespaces' (field namespaces the palette may show) and/or 'functions' (function names it may show). With
+     * several callbacks only the names every one of them allows are shown. A module without a callback has no limit.
+     *
+     * @param string $module
+     * @return array namespaces (string[]|null) and functions (upper-case string[]|null); null means no limit.
+     */
+    private static function getPaletteLimits($module)
+    {
+        $module = strtolower((string)$module);
+        $limits = array('namespaces' => null, 'functions' => null);
+
+        if (function_exists('formula_designer_load_providers')) {
+            formula_designer_load_providers(FORMULA_DESIGNER_PROVIDER_TYPE_FIELDS, $module);
+        }
+        if (empty($GLOBALS['formula_designer_provider_palette_limits'][$module])) {
+            return $limits;
+        }
+
+        foreach ((array)$GLOBALS['formula_designer_provider_palette_limits'][$module] as $callback) {
+            if (!is_callable($callback)) {
+                continue;
+            }
+            $declared = call_user_func($callback, $module);
+            foreach (array('namespaces', 'functions') as $key) {
+                if (!isset($declared[$key]) || !is_array($declared[$key])) {
+                    continue;
+                }
+                $names = array();
+                foreach ($declared[$key] as $name) {
+                    $names[] = $key === 'functions' ? strtoupper((string)$name) : (string)$name;
+                }
+                $limits[$key] = $limits[$key] === null ? $names : array_values(array_intersect($limits[$key], $names));
+            }
+        }
+
+        return $limits;
     }
 
     /**
@@ -233,41 +287,13 @@ class DesignerFacade
     /**
      * Get the built-in field catalog used before module registration lands.
      *
+     * Module fields come from the module providers (hrm/includes/hrm_formula_provider.inc owns the payroll fields).
+     *
      * @return array
      */
     private static function getBuiltInFieldDefinitions()
     {
         return array(
-            array('module' => 'hrm', 'namespace' => 'Employee', 'name' => 'Id', 'label' => 'Employee ID', 'type' => 'number', 'description' => 'Employee database ID.'),
-            array('module' => 'hrm', 'namespace' => 'Employee', 'name' => 'Name', 'label' => 'Employee Name', 'type' => 'text', 'description' => 'Employee full name.'),
-            array('module' => 'hrm', 'namespace' => 'Employee', 'name' => 'FirstName', 'label' => 'First Name', 'type' => 'text', 'description' => 'Employee first name.'),
-            array('module' => 'hrm', 'namespace' => 'Employee', 'name' => 'LastName', 'label' => 'Last Name', 'type' => 'text', 'description' => 'Employee last name.'),
-            array('module' => 'hrm', 'namespace' => 'Employee', 'name' => 'BasicSalary', 'label' => 'Basic Salary', 'type' => 'number', 'description' => 'Employee basic salary.', 'requiredPermission' => 'SA_HRM_VIEW_SALARY'),
-            array('module' => 'hrm', 'namespace' => 'Employee', 'name' => 'GrossSalary', 'label' => 'Gross Salary', 'type' => 'number', 'description' => 'Employee gross salary.', 'requiredPermission' => 'SA_HRM_VIEW_SALARY'),
-            array('module' => 'hrm', 'namespace' => 'Employee', 'name' => 'Department', 'label' => 'Department', 'type' => 'text', 'description' => 'Employee department.'),
-            array('module' => 'hrm', 'namespace' => 'Employee', 'name' => 'Designation', 'label' => 'Designation', 'type' => 'text', 'description' => 'Employee designation.'),
-            array('module' => 'hrm', 'namespace' => 'Employee', 'name' => 'JoinDate', 'label' => 'Join Date', 'type' => 'date', 'description' => 'Employee joining date.'),
-            array('module' => 'hrm', 'namespace' => 'Employee', 'name' => 'ConfirmationDate', 'label' => 'Confirmation Date', 'type' => 'date', 'description' => 'Employee confirmation date.'),
-            array('module' => 'hrm', 'namespace' => 'Employee', 'name' => 'TerminationDate', 'label' => 'Termination Date', 'type' => 'date', 'description' => 'Employee termination date.'),
-            array('module' => 'hrm', 'namespace' => 'Employee', 'name' => 'IsActive', 'label' => 'Is Active', 'type' => 'boolean', 'description' => 'Whether the employee is active.'),
-            array('module' => 'hrm', 'namespace' => 'Employee', 'name' => 'BankAccount', 'label' => 'Bank Account', 'type' => 'text', 'description' => 'Employee bank account.', 'requiredPermission' => 'SA_DENIED'),
-            array('module' => 'hrm', 'namespace' => 'Employee', 'name' => 'TaxId', 'label' => 'Tax ID', 'type' => 'text', 'description' => 'Employee tax identifier.', 'requiredPermission' => 'SA_DENIED'),
-            array('module' => 'hrm', 'namespace' => 'Employee', 'name' => 'EmployeeCode', 'label' => 'Employee Code', 'type' => 'text', 'description' => 'Employee code.'),
-            array('module' => 'hrm', 'namespace' => 'Payroll', 'name' => 'Basic', 'label' => 'Basic', 'type' => 'number', 'description' => 'Payroll basic amount.'),
-            array('module' => 'hrm', 'namespace' => 'Payroll', 'name' => 'Gross', 'label' => 'Gross', 'type' => 'number', 'description' => 'Payroll gross amount.'),
-            array('module' => 'hrm', 'namespace' => 'Payroll', 'name' => 'DaysWorked', 'label' => 'Days Worked', 'type' => 'number', 'description' => 'Days worked in the period.'),
-            array('module' => 'hrm', 'namespace' => 'Payroll', 'name' => 'PayableDays', 'label' => 'Payable Days', 'type' => 'number', 'description' => 'Payable days in the period.'),
-            array('module' => 'hrm', 'namespace' => 'Payroll', 'name' => 'WorkingDays', 'label' => 'Working Days', 'type' => 'number', 'description' => 'Configured working days.'),
-            array('module' => 'hrm', 'namespace' => 'Payroll', 'name' => 'DaysInMonth', 'label' => 'Days In Month', 'type' => 'number', 'description' => 'Days in the current month.'),
-            array('module' => 'hrm', 'namespace' => 'Payroll', 'name' => 'LeaveDays', 'label' => 'Leave Days', 'type' => 'number', 'description' => 'Leave days taken.'),
-            array('module' => 'hrm', 'namespace' => 'Payroll', 'name' => 'PaidLeaveDays', 'label' => 'Paid Leave Days', 'type' => 'number', 'description' => 'Paid leave days.'),
-            array('module' => 'hrm', 'namespace' => 'Payroll', 'name' => 'AbsentDays', 'label' => 'Absent Days', 'type' => 'number', 'description' => 'Absent days.'),
-            array('module' => 'hrm', 'namespace' => 'Payroll', 'name' => 'OvertimeHours', 'label' => 'Overtime Hours', 'type' => 'number', 'description' => 'Overtime hours worked.'),
-            array('module' => 'hrm', 'namespace' => 'Payroll', 'name' => 'UnpaidLeaveDays', 'label' => 'Unpaid Leave Days', 'type' => 'number', 'description' => 'Unpaid leave days.'),
-            array('module' => 'hrm', 'namespace' => 'Payroll', 'name' => 'HourlyRate', 'label' => 'Hourly Rate', 'type' => 'number', 'description' => 'Calculated hourly rate.'),
-            array('module' => 'hrm', 'namespace' => 'Payroll', 'name' => 'TaxRate', 'label' => 'Tax Rate', 'type' => 'number', 'description' => 'Payroll tax rate.'),
-            array('module' => 'hrm', 'namespace' => 'Payroll', 'name' => 'PeriodStart', 'label' => 'Period Start', 'type' => 'date', 'description' => 'Payroll period start date.'),
-            array('module' => 'hrm', 'namespace' => 'Payroll', 'name' => 'PeriodEnd', 'label' => 'Period End', 'type' => 'date', 'description' => 'Payroll period end date.'),
             array('module' => '*', 'namespace' => 'Company', 'name' => 'Id', 'label' => 'Company ID', 'type' => 'number', 'description' => 'Company database ID.'),
             array('module' => '*', 'namespace' => 'Company', 'name' => 'Name', 'label' => 'Company Name', 'type' => 'text', 'description' => 'Company name.'),
             array('module' => '*', 'namespace' => 'Company', 'name' => 'Currency', 'label' => 'Currency', 'type' => 'text', 'description' => 'Default currency code.'),

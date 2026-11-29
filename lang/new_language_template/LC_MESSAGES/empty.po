@@ -1419,6 +1419,9 @@ msgstr ""
 msgid "Company Setup"
 msgstr ""
 
+msgid "Choose one of the menu profiles."
+msgstr ""
+
 msgid "Login timeout must be positive number not less than 10."
 msgstr ""
 
@@ -1622,6 +1625,9 @@ msgid "Enable Purchase Dashboard and Analytics:"
 msgstr ""
 
 msgid "User Interface Options"
+msgstr ""
+
+msgid "Menu Profile:"
 msgstr ""
 
 msgid "Short Name and Name in List:"
@@ -3717,6 +3723,15 @@ msgid "The selected transaction has already been voided."
 msgstr ""
 
 msgid "Selected transaction has been voided."
+msgstr ""
+
+msgid "Simple: daily essentials"
+msgstr ""
+
+msgid "Standard: typical business"
+msgstr ""
+
+msgid "Advanced: every menu entry"
 msgstr ""
 
 msgid "&CRM"

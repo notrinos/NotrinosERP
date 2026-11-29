@@ -40,10 +40,10 @@ class CrmApp extends application {
 		$this->add_lapp_function(0, _('&Schedule Activity'),           'crm/transactions/schedule_activity.php?',             'SA_CRM_ACTIVITY',     MENU_TRANSACTION);
 		$this->add_lapp_function(0, _('&Convert Lead'),                'crm/transactions/convert_lead.php?',                  'SA_CRM_LEAD',         MENU_TRANSACTION);
 
-		$this->add_rapp_function(0, _('New C&ampaign'),                'crm/transactions/campaign_entry.php?',                'SA_CRM_CAMPAIGN',     MENU_TRANSACTION);
-		$this->add_rapp_function(0, _('New Co&ntract'),                'crm/transactions/contract_entry.php?',                'SA_CRM_CONTRACT',     MENU_TRANSACTION);
-		$this->add_rapp_function(0, _('New A&ppointment'),             'crm/transactions/appointment_entry.php?',             'SA_CRM_APPOINTMENT',  MENU_TRANSACTION);
-		$this->add_rapp_function(0, _('&Bulk Operations'),             'crm/transactions/bulk_operations.php?',               'SA_CRM_LEAD',         MENU_TRANSACTION);
+		$this->add_rapp_function(0, _('New C&ampaign'),                'crm/transactions/campaign_entry.php?',                'SA_CRM_CAMPAIGN',     MENU_TRANSACTION, MENU_PROFILE_STANDARD);
+		$this->add_rapp_function(0, _('New Co&ntract'),                'crm/transactions/contract_entry.php?',                'SA_CRM_CONTRACT',     MENU_TRANSACTION, MENU_PROFILE_STANDARD);
+		$this->add_rapp_function(0, _('New A&ppointment'),             'crm/transactions/appointment_entry.php?',             'SA_CRM_APPOINTMENT',  MENU_TRANSACTION, MENU_PROFILE_STANDARD);
+		$this->add_rapp_function(0, _('&Bulk Operations'),             'crm/transactions/bulk_operations.php?',               'SA_CRM_LEAD',         MENU_TRANSACTION, MENU_PROFILE_ADVANCED);
 
 		// ═══════════════════════════════════════════════════════════
 		// Module 1: Inquiries and Reports
@@ -52,15 +52,15 @@ class CrmApp extends application {
 		$this->add_lapp_function(1, _('&Pipeline View'),               'crm/inquiry/pipeline_view.php?',                      'SA_CRM_PIPELINE',     MENU_INQUIRY);
 		$this->add_lapp_function(1, _('&Lead Inquiry'),                'crm/inquiry/lead_inquiry.php?',                       'SA_CRM_PIPELINE',     MENU_INQUIRY);
 		$this->add_lapp_function(1, _('&Activity Inquiry'),            'crm/inquiry/activity_inquiry.php?',                   'SA_CRM_PIPELINE',     MENU_INQUIRY);
-		$this->add_lapp_function(1, _('Conversion &Follow-up'),        'crm/inquiry/conversion_follow_up.php?',               'SA_CRM_LEAD',         MENU_INQUIRY);
-		$this->add_lapp_function(1, _('C&ampaign Inquiry'),            'crm/inquiry/campaign_inquiry.php?',                   'SA_CRM_REPORT',       MENU_INQUIRY);
+		$this->add_lapp_function(1, _('Conversion &Follow-up'),        'crm/inquiry/conversion_follow_up.php?',               'SA_CRM_LEAD',         MENU_INQUIRY, MENU_PROFILE_STANDARD);
+		$this->add_lapp_function(1, _('C&ampaign Inquiry'),            'crm/inquiry/campaign_inquiry.php?',                   'SA_CRM_REPORT',       MENU_INQUIRY, MENU_PROFILE_STANDARD);
 
-		$this->add_rapp_function(1, _('Pipe&line Analysis'),           'crm/reporting/pipeline_analysis.php?',                'SA_CRM_REPORT',       MENU_REPORT);
-		$this->add_rapp_function(1, _('&Win/Loss Report'),             'crm/reporting/win_loss_report.php?',                  'SA_CRM_REPORT',       MENU_REPORT);
-		$this->add_rapp_function(1, _('&Expected Revenue'),            'crm/reporting/expected_revenue.php?',                 'SA_CRM_REPORT',       MENU_REPORT);
-		$this->add_rapp_function(1, _('&Forecast Report'),             'crm/reporting/forecast_report.php?',                  'SA_CRM_REPORT',       MENU_REPORT);
-		$this->add_rapp_function(1, _('Lead &Source Report'),          'crm/reporting/lead_source_report.php?',               'SA_CRM_REPORT',       MENU_REPORT);
-		$this->add_rapp_function(1, _('&Team Performance'),            'crm/reporting/team_performance.php?',                 'SA_CRM_REPORT',       MENU_REPORT);
+		$this->add_rapp_function(1, _('Pipe&line Analysis'),           'crm/reporting/pipeline_analysis.php?',                'SA_CRM_REPORT',       MENU_REPORT, MENU_PROFILE_STANDARD);
+		$this->add_rapp_function(1, _('&Win/Loss Report'),             'crm/reporting/win_loss_report.php?',                  'SA_CRM_REPORT',       MENU_REPORT, MENU_PROFILE_STANDARD);
+		$this->add_rapp_function(1, _('&Expected Revenue'),            'crm/reporting/expected_revenue.php?',                 'SA_CRM_REPORT',       MENU_REPORT, MENU_PROFILE_STANDARD);
+		$this->add_rapp_function(1, _('&Forecast Report'),             'crm/reporting/forecast_report.php?',                  'SA_CRM_REPORT',       MENU_REPORT, MENU_PROFILE_STANDARD);
+		$this->add_rapp_function(1, _('Lead &Source Report'),          'crm/reporting/lead_source_report.php?',               'SA_CRM_REPORT',       MENU_REPORT, MENU_PROFILE_STANDARD);
+		$this->add_rapp_function(1, _('&Team Performance'),            'crm/reporting/team_performance.php?',                 'SA_CRM_REPORT',       MENU_REPORT, MENU_PROFILE_ADVANCED);
 
 		// ═══════════════════════════════════════════════════════════
 		// Module 2: Maintenance
@@ -68,20 +68,20 @@ class CrmApp extends application {
 		$this->add_module(_('Maintenance'));
 		$this->add_lapp_function(2, _('Manage &Leads'),                'crm/manage/leads.php?',                               'SA_CRM_LEAD',         MENU_ENTRY);
 		$this->add_lapp_function(2, _('Manage &Opportunities'),        'crm/manage/opportunities.php?',                       'SA_CRM_OPPORTUNITY',  MENU_ENTRY);
-		$this->add_lapp_function(2, _('Manage C&ampaigns'),            'crm/manage/campaigns.php?',                           'SA_CRM_CAMPAIGN',     MENU_ENTRY);
-		$this->add_lapp_function(2, _('Manage Co&ntracts'),            'crm/manage/contracts.php?',                           'SA_CRM_CONTRACT',     MENU_ENTRY);
-		$this->add_lapp_function(2, _('Manage A&ppointments'),         'crm/manage/appointments.php?',                        'SA_CRM_APPOINTMENT',  MENU_ENTRY);
-		$this->add_lapp_function(2, _('Sa&les Teams'),                 'crm/manage/sales_teams.php?',                         'SA_CRM_TEAM',         MENU_MAINTENANCE);
+		$this->add_lapp_function(2, _('Manage C&ampaigns'),            'crm/manage/campaigns.php?',                           'SA_CRM_CAMPAIGN',     MENU_ENTRY, MENU_PROFILE_STANDARD);
+		$this->add_lapp_function(2, _('Manage Co&ntracts'),            'crm/manage/contracts.php?',                           'SA_CRM_CONTRACT',     MENU_ENTRY, MENU_PROFILE_STANDARD);
+		$this->add_lapp_function(2, _('Manage A&ppointments'),         'crm/manage/appointments.php?',                        'SA_CRM_APPOINTMENT',  MENU_ENTRY, MENU_PROFILE_STANDARD);
+		$this->add_lapp_function(2, _('Sa&les Teams'),                 'crm/manage/sales_teams.php?',                         'SA_CRM_TEAM',         MENU_MAINTENANCE, MENU_PROFILE_STANDARD);
 
-		$this->add_rapp_function(2, _('Lead &Sources'),                'crm/manage/lead_sources.php?',                        'SA_CRM_SETTINGS',     MENU_MAINTENANCE);
-		$this->add_rapp_function(2, _('Pipeline &Stages'),             'crm/manage/sales_stages.php?',                        'SA_CRM_SETTINGS',     MENU_MAINTENANCE);
-		$this->add_rapp_function(2, _('Lost &Reasons'),                'crm/manage/lost_reasons.php?',                        'SA_CRM_SETTINGS',     MENU_MAINTENANCE);
-		$this->add_rapp_function(2, _('Acti&vity Types'),              'crm/manage/activity_types.php?',                      'SA_CRM_SETTINGS',     MENU_MAINTENANCE);
-		$this->add_rapp_function(2, _('Activity P&lans'),              'crm/manage/activity_plans.php?',                      'SA_CRM_SETTINGS',     MENU_MAINTENANCE);
-		$this->add_rapp_function(2, _('Appointment T&ypes'),           'crm/manage/appointment_types.php?',                   'SA_CRM_SETTINGS',     MENU_MAINTENANCE);
-		$this->add_rapp_function(2, _('Email &Templates'),             'crm/manage/email_templates.php?',                     'SA_CRM_SETTINGS',     MENU_MAINTENANCE);
-		$this->add_rapp_function(2, _('&Tags'),                        'crm/manage/tags.php?',                                'SA_CRM_SETTINGS',     MENU_MAINTENANCE);
-		$this->add_rapp_function(2, _('CRM Se&ttings'),                'crm/manage/crm_settings.php?',                        'SA_CRM_SETTINGS',     MENU_SETTINGS);
+		$this->add_rapp_function(2, _('Lead &Sources'),                'crm/manage/lead_sources.php?',                        'SA_CRM_SETTINGS',     MENU_MAINTENANCE, MENU_PROFILE_STANDARD);
+		$this->add_rapp_function(2, _('Pipeline &Stages'),             'crm/manage/sales_stages.php?',                        'SA_CRM_SETTINGS',     MENU_MAINTENANCE, MENU_PROFILE_STANDARD);
+		$this->add_rapp_function(2, _('Lost &Reasons'),                'crm/manage/lost_reasons.php?',                        'SA_CRM_SETTINGS',     MENU_MAINTENANCE, MENU_PROFILE_STANDARD);
+		$this->add_rapp_function(2, _('Acti&vity Types'),              'crm/manage/activity_types.php?',                      'SA_CRM_SETTINGS',     MENU_MAINTENANCE, MENU_PROFILE_STANDARD);
+		$this->add_rapp_function(2, _('Activity P&lans'),              'crm/manage/activity_plans.php?',                      'SA_CRM_SETTINGS',     MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
+		$this->add_rapp_function(2, _('Appointment T&ypes'),           'crm/manage/appointment_types.php?',                   'SA_CRM_SETTINGS',     MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
+		$this->add_rapp_function(2, _('Email &Templates'),             'crm/manage/email_templates.php?',                     'SA_CRM_SETTINGS',     MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
+		$this->add_rapp_function(2, _('&Tags'),                        'crm/manage/tags.php?',                                'SA_CRM_SETTINGS',     MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
+		$this->add_rapp_function(2, _('CRM Se&ttings'),                'crm/manage/crm_settings.php?',                        'SA_CRM_SETTINGS',     MENU_SETTINGS, MENU_PROFILE_STANDARD);
 
 		$this->add_extensions();
 	}
