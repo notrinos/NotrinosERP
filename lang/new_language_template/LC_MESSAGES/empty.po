@@ -10618,6 +10618,29 @@ msgstr ""
 msgid "You do not have permission to access restricted employee compensation."
 msgstr ""
 
+#, php-format
+msgid "Pay element \"%s\": %s"
+msgstr ""
+
+#, php-format
+msgid "This formula is blocked and payroll will not calculate it until it is rewritten: %s"
+msgstr ""
+
+msgid "payroll will not calculate this formula because a variable it uses is too large or too small for this employee."
+msgstr ""
+
+msgid "payroll will not calculate this formula because a variable written straight after \"-\" is negative for this employee; write a space after the \"-\" or check the employee data."
+msgstr ""
+
+msgid "payroll will not calculate this formula because it divides by zero for this employee."
+msgstr ""
+
+msgid "the formula could not be calculated."
+msgstr ""
+
+msgid "the formula did not give a finite number."
+msgstr ""
+
 msgid "Payroll calculation is blocked because Suspension pay treatment is not configured for the selected period."
 msgstr ""
 
@@ -10785,6 +10808,35 @@ msgid "Unspecified Leave"
 msgstr ""
 
 msgid "Unassigned Overtime"
+msgstr ""
+
+msgid "a number starts with 0 (old payroll read 010 as 8)"
+msgstr ""
+
+msgid "it contains \"++\" or \"--\" (old payroll paid 0 for it)"
+msgstr ""
+
+msgid "it uses \"%\" (old payroll cut both sides to whole numbers)"
+msgstr ""
+
+msgid "it uses a name that is not a payroll variable"
+msgstr ""
+
+msgid "it uses a character or function payroll formulas do not support"
+msgstr ""
+
+msgid "it is not a valid payroll formula"
+msgstr ""
+
+#, php-format
+msgid "%s. Payroll formulas use numbers, the payroll variables (BASIC, GROSS, DAYS_WORKED, PAYABLE_DAYS, WORKING_DAYS, DAYS_IN_MONTH, LEAVE_DAYS, PAID_LEAVE_DAYS, ABSENT_DAYS, OVERTIME_HOURS, UNPAID_LEAVE_DAYS, HOURLY_RATE), + - * / and parentheses."
+msgstr ""
+
+#, php-format
+msgid "The formula was not saved: %s"
+msgstr ""
+
+msgid "The payroll formula change was denied by policy."
 msgstr ""
 
 msgid "Attendance employee pages, bottom"
@@ -14650,6 +14702,9 @@ msgid "Element Name"
 msgstr ""
 
 msgid "Element Type"
+msgstr ""
+
+msgid "blocked: rewrite the formula"
 msgstr ""
 
 msgid "Element Code:"

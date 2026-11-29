@@ -152,7 +152,10 @@ while($myrow = db_fetch($result)) {
 	label_cell($myrow['element_name']);
 	label_cell(isset($categories[$myrow['element_category']]) ? $categories[$myrow['element_category']] : '-');
 	label_cell($myrow['is_deduction'] == 0 ? _('Earnings') : _('Deduction'));
-	label_cell(isset($amount_types[$myrow['amount_type']]) ? $amount_types[$myrow['amount_type']] : _('Fixed Amount'));
+	$amount_type_label = isset($amount_types[$myrow['amount_type']]) ? $amount_types[$myrow['amount_type']] : _('Fixed Amount');
+	if ((int)$myrow['amount_type'] == HRM_AMTTYPE_FORMULA && hrm_payroll_formula_block_message(@$myrow['formula']) !== '')
+		$amount_type_label .= ' ('._('blocked: rewrite the formula').')';
+	label_cell($amount_type_label);
 	label_cell($myrow['account_code'], "align='center'");
 	label_cell($myrow['account_name']);
 	edit_button_cell('Edit'.$myrow['element_id'], _('Edit'));
@@ -186,6 +189,9 @@ if($selected_id != '') {
 		$_POST['min_amount'] = @$myrow['min_amount'];
 		$_POST['display_order'] = @$myrow['display_order'];
 		$_POST['description'] = @$myrow['description'];
+		$formula_flag = hrm_payroll_formula_block_message($_POST['formula']);
+		if ($formula_flag !== '' && (int)$myrow['amount_type'] == HRM_AMTTYPE_FORMULA)
+			display_warning($formula_flag);
 	}
 	hidden('selected_id', $selected_id);
 }

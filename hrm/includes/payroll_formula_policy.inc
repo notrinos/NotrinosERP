@@ -67,16 +67,6 @@ function hrm_legacy_formula_normalize($formula) {
 }
 
 /**
- * Return a non-reversible formula fingerprint.
- *
- * @param mixed $formula
- * @return string
- */
-function hrm_legacy_formula_fingerprint($formula) {
-    return hash('sha256', hrm_legacy_formula_normalize($formula));
-}
-
-/**
  * Classify one formula without executing it or invoking FormulaFacade.
  *
  * @param mixed $formula
@@ -210,12 +200,105 @@ function hrm_legacy_formula_classify($formula) {
 }
 
 /**
- * Decide whether a legacy formula source change is admitted after the freeze.
+ * Write leading and trailing decimal points in the form includes/formula reads (".5" as "0.5", "5." as "5.0").
+ *
+ * Identifiers, operators, precedence and variable bindings are not changed.
+ *
+ * @param string $formula
+ * @return string
+ */
+function hrm_legacy_formula_normalize_decimal_points($formula) {
+    $formula = preg_replace_callback(
+        '/(^|[^0-9.])\.(\d+)/',
+        function($match) { return $match[1].'0.'.$match[2]; },
+        (string)$formula
+    );
+    return preg_replace('/(\d+)\.(?!\d)/', '$1.0', $formula);
+}
+
+/**
+ * Decide whether a payroll formula runs on includes/formula with the result payroll has always paid.
+ *
+ * Decision D-05: payroll formulas run on includes/formula. A formula is runnable only when it uses the shared
+ * arithmetic subset (numbers, the payroll variables, + - * / and parentheses) and none of the legacy PHP readings
+ * whose result includes/formula would change: an integer literal with a leading zero (PHP reads 010 as octal 8),
+ * the "++" or "--" operators (PHP rejected the formula and paid 0) and "%" (PHP truncated both sides to integers).
+ * Any other formula is blocked until a user rewrites it. The returned engine formula is upper-case with decimal
+ * points written in full; the formula text itself is never logged.
+ *
+ * @param mixed $formula
+ * @return array runnable (bool), reason (stable code) and engine_formula (string, '' when blocked)
+ */
+function hrm_payroll_formula_engine_check($formula) {
+    $formula = hrm_legacy_formula_normalize($formula);
+    $decision = array('runnable' => false, 'reason' => 'empty', 'engine_formula' => '');
+    if ($formula === '')
+        return $decision;
+
+    $classification = hrm_legacy_formula_classify($formula);
+    if ($classification['classification'] !== 'legacy_compatible') {
+        $decision['reason'] = $classification['reason'];
+        return $decision;
+    }
+    if (preg_match('/(?<![0-9.])0[0-9]/', $formula)) {
+        $decision['reason'] = 'leading_zero_literal';
+        return $decision;
+    }
+    if (preg_match('/\+\+|--/', $formula)) {
+        $decision['reason'] = 'increment_operator';
+        return $decision;
+    }
+    if (strpos($formula, '%') !== false) {
+        $decision['reason'] = 'integer_remainder';
+        return $decision;
+    }
+
+    $decision['runnable'] = true;
+    $decision['reason'] = 'runnable';
+    $decision['engine_formula'] = strtoupper(hrm_legacy_formula_normalize_decimal_points($formula));
+    return $decision;
+}
+
+/**
+ * Return the user message that flags a payroll formula which cannot run, or '' when it runs.
+ *
+ * @param mixed $formula
+ * @return string
+ */
+function hrm_payroll_formula_block_message($formula) {
+    $check = hrm_payroll_formula_engine_check($formula);
+    if ($check['runnable'] || $check['reason'] === 'empty')
+        return '';
+    return sprintf(_('This formula is blocked and payroll will not calculate it until it is rewritten: %s'),
+        hrm_payroll_formula_block_reason_message($check['reason']));
+}
+
+/**
+ * Explain why a formula cannot run (one hrm_payroll_formula_engine_check() reason code) and the syntax payroll
+ * formulas use.
+ *
+ * @param string $reason
+ * @return string
+ */
+function hrm_payroll_formula_block_reason_message($reason) {
+    $reasons = array(
+        'leading_zero_literal' => _('a number starts with 0 (old payroll read 010 as 8)'),
+        'increment_operator' => _('it contains "++" or "--" (old payroll paid 0 for it)'),
+        'integer_remainder' => _('it uses "%" (old payroll cut both sides to whole numbers)'),
+        'unsupported_identifier' => _('it uses a name that is not a payroll variable'),
+        'hostile_or_unknown_token' => _('it uses a character or function payroll formulas do not support')
+    );
+    $why = isset($reasons[$reason]) ? $reasons[$reason] : _('it is not a valid payroll formula');
+    return sprintf(_('%s. Payroll formulas use numbers, the payroll variables (BASIC, GROSS, DAYS_WORKED, PAYABLE_DAYS, WORKING_DAYS, DAYS_IN_MONTH, LEAVE_DAYS, PAID_LEAVE_DAYS, ABSENT_DAYS, OVERTIME_HOURS, UNPAID_LEAVE_DAYS, HOURLY_RATE), + - * / and parentheses.'), $why);
+}
+
+/**
+ * Decide whether a payroll formula source change is admitted.
  *
  * Unchanged formulas remain usable and may accompany unrelated metadata edits.
- * Clearing a formula is allowed so the legacy execution surface can shrink.
- * New or changed non-empty formulas are denied until PAY-RULE-002/006 provides
- * a reviewed publication and migration path.
+ * Clearing a formula is allowed. A new or changed non-empty formula is admitted
+ * only when it runs on includes/formula (hrm_payroll_formula_engine_check()),
+ * which is how a blocked formula is rewritten (decision D-05).
  *
  * @param string $source
  * @param mixed $old_formula
@@ -248,7 +331,14 @@ function hrm_legacy_formula_change_decision($source, $old_formula, $new_formula)
         return $decision;
     }
 
-    $decision['reason'] = $old === '' ? 'new_formula_frozen' : 'changed_formula_frozen';
+    $check = hrm_payroll_formula_engine_check($new);
+    if ($check['runnable']) {
+        $decision['allowed'] = true;
+        $decision['reason'] = $old === '' ? 'new_engine_formula' : 'changed_engine_formula';
+        return $decision;
+    }
+    $decision['reason'] = 'formula_not_runnable';
+    $decision['engine_reason'] = $check['reason'];
     return $decision;
 }
 
@@ -307,6 +397,7 @@ function hrm_legacy_formula_guard_change($source, $record_identity, $old_formula
         'source' => isset(hrm_legacy_formula_source_catalog()[$source]) ? $source : 'unknown',
         'record' => $safe_identity,
         'reason' => $decision['reason'],
+        'engine_reason' => isset($decision['engine_reason']) ? $decision['engine_reason'] : '',
         'old_hash' => $decision['old_hash'],
         'new_hash' => $decision['new_hash']
     )));
@@ -314,7 +405,7 @@ function hrm_legacy_formula_guard_change($source, $record_identity, $old_formula
 }
 
 /**
- * Return the most recent safe denial reason for UI/controller handling.
+ * Return the most recent denial as a user message for UI/controller handling; it never contains formula text.
  *
  * @return string
  */
@@ -323,56 +414,8 @@ function hrm_legacy_formula_last_error() {
         || !empty($GLOBALS['hrm_legacy_formula_last_decision']['allowed'])
         || empty($GLOBALS['hrm_legacy_formula_last_decision']['reason']))
         return '';
-    $reason = $GLOBALS['hrm_legacy_formula_last_decision']['reason'];
-    if ($reason === 'new_formula_frozen' || $reason === 'changed_formula_frozen')
-        return 'Legacy payroll formula authoring is frozen. Existing formulas may remain unchanged or be cleared only.';
-    return 'Legacy payroll formula change was denied by policy.';
-}
-
-/**
- * Inventory and classify legacy formulas without returning formula source text.
- *
- * @return array|false
- */
-function hrm_legacy_formula_inventory() {
-    $inventory = array();
-    foreach (hrm_legacy_formula_source_catalog() as $source => $definition) {
-        $table = $definition['table'];
-        $column = $definition['column'];
-        $result = db_query(
-            "SELECT TRIM(".$column.") AS formula_source, COUNT(*) AS row_count"
-            ." FROM ".TB_PREF.$table
-            ." WHERE TRIM(COALESCE(".$column.", '')) <> ''"
-            ." GROUP BY TRIM(".$column.") ORDER BY SHA2(TRIM(".$column."), 256)",
-            'could not inventory legacy payroll formulas'
-        );
-        if ($result === false)
-            return false;
-
-        $formula_count = 0;
-        $hashes = array();
-        $classifications = array('legacy_compatible' => 0, 'unsupported' => 0);
-        $reason_counts = array();
-        while ($row = db_fetch_assoc($result)) {
-            $classification = hrm_legacy_formula_classify($row['formula_source']);
-            $row_count = (int)$row['row_count'];
-            $formula_count += $row_count;
-            $hashes[] = $classification['formula_hash'];
-            $classifications[$classification['classification']] += $row_count;
-            $reason = $classification['reason'];
-            if (!isset($reason_counts[$reason]))
-                $reason_counts[$reason] = 0;
-            $reason_counts[$reason] += $row_count;
-        }
-        ksort($reason_counts, SORT_STRING);
-        $inventory[$source] = array(
-            'formula_count' => $formula_count,
-            'distinct_formula_count' => count($hashes),
-            'legacy_compatible_count' => $classifications['legacy_compatible'],
-            'unsupported_count' => $classifications['unsupported'],
-            'reason_counts' => $reason_counts,
-            'formula_set_hash' => hash('sha256', implode('|', $hashes))
-        );
-    }
-    return $inventory;
+    $decision = $GLOBALS['hrm_legacy_formula_last_decision'];
+    if ($decision['reason'] === 'formula_not_runnable' && !empty($decision['engine_reason']))
+        return sprintf(_('The formula was not saved: %s'), hrm_payroll_formula_block_reason_message($decision['engine_reason']));
+    return _('The payroll formula change was denied by policy.');
 }

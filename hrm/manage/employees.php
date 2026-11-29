@@ -897,6 +897,9 @@ function tab_salary($employee_id) {
 				$_POST['sal_element_id'] = $editing_salary['element_id'];
 				$_POST['sal_amount'] = price_format($editing_salary['amount']);
 				$_POST['sal_formula'] = $editing_salary['formula'];
+				$formula_flag = hrm_payroll_formula_block_message($editing_salary['formula']);
+				if ($formula_flag !== '' && (int)$editing_salary['amount_type'] == HRM_AMTTYPE_FORMULA)
+					display_warning($formula_flag);
 				$_POST['sal_reference'] = $editing_salary['reference'];
 				$_POST['sal_effective_from'] = !empty($editing_salary['effective_from']) ? sql2date($editing_salary['effective_from']) : '';
 				$_POST['sal_effective_to'] = !empty($editing_salary['effective_to']) ? sql2date($editing_salary['effective_to']) : '';

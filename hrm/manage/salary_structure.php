@@ -106,6 +106,9 @@ function display_salary_structure($position_id, $grade_id=0) {
 			date_row(_('Effective To:'), 'effective_to', get_post('effective_to', ''), null, 0, 0, 1001);
 			
 			textarea_row(_('Formula Override:'), 'formula', get_post('formula', ''), 255, 3);
+			$formula_flag = hrm_payroll_formula_block_message(get_post('formula', ''));
+			if ($formula_flag !== '' && (int)$myrow['amount_type'] == HRM_AMTTYPE_FORMULA)
+				display_warning($formula_flag);
 			if ($designer_available) {
 				start_row();
 				echo '<td><button type="button" class="fd-modal-trigger-btn" '

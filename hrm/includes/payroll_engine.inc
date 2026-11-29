@@ -37,7 +37,7 @@ include_once($path_to_root.'/hrm/includes/db/pay_ctry_002_runtime_db.inc');
 // B05: load the inverse-copy lock authority with the engine rather than from inside the command, so the
 // exact-inverse path remains includable by the focused storage-compatibility harness (no behavior change).
 include_once($path_to_root.'/hrm/includes/db/pay_tracking_reference_authority_db.inc');
-include_once($path_to_root.'/hrm/includes/payroll/pay_rule_006_activation.inc');
+include_once($path_to_root.'/hrm/includes/payroll_formula_policy.inc');
 
 if (!defined('HRM_LEGACY_PAYROLL_CONTRACT_ID'))
     define('HRM_LEGACY_PAYROLL_CONTRACT_ID', 'notrinoserp.hrm.payroll.legacy');
@@ -45,304 +45,88 @@ if (!defined('HRM_LEGACY_PAYROLL_CONTRACT_VERSION'))
     define('HRM_LEGACY_PAYROLL_CONTRACT_VERSION', '1.0.780');
 
 /**
- * Payroll Formula Engine.
- *
- * Evaluates arithmetic formulas for pay elements using controlled variables.
+ * A payroll formula that is blocked under decision D-05. calculate_employee_payslip_read_only() turns it into a
+ * refused calculation with the message, which names the pay element and never the formula text or an amount.
  */
-class payroll_formula_engine {
-    /** @var array */
-    private $variables = array();
-
-    /**
-     * Set full formula context.
-     *
-     * @param array $vars
-     * @return void
-     */
-    function set_context($vars) {
-        $this->variables = array();
-        if (!is_array($vars))
-            return;
-
-        foreach ($vars as $name => $value)
-            $this->set_variable($name, $value);
-    }
-
-    /**
-     * Set one formula variable.
-     *
-     * @param string $name
-     * @param float|int $value
-     * @return void
-     */
-    function set_variable($name, $value) {
-        $this->variables[strtoupper(trim($name))] = (float)$value;
-    }
-
-    /** Return a copy of the current numeric context for governed-rule comparison/cutover. */
-    function context_snapshot() { return $this->variables; }
-
-    /**
-     * Evaluate a formula string.
-     *
-     * Supported operators: + - * / % and parentheses.
-     *
-     * @param string $formula
-     * @return float
-     */
-    function evaluate($formula) {
-        if (!is_string($formula) || trim($formula) === '')
-            return 0.0;
-
-        $expr = strtoupper($formula);
-
-        foreach ($this->variables as $name => $value)
-            $expr = preg_replace('/\b'.preg_quote($name, '/').'\b/', (string)((float)$value), $expr);
-
-        return $this->evaluate_arithmetic($expr);
-    }
-
-    /**
-     * Evaluate a numeric expression without running it as PHP code.
-     *
-     * The expression is read exactly as PHP reads "return (<expression>);", which is how this engine evaluated
-     * formulas before: number literals (including octal), + - * / % ** and the "." operator with PHP 8 precedence,
-     * parentheses, whitespace and comments. Each operator runs as the native PHP operator on the same values, so
-     * results, warnings and errors are unchanged. Anything PHP would reject evaluates to 0.0, including a parser
-     * stack deeper than PHP's limit.
-     *
-     * @param string $expr
-     * @return float
-     */
-    private function evaluate_arithmetic($expr) {
-        $expr = trim((string)$expr);
-        if ($expr === '')
-            return 0.0;
-
-        if (!preg_match('/^[\d\s\+\-\*\/\%\(\)\.]+$/', $expr))
-            return 0.0;
-
-        $result = 0.0;
-        set_error_handler(function() { return true; });
-        try {
-            $value = $this->read_arithmetic_statement('('.$expr.');');
-            $result = is_numeric($value) ? (float)$value : 0.0;
-        } catch (Throwable $e) {
-            $result = 0.0;
-        }
-        restore_error_handler();
-
-        if (is_nan($result) || is_infinite($result))
-            return 0.0;
-
-        return $result;
-    }
-
-    /**
-     * Operators by precedence, lowest first, as PHP 8 orders them. "u+" and "u-" are the unary signs.
-     *
-     * @var array operator => array(precedence, right associative)
-     */
-    private static $arithmetic_operators = array(
-        '.' => array(1, false),
-        '+' => array(2, false), '-' => array(2, false),
-        '*' => array(3, false), '/' => array(3, false), '%' => array(3, false),
-        'u+' => array(4, false), 'u-' => array(4, false),
-        '**' => array(5, true),
-    );
-
-    /**
-     * Read and evaluate one "(<expression>);" statement the way PHP's parser does, with explicit stacks.
-     *
-     * The value and operator stacks together hold what PHP's parser stack holds, so the statement fails where
-     * PHP's fails: PHP keeps 3 entries for the code around the expression and fails when it reaches 10,000 entries.
-     *
-     * @param string $statement
-     * @return mixed The value PHP would return
-     * @throws UnexpectedValueException When PHP would not compile or run the statement
-     */
-    private function read_arithmetic_statement($statement) {
-        $tokens = $this->split_arithmetic_tokens($statement);
-        $values = array();
-        $operators = array();
-        $expect_operand = true;
-        $last = count($tokens) - 1;
-        foreach ($tokens as $index => $token) {
-            list($type, $number) = $token;
-            if ($expect_operand) {
-                if ($type === 'number') {
-                    $values[] = $number;
-                    $expect_operand = false;
-                } elseif ($type === '(') {
-                    $operators[] = '(';
-                } elseif ($type === '+' || $type === '-') {
-                    $operators[] = 'u'.$type;
-                } else {
-                    throw new UnexpectedValueException('A number or "(" was expected.');
-                }
-            } elseif ($type === ')' || $type === ';') {
-                while ($operators && end($operators) !== '(')
-                    $this->reduce_arithmetic_operator($values, $operators);
-                if ($type === ';') {
-                    if ($operators || $index !== $last)
-                        throw new UnexpectedValueException('Unbalanced parentheses.');
-                    return $values[0];
-                }
-                if (!$operators)
-                    throw new UnexpectedValueException('Unbalanced parentheses.');
-                $this->check_arithmetic_stack($values, $operators, 1);
-                array_pop($operators);
-            } elseif (isset(self::$arithmetic_operators[$type])) {
-                list($precedence, $right) = self::$arithmetic_operators[$type];
-                while ($operators && end($operators) !== '(') {
-                    $top = self::$arithmetic_operators[end($operators)][0];
-                    if ($top < $precedence || ($top === $precedence && $right))
-                        break;
-                    $this->reduce_arithmetic_operator($values, $operators);
-                }
-                $operators[] = $type;
-                $expect_operand = true;
-            } else {
-                throw new UnexpectedValueException('An operator was expected.');
-            }
-            $this->check_arithmetic_stack($values, $operators, 0);
-        }
-
-        throw new UnexpectedValueException('The statement has no end.');
-    }
-
-    /**
-     * Fail as PHP does when its parser stack would reach 10,000 entries.
-     *
-     * @param array $values
-     * @param array $operators
-     * @param int $pending Entries about to be added
-     * @return void
-     * @throws UnexpectedValueException
-     */
-    private function check_arithmetic_stack(array $values, array $operators, $pending) {
-        if (3 + count($values) + count($operators) + $pending >= 10000)
-            throw new UnexpectedValueException('The formula nests too deeply.');
-    }
-
-    /**
-     * Apply the operator on top of the stack to its operands with the native PHP operator.
-     *
-     * @param array $values
-     * @param array $operators
-     * @return void
-     */
-    private function reduce_arithmetic_operator(array &$values, array &$operators) {
-        $operator = array_pop($operators);
-        $right = array_pop($values);
-        if ($operator === 'u+' || $operator === 'u-') {
-            $values[] = $operator === 'u+' ? +$right : -$right;
-            return;
-        }
-
-        $left = array_pop($values);
-        switch ($operator) {
-            case '.': $values[] = $left . $right; break;
-            case '+': $values[] = $left + $right; break;
-            case '-': $values[] = $left - $right; break;
-            case '*': $values[] = $left * $right; break;
-            case '/': $values[] = $left / $right; break;
-            case '%': $values[] = $left % $right; break;
-            default: $values[] = $left ** $right; break;
-        }
-    }
-
-    /**
-     * Split a statement into PHP tokens, skipping whitespace and comments.
-     *
-     * @param string $statement
-     * @return array array(type, number value or null)
-     * @throws UnexpectedValueException On a character or token PHP would reject in a formula
-     */
-    private function split_arithmetic_tokens($statement) {
-        $tokens = array();
-        $length = strlen($statement);
-        $offset = 0;
-        while ($offset < $length) {
-            $char = $statement[$offset];
-            $next = $offset + 1 < $length ? $statement[$offset + 1] : '';
-
-            if (strpos(" \t\r\n", $char) !== false) {
-                $offset++;
-            } elseif ($char === '/' && $next === '*') {
-                $end = strpos($statement, '*/', $offset + 2);
-                if ($end === false)
-                    throw new UnexpectedValueException('Unterminated comment.');
-                $offset = $end + 2;
-            } elseif ($char === '/' && $next === '/') {
-                $offset += strcspn($statement, "\r\n", $offset);
-            } elseif (ctype_digit($char) || ($char === '.' && ctype_digit($next))) {
-                preg_match('/\G\d*\.\d+|\G\d+\.\d*/', $statement, $decimal, 0, $offset);
-                preg_match('/\G\d+/', $statement, $integer, 0, $offset);
-                $decimal = isset($decimal[0]) ? $decimal[0] : '';
-                $integer = isset($integer[0]) ? $integer[0] : '';
-                if (strlen($decimal) > strlen($integer)) {
-                    $tokens[] = array('number', (float)$decimal);
-                    $offset += strlen($decimal);
-                } else {
-                    $tokens[] = array('number', $this->arithmetic_integer_literal($integer));
-                    $offset += strlen($integer);
-                }
-            } elseif (substr($statement, $offset, 3) === '...' || in_array($char.$next, array('++', '--'), true)) {
-                throw new UnexpectedValueException('Unexpected operator.');
-            } elseif ($char === '*' && $next === '*') {
-                $tokens[] = array('**', null);
-                $offset += 2;
-            } elseif (strpos('+-*/%.();', $char) !== false) {
-                $tokens[] = array($char, null);
-                $offset++;
-            } else {
-                throw new UnexpectedValueException('Unexpected character.');
-            }
-        }
-
-        return $tokens;
-    }
-
-    /**
-     * Return the value of an integer literal as PHP reads it: a leading zero means octal, and a value beyond the
-     * integer range becomes a float.
-     *
-     * @param string $digits
-     * @return int|float
-     * @throws UnexpectedValueException For an octal literal with the digit 8 or 9
-     */
-    private function arithmetic_integer_literal($digits) {
-        if (strlen($digits) > 1 && $digits[0] === '0') {
-            if (strpbrk($digits, '89') !== false)
-                throw new UnexpectedValueException('Invalid numeric literal.');
-            $octal = octdec($digits);
-            if (is_int($octal))
-                return $octal;
-            // Beyond the integer range PHP adds each digit as "value * 8 + c - '0'" in floating point.
-            $octal = 0.0;
-            foreach (str_split(substr($digits, 1)) as $digit)
-                $octal = $octal * 8 + ord($digit) - 48;
-            return $octal;
-        }
-
-        $integer = (int)$digits;
-        return (string)$integer === $digits ? $integer : (float)$digits;
-    }
+class payroll_formula_blocked_exception extends RuntimeException {
 }
 
 /**
- * Evaluate one formula through the frozen legacy engine for migration-only
- * differential evidence. This wrapper has no database or payroll side effect.
+ * Evaluate one payroll formula on includes/formula, the one formula engine (decision D-05).
  *
- * @param string $formula
- * @param array $variables
+ * The formula must pass hrm_payroll_formula_engine_check(). Variable values keep the 14 significant digits that
+ * payroll formulas have always used, so a runnable formula pays what it paid before. Payroll refuses, instead of
+ * paying a different amount, where the old engine paid 0: a variable whose value prints in exponent form (at least
+ * 1e15 or below 0.0001), a negative value written straight after "-" (read as "--") and a division by zero.
+ *
+ * @param string $formula Stored formula text.
+ * @param array $variables Payroll variables by name.
+ * @param string $element_name Pay element name for the message.
  * @return float
+ * @throws payroll_formula_blocked_exception
  */
-function hrm_legacy_formula_evaluate_for_differential($formula, array $variables) {
-    $engine = new payroll_formula_engine();
-    $engine->set_context($variables);
-    return $engine->evaluate($formula);
+function payroll_evaluate_formula_on_engine($formula, array $variables, $element_name = '') {
+    global $path_to_root;
+    static $runtime = null;
+    static $compiler = null;
+    static $compiled = array();
+
+    $label = trim((string)$element_name) !== '' ? trim((string)$element_name) : _('Formula');
+    $check = hrm_payroll_formula_engine_check($formula);
+    if (!$check['runnable'])
+        throw new payroll_formula_blocked_exception(sprintf(_('Pay element "%s": %s'), $label,
+            sprintf(_('This formula is blocked and payroll will not calculate it until it is rewritten: %s'),
+                hrm_payroll_formula_block_reason_message($check['reason']))));
+    $engine_formula = $check['engine_formula'];
+
+    $values = array();
+    foreach ($variables as $name => $value)
+        $values[strtoupper(trim((string)$name))] = (string)(float)$value;
+    foreach ($values as $name => $text) {
+        $values[$name] = (float)$text;
+        if (!preg_match('/\b'.preg_quote($name, '/').'\b/', $engine_formula))
+            continue;
+        if (preg_match('/[EN]/', $text))
+            throw new payroll_formula_blocked_exception(sprintf(_('Pay element "%s": %s'), $label,
+                _('payroll will not calculate this formula because a variable it uses is too large or too small for this employee.')));
+        if ($text[0] === '-' && preg_match('/-'.preg_quote($name, '/').'\b/', $engine_formula))
+            throw new payroll_formula_blocked_exception(sprintf(_('Pay element "%s": %s'), $label,
+                _('payroll will not calculate this formula because a variable written straight after "-" is negative for this employee; write a space after the "-" or check the employee data.')));
+    }
+
+    if ($runtime === null) {
+        require_once($path_to_root.'/includes/formula/formula_bootstrap.inc');
+        $functions = new Formula_Registry_FunctionRegistry();
+        $variables_registry = new Formula_Registry_VariableRegistry();
+        $known = array_keys(hrm_legacy_formula_variable_catalog());
+        $runtime = new Formula_Runtime_FormulaRuntime($functions, $variables_registry, $known);
+        // No optimizer passes: every part of the formula is evaluated as written, so a division by zero inside
+        // "0 * (...)" refuses the formula as before instead of being simplified away. The parser depth allows every
+        // formula the policy admits: eight grammar levels per parenthesis plus one per sign.
+        $compiler = new Formula_Compiler_FormulaCompiler($functions, $variables_registry, array(), array(),
+            8 * (HRM_LEGACY_FORMULA_MAX_DEPTH + 1) + HRM_LEGACY_FORMULA_MAX_TOKENS, FORMULA_MAX_SOURCE_LENGTH, $known);
+    }
+
+    try {
+        if (!isset($compiled[$engine_formula]))
+            $compiled[$engine_formula] = $compiler->compile($engine_formula);
+        $context = Formula_Context_FormulaContextBuilder::create()
+            ->withVariables($values)
+            ->withCompatibilityMode(false)
+            ->build();
+        $result = $runtime->execute($compiled[$engine_formula], $context);
+    } catch (Formula_Exceptions_DivideByZeroException $e) {
+        throw new payroll_formula_blocked_exception(sprintf(_('Pay element "%s": %s'), $label,
+            _('payroll will not calculate this formula because it divides by zero for this employee.')));
+    } catch (Throwable $e) {
+        throw new payroll_formula_blocked_exception(sprintf(_('Pay element "%s": %s'), $label,
+            _('the formula could not be calculated.')));
+    }
+
+    if ((!is_int($result) && !is_float($result)) || !is_finite((float)$result))
+        throw new payroll_formula_blocked_exception(sprintf(_('Pay element "%s": %s'), $label,
+            _('the formula did not give a finite number.')));
+    return (float)$result;
 }
 
 /**
@@ -513,6 +297,10 @@ function calculate_employee_payslip_read_only($employee, $from_date, $to_date, $
             $period_id,
             $context
         );
+    } catch (payroll_formula_blocked_exception $e) {
+        if (function_exists('display_error'))
+            display_error($e->getMessage());
+        $result = false;
     } finally {
         cancel_transaction();
         $GLOBALS['hrm_payroll_calculation_read_only_depth']--;
@@ -589,7 +377,6 @@ function calculate_employee_payslip_legacy_v1($employee, $from_date, $to_date, $
     if (!is_array($salary_components))
         $salary_components = array();
 
-    $formula = new payroll_formula_engine();
     $basic = _payroll_get_basic_salary($salary_components, $employee_full);
     $doc->basic_salary = $basic;
 
@@ -601,7 +388,7 @@ function calculate_employee_payslip_legacy_v1($employee, $from_date, $to_date, $
     $daily_rate = $basic / $working_days;
     $hourly_rate = $daily_rate / 8;
 
-    $formula->set_context(array(
+    $formula_variables = array(
         'BASIC' => $basic,
         'GROSS' => $basic,
         'DAYS_WORKED' => $worked_days,
@@ -614,13 +401,13 @@ function calculate_employee_payslip_legacy_v1($employee, $from_date, $to_date, $
         'OVERTIME_HOURS' => (float)$doc->overtime_hours,
         'UNPAID_LEAVE_DAYS' => (float)$doc->unpaid_leave_days,
         'HOURLY_RATE' => $hourly_rate
-    ));
+    );
 
     if (function_exists('hrm_has_hook') && hrm_has_hook('after_calculate_basic'))
         hrm_fire_hook('after_calculate_basic', $doc, $employee_full);
 
     foreach ($salary_components as $component) {
-        $amount = _payroll_calculate_component_amount($component, $formula, $basic, $doc);
+        $amount = _payroll_calculate_component_amount($component, $formula_variables, $basic, $doc);
         $is_deduction = !empty($component['is_deduction']) ? 1 : 0;
 
         $doc->add_line(
@@ -639,7 +426,7 @@ function calculate_employee_payslip_legacy_v1($employee, $from_date, $to_date, $
             empty($component['display_order']) ? 0 : $component['display_order']
         );
 
-        $formula->set_variable('GROSS', $basic + _payroll_doc_total_earnings($doc));
+        $formula_variables['GROSS'] = $basic + _payroll_doc_total_earnings($doc);
     }
 
     if (function_exists('hrm_has_hook') && hrm_has_hook('after_calculate_earnings'))
@@ -3831,12 +3618,12 @@ function _payroll_get_basic_salary($components, $employee) {
  * Calculate a salary component amount.
  *
  * @param array $component
- * @param payroll_formula_engine $formula
+ * @param array $formula_variables Payroll formula variables by name.
  * @param float $basic
  * @param payslip_doc $doc
  * @return float
  */
-function _payroll_calculate_component_amount($component, $formula, $basic, $doc) {
+function _payroll_calculate_component_amount($component, $formula_variables, $basic, $doc) {
     $amount_type = isset($component['amount_type']) ? (int)$component['amount_type'] : HRM_AMTTYPE_FIXED;
     $base_amount = isset($component['amount']) ? (float)$component['amount'] : 0.0;
     $rate = isset($component['rate']) ? (float)$component['rate'] : 0.0;
@@ -3855,22 +3642,8 @@ function _payroll_calculate_component_amount($component, $formula, $basic, $doc)
             break;
         case HRM_AMTTYPE_FORMULA:
             $formula_text = empty($component['formula']) ? '' : $component['formula'];
-            $amount = null;
-            if (function_exists('hrm_pay_rule_006_period_scope') && function_exists('hrm_pay_rule_006_evaluate_production_formula') && !empty($doc->payroll_period_id)) {
-                $scope = hrm_pay_rule_006_period_scope($doc->payroll_period_id);
-                if (is_array($scope)) {
-                    $mode = null; $cutover_error = null;
-                    $candidate = hrm_pay_rule_006_evaluate_production_formula(
-                        $scope['company_id'], $scope['department_id'], $formula_text, $scope['to_date'],
-                        $formula->context_snapshot(), $scope['from_date'], $scope['to_date'], $formula, $mode, $cutover_error
-                    );
-                    if ($candidate === false && $cutover_error !== null)
-                        throw new RuntimeException('PAY-RULE-006 governed formula cutover failed closed: '.$cutover_error);
-                    $amount = $candidate;
-                }
-            }
-            if ($amount === null)
-                $amount = $formula->evaluate($formula_text);
+            $amount = payroll_evaluate_formula_on_engine($formula_text, $formula_variables,
+                isset($component['element_name']) ? $component['element_name'] : '');
             break;
         case HRM_AMTTYPE_ATTENDANCE:
             $working = max((float)$doc->working_days, 1.0);
