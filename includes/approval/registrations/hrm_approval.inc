@@ -42,14 +42,14 @@ if (!is_file($hrm_lifecycle_salary_revision_source))
 	$hrm_lifecycle_salary_revision_source = dirname(dirname(dirname(dirname(__FILE__)))) . '/hrm/includes/db/lifecycle_salary_revision_command_db.inc';
 if (is_file($hrm_lifecycle_salary_revision_source))
 	include_once($hrm_lifecycle_salary_revision_source);
-$hrm_cmp_001_source = $path_to_root . '/hrm/includes/db/hrm_cmp_001_governance_db.inc';
+$hrm_cmp_001_source = $path_to_root . '/hrm/includes/db/hrm_compensation_governance_db.inc';
 if (!is_file($hrm_cmp_001_source))
-	$hrm_cmp_001_source = dirname(dirname(dirname(dirname(__FILE__)))) . '/hrm/includes/db/hrm_cmp_001_governance_db.inc';
+	$hrm_cmp_001_source = dirname(dirname(dirname(dirname(__FILE__)))) . '/hrm/includes/db/hrm_compensation_governance_db.inc';
 if (is_file($hrm_cmp_001_source))
 	include_once($hrm_cmp_001_source);
-$hrm_ben_001_enrollment_source = $path_to_root . '/hrm/includes/db/hrm_ben_001_enrollment_db.inc';
+$hrm_ben_001_enrollment_source = $path_to_root . '/hrm/includes/db/hrm_benefit_enrollment_db.inc';
 if (!is_file($hrm_ben_001_enrollment_source))
-	$hrm_ben_001_enrollment_source = dirname(dirname(dirname(dirname(__FILE__)))) . '/hrm/includes/db/hrm_ben_001_enrollment_db.inc';
+	$hrm_ben_001_enrollment_source = dirname(dirname(dirname(dirname(__FILE__)))) . '/hrm/includes/db/hrm_benefit_enrollment_db.inc';
 if (is_file($hrm_ben_001_enrollment_source))
 	include_once($hrm_ben_001_enrollment_source);
 $hrm_lifecycle_training_assignment_source = $path_to_root . '/hrm/includes/db/lifecycle_training_assignment_command_db.inc';
@@ -782,7 +782,7 @@ function execute_approved_leave_request($draft_data, $reserved_trans_no, $draft_
 
 	include_once($path_to_root . '/hrm/includes/db/leave_request_db.inc');
 	include_once($path_to_root . '/hrm/includes/db/leave_balance_db.inc');
-	include_once($path_to_root . '/hrm/includes/db/hrm_lve_001_governance_db.inc');
+	include_once($path_to_root . '/hrm/includes/db/hrm_leave_governance_db.inc');
 	include_once($path_to_root . '/hrm/includes/db/lifecycle_leave_request_suspension_consumer_db.inc');
 	include_once($path_to_root . '/includes/db/domain_audit_db.inc');
 
@@ -905,7 +905,7 @@ function transition_leave_request_approval_terminal(
 	global $path_to_root;
 
 	include_once($path_to_root . '/hrm/includes/db/leave_request_db.inc');
-	include_once($path_to_root . '/hrm/includes/db/hrm_lve_001_governance_db.inc');
+	include_once($path_to_root . '/hrm/includes/db/hrm_leave_governance_db.inc');
 	include_once($path_to_root . '/includes/db/domain_audit_db.inc');
 
 	$request_id = isset($draft_data['request_id']) ? (int)$draft_data['request_id'] : 0;
@@ -1041,7 +1041,7 @@ function execute_approved_overtime_request($draft_data, $reserved_trans_no, $dra
 {
     global $path_to_root;
     include_once($path_to_root . '/hrm/includes/db/overtime_request_db.inc');
-    include_once($path_to_root . '/hrm/includes/db/hrm_tim_002_governance_db.inc');
+    include_once($path_to_root . '/hrm/includes/db/hrm_overtime_governance_db.inc');
     include_once($path_to_root . '/includes/db/domain_audit_db.inc');
     $request_id = isset($draft_data['request_id']) ? (int)$draft_data['request_id'] : 0;
     if ($request_id <= 0) return false;

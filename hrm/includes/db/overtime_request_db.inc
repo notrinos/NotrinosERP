@@ -174,7 +174,7 @@ function approve_overtime_request($request_id, $approved_by='') {
         return false;
     if (!function_exists('get_hrm_lifecycle_attendance_mutation_guard_for_update'))
         include_once($path_to_root.'/hrm/includes/db/lifecycle_attendance_mutation_guard_db.inc');
-    include_once($path_to_root.'/hrm/includes/db/hrm_tim_002_governance_db.inc');
+    include_once($path_to_root.'/hrm/includes/db/hrm_overtime_governance_db.inc');
 
     $request = get_overtime_request_for_update($request_id);
     if (!$request

@@ -13,7 +13,7 @@ include_once($path_to_root.'/includes/pay_ai_001_grounding_contract.inc');
 include_once($path_to_root.'/includes/pay_ai_001_baseline_contract.inc');
 include_once($path_to_root.'/includes/pay_ai_001_operational_contract.inc');
 include_once($path_to_root.'/includes/pay_ai_001_runtime_adapter.inc');
-include_once($path_to_root.'/hrm/includes/db/hrm_anl_001_headcount_db.inc');
+include_once($path_to_root.'/hrm/includes/db/hrm_analytics_headcount_db.inc');
 
 /** @return false */
 function pay_ai_001_runtime_fail(&$error, $code)

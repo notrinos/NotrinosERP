@@ -410,11 +410,12 @@ INSERT INTO `0_bank_accounts` VALUES
 
 DROP TABLE IF EXISTS `0_bank_trans`;
 
+-- FK `fk_0_bank_trans_bank_account` (`bank_act` -> `0_bank_accounts`.`id`) is installed by `sql/install_constraints.php`.
 CREATE TABLE `0_bank_trans` (
 	`id` int(11) NOT NULL AUTO_INCREMENT,
 	`type` smallint(6) DEFAULT NULL,
 	`trans_no` int(11) DEFAULT NULL,
-	`bank_act` varchar(15) NOT NULL DEFAULT '',
+	`bank_act` smallint(6) NOT NULL,
 	`ref` varchar(40) DEFAULT NULL,
 	`trans_date` date NOT NULL DEFAULT '0000-00-00',
 	`amount` double DEFAULT NULL,
@@ -812,11 +813,12 @@ CREATE TABLE `0_cust_branch` (
 
 DROP TABLE IF EXISTS `0_debtor_trans`;
 
+-- FK `fk_0_debtor_trans_customer` (`debtor_no` -> `0_debtors_master`.`debtor_no`) is installed by `sql/install_constraints.php`.
 CREATE TABLE `0_debtor_trans` (
 	`trans_no` int(11) unsigned NOT NULL DEFAULT '0',
 	`type` smallint(6) unsigned NOT NULL DEFAULT '0',
 	`version` tinyint(1) unsigned NOT NULL DEFAULT '0',
-	`debtor_no` int(11) unsigned NOT NULL,
+	`debtor_no` int(11) NOT NULL,
 	`branch_code` int(11) NOT NULL DEFAULT '-1',
 	`tran_date` date NOT NULL DEFAULT '0000-00-00',
 	`due_date` date NOT NULL DEFAULT '0000-00-00',
@@ -2387,6 +2389,7 @@ INSERT INTO `0_fiscal_year` VALUES
 
 DROP TABLE IF EXISTS `0_gl_trans`;
 
+-- FK `fk_0_gl_trans_account` (`account` -> `0_chart_master`.`account_code`) is installed by `sql/install_constraints.php`.
 CREATE TABLE `0_gl_trans` (
 	`counter` int(11) NOT NULL AUTO_INCREMENT,
 	`type` smallint(6) NOT NULL DEFAULT '0',
@@ -3837,6 +3840,8 @@ CREATE TABLE `0_stock_material` (
 
 DROP TABLE IF EXISTS `0_stock_moves`;
 
+-- FK `fk_0_stock_moves_item` (`stock_id` -> `0_stock_master`.`stock_id`) is installed by `sql/install_constraints.php`.
+-- FK `fk_0_stock_moves_location` (`loc_code` -> `0_locations`.`loc_code`) is installed by `sql/install_constraints.php`.
 CREATE TABLE `0_stock_moves` (
 	`trans_id` int(11) NOT NULL AUTO_INCREMENT,
 	`trans_no` int(11) NOT NULL DEFAULT '0',
@@ -5213,10 +5218,11 @@ CREATE TABLE `0_supp_invoice_items` (
 
 DROP TABLE IF EXISTS `0_supp_trans`;
 
+-- FK `fk_0_supp_trans_supplier` (`supplier_id` -> `0_suppliers`.`supplier_id`) is installed by `sql/install_constraints.php`.
 CREATE TABLE `0_supp_trans` (
 	`trans_no` int(11) unsigned NOT NULL DEFAULT '0',
 	`type` smallint(6) unsigned NOT NULL DEFAULT '0',
-	`supplier_id` int(11) unsigned NOT NULL,
+	`supplier_id` int(11) NOT NULL,
 	`reference` tinytext NOT NULL,
 	`supp_reference` varchar(60) NOT NULL DEFAULT '',
 	`tran_date` date NOT NULL DEFAULT '0000-00-00',

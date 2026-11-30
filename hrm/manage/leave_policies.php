@@ -8,7 +8,7 @@ include($path_to_root . '/includes/session.inc');
 include_once($path_to_root . '/includes/ui.inc');
 include_once($path_to_root . '/hrm/includes/hrm_ui.inc');
 include_once($path_to_root . '/hrm/includes/db/leave_type_db.inc');
-include_once($path_to_root . '/hrm/includes/db/hrm_lve_001_governance_db.inc');
+include_once($path_to_root . '/hrm/includes/db/hrm_leave_governance_db.inc');
 
 $js = user_use_date_picker() ? get_js_date_picker() : '';
 page(_('Leave Policies'), false, false, '', $js);

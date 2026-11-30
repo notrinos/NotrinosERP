@@ -16,7 +16,7 @@ include_once($path_to_root . '/includes/ui.inc');
 include_once($path_to_root . '/hrm/includes/hrm_ui.inc');
 include_once($path_to_root . '/hrm/includes/db/leave_request_db.inc');
 include_once($path_to_root . '/hrm/includes/db/leave_balance_db.inc');
-include_once($path_to_root . '/hrm/includes/db/hrm_lve_001_governance_db.inc');
+include_once($path_to_root . '/hrm/includes/db/hrm_leave_governance_db.inc');
 include_once($path_to_root . '/hrm/includes/hrm_security.inc');
 include_once($path_to_root . '/hrm/includes/db/employee_person_worker_db.inc');
 

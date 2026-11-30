@@ -27,7 +27,7 @@ include_once($path_to_root.'/hrm/includes/db/payslip_db.inc');
 include_once($path_to_root.'/hrm/includes/db/payroll_db.inc');
 include_once($path_to_root.'/hrm/includes/db/pay_core_010_governance_db.inc');
 include_once($path_to_root.'/hrm/includes/db/leave_balance_db.inc');
-include_once($path_to_root.'/hrm/includes/db/hrm_lve_001_governance_db.inc');
+include_once($path_to_root.'/hrm/includes/db/hrm_leave_governance_db.inc');
 include_once($path_to_root.'/hrm/includes/db/leave_type_db.inc');
 include_once($path_to_root.'/hrm/includes/db/overtime_type_db.inc');
 include_once($path_to_root.'/hrm/includes/db/loan_db.inc');

@@ -1,5 +1,5 @@
 <?php
-include_once(dirname(__FILE__).'/hrm_lve_001_governance_db.inc');
+include_once(dirname(__FILE__).'/hrm_leave_governance_db.inc');
 
 /**********************************************************************
     Copyright (C) NotrinosERP.

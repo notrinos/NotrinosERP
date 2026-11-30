@@ -1,5 +1,5 @@
 <?php
-$page_security='SA_HRM_MANAGE_BENEFIT_PACK';$path_to_root='../..';include($path_to_root.'/includes/session.inc');include_once($path_to_root.'/includes/ui.inc');include_once($path_to_root.'/hrm/includes/db/hrm_ben_001_plan_db.inc');page(_('Benefit Pack and Provider Adapter Contracts'));
+$page_security='SA_HRM_MANAGE_BENEFIT_PACK';$path_to_root='../..';include($path_to_root.'/includes/session.inc');include_once($path_to_root.'/includes/ui.inc');include_once($path_to_root.'/hrm/includes/db/hrm_benefit_plan_db.inc');page(_('Benefit Pack and Provider Adapter Contracts'));
 $a=isset($_POST['ben_action'])?(string)$_POST['ben_action']:'';
 if($a!==''&&!check_csrf_token())display_error(_('Invalid CSRF token.'));
 elseif($a==='adapter'){

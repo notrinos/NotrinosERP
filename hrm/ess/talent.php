@@ -4,7 +4,7 @@ $page_security = 'SA_HRM_ESS_VIEW_SELF';
 $path_to_root = '../..';
 include($path_to_root . '/includes/session.inc');
 include_once(__DIR__ . '/_common.inc');
-include_once($path_to_root . '/hrm/includes/db/hrm_tal_001_self_view_db.inc');
+include_once($path_to_root . '/hrm/includes/db/hrm_talent_self_view_db.inc');
 
 page(_('My Talent Profile'));
 $database_version = function_exists('get_company_pref') ? (string)get_company_pref('version_id', true) : '';

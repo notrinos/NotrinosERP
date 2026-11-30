@@ -3,7 +3,7 @@ $page_security='SA_HRM_EXECUTE_BENEFITS';
 $path_to_root='../..';
 include($path_to_root.'/includes/session.inc');
 include_once($path_to_root.'/includes/ui.inc');
-include_once($path_to_root.'/hrm/includes/db/hrm_ben_001_enrollment_db.inc');
+include_once($path_to_root.'/hrm/includes/db/hrm_benefit_enrollment_db.inc');
 page(_('Execute Reviewed Benefit Life Event'));
 if(isset($_POST['execute_event'])){
 	if(!check_csrf_token())display_error(_('Invalid CSRF token.'));

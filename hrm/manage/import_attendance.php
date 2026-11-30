@@ -7,7 +7,7 @@ $page_security = 'SA_IMPORTATT';
 $path_to_root = "../..";
 include($path_to_root . "/includes/session.inc");
 include_once($path_to_root . '/includes/ui.inc');
-include_once($path_to_root . '/hrm/includes/db/hrm_tim_002_governance_db.inc');
+include_once($path_to_root . '/hrm/includes/db/hrm_overtime_governance_db.inc');
 page(_("Import/Export Attendance"));
 
 if (isset($_POST['download_template'])) {

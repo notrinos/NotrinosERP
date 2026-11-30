@@ -5,7 +5,7 @@ $path_to_root = '../..';
 include($path_to_root.'/includes/session.inc');
 include_once($path_to_root.'/includes/ui.inc');
 include_once($path_to_root.'/includes/date_functions.inc');
-include_once($path_to_root.'/hrm/includes/db/hrm_anl_001_headcount_db.inc');
+include_once($path_to_root.'/hrm/includes/db/hrm_analytics_headcount_db.inc');
 
 page(_('Headcount Summary'));
 if (!function_exists('get_company_pref') || version_compare((string)get_company_pref('version_id', true), '1.0.914', '<')) {

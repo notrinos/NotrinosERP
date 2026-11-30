@@ -13,7 +13,7 @@ require_once(__DIR__.'/../../../includes/value_helpers.inc');
 
 include_once($path_to_root.'/hrm/includes/db/employee_db.inc');
 include_once($path_to_root.'/hrm/includes/db/leave_policy_db.inc');
-include_once($path_to_root.'/hrm/includes/db/hrm_lve_001_governance_db.inc');
+include_once($path_to_root.'/hrm/includes/db/hrm_leave_governance_db.inc');
 
 /**
  * Get the configured fiscal-period bounds for a leave-balance year.

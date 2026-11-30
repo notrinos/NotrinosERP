@@ -3,7 +3,7 @@ $page_security='SA_HRM_EXECUTE_BENEFIT_PAYROLL';
 $path_to_root='../..';
 include($path_to_root.'/includes/session.inc');
 include_once($path_to_root.'/includes/ui.inc');
-include_once($path_to_root.'/hrm/includes/db/hrm_ben_001_integration_db.inc');
+include_once($path_to_root.'/hrm/includes/db/hrm_benefit_integration_db.inc');
 page(_('Benefit Payroll and Balance Handoff'));
 $a=isset($_POST['ben_action'])?(string)$_POST['ben_action']:'';
 if($a!==''&&!check_csrf_token())display_error(_('Invalid CSRF token.'));

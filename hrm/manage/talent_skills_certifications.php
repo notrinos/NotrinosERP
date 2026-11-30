@@ -4,12 +4,12 @@ $page_security = 'SA_HRSETTINGS';
 $path_to_root = '../..';
 include($path_to_root.'/includes/session.inc');
 include_once($path_to_root.'/includes/ui.inc');
-include_once($path_to_root.'/hrm/includes/db/hrm_tal_001_catalog_db.inc');
-include_once($path_to_root.'/hrm/includes/db/hrm_tal_001_evidence_db.inc');
-include_once($path_to_root.'/hrm/includes/db/hrm_tal_001_view_db.inc');
-include_once($path_to_root.'/hrm/includes/db/hrm_tal_001_performance_db.inc');
-include_once($path_to_root.'/hrm/includes/db/hrm_tal_001_performance_workflow_db.inc');
-include_once($path_to_root.'/hrm/includes/ui/hrm_tal_001_ui.inc');
+include_once($path_to_root.'/hrm/includes/db/hrm_talent_catalog_db.inc');
+include_once($path_to_root.'/hrm/includes/db/hrm_talent_evidence_db.inc');
+include_once($path_to_root.'/hrm/includes/db/hrm_talent_view_db.inc');
+include_once($path_to_root.'/hrm/includes/db/hrm_talent_performance_db.inc');
+include_once($path_to_root.'/hrm/includes/db/hrm_talent_performance_workflow_db.inc');
+include_once($path_to_root.'/hrm/includes/ui/hrm_talent_ui.inc');
 
 page(_('Talent Skills & Certifications'));
 if (!function_exists('get_company_pref') || !hrm_tal_001_governed_admin_ui_allowed_for_database_version((string)get_company_pref('version_id', true))) {

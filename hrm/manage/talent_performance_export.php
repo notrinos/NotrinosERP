@@ -3,7 +3,7 @@
 $page_security='SA_HRSETTINGS';
 $path_to_root='../..';
 include($path_to_root.'/includes/session.inc');
-include_once($path_to_root.'/hrm/includes/db/hrm_tal_001_performance_export_db.inc');
+include_once($path_to_root.'/hrm/includes/db/hrm_talent_performance_export_db.inc');
 
 if (!function_exists('get_company_pref') || !hrm_tal_001_performance_export_browser_allowed_for_database_version((string)get_company_pref('version_id', true))) {
     page(_('Performance Export')); display_error(_('Performance export is not enabled for this company version.')); end_page(); exit;

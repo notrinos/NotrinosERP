@@ -12,7 +12,7 @@
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
 
 include_once(dirname(__FILE__).'/../payroll_formula_policy.inc');
-include_once(dirname(__FILE__).'/hrm_cmp_001_legacy_guard_db.inc');
+include_once(dirname(__FILE__).'/hrm_compensation_legacy_guard_db.inc');
 
 /**
  * Employee personal salary override CRUD

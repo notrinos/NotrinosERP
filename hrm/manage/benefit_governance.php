@@ -1,5 +1,5 @@
 <?php
-$page_security='SA_HRM_MANAGE_BENEFITS';$path_to_root='../..';include($path_to_root.'/includes/session.inc');include_once($path_to_root.'/includes/ui.inc');include_once($path_to_root.'/hrm/includes/db/hrm_ben_001_plan_db.inc');page(_('Optional Benefits Governance'));
+$page_security='SA_HRM_MANAGE_BENEFITS';$path_to_root='../..';include($path_to_root.'/includes/session.inc');include_once($path_to_root.'/includes/ui.inc');include_once($path_to_root.'/hrm/includes/db/hrm_benefit_plan_db.inc');page(_('Optional Benefits Governance'));
 $a=isset($_POST['ben_action'])?(string)$_POST['ben_action']:'';
 if($a!==''&&!check_csrf_token())display_error(_('Invalid CSRF token.'));
 elseif($a==='plan'){$e=null;$r=hrm_ben_001_create_plan((int)$_POST['legal_entity_id'],trim((string)$_POST['plan_code']),$e);$r===false?display_error(_('Plan rejected: ').$e):display_notification(_('Plan identity created: ').$r['plan_id']);}
