@@ -32,7 +32,16 @@ $install_constraint_queries = array(
 	"ALTER TABLE `0_wh_package_contents` ADD CONSTRAINT `fk_pkg_content_pkg` FOREIGN KEY (`package_id`) REFERENCES `0_wh_packages` (`package_id`) ON DELETE CASCADE",
 	"ALTER TABLE `0_wh_return_order_lines` ADD CONSTRAINT `fk_ret_line_ret` FOREIGN KEY (`return_id`) REFERENCES `0_wh_return_orders` (`return_id`) ON DELETE CASCADE",
 	"ALTER TABLE `0_wh_route_rules` ADD CONSTRAINT `fk_rule_route` FOREIGN KEY (`route_id`) REFERENCES `0_wh_routes` (`route_id`) ON DELETE CASCADE",
-	"ALTER TABLE `0_wh_transfer_order_lines` ADD CONSTRAINT `fk_to_line_transfer` FOREIGN KEY (`transfer_id`) REFERENCES `0_wh_transfer_orders` (`transfer_id`) ON DELETE CASCADE"
+	"ALTER TABLE `0_wh_transfer_order_lines` ADD CONSTRAINT `fk_to_line_transfer` FOREIGN KEY (`transfer_id`) REFERENCES `0_wh_transfer_orders` (`transfer_id`) ON DELETE CASCADE",
+	// Core ledger keys (no ON DELETE/ON UPDATE clause: RESTRICT). Their names carry the 0_ table prefix, which the
+	// installer replaces, so every company in one database gets its own keys. Databases installed or upgraded
+	// before these keys get them in the 1.2.0 upgrade, after a check for rows without a parent (decision D-16).
+	"ALTER TABLE `0_gl_trans` ADD CONSTRAINT `fk_0_gl_trans_account` FOREIGN KEY (`account`) REFERENCES `0_chart_master` (`account_code`)",
+	"ALTER TABLE `0_stock_moves` ADD CONSTRAINT `fk_0_stock_moves_item` FOREIGN KEY (`stock_id`) REFERENCES `0_stock_master` (`stock_id`)",
+	"ALTER TABLE `0_stock_moves` ADD CONSTRAINT `fk_0_stock_moves_location` FOREIGN KEY (`loc_code`) REFERENCES `0_locations` (`loc_code`)",
+	"ALTER TABLE `0_debtor_trans` ADD CONSTRAINT `fk_0_debtor_trans_customer` FOREIGN KEY (`debtor_no`) REFERENCES `0_debtors_master` (`debtor_no`)",
+	"ALTER TABLE `0_supp_trans` ADD CONSTRAINT `fk_0_supp_trans_supplier` FOREIGN KEY (`supplier_id`) REFERENCES `0_suppliers` (`supplier_id`)",
+	"ALTER TABLE `0_bank_trans` ADD CONSTRAINT `fk_0_bank_trans_bank_account` FOREIGN KEY (`bank_act`) REFERENCES `0_bank_accounts` (`id`)"
 );
 
 return array(
