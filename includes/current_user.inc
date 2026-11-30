@@ -484,8 +484,93 @@ function sticky_doc_date() {
 	return $_SESSION['wa_current_user']->prefs->sticky_date();
 }
 
+/**
+ * The application the user starts in: see user_start_page().
+ *
+ * @return string Application id
+ */
 function user_startup_tab() {
-	return $_SESSION['wa_current_user']->prefs->start_up_tab();
+	$start_page = user_start_page();
+	return $start_page['application'];
+}
+
+/** A role start page that opens Employee Self Service instead of an application dashboard. */
+define('ROLE_START_PAGE_SELF_SERVICE', 'ess');
+
+/**
+ * Name of the company setting that holds a security role's start page.
+ *
+ * @param int $role_id Security role id
+ * @return string Company setting name
+ */
+function role_start_page_setting_name($role_id) {
+	return 'role_start_page_'.(int)$role_id;
+}
+
+/**
+ * The start page an administrator set for a security role in Access Setup.
+ *
+ * @param int $role_id Security role id
+ * @return string Application id, ROLE_START_PAGE_SELF_SERVICE, or '' when the role has none
+ */
+function role_start_page($role_id) {
+	global $SysPrefs;
+
+	$name = role_start_page_setting_name($role_id);
+	return isset($SysPrefs->prefs[$name]) ? (string)$SysPrefs->prefs[$name] : '';
+}
+
+/**
+ * Whether the current user may open at least one entry of an application menu. Unlike
+ * check_application_access(), this does not depend on the hide-inaccessible-items setting,
+ * which only changes how the menu looks.
+ *
+ * @param object $application Application menu (a NotrinosErp application)
+ * @return bool
+ */
+function user_can_open_application($application) {
+	if (!is_object($application) || !isset($application->modules) || !isset($_SESSION['wa_current_user']))
+		return false;
+
+	foreach ($application->modules as $module)
+		foreach (array_merge($module->lappfunctions, $module->rappfunctions) as $function)
+			if ($function->label != '' && $_SESSION['wa_current_user']->can_access_page($function->access))
+				return true;
+
+	return false;
+}
+
+/**
+ * Where the current user lands after signing in:
+ * 1. the start-up tab the user chose in Display Settings, when the user can open it;
+ * 2. otherwise the start page of the user's role (Access Setup), when the user can open it;
+ * 3. otherwise the first application the user can open.
+ * Start pages change navigation only: every page still checks its own access area.
+ *
+ * @return array 'application' => application id to select; 'url' => page to open instead of
+ *               that application's dashboard (relative to the root), or '' for the dashboard
+ */
+function user_start_page() {
+	$own = (string)$_SESSION['wa_current_user']->prefs->start_up_tab();
+	if (!isset($_SESSION['App']) || !is_object($_SESSION['App']) || !isset($_SESSION['App']->applications))
+		return array('application' => $own, 'url' => '');
+
+	$applications = $_SESSION['App']->applications;
+	if ($own != '' && isset($applications[$own]) && user_can_open_application($applications[$own]))
+		return array('application' => $own, 'url' => '');
+
+	$role_page = role_start_page($_SESSION['wa_current_user']->access);
+	if ($role_page === ROLE_START_PAGE_SELF_SERVICE && isset($applications['hrm'])
+		&& $_SESSION['wa_current_user']->can_access_page('SA_HRM_ESS_VIEW_SELF'))
+		return array('application' => 'hrm', 'url' => 'hrm/ess/dashboard.php');
+	if ($role_page != '' && isset($applications[$role_page]) && user_can_open_application($applications[$role_page]))
+		return array('application' => $role_page, 'url' => '');
+
+	foreach ($applications as $application_id => $application)
+		if (user_can_open_application($application))
+			return array('application' => (string)$application_id, 'url' => '');
+
+	return array('application' => $own, 'url' => '');
 }
 
 function user_transaction_days() {

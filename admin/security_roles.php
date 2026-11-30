@@ -76,6 +76,11 @@ if (get_post('addupdate')) {
 			set_focus(!isset($_POST['Section'.SS_SETUP]) ? 'Section'.SS_SETUP : 'Area'.$security_areas['SA_SECROLES'][0]);
 		}
 	}
+	if ($input_error == 0 && !array_key_exists((string)get_post('start_page'), role_start_page_options())) {
+		$input_error = 1;
+		display_error(_('Choose a start page from the list.'));
+		set_focus('start_page');
+	}
 
 	if ($input_error == 0) {
 		$sections = array();
@@ -96,12 +101,14 @@ if (get_post('addupdate')) {
 		$sections = array_values($sections);
 
 		if ($new_role) {
-			add_security_role($_POST['name'], $_POST['description'], $sections, $areas); 
+			$role_id = add_security_role($_POST['name'], $_POST['description'], $sections, $areas);
+			set_role_start_page($role_id, get_post('start_page'));
 			display_notification(_('New security role has been added.'));
 		}
 		else {
-			update_security_role($_POST['role'], $_POST['name'], $_POST['description'], $sections, $areas); 
+			update_security_role($_POST['role'], $_POST['name'], $_POST['description'], $sections, $areas);
 			update_record_status($_POST['role'], get_post('inactive'), 'security_roles', 'id');
+			set_role_start_page($_POST['role'], get_post('start_page'));
 			display_notification(_('Security role has been updated.'));
 		}
 		$new_role = true;
@@ -138,11 +145,12 @@ if (!isset($_POST['role']) || get_post('clone') || list_updated('role')) {
 		$_POST['description'] = $row['description'];
 		$_POST['name'] = $row['role'];
 		$_POST['inactive'] = $row['inactive'];
+		$_POST['start_page'] = role_start_page($id);
 		$access = $row['areas'];
 		$sections = $row['sections'];
 	}
 	else {
-		$_POST['description'] = $_POST['name'] = '';
+		$_POST['description'] = $_POST['name'] = $_POST['start_page'] = '';
 		unset($_POST['inactive']);
 		$access = $sections = array();
 	}
@@ -184,6 +192,8 @@ start_table(TABLESTYLE2);
 text_row(_('Role name:'), 'name', null, 20, 22);
 text_row(_('Role description:'), 'description', null, 50, 52);
 record_status_list_row(_('Current status:'), 'inactive');
+// Where users of this role land when they have not chosen a start-up tab themselves; navigation only.
+array_selector_row(_('Start page:'), 'start_page', get_post('start_page'), role_start_page_options());
 end_table(1);
 
 start_table(TABLESTYLE, "width='50%'");

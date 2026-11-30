@@ -33,6 +33,7 @@ function add_security_role($name, $description, $sections, $areas) {
 	.db_escape(implode(';', $areas)).")";
 
 	db_query($sql, 'could not add new security role');
+	return db_insert_id();
 }
 
 //--------------------------------------------------------------------------------------------------
@@ -48,6 +49,47 @@ function delete_security_role($id) {
 	$sql = "DELETE FROM ".TB_PREF."security_roles WHERE id=".(int)$id;
 
 	db_query($sql, 'could not delete role');
+	set_role_start_page($id, '');
+}
+
+//--------------------------------------------------------------------------------------------------
+
+/**
+ * Start pages a role can have: '' (the first application the user can open), each application
+ * of the menu, and Employee Self Service when Human Resources is in use.
+ *
+ * @return array Start page value => label
+ */
+function role_start_page_options() {
+	$options = array('' => _('First application the user can open'));
+	if (isset($_SESSION['App']->applications))
+		foreach ($_SESSION['App']->applications as $application)
+			$options[$application->id] = access_string($application->name, true);
+	if (isset($_SESSION['App']->applications['hrm']))
+		$options[ROLE_START_PAGE_SELF_SERVICE] = _('Employee Self Service');
+
+	return $options;
+}
+
+/**
+ * Store a security role's start page in the company settings; '' removes it.
+ *
+ * @param int $role_id Security role id
+ * @param string $start_page Application id, ROLE_START_PAGE_SELF_SERVICE or ''
+ * @return void
+ */
+function set_role_start_page($role_id, $start_page) {
+	global $SysPrefs;
+
+	$name = role_start_page_setting_name($role_id);
+	if ((string)$start_page === '') {
+		db_query("DELETE FROM ".TB_PREF."sys_prefs WHERE name=".db_escape($name), 'could not remove the role start page');
+		unset($SysPrefs->prefs[$name]);
+	}
+	else {
+		set_company_pref($name, 'setup.access', 'varchar', 20, $start_page);
+		$SysPrefs->prefs[$name] = (string)$start_page;
+	}
 }
 
 //--------------------------------------------------------------------------------------------------

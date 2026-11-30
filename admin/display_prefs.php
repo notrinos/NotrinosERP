@@ -121,7 +121,7 @@ possible separators can be added by modifying the array definition by editing th
 
 pagesizes_list_row(_('Page Size:'), 'page_size', user_pagesize());
 
-tab_list_row(_('Start-up Tab'), 'startup_tab', user_startup_tab());
+tab_list_row(_('Start-up Tab'), 'startup_tab', $_SESSION['wa_current_user']->prefs->start_up_tab(), _("My role's start page"));
 
 /* The array $pagesizes is set up in config.php for modifications
 possible separators can be added by modifying the array definition by editing that file */

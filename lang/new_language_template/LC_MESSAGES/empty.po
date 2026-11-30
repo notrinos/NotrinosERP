@@ -2039,6 +2039,12 @@ msgstr ""
 msgid "SQL script execution failed in line %d: %s"
 msgstr ""
 
+msgid "First application the user can open"
+msgstr ""
+
+msgid "Employee Self Service"
+msgstr ""
+
 msgid "user online"
 msgstr ""
 
@@ -2189,6 +2195,9 @@ msgid "Theme:"
 msgstr ""
 
 msgid "Page Size:"
+msgstr ""
+
+msgid "My role's start page"
 msgstr ""
 
 msgid "Start-up Tab"
@@ -3273,6 +3282,9 @@ msgstr ""
 msgid "Access level edition in Company setup section have to be enabled for your account."
 msgstr ""
 
+msgid "Choose a start page from the list."
+msgstr ""
+
 msgid "New security role has been added."
 msgstr ""
 
@@ -3298,6 +3310,9 @@ msgid "Role description:"
 msgstr ""
 
 msgid "Current status:"
+msgstr ""
+
+msgid "Start page:"
 msgstr ""
 
 msgid "On/off set of features"
@@ -9522,9 +9537,6 @@ msgid "Election evidence SHA-256"
 msgstr ""
 
 msgid "Record election"
-msgstr ""
-
-msgid "Employee Self Service"
 msgstr ""
 
 msgid "Your self-service identity or active assignment is ambiguous or unavailable."

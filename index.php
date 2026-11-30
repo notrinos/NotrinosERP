@@ -22,9 +22,14 @@
 	if (isset($_GET['application']))
 		$app->selected_application = $_GET['application'];
 
-	$selected_application = isset($app->selected_application) && $app->selected_application != ''
-		? $app->selected_application
-		: user_startup_tab();
+	// Until the session has chosen an application, the user starts on their start page (user_start_page()).
+	$start_page = array('application' => '', 'url' => '');
+	if (isset($app->selected_application) && $app->selected_application != '')
+		$selected_application = $app->selected_application;
+	else {
+		$start_page = user_start_page();
+		$selected_application = $start_page['application'];
+	}
 
 	/**
 	 * Allow installed extensions to override index startup routing.
@@ -38,6 +43,13 @@
 	$extension_redirect_url = hook_invoke_last('index_startup_redirect', $index_startup_context);
 	if (is_string($extension_redirect_url) && $extension_redirect_url != '') {
 		header('Location: '.$extension_redirect_url);
+		exit;
+	}
+
+	// A start page that is not an application dashboard, such as Employee Self Service.
+	if ($start_page['url'] != '') {
+		$app->selected_application = $selected_application;
+		header('Location: '.$path_to_root.'/'.$start_page['url']);
 		exit;
 	}
 

@@ -2381,10 +2381,21 @@ function security_roles_list_row($label, $name, $selected_id=null, $new_item=fal
 	echo "</tr>\n";
 }
 
-function tab_list_row($label, $name, $selected_id=null) {
+/**
+ * Selector row of the menu applications.
+ *
+ * @param string $label Row label
+ * @param string $name Field name
+ * @param string|null $selected_id Selected application id
+ * @param string|false $none_label Label of a first '' option (none chosen), or false for no such option
+ * @return void
+ */
+function tab_list_row($label, $name, $selected_id=null, $none_label=false) {
 	global $installed_extensions;
-	
+
 	$tabs = array();
+	if ($none_label !== false)
+		$tabs[''] = $none_label;
 	foreach ($_SESSION['App']->applications as $app) {
 		$tabs[$app->id] = access_string($app->name, true);
 	}
