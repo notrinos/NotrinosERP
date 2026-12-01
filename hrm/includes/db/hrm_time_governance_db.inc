@@ -2,7 +2,7 @@
 /** Governed HRM-TIM-001 writers. Raw and reviewed evidence is append-only. */
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
 include_once(dirname(dirname(__FILE__)).'/time/hrm_time_contract.inc');
-include_once(dirname(__FILE__).'/pay_core_003_governance_db.inc');
+include_once(dirname(__FILE__).'/payroll_element_governance_db.inc');
 
 function hrm_tim_001_insert_idempotent($table,$id_col,$hash_col,$hash,$sql,&$error){
 	$q=db_query('SELECT '.$id_col.','.$hash_col.' FROM '.TB_PREF.$table.' WHERE '.$hash_col.'='.db_escape($hash).' LIMIT 2 FOR UPDATE');

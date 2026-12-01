@@ -1546,7 +1546,7 @@ function validate_payroll_period_registered_action($action,$data,$draft,$service
 {
     if (!payroll_period_is_native_approval_draft($data)) return true;
     global $path_to_root;
-    require_once $path_to_root.'/hrm/includes/db/pay_glb_001_native_approval_db.inc';
+    require_once $path_to_root.'/hrm/includes/db/payroll_native_approval_db.inc';
     return pay_glb_001_native_approval_validate($action,$data,$draft,$service,$comments);
 }
 
@@ -1555,7 +1555,7 @@ function record_payroll_period_registered_submission($data,$draft_id)
 {
     if (!payroll_period_is_native_approval_draft($data)) return true;
     global $path_to_root;
-    require_once $path_to_root.'/hrm/includes/db/pay_glb_001_native_approval_db.inc';
+    require_once $path_to_root.'/hrm/includes/db/payroll_native_approval_db.inc';
     return pay_glb_001_native_approval_submitted($data,$draft_id);
 }
 
@@ -1571,7 +1571,7 @@ function record_payroll_period_registered_submission($data,$draft_id)
 function execute_approved_payroll_retro_plan($draft_data, $reserved_trans_no, $draft_id)
 {
 	global $path_to_root;
-	require_once $path_to_root.'/hrm/includes/db/pay_core_007_governance_db.inc';
+	require_once $path_to_root.'/hrm/includes/db/payroll_retro_governance_db.inc';
 	return payroll_retro_plan_record_approval($draft_data, $draft_id);
 }
 
@@ -1587,7 +1587,7 @@ function execute_approved_payroll_retro_plan($draft_data, $reserved_trans_no, $d
 function execute_approved_payroll_gl_review($draft_data, $reserved_trans_no, $draft_id)
 {
 	global $path_to_root;
-	require_once $path_to_root.'/hrm/includes/db/pay_gl_001_runtime_db.inc';
+	require_once $path_to_root.'/hrm/includes/db/payroll_journal_runtime_db.inc';
 	return payroll_gl_review_record_approval($draft_data, $draft_id);
 }
 
@@ -1596,12 +1596,12 @@ function execute_approved_payroll_period($draft_data, $reserved_trans_no, $draft
 {
 	global $path_to_root;
 	if (payroll_period_is_native_approval_draft($draft_data)) {
-		require_once $path_to_root.'/hrm/includes/db/pay_glb_001_native_approval_db.inc';
+		require_once $path_to_root.'/hrm/includes/db/payroll_native_approval_db.inc';
 		return pay_glb_001_native_approval_terminal($draft_data,$reserved_trans_no,$draft_id);
 	}
 
 	include_once($path_to_root . '/hrm/includes/db/payroll_db.inc');
-	include_once($path_to_root . '/hrm/includes/db/pay_core_010_governance_db.inc');
+	include_once($path_to_root . '/hrm/includes/db/payroll_result_approval_governance_db.inc');
 	include_once($path_to_root . '/includes/db/domain_audit_db.inc');
 
 	$period_id = isset($draft_data['period_id']) ? (int)$draft_data['period_id'] : 0;
@@ -1887,7 +1887,7 @@ function reject_payroll_period_draft($draft_data, $draft_id, $comments)
 {
 	if (payroll_period_is_native_approval_draft($draft_data)) {
 		global $path_to_root;
-		require_once $path_to_root.'/hrm/includes/db/pay_glb_001_native_approval_db.inc';
+		require_once $path_to_root.'/hrm/includes/db/payroll_native_approval_db.inc';
 		return pay_glb_001_native_approval_negative_terminal($draft_data,$draft_id,'reject',$comments);
 	}
 	return transition_payroll_period_approval_terminal(
@@ -1912,7 +1912,7 @@ function cancel_payroll_period_draft($draft_data, $draft_id, $comments)
 {
 	if (payroll_period_is_native_approval_draft($draft_data)) {
 		global $path_to_root;
-		require_once $path_to_root.'/hrm/includes/db/pay_glb_001_native_approval_db.inc';
+		require_once $path_to_root.'/hrm/includes/db/payroll_native_approval_db.inc';
 		return pay_glb_001_native_approval_negative_terminal($draft_data,$draft_id,'cancel',$comments);
 	}
 	return transition_payroll_period_approval_terminal(
@@ -1955,7 +1955,7 @@ function reconcile_pending_payroll_period_approval($period_id)
 
 	global $path_to_root;
 	include_once($path_to_root . '/hrm/includes/db/payroll_db.inc');
-	include_once($path_to_root . '/hrm/includes/db/pay_core_010_governance_db.inc');
+	include_once($path_to_root . '/hrm/includes/db/payroll_result_approval_governance_db.inc');
 
 	begin_transaction();
 	$period = get_payroll_period_for_update($period_id);
@@ -3119,7 +3119,7 @@ function render_payroll_period_draft($draft_data)
 {
 	if (payroll_period_is_native_approval_draft($draft_data)) {
 		global $path_to_root;
-		require_once $path_to_root.'/hrm/includes/db/pay_glb_001_native_reader_db.inc';
+		require_once $path_to_root.'/hrm/includes/db/payroll_native_reader_db.inc';
 		$review_error=null;$review=pay_glb_001_native_reader_review($draft_data,$review_error);
 		if($review===false){
 			error_log('S39 native review unavailable: '.substr(preg_replace('/[^A-Za-z0-9_.-]/','_',($review_error===null?'unavailable':$review_error)),0,160));

@@ -3,7 +3,7 @@
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
 include_once(dirname(__FILE__).'/../leave/hrm_leave_contract.inc');
 include_once(dirname(__FILE__).'/hrm_time_governance_db.inc');
-include_once(dirname(__FILE__).'/pay_core_003_governance_db.inc');
+include_once(dirname(__FILE__).'/payroll_element_governance_db.inc');
 
 /**
  * Check fresh leave metadata; an unproven positive retains the legacy LIKE path.

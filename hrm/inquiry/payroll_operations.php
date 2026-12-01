@@ -3,7 +3,7 @@
 $page_security='SA_HRMREPORTS';$path_to_root='../..';
 include($path_to_root.'/includes/session.inc');
 include_once($path_to_root.'/includes/ui.inc');
-include_once($path_to_root.'/hrm/includes/db/pay_glb_001_native_reader_db.inc');
+include_once($path_to_root.'/hrm/includes/db/payroll_native_reader_db.inc');
 header('Cache-Control: no-store, private, max-age=0');header('Pragma: no-cache');
 header('X-Content-Type-Options: nosniff');header('Referrer-Policy: no-referrer');
 page(_('Payroll Operations'));

@@ -5,7 +5,7 @@ $page_security='SA_HRM_VIEW_PAY_CTRY_UPDATE';
 $path_to_root='../..';
 include($path_to_root.'/includes/session.inc');
 include_once($path_to_root.'/includes/ui.inc');
-include_once($path_to_root.'/hrm/includes/db/pay_ctry_007_notification_db.inc');
+include_once($path_to_root.'/hrm/includes/db/payroll_regulatory_update_notification_db.inc');
 page(_('Regulatory Country-Pack Updates'));
 $actor=current_user_id_or_zero();
 $rows=pay_ctry_007_get_visible_deliveries($actor,100);

@@ -19,7 +19,7 @@ function payroll_payment_pay_pmt_001_legacy_allowed($period_id) {
 	$period_id = (int)$period_id;
 	if ($period_id <= 0)
 		return false;
-	$runtime = $path_to_root.'/hrm/includes/db/pay_pmt_001_runtime_db.inc';
+	$runtime = $path_to_root.'/hrm/includes/db/payroll_payment_runtime_db.inc';
 	if (is_file($runtime))
 		include_once($runtime);
 	if (!function_exists('pay_pmt_001_legacy_payment_allowed'))

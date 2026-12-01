@@ -20,8 +20,8 @@ include_once($path_to_root.'/hrm/includes/db/employee_projection_control_db.inc'
 hrm_employee_projection_require_readable();
 include_once($path_to_root.'/hrm/includes/db/payroll_db.inc');
 include_once($path_to_root.'/hrm/includes/payroll_engine.inc');
-include_once($path_to_root.'/hrm/includes/db/pay_core_009_governance_db.inc');
-include_once($path_to_root.'/hrm/includes/payroll/pay_core_009_runner.inc');
+include_once($path_to_root.'/hrm/includes/db/payroll_run_governance_db.inc');
+include_once($path_to_root.'/hrm/includes/payroll/payroll_run_chunk_runner.inc');
 
 $js = '';
 

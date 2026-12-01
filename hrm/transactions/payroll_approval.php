@@ -14,8 +14,8 @@ $path_to_root = "../..";
 include($path_to_root . "/includes/session.inc");
 include_once($path_to_root . '/includes/ui.inc');
 include_once($path_to_root . '/hrm/includes/db/payroll_db.inc');
-include_once($path_to_root . '/hrm/includes/db/pay_core_009_governance_db.inc');
-include_once($path_to_root . '/hrm/includes/db/pay_core_010_governance_db.inc');
+include_once($path_to_root . '/hrm/includes/db/payroll_run_governance_db.inc');
+include_once($path_to_root . '/hrm/includes/db/payroll_result_approval_governance_db.inc');
 include_once($path_to_root . '/includes/approval/db/approval_db.inc');
 
 page(_("Payroll Approval"));

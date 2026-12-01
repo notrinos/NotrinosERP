@@ -25,7 +25,7 @@ include_once($path_to_root.'/hrm/includes/db/job_positions_entity.inc');
 include_once($path_to_root.'/hrm/includes/db/attendance_db.inc');
 include_once($path_to_root.'/hrm/includes/db/payslip_db.inc');
 include_once($path_to_root.'/hrm/includes/db/payroll_db.inc');
-include_once($path_to_root.'/hrm/includes/db/pay_core_010_governance_db.inc');
+include_once($path_to_root.'/hrm/includes/db/payroll_result_approval_governance_db.inc');
 include_once($path_to_root.'/hrm/includes/db/leave_balance_db.inc');
 include_once($path_to_root.'/hrm/includes/db/hrm_leave_governance_db.inc');
 include_once($path_to_root.'/hrm/includes/db/leave_type_db.inc');
@@ -33,7 +33,7 @@ include_once($path_to_root.'/hrm/includes/db/overtime_type_db.inc');
 include_once($path_to_root.'/hrm/includes/db/loan_db.inc');
 include_once($path_to_root.'/hrm/includes/db/hr_settings_db.inc');
 include_once($path_to_root.'/hrm/includes/db/lifecycle_suspension_payroll_consumer_db.inc');
-include_once($path_to_root.'/hrm/includes/db/pay_ctry_002_runtime_db.inc');
+include_once($path_to_root.'/hrm/includes/db/payroll_country_activation_runtime_db.inc');
 // B05: load the inverse-copy lock authority with the engine rather than from inside the command, so the
 // exact-inverse path remains includable by the focused storage-compatibility harness (no behavior change).
 include_once($path_to_root.'/hrm/includes/db/pay_tracking_reference_authority_db.inc');
@@ -732,7 +732,7 @@ function payroll_apply_legacy_gl_side_effects(&$payslip_doc, $plan, $result_cont
     // PAY-GL-001 is the sole posting authority after an explicitly approved
     // scoped cutover. Compatibility calculation/read paths remain available,
     // but a second ST_PAYSLIP GL side effect must fail closed.
-    $pay_gl_runtime = dirname(__FILE__).'/db/pay_gl_001_runtime_db.inc';
+    $pay_gl_runtime = dirname(__FILE__).'/db/payroll_journal_runtime_db.inc';
     if (is_file($pay_gl_runtime))
         include_once($pay_gl_runtime);
     $pay_gl_legal = is_object($payslip_doc) && isset($payslip_doc->employee)

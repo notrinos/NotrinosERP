@@ -3,8 +3,8 @@ $page_security='SA_PAY_CTRY_TRUST';$path_to_root='..';
 include_once($path_to_root.'/includes/session.inc');
 include_once($path_to_root.'/includes/ui.inc');
 include_once($path_to_root.'/admin/db/users_db.inc');
-include_once($path_to_root.'/includes/pay_ctry_001_security.inc');
-include_once($path_to_root.'/hrm/includes/db/pay_ctry_001_db.inc');
+include_once($path_to_root.'/includes/payroll_country_pack_security.inc');
+include_once($path_to_root.'/hrm/includes/db/payroll_country_pack_db.inc');
 pay_ctry_001_send_security_headers();
 page(_($help_context='Country Pack Publisher & Trust Administration'));
 if (!pay_ctry_001_site_company_ok()) { display_error(_('Country-pack trust is site-scoped and can only be administered from company 0.')); end_page(); exit; }

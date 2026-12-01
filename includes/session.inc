@@ -554,7 +554,7 @@ include_once($path_to_root.'/includes/approval_notification_provider.inc');
 include_once($path_to_root.'/includes/purchase_notification_provider.inc');
 include_once($path_to_root.'/includes/sales_notification_provider.inc');
 include_once($path_to_root.'/includes/hrm_notification_provider.inc');
-include_once($path_to_root.'/includes/pay_ctry_007_notification_provider.inc');
+include_once($path_to_root.'/includes/payroll_regulatory_update_notification_provider.inc');
 
 // Ajax communication object
 $Ajax = new Ajax();

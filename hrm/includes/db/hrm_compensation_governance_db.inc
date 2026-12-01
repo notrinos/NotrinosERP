@@ -4,7 +4,7 @@ require_once(__DIR__.'/../../../includes/value_helpers.inc');
 include_once(dirname(__FILE__).'/../compensation/hrm_compensation_contract.inc');
 include_once(dirname(__FILE__).'/hrm_compensation_legacy_guard_db.inc');
 include_once(dirname(__FILE__).'/employee_salary_db.inc');
-include_once(dirname(__FILE__).'/pay_core_003_governance_db.inc');
+include_once(dirname(__FILE__).'/payroll_element_governance_db.inc');
 include_once(dirname(__FILE__).'/hrm_time_governance_db.inc');
 
 function hrm_cmp_001_tables_ready(){return function_exists('employee_table_exists')&&employee_table_exists('hrm_comp_salary_ranges')&&employee_table_exists('hrm_comp_award_receipts')&&employee_table_exists('hrm_comp_cutover_receipts');}

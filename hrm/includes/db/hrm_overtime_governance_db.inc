@@ -3,7 +3,7 @@
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
 include_once(dirname(dirname(__FILE__)).'/time/hrm_overtime_contract.inc');
 include_once(dirname(__FILE__).'/hrm_time_governance_db.inc');
-include_once(dirname(__FILE__).'/pay_core_003_governance_db.inc');
+include_once(dirname(__FILE__).'/payroll_element_governance_db.inc');
 function hrm_tim_002_actor(){return current_user_id_or_zero();}
 function hrm_tim_002_access($a){return function_exists('user_check_access')&&user_check_access($a);}
 function hrm_tim_002_insert_idempotent($table,$id,$hashcol,$hash,$sql,&$error){return hrm_tim_001_insert_idempotent($table,$id,$hashcol,$hash,$sql,$error);}
