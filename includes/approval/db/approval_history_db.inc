@@ -65,7 +65,7 @@ function get_approval_history($draft_id, $reverse = false)
 		FROM " . TB_PREF . "approval_actions a
 		LEFT JOIN " . TB_PREF . "users u ON u.id = a.user_id
 		WHERE a.draft_id = " . db_escape($draft_id) . "
-		ORDER BY a.action_date $order, a.id $order";
+		ORDER BY a.action_date ".$order.", a.id ".$order;
 
 	return db_query($sql, 'could not retrieve approval history');
 }

@@ -48,7 +48,7 @@ function federation_first_link_custody_for_update($verifier_decision_id, $user_i
         ."INNER JOIN ".TB_PREF."user_federation_providers p ON p.provider_id=c.provider_id "
         ."INNER JOIN ".TB_PREF."users u ON u.id=$user_id "
         ."INNER JOIN ".TB_PREF."security_roles r ON r.id=u.role_id "
-        ."WHERE d.verifier_decision_id=$verifier_decision_id LIMIT 2 FOR UPDATE";
+        ."WHERE d.verifier_decision_id=".(int)$verifier_decision_id." LIMIT 2 FOR UPDATE";
     $result=db_query($sql,'could not lock PAY-SEC-004 first-link custody');
     if (!$result)
         return false;

@@ -66,7 +66,7 @@ function check_negative_stock($stock_id, $delta_qty, $location=null, $date=null)
 
 	$rt = running_total_sql($sql, 'qty', 'tran_date');
 
-	$sql = "SELECT  {$qos['qty']}+total qty, tran_date FROM ($rt) stock_status ORDER by total, tran_date";
+	$sql = "SELECT  ".$qos['qty']."+total qty, tran_date FROM (".$rt.") stock_status ORDER by total, tran_date";
 	$history = db_query($sql, 'cannot check stock history');
 	$min_qos = db_fetch($history);
 
@@ -243,7 +243,7 @@ function get_purchases_from_trans($stock_id, $move_id) {
 	$sql = "SELECT SUM(qty), SUM(qty*standard_cost)
 		FROM ".TB_PREF."stock_moves
 		WHERE stock_id=".db_escape($stock_id)." AND qty > 0 AND 
-			trans_id>'$move_id' GROUP BY stock_id";
+			trans_id>".db_escape($move_id)." GROUP BY stock_id";
 	$result = db_query($sql, 'Could not get get_purchases_from_trans');
 	$row = db_fetch_row($result);
 	
@@ -482,7 +482,7 @@ function add_stock_move_extended($type, $stock_id, $trans_no, $location, $date_,
 		}
 	}
 
-	$sql = "INSERT INTO " . TB_PREF . "stock_moves ($columns) VALUES ($values)";
+	$sql = "INSERT INTO " . TB_PREF . "stock_moves (".$columns.") VALUES (".$values.")";
     return dimension_financial_reference_write('stock_moves',null,array(),function($admitted)use($sql){
         return db_query($sql,'The extended stock movement record cannot be inserted')?db_insert_id():false;
     });

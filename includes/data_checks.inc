@@ -40,7 +40,7 @@ function db_has_currency_rates($currency, $date_, $msg=false) {
 
 	if (is_company_currency($currency))
 		return 1;
-	$ret = check_empty_result("SELECT COUNT(*) FROM ".TB_PREF."exchange_rates WHERE curr_code = '$currency' && date_ <= '$date'");
+	$ret = check_empty_result("SELECT COUNT(*) FROM ".TB_PREF."exchange_rates WHERE curr_code = ".db_escape($currency)." && date_ <= ".db_escape($date));
 	if ($ret == 0 && $msg)
 		display_error(sprintf(_('Cannot retrieve exchange rate for currency %s as of %s. Please add exchange rate manually on Exchange Rates page.'), $currency, $date_), true);
 	return $ret;

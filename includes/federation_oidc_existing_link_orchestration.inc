@@ -67,7 +67,7 @@ function federation_oidc_existing_link_orchestration_context($transaction_id)
         ."FROM ".TB_PREF."user_federation_verifier_transactions t "
         ."INNER JOIN ".TB_PREF."user_federation_provider_verifier_configs c ON c.verifier_config_id=t.verifier_config_id "
         ."INNER JOIN ".TB_PREF."user_federation_providers p ON p.provider_id=c.provider_id "
-        ."WHERE t.verifier_transaction_id=$transaction_id LIMIT 2";
+        ."WHERE t.verifier_transaction_id=".(int)$transaction_id." LIMIT 2";
     $result = db_query($sql, 'could not read PAY-SEC-004 existing-link callback orchestration context');
     if (!$result) return false;
     $row = db_fetch_assoc($result);

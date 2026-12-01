@@ -252,7 +252,7 @@ function get_recent_approval_activity($limit = 20)
 		LEFT JOIN " . TB_PREF . "users u ON u.id = a.user_id
 		WHERE " . approval_generic_draft_visibility_sql() . "
 		ORDER BY a.action_date DESC
-		LIMIT $limit";
+		LIMIT ".(int)$limit;
 
 	return db_query($sql, 'could not get recent approval activity');
 }

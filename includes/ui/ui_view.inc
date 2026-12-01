@@ -1522,7 +1522,7 @@ function payment_link($name, $options) {
 
 		// For XRPL USD links, get issuer and currency format from the XRPL USD bank account
         if (substr($name, 0, 4) == 'XRPL') {
-            $sql = "SELECT bank_account_number FROM ".TB_PREF."bank_accounts WHERE bank_name = '$name'";
+            $sql = "SELECT bank_account_number FROM ".TB_PREF."bank_accounts WHERE bank_name = ".db_escape($name);
             $result = db_query($sql, "could not retrieve $name bank account number");
             $row = db_fetch($result);
             if ($row == false) {
@@ -1553,7 +1553,7 @@ function payment_link($name, $options) {
 		if ($name === 'XUMM XRP') {
 			$curr_code = 'XRP';
 			$date = date('Y-m-d');
-			$sql = "SELECT rate_buy FROM ".TB_PREF."exchange_rates WHERE curr_code = '$curr_code' AND date_ = '$date'";
+			$sql = "SELECT rate_buy FROM ".TB_PREF."exchange_rates WHERE curr_code = ".db_escape($curr_code)." AND date_ = ".db_escape($date);
 			$result = db_query($sql, "could not retrieve exchange rate for $curr_code - $date");
 			$row = db_fetch($result);
 			if ($row == false) {

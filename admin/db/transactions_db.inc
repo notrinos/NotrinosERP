@@ -22,7 +22,7 @@ function get_sql_for_view_transactions($filtertype, $from, $to, &$trans_ref) {
 	$trans_ref = $db_info[3];
 	$trans_date = $db_info[4];
 
-	$sql = "SELECT t.$trans_no_name as trans_no";
+	$sql = "SELECT t.".$trans_no_name." as trans_no";
 
 	if ($trans_ref)
 		$sql .= " ,t.$trans_ref as ref ";
@@ -37,12 +37,12 @@ function get_sql_for_view_transactions($filtertype, $from, $to, &$trans_ref) {
 	$sql .= " WHERE ISNULL(v.`memo_`)";
 
 	if ($from != null && $to != null) {
-		$sql .= " AND t.$trans_no_name >= ".db_escape($from)." AND  t.$trans_no_name <= ".db_escape($to);
+		$sql .= " AND t.".$trans_no_name." >= ".db_escape($from)." AND  t.".$trans_no_name." <= ".db_escape($to);
 		if ($type_name != null)
-			$sql .= " AND t.`$type_name` = ".db_escape($filtertype);
+			$sql .= " AND t.`".$type_name."` = ".db_escape($filtertype);
 	}
 	elseif ($type_name != null)
-		$sql .= " AND t.`$type_name` = ".db_escape($filtertype);
+		$sql .= " AND t.`".$type_name."` = ".db_escape($filtertype);
 
 	// the ugly hack below is necessary to exclude old gl_trans records lasting after edition,
 	// otherwise old data transaction can be retrieved instead of current one.
@@ -50,7 +50,7 @@ function get_sql_for_view_transactions($filtertype, $from, $to, &$trans_ref) {
 		$sql .= " AND t.`amount` <> 0";
 
 	$sql .= " GROUP BY ".($type_name ? "t.$type_name," : '')." t.$trans_no_name";
-	$sql .= " ORDER BY t.$trans_no_name DESC";
+	$sql .= " ORDER BY t.".$trans_no_name." DESC";
 	return $sql;
 }
 
@@ -164,14 +164,14 @@ function get_next_trans_no ($trans_type) {
 		display_error('Internal error: invalid type passed to get_next_trans_no()');
 		return 0;
 	}
-	$sql1 = "SELECT MAX(`$st[2]`) as last_no FROM $st[0]";
+	$sql1 = "SELECT MAX(`".$st[2]."`) as last_no FROM ".$st[0];
 	if ($st[1] != null)
-		$sql1 .= " WHERE `$st[1]`=".db_escape($trans_type);
+		$sql1 .= " WHERE `".$st[1]."`=".db_escape($trans_type);
 
 	// check also in voided transactions (some transactions like location transfer are removed completely)
 	$sql2 = "SELECT MAX(`id`) as last_no FROM ".TB_PREF."voided WHERE `type`=".db_escape($trans_type);
 
-	$sql = "SELECT max(last_no) last_no FROM ($sql1 UNION $sql2) a";
+	$sql = "SELECT max(last_no) last_no FROM (".$sql1." UNION ".$sql2.") a";
 	$result = db_query($sql, "The next transaction number for $trans_type could not be retrieved");
 	$myrow = db_fetch_row($result);
 

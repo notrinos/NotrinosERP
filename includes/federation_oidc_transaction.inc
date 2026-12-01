@@ -308,7 +308,7 @@ function federation_oidc_load_enabled_configuration($verifier_config_id)
     $id = (int)$verifier_config_id;
     $sql = "SELECT c.verifier_config_id,c.provider_id,c.config_version,c.verifier_profile,c.audience_hash,c.trust_material_ref_hash,c.max_clock_skew_seconds,c.assurance_level_cap,c.config_status,p.protocol,p.issuer_hash,p.provider_status,p.provider_row_version "
         ."FROM ".TB_PREF."user_federation_provider_verifier_configs c INNER JOIN ".TB_PREF."user_federation_providers p ON p.provider_id=c.provider_id "
-        ."WHERE c.verifier_config_id=$id FOR UPDATE";
+        ."WHERE c.verifier_config_id=".(int)$id." FOR UPDATE";
     $result = db_query($sql, 'could not lock enabled PAY-SEC-004 OIDC verifier configuration');
     $row = $result ? db_fetch_assoc($result) : false;
     if (!$row || (string)$row['protocol'] !== 'oidc' || (string)$row['verifier_profile'] !== 'oidc_code_pkce_v1'

@@ -38,7 +38,7 @@ function federation_session_issue_custody_for_update($decision_id)
         ."INNER JOIN ".TB_PREF."user_federation_external_subject_links l ON l.provider_id=c.provider_id AND l.external_subject_hash=d.external_subject_hash "
         ."INNER JOIN ".TB_PREF."users u ON u.id=l.user_id "
         ."INNER JOIN ".TB_PREF."security_roles r ON r.id=u.role_id "
-        ."WHERE d.verifier_decision_id=$decision_id LIMIT 2 FOR UPDATE";
+        ."WHERE d.verifier_decision_id=".(int)$decision_id." LIMIT 2 FOR UPDATE";
     $result=db_query($sql,'could not lock PAY-SEC-004 federated session issuance custody');
     if(!$result)return false;$row=db_fetch_assoc($result);
     if(!$row||db_fetch_assoc($result)!==false)return false;
@@ -53,7 +53,7 @@ function federation_session_existing_binding_for_update($decision_id)
         ."s.session_key_hash,s.user_id,s.role_id,s.auth_method,s.assurance_level,s.assurance_method,s.assurance_issued_at,s.assurance_expires_at,"
         ."s.created_at,s.last_seen_at,s.idle_expires_at,s.absolute_expires_at,s.revoked_at,s.user_agent_hash "
         ."FROM ".TB_PREF."user_federation_session_bindings b INNER JOIN ".TB_PREF."user_sessions s ON s.id=b.session_id "
-        ."WHERE b.verifier_decision_id=$decision_id LIMIT 2 FOR UPDATE";
+        ."WHERE b.verifier_decision_id=".(int)$decision_id." LIMIT 2 FOR UPDATE";
     $result=db_query($sql,'could not verify existing PAY-SEC-004 federated session binding');
     if(!$result)return false;$row=db_fetch_assoc($result);
     if(!$row)return null;if(db_fetch_assoc($result)!==false)return false;

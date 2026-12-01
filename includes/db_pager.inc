@@ -286,14 +286,14 @@ class db_pager {
 		if($this->extra_where && count($this->extra_where) > 0)
 			$where .= ($where=='' ? '' : ' AND ').implode(' AND ', $this->extra_where);
 		if ($where)
-			$where = " WHERE ($where)";
+			$where = " WHERE (".$where.")";
 		if ($count)
-			return "SELECT COUNT(*) FROM ($this->sql) tmp_count";
+			return "SELECT COUNT(*) FROM (".$this->sql.") tmp_count";
 
 		$sql = "$select FROM $from $where";
 
 		if ($group)
-			$sql.= " GROUP BY $group";
+			$sql.= " GROUP BY ".$group;
 		$ord = array();
 
 		// sort order column by priority instead of table order.
@@ -317,7 +317,7 @@ class db_pager {
 		}
 		else {
 			if($order)
-				$sql .= " ORDER BY $order"; // original base query order
+				$sql .= " ORDER BY ".$order; // original base query order
 		}
 
 		$page_len = $this->page_len;

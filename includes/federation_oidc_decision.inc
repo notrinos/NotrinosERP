@@ -55,7 +55,7 @@ function federation_oidc_decision_committed_row($transaction_id)
     $sql="SELECT d.verifier_decision_id,d.verifier_transaction_id,d.replay_marker_id,d.external_subject_hash,d.verified_assurance_level,d.assurance_method,d.verified_at,d.valid_until,"
         ."r.verifier_config_id,r.replay_kind,r.replay_hash,r.observed_at,r.expires_at replay_expires_at "
         ."FROM ".TB_PREF."user_federation_verifier_decisions d INNER JOIN ".TB_PREF."user_federation_verifier_replay_markers r ON r.replay_marker_id=d.replay_marker_id "
-        ."WHERE d.verifier_transaction_id=$transaction_id LIMIT 2 FOR UPDATE";
+        ."WHERE d.verifier_transaction_id=".(int)$transaction_id." LIMIT 2 FOR UPDATE";
     $result=db_query($sql,'could not verify committed PAY-SEC-004 OIDC decision');
     if(!$result)return false;$row=db_fetch_assoc($result);
     if(!$row||db_fetch_assoc($result)!==false)return false;
@@ -185,7 +185,7 @@ function federation_oidc_existing_link_eligibility($decision_id,$now_epoch=null)
         ."INNER JOIN ".TB_PREF."user_federation_provider_verifier_configs c ON c.verifier_config_id=t.verifier_config_id "
         ."INNER JOIN ".TB_PREF."user_federation_providers p ON p.provider_id=c.provider_id "
         ."LEFT JOIN ".TB_PREF."user_federation_external_subject_links l ON l.provider_id=c.provider_id AND l.external_subject_hash=d.external_subject_hash "
-        ."LEFT JOIN ".TB_PREF."users u ON u.id=l.user_id WHERE d.verifier_decision_id=$decision_id LIMIT 2";
+        ."LEFT JOIN ".TB_PREF."users u ON u.id=l.user_id WHERE d.verifier_decision_id=".(int)$decision_id." LIMIT 2";
     $result=db_query($sql,'could not read PAY-SEC-004 existing-link eligibility');if(!$result)return false;
     $row=db_fetch_assoc($result);if(!$row||db_fetch_assoc($result)!==false)return false;
     $valid_until=strtotime((string)$row['valid_until'].' UTC');$reason='eligible';$eligible=true;

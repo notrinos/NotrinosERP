@@ -153,7 +153,7 @@ function update_record_status($id, $status, $table, $key) {
         if(!$result)display_error(_('Cannot change record status because its retained classification could not be verified.'));return $result;
     }
 
-	$sql = "UPDATE ".TB_PREF.$table." SET inactive = ".((int)$status)." WHERE $key=".db_escape($id);
+	$sql = "UPDATE ".TB_PREF.$table." SET inactive = ".((int)$status)." WHERE ".$key."=".db_escape($id);
 		
 	db_query($sql, "Can't update record status");
 }
@@ -168,8 +168,8 @@ function update_record_status($id, $status, $table, $key) {
 //
 function running_total_sql($table, $column, $index) {
 
-	return "SELECT daily.$index, daily.$column, (@total:=@total+daily.$column) total 
+	return "SELECT daily.".$index.", daily.".$column.", (@total:=@total+daily.".$column.") total 
 		FROM
-		(SELECT $index, sum($column) $column FROM $table GROUP BY $index ORDER BY $index) daily,
+		(SELECT ".$index.", sum(".$column.") ".$column." FROM ".$table." GROUP BY ".$index." ORDER BY ".$index.") daily,
 		(SELECT @total:=0) total_var";
 }

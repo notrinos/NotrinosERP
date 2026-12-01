@@ -102,7 +102,7 @@ function federation_revocation_provider_state($provider_id, $expected_row_versio
     $provider_id = (int)$provider_id;$expected_row_version=(int)$expected_row_version;
     if ($provider_id <= 0 || $expected_row_version <= 0)
         return false;
-    $row = federation_revocation_one_locked_row("SELECT provider_id,provider_status,provider_row_version FROM ".TB_PREF."user_federation_providers WHERE provider_id=$provider_id LIMIT 2 FOR UPDATE", 'could not lock PAY-SEC-004 provider governance state');
+    $row = federation_revocation_one_locked_row("SELECT provider_id,provider_status,provider_row_version FROM ".TB_PREF."user_federation_providers WHERE provider_id=".(int)$provider_id." LIMIT 2 FOR UPDATE", 'could not lock PAY-SEC-004 provider governance state');
     if (!is_array($row))
         return false;
     $version=(int)$row['provider_row_version'];
@@ -119,7 +119,7 @@ function federation_revocation_configuration_state($config_id, $expected_config_
     $config_id=(int)$config_id;$expected_config_version=(int)$expected_config_version;
     if ($config_id<=0||$expected_config_version<=0)
         return false;
-    $row=federation_revocation_one_locked_row("SELECT verifier_config_id,provider_id,config_version,config_status FROM ".TB_PREF."user_federation_provider_verifier_configs WHERE verifier_config_id=$config_id LIMIT 2 FOR UPDATE",'could not lock PAY-SEC-004 verifier configuration governance state');
+    $row=federation_revocation_one_locked_row("SELECT verifier_config_id,provider_id,config_version,config_status FROM ".TB_PREF."user_federation_provider_verifier_configs WHERE verifier_config_id=".(int)$config_id." LIMIT 2 FOR UPDATE",'could not lock PAY-SEC-004 verifier configuration governance state');
     if (!is_array($row)||(int)$row['config_version']!==$expected_config_version)
         return false;
     if ((string)$row['config_status']==='enabled')
@@ -135,7 +135,7 @@ function federation_revocation_link_state($link_id, $expected_verifier_transacti
     $link_id=(int)$link_id;$expected_verifier_transaction_id=(int)$expected_verifier_transaction_id;
     if ($link_id<=0||$expected_verifier_transaction_id<=0)
         return false;
-    $row=federation_revocation_one_locked_row("SELECT external_subject_link_id,provider_id,user_id,verifier_transaction_id,link_status,deprovisioned_at FROM ".TB_PREF."user_federation_external_subject_links WHERE external_subject_link_id=$link_id LIMIT 2 FOR UPDATE",'could not lock PAY-SEC-004 external-subject link governance state');
+    $row=federation_revocation_one_locked_row("SELECT external_subject_link_id,provider_id,user_id,verifier_transaction_id,link_status,deprovisioned_at FROM ".TB_PREF."user_federation_external_subject_links WHERE external_subject_link_id=".(int)$link_id." LIMIT 2 FOR UPDATE",'could not lock PAY-SEC-004 external-subject link governance state');
     if (!is_array($row)||(int)$row['verifier_transaction_id']!==$expected_verifier_transaction_id)
         return false;
     if ((string)$row['link_status']==='active'&&$row['deprovisioned_at']===null)
@@ -192,11 +192,11 @@ function federation_revocation_execute($company,$operation,$target_id,$expected_
         }
         if (!federation_revocation_apply_sessions($sessions,$actor_id,$reason))break;
         if ($operation==='provider_disable') {
-            $sql="UPDATE ".TB_PREF."user_federation_providers SET provider_status='disabled',provider_row_version=provider_row_version+1,updated_at=UTC_TIMESTAMP(),updated_by=$actor_id WHERE provider_id=$target_id AND provider_status='enabled' AND provider_row_version=$expected_token";
+            $sql="UPDATE ".TB_PREF."user_federation_providers SET provider_status='disabled',provider_row_version=provider_row_version+1,updated_at=UTC_TIMESTAMP(),updated_by=".(int)$actor_id." WHERE provider_id=".(int)$target_id." AND provider_status='enabled' AND provider_row_version=".(int)$expected_token;
         } elseif ($operation==='configuration_disable') {
-            $sql="UPDATE ".TB_PREF."user_federation_provider_verifier_configs SET config_status='disabled' WHERE verifier_config_id=$target_id AND config_status='enabled' AND config_version=$expected_token";
+            $sql="UPDATE ".TB_PREF."user_federation_provider_verifier_configs SET config_status='disabled' WHERE verifier_config_id=".(int)$target_id." AND config_status='enabled' AND config_version=".(int)$expected_token;
         } else {
-            $sql="UPDATE ".TB_PREF."user_federation_external_subject_links SET link_status='deprovisioned',deprovisioned_at=UTC_TIMESTAMP(),deprovisioned_by=$actor_id,deprovision_reason=".db_escape($reason)." WHERE external_subject_link_id=$target_id AND link_status='active' AND deprovisioned_at IS NULL AND verifier_transaction_id=$expected_token";
+            $sql="UPDATE ".TB_PREF."user_federation_external_subject_links SET link_status='deprovisioned',deprovisioned_at=UTC_TIMESTAMP(),deprovisioned_by=".(int)$actor_id.",deprovision_reason=".db_escape($reason)." WHERE external_subject_link_id=".(int)$target_id." AND link_status='active' AND deprovisioned_at IS NULL AND verifier_transaction_id=".(int)$expected_token;
         }
         if (!db_query($sql,'could not apply PAY-SEC-004 federation governance terminal transition'))break;
         if (function_exists('db_num_affected_rows')&&(int)db_num_affected_rows()!==1)break;

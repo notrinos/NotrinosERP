@@ -89,7 +89,7 @@ function federation_oidc_callback_claim_row_for_update($transaction_id)
 {
     $transaction_id = (int)$transaction_id;
     if ($transaction_id <= 0 || !defined('TB_PREF')) return false;
-    $result = db_query("SELECT callback_claim_id,verifier_transaction_id,claim_token_hash,claim_status,claimed_at,claim_expires_at,terminal_at,terminal_reason FROM ".TB_PREF."user_federation_oidc_callback_claims WHERE verifier_transaction_id=$transaction_id LIMIT 2 FOR UPDATE", 'could not lock PAY-SEC-004 OIDC callback claim');
+    $result = db_query("SELECT callback_claim_id,verifier_transaction_id,claim_token_hash,claim_status,claimed_at,claim_expires_at,terminal_at,terminal_reason FROM ".TB_PREF."user_federation_oidc_callback_claims WHERE verifier_transaction_id=".(int)$transaction_id." LIMIT 2 FOR UPDATE", 'could not lock PAY-SEC-004 OIDC callback claim');
     if (!$result) return false;
     $row = db_fetch_assoc($result);
     if (!$row) return null;
@@ -193,7 +193,7 @@ function federation_oidc_acquire_callback_claim($company, $state, $lease_seconds
             $action='security.federation.oidc_claim.acquired';
         } else {
             $claim_id=(int)$claim['callback_claim_id'];
-            $sql="UPDATE ".TB_PREF."user_federation_oidc_callback_claims SET claim_token_hash=".db_escape($claim_hash).",claim_status='claimed',claimed_at=".db_escape($claimed_at).",claim_expires_at=".db_escape($expires_at).",terminal_at=NULL,terminal_reason=NULL WHERE callback_claim_id=$claim_id";
+            $sql="UPDATE ".TB_PREF."user_federation_oidc_callback_claims SET claim_token_hash=".db_escape($claim_hash).",claim_status='claimed',claimed_at=".db_escape($claimed_at).",claim_expires_at=".db_escape($expires_at).",terminal_at=NULL,terminal_reason=NULL WHERE callback_claim_id=".(int)$claim_id;
             if(!db_query($sql,'could not recover expired PAY-SEC-004 OIDC callback claim lease'))break;
             $action='security.federation.oidc_claim.reacquired';
         }
@@ -235,7 +235,7 @@ function federation_oidc_terminalize_callback_claim($company, $claim_token, $ter
         $now=time();$claim_expires=strtotime((string)$row['claim_expires_at'].' UTC');
         if((string)$row['claim_status']!=='claimed'||$row['terminal_at']!==null||$row['terminal_reason']!==null||$claim_expires===false||$now>=$claim_expires)break;
         $claim_id=(int)$row['callback_claim_id'];$terminal_at=gmdate('Y-m-d H:i:s',$now);
-        if(!db_query("UPDATE ".TB_PREF."user_federation_oidc_callback_claims SET claim_status='terminal',terminal_at=".db_escape($terminal_at).",terminal_reason=".db_escape($terminal_reason)." WHERE callback_claim_id=$claim_id",'could not terminalize PAY-SEC-004 OIDC callback claim'))break;
+        if(!db_query("UPDATE ".TB_PREF."user_federation_oidc_callback_claims SET claim_status='terminal',terminal_at=".db_escape($terminal_at).",terminal_reason=".db_escape($terminal_reason)." WHERE callback_claim_id=".(int)$claim_id,'could not terminalize PAY-SEC-004 OIDC callback claim'))break;
         if(federation_oidc_callback_claim_audit($company,$row,$claim_id,'security.federation.oidc_claim.terminalized','pay_sec_004_oidc_callback_claim_terminal',0,$claim_hash,false,$terminal_reason)===false)break;
         if(!db_query('COMMIT','could not commit PAY-SEC-004 OIDC callback-claim terminal transaction'))break;
         $committed=true;return true;

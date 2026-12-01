@@ -2287,7 +2287,7 @@ function quick_entries_list($name, $selected_id=null, $type=null, $submit_on_cha
 	$where = false;
 	$sql = "SELECT id, description FROM ".TB_PREF."quick_entries";
 	if ($type != null)
-		$sql .= " WHERE type=$type";
+		$sql .= " WHERE type=".(int)$type;
 
 	return combo_input($name, $selected_id, $sql, 'id', 'description',
 		array(
