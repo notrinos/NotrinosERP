@@ -26,12 +26,7 @@ function hrm_assignment_table_ready()
     if (!function_exists('db_query') || !function_exists('db_escape_function')
         || !defined('TB_PREF'))
         return false;
-    // Keep the runtime TB_PREF placeholder outside value escaping. In browser
-    // sessions TB_PREF is '&TB_PREF&' and db_query() replaces that token with
-    // the selected company prefix. Escaping the full prefixed name first would
-    // encode the placeholder and make an installed foundation table appear absent.
-    $result = db_query("SHOW TABLES LIKE '".TB_PREF.db_escape_function('hrm_assignments')."'");
-    return $result && db_num_rows($result) === 1;
+    return db_table_exists('hrm_assignments');
 }
 
 /** @return bool */
@@ -39,8 +34,7 @@ function hrm_assignment_organization_unit_column_ready()
 {
     if (!hrm_assignment_table_ready())
         return false;
-    $result = db_query("SHOW COLUMNS FROM ".TB_PREF."hrm_assignments LIKE 'organization_unit_id'");
-    return $result && db_num_rows($result) === 1;
+    return db_column_exists('hrm_assignments', 'organization_unit_id');
 }
 
 /** @return bool */
@@ -48,8 +42,7 @@ function hrm_assignment_grade_column_ready()
 {
     if (!hrm_assignment_table_ready())
         return false;
-    $result = db_query("SHOW COLUMNS FROM ".TB_PREF."hrm_assignments LIKE 'grade_id'");
-    return $result && db_num_rows($result) === 1;
+    return db_column_exists('hrm_assignments', 'grade_id');
 }
 
 /** @return bool */
@@ -57,8 +50,7 @@ function hrm_assignment_position_column_ready()
 {
     if (!hrm_assignment_table_ready())
         return false;
-    $result = db_query("SHOW COLUMNS FROM ".TB_PREF."hrm_assignments LIKE 'position_id'");
-    return $result && db_num_rows($result) === 1;
+    return db_column_exists('hrm_assignments', 'position_id');
 }
 
 /** @return bool */
@@ -66,8 +58,7 @@ function hrm_assignment_job_column_ready()
 {
     if (!hrm_assignment_table_ready())
         return false;
-    $result = db_query("SHOW COLUMNS FROM ".TB_PREF."hrm_assignments LIKE 'job_id'");
-    return $result && db_num_rows($result) === 1;
+    return db_column_exists('hrm_assignments', 'job_id');
 }
 
 /** @return bool */
@@ -75,8 +66,7 @@ function hrm_assignment_work_location_column_ready()
 {
     if (!hrm_assignment_table_ready())
         return false;
-    $result = db_query("SHOW COLUMNS FROM ".TB_PREF."hrm_assignments LIKE 'work_location_id'");
-    return $result && db_num_rows($result) === 1;
+    return db_column_exists('hrm_assignments', 'work_location_id');
 }
 
 /** @return bool */
@@ -84,8 +74,7 @@ function hrm_assignment_manager_column_ready()
 {
     if (!hrm_assignment_table_ready())
         return false;
-    $result = db_query("SHOW COLUMNS FROM ".TB_PREF."hrm_assignments LIKE 'manager_assignment_id'");
-    return $result && db_num_rows($result) === 1;
+    return db_column_exists('hrm_assignments', 'manager_assignment_id');
 }
 
 function hrm_assignment_required_legacy_int($value, $allow_legacy_irregular = false)

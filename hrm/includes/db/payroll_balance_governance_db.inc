@@ -83,7 +83,11 @@ function hrm_pay_core_006_append_movement($balance_definition_id,array $input,&$
       }
       $lineage=hrm_pay_core_006_hash(array($m['predecessor_movement_sha256'],$m['movement_sha256'],$m['movement_kind']));
     }
-    $sql='INSERT INTO '.TB_PREF.'hrm_pay_balance_movements (balance_definition_id,legal_entity_id,payroll_relationship_id,person_id,worker_id,assignment_id,calendar_period_id,jurisdiction_code,leave_type_id,loan_id,source_system,source_type,source_event_key,source_event_sha256,movement_kind,effective_date,recognition_date,currency_code,unit_code,amount,definition_sha256,predecessor_movement_id,lineage_sha256,movement_sha256,created_by) VALUES ('
+    $sql='INSERT INTO '.TB_PREF.'hrm_pay_balance_movements (balance_definition_id,legal_entity_id,payroll_relationship_id,person_id,'
+      .'worker_id,assignment_id,calendar_period_id,jurisdiction_code,leave_type_id,loan_id,source_system,'
+      .'source_type,source_event_key,source_event_sha256,movement_kind,effective_date,recognition_date,'
+      .'currency_code,unit_code,amount,definition_sha256,predecessor_movement_id,lineage_sha256,'
+      .'movement_sha256,created_by) VALUES ('
       .$id.','.(int)$s['legal_entity_id'].','.(int)$s['payroll_relationship_id'].','.hrm_pay_core_006_sql_nullable_id($s['person_id'])
       .','.hrm_pay_core_006_sql_nullable_id($s['worker_id']).','.hrm_pay_core_006_sql_nullable_id($s['assignment_id']).','
       .hrm_pay_core_006_sql_nullable_id($s['calendar_period_id']).','.hrm_pay_core_006_sql_nullable_token($s['jurisdiction_code'])
@@ -135,7 +139,10 @@ function hrm_pay_core_006_record_opening_inventory($balance_definition_id,array 
       if($manage)commit_transaction();
       return $same;
     }
-    $sql='INSERT INTO '.TB_PREF.'hrm_pay_balance_opening_inventory (balance_definition_id,legal_entity_id,payroll_relationship_id,person_id,worker_id,assignment_id,calendar_period_id,jurisdiction_code,leave_type_id,loan_id,legacy_source_type,legacy_source_id,legacy_source_sha256,as_of_date,currency_code,unit_code,amount,provenance_state,evidence_sha256,inventory_sha256,inventoried_by,reviewed_by) VALUES ('
+    $sql='INSERT INTO '.TB_PREF.'hrm_pay_balance_opening_inventory (balance_definition_id,legal_entity_id,payroll_relationship_id,'
+      .'person_id,worker_id,assignment_id,calendar_period_id,jurisdiction_code,leave_type_id,loan_id,'
+      .'legacy_source_type,legacy_source_id,legacy_source_sha256,as_of_date,currency_code,unit_code,amount,'
+      .'provenance_state,evidence_sha256,inventory_sha256,inventoried_by,reviewed_by) VALUES ('
       .$id.','.(int)$scope['legal_entity_id'].','.(int)$scope['payroll_relationship_id'].','.hrm_pay_core_006_sql_nullable_id($scope['person_id'])
       .','.hrm_pay_core_006_sql_nullable_id($scope['worker_id']).','.hrm_pay_core_006_sql_nullable_id($scope['assignment_id'])
       .','.hrm_pay_core_006_sql_nullable_id($scope['calendar_period_id']).','.hrm_pay_core_006_sql_nullable_token($scope['jurisdiction_code'])

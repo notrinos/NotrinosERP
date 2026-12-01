@@ -37,8 +37,7 @@ function hrm_ess_manager_delegation_command_tables_ready()
 {
     foreach (array('hrm_workers','hrm_employments','hrm_assignments',
         'hrm_ess_manager_delegation_requests','hrm_ess_manager_delegations') as $table) {
-        $r = db_query("SHOW TABLES LIKE '".TB_PREF.db_escape_function($table)."'");
-        if (!$r || db_num_rows($r) !== 1)
+        if (!db_table_exists($table))
             return false;
     }
     return true;

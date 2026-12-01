@@ -73,7 +73,15 @@ if (current_user_has_access('SA_HRM_ESS_ENROLL_BENEFITS') && current_user_has_ac
         echo '<option value="'.hrm_ess_002_h($window['qualifying_basis_code']).'" data-window="'.(int)$window['window_id'].'">'.hrm_ess_002_h($window['qualifying_basis_code']).'</option>';
     echo '</select></label><label>'._('Election evidence SHA-256').'<input name="election_evidence_sha256" maxlength="64" pattern="[a-fA-F0-9]{64}" required></label>';
     echo '<button name="ess2_benefit" value="1">'._('Record election').'</button></form>';
-    echo '<script>(function(){var p=document.getElementById("ess2-plan"),w=document.getElementById("ess2-window"),b=document.getElementById("ess2-basis");function sync(){var first=null;for(var i=0;i<w.options.length;i++){var o=w.options[i],show=o.getAttribute("data-plan")===p.value;o.hidden=!show;if(show&&first===null)first=o;}if(first&&(!w.options[w.selectedIndex]||w.options[w.selectedIndex].hidden))first.selected=true;var wid=w.value,bfirst=null;for(var j=0;j<b.options.length;j++){var x=b.options[j],ok=x.getAttribute("data-window")===wid;x.hidden=!ok;if(ok&&bfirst===null)bfirst=x;}if(bfirst&&(!b.options[b.selectedIndex]||b.options[b.selectedIndex].hidden))bfirst.selected=true;}p.addEventListener("change",sync);w.addEventListener("change",sync);sync();}());</script>';
+    echo '<script>(function(){var p=document.getElementById("ess2-plan"),'
+      .'w=document.getElementById("ess2-window"),b=document.getElementById("ess2-basis");function '
+      .'sync(){var first=null;for(var i=0;i<w.options.length;i++){var o=w.options[i],'
+      .'show=o.getAttribute("data-plan")===p.value;o.hidden=!show;if(show&&first===null)first=o;}'
+      .'if(first&&(!w.options[w.selectedIndex]||w.options[w.selectedIndex].hidden))first.selected=true;var '
+      .'wid=w.value,bfirst=null;for(var j=0;j<b.options.length;j++){var x=b.options[j],'
+      .'ok=x.getAttribute("data-window")===wid;x.hidden=!ok;if(ok&&bfirst===null)bfirst=x;}'
+      .'if(bfirst&&(!b.options[b.selectedIndex]||b.options[b.selectedIndex].hidden))bfirst.selected=true;}'
+      .'p.addEventListener("change",sync);w.addEventListener("change",sync);sync();}());</script>';
 }
 hrm_ess_002_emit_shell_end();
 end_page();

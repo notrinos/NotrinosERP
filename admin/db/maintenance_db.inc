@@ -1250,8 +1250,7 @@ function create_comp_dirs($comp_path, $comp_subdirs) {
 *	'Type', 'Null', 'Key', 'Default', 'Extra'
 */
 function check_table($pref, $table, $field=null, $properties=null) {
-	$tables = @db_query("SHOW TABLES LIKE '".$pref.$table."'");
-	if (!db_num_rows($tables))
+	if (!db_table_exists($table, $pref))
 		return 1;		// no such table or error
 
 	$fields = @db_query("SHOW COLUMNS FROM ".$pref.$table);

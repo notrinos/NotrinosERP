@@ -41,7 +41,8 @@ function add_sales_order(&$order) {
 	if (!empty($order->validity_date))
 		$validity_date_sql = "'" . date2sql($order->validity_date) . "'";
 
-	$sql = "INSERT INTO ".TB_PREF."sales_orders (order_no, type, debtor_no, trans_type, branch_code, salesman_code, customer_ref, reference, comments, ord_date, order_type, ship_via, deliver_to, delivery_address, contact_phone, freight_cost, from_stk_loc, delivery_date, payment_terms, total, prep_amount, template_id, validity_date, opportunity_id, terms_and_conditions, margin_total, cost_total, agreement_id)
+	$sql = "INSERT INTO ".TB_PREF."sales_orders (order_no, type, debtor_no, trans_type, branch_code, salesman_code, customer_ref, reference, comments, ord_date, "
+		."order_type, ship_via, deliver_to, delivery_address, contact_phone, freight_cost, from_stk_loc, delivery_date, payment_terms, total, prep_amount, template_id, validity_date, opportunity_id, terms_and_conditions, margin_total, cost_total, agreement_id)
 		VALUES (".
 			db_escape($order_no).",".
 			db_escape($order_type).",".

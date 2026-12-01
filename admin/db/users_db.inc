@@ -331,8 +331,7 @@ function show_users_online() {
 
 	if (!isset($SysPrefs->show_users_online) || $SysPrefs->show_users_online == 0 || !defined('TB_PREF') || !isset($GetText) || !isset($db))
 		return '';
-	$result = db_query("SHOW TABLES LIKE '".TB_PREF."useronline'");	
-	if (db_num_rows($result) == 1) {
+	if (db_table_exists('useronline')) {
 		$timeoutseconds = 120;
 
 		$timestamp=time();

@@ -79,7 +79,10 @@ function pay_eco_001_write_publisher_profile($request,&$error,$now_epoch=null)
         if($from===false||($publisher['valid_to']!==null&&$to===false)||$from>$now_epoch||($to!==false&&$to<$now_epoch)){$error='publisher_profile_publisher_inactive';break;}
         $existing=pay_eco_001_onboarding_exact_row('SELECT * FROM '.TB_PREF.'pay_eco_001_publisher_profiles WHERE profile_code='.pay_ctry_001_sql_hex($profile['profile_code']).' OR profile_sha256='.pay_ctry_001_sql_hex($profile['profile_sha256']).' LIMIT 2 FOR UPDATE',$error,true);if($existing===false)break;
         if(is_array($existing)){
-            if((int)$existing['publisher_id']!==(int)$request['publisher_id']||(string)$existing['profile_code']!==(string)$request['profile_code']||(string)$existing['identity_evidence_sha256']!==(string)$request['identity_evidence_sha256']||(string)$existing['support_policy_sha256']!==(string)$request['support_policy_sha256']||(string)$existing['security_contact_sha256']!==(string)$request['security_contact_sha256']||(string)$existing['terms_sha256']!==(string)$request['terms_sha256']||(int)$existing['requested_by']!==$actor){
+            if((int)$existing['publisher_id']!==(int)$request['publisher_id']||(string)$existing['profile_code']!==(string)$request['profile_code']||
+              (string)$existing['identity_evidence_sha256']!==(string)$request['identity_evidence_sha256']||(string)$existing['support_policy_sha256']!==(string)$request['support_policy_sha256']||
+              (string)$existing['security_contact_sha256']!==(string)$request['security_contact_sha256']||(string)$existing['terms_sha256']!==(string)$request['terms_sha256']||
+              (int)$existing['requested_by']!==$actor){
               $error='publisher_profile_replay_conflict';
               break;
             }
@@ -133,7 +136,11 @@ function pay_eco_001_write_pack_candidate($request,&$error,$now_epoch=null)
           .') LIMIT 2 FOR UPDATE',$error,true);
         if($existing===false)break;
         if(is_array($existing)){
-            if((int)$existing['publisher_profile_id']!==(int)$request['publisher_profile_id']||(int)$existing['pack_version_id']!==(int)$request['pack_version_id']||(string)$existing['candidate_code']!==(string)$request['candidate_code']||(string)$existing['compatibility_sha256']!==(string)$request['compatibility_sha256']||(string)$existing['certification_sha256']!==(string)$request['certification_sha256']||(string)$existing['support_sha256']!==(string)$request['support_sha256']||(string)$existing['vulnerability_sha256']!==(string)$request['vulnerability_sha256']||(string)$existing['revocation_state_sha256']!==(string)$request['revocation_state_sha256']||(string)$existing['sandbox_profile_sha256']!==(string)$request['sandbox_profile_sha256']||(int)$existing['submitted_by']!==$actor){
+            if((int)$existing['publisher_profile_id']!==(int)$request['publisher_profile_id']||(int)$existing['pack_version_id']!==(int)$request['pack_version_id']||
+              (string)$existing['candidate_code']!==(string)$request['candidate_code']||(string)$existing['compatibility_sha256']!==(string)$request['compatibility_sha256']||
+              (string)$existing['certification_sha256']!==(string)$request['certification_sha256']||(string)$existing['support_sha256']!==(string)$request['support_sha256']||
+              (string)$existing['vulnerability_sha256']!==(string)$request['vulnerability_sha256']||(string)$existing['revocation_state_sha256']!==(string)$request['revocation_state_sha256']||
+              (string)$existing['sandbox_profile_sha256']!==(string)$request['sandbox_profile_sha256']||(int)$existing['submitted_by']!==$actor){
               $error='pack_candidate_replay_conflict';
               break;
             }

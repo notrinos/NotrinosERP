@@ -80,7 +80,11 @@ function pay_eco_001_record_marketplace_company_activation($request,&$error,$now
         $mi=pay_eco_001_marketplace_exact_row('SELECT * FROM '.TB_PREF.'pay_eco_001_marketplace_installations WHERE marketplace_installation_id='.(int)$request['marketplace_installation_id'].' LIMIT 2 FOR UPDATE',$error,false);if($mi===false)break;
         $publication=pay_eco_001_marketplace_current_publication((int)$mi['catalog_publication_id'],$error,$now_epoch,true);if($publication===false)break;
         if((int)$publication['pack_version_id']!==(int)$mi['pack_version_id']){$error='marketplace_activation_pack_mismatch';break;}
-        $row=pay_eco_001_marketplace_exact_row('SELECT a.*,b.binding_id,b.predecessor_binding_id,b.site_installation_id AS binding_site_installation_id,b.company_id AS binding_company_id,b.scope_type AS binding_scope_type,b.legal_entity_id AS binding_legal_entity_id,b.payroll_scope_key AS binding_payroll_scope_key,b.action_type AS binding_action_type,b.effective_from AS binding_effective_from,b.effective_to AS binding_effective_to,b.activation_sha256 AS binding_activation_sha256,b.binding_sha256 FROM '
+        $row=pay_eco_001_marketplace_exact_row('SELECT a.*,b.binding_id,b.predecessor_binding_id,b.site_installation_id AS '
+          .'binding_site_installation_id,b.company_id AS binding_company_id,b.scope_type AS binding_scope_type,'
+          .'b.legal_entity_id AS binding_legal_entity_id,b.payroll_scope_key AS binding_payroll_scope_key,'
+          .'b.action_type AS binding_action_type,b.effective_from AS binding_effective_from,b.effective_to AS '
+          .'binding_effective_to,b.activation_sha256 AS binding_activation_sha256,b.binding_sha256 FROM '
           .TB_PREF.'pay_ctry_activations a INNER JOIN '.TB_PREF.'pay_ctry_activation_bindings b ON b.activation_id=a.activation_id WHERE a.activation_id='
           .(int)$request['activation_id'].' AND b.binding_id='.(int)$request['binding_id'].' LIMIT 2 FOR UPDATE',$error,false);
         if($row===false)break;
@@ -89,7 +93,9 @@ function pay_eco_001_record_marketplace_company_activation($request,&$error,$now
         if(!in_array((string)$row['action_type'],array('activate','upgrade','rollback'),true)){$error='marketplace_activation_action_not_active';break;}
         $runtimeError=null;$runtime=pay_ctry_002_runtime_resolution_for_update((int)$row['company_id'],$row['legal_entity_id']===null?null:(int)$row['legal_entity_id'],$row['payroll_scope_key']===null?null:(string)$row['payroll_scope_key'],gmdate('Y-m-d',$now_epoch),$now_epoch,true,$runtimeError);
         if($runtime===false){$error='marketplace_activation_runtime_'.$runtimeError;break;}
-        if(!isset($runtime['status'],$runtime['binding_id'],$runtime['activation_id'],$runtime['site_installation_id'],$runtime['pack_version_id'])||(string)$runtime['status']!=='governed'||(int)$runtime['binding_id']!==(int)$row['binding_id']||(int)$runtime['activation_id']!==(int)$row['activation_id']||(int)$runtime['site_installation_id']!==(int)$mi['site_installation_id']||(int)$runtime['pack_version_id']!==(int)$mi['pack_version_id']){
+        if(!isset($runtime['status'],$runtime['binding_id'],$runtime['activation_id'],$runtime['site_installation_id'],$runtime['pack_version_id'])||
+          (string)$runtime['status']!=='governed'||(int)$runtime['binding_id']!==(int)$row['binding_id']||(int)$runtime['activation_id']!==(int)$row['activation_id']||
+          (int)$runtime['site_installation_id']!==(int)$mi['site_installation_id']||(int)$runtime['pack_version_id']!==(int)$mi['pack_version_id']){
           $error='marketplace_activation_runtime_binding_not_current';
           break;
         }

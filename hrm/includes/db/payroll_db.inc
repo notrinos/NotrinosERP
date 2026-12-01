@@ -23,9 +23,7 @@ function payroll_table_exists($table_name) {
     if (isset($cache[$table_name]))
         return $cache[$table_name];
 
-    $sql = "SHOW TABLES LIKE '".TB_PREF.$table_name."'";
-    $result = db_query($sql);
-    if ($result && db_num_rows($result) > 0) {
+    if (db_table_exists($table_name)) {
         $cache[$table_name] = true;
         return true;
     }

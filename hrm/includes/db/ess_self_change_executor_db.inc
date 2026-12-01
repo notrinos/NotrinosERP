@@ -42,8 +42,7 @@ function hrm_ess_self_change_execution_tables_ready()
 {
     foreach (array('employees','hrm_ess_self_change_execution_receipts','hrm_person_contacts',
         'hrm_person_addresses','hrm_person_emergency_contacts') as $table) {
-        $result = db_query("SHOW TABLES LIKE '".TB_PREF.db_escape_function($table)."'");
-        if (!$result || db_num_rows($result) !== 1)
+        if (!db_table_exists($table))
             return false;
     }
     return hrm_ess_self_change_tables_ready();

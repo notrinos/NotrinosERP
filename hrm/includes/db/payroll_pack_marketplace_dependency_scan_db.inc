@@ -134,7 +134,10 @@ function pay_eco_001_write_dependency_scan($request,&$error,$now_epoch=null)
             'replayed'=>true);
           break;
         }
-        $sql='INSERT INTO '.TB_PREF.'pay_eco_001_dependency_scans (catalog_candidate_id,sandbox_evaluation_id,dependency_lock_id,scan_profile_sha256,scan_suite_sha256,dependency_lock_sha256,dependency_inventory_sha256,dependency_trust_snapshot_sha256,publisher_vulnerability_evidence_sha256,dependency_result,vulnerability_result,result,findings_sha256,scanned_by,scanned_at,scan_sha256,created_at) VALUES ('
+        $sql='INSERT INTO '.TB_PREF.'pay_eco_001_dependency_scans (catalog_candidate_id,sandbox_evaluation_id,dependency_lock_id,'
+          .'scan_profile_sha256,scan_suite_sha256,dependency_lock_sha256,dependency_inventory_sha256,'
+          .'dependency_trust_snapshot_sha256,publisher_vulnerability_evidence_sha256,dependency_result,'
+          .'vulnerability_result,result,findings_sha256,scanned_by,scanned_at,scan_sha256,created_at) VALUES ('
           .(int)$scan['catalog_candidate_id'].','.(int)$scan['sandbox_evaluation_id'].','.(int)$scan['dependency_lock_id']
           .','.pay_ctry_001_sql_hex($scan['scan_profile_sha256']).','.pay_ctry_001_sql_hex($scan['scan_suite_sha256']).','
           .pay_ctry_001_sql_hex($scan['dependency_lock_sha256']).','.pay_ctry_001_sql_hex($scan['dependency_inventory_sha256'])

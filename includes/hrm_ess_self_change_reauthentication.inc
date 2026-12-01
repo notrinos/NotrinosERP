@@ -187,7 +187,15 @@ function hrm_ess_self_change_reauth_consume_federated($action,$now_epoch=null)
 function hrm_ess_self_change_reauth_session_context($session_id,$now)
 {
     $session_id=(int)$session_id;if($session_id<=0||!is_int($now)||$now<=0||!defined('TB_PREF'))return false;
-    $sql="SELECT s.id session_id,s.session_key_hash,s.user_id,s.role_id,s.auth_method,s.assurance_level,s.assurance_method,s.assurance_issued_at,s.assurance_expires_at,s.idle_expires_at,s.absolute_expires_at,s.revoked_at,s.user_agent_hash,b.verifier_decision_id,b.external_subject_link_id,d.external_subject_hash,d.verified_assurance_level decision_assurance_level,d.assurance_method decision_assurance_method,d.verified_at decision_verified_at,d.valid_until decision_valid_until,t.verifier_config_id,c.provider_id,c.audience_hash,c.trust_material_ref_hash,c.assurance_level_cap,c.config_status,p.issuer_hash,p.provider_status,l.user_id linked_user_id,l.link_status,l.deprovisioned_at,u.role_id current_role_id,u.inactive user_inactive,r.inactive role_inactive FROM "
+    $sql="SELECT s.id session_id,s.session_key_hash,s.user_id,s.role_id,s.auth_method,s.assurance_level,"
+      ."s.assurance_method,s.assurance_issued_at,s.assurance_expires_at,s.idle_expires_at,"
+      ."s.absolute_expires_at,s.revoked_at,s.user_agent_hash,b.verifier_decision_id,"
+      ."b.external_subject_link_id,d.external_subject_hash,d.verified_assurance_level "
+      ."decision_assurance_level,d.assurance_method decision_assurance_method,d.verified_at "
+      ."decision_verified_at,d.valid_until decision_valid_until,t.verifier_config_id,c.provider_id,"
+      ."c.audience_hash,c.trust_material_ref_hash,c.assurance_level_cap,c.config_status,p.issuer_hash,"
+      ."p.provider_status,l.user_id linked_user_id,l.link_status,l.deprovisioned_at,u.role_id "
+      ."current_role_id,u.inactive user_inactive,r.inactive role_inactive FROM "
       .TB_PREF."user_sessions s INNER JOIN ".TB_PREF."user_federation_session_bindings b ON b.session_id=s.id INNER JOIN "
       .TB_PREF."user_federation_verifier_decisions d ON d.verifier_decision_id=b.verifier_decision_id INNER JOIN ".TB_PREF
       ."user_federation_verifier_transactions t ON t.verifier_transaction_id=d.verifier_transaction_id INNER JOIN ".TB_PREF

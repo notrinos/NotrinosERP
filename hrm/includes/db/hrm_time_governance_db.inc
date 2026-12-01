@@ -147,7 +147,10 @@ function hrm_tim_001_ingest_raw_event($assignment_id,array $event,&$error=null)
     if(!$q||db_num_rows($q)>1){cancel_transaction();$error='ingest_command_state_invalid';return false;}
     if(db_num_rows($q)===1){
       $old=db_fetch_assoc($q);
-      $same=(int)$old['assignment_id']===(int)$assignment_id&&(string)$old['source_channel']===$channel&&(string)$old['source_event_key']===$source_key&&(string)$old['recorded_at_utc']===$recorded&&(string)$old['effective_local_at']===$local&&(string)$old['timezone_name']===(string)($event['timezone_name']??'')&&(string)$old['effective_utc_at']===$resolved['utc']&&(int)$old['utc_offset_minutes']===(int)$resolved['offset_minutes']&&(string)$old['event_type']===$type&&hash_equals((string)$old['source_payload_sha256'],
+      $same=(int)$old['assignment_id']===(int)$assignment_id&&(string)$old['source_channel']===$channel&&(string)$old['source_event_key']===$source_key&&
+        (string)$old['recorded_at_utc']===$recorded&&(string)$old['effective_local_at']===$local&&(string)$old['timezone_name']===(string)($event['timezone_name']??'')&&
+        (string)$old['effective_utc_at']===$resolved['utc']&&(int)$old['utc_offset_minutes']===(int)$resolved['offset_minutes']&&
+        (string)$old['event_type']===$type&&hash_equals((string)$old['source_payload_sha256'],
         $payload)&&((empty($old['predecessor_event_id'])?null:(int)$old['predecessor_event_id'])===$pred)&&(int)$old['recorded_by']===$actor;
       if($same){
         commit_transaction();

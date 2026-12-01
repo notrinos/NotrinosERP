@@ -5,7 +5,7 @@ require_once __DIR__.'/tracking_reference_metadata.inc';
 require_once __DIR__.'/tracking_reference_schema.inc';
 require_once __DIR__.'/tracking_master_references.inc';
 require_once dirname(dirname(__DIR__)).'/admin/db/attachment_tracking_references_db.inc';
-require_once dirname(dirname(__DIR__)).'/hrm/includes/db/pay_gl_001_tracking_references_db.inc';
+require_once dirname(dirname(__DIR__)).'/hrm/includes/db/payroll_journal_tracking_references_db.inc';
 require_once dirname(dirname(__DIR__)).'/sales/includes/db/sales_tracking_references_db.inc';
 require_once dirname(dirname(__DIR__)).'/purchasing/includes/db/purch_tracking_references_db.inc';
 require_once dirname(dirname(__DIR__)).'/inventory/includes/db/inventory_tracking_references_db.inc';

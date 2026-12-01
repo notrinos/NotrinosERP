@@ -78,7 +78,11 @@ if($widget->checkSecurity('SA_GLANALYTIC')) {
 	echo "<script>(function(){";
 	echo "var c=document.getElementById('$chart_id');if(!c||typeof Chart==='undefined')return;";
 	echo "var d=$chart_json;";
-	echo "var plugin={id:'classBalanceRing',afterDraw:function(chart){var ctx=chart.ctx,a=chart.chartArea,w=a.right-a.left,h=a.bottom-a.top,total=Math.max(d.total,1),cx=a.left+w*0.29,cy=a.top+h*0.60,r=Math.min(w*0.22,h*0.35),outer=Math.max(16,r*0.22),inner=Math.max(18,r*0.32),icx=cx-1,blue='rgba(54,162,235,0.55)',dark='rgba(10,118,191,1)',track='rgba(54,162,235,0.10)',line='rgba(10,118,191,0.45)',text='#111827';";
+	echo "var plugin={id:'classBalanceRing',afterDraw:function(chart){var ctx=chart.ctx,a=chart.chartArea,"
+		."w=a.right-a.left,h=a.bottom-a.top,total=Math.max(d.total,1),cx=a.left+w*0.29,cy=a.top+h*0.60,"
+		."r=Math.min(w*0.22,h*0.35),outer=Math.max(16,r*0.22),inner=Math.max(18,r*0.32),icx=cx-1,"
+		."blue='rgba(54,162,235,0.55)',dark='rgba(10,118,191,1)',track='rgba(54,162,235,0.10)',line='rgba(10,"
+		."118,191,0.45)',text='#111827';";
 	echo "function arc(x,y,rad,lw,pct,col){var s=-Math.PI/2,e=s+Math.max(0,Math.min(1,pct))*Math.PI*2;ctx.beginPath();ctx.arc(x,y,rad,s,e);ctx.lineWidth=lw;ctx.lineCap='butt';ctx.strokeStyle=col;ctx.stroke();}";
 	echo "function full(x,y,rad,lw,col){ctx.beginPath();ctx.arc(x,y,rad,0,Math.PI*2);ctx.lineWidth=lw;ctx.strokeStyle=col;ctx.stroke();}";
 	echo "function textAt(txt,x,y,sz,bold,align){ctx.fillStyle=text;ctx.font=(bold?'700 ':'400 ')+sz+'px Arial,sans-serif';ctx.textAlign=align||'center';ctx.textBaseline='middle';ctx.fillText(txt,x,y);}";

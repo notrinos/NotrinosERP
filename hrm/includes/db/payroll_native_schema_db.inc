@@ -45,7 +45,11 @@ function pay_glb_001_native_schema_definitions()
               'payroll_period_id','revision_no'),'unique'=>true),array('name'=>'uq_pgn_e_predecessor','columns'=>array('predecessor_execution_id'),
               'unique'=>true),array('name'=>'uq_pgn_e_joint','columns'=>array('joint_core009_run_id'),'unique'=>true)),
             'fks'=>array(array('name'=>'fk_pgn_e_predecessor','column'=>'predecessor_execution_id','table'=>'hrm_pay_glb_001_native_executions','target'=>'native_execution_id'),array('name'=>'fk_pgn_e_joint','column'=>'joint_core009_run_id','table'=>'hrm_pay_core_009_runs','target'=>'run_id')),
-            'checks'=>array('member_count > 0 AND revision_no > 0 AND maker_id > 0','gross_8 - deduction_8 = net_8','source_kind = \'GOVERNED_NATIVE_V1\' AND joint_core009_run_id IS NULL AND joint_core009_state_version IS NULL AND joint_core009_state_sha256 IS NULL AND joint_producer_sha256 IS NULL OR source_kind = \'JOINT_CORE009_V1\' AND joint_core009_run_id IS NOT NULL AND joint_core009_state_version IS NOT NULL AND joint_core009_state_sha256 IS NOT NULL AND joint_producer_sha256 IS NOT NULL',
+            'checks'=>array('member_count > 0 AND revision_no > 0 AND maker_id > 0','gross_8 - deduction_8 = net_8','source_kind = \'GOVERNED_NATIVE_V1\' AND joint_core009_run_id IS NULL AND '
+              .'joint_core009_state_version IS NULL AND joint_core009_state_sha256 IS NULL AND '
+              .'joint_producer_sha256 IS NULL OR source_kind = \'JOINT_CORE009_V1\' AND joint_core009_run_id IS NOT '
+              .'NULL AND joint_core009_state_version IS NOT NULL AND joint_core009_state_sha256 IS NOT NULL AND '
+              .'joint_producer_sha256 IS NOT NULL',
               'JSON_VALID(receipt_json)')),
         array('name'=>'hrm_pay_glb_001_native_members','code'=>'m',
             'columns'=>array(

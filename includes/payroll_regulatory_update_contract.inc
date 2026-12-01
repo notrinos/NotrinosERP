@@ -266,7 +266,9 @@ function pay_ctry_007_validate_acknowledgement(array $a,&$error){
 	$req=array('recipient_event_sha256','update_notice_sha256','applicability_sha256','recipient_user_id','acknowledgement_type',
 		'acknowledged_at','actor_id','acknowledgement_sha256');
 	if(!pay_ctry_007_closed_object($a,$req,array(),$error,'notice_acknowledgement'))return false;
-	if(!pay_ctry_007_sha($a['recipient_event_sha256'])||!pay_ctry_007_sha($a['update_notice_sha256'])||!pay_ctry_007_sha($a['applicability_sha256'])||pay_ctry_007_uint($a['recipient_user_id'])===false||$a['acknowledgement_type']!=='acknowledged'||pay_ctry_007_time($a['acknowledged_at'])===false||pay_ctry_007_uint($a['actor_id'])===false||(int)$a['actor_id']!==(int)$a['recipient_user_id'])return pay_ctry_007_fail($error,
+	if(!pay_ctry_007_sha($a['recipient_event_sha256'])||!pay_ctry_007_sha($a['update_notice_sha256'])||!pay_ctry_007_sha($a['applicability_sha256'])||
+		pay_ctry_007_uint($a['recipient_user_id'])===false||$a['acknowledgement_type']!=='acknowledged'||pay_ctry_007_time($a['acknowledged_at'])===false||
+		pay_ctry_007_uint($a['actor_id'])===false||(int)$a['actor_id']!==(int)$a['recipient_user_id'])return pay_ctry_007_fail($error,
 		'notice_acknowledgement_invalid');
 	$sha=pay_ctry_007_ack_sha256($a);
 	if(!pay_ctry_007_sha($a['acknowledgement_sha256'])||!hash_equals($sha,$a['acknowledgement_sha256']))return pay_ctry_007_fail($error,

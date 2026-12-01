@@ -4,7 +4,7 @@ require_once(__DIR__.'/../../../includes/value_helpers.inc');
 include_once($path_to_root.'/hrm/includes/hrm_self_service_contract.inc');
 include_once($path_to_root.'/hrm/includes/db/ess_self_scope_db.inc');
 include_once($path_to_root.'/hrm/includes/db/ess_manager_scope_db.inc');
-function hrm_ess_002_proxy_tables_ready(){foreach(array('hrm_ess_manager_delegations','hrm_ess_002_delegation_capabilities','hrm_ess_002_delegation_revocations') as $t){$q=db_query("SHOW TABLES LIKE '".TB_PREF.db_escape_function($t)."'");if(!$q||db_num_rows($q)!==1)return false;}return true;}
+function hrm_ess_002_proxy_tables_ready(){foreach(array('hrm_ess_manager_delegations','hrm_ess_002_delegation_capabilities','hrm_ess_002_delegation_revocations') as $t){if(!db_table_exists($t))return false;}return true;}
 function hrm_ess_002_grant_proxy_capability($delegation_id,$legal_entity_id,$capability,$from,$to,$reason_sha256,&$error=null){
  $error=null;$actor=hrm_ess_002_actor_id();$self=get_hrm_ess_current_self_scope();$from=hrm_ess_002_date($from);$to=hrm_ess_002_date($to);$reason=hrm_ess_002_sha256($reason_sha256);
  if($actor<=0||!current_user_has_access('SA_HRM_ESS_MANAGE_PROXY')||!is_array($self)||!hrm_ess_002_capability_valid($capability)||$from===false||$to===false||$to<$from||$reason===false||!hrm_ess_002_proxy_tables_ready()){$error='proxy_grant_invalid_or_unauthorized';return false;}

@@ -45,7 +45,10 @@ function pay_eco_001_write_artifact_admission($request,&$error,$now_epoch=null)
         if(!pay_eco_001_artifact_admission_effective($candidate['publisher_valid_from'],$candidate['publisher_valid_to'],$now_epoch)){$error='artifact_admission_publisher_not_effective';break;}
         $publisherRevocation=pay_eco_001_onboarding_exact_row('SELECT publisher_revocation_id,revocation_sha256 FROM '.TB_PREF.'pay_ctry_publisher_revocations WHERE publisher_id='.(int)$candidate['publisher_id'].' LIMIT 2 FOR UPDATE',$error,true);if($publisherRevocation===false)break;if(is_array($publisherRevocation)){$error='artifact_admission_publisher_revoked';break;}
 
-        $verification=pay_eco_001_onboarding_exact_row('SELECT verification_report_id,pack_version_id,candidate_pack_code,candidate_version,manifest_sha256,publisher_code,signer_code,key_id,trust_decision,trusted_time_decision,revocation_decision,semantic_root,evidence_root,forbidden_content_result,capability_result,dependency_result,final_status,failure_code,report_sha256,verified_by,created_at FROM '
+        $verification=pay_eco_001_onboarding_exact_row('SELECT verification_report_id,pack_version_id,candidate_pack_code,candidate_version,manifest_sha256,'
+          .'publisher_code,signer_code,key_id,trust_decision,trusted_time_decision,revocation_decision,'
+          .'semantic_root,evidence_root,forbidden_content_result,capability_result,dependency_result,'
+          .'final_status,failure_code,report_sha256,verified_by,created_at FROM '
           .TB_PREF.'pay_ctry_verification_reports WHERE pack_version_id='.(int)$candidate['pack_version_id']." AND final_status='accepted' ORDER BY verification_report_id DESC LIMIT 1 FOR UPDATE",
           $error,false);
         if($verification===false){
@@ -53,7 +56,14 @@ function pay_eco_001_write_artifact_admission($request,&$error,$now_epoch=null)
           break;
         }
         foreach(array('report_sha256','manifest_sha256','semantic_root','evidence_root') as $field)if(!pay_eco_001_sha((string)$verification[$field])){$error='artifact_admission_verification_digest_invalid';break 2;}
-        if((int)$verification['pack_version_id']!==(int)$candidate['pack_version_id']||(string)$verification['candidate_pack_code']!==(string)$candidate['pack_code']||(string)$verification['candidate_version']!==(string)$candidate['version']||(string)$verification['manifest_sha256']!==(string)$candidate['manifest_sha256']||(string)$verification['semantic_root']!==(string)$candidate['semantic_root']||(string)$verification['evidence_root']!==(string)$candidate['evidence_root']||(string)$verification['publisher_code']!==(string)$candidate['publisher_code']||(string)$verification['signer_code']!==(string)$candidate['signer_code']||(string)$verification['key_id']!==(string)$candidate['key_id']||(string)$verification['trust_decision']!=='trusted'||(string)$verification['trusted_time_decision']!=='trusted_time_valid'||(string)$verification['revocation_decision']!=='not_revoked'||(string)$verification['forbidden_content_result']!=='pass'||(string)$verification['capability_result']!=='pass'||(string)$verification['dependency_result']!=='pass'||$verification['failure_code']!==null){
+        if((int)$verification['pack_version_id']!==(int)$candidate['pack_version_id']||(string)$verification['candidate_pack_code']!==(string)$candidate['pack_code']||
+          (string)$verification['candidate_version']!==(string)$candidate['version']||(string)$verification['manifest_sha256']!==(string)$candidate['manifest_sha256']||
+          (string)$verification['semantic_root']!==(string)$candidate['semantic_root']||(string)$verification['evidence_root']!==(string)$candidate['evidence_root']||
+          (string)$verification['publisher_code']!==(string)$candidate['publisher_code']||(string)$verification['signer_code']!==(string)$candidate['signer_code']||
+          (string)$verification['key_id']!==(string)$candidate['key_id']||(string)$verification['trust_decision']!=='trusted'||
+          (string)$verification['trusted_time_decision']!=='trusted_time_valid'||(string)$verification['revocation_decision']!=='not_revoked'||
+          (string)$verification['forbidden_content_result']!=='pass'||(string)$verification['capability_result']!=='pass'||
+          (string)$verification['dependency_result']!=='pass'||$verification['failure_code']!==null){
           $error='artifact_admission_verification_lineage_invalid';
           break;
         }
@@ -165,7 +175,11 @@ function pay_eco_001_write_artifact_admission($request,&$error,$now_epoch=null)
             'admission_sha256'=>(string)$existing['admission_sha256'],'replayed'=>true);
           break;
         }
-        $sql='INSERT INTO '.TB_PREF.'pay_eco_001_artifact_admissions (catalog_candidate_id,verification_report_id,sandbox_evaluation_id,dependency_scan_id,vulnerability_correlation_id,admission_profile_sha256,manifest_sha256,semantic_root,evidence_root,artifact_inventory_sha256,reproducibility_sha256,signature_attestation_sha256,trust_snapshot_sha256,result,admission_findings_sha256,admitted_by,admitted_at,admission_sha256,created_at) VALUES ('
+        $sql='INSERT INTO '.TB_PREF.'pay_eco_001_artifact_admissions (catalog_candidate_id,verification_report_id,sandbox_evaluation_id,'
+          .'dependency_scan_id,vulnerability_correlation_id,admission_profile_sha256,manifest_sha256,'
+          .'semantic_root,evidence_root,artifact_inventory_sha256,reproducibility_sha256,'
+          .'signature_attestation_sha256,trust_snapshot_sha256,result,admission_findings_sha256,admitted_by,'
+          .'admitted_at,admission_sha256,created_at) VALUES ('
           .(int)$admission['catalog_candidate_id'].','.(int)$admission['verification_report_id'].','.(int)$admission['sandbox_evaluation_id']
           .','.(int)$admission['dependency_scan_id'].','.(int)$admission['vulnerability_correlation_id'].','.pay_ctry_001_sql_hex($admission['admission_profile_sha256'])
           .','.pay_ctry_001_sql_hex($admission['manifest_sha256']).','.pay_ctry_001_sql_hex($admission['semantic_root']).','

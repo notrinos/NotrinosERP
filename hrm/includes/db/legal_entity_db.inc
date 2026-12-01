@@ -20,8 +20,7 @@ function hrm_legal_entity_table_ready()
 {
     if (!function_exists('db_query') || !function_exists('db_escape_function') || !defined('TB_PREF'))
         return false;
-    $result = db_query("SHOW TABLES LIKE '".TB_PREF.db_escape_function('hrm_legal_entities')."'");
-    return $result && db_num_rows($result) === 1;
+    return db_table_exists('hrm_legal_entities');
 }
 
 /**

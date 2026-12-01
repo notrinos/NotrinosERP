@@ -20,8 +20,7 @@ define('SESSION_REGISTRY_UPGRADE_VERSION', '1.0.14');
  */
 function session_registry_table_exists()
 {
-	$result = @db_query("SHOW TABLES LIKE '".TB_PREF."user_sessions'");
-	return $result && (int)db_num_rows($result) === 1;
+	return db_table_exists('user_sessions');
 }
 
 /**

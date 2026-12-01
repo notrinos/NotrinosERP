@@ -19,6 +19,7 @@ if (class_exists('PDO') && in_array('mysql', PDO::getAvailableDrivers()))
 	include_once('connect_db_pdo.inc');
 else
 	include_once('connect_db_mysqli.inc');
+include_once(__DIR__.'/schema_probes.inc');
 
 function db_get_version() {
 	$result = db_query("SELECT VERSION()");

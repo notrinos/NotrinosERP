@@ -20,8 +20,7 @@ function hrm_ess_manager_scope_tables_ready($with_delegation = false)
     if ($with_delegation)
         $tables[] = 'hrm_ess_manager_delegations';
     foreach ($tables as $table) {
-        $r = db_query("SHOW TABLES LIKE '".TB_PREF.db_escape_function($table)."'");
-        if (!$r || db_num_rows($r) !== 1)
+        if (!db_table_exists($table))
             return false;
     }
     return true;

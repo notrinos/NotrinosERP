@@ -145,7 +145,11 @@ function hrm_pay_core_007_record_historical_context($affected_result_id,array $c
     foreach(array('approved_inputs_sha256','element_versions_sha256','eligibility_sha256','rule_artifacts_sha256','source_events_sha256',
       'configuration_sha256') as $k)$context[$k]=$snap[$k];
     $c=hrm_pay_core_007_historical_context($context,$error);if($c===false)return false;$payload=hrm_pay_core_005_canonical_json($c);$gaps=json_encode($c['gap_codes'],JSON_UNESCAPED_SLASHES);$recompute=$c['recompute_snapshot_material']===null?null:$c['recompute_snapshot_material']['snapshot_sha256'];
-    $sql='INSERT INTO '.TB_PREF.'hrm_pay_retro_contexts (affected_result_id,original_result_id,original_result_sha256,original_snapshot_sha256,approved_inputs_sha256,element_versions_sha256,eligibility_sha256,rule_artifacts_sha256,jurisdiction_resolution_sha256,source_events_sha256,configuration_sha256,recompute_snapshot_sha256,context_payload_json,provenance_state,gap_codes_json,context_sha256,recorded_by) VALUES ('
+    $sql='INSERT INTO '.TB_PREF.'hrm_pay_retro_contexts (affected_result_id,original_result_id,original_result_sha256,'
+      .'original_snapshot_sha256,approved_inputs_sha256,element_versions_sha256,eligibility_sha256,'
+      .'rule_artifacts_sha256,jurisdiction_resolution_sha256,source_events_sha256,configuration_sha256,'
+      .'recompute_snapshot_sha256,context_payload_json,provenance_state,gap_codes_json,context_sha256,'
+      .'recorded_by) VALUES ('
       .$affected_result_id.','.$c['original_result_id'].','.db_escape($c['original_result_sha256']).','.db_escape($c['original_snapshot_sha256'])
       .','.db_escape($c['approved_inputs_sha256']).','.db_escape($c['element_versions_sha256']).','.db_escape($c['eligibility_sha256'])
       .','.db_escape($c['rule_artifacts_sha256']).','.db_escape($c['jurisdiction_resolution_sha256']).','.db_escape($c['source_events_sha256'])

@@ -11,14 +11,22 @@
 function pay_glb_001_native_receipt_fields()
 {
     return array(
-        'execution' => explode(',', 'company_id,legal_entity_id,payroll_group_id,group_version_id,payroll_period_id,calendar_period_id,source_kind,producer_contract_version,producer_event_sha256,request_sha256,native_execution_key,revision_no,predecessor_execution_sha256,joint_core009_run_id,joint_core009_state_version,joint_core009_state_sha256,joint_producer_sha256,member_count,member_set_sha256,core010_result_set_sha256,gross_8,deduction_8,net_8,currency_code,maker_id,produced_at_utc'),
+        'execution' => explode(',', 'company_id,legal_entity_id,payroll_group_id,group_version_id,payroll_period_id,calendar_period_id,'
+          .'source_kind,producer_contract_version,producer_event_sha256,request_sha256,native_execution_key,'
+          .'revision_no,predecessor_execution_sha256,joint_core009_run_id,joint_core009_state_version,'
+          .'joint_core009_state_sha256,joint_producer_sha256,member_count,member_set_sha256,'
+          .'core010_result_set_sha256,gross_8,deduction_8,net_8,currency_code,maker_id,produced_at_utc'),
         'member' => explode(',', 'native_execution_key,ordinal,payroll_relationship_id,assignment_id,core004_snapshot_id,core004_result_id,snapshot_sha256,result_sha256,line_set_sha256,trace_set_sha256,joint_core009_run_item_id,joint_core009_document_sha256,cross_domain_parity_sha256'),
         'members' => explode(',', 'native_execution_key,member_count,members'),
         'selection' => explode(',', 'company_id,legal_entity_id,payroll_group_id,group_version_id,payroll_period_id,calendar_period_id,sequence_no,predecessor_selection_sha256,event_kind,native_execution_sha256,reason_code,maker_id,checker_id,command_key_sha256,occurred_at_utc'),
         'approval_binding' => explode(',', 'selection_sha256,native_execution_sha256,approval_intent_id,approval_id,intent_sha256,approval_sha256,result_set_sha256,projection_set_sha256,cutover_transition_sha256,maker_id,approver_id,binder_id,command_key_sha256'),
         'gl_binding' => explode(',', 'approval_binding_sha256,journal_intent_id,reconciliation_id,review_id,posting_authority_id,posting_id,journal_sha256,approval_sha256,posting_sha256,reconciliation_sha256,posting_kind,predecessor_posting_id,native_gl_effect_sha256,command_key_sha256,bound_by'),
         'command' => explode(',', 'company_id,command_domain,scope_sha256,command_key_sha256,expected_predecessor_sha256,request_sha256,effect_kind,effect_id,effect_sha256,actor_id,purpose_code'),
-        'joint_producer' => explode(',', 'company_id,legal_entity_id,payroll_group_id,group_version_id,payroll_period_id,calendar_period_id,native_execution_key,producer_contract_version,producer_event_sha256,joint_core009_run_id,joint_core009_run_key,joint_core009_request_sha256,joint_core009_state_version,joint_core009_state_sha256,joint_core009_checkpoint_no,joint_core009_item_set_sha256,mapping_contract_version,mapping_sha256,cross_domain_parity_sha256,maker_id,produced_at_utc')
+        'joint_producer' => explode(',', 'company_id,legal_entity_id,payroll_group_id,group_version_id,payroll_period_id,calendar_period_id,'
+          .'native_execution_key,producer_contract_version,producer_event_sha256,joint_core009_run_id,'
+          .'joint_core009_run_key,joint_core009_request_sha256,joint_core009_state_version,'
+          .'joint_core009_state_sha256,joint_core009_checkpoint_no,joint_core009_item_set_sha256,'
+          .'mapping_contract_version,mapping_sha256,cross_domain_parity_sha256,maker_id,produced_at_utc')
     );
 }
 

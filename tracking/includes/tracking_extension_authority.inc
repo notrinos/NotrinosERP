@@ -42,6 +42,7 @@ require_once __DIR__.'/tracking_lifecycle_db.inc';
 /**
  * Reviewed extension packages: source digest, Dimension storage and the core writers they use. DIM-NAM-006 re-reviewed
  * import_export_customer and import_export_item: their only change is the include paths of the renamed tracking/ files.
+ * Re-reviewed 2026-12-01: import_export_item had its long lines split, with the same PHP tokens.
  * Digest = sha256 over the sorted lines "<relative path>\0<sha256 of the file with CR removed>\n" of every
  * file below the package directory except documentation, translation, image and csv files.
  *
@@ -55,7 +56,7 @@ function dimension_extension_reviews()
         'import_export_customer'=>array('digest'=>'3ebb2bc070757aec980e8a37965a0ba5cd0818962bc28eacc3cbe69a1f9a65d0',
             'storage'=>'none', 'writers'=>'core: add_customer/update_customer (B02 fenced debtors_master writer); crm contact helpers; raw UPDATE of non-Dimension debtors_master columns only',
             'tables'=>array(), 'session_classes'=>array()),
-        'import_export_item'=>array('digest'=>'a131895bb25ad80f900298fb9afb2c2803f94d2c30696031c2adfbe45b5d3623',
+        'import_export_item'=>array('digest'=>'0f171b88ceffb536f78a706e8febc294996371296f905a13cebe928d30cab75b',
             'storage'=>'none', 'writers'=>'core: add_item/update_item, item_codes_entity, item price helpers; dimension_composite_metadata_write for purch_data and bom',
             'tables'=>array(), 'session_classes'=>array()),
         'reftest_a'=>array('digest'=>'dd16c8ef5f21927e01597b92e8e9d3dcd913ed9688fa4340d923a99869e13524',

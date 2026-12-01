@@ -40,9 +40,7 @@ include_once($path_to_root . '/hrm/includes/db/hrm_tracking_reference_writer_db.
  * @return bool
  */
 function employee_table_exists($table_name) {
-	$sql = "SHOW TABLES LIKE '".TB_PREF.$table_name."'";
-	$result = db_query($sql);
-	return $result && db_num_rows($result) > 0;
+	return db_table_exists($table_name);
 }
 
 /**

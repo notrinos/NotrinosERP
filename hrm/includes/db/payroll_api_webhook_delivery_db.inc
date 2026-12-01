@@ -88,7 +88,11 @@ function pay_api_001_webhook_reserve_initial_dispatch(array $context,array $requ
     $c=pay_api_001_runtime_one('SELECT * FROM '.TB_PREF.'hrm_pay_api_001_webhook_claim_leases WHERE webhook_claim_lease_id='.$claim.' AND webhook_outbox_id='.$outbox.' AND claim_token_sha256='.db_escape($token).' LIMIT 2 FOR UPDATE','could not relock PAY-API-001 dispatch claim');
     if(!$c||(int)$c['claimed_by']!==$actor||strcmp((string)$c['expires_at'],$now)<=0){if($manage)cancel_transaction();$error='webhook_dispatch_claim_expired';return false;}
     $current_target=pay_api_001_webhook_active_target((int)($context['target']['webhook_target_id']??0),$company,$now,$error);$current_cfg=$current_target?pay_api_001_webhook_runtime_configuration((int)$current_target['webhook_target_id'],$company,$now,$error):false;
-    if(!$current_target||!$current_cfg||!hash_equals((string)($context['target']['target_sha256']??''),(string)$current_target['target_sha256'])||(int)($context['delivery_policy']['webhook_delivery_policy_id']??0)!==(int)$current_cfg['delivery_policy']['webhook_delivery_policy_id']||(int)($context['tls_policy']['webhook_egress_tls_policy_id']??0)!==(int)$current_cfg['tls_policy']['webhook_egress_tls_policy_id']||(int)($context['signing_profile']['webhook_signing_profile_id']??0)!==(int)$current_cfg['signing_profile']['webhook_signing_profile_id']||!hash_equals((string)($context['signing_profile']['secret_ref_sha256']??''),
+    if(!$current_target||!$current_cfg||!hash_equals((string)($context['target']['target_sha256']??''),(string)$current_target['target_sha256'])||
+      (int)($context['delivery_policy']['webhook_delivery_policy_id']??0)!==(int)$current_cfg['delivery_policy']['webhook_delivery_policy_id']||
+      (int)($context['tls_policy']['webhook_egress_tls_policy_id']??0)!==(int)$current_cfg['tls_policy']['webhook_egress_tls_policy_id']||
+      (int)($context['signing_profile']['webhook_signing_profile_id']??0)!==(int)$current_cfg['signing_profile']['webhook_signing_profile_id']||
+      !hash_equals((string)($context['signing_profile']['secret_ref_sha256']??''),
       (string)$current_cfg['signing_profile']['secret_ref_sha256'])){
       if($manage)cancel_transaction();
       $error=$error?:'webhook_dispatch_configuration_changed';
@@ -324,7 +328,9 @@ function pay_api_001_webhook_reserve_retry_dispatch(array $context,array $reques
     $token=pay_api_001_webhook_claim_token($context['claim_token_sha256']??null);
     $session_actor=current_user_id_or_zero();
     $t=time();
-    if($company===false||$actor===false||$outbox===false||$claim_id===false||$prev_id===false||$attempt_no===false||$attempt_no<2||$token===false||$t===false||$session_actor!==$actor||!pay_api_001_runtime_access('SA_HRM_EXECUTE_PAY_API')||!pay_api_001_webhook_delivery_runtime_enabled('retry')||!pay_api_001_webhook_curl_request_valid($request)||$request['webhook_outbox_id']!==$outbox||!hash_equals((string)($context['outbox']['payload_sha256']??''),
+    if($company===false||$actor===false||$outbox===false||$claim_id===false||$prev_id===false||$attempt_no===false||$attempt_no<2||
+      $token===false||$t===false||$session_actor!==$actor||!pay_api_001_runtime_access('SA_HRM_EXECUTE_PAY_API')||!pay_api_001_webhook_delivery_runtime_enabled('retry')||
+      !pay_api_001_webhook_curl_request_valid($request)||$request['webhook_outbox_id']!==$outbox||!hash_equals((string)($context['outbox']['payload_sha256']??''),
       (string)$request['payload_sha256'])||!hash_equals((string)($context['outbox']['queue_key_sha256']??''),(string)$request['queue_key_sha256'])||strtolower((string)($context['tls_policy']['destination_host']??''))!==$request['host']||(string)($context['tls_policy']['minimum_tls_version']??'')!==$request['minimum_tls_version']){
       $error='webhook_retry_reservation_input_invalid';
       return false;
@@ -343,7 +349,11 @@ function pay_api_001_webhook_reserve_retry_dispatch(array $context,array $reques
     $current_target=pay_api_001_webhook_active_target((int)($context['target']['webhook_target_id']??0),$company,$now,$error);
     $current_cfg=$current_target?pay_api_001_webhook_runtime_configuration((int)$current_target['webhook_target_id'],$company,
       $now,$error):false;
-    if(!$current_target||!$current_cfg||!hash_equals((string)($context['target']['target_sha256']??''),(string)$current_target['target_sha256'])||(int)($context['delivery_policy']['webhook_delivery_policy_id']??0)!==(int)$current_cfg['delivery_policy']['webhook_delivery_policy_id']||(int)($context['tls_policy']['webhook_egress_tls_policy_id']??0)!==(int)$current_cfg['tls_policy']['webhook_egress_tls_policy_id']||(int)($context['signing_profile']['webhook_signing_profile_id']??0)!==(int)$current_cfg['signing_profile']['webhook_signing_profile_id']||!hash_equals((string)($context['signing_profile']['secret_ref_sha256']??''),
+    if(!$current_target||!$current_cfg||!hash_equals((string)($context['target']['target_sha256']??''),(string)$current_target['target_sha256'])||
+      (int)($context['delivery_policy']['webhook_delivery_policy_id']??0)!==(int)$current_cfg['delivery_policy']['webhook_delivery_policy_id']||
+      (int)($context['tls_policy']['webhook_egress_tls_policy_id']??0)!==(int)$current_cfg['tls_policy']['webhook_egress_tls_policy_id']||
+      (int)($context['signing_profile']['webhook_signing_profile_id']??0)!==(int)$current_cfg['signing_profile']['webhook_signing_profile_id']||
+      !hash_equals((string)($context['signing_profile']['secret_ref_sha256']??''),
       (string)$current_cfg['signing_profile']['secret_ref_sha256'])){
       if($manage)cancel_transaction();
       $error=$error?:'webhook_retry_reservation_configuration_changed';

@@ -35,8 +35,7 @@ function hrm_ess_identity_link_tables_ready()
 {
     foreach (array('users','hrm_workers','hrm_employee_worker_map',
         'hrm_ess_identity_link_requests','hrm_ess_identity_links') as $table) {
-        $r = db_query("SHOW TABLES LIKE '".TB_PREF.db_escape_function($table)."'");
-        if (!$r || db_num_rows($r) !== 1)
+        if (!db_table_exists($table))
             return false;
     }
     return true;

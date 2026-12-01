@@ -208,7 +208,13 @@ function pay_ctry_002_activation_pack_trust_for_update(array $proposal,$now_epoc
 function pay_ctry_002_activation_joined_row_for_update($proposal_id)
 {
     $sql='SELECT p.*,a.activation_approval_id,a.decision_token,a.approval_sha256,a.checker_id,a.proposal_sha256 AS approval_proposal_sha256,'
-        .'i.impact_sha256 AS impact_row_sha256,i.site_installation_id AS impact_site_installation_id,i.company_id AS impact_company_id,i.scope_type AS impact_scope_type,i.legal_entity_id AS impact_legal_entity_id,i.payroll_scope_key AS impact_payroll_scope_key,i.action_type AS impact_action_type,i.effective_from AS impact_effective_from,i.effective_to AS impact_effective_to,i.dependency_lock_sha256 AS impact_dependency_lock_sha256,i.binding_snapshot_sha256 AS impact_binding_snapshot_sha256,i.open_run_count,i.open_approval_count,i.downstream_intent_count,i.blocking_finding_count,'
+        .'i.impact_sha256 AS impact_row_sha256,i.site_installation_id AS impact_site_installation_id,'
+          .'i.company_id AS impact_company_id,i.scope_type AS impact_scope_type,i.legal_entity_id AS '
+          .'impact_legal_entity_id,i.payroll_scope_key AS impact_payroll_scope_key,i.action_type AS '
+          .'impact_action_type,i.effective_from AS impact_effective_from,i.effective_to AS impact_effective_to,'
+          .'i.dependency_lock_sha256 AS impact_dependency_lock_sha256,i.binding_snapshot_sha256 AS '
+          .'impact_binding_snapshot_sha256,i.open_run_count,i.open_approval_count,i.downstream_intent_count,'
+          .'i.blocking_finding_count,'
         .'s.pack_version_id,s.semantic_root,s.evidence_root FROM '.TB_PREF.'pay_ctry_activation_proposals p INNER JOIN '.TB_PREF
           .'pay_ctry_activation_approvals a ON a.activation_proposal_id=p.activation_proposal_id INNER JOIN '.TB_PREF.'pay_ctry_activation_impact_simulations i ON i.impact_simulation_id=p.impact_simulation_id INNER JOIN '
           .TB_PREF.'pay_ctry_site_installations s ON s.site_installation_id=p.site_installation_id WHERE p.activation_proposal_id='
@@ -283,7 +289,11 @@ function pay_ctry_002_execute_approved_activation($proposal_id,$now_epoch=null,&
           'execution_action_sha256'=>$action_hash,'executor_id'=>$actor);
         $descriptor['activation_sha256']=pay_ctry_002_hash($descriptor);if(!pay_ctry_002_validate_execution_descriptor($descriptor,$row['maker_id'],$row['checker_id'],$error))break;
         $now=gmdate('Y-m-d H:i:s',$now_epoch);
-        $sql='INSERT INTO '.TB_PREF.'pay_ctry_activations (activation_key,activation_proposal_id,activation_approval_id,site_installation_id,company_id,scope_type,legal_entity_id,payroll_scope_key,action_type,effective_from,effective_to,dependency_lock_sha256,binding_snapshot_sha256,proposal_sha256,approval_sha256,assurance_event_id,execution_action_sha256,activation_sha256,executor_id,created_at) VALUES ('
+        $sql='INSERT INTO '.TB_PREF.'pay_ctry_activations (activation_key,activation_proposal_id,activation_approval_id,'
+          .'site_installation_id,company_id,scope_type,legal_entity_id,payroll_scope_key,action_type,'
+          .'effective_from,effective_to,dependency_lock_sha256,binding_snapshot_sha256,proposal_sha256,'
+          .'approval_sha256,assurance_event_id,execution_action_sha256,activation_sha256,executor_id,'
+          .'created_at) VALUES ('
           .db_escape($descriptor['activation_key']).','.$proposal_id.','.(int)$descriptor['activation_approval_id'].','.(int)$descriptor['site_installation_id']
           .','.$company.','.db_escape($descriptor['scope_type']).','.pay_ctry_002_activation_nullable_uint_sql($descriptor['legal_entity_id'])
           .','.pay_ctry_002_activation_nullable_text_sql($descriptor['payroll_scope_key']).','.db_escape($descriptor['action_type'])

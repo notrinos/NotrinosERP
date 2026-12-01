@@ -265,7 +265,9 @@ function pay_ctry_001_validate_capabilities($manifest,$context,&$error)
 {
     $error=null;$registry=isset($context['capability_registry'])?$context['capability_registry']:false;if(!is_array($registry)||!isset($registry['version'],$registry['definitions'])||$registry['version']!==$manifest['capability_registry_version']||!is_array($registry['definitions']))return pay_ctry_001_fail($error,'capability_registry_incompatible');
     $expected=pay_ctry_001_expected_capability_registry();
-    if(!is_array($registry)||!isset($registry['version'],$registry['registry_sha256'],$registry['definitions'])||$registry['version']!==$manifest['capability_registry_version']||$registry['version']!==$expected['version']||$registry['registry_sha256']!==$expected['registry_sha256']||!is_array($registry['definitions'])||count($registry['definitions'])!==count($expected['definitions']))return pay_ctry_001_fail($error,
+    if(!is_array($registry)||!isset($registry['version'],$registry['registry_sha256'],$registry['definitions'])||$registry['version']!==$manifest['capability_registry_version']||
+      $registry['version']!==$expected['version']||$registry['registry_sha256']!==$expected['registry_sha256']||!is_array($registry['definitions'])||
+      count($registry['definitions'])!==count($expected['definitions']))return pay_ctry_001_fail($error,
       'capability_registry_tampered');
     foreach($expected['definitions'] as $code=>$expected_def){
       if(!isset($registry['definitions'][$code])||!is_array($registry['definitions'][$code]))return pay_ctry_001_fail($error,

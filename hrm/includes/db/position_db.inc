@@ -21,8 +21,7 @@ function hrm_position_table_ready()
 {
     if (!function_exists('db_query') || !function_exists('db_escape_function') || !defined('TB_PREF'))
         return false;
-    $result = db_query("SHOW TABLES LIKE '".TB_PREF.db_escape_function('hrm_positions')."'");
-    return $result && db_num_rows($result) === 1;
+    return db_table_exists('hrm_positions');
 }
 
 /** @return bool */
@@ -30,8 +29,7 @@ function hrm_position_job_column_ready()
 {
     if (!hrm_position_table_ready())
         return false;
-    $result = db_query("SHOW COLUMNS FROM ".TB_PREF."hrm_positions LIKE 'job_id'");
-    return $result && db_num_rows($result) === 1;
+    return db_column_exists('hrm_positions', 'job_id');
 }
 
 /** @return bool */
@@ -193,8 +191,7 @@ function hrm_position_hierarchy_table_ready()
 {
     if (!function_exists('db_query') || !function_exists('db_escape_function') || !defined('TB_PREF'))
         return false;
-    $result = db_query("SHOW TABLES LIKE '".TB_PREF.db_escape_function('hrm_position_hierarchy')."'");
-    return $result && db_num_rows($result) === 1;
+    return db_table_exists('hrm_position_hierarchy');
 }
 
 /** @return bool */
@@ -534,8 +531,7 @@ function hrm_position_headcount_table_ready()
 {
     if (!function_exists('db_query') || !function_exists('db_escape_function') || !defined('TB_PREF'))
         return false;
-    $result = db_query("SHOW TABLES LIKE '".TB_PREF.db_escape_function('hrm_position_headcount_budgets')."'");
-    return $result && db_num_rows($result) === 1;
+    return db_table_exists('hrm_position_headcount_budgets');
 }
 
 /** @return bool */

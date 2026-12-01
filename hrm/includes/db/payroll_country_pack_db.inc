@@ -183,7 +183,9 @@ function pay_ctry_001_insert_pack_version($pack_id,$raw_blob_id,$verified,$actor
 {
     $error=null;$m=$verified['manifest'];$existing=pay_ctry_001_existing_pack_version($pack_id,$m['pack']['version']);
     if($existing!==false){
-      if((string)$existing['manifest_sha256']!==$verified['manifest_sha256']||(string)$existing['semantic_root']!==$m['semantic_root']||(string)$existing['evidence_root']!==$m['evidence_root']||(string)$existing['publisher_code']!==$m['pack']['publisher_id']||(string)$existing['signer_code']!==$m['signing']['signer_id']||(string)$existing['key_id']!==$m['signing']['key_id'])return pay_ctry_001_fail($error,
+      if((string)$existing['manifest_sha256']!==$verified['manifest_sha256']||(string)$existing['semantic_root']!==$m['semantic_root']||
+        (string)$existing['evidence_root']!==$m['evidence_root']||(string)$existing['publisher_code']!==$m['pack']['publisher_id']||
+        (string)$existing['signer_code']!==$m['signing']['signer_id']||(string)$existing['key_id']!==$m['signing']['key_id'])return pay_ctry_001_fail($error,
         'pack_version_immutable_collision');
       return array('pack_version_id'=>(int)$existing['pack_version_id'],'existing'=>true);
     }
@@ -283,7 +285,11 @@ function pay_ctry_001_insert_verification_report($raw_blob_id,$pack_version_id,$
       'manifest_sha256'=>is_array($parsed)&&isset($parsed['manifest_sha256'])?$parsed['manifest_sha256']:null,'publisher_code'=>isset($m['pack']['publisher_id'])?$m['pack']['publisher_id']:null,
       'signer_code'=>isset($m['signing']['signer_id'])?$m['signing']['signer_id']:null,'key_id'=>isset($m['signing']['key_id'])?$m['signing']['key_id']:null,
       'semantic_root'=>isset($m['semantic_root'])?$m['semantic_root']:null,'evidence_root'=>isset($m['evidence_root'])?$m['evidence_root']:null);
-    $sql='INSERT INTO '.TB_PREF.'pay_ctry_verification_reports (raw_blob_id,pack_version_id,candidate_pack_code,candidate_version,manifest_schema_version,manifest_sha256,publisher_code,signer_code,key_id,trust_decision,trusted_time_decision,revocation_decision,semantic_root,evidence_root,forbidden_content_result,capability_result,dependency_result,final_status,failure_code,verifier_version,details_json,report_sha256,verified_by,created_at) VALUES ('
+    $sql='INSERT INTO '.TB_PREF.'pay_ctry_verification_reports (raw_blob_id,pack_version_id,candidate_pack_code,candidate_version,'
+      .'manifest_schema_version,manifest_sha256,publisher_code,signer_code,key_id,trust_decision,'
+      .'trusted_time_decision,revocation_decision,semantic_root,evidence_root,forbidden_content_result,'
+      .'capability_result,dependency_result,final_status,failure_code,verifier_version,details_json,'
+      .'report_sha256,verified_by,created_at) VALUES ('
       .(int)$cols['raw_blob_id'].','.($cols['pack_version_id']===null?'NULL':(int)$cols['pack_version_id']).','.pay_ctry_001_sql_nullable_hex($cols['candidate_pack_code'])
       .','.pay_ctry_001_sql_nullable_hex($cols['candidate_version']).','.pay_ctry_001_sql_nullable_hex($cols['manifest_schema_version'])
       .','.pay_ctry_001_sql_nullable_hex($cols['manifest_sha256']).','.pay_ctry_001_sql_nullable_hex($cols['publisher_code'])

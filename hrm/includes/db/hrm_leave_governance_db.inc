@@ -877,7 +877,12 @@ function hrm_lve_001_expire_carryover_through($entitlement_id,$as_of,&$error=nul
 	if($x['expiry_days']===null)return true;
 	$expiry=(new DateTimeImmutable($x['cycle_start'],new DateTimeZone('UTC')))->modify('+'.(int)$x['expiry_days'].' days')->format('Y-m-d');
 	if($as_of<$expiry)return true;
- $q=db_query('SELECT COALESCE(SUM(CASE WHEN movement_kind=\'carryover\' THEN units ELSE 0 END),0) carry_units,COALESCE(SUM(CASE WHEN movement_kind=\'expiry\' THEN units ELSE 0 END),0) expired_units,COALESCE(SUM(CASE WHEN movement_kind IN (\'consumption\',\'donation_out\',\'cashout\') THEN units ELSE 0 END),0) debit_units,COALESCE(SUM(CASE WHEN movement_kind IN (\'opening\',\'grant\',\'accrual\',\'donation_in\',\'correction\',\'reversal\') THEN units ELSE 0 END),0) current_units FROM '
+ $q=db_query('SELECT COALESCE(SUM(CASE WHEN movement_kind=\'carryover\' THEN units ELSE 0 END),0) carry_units,'
+   .'COALESCE(SUM(CASE WHEN movement_kind=\'expiry\' THEN units ELSE 0 END),0) expired_units,'
+   .'COALESCE(SUM(CASE WHEN movement_kind IN (\'consumption\',\'donation_out\',\'cashout\') THEN units '
+   .'ELSE 0 END),0) debit_units,COALESCE(SUM(CASE WHEN movement_kind IN (\'opening\',\'grant\','
+   .'\'accrual\',\'donation_in\',\'correction\',\'reversal\') THEN units ELSE 0 END),0) current_units '
+   .'FROM '
    .TB_PREF.'hrm_leave_movements WHERE entitlement_id='.(int)$entitlement_id.' AND effective_date<='.db_escape($as_of));
  $r=$q?db_fetch_assoc($q):false;
  if(!$r){

@@ -24,8 +24,7 @@ function hrm_work_location_table_ready()
 {
     if (!function_exists('db_query') || !function_exists('db_escape_function') || !defined('TB_PREF'))
         return false;
-    $result = db_query("SHOW TABLES LIKE '".TB_PREF.db_escape_function('hrm_work_locations')."'");
-    return $result && db_num_rows($result) === 1;
+    return db_table_exists('hrm_work_locations');
 }
 
 /** @return bool */
@@ -33,8 +32,7 @@ function hrm_work_location_establishment_column_ready()
 {
     if (!hrm_work_location_table_ready())
         return false;
-    $result = db_query("SHOW COLUMNS FROM ".TB_PREF."hrm_work_locations LIKE 'establishment_id'");
-    return $result && db_num_rows($result) === 1;
+    return db_column_exists('hrm_work_locations', 'establishment_id');
 }
 
 /** @return bool */

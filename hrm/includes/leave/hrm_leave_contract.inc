@@ -243,7 +243,9 @@ function hrm_lve_001_request_snapshot(array $x,&$error=null){
 		$error='request_snapshot_field_missing';
 		return false;
 	}
-	if((int)$x['request_id']<=0||(int)$x['worker_id']<=0||(int)$x['employment_id']<=0||(int)$x['assignment_id']<=0||(int)$x['legal_entity_id']<=0||(int)$x['leave_id']<=0||hrm_tim_001_date($x['requested_from'])===false||hrm_tim_001_date($x['requested_to'])===false||$x['requested_to']<$x['requested_from']||hrm_lve_001_allowed_unit($x['unit_code'])===false||!is_sha256_hex($x['policy_set_sha256'])||!is_sha256_hex($x['schedule_sha256'])){
+	if((int)$x['request_id']<=0||(int)$x['worker_id']<=0||(int)$x['employment_id']<=0||(int)$x['assignment_id']<=0||(int)$x['legal_entity_id']<=0||
+		(int)$x['leave_id']<=0||hrm_tim_001_date($x['requested_from'])===false||hrm_tim_001_date($x['requested_to'])===false||$x['requested_to']<$x['requested_from']||
+		hrm_lve_001_allowed_unit($x['unit_code'])===false||!is_sha256_hex($x['policy_set_sha256'])||!is_sha256_hex($x['schedule_sha256'])){
 		$error='request_snapshot_invalid';
 		return false;
 	}

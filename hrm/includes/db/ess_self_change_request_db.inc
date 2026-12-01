@@ -49,8 +49,7 @@ function hrm_ess_self_change_payload_context($company, $user_id, $worker_id, $no
 function hrm_ess_self_change_tables_ready()
 {
     foreach (array('users','hrm_workers','hrm_employee_worker_map','hrm_ess_identity_links','hrm_ess_self_change_requests') as $table) {
-        $result = db_query("SHOW TABLES LIKE '".TB_PREF.db_escape_function($table)."'");
-        if (!$result || db_num_rows($result) !== 1)
+        if (!db_table_exists($table))
             return false;
     }
     return true;

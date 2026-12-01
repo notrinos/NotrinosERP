@@ -18,9 +18,7 @@ require_once(__DIR__.'/../../../includes/value_helpers.inc');
  * @return bool
  */
 function payslip_table_exists($table_name) {
-	$sql = "SHOW TABLES LIKE '".TB_PREF.$table_name."'";
-	$result = db_query($sql);
-	return $result && db_num_rows($result) > 0;
+	return db_table_exists($table_name);
 }
 
 /**

@@ -23,7 +23,11 @@ function pay_eco_001_write_catalog_decision($request,&$error,$now_epoch=null)
     if(!pay_eco_001_onboarding_owned_transaction($error))return false;$ok=false;$out=false;
     do{
         $candidate=pay_eco_001_onboarding_exact_row(
-            'SELECT c.catalog_candidate_id,c.publisher_profile_id,c.pack_version_id,c.candidate_code,c.compatibility_sha256,c.certification_sha256,c.support_sha256,c.vulnerability_sha256,c.revocation_state_sha256,c.sandbox_profile_sha256,c.submitted_by,c.submitted_at,c.candidate_sha256,ep.publisher_id,p.identity_sha256 AS publisher_identity_sha256,p.valid_from,p.valid_to,v.signer_code,v.key_id,v.signed_at '
+            'SELECT c.catalog_candidate_id,c.publisher_profile_id,c.pack_version_id,c.candidate_code,'
+              .'c.compatibility_sha256,c.certification_sha256,c.support_sha256,c.vulnerability_sha256,'
+              .'c.revocation_state_sha256,c.sandbox_profile_sha256,c.submitted_by,c.submitted_at,c.candidate_sha256,'
+              .'ep.publisher_id,p.identity_sha256 AS publisher_identity_sha256,p.valid_from,p.valid_to,'
+              .'v.signer_code,v.key_id,v.signed_at '
               .
             'FROM '.TB_PREF.'pay_eco_001_pack_candidates c INNER JOIN '.TB_PREF.'pay_eco_001_publisher_profiles ep ON ep.publisher_profile_id=c.publisher_profile_id INNER JOIN '
               .TB_PREF.'pay_ctry_publishers p ON p.publisher_id=ep.publisher_id INNER JOIN '.TB_PREF.'pay_ctry_pack_versions v ON v.pack_version_id=c.pack_version_id WHERE c.catalog_candidate_id='
@@ -79,7 +83,10 @@ function pay_eco_001_write_catalog_decision($request,&$error,$now_epoch=null)
         if((int)$currentSnapshot['vulnerability_snapshot_id']!==(int)$admission['vulnerability_snapshot_id']||!hash_equals((string)$currentSnapshot['snapshot_sha256'],(string)$admission['snapshot_sha256'])){$error='catalog_decision_stale_vulnerability_correlation';break;}
         $existing=pay_eco_001_onboarding_exact_row('SELECT * FROM '.TB_PREF.'pay_eco_001_catalog_decisions WHERE catalog_candidate_id='.(int)$candidate['catalog_candidate_id'].' LIMIT 2 FOR UPDATE',$error,true);if($existing===false)break;
         if(is_array($existing)){
-            if((string)$existing['decision']!==(string)$request['decision']||(string)$existing['decision_reason_sha256']!==(string)$request['decision_reason_sha256']||(int)$existing['maker_id']!==$maker||(int)$existing['checker_id']!==$checker||(string)$existing['trust_snapshot_sha256']!==(string)$admission['trust_snapshot_sha256']||(string)$existing['certification_snapshot_sha256']!==(string)$candidate['certification_sha256']||(string)$existing['compatibility_snapshot_sha256']!==(string)$candidate['compatibility_sha256']||(string)$existing['vulnerability_snapshot_sha256']!==(string)$admission['snapshot_sha256']){
+            if((string)$existing['decision']!==(string)$request['decision']||(string)$existing['decision_reason_sha256']!==(string)$request['decision_reason_sha256']||
+              (int)$existing['maker_id']!==$maker||(int)$existing['checker_id']!==$checker||(string)$existing['trust_snapshot_sha256']!==(string)$admission['trust_snapshot_sha256']||
+              (string)$existing['certification_snapshot_sha256']!==(string)$candidate['certification_sha256']||(string)$existing['compatibility_snapshot_sha256']!==(string)$candidate['compatibility_sha256']||
+              (string)$existing['vulnerability_snapshot_sha256']!==(string)$admission['snapshot_sha256']){
               $error='catalog_decision_replay_conflict';
               break;
             }

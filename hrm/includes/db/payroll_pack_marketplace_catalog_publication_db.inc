@@ -199,7 +199,10 @@ function pay_eco_001_write_catalog_publication($request,&$error,$now_epoch=null)
         $entryRoot=pay_eco_001_catalog_publication_entry_sha256($entry);if(!hash_equals($entryRoot,(string)$catalog['release']['catalog_root_sha256'])){$error='catalog_publication_catalog_root_mismatch';break;}
         $existing=pay_eco_001_catalog_publication_exact_row('SELECT * FROM '.TB_PREF.'pay_eco_001_catalog_publications WHERE catalog_candidate_id='.(int)$candidate['catalog_candidate_id'].' LIMIT 2 FOR UPDATE',$error,true);if($existing===false)break;
         if(is_array($existing)){
-            if((int)$existing['catalog_decision_id']!==(int)$decision['catalog_decision_id']||(int)$existing['artifact_admission_id']!==(int)$admission['artifact_admission_id']||(int)$existing['certification_publication_id']!==(int)$request['certification_publication_id']||(int)$existing['catalog_release_id']!==(int)$request['catalog_release_id']||(int)$existing['catalog_admission_id']!==(int)$request['catalog_admission_id']||(int)$existing['published_by']!==$actor||!hash_equals((string)$existing['catalog_root_sha256'],
+            if((int)$existing['catalog_decision_id']!==(int)$decision['catalog_decision_id']||(int)$existing['artifact_admission_id']!==(int)$admission['artifact_admission_id']||
+              (int)$existing['certification_publication_id']!==(int)$request['certification_publication_id']||(int)$existing['catalog_release_id']!==(int)$request['catalog_release_id']||
+              (int)$existing['catalog_admission_id']!==(int)$request['catalog_admission_id']||(int)$existing['published_by']!==$actor||
+              !hash_equals((string)$existing['catalog_root_sha256'],
               $entryRoot)){
               $error='catalog_publication_replay_conflict';
               break;
@@ -220,7 +223,11 @@ function pay_eco_001_write_catalog_publication($request,&$error,$now_epoch=null)
         $now=gmdate('Y-m-d H:i:s',$now_epoch);
         $cols=array('catalog_candidate_id','catalog_decision_id','artifact_admission_id','certification_publication_id','catalog_release_id',
           'catalog_admission_id');
-        $sql='INSERT INTO '.TB_PREF.'pay_eco_001_catalog_publications (catalog_candidate_id,catalog_decision_id,artifact_admission_id,certification_publication_id,catalog_release_id,catalog_admission_id,publication_profile_sha256,catalog_root_sha256,manifest_sha256,semantic_root,evidence_root,support_sha256,vulnerability_snapshot_sha256,trust_snapshot_sha256,published_by,published_at,publication_sha256,created_at) VALUES ('
+        $sql='INSERT INTO '.TB_PREF.'pay_eco_001_catalog_publications (catalog_candidate_id,catalog_decision_id,artifact_admission_id,'
+          .'certification_publication_id,catalog_release_id,catalog_admission_id,publication_profile_sha256,'
+          .'catalog_root_sha256,manifest_sha256,semantic_root,evidence_root,support_sha256,'
+          .'vulnerability_snapshot_sha256,trust_snapshot_sha256,published_by,published_at,publication_sha256,'
+          .'created_at) VALUES ('
           .(int)$publication['catalog_candidate_id'].','.(int)$publication['catalog_decision_id'].','.(int)$publication['artifact_admission_id']
           .','.(int)$publication['certification_publication_id'].','.(int)$publication['catalog_release_id'].','.(int)$publication['catalog_admission_id']
           .','.pay_ctry_001_sql_hex($publication['publication_profile_sha256']).','.pay_ctry_001_sql_hex($publication['catalog_root_sha256'])
