@@ -7,7 +7,7 @@ define('FA_LOGOUT_PHP_FILE', '');
 $page_security = 'SA_OPEN';
 $path_to_root = '.';
 include_once($path_to_root.'/includes/session_security.inc');
-include_once($path_to_root.'/includes/pay_api_001_public_readonly_route.inc');
+include_once($path_to_root.'/includes/payroll_api_public_readonly_route.inc');
 
 pay_api_001_public_route_security_headers();
 $secure = session_transport_is_https();
@@ -18,8 +18,8 @@ $headers = pay_api_001_public_route_headers_from_server($pay_api_001_raw_server)
 if ($request === false || $headers === false) pay_api_001_public_route_respond(400);
 
 include_once($path_to_root.'/includes/session.inc');
-include_once($path_to_root.'/hrm/includes/db/pay_api_001_http_runtime_db.inc');
-include_once($path_to_root.'/hrm/includes/db/pay_api_001_business_read_db.inc');
+include_once($path_to_root.'/hrm/includes/db/payroll_api_http_runtime_db.inc');
+include_once($path_to_root.'/hrm/includes/db/payroll_api_business_read_db.inc');
 
 if (!isset($db_connections[$request['company_id']]) || !set_global_connection($request['company_id'])) pay_api_001_public_route_respond(401);
 if (isset($_SESSION['language']) && is_object($_SESSION['language'])) db_set_encoding($_SESSION['language']->encoding);
