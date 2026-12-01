@@ -478,7 +478,6 @@ function hrm_migration_profile_schema_inventory() {
  * @return array
  */
 function hrm_migration_profile_check_catalog() {
-	$p = TB_PREF;
 	return array(
 		array(
 			'key' => 'HRM.IDENTITY.EMPLOYEE_ID_BLANK', 'family' => 'identity',
@@ -486,7 +485,7 @@ function hrm_migration_profile_check_catalog() {
 			'description' => 'Employee rows with a blank employee identifier.',
 			'recommendation' => 'Assign and review a stable company-scoped employee identifier.',
 			'requires' => array('employees' => array('employee_id')),
-			'sql' => "SELECT COUNT(*) AS anomaly_count FROM {$p}employees WHERE TRIM(COALESCE(employee_id, '')) = ''"
+			'sql' => "SELECT COUNT(*) AS anomaly_count FROM ".TB_PREF."employees WHERE TRIM(COALESCE(employee_id, '')) = ''"
 		),
 		array(
 			'key' => 'HRM.IDENTITY.EMPLOYEE_ID_DUPLICATE', 'family' => 'identity',
@@ -494,7 +493,7 @@ function hrm_migration_profile_check_catalog() {
 			'description' => 'Case-insensitive employee identifier duplicate groups.',
 			'recommendation' => 'Resolve each candidate manually without merging payroll history.',
 			'requires' => array('employees' => array('employee_id')),
-			'sql' => "SELECT COUNT(*) AS anomaly_count FROM (SELECT 1 FROM {$p}employees WHERE TRIM(COALESCE(employee_id, '')) <> '' GROUP BY LOWER(TRIM(employee_id)) HAVING COUNT(*) > 1) profile_groups"
+			'sql' => "SELECT COUNT(*) AS anomaly_count FROM (SELECT 1 FROM ".TB_PREF."employees WHERE TRIM(COALESCE(employee_id, '')) <> '' GROUP BY LOWER(TRIM(employee_id)) HAVING COUNT(*) > 1) profile_groups"
 		),
 		array(
 			'key' => 'HRM.IDENTITY.SENSITIVE_IDENTIFIER_DUPLICATE', 'family' => 'identity',
@@ -503,11 +502,11 @@ function hrm_migration_profile_check_catalog() {
 			'recommendation' => 'Review masked source records under the approved sensitive-data process.',
 			'requires' => array('employees' => array('national_id', 'tax_number', 'social_security_no', 'passport', 'bank_account')),
 			'sql' => "SELECT COUNT(*) AS anomaly_count FROM ("
-				."SELECT 1 FROM {$p}employees WHERE TRIM(COALESCE(national_id, '')) <> '' GROUP BY LOWER(TRIM(national_id)) HAVING COUNT(*) > 1 UNION ALL "
-				."SELECT 1 FROM {$p}employees WHERE TRIM(COALESCE(tax_number, '')) <> '' GROUP BY LOWER(TRIM(tax_number)) HAVING COUNT(*) > 1 UNION ALL "
-				."SELECT 1 FROM {$p}employees WHERE TRIM(COALESCE(social_security_no, '')) <> '' GROUP BY LOWER(TRIM(social_security_no)) HAVING COUNT(*) > 1 UNION ALL "
-				."SELECT 1 FROM {$p}employees WHERE TRIM(COALESCE(passport, '')) <> '' GROUP BY LOWER(TRIM(passport)) HAVING COUNT(*) > 1 UNION ALL "
-				."SELECT 1 FROM {$p}employees WHERE TRIM(COALESCE(bank_account, '')) <> '' GROUP BY LOWER(TRIM(bank_account)) HAVING COUNT(*) > 1"
+				."SELECT 1 FROM ".TB_PREF."employees WHERE TRIM(COALESCE(national_id, '')) <> '' GROUP BY LOWER(TRIM(national_id)) HAVING COUNT(*) > 1 UNION ALL "
+				."SELECT 1 FROM ".TB_PREF."employees WHERE TRIM(COALESCE(tax_number, '')) <> '' GROUP BY LOWER(TRIM(tax_number)) HAVING COUNT(*) > 1 UNION ALL "
+				."SELECT 1 FROM ".TB_PREF."employees WHERE TRIM(COALESCE(social_security_no, '')) <> '' GROUP BY LOWER(TRIM(social_security_no)) HAVING COUNT(*) > 1 UNION ALL "
+				."SELECT 1 FROM ".TB_PREF."employees WHERE TRIM(COALESCE(passport, '')) <> '' GROUP BY LOWER(TRIM(passport)) HAVING COUNT(*) > 1 UNION ALL "
+				."SELECT 1 FROM ".TB_PREF."employees WHERE TRIM(COALESCE(bank_account, '')) <> '' GROUP BY LOWER(TRIM(bank_account)) HAVING COUNT(*) > 1"
 				.") profile_groups"
 		),
 		array(
@@ -516,7 +515,7 @@ function hrm_migration_profile_check_catalog() {
 			'description' => 'Nonblank login identifiers linked to multiple employee rows.',
 			'recommendation' => 'Review identity links and deny ambiguous self-service scope.',
 			'requires' => array('employees' => array('login_id')),
-			'sql' => "SELECT COUNT(*) AS anomaly_count FROM (SELECT 1 FROM {$p}employees WHERE TRIM(COALESCE(login_id, '')) <> '' GROUP BY LOWER(TRIM(login_id)) HAVING COUNT(*) > 1) profile_groups"
+			'sql' => "SELECT COUNT(*) AS anomaly_count FROM (SELECT 1 FROM ".TB_PREF."employees WHERE TRIM(COALESCE(login_id, '')) <> '' GROUP BY LOWER(TRIM(login_id)) HAVING COUNT(*) > 1) profile_groups"
 		),
 		array(
 			'key' => 'HRM.DATES.EMPLOYMENT_INVALID', 'family' => 'dates',
@@ -524,7 +523,7 @@ function hrm_migration_profile_check_catalog() {
 			'description' => 'Employee rows with missing hire dates or impossible birth, confirmation, probation, or release ordering.',
 			'recommendation' => 'Correct the source or record an explicit owner-approved exception; never substitute the current date.',
 			'requires' => array('employees' => array('birth_date', 'hire_date', 'confirmation_date', 'probation_end_date', 'released_date')),
-			'sql' => "SELECT COUNT(*) AS anomaly_count FROM {$p}employees WHERE hire_date IS NULL OR hire_date = '0000-00-00'"
+			'sql' => "SELECT COUNT(*) AS anomaly_count FROM ".TB_PREF."employees WHERE hire_date IS NULL OR hire_date = '0000-00-00'"
 				." OR (birth_date IS NOT NULL AND birth_date <> '0000-00-00' AND birth_date > hire_date)"
 				." OR (released_date IS NOT NULL AND released_date <> '0000-00-00' AND released_date < hire_date)"
 				." OR (confirmation_date IS NOT NULL AND confirmation_date <> '0000-00-00' AND (confirmation_date < hire_date OR (released_date IS NOT NULL AND released_date <> '0000-00-00' AND confirmation_date > released_date)))"
@@ -536,8 +535,8 @@ function hrm_migration_profile_check_catalog() {
 			'description' => 'Employee salary or salary-structure rows with an end date before the start date.',
 			'recommendation' => 'Correct interval boundaries while preserving original source evidence.',
 			'requires' => array('employee_salary' => array('effective_from', 'effective_to'), 'salary_structure' => array('effective_from', 'effective_to')),
-			'sql' => "SELECT (SELECT COUNT(*) FROM {$p}employee_salary WHERE effective_to IS NOT NULL AND effective_to <> '0000-00-00' AND effective_to < effective_from)"
-				." + (SELECT COUNT(*) FROM {$p}salary_structure WHERE effective_to IS NOT NULL AND effective_to <> '0000-00-00' AND effective_to < effective_from) AS anomaly_count"
+			'sql' => "SELECT (SELECT COUNT(*) FROM ".TB_PREF."employee_salary WHERE effective_to IS NOT NULL AND effective_to <> '0000-00-00' AND effective_to < effective_from)"
+				." + (SELECT COUNT(*) FROM ".TB_PREF."salary_structure WHERE effective_to IS NOT NULL AND effective_to <> '0000-00-00' AND effective_to < effective_from) AS anomaly_count"
 		),
 		array(
 			'key' => 'HRM.DATES.PAYROLL_PERIOD_INVALID', 'family' => 'dates',
@@ -545,7 +544,7 @@ function hrm_migration_profile_check_catalog() {
 			'description' => 'Payroll periods with invalid boundaries or a pay date before the period start.',
 			'recommendation' => 'Review the payroll calendar and retain the original period as historical evidence.',
 			'requires' => array('payroll_periods' => array('from_date', 'to_date', 'pay_date')),
-			'sql' => "SELECT COUNT(*) AS anomaly_count FROM {$p}payroll_periods WHERE from_date > to_date OR (pay_date IS NOT NULL AND pay_date <> '0000-00-00' AND pay_date < from_date)"
+			'sql' => "SELECT COUNT(*) AS anomaly_count FROM ".TB_PREF."payroll_periods WHERE from_date > to_date OR (pay_date IS NOT NULL AND pay_date <> '0000-00-00' AND pay_date < from_date)"
 		),
 		array(
 			'key' => 'HRM.REFERENCES.EMPLOYEE_ORGANIZATION_ORPHAN', 'family' => 'references',
@@ -557,12 +556,12 @@ function hrm_migration_profile_check_catalog() {
 				'departments' => array('department_id'), 'positions' => array('position_id'),
 				'pay_grades' => array('grade_id'), 'work_shifts' => array('shift_id')
 			),
-			'sql' => "SELECT COUNT(*) AS anomaly_count FROM {$p}employees e"
-				." LEFT JOIN {$p}departments d ON d.department_id = e.department_id"
-				." LEFT JOIN {$p}positions p ON p.position_id = e.position_id"
-				." LEFT JOIN {$p}pay_grades g ON g.grade_id = e.grade_id"
-				." LEFT JOIN {$p}work_shifts s ON s.shift_id = e.shift_id"
-				." LEFT JOIN {$p}employees m ON m.employee_id = e.reporting_to"
+			'sql' => "SELECT COUNT(*) AS anomaly_count FROM ".TB_PREF."employees e"
+				." LEFT JOIN ".TB_PREF."departments d ON d.department_id = e.department_id"
+				." LEFT JOIN ".TB_PREF."positions p ON p.position_id = e.position_id"
+				." LEFT JOIN ".TB_PREF."pay_grades g ON g.grade_id = e.grade_id"
+				." LEFT JOIN ".TB_PREF."work_shifts s ON s.shift_id = e.shift_id"
+				." LEFT JOIN ".TB_PREF."employees m ON m.employee_id = e.reporting_to"
 				." WHERE (e.department_id <> 0 AND d.department_id IS NULL)"
 				." OR (e.position_id <> 0 AND p.position_id IS NULL)"
 				." OR (e.grade_id <> 0 AND g.grade_id IS NULL)"
@@ -580,13 +579,13 @@ function hrm_migration_profile_check_catalog() {
 				'employee_loans' => array('employee_id'), 'employee_salary' => array('employee_id'),
 				'employee_history' => array('employee_id'), 'employee_documents' => array('employee_id')
 			),
-			'sql' => "SELECT (SELECT COUNT(*) FROM {$p}attendance c LEFT JOIN {$p}employees e ON e.employee_id = c.employee_id WHERE e.employee_id IS NULL)"
-				." + (SELECT COUNT(*) FROM {$p}leave_requests c LEFT JOIN {$p}employees e ON e.employee_id = c.employee_id WHERE e.employee_id IS NULL)"
-				." + (SELECT COUNT(*) FROM {$p}leave_balances c LEFT JOIN {$p}employees e ON e.employee_id = c.employee_id WHERE e.employee_id IS NULL)"
-				." + (SELECT COUNT(*) FROM {$p}employee_loans c LEFT JOIN {$p}employees e ON e.employee_id = c.employee_id WHERE e.employee_id IS NULL)"
-				." + (SELECT COUNT(*) FROM {$p}employee_salary c LEFT JOIN {$p}employees e ON e.employee_id = c.employee_id WHERE e.employee_id IS NULL)"
-				." + (SELECT COUNT(*) FROM {$p}employee_history c LEFT JOIN {$p}employees e ON e.employee_id = c.employee_id WHERE e.employee_id IS NULL)"
-				." + (SELECT COUNT(*) FROM {$p}employee_documents c LEFT JOIN {$p}employees e ON e.employee_id = c.employee_id WHERE e.employee_id IS NULL) AS anomaly_count"
+			'sql' => "SELECT (SELECT COUNT(*) FROM ".TB_PREF."attendance c LEFT JOIN ".TB_PREF."employees e ON e.employee_id = c.employee_id WHERE e.employee_id IS NULL)"
+				." + (SELECT COUNT(*) FROM ".TB_PREF."leave_requests c LEFT JOIN ".TB_PREF."employees e ON e.employee_id = c.employee_id WHERE e.employee_id IS NULL)"
+				." + (SELECT COUNT(*) FROM ".TB_PREF."leave_balances c LEFT JOIN ".TB_PREF."employees e ON e.employee_id = c.employee_id WHERE e.employee_id IS NULL)"
+				." + (SELECT COUNT(*) FROM ".TB_PREF."employee_loans c LEFT JOIN ".TB_PREF."employees e ON e.employee_id = c.employee_id WHERE e.employee_id IS NULL)"
+				." + (SELECT COUNT(*) FROM ".TB_PREF."employee_salary c LEFT JOIN ".TB_PREF."employees e ON e.employee_id = c.employee_id WHERE e.employee_id IS NULL)"
+				." + (SELECT COUNT(*) FROM ".TB_PREF."employee_history c LEFT JOIN ".TB_PREF."employees e ON e.employee_id = c.employee_id WHERE e.employee_id IS NULL)"
+				." + (SELECT COUNT(*) FROM ".TB_PREF."employee_documents c LEFT JOIN ".TB_PREF."employees e ON e.employee_id = c.employee_id WHERE e.employee_id IS NULL) AS anomaly_count"
 		),
 		array(
 			'key' => 'HRM.REFERENCES.PAY_CONFIGURATION_ORPHAN', 'family' => 'references',
@@ -597,8 +596,8 @@ function hrm_migration_profile_check_catalog() {
 				'employee_salary' => array('element_id'), 'salary_structure' => array('position_id', 'grade_id', 'element_id'),
 				'pay_elements' => array('element_id'), 'positions' => array('position_id'), 'pay_grades' => array('grade_id')
 			),
-			'sql' => "SELECT (SELECT COUNT(*) FROM {$p}employee_salary c LEFT JOIN {$p}pay_elements pe ON pe.element_id = c.element_id WHERE pe.element_id IS NULL)"
-				." + (SELECT COUNT(*) FROM {$p}salary_structure c LEFT JOIN {$p}positions p ON p.position_id = c.position_id LEFT JOIN {$p}pay_grades g ON g.grade_id = c.grade_id LEFT JOIN {$p}pay_elements pe ON pe.element_id = c.element_id WHERE p.position_id IS NULL OR g.grade_id IS NULL OR pe.element_id IS NULL) AS anomaly_count"
+			'sql' => "SELECT (SELECT COUNT(*) FROM ".TB_PREF."employee_salary c LEFT JOIN ".TB_PREF."pay_elements pe ON pe.element_id = c.element_id WHERE pe.element_id IS NULL)"
+				." + (SELECT COUNT(*) FROM ".TB_PREF."salary_structure c LEFT JOIN ".TB_PREF."positions p ON p.position_id = c.position_id LEFT JOIN ".TB_PREF."pay_grades g ON g.grade_id = c.grade_id LEFT JOIN ".TB_PREF."pay_elements pe ON pe.element_id = c.element_id WHERE p.position_id IS NULL OR g.grade_id IS NULL OR pe.element_id IS NULL) AS anomaly_count"
 		),
 		array(
 			'key' => 'HRM.REFERENCES.LOAN_REPAYMENT_ORPHAN', 'family' => 'references',
@@ -606,7 +605,7 @@ function hrm_migration_profile_check_catalog() {
 			'description' => 'Loan repayment rows whose loan does not resolve.',
 			'recommendation' => 'Reconcile the schedule to the original agreement without inventing a loan.',
 			'requires' => array('loan_repayments' => array('loan_id'), 'employee_loans' => array('loan_id')),
-			'sql' => "SELECT COUNT(*) AS anomaly_count FROM {$p}loan_repayments r LEFT JOIN {$p}employee_loans l ON l.loan_id = r.loan_id WHERE l.loan_id IS NULL"
+			'sql' => "SELECT COUNT(*) AS anomaly_count FROM ".TB_PREF."loan_repayments r LEFT JOIN ".TB_PREF."employee_loans l ON l.loan_id = r.loan_id WHERE l.loan_id IS NULL"
 		),
 		array(
 			'key' => 'HRM.REFERENCES.PAYSLIP_ORPHAN', 'family' => 'references',
@@ -618,8 +617,8 @@ function hrm_migration_profile_check_catalog() {
 				'payslip_details' => array('payslip_id', 'element_id'), 'employees' => array('employee_id'),
 				'payroll_periods' => array('period_id'), 'pay_elements' => array('element_id')
 			),
-			'sql' => "SELECT (SELECT COUNT(*) FROM {$p}payslips p LEFT JOIN {$p}employees e ON e.employee_id = p.employee_id LEFT JOIN {$p}payroll_periods pp ON pp.period_id = p.payroll_period_id WHERE e.employee_id IS NULL OR (p.payroll_period_id IS NOT NULL AND pp.period_id IS NULL))"
-				." + (SELECT COUNT(*) FROM {$p}payslip_details d LEFT JOIN {$p}payslips p ON p.payslip_id = d.payslip_id LEFT JOIN {$p}pay_elements pe ON pe.element_id = d.element_id WHERE p.payslip_id IS NULL OR pe.element_id IS NULL) AS anomaly_count"
+			'sql' => "SELECT (SELECT COUNT(*) FROM ".TB_PREF."payslips p LEFT JOIN ".TB_PREF."employees e ON e.employee_id = p.employee_id LEFT JOIN ".TB_PREF."payroll_periods pp ON pp.period_id = p.payroll_period_id WHERE e.employee_id IS NULL OR (p.payroll_period_id IS NOT NULL AND pp.period_id IS NULL))"
+				." + (SELECT COUNT(*) FROM ".TB_PREF."payslip_details d LEFT JOIN ".TB_PREF."payslips p ON p.payslip_id = d.payslip_id LEFT JOIN ".TB_PREF."pay_elements pe ON pe.element_id = d.element_id WHERE p.payslip_id IS NULL OR pe.element_id IS NULL) AS anomaly_count"
 		),
 		array(
 			'key' => 'HRM.OVERLAP.EMPLOYEE_SALARY', 'family' => 'overlaps',
@@ -627,7 +626,7 @@ function hrm_migration_profile_check_catalog() {
 			'description' => 'Overlapping inclusive salary-entry intervals for one employee and element.',
 			'recommendation' => 'Resolve precedence explicitly; do not select a row by incidental database order.',
 			'requires' => array('employee_salary' => array('salary_id', 'employee_id', 'element_id', 'effective_from', 'effective_to', 'is_active')),
-			'sql' => "SELECT COUNT(*) AS anomaly_count FROM {$p}employee_salary a JOIN {$p}employee_salary b"
+			'sql' => "SELECT COUNT(*) AS anomaly_count FROM ".TB_PREF."employee_salary a JOIN ".TB_PREF."employee_salary b"
 				." ON a.salary_id < b.salary_id AND a.employee_id = b.employee_id AND a.element_id = b.element_id"
 				." AND a.is_active = 1 AND b.is_active = 1"
 				." AND a.effective_from <= COALESCE(NULLIF(b.effective_to, '0000-00-00'), '9999-12-31')"
@@ -639,7 +638,7 @@ function hrm_migration_profile_check_catalog() {
 			'description' => 'Overlapping inclusive salary-structure intervals for one position, grade, and element.',
 			'recommendation' => 'Resolve active configuration precedence before target calculation.',
 			'requires' => array('salary_structure' => array('structure_id', 'position_id', 'grade_id', 'element_id', 'effective_from', 'effective_to', 'is_active')),
-			'sql' => "SELECT COUNT(*) AS anomaly_count FROM {$p}salary_structure a JOIN {$p}salary_structure b"
+			'sql' => "SELECT COUNT(*) AS anomaly_count FROM ".TB_PREF."salary_structure a JOIN ".TB_PREF."salary_structure b"
 				." ON a.structure_id < b.structure_id AND a.position_id = b.position_id AND a.grade_id = b.grade_id AND a.element_id = b.element_id"
 				." AND a.is_active = 1 AND b.is_active = 1"
 				." AND a.effective_from <= COALESCE(NULLIF(b.effective_to, '0000-00-00'), '9999-12-31')"
@@ -651,7 +650,7 @@ function hrm_migration_profile_check_catalog() {
 			'description' => 'Overlapping payroll periods in the same legacy department scope.',
 			'recommendation' => 'Classify intended parallel or special periods; unexplained overlap blocks calendar mapping.',
 			'requires' => array('payroll_periods' => array('period_id', 'department_id', 'from_date', 'to_date')),
-			'sql' => "SELECT COUNT(*) AS anomaly_count FROM {$p}payroll_periods a JOIN {$p}payroll_periods b"
+			'sql' => "SELECT COUNT(*) AS anomaly_count FROM ".TB_PREF."payroll_periods a JOIN ".TB_PREF."payroll_periods b"
 				." ON a.period_id < b.period_id AND ((a.department_id = b.department_id) OR (a.department_id IS NULL AND b.department_id IS NULL))"
 				." AND a.from_date <= b.to_date AND b.from_date <= a.to_date"
 		),
@@ -661,7 +660,7 @@ function hrm_migration_profile_check_catalog() {
 			'description' => 'Duplicate nonvoided payslip groups for one employee and payroll period.',
 			'recommendation' => 'Preserve every row and reconcile which result is authoritative; do not delete history.',
 			'requires' => array('payslips' => array('payroll_period_id', 'employee_id', 'status')),
-			'sql' => "SELECT COUNT(*) AS anomaly_count FROM (SELECT 1 FROM {$p}payslips WHERE COALESCE(status, 0) <> 6 GROUP BY payroll_period_id, employee_id HAVING COUNT(*) > 1) profile_groups"
+			'sql' => "SELECT COUNT(*) AS anomaly_count FROM (SELECT 1 FROM ".TB_PREF."payslips WHERE COALESCE(status, 0) <> 6 GROUP BY payroll_period_id, employee_id HAVING COUNT(*) > 1) profile_groups"
 		),
 		array(
 			'key' => 'HRM.DUPLICATE.ATTENDANCE_DAY', 'family' => 'duplicates',
@@ -669,7 +668,7 @@ function hrm_migration_profile_check_catalog() {
 			'description' => 'Duplicate attendance groups for one employee and date.',
 			'recommendation' => 'Determine the authoritative fact and preserve source provenance.',
 			'requires' => array('attendance' => array('employee_id', 'date')),
-			'sql' => "SELECT COUNT(*) AS anomaly_count FROM (SELECT 1 FROM {$p}attendance GROUP BY employee_id, date HAVING COUNT(*) > 1) profile_groups"
+			'sql' => "SELECT COUNT(*) AS anomaly_count FROM (SELECT 1 FROM ".TB_PREF."attendance GROUP BY employee_id, date HAVING COUNT(*) > 1) profile_groups"
 		),
 		array(
 			'key' => 'HRM.OVERLAP.APPROVED_LEAVE', 'family' => 'overlaps',
@@ -677,7 +676,7 @@ function hrm_migration_profile_check_catalog() {
 			'description' => 'Overlapping legacy approved leave requests for one employee.',
 			'recommendation' => 'Classify duplicates and valid concurrent leave without changing approved source rows.',
 			'requires' => array('leave_requests' => array('request_id', 'employee_id', 'from_date', 'to_date', 'status')),
-			'sql' => "SELECT COUNT(*) AS anomaly_count FROM {$p}leave_requests a JOIN {$p}leave_requests b"
+			'sql' => "SELECT COUNT(*) AS anomaly_count FROM ".TB_PREF."leave_requests a JOIN ".TB_PREF."leave_requests b"
 				." ON a.request_id < b.request_id AND a.employee_id = b.employee_id AND a.status = 1 AND b.status = 1"
 				." AND a.from_date <= b.to_date AND b.from_date <= a.to_date"
 		),
@@ -687,8 +686,8 @@ function hrm_migration_profile_check_catalog() {
 			'description' => 'Payroll period or payslip rows with status values outside the verified legacy numeric domain.',
 			'recommendation' => 'Map every status explicitly and retain unknown states as blocking exceptions.',
 			'requires' => array('payroll_periods' => array('status'), 'payslips' => array('status')),
-			'sql' => "SELECT (SELECT COUNT(*) FROM {$p}payroll_periods WHERE status NOT IN (0,1,2,3,4,5,6))"
-				." + (SELECT COUNT(*) FROM {$p}payslips WHERE status NOT IN (0,1,2,3,4,5,6)) AS anomaly_count"
+			'sql' => "SELECT (SELECT COUNT(*) FROM ".TB_PREF."payroll_periods WHERE status NOT IN (0,1,2,3,4,5,6))"
+				." + (SELECT COUNT(*) FROM ".TB_PREF."payslips WHERE status NOT IN (0,1,2,3,4,5,6)) AS anomaly_count"
 		),
 		array(
 			'key' => 'HRM.STATUS.PERIOD_PAYSLIP_MISMATCH', 'family' => 'status',
@@ -696,7 +695,7 @@ function hrm_migration_profile_check_catalog() {
 			'description' => 'Linked period and payslip states that disagree on void or paid truth.',
 			'recommendation' => 'Reconcile status against GL and payment evidence; never infer approval from a later flag.',
 			'requires' => array('payroll_periods' => array('period_id', 'status'), 'payslips' => array('payroll_period_id', 'status', 'payable_amount')),
-			'sql' => "SELECT COUNT(*) AS anomaly_count FROM {$p}payslips p JOIN {$p}payroll_periods pp ON pp.period_id = p.payroll_period_id"
+			'sql' => "SELECT COUNT(*) AS anomaly_count FROM ".TB_PREF."payslips p JOIN ".TB_PREF."payroll_periods pp ON pp.period_id = p.payroll_period_id"
 				." WHERE (pp.status = 6 AND p.status <> 6) OR (pp.status <> 6 AND p.status = 6)"
 				." OR (pp.status = 4 AND p.payable_amount > 0 AND (p.status < 3 OR p.status >= 6))"
 		),
@@ -706,7 +705,7 @@ function hrm_migration_profile_check_catalog() {
 			'description' => 'Nonvoided payslip headers whose gross, deduction, net, or payable arithmetic differs beyond 0.01.',
 			'recommendation' => 'Preserve the historical row, classify the difference, and block certified target history use.',
 			'requires' => array('payslips' => array('gross_salary', 'total_deductions', 'net_salary', 'payable_amount', 'status')),
-			'sql' => "SELECT COUNT(*) AS anomaly_count FROM {$p}payslips WHERE COALESCE(status, 0) <> 6"
+			'sql' => "SELECT COUNT(*) AS anomaly_count FROM ".TB_PREF."payslips WHERE COALESCE(status, 0) <> 6"
 				." AND (ABS(COALESCE(net_salary, 0) - (COALESCE(gross_salary, 0) - COALESCE(total_deductions, 0))) > 0.01"
 				." OR ABS(COALESCE(payable_amount, 0) - COALESCE(net_salary, 0)) > 0.01)"
 		),
@@ -719,9 +718,9 @@ function hrm_migration_profile_check_catalog() {
 				'payroll_periods' => array('period_id', 'total_gross', 'total_deductions', 'total_net', 'total_employer_cost'),
 				'payslips' => array('payroll_period_id', 'gross_salary', 'total_deductions', 'net_salary', 'total_cost', 'status')
 			),
-			'sql' => "SELECT COUNT(*) AS anomaly_count FROM {$p}payroll_periods pp LEFT JOIN ("
+			'sql' => "SELECT COUNT(*) AS anomaly_count FROM ".TB_PREF."payroll_periods pp LEFT JOIN ("
 				."SELECT payroll_period_id, SUM(COALESCE(gross_salary,0)) gross_total, SUM(COALESCE(total_deductions,0)) deduction_total, SUM(COALESCE(net_salary,0)) net_total, SUM(COALESCE(total_cost,0)) cost_total"
-				." FROM {$p}payslips WHERE COALESCE(status,0) <> 6 GROUP BY payroll_period_id"
+				." FROM ".TB_PREF."payslips WHERE COALESCE(status,0) <> 6 GROUP BY payroll_period_id"
 				.") p ON p.payroll_period_id = pp.period_id"
 				." WHERE ABS(COALESCE(pp.total_gross,0) - COALESCE(p.gross_total,0)) > 0.01"
 				." OR ABS(COALESCE(pp.total_deductions,0) - COALESCE(p.deduction_total,0)) > 0.01"
@@ -734,8 +733,8 @@ function hrm_migration_profile_check_catalog() {
 			'description' => 'Posted or paid payslips without a matching legacy payroll GL transaction.',
 			'recommendation' => 'Investigate the existing reference; never create or repost a historical journal during profiling.',
 			'requires' => array('payslips' => array('trans_no', 'status'), 'gl_trans' => array('type', 'type_no')),
-			'sql' => "SELECT COUNT(*) AS anomaly_count FROM {$p}payslips p WHERE p.status IN (2,3,4,5)"
-				." AND NOT EXISTS (SELECT 1 FROM {$p}gl_trans g WHERE g.type = 80 AND g.type_no = p.trans_no)"
+			'sql' => "SELECT COUNT(*) AS anomaly_count FROM ".TB_PREF."payslips p WHERE p.status IN (2,3,4,5)"
+				." AND NOT EXISTS (SELECT 1 FROM ".TB_PREF."gl_trans g WHERE g.type = 80 AND g.type_no = p.trans_no)"
 		),
 		array(
 			'key' => 'HRM.DOWNSTREAM.PAYROLL_GL_UNBALANCED', 'family' => 'downstream',
@@ -743,7 +742,7 @@ function hrm_migration_profile_check_catalog() {
 			'description' => 'Legacy payroll GL transaction groups that do not balance within 0.01.',
 			'recommendation' => 'Reconcile existing lines and linked source; do not insert balancing history.',
 			'requires' => array('gl_trans' => array('type', 'type_no', 'amount')),
-			'sql' => "SELECT COUNT(*) AS anomaly_count FROM (SELECT type_no FROM {$p}gl_trans WHERE type = 80 GROUP BY type_no HAVING ABS(SUM(COALESCE(amount,0))) > 0.01) profile_groups"
+			'sql' => "SELECT COUNT(*) AS anomaly_count FROM (SELECT type_no FROM ".TB_PREF."gl_trans WHERE type = 80 GROUP BY type_no HAVING ABS(SUM(COALESCE(amount,0))) > 0.01) profile_groups"
 		),
 		array(
 			'key' => 'HRM.DOWNSTREAM.PAYMENT_REFERENCE_MISSING', 'family' => 'downstream',
@@ -751,8 +750,8 @@ function hrm_migration_profile_check_catalog() {
 			'description' => 'Positive paid payslips with no payment reference or no matching bank transaction.',
 			'recommendation' => 'Reconcile amount, account, date, and reference; never fabricate a payment.',
 			'requires' => array('payslips' => array('status', 'payable_amount', 'payment_trans_no'), 'bank_trans' => array('type', 'trans_no')),
-			'sql' => "SELECT COUNT(*) AS anomaly_count FROM {$p}payslips p WHERE p.status IN (3,4,5) AND p.payable_amount > 0"
-				." AND (p.payment_trans_no IS NULL OR p.payment_trans_no = 0 OR NOT EXISTS (SELECT 1 FROM {$p}bank_trans b WHERE b.type = 1 AND b.trans_no = p.payment_trans_no))"
+			'sql' => "SELECT COUNT(*) AS anomaly_count FROM ".TB_PREF."payslips p WHERE p.status IN (3,4,5) AND p.payable_amount > 0"
+				." AND (p.payment_trans_no IS NULL OR p.payment_trans_no = 0 OR NOT EXISTS (SELECT 1 FROM ".TB_PREF."bank_trans b WHERE b.type = 1 AND b.trans_no = p.payment_trans_no))"
 		),
 		array(
 			'key' => 'HRM.DOWNSTREAM.PAYMENT_GL_UNBALANCED', 'family' => 'downstream',
@@ -760,7 +759,7 @@ function hrm_migration_profile_check_catalog() {
 			'description' => 'Referenced payroll payment GL groups that do not balance within 0.01.',
 			'recommendation' => 'Use controlled reconciliation and reversal handling; never edit posted GL lines.',
 			'requires' => array('payslips' => array('payment_trans_no'), 'gl_trans' => array('type', 'type_no', 'amount')),
-			'sql' => "SELECT COUNT(*) AS anomaly_count FROM (SELECT g.type_no FROM {$p}gl_trans g JOIN {$p}payslips p ON p.payment_trans_no = g.type_no WHERE g.type = 1 GROUP BY g.type_no HAVING ABS(SUM(COALESCE(g.amount,0))) > 0.01) profile_groups"
+			'sql' => "SELECT COUNT(*) AS anomaly_count FROM (SELECT g.type_no FROM ".TB_PREF."gl_trans g JOIN ".TB_PREF."payslips p ON p.payment_trans_no = g.type_no WHERE g.type = 1 GROUP BY g.type_no HAVING ABS(SUM(COALESCE(g.amount,0))) > 0.01) profile_groups"
 		),
 		array(
 			'key' => 'HRM.ATTACHMENT.BROKEN_LINK', 'family' => 'attachments',
@@ -768,7 +767,7 @@ function hrm_migration_profile_check_catalog() {
 			'description' => 'Employee documents whose nonnull core attachment link does not resolve.',
 			'recommendation' => 'Quarantine the mapping and retain legacy metadata until content is verified.',
 			'requires' => array('employee_documents' => array('attachment_id'), 'attachments' => array('id')),
-			'sql' => "SELECT COUNT(*) AS anomaly_count FROM {$p}employee_documents d LEFT JOIN {$p}attachments a ON a.id = d.attachment_id WHERE d.attachment_id IS NOT NULL AND a.id IS NULL"
+			'sql' => "SELECT COUNT(*) AS anomaly_count FROM ".TB_PREF."employee_documents d LEFT JOIN ".TB_PREF."attachments a ON a.id = d.attachment_id WHERE d.attachment_id IS NOT NULL AND a.id IS NULL"
 		),
 		array(
 			'key' => 'HRM.ATTACHMENT.TYPE_OR_OWNER_MISMATCH', 'family' => 'attachments',
@@ -779,7 +778,7 @@ function hrm_migration_profile_check_catalog() {
 				'employee_documents' => array('attachment_id', 'employee_id'),
 				'attachments' => array('id', 'type_no', 'trans_no'), 'employees' => array('employee_id', 'employee_number')
 			),
-			'sql' => "SELECT COUNT(*) AS anomaly_count FROM {$p}employee_documents d JOIN {$p}attachments a ON a.id = d.attachment_id LEFT JOIN {$p}employees e ON e.employee_id = d.employee_id WHERE a.type_no <> 46 OR e.employee_number IS NULL OR a.trans_no <> e.employee_number"
+			'sql' => "SELECT COUNT(*) AS anomaly_count FROM ".TB_PREF."employee_documents d JOIN ".TB_PREF."attachments a ON a.id = d.attachment_id LEFT JOIN ".TB_PREF."employees e ON e.employee_id = d.employee_id WHERE a.type_no <> 46 OR e.employee_number IS NULL OR a.trans_no <> e.employee_number"
 		),
 		array(
 			'key' => 'HRM.ATTACHMENT.ORPHAN_CORE_RECORD', 'family' => 'attachments',
@@ -787,7 +786,7 @@ function hrm_migration_profile_check_catalog() {
 			'description' => 'Core employee attachment records with no employee-document link.',
 			'recommendation' => 'Inventory content and retention state before any cleanup decision.',
 			'requires' => array('employee_documents' => array('attachment_id'), 'attachments' => array('id', 'type_no')),
-			'sql' => "SELECT COUNT(*) AS anomaly_count FROM {$p}attachments a WHERE a.type_no = 46 AND NOT EXISTS (SELECT 1 FROM {$p}employee_documents d WHERE d.attachment_id = a.id)"
+			'sql' => "SELECT COUNT(*) AS anomaly_count FROM ".TB_PREF."attachments a WHERE a.type_no = 46 AND NOT EXISTS (SELECT 1 FROM ".TB_PREF."employee_documents d WHERE d.attachment_id = a.id)"
 		),
 		array(
 			'key' => 'HRM.ATTACHMENT.LEGACY_PATH_ONLY', 'family' => 'attachments',
@@ -795,7 +794,7 @@ function hrm_migration_profile_check_catalog() {
 			'description' => 'Employee documents that retain only a legacy raw file path.',
 			'recommendation' => 'Keep authorized fallback read-only and route the later attachment item through inventory, hash, quarantine, and restore testing.',
 			'requires' => array('employee_documents' => array('file_path', 'attachment_id')),
-			'sql' => "SELECT COUNT(*) AS anomaly_count FROM {$p}employee_documents WHERE TRIM(COALESCE(file_path, '')) <> '' AND attachment_id IS NULL"
+			'sql' => "SELECT COUNT(*) AS anomaly_count FROM ".TB_PREF."employee_documents WHERE TRIM(COALESCE(file_path, '')) <> '' AND attachment_id IS NULL"
 		),
 		array(
 			'key' => 'HRM.ATTACHMENT.DATE_INVALID', 'family' => 'dates',
@@ -803,7 +802,7 @@ function hrm_migration_profile_check_catalog() {
 			'description' => 'Employee document rows whose expiry date precedes the issue date.',
 			'recommendation' => 'Correct or explicitly accept the metadata exception without altering document bytes.',
 			'requires' => array('employee_documents' => array('issue_date', 'expiry_date')),
-			'sql' => "SELECT COUNT(*) AS anomaly_count FROM {$p}employee_documents WHERE issue_date IS NOT NULL AND expiry_date IS NOT NULL AND issue_date <> '0000-00-00' AND expiry_date <> '0000-00-00' AND expiry_date < issue_date"
+			'sql' => "SELECT COUNT(*) AS anomaly_count FROM ".TB_PREF."employee_documents WHERE issue_date IS NOT NULL AND expiry_date IS NOT NULL AND issue_date <> '0000-00-00' AND expiry_date <> '0000-00-00' AND expiry_date < issue_date"
 		)
 	);
 }

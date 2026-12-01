@@ -155,23 +155,23 @@ if ($employee_filter != '' && $employee_filter != ALL_TEXT)
     $where[] = "p.$employee_col = ".db_escape($employee_filter);
 $where[] = payslip_period_overlap_condition($table_name, $_POST['from_date'], $_POST['to_date'], 'p');
 
-$sql = "SELECT p.$id_col AS payslip_no,
-        CONCAT(p.$employee_col, ' ', TRIM(CONCAT(COALESCE(e.first_name,''), ' ', COALESCE(e.last_name,'')))) employee_label,
-        p.$employee_col AS employee_id,
-        $from_expr AS from_date,
-        $to_expr AS to_date,
-        $gross_expr AS gross_amount,
-        $ded_expr AS deduction_amount,
-        $net_expr AS net_amount,
-        $ref_expr AS reference
+$sql = "SELECT p.".$id_col." AS payslip_no,
+        CONCAT(p.".$employee_col.", ' ', TRIM(CONCAT(COALESCE(e.first_name,''), ' ', COALESCE(e.last_name,'')))) employee_label,
+        p.".$employee_col." AS employee_id,
+        ".$from_expr." AS from_date,
+        ".$to_expr." AS to_date,
+        ".$gross_expr." AS gross_amount,
+        ".$ded_expr." AS deduction_amount,
+        ".$net_expr." AS net_amount,
+        ".$ref_expr." AS reference
     FROM ".TB_PREF.$table_name." p
-    LEFT JOIN ".TB_PREF."employees e ON e.employee_id = p.$employee_col
+    LEFT JOIN ".TB_PREF."employees e ON e.employee_id = p.".$employee_col."
     WHERE ".implode(' AND ', $where);
 
 if (payslip_has_column($table_name, 'from_date'))
-    $sql .= " ORDER BY p.from_date DESC, p.$id_col DESC";
+    $sql .= " ORDER BY p.from_date DESC, p.".$id_col." DESC";
 else
-    $sql .= " ORDER BY p.$id_col DESC";
+    $sql .= " ORDER BY p.".$id_col." DESC";
 
 hrm_log_restricted_employee_projection('payslip_inquiry');
 

@@ -47,9 +47,9 @@ function get_payslip_view_list($limit=200) {
     $emp_col = payslip_has_column($table_name, 'employee_id') ? 'employee_id' : 'emp_id';
     $date_col = payslip_has_column($table_name, 'tran_date') ? 'tran_date' : (payslip_has_column($table_name, 'from_date') ? 'from_date' : $id_col);
 
-    $sql = "SELECT p.$id_col id, p.$emp_col employee_code, p.from_date, p.to_date
+    $sql = "SELECT p.".$id_col." id, p.".$emp_col." employee_code, p.from_date, p.to_date
         FROM ".TB_PREF.$table_name." p
-        ORDER BY p.$date_col DESC, p.$id_col DESC
+        ORDER BY p.".$date_col." DESC, p.".$id_col." DESC
         LIMIT ".(int)$limit;
     $result = db_query($sql, 'could not get payslip list');
 

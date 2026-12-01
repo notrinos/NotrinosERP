@@ -106,14 +106,14 @@ function get_report_payslips($year, $month, $department_id=0, $employee_id='') {
     if ((int)$department_id > 0 && employee_table_exists('employees'))
         $where[] = "e.department_id = ".db_escape((int)$department_id);
 
-    $sql = "SELECT p.*, p.$id_col payslip_row_id, p.$emp_col employee_code,
-        $select_name,
+    $sql = "SELECT p.*, p.".$id_col." payslip_row_id, p.".$emp_col." employee_code,
+        ".$select_name.",
         COALESCE(d.department_name, '') department_name
         FROM ".TB_PREF.$table_name." p
-        $employee_join
-        $department_join
+        ".$employee_join."
+        ".$department_join."
         WHERE ".implode(' AND ', $where)."
-        ORDER BY p.$emp_col, p.$id_col";
+        ORDER BY p.".$emp_col.", p.".$id_col;
 
     return db_query($sql, 'could not retrieve payslip report data');
 }

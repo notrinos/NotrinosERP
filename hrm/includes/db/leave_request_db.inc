@@ -143,7 +143,7 @@ function update_leave_request($request_id, $leave_id, $from_date, $to_date, $day
             days = ".db_escape((float)$days).",
             half_day = ".db_escape((int)$half_day).",
             reason = ".db_escape($reason).",
-            doc_attachment = $doc_sql
+            doc_attachment = ".$doc_sql."
         WHERE request_id = ".db_escape((int)$request_id)."
             AND status = 0";
 
@@ -229,8 +229,8 @@ function sync_leave_request_to_leave_details($request_id) {
                 leave_type_id = ".db_escape((int)$request['leave_id']).",
                 days = ".db_escape((float)$request['days']).",
                 approval_status = ".db_escape($approval_status).",
-                approved_by = $approved_by_sql,
-                approved_date = $approved_date_sql
+                approved_by = ".$approved_by_sql.",
+                approved_date = ".$approved_date_sql."
             WHERE id = ".db_escape((int)$row['id']);
         return db_query($update, 'could not update leave_details from request') !== false;
     } else {

@@ -128,7 +128,7 @@ function print_overtime_report() {
         a.date, a.regular_hours, a.overtime_hours, COALESCE(ot.overtime_name, '') overtime_name
         FROM ".TB_PREF."attendance a
         LEFT JOIN ".TB_PREF."employees e ON e.employee_id = a.employee_id
-        $overtime_join
+        ".$overtime_join."
         WHERE ".implode(' AND ', $where)."
         ORDER BY a.employee_id, a.date";
 

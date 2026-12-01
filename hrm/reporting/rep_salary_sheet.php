@@ -117,16 +117,16 @@ function print_salary_sheet_report() {
     if ($department_id > 0)
         $where[] = "e.department_id = ".db_escape($department_id);
 
-    $sql = "SELECT p.$emp_col employee_id,
+    $sql = "SELECT p.".$emp_col." employee_id,
         TRIM(CONCAT(COALESCE(e.first_name,''), ' ', COALESCE(e.last_name,''))) employee_name,
-        p.$gross_col gross_salary,
+        p.".$gross_col." gross_salary,
         ".($ded_col ? 'p.'.$ded_col : '0')." total_deductions,
         p.$net_col net_salary,
         p.reference
         FROM ".TB_PREF.$table." p
-        LEFT JOIN ".TB_PREF."employees e ON e.employee_id = p.$emp_col
+        LEFT JOIN ".TB_PREF."employees e ON e.employee_id = p.".$emp_col."
         WHERE ".implode(' AND ', $where)."
-        ORDER BY p.$emp_col";
+        ORDER BY p.".$emp_col;
 
     $dec = user_price_dec();
     $res = db_query($sql, 'could not get salary sheet report rows');

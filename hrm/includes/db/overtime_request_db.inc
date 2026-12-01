@@ -146,7 +146,7 @@ function set_overtime_request_status(
 
     $sql = "UPDATE ".TB_PREF."overtime_requests SET
             status = ".db_escape((int)$status).",
-            approved_by = $approved_by_sql,
+            approved_by = ".$approved_by_sql.",
             approval_date = NOW()
         WHERE request_id = ".db_escape((int)$request_id);
     if ($expected_status !== null)

@@ -80,9 +80,9 @@ function print_department_cost_report() {
         $where[] = "e.department_id = ".db_escape($department_id);
 
     $sql = "SELECT COALESCE(d.department_name, 'Unassigned') department_name,
-        SUM(IFNULL(p.$gross_col,0)) gross_total,
+        SUM(IFNULL(p.".$gross_col.",0)) gross_total,
         SUM(IFNULL(".($ded_col ? 'p.'.$ded_col : '0').",0)) ded_total,
-        SUM(IFNULL(p.$net_col,0)) net_total
+        SUM(IFNULL(p.".$net_col.",0)) net_total
         FROM ".TB_PREF.$table." p
         JOIN ".TB_PREF."employees e ON e.employee_id = p.$emp_col
         LEFT JOIN ".TB_PREF."departments d ON d.department_id = e.department_id
