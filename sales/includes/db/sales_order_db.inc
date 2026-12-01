@@ -236,10 +236,10 @@ function update_sales_order($order) {
 	foreach ($order->line_items as $line_index=>$line) {
 		array_push($id_tokeep , $line->id);
 	}
-	$id_list = implode(', ', $id_tokeep);
+	$id_list = implode(', ', array_map('intval', $id_tokeep));
 	
 	$sql = "DELETE FROM ".TB_PREF."sales_order_details WHERE order_no =" . db_escape($order_no) . " AND trans_type=".$order->trans_type;
-	if ($id_list !== '') $sql .= " AND id NOT IN ($id_list)";
+	if ($id_list !== '') $sql .= " AND id NOT IN (".$id_list.")";
 
 	db_query($sql, 'Old order Cannot be Deleted');
 
@@ -607,8 +607,8 @@ function get_sql_for_sales_orders_view($trans_type, $trans_no, $filter, $stock_i
 			$date_before = date2sql($to);
 
 			$by_date = $by_delivery ? 'delivery_date' : 'ord_date';
-			$sql .=  " AND sorder.$by_date >= '$date_after'"
-					." AND sorder.$by_date <= '$date_before'";
+			$sql .=  " AND sorder.".$by_date." >= ".db_escape($date_after)
+					." AND sorder.".$by_date." <= ".db_escape($date_before);
 		}
 		if ($no_auto)
 			$sql .= " AND sorder.reference != 'auto'";
@@ -720,7 +720,9 @@ function is_prepaid_order_open($order_no) {
 }
 
 function last_sales_order_detail($order, $field) {
-	$sql = "SELECT $field
+	if (!db_schema_name_is_plain($field))
+		return false;
+	$sql = "SELECT ".$field."
 		FROM ".TB_PREF."sales_order_details d
 		LEFT JOIN " .TB_PREF."sales_orders o on d.order_no=o.order_no
 		WHERE debtor_no=" . db_escape($order->customer_id) . "

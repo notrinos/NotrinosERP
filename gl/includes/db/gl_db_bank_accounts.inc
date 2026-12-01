@@ -219,8 +219,8 @@ function get_max_reconciled($date, $bank_account) {
 	$date = $date == 0 ? '0000-00-00' : date2sql($date);
 
 	$sql = "SELECT MAX(reconciled) as last_date,
-		SUM(IF(reconciled <= '$date', amount, 0)) as end_balance,
-		SUM(IF(reconciled < '$date', amount, 0)) as beg_balance,
+		SUM(IF(reconciled <= ".db_escape($date).", amount, 0)) as end_balance,
+		SUM(IF(reconciled < ".db_escape($date).", amount, 0)) as beg_balance,
 		SUM(amount) as total
 		FROM ".TB_PREF."bank_trans trans
 		WHERE bank_act=".db_escape($bank_account);
@@ -274,7 +274,7 @@ function get_default_bank_account($curr=null) {
 	if (!isset($curr))
 		$curr = $home_curr;
 
-	$sql = "SELECT b.*, b.bank_curr_code='$home_curr' as fall_back FROM ".TB_PREF."bank_accounts b WHERE b.bank_curr_code=".db_escape($curr)." OR b.bank_curr_code='$home_curr' ORDER BY fall_back, dflt_curr_act desc";
+	$sql = "SELECT b.*, b.bank_curr_code=".db_escape($home_curr)." as fall_back FROM ".TB_PREF."bank_accounts b WHERE b.bank_curr_code=".db_escape($curr)." OR b.bank_curr_code=".db_escape($home_curr)." ORDER BY fall_back, dflt_curr_act desc";
 
 	$result = db_query($sql, 'could not retreive default bank account');
 

@@ -50,7 +50,7 @@ function get_serial_lifecycle_events($serial_id) {
 		LEFT JOIN " . TB_PREF . "locations fl ON sm.from_loc = fl.loc_code
 		LEFT JOIN " . TB_PREF . "locations tl ON sm.to_loc = tl.loc_code
 		LEFT JOIN " . TB_PREF . "users u ON sm.created_by = u.id
-		WHERE sm.serial_id = $serial_id
+		WHERE sm.serial_id = ".(int)$serial_id."
 		ORDER BY sm.tran_date DESC, sm.id DESC";
 	$result = db_query($sql, 'could not get serial movements for lifecycle');
 	while ($row = db_fetch($result)) {
@@ -80,7 +80,7 @@ function get_serial_lifecycle_events($serial_id) {
 		FROM " . TB_PREF . "quality_inspections qi
 		LEFT JOIN " . TB_PREF . "users u ON qi.created_by = u.id
 		LEFT JOIN " . TB_PREF . "users insp ON qi.inspector_id = insp.id
-		WHERE qi.serial_id = $serial_id
+		WHERE qi.serial_id = ".(int)$serial_id."
 		ORDER BY qi.inspection_date DESC";
 	$result = db_query($sql, 'could not get QC events for lifecycle');
 	while ($row = db_fetch($result)) {
@@ -110,7 +110,7 @@ function get_serial_lifecycle_events($serial_id) {
 		FROM " . TB_PREF . "warranty_claims wc
 		LEFT JOIN " . TB_PREF . "debtors_master dm ON wc.customer_id = dm.debtor_no
 		LEFT JOIN " . TB_PREF . "users u ON wc.created_by = u.id
-		WHERE wc.serial_id = $serial_id
+		WHERE wc.serial_id = ".(int)$serial_id."
 		ORDER BY wc.claim_date DESC";
 	$result = db_query($sql, 'could not get warranty events for lifecycle');
 	while ($row = db_fetch($result)) {
@@ -140,7 +140,7 @@ function get_serial_lifecycle_events($serial_id) {
 			rc.severity, rc.created_at AS campaign_created_at
 		FROM " . TB_PREF . "recall_items ri
 		INNER JOIN " . TB_PREF . "recall_campaigns rc ON ri.recall_id = rc.id
-		WHERE ri.serial_id = $serial_id
+		WHERE ri.serial_id = ".(int)$serial_id."
 		ORDER BY ri.notification_date DESC";
 	$result = db_query($sql, 'could not get recall events for lifecycle');
 	while ($row = db_fetch($result)) {
@@ -197,7 +197,7 @@ function get_batch_lifecycle_events($batch_id) {
 		FROM " . TB_PREF . "batch_movements bm
 		LEFT JOIN " . TB_PREF . "locations l ON bm.loc_code = l.loc_code
 		LEFT JOIN " . TB_PREF . "users u ON bm.created_by = u.id
-		WHERE bm.batch_id = $batch_id
+		WHERE bm.batch_id = ".(int)$batch_id."
 		ORDER BY bm.tran_date DESC, bm.id DESC";
 	$result = db_query($sql, 'could not get batch movements for lifecycle');
 	while ($row = db_fetch($result)) {
@@ -228,7 +228,7 @@ function get_batch_lifecycle_events($batch_id) {
 		FROM " . TB_PREF . "quality_inspections qi
 		LEFT JOIN " . TB_PREF . "users u ON qi.created_by = u.id
 		LEFT JOIN " . TB_PREF . "users insp ON qi.inspector_id = insp.id
-		WHERE qi.batch_id = $batch_id
+		WHERE qi.batch_id = ".(int)$batch_id."
 		ORDER BY qi.inspection_date DESC";
 	$result = db_query($sql, 'could not get batch QC events for lifecycle');
 	while ($row = db_fetch($result)) {
@@ -254,7 +254,7 @@ function get_batch_lifecycle_events($batch_id) {
 			rc.severity, rc.created_at AS campaign_created_at
 		FROM " . TB_PREF . "recall_items ri
 		INNER JOIN " . TB_PREF . "recall_campaigns rc ON ri.recall_id = rc.id
-		WHERE ri.batch_id = $batch_id
+		WHERE ri.batch_id = ".(int)$batch_id."
 		ORDER BY ri.notification_date DESC";
 	$result = db_query($sql, 'could not get batch recall events for lifecycle');
 	while ($row = db_fetch($result)) {
@@ -318,7 +318,7 @@ function trace_batch_forward_to_customers($batch_id) {
 		INNER JOIN " . TB_PREF . "debtor_trans dt ON dt.trans_no = smov.trans_no AND dt.type = " . ST_CUSTDELIVERY . "
 		INNER JOIN " . TB_PREF . "debtors_master dm ON dt.debtor_no = dm.debtor_no
 		WHERE smov.type = " . ST_CUSTDELIVERY . "
-		AND smov.batch_id = $batch_id
+		AND smov.batch_id = ".(int)$batch_id."
 		AND smov.qty < 0
 		ORDER BY smov.tran_date DESC";
 	$result = db_query($sql, 'could not trace batch direct deliveries');
@@ -345,7 +345,7 @@ function trace_batch_forward_to_customers($batch_id) {
 			AND (smov.serial_id = pt.finished_serial_id OR smov.batch_id = pt.finished_batch_id)
 		INNER JOIN " . TB_PREF . "debtor_trans dt ON dt.trans_no = smov.trans_no AND dt.type = " . ST_CUSTDELIVERY . "
 		INNER JOIN " . TB_PREF . "debtors_master dm ON dt.debtor_no = dm.debtor_no
-		WHERE pt.component_batch_id = $batch_id
+		WHERE pt.component_batch_id = ".(int)$batch_id."
 		ORDER BY smov.tran_date DESC";
 	$result = db_query($sql, 'could not trace batch production deliveries');
 	while ($row = db_fetch($result)) {
@@ -380,7 +380,7 @@ function trace_serial_reverse_to_components($serial_id) {
 		LEFT JOIN " . TB_PREF . "stock_master csm ON pt.component_stock_id = csm.stock_id
 		LEFT JOIN " . TB_PREF . "serial_numbers csn ON pt.component_serial_id = csn.id
 		LEFT JOIN " . TB_PREF . "stock_batches cb ON pt.component_batch_id = cb.id
-		WHERE pt.finished_serial_id = $serial_id
+		WHERE pt.finished_serial_id = ".(int)$serial_id."
 		ORDER BY pt.component_stock_id, pt.created_at DESC";
 	return db_query($sql, 'could not trace serial reverse to components');
 }
@@ -409,7 +409,7 @@ function trace_serial_forward_to_products($serial_id) {
 		LEFT JOIN " . TB_PREF . "serial_numbers fsn ON pt.finished_serial_id = fsn.id
 		LEFT JOIN " . TB_PREF . "stock_batches fsb ON pt.finished_batch_id = fsb.id
 		LEFT JOIN " . TB_PREF . "stock_master csm ON pt.component_stock_id = csm.stock_id
-		WHERE pt.component_serial_id = $serial_id
+		WHERE pt.component_serial_id = ".(int)$serial_id."
 		ORDER BY pt.created_at DESC";
 	return db_query($sql, 'could not trace serial forward to products');
 }
@@ -436,7 +436,7 @@ function get_serial_delivery_history($serial_id) {
 		INNER JOIN " . TB_PREF . "debtor_trans dt ON dt.trans_no = smov.trans_no AND dt.type = " . ST_CUSTDELIVERY . "
 		INNER JOIN " . TB_PREF . "debtors_master dm ON dt.debtor_no = dm.debtor_no
 		WHERE smov.type = " . ST_CUSTDELIVERY . "
-		AND smov.serial_id = $serial_id
+		AND smov.serial_id = ".(int)$serial_id."
 		ORDER BY smov.tran_date DESC";
 	$result = db_query($sql, 'could not get serial delivery history');
 	while ($row = db_fetch($result)) {
@@ -467,7 +467,7 @@ function get_serial_receipt_history($serial_id) {
 		LEFT JOIN " . TB_PREF . "grn_batch grn ON grn.id = smov.trans_no AND smov.type = " . ST_SUPPRECEIVE . "
 		LEFT JOIN " . TB_PREF . "suppliers s ON grn.supplier_id = s.supplier_id
 		WHERE smov.type = " . ST_SUPPRECEIVE . "
-		AND smov.serial_id = $serial_id
+		AND smov.serial_id = ".(int)$serial_id."
 		ORDER BY smov.tran_date DESC";
 	$result = db_query($sql, 'could not get serial receipt history');
 	while ($row = db_fetch($result)) {
@@ -495,21 +495,21 @@ function get_serial_lifecycle_summary($serial_id) {
 	);
 
 	$sql = "SELECT COUNT(*) AS cnt, MIN(tran_date) AS first_date, MAX(tran_date) AS last_date
-		FROM " . TB_PREF . "serial_movements WHERE serial_id = $serial_id";
+		FROM " . TB_PREF . "serial_movements WHERE serial_id = ".(int)$serial_id;
 	$row = db_fetch(db_query($sql, 'count serial movements'));
 	$summary['total_movements'] = (int)$row['cnt'];
 	$summary['first_event_date'] = $row['first_date'];
 	$summary['last_event_date'] = $row['last_date'];
 
-	$sql = "SELECT COUNT(*) AS cnt FROM " . TB_PREF . "quality_inspections WHERE serial_id = $serial_id";
+	$sql = "SELECT COUNT(*) AS cnt FROM " . TB_PREF . "quality_inspections WHERE serial_id = ".(int)$serial_id;
 	$row = db_fetch(db_query($sql, 'count serial QC'));
 	$summary['total_inspections'] = (int)$row['cnt'];
 
-	$sql = "SELECT COUNT(*) AS cnt FROM " . TB_PREF . "warranty_claims WHERE serial_id = $serial_id";
+	$sql = "SELECT COUNT(*) AS cnt FROM " . TB_PREF . "warranty_claims WHERE serial_id = ".(int)$serial_id;
 	$row = db_fetch(db_query($sql, 'count serial warranty'));
 	$summary['total_warranty_claims'] = (int)$row['cnt'];
 
-	$sql = "SELECT COUNT(*) AS cnt FROM " . TB_PREF . "recall_items WHERE serial_id = $serial_id";
+	$sql = "SELECT COUNT(*) AS cnt FROM " . TB_PREF . "recall_items WHERE serial_id = ".(int)$serial_id;
 	$row = db_fetch(db_query($sql, 'count serial recalls'));
 	$summary['total_recalls'] = (int)$row['cnt'];
 
@@ -543,7 +543,7 @@ function get_batch_lifecycle_summary($batch_id) {
 	$sql = "SELECT COUNT(*) AS cnt, MIN(tran_date) AS first_date, MAX(tran_date) AS last_date,
 			SUM(CASE WHEN quantity > 0 THEN quantity ELSE 0 END) AS total_in,
 			SUM(CASE WHEN quantity < 0 THEN ABS(quantity) ELSE 0 END) AS total_out
-		FROM " . TB_PREF . "batch_movements WHERE batch_id = $batch_id";
+		FROM " . TB_PREF . "batch_movements WHERE batch_id = ".(int)$batch_id;
 	$row = db_fetch(db_query($sql, 'count batch movements'));
 	$summary['total_movements'] = (int)$row['cnt'];
 	$summary['first_event_date'] = $row['first_date'];
@@ -551,11 +551,11 @@ function get_batch_lifecycle_summary($batch_id) {
 	$summary['total_inbound'] = (float)$row['total_in'];
 	$summary['total_outbound'] = (float)$row['total_out'];
 
-	$sql = "SELECT COUNT(*) AS cnt FROM " . TB_PREF . "quality_inspections WHERE batch_id = $batch_id";
+	$sql = "SELECT COUNT(*) AS cnt FROM " . TB_PREF . "quality_inspections WHERE batch_id = ".(int)$batch_id;
 	$row = db_fetch(db_query($sql, 'count batch QC'));
 	$summary['total_inspections'] = (int)$row['cnt'];
 
-	$sql = "SELECT COUNT(*) AS cnt FROM " . TB_PREF . "recall_items WHERE batch_id = $batch_id";
+	$sql = "SELECT COUNT(*) AS cnt FROM " . TB_PREF . "recall_items WHERE batch_id = ".(int)$batch_id;
 	$row = db_fetch(db_query($sql, 'count batch recalls'));
 	$summary['total_recalls'] = (int)$row['cnt'];
 
@@ -698,7 +698,7 @@ function trace_batch_forward_to_products($batch_id) {
 		LEFT JOIN " . TB_PREF . "serial_numbers fsn ON pt.finished_serial_id = fsn.id
 		LEFT JOIN " . TB_PREF . "stock_batches fsb ON pt.finished_batch_id = fsb.id
 		LEFT JOIN " . TB_PREF . "stock_master csm ON pt.component_stock_id = csm.stock_id
-		WHERE pt.component_batch_id = $batch_id
+		WHERE pt.component_batch_id = ".(int)$batch_id."
 		ORDER BY pt.created_at DESC";
 	return db_query($sql, 'could not trace batch forward to products');
 }
@@ -728,7 +728,7 @@ function trace_batch_reverse_to_components($batch_id) {
 		LEFT JOIN " . TB_PREF . "stock_master csm ON pt.component_stock_id = csm.stock_id
 		LEFT JOIN " . TB_PREF . "serial_numbers csn ON pt.component_serial_id = csn.id
 		LEFT JOIN " . TB_PREF . "stock_batches cb ON pt.component_batch_id = cb.id
-		WHERE pt.finished_batch_id = $batch_id
+		WHERE pt.finished_batch_id = ".(int)$batch_id."
 		ORDER BY pt.component_stock_id, pt.created_at DESC";
 	return db_query($sql, 'could not trace batch reverse to components');
 }

@@ -51,11 +51,11 @@ function get_customer_equipment($customer_id, $stock_id = '', $warranty_filter =
 			sn.batch_id, sb.batch_no,
 			CASE
 				WHEN sn.warranty_end IS NULL THEN 'none'
-				WHEN sn.warranty_end < '$today' THEN 'expired'
-				WHEN sn.warranty_end <= '$soon' THEN 'expiring_soon'
+				WHEN sn.warranty_end < ".db_escape($today)." THEN 'expired'
+				WHEN sn.warranty_end <= ".db_escape($soon)." THEN 'expiring_soon'
 				ELSE 'active'
 			END AS warranty_status,
-			DATEDIFF(sn.warranty_end, '$today') AS warranty_days_remaining,
+			DATEDIFF(sn.warranty_end, ".db_escape($today).") AS warranty_days_remaining,
 			(SELECT COUNT(*) FROM " . TB_PREF . "warranty_claims wc
 			 WHERE wc.serial_id = sn.id AND wc.customer_id = " . (int)$customer_id . "
 			) AS claim_count,
@@ -77,13 +77,13 @@ function get_customer_equipment($customer_id, $stock_id = '', $warranty_filter =
 
 	switch ($warranty_filter) {
 		case 'active':
-			$sql .= " AND sn.warranty_end IS NOT NULL AND sn.warranty_end >= '$today'";
+			$sql .= " AND sn.warranty_end IS NOT NULL AND sn.warranty_end >= ".db_escape($today);
 			break;
 		case 'expired':
-			$sql .= " AND sn.warranty_end IS NOT NULL AND sn.warranty_end < '$today'";
+			$sql .= " AND sn.warranty_end IS NOT NULL AND sn.warranty_end < ".db_escape($today);
 			break;
 		case 'expiring_soon':
-			$sql .= " AND sn.warranty_end IS NOT NULL AND sn.warranty_end >= '$today' AND sn.warranty_end <= '$soon'";
+			$sql .= " AND sn.warranty_end IS NOT NULL AND sn.warranty_end >= ".db_escape($today)." AND sn.warranty_end <= ".db_escape($soon);
 			break;
 	}
 
@@ -117,13 +117,13 @@ function count_customer_equipment($customer_id, $stock_id = '', $warranty_filter
 
 	switch ($warranty_filter) {
 		case 'active':
-			$sql .= " AND sn.warranty_end IS NOT NULL AND sn.warranty_end >= '$today'";
+			$sql .= " AND sn.warranty_end IS NOT NULL AND sn.warranty_end >= ".db_escape($today);
 			break;
 		case 'expired':
-			$sql .= " AND sn.warranty_end IS NOT NULL AND sn.warranty_end < '$today'";
+			$sql .= " AND sn.warranty_end IS NOT NULL AND sn.warranty_end < ".db_escape($today);
 			break;
 		case 'expiring_soon':
-			$sql .= " AND sn.warranty_end IS NOT NULL AND sn.warranty_end >= '$today' AND sn.warranty_end <= '$soon'";
+			$sql .= " AND sn.warranty_end IS NOT NULL AND sn.warranty_end >= ".db_escape($today)." AND sn.warranty_end <= ".db_escape($soon);
 			break;
 	}
 
@@ -145,9 +145,9 @@ function get_customer_equipment_summary($customer_id)
 
 	$sql = "SELECT
 		COUNT(*) AS total,
-		SUM(CASE WHEN sn.warranty_end IS NOT NULL AND sn.warranty_end >= '$today' AND sn.warranty_end > '$soon' THEN 1 ELSE 0 END) AS active_warranty,
-		SUM(CASE WHEN sn.warranty_end IS NOT NULL AND sn.warranty_end < '$today' THEN 1 ELSE 0 END) AS expired_warranty,
-		SUM(CASE WHEN sn.warranty_end IS NOT NULL AND sn.warranty_end >= '$today' AND sn.warranty_end <= '$soon' THEN 1 ELSE 0 END) AS expiring_soon,
+		SUM(CASE WHEN sn.warranty_end IS NOT NULL AND sn.warranty_end >= ".db_escape($today)." AND sn.warranty_end > ".db_escape($soon)." THEN 1 ELSE 0 END) AS active_warranty,
+		SUM(CASE WHEN sn.warranty_end IS NOT NULL AND sn.warranty_end < ".db_escape($today)." THEN 1 ELSE 0 END) AS expired_warranty,
+		SUM(CASE WHEN sn.warranty_end IS NOT NULL AND sn.warranty_end >= ".db_escape($today)." AND sn.warranty_end <= ".db_escape($soon)." THEN 1 ELSE 0 END) AS expiring_soon,
 		SUM(CASE WHEN sn.warranty_end IS NULL THEN 1 ELSE 0 END) AS no_warranty
 		FROM " . TB_PREF . "serial_numbers sn
 		WHERE sn.customer_id = " . (int)$customer_id
@@ -281,11 +281,11 @@ function get_sql_for_customer_equipment($customer_id, $stock_id = '', $warranty_
 			sn.batch_id, sb.batch_no,
 			CASE
 				WHEN sn.warranty_end IS NULL THEN 'none'
-				WHEN sn.warranty_end < '$today' THEN 'expired'
-				WHEN sn.warranty_end <= '$soon' THEN 'expiring_soon'
+				WHEN sn.warranty_end < ".db_escape($today)." THEN 'expired'
+				WHEN sn.warranty_end <= ".db_escape($soon)." THEN 'expiring_soon'
 				ELSE 'active'
 			END AS warranty_status,
-			DATEDIFF(sn.warranty_end, '$today') AS warranty_days_remaining,
+			DATEDIFF(sn.warranty_end, ".db_escape($today).") AS warranty_days_remaining,
 			(SELECT COUNT(*) FROM " . TB_PREF . "warranty_claims wc
 			 WHERE wc.serial_id = sn.id AND wc.customer_id = " . (int)$customer_id . "
 			) AS claim_count
@@ -303,13 +303,13 @@ function get_sql_for_customer_equipment($customer_id, $stock_id = '', $warranty_
 
 	switch ($warranty_filter) {
 		case 'active':
-			$sql .= " AND sn.warranty_end IS NOT NULL AND sn.warranty_end >= '$today'";
+			$sql .= " AND sn.warranty_end IS NOT NULL AND sn.warranty_end >= ".db_escape($today);
 			break;
 		case 'expired':
-			$sql .= " AND sn.warranty_end IS NOT NULL AND sn.warranty_end < '$today'";
+			$sql .= " AND sn.warranty_end IS NOT NULL AND sn.warranty_end < ".db_escape($today);
 			break;
 		case 'expiring_soon':
-			$sql .= " AND sn.warranty_end IS NOT NULL AND sn.warranty_end >= '$today' AND sn.warranty_end <= '$soon'";
+			$sql .= " AND sn.warranty_end IS NOT NULL AND sn.warranty_end >= ".db_escape($today)." AND sn.warranty_end <= ".db_escape($soon);
 			break;
 	}
 

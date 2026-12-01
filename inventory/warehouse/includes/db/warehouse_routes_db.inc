@@ -545,7 +545,7 @@ function resolve_route($warehouse_loc_code, $route_type, $stock_id = null) {
 		$route_col = 'default_route_out';
 
 	if ($route_col !== null) {
-		$sql = "SELECT $route_col FROM " . TB_PREF . "locations WHERE loc_code=" . db_escape($warehouse_loc_code);
+		$sql = "SELECT ".$route_col." FROM " . TB_PREF . "locations WHERE loc_code=" . db_escape($warehouse_loc_code);
 		$result = db_query($sql, 'could not get location default route');
 		$loc = db_fetch($result);
 		if ($loc && $loc[$route_col]) {

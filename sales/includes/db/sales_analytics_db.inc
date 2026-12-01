@@ -40,7 +40,7 @@ function set_kpi_cache($kpi_type, $period_key, $dimension_key, $value_1, $value_
                 (kpi_type, period_key, dimension_key, value_1, value_2, value_3, detail_json, updated_at)
             VALUES (".db_escape($kpi_type).", ".db_escape($period_key).", ".db_escape($dimension_key).",
                 ".db_escape((float)$value_1).", ".db_escape((float)$value_2).", ".db_escape((float)$value_3).",
-                $detail_json, NOW())
+                ".$detail_json.", NOW())
             ON DUPLICATE KEY UPDATE
                 value_1 = VALUES(value_1), value_2 = VALUES(value_2), value_3 = VALUES(value_3),
                 detail_json = VALUES(detail_json), updated_at = NOW()";
@@ -458,7 +458,7 @@ function get_margin_analysis($date_from, $date_to, $group_by = 'product')
               ON detail.debtor_trans_no = trans.trans_no
                 AND detail.debtor_trans_type = trans.type";
 
-    $sql = "SELECT $select,
+    $sql = "SELECT ".$select.",
                 COALESCE(SUM(trans.ov_amount + trans.ov_gst + trans.ov_freight + trans.ov_freight_tax + trans.ov_discount), 0) AS revenue,
                 COALESCE(SUM(
                     ".($group_by == 'product' ? "
@@ -481,12 +481,12 @@ function get_margin_analysis($date_from, $date_to, $group_by = 'product')
                    LEFT JOIN ".TB_PREF."stock_master stock ON stock.stock_id = detail.stock_id"
                 : ""
               )."
-            $join
+            ".$join."
             WHERE trans.type = ".ST_SALESINVOICE."
                 AND v.id IS NULL
                 AND trans.tran_date >= ".db_escape($date_from)."
                 AND trans.tran_date <= ".db_escape($date_to)."
-            GROUP BY $group
+            GROUP BY ".$group."
             ORDER BY revenue DESC";
     $result = db_query($sql, 'Cannot get margin analysis');
 
@@ -520,8 +520,7 @@ function get_margin_analysis($date_from, $date_to, $group_by = 'product')
 function get_discount_effectiveness_report($date_from, $date_to)
 {
     // Check if discount tables exist (Phase 4)
-    $has_discounts = check_table_exists(TB_PREF.'sales_discount_programs')
-        && check_table_exists(TB_PREF.'sales_discount_usage');
+    $has_discounts = db_table_exists('sales_discount_programs') && db_table_exists('sales_discount_usage');
 
     if (!$has_discounts) {
         return array();
@@ -529,13 +528,13 @@ function get_discount_effectiveness_report($date_from, $date_to)
 
     $sql = "SELECT prog.id AS program_id, prog.name AS program_name,
                 prog.program_type,
-                COUNT(usage.id) AS usage_count,
-                COALESCE(SUM(usage.discount_amount), 0) AS total_discount
+                COUNT(program_use.id) AS usage_count,
+                COALESCE(SUM(program_use.discount_amount), 0) AS total_discount
             FROM ".TB_PREF."sales_discount_programs prog
-            LEFT JOIN ".TB_PREF."sales_discount_usage usage
-                ON usage.program_id = prog.id
-                AND usage.applied_date >= CONCAT(".db_escape($date_from).", ' 00:00:00')
-                AND usage.applied_date <= CONCAT(".db_escape($date_to).", ' 23:59:59')
+            LEFT JOIN ".TB_PREF."sales_discount_usage program_use
+                ON program_use.program_id = prog.id
+                AND program_use.applied_date >= CONCAT(".db_escape($date_from).", ' 00:00:00')
+                AND program_use.applied_date <= CONCAT(".db_escape($date_to).", ' 23:59:59')
             GROUP BY prog.id, prog.name, prog.program_type
             ORDER BY total_discount DESC";
     $result = db_query($sql, 'Cannot get discount effectiveness');
@@ -665,7 +664,7 @@ function get_aging_summary()
  */
 function get_pipeline_summary()
 {
-    if (!check_table_exists(TB_PREF.'crm_opportunities')) {
+    if (!db_table_exists('crm_opportunities')) {
         return array('stages' => array(), 'total_value' => 0);
     }
 
@@ -744,7 +743,7 @@ function get_return_rate($date_from, $date_to)
  */
 function get_commission_payable()
 {
-    if (!check_table_exists(TB_PREF.'sales_commission_entries'))
+    if (!db_table_exists('sales_commission_entries'))
         return 0;
 
     $sql = "SELECT COALESCE(SUM(commission_amount), 0)
@@ -910,21 +909,4 @@ function refresh_kpi_cache()
     // Top products (cache as JSON detail)
     $top_prod = get_top_products($month_start, $month_end, 10);
     set_kpi_cache('top_products', $month, '', count($top_prod), 0, 0, $top_prod);
-}
-
-// -------------------------------------------------------------------------
-// Helper — check if a table exists
-// -------------------------------------------------------------------------
-
-/**
- * Check if a table exists in the current database.
- *
- * @param  string $table_name Table name including TB_PREF prefix.
- * @return bool
- */
-function check_table_exists($table_name)
-{
-    $sql = "SHOW TABLES LIKE ".db_escape($table_name);
-    $result = db_query($sql, 'Cannot check table existence');
-    return db_num_rows($result) > 0;
 }

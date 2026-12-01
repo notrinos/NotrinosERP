@@ -119,7 +119,7 @@ function get_batch_balance_data($stock_id = null, $location = null, $category = 
  */
 function get_batch_aging_data($stock_id = null, $location = null, $category = 0, $as_of_date = null)
 {
-	$as_of_expr = $as_of_date ? ("'" . date2sql($as_of_date) . "'") : "CURDATE()";
+	$as_of_expr = $as_of_date ? db_escape(date2sql($as_of_date)) : "CURDATE()";
 
 	$sql = "SELECT b.id AS batch_id, b.batch_no, b.stock_id,
 			si.description AS item_description,
@@ -127,8 +127,8 @@ function get_batch_aging_data($stock_id = null, $location = null, $category = 0,
 			SUM(bm.quantity) AS quantity_on_hand,
 			b.manufacturing_date, b.expiry_date, b.status,
 			b.created_at,
-			DATEDIFF($as_of_expr, DATE(b.created_at)) AS days_in_stock,
-			IF(b.expiry_date IS NOT NULL, DATEDIFF(b.expiry_date, $as_of_expr), NULL) AS days_until_expiry,
+			DATEDIFF(".$as_of_expr.", DATE(b.created_at)) AS days_in_stock,
+			IF(b.expiry_date IS NOT NULL, DATEDIFF(b.expiry_date, ".$as_of_expr."), NULL) AS days_until_expiry,
 			(SUM(bm.quantity) * IF(b.batch_cost > 0, b.batch_cost, si.material_cost)) AS stock_value
 		FROM " . TB_PREF . "stock_batches b
 		INNER JOIN " . TB_PREF . "batch_movements bm ON bm.batch_id = b.id
@@ -166,14 +166,14 @@ function get_batch_aging_data($stock_id = null, $location = null, $category = 0,
  */
 function get_expiry_report_data($days_threshold = 90, $stock_id = null, $location = null, $category = 0, $include_expired = 1, $as_of_date = null)
 {
-	$as_of_expr = $as_of_date ? ("'" . date2sql($as_of_date) . "'") : "CURDATE()";
+	$as_of_expr = $as_of_date ? db_escape(date2sql($as_of_date)) : "CURDATE()";
 
 	$sql = "SELECT b.id AS batch_id, b.batch_no, b.stock_id,
 			si.description AS item_description,
 			bm.loc_code, COALESCE(loc.location_name, bm.loc_code) AS location_name,
 			SUM(bm.quantity) AS quantity_on_hand,
 			b.expiry_date,
-			DATEDIFF(b.expiry_date, $as_of_expr) AS days_until_expiry,
+			DATEDIFF(b.expiry_date, ".$as_of_expr.") AS days_until_expiry,
 			b.status,
 			(SUM(bm.quantity) * IF(b.batch_cost > 0, b.batch_cost, si.material_cost)) AS stock_value
 		FROM " . TB_PREF . "stock_batches b
@@ -185,9 +185,9 @@ function get_expiry_report_data($days_threshold = 90, $stock_id = null, $locatio
 		AND b.expiry_date IS NOT NULL";
 
 	if ($days_threshold > 0)
-		$sql .= " AND b.expiry_date <= DATE_ADD($as_of_expr, INTERVAL " . (int)$days_threshold . " DAY)";
+		$sql .= " AND b.expiry_date <= DATE_ADD(".$as_of_expr.", INTERVAL " . (int)$days_threshold . " DAY)";
 	if (!$include_expired)
-		$sql .= " AND b.expiry_date >= $as_of_expr";
+		$sql .= " AND b.expiry_date >= ".$as_of_expr;
 	if ($stock_id)
 		$sql .= " AND b.stock_id = " . db_escape($stock_id);
 	if ($location && $location != 'all')

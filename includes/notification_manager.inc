@@ -256,6 +256,24 @@ class NotificationManager
 }
 
 /**
+ * Return true when the signed-in user is the provider's user and may open pages of a security area.
+ *
+ * A provider counts an alert category only when this holds for the area of the page the alert opens, so the
+ * notification bell never shows a number the user could not see on that page.
+ *
+ * @param int    $user_id User the provider was built for.
+ * @param string $area    Security area of the alert's page, such as 'SA_SALESTRANSVIEW'.
+ * @return bool
+ */
+function notification_user_can_open_area($user_id, $area)
+{
+	return isset($_SESSION['wa_current_user'])
+		&& $_SESSION['wa_current_user']->logged_in()
+		&& (int)$_SESSION['wa_current_user']->user === (int)$user_id
+		&& $_SESSION['wa_current_user']->can_access_page($area);
+}
+
+/**
  * Get the singleton NotificationManager instance.
  *
  * @return NotificationManager

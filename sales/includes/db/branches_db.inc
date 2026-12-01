@@ -25,7 +25,9 @@ include_once($path_to_root.'/sales/includes/db/cust_branch_entity.inc');
  * @return bool
  */
 function branch_in_foreign_table($customer_id, $branch_code, $table) {
-	$sql= "SELECT COUNT(*) FROM ".TB_PREF."$table WHERE branch_code=".db_escape($branch_code)
+	if (!db_schema_name_is_plain($table))
+		return false;
+	$sql= "SELECT COUNT(*) FROM ".TB_PREF.$table." WHERE branch_code=".db_escape($branch_code)
 		." AND debtor_no = ".db_escape($customer_id);
 	$result = db_query($sql, "could not query $table");
 	$myrow = db_fetch_row($result);
@@ -172,7 +174,7 @@ function _get_branch_contacts($branch_code, $action=null, $customer_id=null, $de
 		$sql .= ' AND (r.action='.db_escape($action).($default ? " OR r.action='general'":'').')';
 
 	if($customer_id) {
-		$sql = "($sql) UNION (SELECT p.*, r.action, r.type, CONCAT(r.type,'.',r.action) as ext_type
+		$sql = "(".$sql.") UNION (SELECT p.*, r.action, r.type, CONCAT(r.type,'.',r.action) as ext_type
 		FROM ".TB_PREF."crm_persons p,"
 			.TB_PREF."crm_contacts r 
 		WHERE r.person_id=p.id AND r.type='customer' 

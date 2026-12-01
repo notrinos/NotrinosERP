@@ -50,7 +50,7 @@ function update_supp_trans_allocation($trans_type, $trans_no, $person_id) {
 				WHERE person_id=".db_escape($person_id)." AND ((trans_type_to=".db_escape($trans_type)." AND trans_no_to=".db_escape($trans_no).")
 				OR (trans_type_from=".db_escape($trans_type)." AND trans_no_from=".db_escape($trans_no)."))) allocated
 		SET
-			trans.alloc=IFNULL(ROUND(allocated.amt, $dec), 0)
+			trans.alloc=IFNULL(ROUND(allocated.amt, ".(int)$dec."), 0)
 		WHERE trans.supplier_id=person_id AND "	. ($trans_type==ST_PURCHORDER ? 
 			  "trans.order_no=".db_escape($trans_no)
 			: "trans.type=".db_escape($trans_type)." AND trans.trans_no=".db_escape($trans_no));
@@ -144,7 +144,7 @@ function get_allocatable_purch_orders($supplier_id=null, $trans_no=null, $type=n
 			LEFT JOIN ".TB_PREF."supp_allocations as alloc
 				ON porder.order_no = alloc.trans_no_to AND alloc.trans_type_to=".ST_PURCHORDER." AND alloc.person_id=porder.supplier_id
 			LEFT JOIN ".TB_PREF."grn_batch as grn ON porder.order_no = grn.purch_order_no
-			LEFT JOIN ($due_dates) due_dates ON due_dates.order_no=porder.order_no
+			LEFT JOIN (".$due_dates.") due_dates ON due_dates.order_no=porder.order_no
 		WHERE total>0";
 
 	if ($trans_no != null and $type != null)
@@ -189,7 +189,7 @@ function get_allocatable_to_supp_transactions($supplier_id=null, $trans_no=null,
 		$sql .= " AND round(ov_amount+ov_gst+ov_discount-alloc,6) > 0 AND trans.type NOT IN (".implode(',',array(ST_SUPPAYMENT, ST_BANKPAYMENT)).") GROUP BY type, trans_no";
 
 	$orders = get_allocatable_purch_orders($supplier_id, $trans_no, $type);
-	$sql = "($sql ORDER BY trans_no) \nUNION \n($orders)";
+	$sql = "(".$sql." ORDER BY trans_no) \nUNION \n(".$orders.")";
 
 	return db_query($sql." ORDER BY due_date", 'Cannot retreive alloc to transactions');
 }

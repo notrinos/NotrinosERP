@@ -162,7 +162,7 @@ function get_discount_program($id) {
  */
 function get_discount_programs($active_only = true) {
 	$where = $active_only ? "WHERE status = 'active' AND inactive = 0" : "WHERE 1=1";
-	$sql = "SELECT * FROM ".TB_PREF."sales_discount_programs $where ORDER BY priority ASC, name ASC";
+	$sql = "SELECT * FROM ".TB_PREF."sales_discount_programs ".$where." ORDER BY priority ASC, name ASC";
 	return db_query($sql, 'Cannot get sales discount programs');
 }
 
@@ -183,8 +183,8 @@ function get_applicable_programs($debtor_no, $sales_type, $date, $order_amount, 
 	$sql = "SELECT * FROM ".TB_PREF."sales_discount_programs
 		WHERE status = 'active'
 		  AND inactive = 0
-		  AND (date_start IS NULL OR date_start <= '$date_sql')
-		  AND (date_end   IS NULL OR date_end   >= '$date_sql')
+		  AND (date_start IS NULL OR date_start <= ".db_escape($date_sql).")
+		  AND (date_end   IS NULL OR date_end   >= ".db_escape($date_sql).")
 		  AND (usage_limit = 0 OR usage_count < usage_limit)
 		ORDER BY priority ASC, name ASC";
 
@@ -610,9 +610,9 @@ function get_discount_usage_report($date_from, $date_to, $program_id = 0) {
 	LEFT JOIN ".TB_PREF."sales_discount_programs p ON p.id = u.program_id
 	LEFT JOIN ".TB_PREF."sales_coupons c ON c.id = u.coupon_id
 	LEFT JOIN ".TB_PREF."debtors_master d ON d.debtor_no = u.debtor_no
-	WHERE DATE(u.applied_date) >= '$from_sql'
-	  AND DATE(u.applied_date) <= '$to_sql'
-	$where_prog
+	WHERE DATE(u.applied_date) >= ".db_escape($from_sql)."
+	  AND DATE(u.applied_date) <= ".db_escape($to_sql)."
+	".$where_prog."
 	ORDER BY u.applied_date DESC";
 
 	return db_query($sql, 'Cannot get discount usage report');
@@ -666,7 +666,7 @@ function get_coupons_for_program($program_id, $active_only = false) {
 		FROM ".TB_PREF."sales_coupons c
 		LEFT JOIN ".TB_PREF."debtors_master d ON d.debtor_no = c.debtor_no
 		WHERE c.program_id = ".db_escape($program_id)."
-		$where_active
+		".$where_active."
 		ORDER BY c.id ASC";
 	return db_query($sql, 'Cannot get coupons for program');
 }

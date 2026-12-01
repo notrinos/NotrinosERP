@@ -232,34 +232,6 @@ function get_dashboard_scalar_value($sql, $error_message) {
 }
 
 /**
- * Check whether table exists for the current company database prefix.
- *
- * @param string $table_name Table name including TB_PREF prefix.
- * @return bool
- */
-function dashboard_table_exists($table_name) {
-	$table_name = db_escape($table_name);
-	$sql = "SHOW TABLES LIKE ".$table_name;
-	$result = db_query($sql, _('Could not check table existence'));
-	return db_num_rows($result) > 0;
-}
-
-/**
- * Check whether a given column exists in a dashboard table.
- *
- * @param string $table_name Table name including TB_PREF prefix.
- * @param string $column_name Column name to check.
- * @return bool
- */
-function dashboard_table_has_column($table_name, $column_name) {
-	$table_name = db_escape($table_name);
-	$column_name = db_escape($column_name);
-	$sql = "SHOW COLUMNS FROM ".$table_name." LIKE ".$column_name;
-	$result = db_query($sql, _('Could not check table column existence'));
-	return $result && db_num_rows($result) > 0;
-}
-
-/**
  * Render a compact dashboard stat card used by small widgets.
  *
  * @param string $label Metric label.
@@ -651,77 +623,6 @@ function dashboard_count_todays_payments() {
 }
 
 /**
- * Count active employees.
- *
- * @return int
- */
-function dashboard_count_employees() {
-	$table_name = TB_PREF.'employees';
-	if (!dashboard_table_exists($table_name))
-		return 0;
-
-	$sql = "SELECT COUNT(*) FROM ".TB_PREF."employees";
-
-	return (int)get_dashboard_scalar_value($sql, _('Could not count employees'));
-}
-
-/**
- * Count documents expiring within 30 days.
- *
- * @return int
- */
-function dashboard_count_doc_expiry_soon() {
-	$table_name = TB_PREF.'employee_documents';
-	if (!dashboard_table_exists($table_name))
-		return 0;
-	if (!dashboard_table_has_column($table_name, 'expiry_date'))
-		return 0;
-
-	$today = date2sql(Today());
-	$sql = "SELECT COUNT(*)
-		FROM ".TB_PREF."employee_documents
-		WHERE expiry_date IS NOT NULL
-			AND expiry_date <> '0000-00-00'
-			AND expiry_date >= '".$today."'
-			AND expiry_date <= DATE_ADD('".$today."', INTERVAL 30 DAY)";
-
-	return (int)get_dashboard_scalar_value($sql, _('Could not count expiring documents'));
-}
-
-/**
- * Count active departments.
- *
- * @return int
- */
-function dashboard_count_departments() {
-	$table_name = TB_PREF.'departments';
-	if (!dashboard_table_exists($table_name))
-		return 0;
-
-	$sql = "SELECT COUNT(*) FROM ".TB_PREF."departments";
-
-	return (int)get_dashboard_scalar_value($sql, _('Could not count departments'));
-}
-
-/**
- * Count payroll periods approved/posted but not paid.
- *
- * @return int
- */
-function dashboard_count_unpaid_salaries_periods() {
-	$table_name = TB_PREF.'payroll_periods';
-	if (!dashboard_table_exists($table_name))
-		return 0;
-	if (!dashboard_table_has_column($table_name, 'status'))
-		return 0;
-
-	$sql = "SELECT COUNT(*) FROM ".TB_PREF."payroll_periods
-		WHERE status IN (1,2,3)
-			OR status IN ('open','locked','posted','approved')";
-	return (int)get_dashboard_scalar_value($sql, _('Could not count unpaid salary periods'));
-}
-
-/**
  * Count active users.
  *
  * @return int
@@ -794,7 +695,7 @@ function customer_top($today, $limit=10) {
 	$today = date2sql($today);
 	$sql = "SELECT SUM((ov_amount + ov_discount) * rate * IF(trans.type = ".ST_CUSTCREDIT.", -1, 1)) AS total,d.debtor_no, d.name FROM "
 		.TB_PREF."debtor_trans AS trans, ".TB_PREF."debtors_master AS d WHERE trans.debtor_no=d.debtor_no AND (trans.type = ".ST_SALESINVOICE
-		." OR trans.type = ".ST_CUSTCREDIT.") AND tran_date >= '$begin' AND tran_date <= '$today' GROUP by d.debtor_no ORDER BY total DESC, d.debtor_no LIMIT $limit";
+		." OR trans.type = ".ST_CUSTCREDIT.") AND tran_date >= ".db_escape($begin)." AND tran_date <= ".db_escape($today)." GROUP by d.debtor_no ORDER BY total DESC, d.debtor_no LIMIT ".(int)$limit;
 
 	$result = db_query($sql, 'could not get customer data');
 
@@ -805,7 +706,8 @@ function supplier_top($today, $limit=10) {
 
 	$begin = date2sql(begin_fiscalyear());
 	$today = date2sql($today);
-	$sql = "SELECT SUM((trans.ov_amount + trans.ov_discount) * rate) AS total, s.supplier_id, s.supp_name FROM ".TB_PREF."supp_trans AS trans, ".TB_PREF."suppliers AS s WHERE trans.supplier_id=s.supplier_id AND (trans.type = ".ST_SUPPINVOICE." OR trans.type = ".ST_SUPPCREDIT.") AND tran_date >= '$begin' AND tran_date <= '$today' GROUP by s.supplier_id ORDER BY total DESC, s.supplier_id LIMIT $limit";
+	$sql = "SELECT SUM((trans.ov_amount + trans.ov_discount) * rate) AS total, s.supplier_id, s.supp_name FROM ".TB_PREF."supp_trans AS trans, ".TB_PREF."suppliers AS s WHERE trans.supplier_id=s.supplier_id AND (trans.type = ".ST_SUPPINVOICE." OR trans.type = ".ST_SUPPCREDIT.")"
+		." AND tran_date >= ".db_escape($begin)." AND tran_date <= ".db_escape($today)." GROUP by s.supplier_id ORDER BY total DESC, s.supplier_id LIMIT ".(int)$limit;
 
 	$result = db_query($sql, 'could not get supplier data');
 	
@@ -829,9 +731,9 @@ function stock_top($today, $limit=10, $type=0) {
 			$sql .= "AND s.mb_flag='F' ";
 	}
 	if ($type != 2)
-		$sql .= "AND tran_date >= '$begin' ";
+		$sql .= "AND tran_date >= ".db_escape($begin)." ";
 
-	$sql .= "AND tran_date <= '$today' GROUP by s.stock_id ORDER BY total DESC, s.stock_id LIMIT $limit";
+	$sql .= "AND tran_date <= ".db_escape($today)." GROUP by s.stock_id ORDER BY total DESC, s.stock_id LIMIT ".(int)$limit;
 
 	$result = db_query($sql, 'could not get stock data');
 
@@ -1022,7 +924,8 @@ function display_dimension_financial_ranking($limit=10, $chart=false) {
 function gl_top($today) {
 	$begin = date2sql(begin_fiscalyear());
 	$today = date2sql($today);
-	$sql = "SELECT SUM(amount) AS total, c.class_name, c.ctype FROM ".TB_PREF."gl_trans,".TB_PREF."chart_master AS a, ".TB_PREF."chart_types AS t, ".TB_PREF."chart_class AS c WHERE account = a.account_code AND a.account_type = t.id AND t.class_id = c.cid AND IF(c.ctype > 3, tran_date >= '$begin', tran_date >= '0000-00-00') AND tran_date <= '$today' GROUP BY c.cid ORDER BY c.cid"; 
+	$sql = "SELECT SUM(amount) AS total, c.class_name, c.ctype FROM ".TB_PREF."gl_trans,".TB_PREF."chart_master AS a, ".TB_PREF."chart_types AS t, ".TB_PREF."chart_class AS c WHERE account = a.account_code AND a.account_type = t.id AND t.class_id = c.cid"
+		." AND IF(c.ctype > 3, tran_date >= ".db_escape($begin).", tran_date >= '0000-00-00') AND tran_date <= ".db_escape($today)." GROUP BY c.cid ORDER BY c.cid"; 
 
 	$result = db_query($sql, 'Transactions could not be calculated');
 	
@@ -1035,8 +938,9 @@ function gl_performance($today, $weeks=5) {
 	$begin = date2sql(begin_fiscalyear());
 	$today = date2sql($today);
 	$sep = $SysPrefs->dateseps[user_date_sep()];
-	$sql = "SELECT week_name, sales, costs FROM(SELECT DATE_FORMAT(tran_date, '%Y{$sep}%u') AS week_name, SUM(IF(c.ctype = 4, amount * -1, 0)) AS sales, SUM(IF(c.ctype = 6, amount, 0)) AS costs FROM "
-		.TB_PREF."gl_trans, ".TB_PREF."chart_master AS a, ".TB_PREF."chart_types AS t, ".TB_PREF."chart_class AS c WHERE(c.ctype = 4 OR c.ctype = 6) AND account = a.account_code AND a.account_type = t.id AND t.class_id = c.cid AND tran_date >= '$begin' AND tran_date <= '$today' GROUP BY week_name ORDER BY week_name DESC LIMIT 0, $weeks) b GROUP BY week_name ORDER BY week_name ASC";
+	$sql = "SELECT week_name, sales, costs FROM(SELECT DATE_FORMAT(tran_date, '%Y".$sep."%u') AS week_name, SUM(IF(c.ctype = 4, amount * -1, 0)) AS sales, SUM(IF(c.ctype = 6, amount, 0)) AS costs FROM "
+		.TB_PREF."gl_trans, ".TB_PREF."chart_master AS a, ".TB_PREF."chart_types AS t, ".TB_PREF."chart_class AS c WHERE(c.ctype = 4 OR c.ctype = 6) AND account = a.account_code AND a.account_type = t.id AND t.class_id = c.cid"
+		." AND tran_date >= ".db_escape($begin)." AND tran_date <= ".db_escape($today)." GROUP BY week_name ORDER BY week_name DESC LIMIT 0, ".(int)$weeks.") b GROUP BY week_name ORDER BY week_name ASC";
 
 	$result = db_query($sql, 'Transactions could not be calculated');
 
@@ -1088,9 +992,9 @@ function calculate_next_invoice($myrow) {
 
 function supplier_trans($today) {
 	$today = date2sql($today);
-	$sql = "SELECT trans.trans_no, trans.reference, trans.tran_date, trans.due_date, s.supplier_id, s.supp_name, s.curr_code, (trans.ov_amount + trans.ov_gst + trans.ov_discount) AS total, (trans.ov_amount + trans.ov_gst + trans.ov_discount - trans.alloc) AS remainder, DATEDIFF('$today', trans.due_date) AS days FROM "
+	$sql = "SELECT trans.trans_no, trans.reference, trans.tran_date, trans.due_date, s.supplier_id, s.supp_name, s.curr_code, (trans.ov_amount + trans.ov_gst + trans.ov_discount) AS total, (trans.ov_amount + trans.ov_gst + trans.ov_discount - trans.alloc) AS remainder, DATEDIFF(".db_escape($today).", trans.due_date) AS days FROM "
 		.TB_PREF."supp_trans as trans, ".TB_PREF."suppliers as s WHERE s.supplier_id = trans.supplier_id AND trans.type = ".ST_SUPPINVOICE
-		." AND (ABS(trans.ov_amount + trans.ov_gst + trans.ov_discount) - trans.alloc) > ".FLOAT_COMP_DELTA." AND DATEDIFF('$today', trans.due_date) > 0 ORDER BY days DESC";
+		." AND (ABS(trans.ov_amount + trans.ov_gst + trans.ov_discount) - trans.alloc) > ".FLOAT_COMP_DELTA." AND DATEDIFF(".db_escape($today).", trans.due_date) > 0 ORDER BY days DESC";
 
 	$result = db_query($sql, 'could not get supplier transactions');
 	
@@ -1099,9 +1003,9 @@ function supplier_trans($today) {
 
 function supplier_unpaid_invoices($today) {
 	$today = date2sql($today);
-	$sql = "SELECT trans.trans_no, trans.reference, trans.tran_date, trans.due_date, s.supplier_id, s.supp_name, s.curr_code, (trans.ov_amount + trans.ov_gst + trans.ov_discount) AS total, (trans.ov_amount + trans.ov_gst + trans.ov_discount - trans.alloc) AS remainder, DATEDIFF(trans.due_date, '$today') AS days FROM "
+	$sql = "SELECT trans.trans_no, trans.reference, trans.tran_date, trans.due_date, s.supplier_id, s.supp_name, s.curr_code, (trans.ov_amount + trans.ov_gst + trans.ov_discount) AS total, (trans.ov_amount + trans.ov_gst + trans.ov_discount - trans.alloc) AS remainder, DATEDIFF(trans.due_date, ".db_escape($today).") AS days FROM "
 		.TB_PREF."supp_trans as trans, ".TB_PREF."suppliers as s WHERE s.supplier_id = trans.supplier_id AND trans.type = ".ST_SUPPINVOICE
-		." AND (ABS(trans.ov_amount + trans.ov_gst + trans.ov_discount) - trans.alloc) > ".FLOAT_COMP_DELTA." AND DATEDIFF('$today', trans.due_date) <= 0 ORDER BY days ASC";
+		." AND (ABS(trans.ov_amount + trans.ov_gst + trans.ov_discount) - trans.alloc) > ".FLOAT_COMP_DELTA." AND DATEDIFF(".db_escape($today).", trans.due_date) <= 0 ORDER BY days ASC";
 
 	return db_query($sql, 'could not get supplier transactions');
 }
@@ -1229,7 +1133,7 @@ function dashboard_crm_leads_by_source() {
  * @return resource DB result with columns: stock_id, description, batch_no, expiry_date, qty_on_hand, location_name
  */
 function dashboard_get_expiring_batches($days = 30, $limit = 10) {
-	if (!dashboard_table_exists('stock_batch_tracking'))
+	if (!db_table_exists('stock_batch_tracking'))
 		return db_query("SELECT 1 WHERE 0", _('Table not found'));
 
 	$cutoff = date('Y-m-d', strtotime("+{$days} days"));
@@ -1256,7 +1160,7 @@ function dashboard_get_expiring_batches($days = 30, $limit = 10) {
  * @return resource DB result with columns: stock_id, description, serial_no, warranty_end, debtor_name
  */
 function dashboard_get_warranty_expiring($days = 30, $limit = 10) {
-	if (!dashboard_table_exists('stock_warranty'))
+	if (!db_table_exists('stock_warranty'))
 		return db_query("SELECT 1 WHERE 0", _('Table not found'));
 
 	$cutoff = date('Y-m-d', strtotime("+{$days} days"));
@@ -1280,7 +1184,7 @@ function dashboard_get_warranty_expiring($days = 30, $limit = 10) {
  * @return int Number of pending QC inspections
  */
 function dashboard_count_pending_qc() {
-	if (!dashboard_table_exists('stock_qc_inspections'))
+	if (!db_table_exists('stock_qc_inspections'))
 		return 0;
 
 	$sql = "SELECT COUNT(*) AS cnt
@@ -1298,7 +1202,7 @@ function dashboard_count_pending_qc() {
  * @return resource DB result with columns: status, total
  */
 function dashboard_get_serial_status_summary() {
-	if (!dashboard_table_exists('stock_serial_tracking'))
+	if (!db_table_exists('stock_serial_tracking'))
 		return db_query("SELECT 1 WHERE 0", _('Table not found'));
 
 	$sql = "SELECT
@@ -1322,7 +1226,7 @@ function dashboard_get_serial_status_summary() {
  * @return int Number of active recalls
  */
 function dashboard_count_active_recalls() {
-	if (!dashboard_table_exists('stock_recalls'))
+	if (!db_table_exists('stock_recalls'))
 		return 0;
 
 	$sql = "SELECT COUNT(*) AS cnt
@@ -1341,7 +1245,7 @@ function dashboard_count_active_recalls() {
  * @return resource DB result with columns: stock_id, description, batch_no, qty, location_name, hold_date
  */
 function dashboard_get_quarantine_items($limit = 10) {
-	if (!dashboard_table_exists('stock_qc_inspections'))
+	if (!db_table_exists('stock_qc_inspections'))
 		return db_query("SELECT 1 WHERE 0", _('Table not found'));
 
 	$sql = "SELECT qi.stock_id, s.description,
@@ -1364,7 +1268,7 @@ function dashboard_get_quarantine_items($limit = 10) {
  * @return int Number of open warranty claims
  */
 function dashboard_count_open_warranty_claims() {
-	if (!dashboard_table_exists('stock_warranty_claims'))
+	if (!db_table_exists('stock_warranty_claims'))
 		return 0;
 
 	$sql = "SELECT COUNT(*) AS cnt

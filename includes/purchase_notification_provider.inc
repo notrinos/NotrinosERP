@@ -161,19 +161,6 @@ class PurchaseNotificationProvider implements NotificationProvider
 	}
 
 	/**
-	 * Check table existence.
-	 *
-	 * @param string $table_name
-	 * @return bool
-	 */
-	private function table_exists($table_name)
-	{
-		$sql = "SHOW TABLES LIKE " . db_escape($table_name);
-		$result = db_query($sql, 'could not check purchase notification table');
-		return db_num_rows($result) > 0;
-	}
-
-	/**
 	 * Count purchase alert categories.
 	 *
 	 * @return array
@@ -193,7 +180,8 @@ class PurchaseNotificationProvider implements NotificationProvider
 			'below_reorder_alerts' => 0,
 		);
 
-		if ($this->table_exists(TB_PREF . 'approval_drafts') && $this->table_exists(TB_PREF . 'approval_levels')) {
+		if (notification_user_can_open_area($this->user_id, 'SA_PURCHREQUISITION')
+			&& db_table_exists('approval_drafts') && db_table_exists('approval_levels')) {
 			$sql = "SELECT COUNT(DISTINCT d.id)
 				FROM " . TB_PREF . "approval_drafts d
 				INNER JOIN " . TB_PREF . "approval_levels al
@@ -206,28 +194,31 @@ class PurchaseNotificationProvider implements NotificationProvider
 			$counts['pending_requisition_approvals'] = (int)$this->scalar($sql, 'could not count pending purchase requisition approvals');
 		}
 
-		if ($this->table_exists(TB_PREF . 'purch_rfq_vendors')) {
+		if (notification_user_can_open_area($this->user_id, 'SA_PURCHRFQ') && db_table_exists('purch_rfq_vendors')) {
 			$sql = "SELECT COUNT(*)
 				FROM " . TB_PREF . "purch_rfq_vendors
 				WHERE status = 'invited'";
 			$counts['rfq_waiting_response'] = (int)$this->scalar($sql, 'could not count pending RFQ responses');
 		}
 
-		$sql = "SELECT COUNT(DISTINCT po.order_no)
-			FROM " . TB_PREF . "purch_orders po
-			INNER JOIN " . TB_PREF . "purch_order_details line ON line.order_no = po.order_no
-			WHERE line.quantity_received < line.quantity_ordered
-				AND po.ord_date <= " . db_escape($thirty_days_ago);
-		$counts['overdue_purchase_orders'] = (int)$this->scalar($sql, 'could not count overdue purchase orders');
-
-		if ($this->table_exists(TB_PREF . 'purch_matching_exceptions')) {
-			$sql = "SELECT COUNT(*)
-				FROM " . TB_PREF . "purch_matching_exceptions
-				WHERE status = 'open'";
-			$counts['matching_exceptions_open'] = (int)$this->scalar($sql, 'could not count open matching exceptions');
+		if (notification_user_can_open_area($this->user_id, 'SA_SUPPTRANSVIEW')) {
+			$sql = "SELECT COUNT(DISTINCT po.order_no)
+				FROM " . TB_PREF . "purch_orders po
+				INNER JOIN " . TB_PREF . "purch_order_details line ON line.order_no = po.order_no
+				WHERE line.quantity_received < line.quantity_ordered
+					AND po.ord_date <= " . db_escape($thirty_days_ago);
+			$counts['overdue_purchase_orders'] = (int)$this->scalar($sql, 'could not count overdue purchase orders');
 		}
 
-		if ($this->table_exists(TB_PREF . 'purch_agreements')) {
+		if (notification_user_can_open_area($this->user_id, 'SA_PURCHMATCHEXCEPTIONS')
+				&& db_table_exists('purch_matching_exceptions')) {
+				$sql = "SELECT COUNT(*)
+					FROM " . TB_PREF . "purch_matching_exceptions
+					WHERE status = 'open'";
+				$counts['matching_exceptions_open'] = (int)$this->scalar($sql, 'could not count open matching exceptions');
+		}
+
+		if (notification_user_can_open_area($this->user_id, 'SA_PURCHAGREEMENT') && db_table_exists('purch_agreements')) {
 			$sql = "SELECT COUNT(*)
 				FROM " . TB_PREF . "purch_agreements
 				WHERE inactive = 0
@@ -238,7 +229,7 @@ class PurchaseNotificationProvider implements NotificationProvider
 			$counts['agreements_expiring'] = (int)$this->scalar($sql, 'could not count expiring purchase agreements');
 		}
 
-		if (function_exists('evaluate_replenishment_rules')) {
+		if (notification_user_can_open_area($this->user_id, 'SA_REORDERRULES') && function_exists('evaluate_replenishment_rules')) {
 			$suggestions = evaluate_replenishment_rules(null, null);
 			$counts['below_reorder_alerts'] = is_array($suggestions) ? count($suggestions) : 0;
 		}

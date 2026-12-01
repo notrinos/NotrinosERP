@@ -63,7 +63,7 @@ if (isset($_GET['AddedID'])) {
 
 //--------------------------------------------------------------------------------------------------
 
-$wo_details = get_work_order($_POST['selected_id'], true);
+$wo_details = get_work_order(get_post('selected_id'), true);
 
 if ($wo_details === false) {
 	display_error(_('The order number sent is not valid.'));

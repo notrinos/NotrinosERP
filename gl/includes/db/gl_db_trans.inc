@@ -312,7 +312,7 @@ function get_gl_wo_productions($trans_id, $all_gl=false) {
 function get_gl_balance_from_to($from_date, $to_date, $account, $dimension=0, $dimension2=0) {
 
 	$sql = "SELECT SUM(amount) FROM ".TB_PREF."gl_trans
-		WHERE account='$account'";
+		WHERE account=".db_escape($account);
 	if ($from_date != "")
 		$sql .= "  AND tran_date > '".date2sql($from_date)."'";
 	if ($to_date != "")
@@ -333,7 +333,7 @@ function get_gl_balance_from_to($from_date, $to_date, $account, $dimension=0, $d
 function get_gl_trans_from_to($from_date, $to_date, $account, $dimension=0, $dimension2=0) {
 
 	$sql = "SELECT SUM(amount) FROM ".TB_PREF."gl_trans
-		WHERE account='$account'";
+		WHERE account=".db_escape($account);
 	if ($from_date != "")
 		$sql .= " AND tran_date >= '".date2sql($from_date)."'";
 	if ($to_date != "")
@@ -399,7 +399,7 @@ function get_budget_trans_from_to($from_date, $to_date, $account, $dimension=0, 
 
 function exists_gl_budget($date_, $account, $dimension, $dimension2) {
 	$sql = "SELECT account FROM ".TB_PREF."budget_trans WHERE account=".db_escape($account)
-	." AND tran_date='$date_' AND
+	." AND tran_date=".db_escape($date_)." AND
 		dimension_id=".db_escape($dimension)." AND dimension2_id=".db_escape($dimension2);
 	$result = db_query($sql, 'Cannot retreive a gl transaction');
 

@@ -90,7 +90,7 @@ class SalesNotificationProvider implements NotificationProvider
                 'title'   => _('Pending Quote Approvals'),
                 'summary' => sprintf(_('%d quotations awaiting approval'), (int)$stats['pending_quote_approvals']),
                 'time'    => '',
-                'url'     => $path_to_root . '/modules/approval/dashboard.php',
+                'url'     => $path_to_root . '/admin/approval_dashboard.php',
                 'type'    => 'pending',
                 'is_read' => false,
             ),
@@ -155,33 +155,6 @@ class SalesNotificationProvider implements NotificationProvider
     }
 
     /**
-     * Check table existence.
-     *
-     * @param  string $table_name
-     * @return bool
-     */
-    private function table_exists($table_name)
-    {
-        $sql = "SHOW TABLES LIKE " . db_escape($table_name);
-        $result = db_query($sql, 'could not check sales notification table');
-        return db_num_rows($result) > 0;
-    }
-
-    /**
-     * Check if a column exists in a table.
-     *
-     * @param  string $table_name  Table name including TB_PREF prefix.
-     * @param  string $column_name Column name.
-     * @return bool
-     */
-    private function column_exists($table_name, $column_name)
-    {
-        $sql = "SHOW COLUMNS FROM `" . str_replace('`', '', $table_name) . "` LIKE " . db_escape($column_name);
-        $result = @db_query($sql, 'could not check column existence');
-        return ($result && db_num_rows($result) > 0);
-    }
-
-    /**
      * Count sales alert categories.
      *
      * @return array
@@ -201,7 +174,8 @@ class SalesNotificationProvider implements NotificationProvider
         );
 
         // Pending quote approvals
-        if ($this->table_exists(TB_PREF . 'approval_drafts') && $this->table_exists(TB_PREF . 'approval_levels')) {
+        if (notification_user_can_open_area($this->user_id, 'SA_APPROVALDASHBOARD')
+            && db_table_exists('approval_drafts') && db_table_exists('approval_levels')) {
             $sql = "SELECT COUNT(DISTINCT d.id)
                 FROM " . TB_PREF . "approval_drafts d
                 INNER JOIN " . TB_PREF . "approval_levels al
@@ -215,7 +189,8 @@ class SalesNotificationProvider implements NotificationProvider
         }
 
         // Expiring quotations — only if validity_date column exists (Phase 2)
-        if ($this->column_exists(TB_PREF . 'sales_orders', 'validity_date')) {
+        if (notification_user_can_open_area($this->user_id, 'SA_SALESTRANSVIEW')
+            && db_column_exists('sales_orders', 'validity_date')) {
             $sql = "SELECT COUNT(*)
                 FROM " . TB_PREF . "sales_orders
                 WHERE trans_type = " . ST_SALESQUOTE . "
@@ -226,17 +201,19 @@ class SalesNotificationProvider implements NotificationProvider
         }
 
         // Overdue invoices
-        $sql = "SELECT COUNT(*)
-            FROM " . TB_PREF . "debtor_trans trans
-            LEFT JOIN " . TB_PREF . "voided v ON v.type = trans.type AND v.id = trans.trans_no
-            WHERE trans.type = " . ST_SALESINVOICE . "
-                AND v.id IS NULL
-                AND trans.due_date < " . db_escape($today) . "
-                AND (trans.ov_amount + trans.ov_gst + trans.ov_freight + trans.ov_freight_tax + trans.ov_discount - trans.alloc) > " . FLOAT_COMP_DELTA;
-        $counts['overdue_invoices'] = (int)$this->scalar($sql, 'could not count overdue invoices');
+        if (notification_user_can_open_area($this->user_id, 'SA_SALESTRANSVIEW')) {
+            $sql = "SELECT COUNT(*)
+                FROM " . TB_PREF . "debtor_trans trans
+                LEFT JOIN " . TB_PREF . "voided v ON v.type = trans.type AND v.id = trans.trans_no
+                WHERE trans.type = " . ST_SALESINVOICE . "
+                    AND v.id IS NULL
+                    AND trans.due_date < " . db_escape($today) . "
+                    AND (trans.ov_amount + trans.ov_gst + trans.ov_freight + trans.ov_freight_tax + trans.ov_discount - trans.alloc) > " . FLOAT_COMP_DELTA;
+            $counts['overdue_invoices'] = (int)$this->scalar($sql, 'could not count overdue invoices');
+        }
 
         // Expiring agreements
-        if ($this->table_exists(TB_PREF . 'sales_agreements')) {
+        if (notification_user_can_open_area($this->user_id, 'SA_SALESAGREEMENT') && db_table_exists('sales_agreements')) {
             $sql = "SELECT COUNT(*)
                 FROM " . TB_PREF . "sales_agreements
                 WHERE inactive = 0
@@ -248,7 +225,8 @@ class SalesNotificationProvider implements NotificationProvider
         }
 
         // Unpaid commissions
-        if ($this->table_exists(TB_PREF . 'sales_commission_entries')) {
+        if (notification_user_can_open_area($this->user_id, 'SA_SALESCOMMISSION')
+            && db_table_exists('sales_commission_entries')) {
             $sql = "SELECT COUNT(*)
                 FROM " . TB_PREF . "sales_commission_entries
                 WHERE status IN ('calculated', 'approved')";

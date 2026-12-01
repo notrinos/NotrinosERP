@@ -292,7 +292,7 @@ function add_sales_agreement($agreement_type, $debtor_no, $branch_code, $date_st
 			" . db_escape($dimension_id) . ",
 			" . db_escape($dimension2_id) . ",
 			" . db_escape($created_by) . ",
-			'" . $created_date . "',
+			" . db_escape($created_date) . ",
             " . sales_agreement_dimension_payload_sql($admitted['custom_data']) . "
 		)";
 
@@ -475,10 +475,10 @@ function get_sales_agreements($debtor_no = 0, $status = '', $active_only = false
 		$where[] = "sa.debtor_no = " . db_escape($debtor_no);
 
 	if ($date_from !== '')
-		$where[] = "sa.date_start >= '" . $date_from . "'";
+		$where[] = "sa.date_start >= " . db_escape($date_from);
 
 	if ($date_to !== '')
-		$where[] = "sa.date_start <= '" . $date_to . "'";
+		$where[] = "sa.date_start <= " . db_escape($date_to);
 
 	$where_clause = $where ? 'WHERE ' . implode(' AND ', $where) : '';
 
@@ -490,7 +490,7 @@ function get_sales_agreements($debtor_no = 0, $status = '', $active_only = false
 		LEFT JOIN " . TB_PREF . "debtors_master dm ON dm.debtor_no = sa.debtor_no
 		LEFT JOIN " . TB_PREF . "cust_branch cb ON cb.branch_code = sa.branch_code AND cb.debtor_no = sa.debtor_no
 		LEFT JOIN " . TB_PREF . "salesman sm ON sm.salesman_code = sa.salesman_id
-		$where_clause
+		".$where_clause."
 		ORDER BY sa.date_start DESC, sa.id DESC";
 
 	return db_query($sql, 'Cannot fetch sales agreements');
@@ -586,7 +586,7 @@ function add_sales_agreement_line($agreement_id, $stock_id, $committed_qty, $uni
 		return 0;
 
 	$price_valid_sql = ($price_valid_until && $price_valid_until != '0000-00-00')
-		? "'" . $price_valid_until . "'"
+		? db_escape($price_valid_until)
 		: 'NULL';
 
 	$sql = "INSERT INTO " . TB_PREF . "sales_agreement_lines
@@ -662,7 +662,7 @@ function update_sales_agreement_line($line_id, $stock_id, $committed_qty, $unit_
 		return false;
 
 	$price_valid_sql = ($price_valid_until && $price_valid_until != '0000-00-00')
-		? "'" . $price_valid_until . "'"
+		? db_escape($price_valid_until)
 		: 'NULL';
 
 	$sql = "UPDATE " . TB_PREF . "sales_agreement_lines SET
@@ -917,7 +917,7 @@ function get_expiring_sales_agreements($days_ahead = 30)
 		LEFT JOIN " . TB_PREF . "debtors_master dm ON dm.debtor_no = sa.debtor_no
 		WHERE sa.status = 'active'
 		  AND sa.date_end IS NOT NULL
-		  AND sa.date_end <= '" . $alert_date . "'
+		  AND sa.date_end <= " . db_escape($alert_date) . "
 		ORDER BY sa.date_end ASC";
 
 	return db_query($sql, 'Cannot fetch expiring agreements');

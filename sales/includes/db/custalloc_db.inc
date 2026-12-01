@@ -15,7 +15,7 @@ function add_cust_allocation($amount, $trans_type_from, $trans_no_from, $trans_t
 	$sql = "INSERT INTO ".TB_PREF."cust_allocations (
 		amt, date_alloc,
 		trans_type_from, trans_no_from, trans_no_to, trans_type_to, person_id)
-		VALUES ($amount, '".date2sql($date_)."', ".db_escape($trans_type_from).", ".db_escape($trans_no_from).", ".db_escape($trans_no_to)
+		VALUES (".db_escape($amount).", ".db_escape(date2sql($date_)).", ".db_escape($trans_type_from).", ".db_escape($trans_no_from).", ".db_escape($trans_no_to)
 		.", ".db_escape($trans_type_to).", ".db_escape($person_id).")";
 
 	db_query($sql, 'A customer allocation could not be added to the database');
@@ -41,7 +41,7 @@ function update_debtor_trans_allocation($trans_type, $trans_no, $person_id) {
 			WHERE person_id=".db_escape($person_id)." AND ((trans_type_to=".db_escape($trans_type)." AND trans_no_to=".db_escape($trans_no).")
 				OR (trans_type_from=".db_escape($trans_type)." AND trans_no_from=".db_escape($trans_no)."))) allocated
 		SET 
-			trans.alloc=IFNULL(ROUND(allocated.amt, $dec),0)
+			trans.alloc=IFNULL(ROUND(allocated.amt, ".(int)$dec."),0)
 		WHERE trans.debtor_no=".db_escape($person_id)." AND ".($trans_type==ST_SALESORDER ?
 			   "trans.trans_type=".db_escape($trans_type)." AND order_no=".db_escape($trans_no)
 			:  "trans.type=".db_escape($trans_type)." AND trans_no=".db_escape($trans_no));
@@ -204,7 +204,7 @@ function get_allocatable_to_cust_transactions($customer_id=null, $trans_no=null,
 	}
 
 	$orders = get_allocatable_sales_orders($customer_id, $trans_no, $type);
-	$sql = "($sql ORDER BY trans_no) \nUNION \n($orders)";
+	$sql = "(".$sql." ORDER BY trans_no) \nUNION \n(".$orders.")";
 
 	return db_query($sql, 'Cannot retreive alloc to transactions');
 }
@@ -291,7 +291,7 @@ function get_sql_for_customer_allocation_inquiry($from, $to, $customer, $filterT
 
 		if ($filterType == '2') {
 			$today =  date2sql(Today());
-			$sql .= " AND trans.due_date < '$today'
+			$sql .= " AND trans.due_date < ".db_escape($today)."
 				AND (round(abs(trans.ov_amount) + "
 				."trans.ov_gst + trans.ov_freight + "
 				."trans.ov_freight_tax + trans.ov_discount - trans.alloc, 6) > 0) ";

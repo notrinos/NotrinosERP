@@ -111,7 +111,7 @@ function get_supp_payment_before($supplier_id, $date) {
 	. TB_PREF . "bank_accounts "
 	. "WHERE "
 	. TB_PREF . "supp_trans.supplier_id=" . db_escape($supplier_id) . " "
-	. "AND " . TB_PREF . "supp_trans.tran_date<'" . $date . "' "
+	. "AND " . TB_PREF . "supp_trans.tran_date<" . db_escape($date) . " "
 	. "AND " . TB_PREF . "supp_trans.type=" . ST_SUPPAYMENT . " "
 	. "AND " . TB_PREF . "supp_trans.trans_no=" . TB_PREF . "bank_trans.trans_no "
 	. "AND " . TB_PREF . "supp_trans.type=" . TB_PREF . "bank_trans.type "
@@ -223,8 +223,8 @@ function get_sql_for_supplier_inquiry($filter, $after_date, $to_date, $supplier_
 	if ($filter == '2')
 		$sql .= " AND ABS(trans.ov_amount + trans.ov_gst + trans.ov_discount) - trans.alloc>".FLOAT_COMP_DELTA;
 	else {
-		$sql .= " AND trans.tran_date >= '$date_after' AND trans.tran_date <= '$date_to'";
-		$sql2 .= " AND trans.delivery_date >= '$date_after' AND trans.delivery_date <= '$date_to'";
+		$sql .= " AND trans.tran_date >= ".db_escape($date_after)." AND trans.tran_date <= ".db_escape($date_to);
+		$sql2 .= " AND trans.delivery_date >= ".db_escape($date_after)." AND trans.delivery_date <= ".db_escape($date_to);
 	}
 
 	if ($supplier_id != ALL_TEXT) {
@@ -234,7 +234,7 @@ function get_sql_for_supplier_inquiry($filter, $after_date, $to_date, $supplier_
 	if (($filter == '6')) 
 		$sql = $sql2;
 	elseif (!isset($filter) || $filter == ALL_TEXT)
-		$sql = "SELECT * FROM (($sql) UNION ($sql2)) as tr WHERE 1";
+		$sql = "SELECT * FROM ((".$sql.") UNION (".$sql2.")) as tr WHERE 1";
 
 	if (isset($filter) && $filter != ALL_TEXT) {
 		if (($filter == '1')) 
@@ -248,7 +248,7 @@ function get_sql_for_supplier_inquiry($filter, $after_date, $to_date, $supplier_
 
 		if (($filter == '2') || ($filter == '5')) {
 			$today =  date2sql(Today());
-			$sql .= " AND trans.due_date < '$today' ";
+			$sql .= " AND trans.due_date < ".db_escape($today)." ";
 		}
 	}
 	return $sql;

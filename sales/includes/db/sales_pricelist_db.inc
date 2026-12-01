@@ -232,8 +232,8 @@ function get_applicable_pricelists($customer_id = 0, $branch_code = 0, $sales_ty
 	
 	$sql = "SELECT * FROM ".TB_PREF."sales_pricelists 
 		WHERE inactive = 0
-		AND (date_start IS NULL OR DATE(date_start) <= '$sql_date')
-		AND (date_end IS NULL OR DATE(date_end) >= '$sql_date')
+		AND (date_start IS NULL OR DATE(date_start) <= ".db_escape($sql_date).")
+		AND (date_end IS NULL OR DATE(date_end) >= ".db_escape($sql_date).")
 		AND (currency = '' OR currency = ".db_escape($currency).")
 		AND (
 			applicable_to = 'all'

@@ -103,7 +103,7 @@ function update_work_order($woid, $loc_code, $units_reqd, $stock_id, $date_, $re
 	$sql = "UPDATE ".TB_PREF."workorders SET loc_code=".db_escape($loc_code).",
 		units_reqd=".db_escape($units_reqd).", stock_id=".db_escape($stock_id).",
 		required_by=".db_escape($required).",
-		date_='$date'
+		date_=".db_escape($date)."
 		WHERE id = ".db_escape($woid);
 
 		manufacturing_dimension_guard('workorders', (int)$woid, function() use ($sql) {
@@ -203,7 +203,7 @@ function release_work_order($woid, $releaseDate, $memo_) {
 
 	$date = date2sql($releaseDate);
 
-	$sql = "UPDATE ".TB_PREF."workorders SET released_date='$date',
+	$sql = "UPDATE ".TB_PREF."workorders SET released_date=".db_escape($date).",
 		released=1 WHERE id = ".db_escape($woid);
 		manufacturing_dimension_guard('workorders', (int)$woid, function() use ($sql) {
 		return db_query($sql, 'could not release work order') ? true : false;
@@ -369,7 +369,7 @@ function get_sql_for_work_orders($outstanding_only, $stock_id, $location=ALL_TEX
 	if ($overdue) {
 		$Today = date2sql(Today());
 
-		$sql .= " AND workorder.required_by < '$Today' ";
+		$sql .= " AND workorder.required_by < ".db_escape($Today)." ";
 	}
 	$sql .= " ORDER BY workorder.id DESC";
 	return $sql;

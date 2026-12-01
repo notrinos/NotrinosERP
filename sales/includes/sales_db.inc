@@ -172,9 +172,9 @@ function update_parent_line($doc_type, $line_id, $qty_dispatched, $auto=false) {
 	else {
 		if ($doc_type==ST_SALESORDER || $doc_type==ST_SALESQUOTE) {
 			$sql = "UPDATE ".TB_PREF."sales_order_details
-				SET qty_sent = qty_sent + $qty_dispatched";
+				SET qty_sent = qty_sent + ".$qty_dispatched;
 			if ($auto)
-				$sql .= ", quantity = quantity + $qty_dispatched";
+				$sql .= ", quantity = quantity + ".$qty_dispatched;
 			$sql .= " WHERE id=".db_escape($line_id);
             if (!function_exists('sales_order_dimension_command')) require_once __DIR__.'/db/sales_order_tracking_db.inc';
             return sales_order_dimension_line_command($line_id,function() use ($sql) {
@@ -183,7 +183,7 @@ function update_parent_line($doc_type, $line_id, $qty_dispatched, $auto=false) {
 		}
 		else
 			$sql = "UPDATE ".TB_PREF."debtor_trans_details
-				SET qty_done = qty_done + $qty_dispatched
+				SET qty_done = qty_done + ".$qty_dispatched."
 				WHERE id=".db_escape($line_id);
 	}
     if(!function_exists('dimension_financial_reference_write'))require_once __DIR__.'/../../tracking/includes/tracking_financial_reference_writer.inc';
@@ -304,9 +304,9 @@ function get_sales_child_lines($trans_type, $trans_no, $lines=true) {
 	$sql = "SELECT child.*
 			FROM
 				".TB_PREF."debtor_trans_details child
-			LEFT JOIN ".TB_PREF."$par_tbl trans 
-				ON child.src_id=trans.id AND child.debtor_trans_type=$ctype
-			WHERE $par_no IN(". implode(',', array_values($trans_no)).")";
+			LEFT JOIN ".TB_PREF.$par_tbl." trans 
+				ON child.src_id=trans.id AND child.debtor_trans_type=".$ctype."
+			WHERE ".$par_no." IN(". implode(',', array_map('intval', $trans_no)).")";
 
 	if (!$lines)
 		$sql .= " GROUP BY child.debtor_trans_no";
@@ -342,9 +342,9 @@ function get_sales_parent_lines($trans_type, $trans_no, $lines=true) {
 				trans.debtor_trans_type=".db_escape($trans_type)
 				." AND trans.debtor_trans_no=".db_escape($trans_no);
 	if (!$lines)
-		$sql .= " GROUP BY $par_no";
+		$sql .= " GROUP BY ".$par_no;
 	
-	$sql .= " ORDER BY $par_no";
+	$sql .= " ORDER BY ".$par_no;
 	
 	return db_query($sql, "can't retrieve child trans");
 }

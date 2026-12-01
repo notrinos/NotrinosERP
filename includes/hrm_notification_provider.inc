@@ -148,10 +148,7 @@ class HrmNotificationProvider implements NotificationProvider
 	 */
 	private function can_access_area($area)
 	{
-		return isset($_SESSION['wa_current_user'])
-			&& $_SESSION['wa_current_user']->logged_in()
-			&& (int)$_SESSION['wa_current_user']->user === $this->user_id
-			&& $_SESSION['wa_current_user']->can_access_page($area);
+		return notification_user_can_open_area($this->user_id, $area);
 	}
 
 	/**
@@ -223,33 +220,6 @@ class HrmNotificationProvider implements NotificationProvider
 	}
 
 	/**
-	 * Check table existence.
-	 *
-	 * @param  string $table_name
-	 * @return bool
-	 */
-	private function table_exists($table_name)
-	{
-		$sql = "SHOW TABLES LIKE " . db_escape($table_name);
-		$result = db_query($sql, 'could not check HRM notification table');
-		return db_num_rows($result) > 0;
-	}
-
-	/**
-	 * Check if a column exists in a table.
-	 *
-	 * @param  string $table_name  Table name including TB_PREF prefix.
-	 * @param  string $column_name Column name.
-	 * @return bool
-	 */
-	private function column_exists($table_name, $column_name)
-	{
-		$sql = "SHOW COLUMNS FROM `" . str_replace('`', '', $table_name) . "` LIKE " . db_escape($column_name);
-		$result = @db_query($sql, 'could not check column existence');
-		return ($result && db_num_rows($result) > 0);
-	}
-
-	/**
 	 * Count HRM alert categories.
 	 *
 	 * @return array
@@ -276,7 +246,7 @@ class HrmNotificationProvider implements NotificationProvider
 		// ---- Pending Leave Requests ----
 		// Count from approval_drafts (approval workflow) + direct table (no workflow)
 		if (isset($allowed['pending_leave_requests'])
-			&& $this->table_exists(TB_PREF . 'approval_drafts') && $this->table_exists(TB_PREF . 'approval_levels')) {
+			&& db_table_exists('approval_drafts') && db_table_exists('approval_levels')) {
 			$sql = "SELECT COUNT(DISTINCT d.id)
 				FROM " . TB_PREF . "approval_drafts d
 				INNER JOIN " . TB_PREF . "approval_levels al
@@ -290,7 +260,7 @@ class HrmNotificationProvider implements NotificationProvider
 		}
 
 		// Also count from leave_requests table directly (no-approval-workflow case)
-		if (isset($allowed['pending_leave_requests']) && $this->table_exists(TB_PREF . 'leave_requests')) {
+		if (isset($allowed['pending_leave_requests']) && db_table_exists('leave_requests')) {
 			$sql = "SELECT COUNT(*)
 				FROM " . TB_PREF . "leave_requests
 				WHERE status = 0";
@@ -301,7 +271,7 @@ class HrmNotificationProvider implements NotificationProvider
 
 		// ---- Pending Overtime Requests ----
 		if (isset($allowed['pending_overtime_requests'])
-			&& $this->table_exists(TB_PREF . 'approval_drafts') && $this->table_exists(TB_PREF . 'approval_levels')) {
+			&& db_table_exists('approval_drafts') && db_table_exists('approval_levels')) {
 			$sql = "SELECT COUNT(DISTINCT d.id)
 				FROM " . TB_PREF . "approval_drafts d
 				INNER JOIN " . TB_PREF . "approval_levels al
@@ -314,7 +284,7 @@ class HrmNotificationProvider implements NotificationProvider
 			$counts['pending_overtime_requests'] = (int)$this->scalar($sql, 'could not count pending overtime approvals');
 		}
 
-		if (isset($allowed['pending_overtime_requests']) && $this->table_exists(TB_PREF . 'overtime_requests')) {
+		if (isset($allowed['pending_overtime_requests']) && db_table_exists('overtime_requests')) {
 			$sql = "SELECT COUNT(*)
 				FROM " . TB_PREF . "overtime_requests
 				WHERE status = 0";
@@ -325,7 +295,7 @@ class HrmNotificationProvider implements NotificationProvider
 
 		// ---- Pending Loan Applications ----
 		if (isset($allowed['pending_loan_applications'])
-			&& $this->table_exists(TB_PREF . 'approval_drafts') && $this->table_exists(TB_PREF . 'approval_levels')) {
+			&& db_table_exists('approval_drafts') && db_table_exists('approval_levels')) {
 			$sql = "SELECT COUNT(DISTINCT d.id)
 				FROM " . TB_PREF . "approval_drafts d
 				INNER JOIN " . TB_PREF . "approval_levels al
@@ -338,7 +308,7 @@ class HrmNotificationProvider implements NotificationProvider
 			$counts['pending_loan_applications'] = (int)$this->scalar($sql, 'could not count pending loan approvals');
 		}
 
-		if (isset($allowed['pending_loan_applications']) && $this->table_exists(TB_PREF . 'employee_loans')) {
+		if (isset($allowed['pending_loan_applications']) && db_table_exists('employee_loans')) {
 			$sql = "SELECT COUNT(*)
 				FROM " . TB_PREF . "employee_loans
 				WHERE status = 0";
@@ -348,7 +318,7 @@ class HrmNotificationProvider implements NotificationProvider
 		}
 
 		// ---- Draft Payslips ----
-		if (isset($allowed['draft_payslips']) && $this->table_exists(TB_PREF . 'payslips')) {
+		if (isset($allowed['draft_payslips']) && db_table_exists('payslips')) {
 			$sql = "SELECT COUNT(*)
 				FROM " . TB_PREF . "payslips
 				WHERE status = 0";
@@ -357,7 +327,7 @@ class HrmNotificationProvider implements NotificationProvider
 
 		// ---- Missing Attendance Today ----
 		if (isset($allowed['missing_attendance_today'])
-			&& $this->table_exists(TB_PREF . 'employees') && $this->table_exists(TB_PREF . 'attendance')) {
+			&& db_table_exists('employees') && db_table_exists('attendance')) {
 			$sql = "SELECT COUNT(DISTINCT e.employee_id)
 				FROM " . TB_PREF . "employees e
 				WHERE e.inactive = 0
@@ -370,7 +340,7 @@ class HrmNotificationProvider implements NotificationProvider
 		}
 
 		// ---- Expiring Employee Documents ----
-		if (isset($allowed['documents_expiring']) && $this->table_exists(TB_PREF . 'employee_documents')) {
+		if (isset($allowed['documents_expiring']) && db_table_exists('employee_documents')) {
 			$sql = "SELECT COUNT(*)
 				FROM " . TB_PREF . "employee_documents
 				WHERE expiry_date IS NOT NULL
@@ -381,7 +351,7 @@ class HrmNotificationProvider implements NotificationProvider
 
 		// ---- Probation Periods Ending ----
 		if (isset($allowed['probation_ending'])
-			&& $this->table_exists(TB_PREF . 'employees') && $this->column_exists(TB_PREF . 'employees', 'probation_end_date')) {
+			&& db_table_exists('employees') && db_column_exists('employees', 'probation_end_date')) {
 			$sql = "SELECT COUNT(*)
 				FROM " . TB_PREF . "employees
 				WHERE inactive = 0
@@ -395,8 +365,8 @@ class HrmNotificationProvider implements NotificationProvider
 		// Stateless/recomputed delivery: no queue, email, acknowledgement, or
 		// recipient row is created by the topbar provider.
 		if (isset($allowed['work_authorization_expiry'])
-			&& $this->table_exists(TB_PREF . 'hrm_work_authorizations')
-			&& $this->table_exists(TB_PREF . 'hrm_work_authorization_policy_versions')
+			&& db_table_exists('hrm_work_authorizations')
+			&& db_table_exists('hrm_work_authorization_policy_versions')
 			&& $this->load_work_authorization_expiry_attention()) {
 			$count = count_hrm_work_authorization_expiry_attention($today);
 			$counts['work_authorization_expiry'] = $count === false ? 0 : (int)$count;
@@ -404,7 +374,7 @@ class HrmNotificationProvider implements NotificationProvider
 
 		// ---- Pending Appraisals ----
 		if (isset($allowed['pending_appraisals'])
-			&& $this->table_exists(TB_PREF . 'approval_drafts') && $this->table_exists(TB_PREF . 'approval_levels')) {
+			&& db_table_exists('approval_drafts') && db_table_exists('approval_levels')) {
 			$sql = "SELECT COUNT(DISTINCT d.id)
 				FROM " . TB_PREF . "approval_drafts d
 				INNER JOIN " . TB_PREF . "approval_levels al

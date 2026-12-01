@@ -1071,7 +1071,7 @@ function get_zone_utilization($parent_loc_id) {
 		. "wl.current_weight, wl.current_volume, wl.current_units "
 		. "FROM " . TB_PREF . "wh_locations wl "
 		. "INNER JOIN " . TB_PREF . "wh_location_types lt ON wl.location_type_id = lt.id "
-		. "WHERE wl.loc_id IN ($id_list) AND lt.can_store = 1 AND wl.is_active = 1";
+		. "WHERE wl.loc_id IN (".$id_list.") AND lt.can_store = 1 AND wl.is_active = 1";
 
 	$result = db_query($sql, 'could not get zone utilization');
 

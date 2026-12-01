@@ -161,8 +161,8 @@ function get_bin_stock_aging_data($as_at_date = null, $loc_code = null, $categor
 			si.description AS item_description,
 			si.category_id, cat.description AS category_name,
 			bs.qty_on_hand AS quantity,
-			COALESCE(last_move.last_movement_date, DATE(IFNULL(bs.updated_at, '$as_at_sql'))) AS last_movement_date,
-			DATEDIFF('$as_at_sql', COALESCE(last_move.last_movement_date, DATE(IFNULL(bs.updated_at, '$as_at_sql')))) AS days_since_movement,
+			COALESCE(last_move.last_movement_date, DATE(IFNULL(bs.updated_at, ".db_escape($as_at_sql)."))) AS last_movement_date,
+			DATEDIFF(".db_escape($as_at_sql).", COALESCE(last_move.last_movement_date, DATE(IFNULL(bs.updated_at, ".db_escape($as_at_sql).")))) AS days_since_movement,
 			(bs.qty_on_hand * si.material_cost) AS stock_value,
 			bs.batch_id, sb.batch_no, COALESCE(bs.expiry_date, sb.expiry_date) AS expiry_date
 		FROM " . TB_PREF . "wh_bin_stock bs
@@ -175,7 +175,7 @@ function get_bin_stock_aging_data($as_at_date = null, $loc_code = null, $categor
 				MAX(tran_date) AS last_movement_date
 			FROM " . TB_PREF . "stock_moves
 			WHERE (from_bin_id IS NOT NULL OR to_bin_id IS NOT NULL)
-				AND tran_date <= '$as_at_sql'
+				AND tran_date <= ".db_escape($as_at_sql)."
 			GROUP BY stock_id, batch_id, serial_id, COALESCE(to_bin_id, from_bin_id)
 		) last_move ON last_move.stock_id = bs.stock_id
 			AND last_move.wh_loc_id = bs.wh_loc_id
@@ -211,7 +211,7 @@ function get_dead_stock_data($as_at_date = null, $no_move_days = 180, $loc_code 
 			COALESCE(moves.qty_on_hand, 0) AS qty_on_hand,
 			(COALESCE(moves.qty_on_hand, 0) * si.material_cost) AS stock_value,
 			moves.last_movement_date,
-			DATEDIFF('$as_at_sql', moves.last_movement_date) AS days_since_movement
+			DATEDIFF(".db_escape($as_at_sql).", moves.last_movement_date) AS days_since_movement
 		FROM " . TB_PREF . "loc_stock ls
 		LEFT JOIN " . TB_PREF . "stock_master si ON si.stock_id = ls.stock_id
 		LEFT JOIN " . TB_PREF . "stock_category cat ON cat.category_id = si.category_id
@@ -220,7 +220,7 @@ function get_dead_stock_data($as_at_date = null, $no_move_days = 180, $loc_code 
 			SELECT stock_id, loc_code, SUM(qty) AS qty_on_hand,
 				MAX(tran_date) AS last_movement_date
 			FROM " . TB_PREF . "stock_moves
-			WHERE tran_date <= '$as_at_sql'
+			WHERE tran_date <= ".db_escape($as_at_sql)."
 			GROUP BY stock_id, loc_code
 		) moves ON moves.stock_id = ls.stock_id AND moves.loc_code = ls.loc_code
 		WHERE si.mb_flag <> 'D' AND si.mb_flag <> 'F'";
@@ -306,7 +306,7 @@ function get_inventory_turn_rate_data($from_date = null, $to_date = null, $locat
 				ELSE 0 
 			END AS turnover_ratio,
 			CASE WHEN ABS(IFNULL(cogs.total_cogs, 0)) > 0 AND IFNULL(stk.avg_inventory, 0) > 0
-				THEN ROUND(DATEDIFF('$to_sql', '$from_sql') / (ABS(cogs.total_cogs) / stk.avg_inventory), 0)
+				THEN ROUND(DATEDIFF(".db_escape($to_sql).", ".db_escape($from_sql).") / (ABS(cogs.total_cogs) / stk.avg_inventory), 0)
 				ELSE 0
 			END AS days_of_supply
 		FROM " . TB_PREF . "stock_master si
@@ -315,7 +315,7 @@ function get_inventory_turn_rate_data($from_date = null, $to_date = null, $locat
 			SELECT sm.stock_id,
 				SUM(CASE WHEN sm.qty < 0 AND sm.type IN (13, 11) THEN sm.qty * sm.standard_cost ELSE 0 END) AS total_cogs
 			FROM " . TB_PREF . "stock_moves sm
-			WHERE sm.tran_date BETWEEN '$from_sql' AND '$to_sql'";
+			WHERE sm.tran_date BETWEEN ".db_escape($from_sql)." AND ".db_escape($to_sql);
 
 	if ($location && $location != 'all')
 		$sql .= " AND sm.loc_code = " . db_escape($location);
@@ -330,7 +330,7 @@ function get_inventory_turn_rate_data($from_date = null, $to_date = null, $locat
 			LEFT JOIN (
 				SELECT stock_id, loc_code, SUM(qty) AS qty_on_hand
 				FROM " . TB_PREF . "stock_moves
-				WHERE tran_date <= '$to_sql'
+				WHERE tran_date <= ".db_escape($to_sql)."
 				GROUP BY stock_id, loc_code
 			) qoh ON qoh.stock_id = ls.stock_id AND qoh.loc_code = ls.loc_code";
 

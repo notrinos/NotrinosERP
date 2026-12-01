@@ -35,7 +35,7 @@ function update_recurrent_invoice($selected_id, $description, $order_no, $debtor
 
 function update_last_sent_recurrent_invoice($id, $date) {
 	$date = date2sql($date);
-	$sql = "UPDATE ".TB_PREF."recurrent_invoices SET last_sent='$date' WHERE id=".db_escape($id);
+	$sql = "UPDATE ".TB_PREF."recurrent_invoices SET last_sent=".db_escape($date)." WHERE id=".db_escape($id);
 
 	db_query($sql, 'The recurrent invoice could not be updated');
 }
@@ -50,7 +50,7 @@ function get_recurrent_invoices($date=null) {
 	if ($date) {
 		$date = date2sql($date);
 		// we can issue invoice after or at last day of covered period
-		$sql = "SELECT *, DATE_ADD(DATE_ADD(IF(`last_sent`='0000-00-00', `begin`, `last_sent`), INTERVAL `monthly` MONTH), INTERVAL `days` DAY) <= '$date'
+		$sql = "SELECT *, DATE_ADD(DATE_ADD(IF(`last_sent`='0000-00-00', `begin`, `last_sent`), INTERVAL `monthly` MONTH), INTERVAL `days` DAY) <= ".db_escape($date)."
 			AND last_sent < DATE_ADD(`end`, INTERVAL 1 DAY) as overdue";
 	}
 	else
@@ -82,7 +82,7 @@ function check_recurrent_invoice_description($description, $id=null) {
 function recurrent_invoice_ready($selected_id, $date) {
 	$date = date2sql($date);
 
-	$sql = "SELECT DATE_ADD(DATE_ADD(IF(`last_sent`='0000-00-00', `begin`, `last_sent`), INTERVAL `monthly` MONTH), INTERVAL `days` DAY) <= '$date' 
+	$sql = "SELECT DATE_ADD(DATE_ADD(IF(`last_sent`='0000-00-00', `begin`, `last_sent`), INTERVAL `monthly` MONTH), INTERVAL `days` DAY) <= ".db_escape($date)." 
 		AND last_sent < DATE_ADD(`end`, INTERVAL 1 DAY) as overdue
 		FROM ".TB_PREF."recurrent_invoices WHERE 
 		id=".db_escape($selected_id);
@@ -109,7 +109,7 @@ function recurrent_invoice_count($id) {
 			LEFT JOIN ".TB_PREF."debtors_master debtor ON rec.debtor_no = debtor.debtor_no AND NOT debtor.inactive
 		WHERE rec.debtor_no!=0 AND !ISNULL(debtor.debtor_no) AND rec.id=".db_escape($id);
 
-	$sql = "SELECT count(*) FROM ($sql1 UNION $sql2) a";
+	$sql = "SELECT count(*) FROM (".$sql1." UNION ".$sql2.") a";
 	$result = db_fetch(db_query($sql, 'cannot count recurrent invoices'));
 
 	return $result[0];
@@ -131,7 +131,7 @@ function check_recurrent_invoice_prices($id) {
 			LEFT JOIN ".TB_PREF."debtors_master debtor ON rec.debtor_no = debtor.debtor_no AND NOT debtor.inactive
 		WHERE rec.debtor_no!=0 AND !ISNULL(debtor.debtor_no) AND rec.id=".db_escape($id);
 
-	$sql = "SELECT distinct * FROM ($sql1 UNION $sql2) a";
+	$sql = "SELECT distinct * FROM (".$sql1." UNION ".$sql2.") a";
 
 	$currs = db_query($sql, 'cannot count recurrent invoices');
 
