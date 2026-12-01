@@ -33,14 +33,14 @@ function pay_glb_001_lineage_queries($prefix, $scope, $entity, $selection)
     $jWhere="j.company_id=".$c." AND j.legal_entity_id=".$e." AND j.payroll_period_id=".$per;
     $prWhere="p.company_id=".$c." AND p.legal_entity_id=".$e." AND p.payroll_period_id=".$per." AND p.pay_core_run_id=".$r;
     return array(
-        'run'=>"SELECT state,state_version,state_sha256 FROM $runs WHERE $runWhere LIMIT 2",
-        'items'=>"SELECT COUNT(*) AS total_count, COALESCE(SUM(CASE WHEN i.item_state='completed' AND i.result_sha256 REGEXP '^[a-f0-9]{64}$' THEN 0 ELSE 1 END),0) AS incomplete_count FROM $items i INNER JOIN $runs r ON r.run_id=i.run_id AND r.legal_entity_id=i.legal_entity_id WHERE i.run_id=$r AND r.legal_entity_id=$e AND r.payroll_period_id=$per",
-        'journal'=>"SELECT COUNT(*) AS c FROM $journal j WHERE $jWhere",
-        'postings'=>"SELECT COUNT(*) AS c FROM $post g INNER JOIN $journal j ON j.journal_intent_id=g.journal_intent_id WHERE $jWhere",
-        'gl_reconciliations'=>"SELECT COUNT(*) AS c FROM $glrec gr INNER JOIN $journal j ON j.journal_intent_id=gr.journal_intent_id WHERE $jWhere",
-        'profiles'=>"SELECT COUNT(*) AS c FROM $profile p INNER JOIN $runs r ON r.run_id=p.pay_core_run_id AND r.legal_entity_id=p.legal_entity_id AND r.payroll_period_id=p.payroll_period_id WHERE $prWhere",
-        'checklists'=>"SELECT COUNT(*) AS c FROM $checks cl INNER JOIN $profile p ON p.reconciliation_profile_id=cl.reconciliation_profile_id INNER JOIN $runs r ON r.run_id=p.pay_core_run_id AND r.legal_entity_id=p.legal_entity_id AND r.payroll_period_id=p.payroll_period_id WHERE $prWhere",
-        'currency_mismatches'=>"SELECT COUNT(*) AS c FROM $journal j INNER JOIN $profile p ON p.company_id=j.company_id AND p.legal_entity_id=j.legal_entity_id AND p.payroll_period_id=j.payroll_period_id WHERE $jWhere AND p.pay_core_run_id=$r AND j.currency_code<>p.currency_code"
+        'run'=>"SELECT state,state_version,state_sha256 FROM ".$runs." WHERE ".$runWhere." LIMIT 2",
+        'items'=>"SELECT COUNT(*) AS total_count, COALESCE(SUM(CASE WHEN i.item_state='completed' AND i.result_sha256 REGEXP '^[a-f0-9]{64}$' THEN 0 ELSE 1 END),0) AS incomplete_count FROM ".$items." i INNER JOIN ".$runs." r ON r.run_id=i.run_id AND r.legal_entity_id=i.legal_entity_id WHERE i.run_id=".$r." AND r.legal_entity_id=".$e." AND r.payroll_period_id=".$per,
+        'journal'=>"SELECT COUNT(*) AS c FROM ".$journal." j WHERE ".$jWhere,
+        'postings'=>"SELECT COUNT(*) AS c FROM ".$post." g INNER JOIN ".$journal." j ON j.journal_intent_id=g.journal_intent_id WHERE ".$jWhere,
+        'gl_reconciliations'=>"SELECT COUNT(*) AS c FROM ".$glrec." gr INNER JOIN ".$journal." j ON j.journal_intent_id=gr.journal_intent_id WHERE ".$jWhere,
+        'profiles'=>"SELECT COUNT(*) AS c FROM ".$profile." p INNER JOIN ".$runs." r ON r.run_id=p.pay_core_run_id AND r.legal_entity_id=p.legal_entity_id AND r.payroll_period_id=p.payroll_period_id WHERE ".$prWhere,
+        'checklists'=>"SELECT COUNT(*) AS c FROM ".$checks." cl INNER JOIN ".$profile." p ON p.reconciliation_profile_id=cl.reconciliation_profile_id INNER JOIN ".$runs." r ON r.run_id=p.pay_core_run_id AND r.legal_entity_id=p.legal_entity_id AND r.payroll_period_id=p.payroll_period_id WHERE ".$prWhere,
+        'currency_mismatches'=>"SELECT COUNT(*) AS c FROM ".$journal." j INNER JOIN ".$profile." p ON p.company_id=j.company_id AND p.legal_entity_id=j.legal_entity_id AND p.payroll_period_id=j.payroll_period_id WHERE ".$jWhere." AND p.pay_core_run_id=".$r." AND j.currency_code<>p.currency_code"
     );
 }
 

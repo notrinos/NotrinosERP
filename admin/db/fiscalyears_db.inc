@@ -68,7 +68,7 @@ function get_current_fiscalyear() {
 
 function is_date_in_fiscalyears($date, $closed=true) {
 	$date = date2sql($date);
-	$sql = "SELECT * FROM ".TB_PREF."fiscal_year WHERE '$date' >= begin AND '$date' <= end";
+	$sql = "SELECT * FROM ".TB_PREF."fiscal_year WHERE ".db_escape($date)." >= begin AND ".db_escape($date)." <= end";
 	if (!$closed)
 		$sql .= " AND closed=0";
 	$result = db_query($sql, 'could not get all fiscal years');
@@ -77,7 +77,7 @@ function is_date_in_fiscalyears($date, $closed=true) {
 
 function get_fiscalyear_begin_for_date($date) {
 	$date = date2sql($date);
-	$sql = "SELECT begin FROM ".TB_PREF."fiscal_year WHERE '$date' >= begin AND '$date' <= end";
+	$sql = "SELECT begin FROM ".TB_PREF."fiscal_year WHERE ".db_escape($date)." >= begin AND ".db_escape($date)." <= end";
 	$result = db_query($sql, 'could not get begin date of the fiscal year');
 	$row = db_fetch_row($result);
 	if ($row != false)
@@ -108,7 +108,7 @@ function next_begin_date() {
 
 function check_years_before($date, $closed=false) {
 	$date = date2sql($date);
-	$sql = "SELECT COUNT(*) FROM ".TB_PREF."fiscal_year WHERE begin < '$date'";
+	$sql = "SELECT COUNT(*) FROM ".TB_PREF."fiscal_year WHERE begin < ".db_escape($date);
 	if (!$closed)
 		$sql .= " AND closed=0";
 
@@ -176,7 +176,7 @@ function delete_attachments_and_comments($type_no, $trans_no) {
 	if ((int)$type_no === (int)ST_DIMENSION)
 		return;
 	
-	$sql = "SELECT * FROM ".TB_PREF."attachments WHERE type_no = $type_no AND trans_no = $trans_no";
+	$sql = "SELECT * FROM ".TB_PREF."attachments WHERE type_no = ".(int)$type_no." AND trans_no = ".(int)$trans_no;
 	$result = db_query($sql, 'Could not retrieve attachments');
 	$delflag = false;
 	while ($row = db_fetch($result)) {
@@ -189,12 +189,12 @@ function delete_attachments_and_comments($type_no, $trans_no) {
 		}
 	}
 	if ($delflag) {
-		$sql = "DELETE FROM ".TB_PREF."attachments WHERE  type_no = $type_no AND trans_no = $trans_no";
+		$sql = "DELETE FROM ".TB_PREF."attachments WHERE  type_no = ".(int)$type_no." AND trans_no = ".(int)$trans_no;
 		db_query($sql, "Could not delete attachment");
 	}	
-	$sql = "DELETE FROM ".TB_PREF."comments WHERE  type = $type_no AND id = $trans_no";
+	$sql = "DELETE FROM ".TB_PREF."comments WHERE  type = ".(int)$type_no." AND id = ".(int)$trans_no;
 	db_query($sql, "Could not delete comments");
-	$sql = "DELETE FROM ".TB_PREF."refs WHERE  type = $type_no AND id = $trans_no";
+	$sql = "DELETE FROM ".TB_PREF."refs WHERE  type = ".(int)$type_no." AND id = ".(int)$trans_no;
 	db_query($sql, 'Could not delete refs');
 }	
 
@@ -246,118 +246,118 @@ function delete_this_fiscalyear($selected_id) {
 		cancel_transaction();
 		return false;
 	}
-	$sql = "SELECT order_no, trans_type FROM ".TB_PREF."sales_orders WHERE ord_date <= '$to' AND type <> 1"; // don't take the templates
+	$sql = "SELECT order_no, trans_type FROM ".TB_PREF."sales_orders WHERE ord_date <= ".db_escape($to)." AND type <> 1"; // don't take the templates
 	$result = db_query($sql, 'Could not retrieve sales orders');
 	while ($row = db_fetch($result)) {
-		$sql = "SELECT SUM(qty_sent), SUM(quantity) FROM ".TB_PREF."sales_order_details WHERE order_no = {$row['order_no']} AND trans_type = {$row['trans_type']}";
+		$sql = "SELECT SUM(qty_sent), SUM(quantity) FROM ".TB_PREF."sales_order_details WHERE order_no = ".(int)$row['order_no']." AND trans_type = ".(int)$row['trans_type'];
 		$res = db_query($sql, 'Could not retrieve sales order details');
 		$row2 = db_fetch_row($res);
 		if ($row2[0] == $row2[1]) {
-			$sql = "DELETE FROM ".TB_PREF."sales_order_details WHERE order_no = {$row['order_no']} AND trans_type = {$row['trans_type']}";
+			$sql = "DELETE FROM ".TB_PREF."sales_order_details WHERE order_no = ".(int)$row['order_no']." AND trans_type = ".(int)$row['trans_type'];
 			db_query($sql, 'Could not delete sales order details');
-			$sql = "DELETE FROM ".TB_PREF."sales_orders WHERE order_no = {$row['order_no']} AND trans_type = {$row['trans_type']}";
+			$sql = "DELETE FROM ".TB_PREF."sales_orders WHERE order_no = ".(int)$row['order_no']." AND trans_type = ".(int)$row['trans_type'];
 			db_query($sql, 'Could not delete sales order');
 			delete_attachments_and_comments($row['trans_type'], $row['order_no']);
 		}
 	}
-	$sql = "SELECT order_no FROM ".TB_PREF."purch_orders WHERE ord_date <= '$to'";
+	$sql = "SELECT order_no FROM ".TB_PREF."purch_orders WHERE ord_date <= ".db_escape($to);
 	$result = db_query($sql, 'Could not retrieve purchase orders');
 	while ($row = db_fetch($result)) {
-		$sql = "SELECT SUM(quantity_ordered), SUM(quantity_received) FROM ".TB_PREF."purch_order_details WHERE order_no = {$row['order_no']}";
+		$sql = "SELECT SUM(quantity_ordered), SUM(quantity_received) FROM ".TB_PREF."purch_order_details WHERE order_no = ".(int)$row['order_no'];
 		$res = db_query($sql, 'Could not retrieve purchase order details');
 		$row2 = db_fetch_row($res);
 		if ($row2[0] == $row2[1]) {
-			$sql = "DELETE FROM ".TB_PREF."purch_order_details WHERE order_no = {$row['order_no']}";
+			$sql = "DELETE FROM ".TB_PREF."purch_order_details WHERE order_no = ".(int)$row['order_no'];
 			db_query($sql, 'Could not delete purchase order details');
-			$sql = "DELETE FROM ".TB_PREF."purch_orders WHERE order_no = {$row['order_no']}";
+			$sql = "DELETE FROM ".TB_PREF."purch_orders WHERE order_no = ".(int)$row['order_no'];
 			db_query($sql, 'Could not delete purchase order');
 			delete_attachments_and_comments(ST_PURCHORDER, $row['order_no']);
 		}
 	}
-	$sql = "SELECT id FROM ".TB_PREF."grn_batch WHERE delivery_date <= '$to'";
+	$sql = "SELECT id FROM ".TB_PREF."grn_batch WHERE delivery_date <= ".db_escape($to);
 	$result = db_query($sql, 'Could not retrieve grn batch');
 	while ($row = db_fetch($result)) {
-		$sql = "DELETE FROM ".TB_PREF."grn_items WHERE grn_batch_id = {$row['id']}";
+		$sql = "DELETE FROM ".TB_PREF."grn_items WHERE grn_batch_id = ".(int)$row['id'];
 		db_query($sql, 'Could not delete grn items');
-		$sql = "DELETE FROM ".TB_PREF."grn_batch WHERE id = {$row['id']}";
+		$sql = "DELETE FROM ".TB_PREF."grn_batch WHERE id = ".(int)$row['id'];
 		db_query($sql, 'Could not delete grn batch');
 		delete_attachments_and_comments(25, $row['id']);
 	}
-	$sql = "SELECT trans_no, type FROM ".TB_PREF."debtor_trans WHERE tran_date <= '$to' AND (ov_amount + ov_gst + ov_freight + ov_freight_tax + ov_discount) = (SELECT SUM(amt) FROM ".TB_PREF."cust_allocations WHERE date_alloc <= '$to' AND trans_no = trans_no_to AND type = trans_type_to)";
+	$sql = "SELECT trans_no, type FROM ".TB_PREF."debtor_trans WHERE tran_date <= ".db_escape($to)." AND (ov_amount + ov_gst + ov_freight + ov_freight_tax + ov_discount) = (SELECT SUM(amt) FROM ".TB_PREF."cust_allocations WHERE date_alloc <= ".db_escape($to)." AND trans_no = trans_no_to AND type = trans_type_to)";
 	$result = db_query($sql, 'Could not retrieve debtor trans');
 	while ($row = db_fetch($result)) {
 		if ($row['type'] == ST_SALESINVOICE) {
 			$deliveries = get_sales_parent_numbers($row['type'], $row['trans_no']);
 			foreach ($deliveries as $delivery) {
-				$sql = "DELETE FROM ".TB_PREF."debtor_trans_details WHERE debtor_trans_no = $delivery AND debtor_trans_type = ".ST_CUSTDELIVERY;
+				$sql = "DELETE FROM ".TB_PREF."debtor_trans_details WHERE debtor_trans_no = ".(int)$delivery." AND debtor_trans_type = ".ST_CUSTDELIVERY;
 				db_query($sql, 'Could not delete debtor trans details');
-				$sql = "DELETE FROM ".TB_PREF."debtor_trans WHERE trans_no = $delivery AND type = ".ST_CUSTDELIVERY;
+				$sql = "DELETE FROM ".TB_PREF."debtor_trans WHERE trans_no = ".(int)$delivery." AND type = ".ST_CUSTDELIVERY;
 				db_query($sql, 'Could not delete debtor trans');
 				delete_attachments_and_comments(ST_CUSTDELIVERY, $delivery);
 			}		
 		}	
-		$sql = "DELETE FROM ".TB_PREF."cust_allocations WHERE trans_no_from = {$row['trans_no']} AND trans_type_from = {$row['type']}";
+		$sql = "DELETE FROM ".TB_PREF."cust_allocations WHERE trans_no_from = ".(int)$row['trans_no']." AND trans_type_from = ".(int)$row['type'];
 		db_query($sql, 'Could not delete cust allocations');
-		$sql = "DELETE FROM ".TB_PREF."debtor_trans_details WHERE debtor_trans_no = {$row['trans_no']} AND debtor_trans_type = {$row['type']}";
+		$sql = "DELETE FROM ".TB_PREF."debtor_trans_details WHERE debtor_trans_no = ".(int)$row['trans_no']." AND debtor_trans_type = ".(int)$row['type'];
 		db_query($sql, 'Could not delete debtor trans details');
-		$sql = "DELETE FROM ".TB_PREF."debtor_trans WHERE trans_no = {$row['trans_no']} AND type = {$row['type']}";
+		$sql = "DELETE FROM ".TB_PREF."debtor_trans WHERE trans_no = ".(int)$row['trans_no']." AND type = ".(int)$row['type'];
 		db_query($sql, 'Could not delete debtor trans');
 		delete_attachments_and_comments($row['type'], $row['trans_no']);
 	}
-	$sql = "SELECT trans_no, type FROM ".TB_PREF."supp_trans WHERE tran_date <= '$to' AND ABS(ov_amount + ov_gst + ov_discount) = (SELECT ABS(SUM(amt)) FROM ".TB_PREF."supp_allocations WHERE date_alloc <= '$to' AND trans_no = trans_no_to AND type = trans_type_to)";
+	$sql = "SELECT trans_no, type FROM ".TB_PREF."supp_trans WHERE tran_date <= ".db_escape($to)." AND ABS(ov_amount + ov_gst + ov_discount) = (SELECT ABS(SUM(amt)) FROM ".TB_PREF."supp_allocations WHERE date_alloc <= ".db_escape($to)." AND trans_no = trans_no_to AND type = trans_type_to)";
 	$result = db_query($sql, 'Could not retrieve supp trans');
 	while ($row = db_fetch($result)) {
-		$sql = "DELETE FROM ".TB_PREF."supp_allocations WHERE trans_no_from = {$row['trans_no']} AND trans_type_from = {$row['type']}";
+		$sql = "DELETE FROM ".TB_PREF."supp_allocations WHERE trans_no_from = ".(int)$row['trans_no']." AND trans_type_from = ".(int)$row['type'];
 		db_query($sql, 'Could not delete supp allocations');
-		$sql = "DELETE FROM ".TB_PREF."supp_invoice_items WHERE supp_trans_no = {$row['trans_no']} AND supp_trans_type = {$row['type']}";
+		$sql = "DELETE FROM ".TB_PREF."supp_invoice_items WHERE supp_trans_no = ".(int)$row['trans_no']." AND supp_trans_type = ".(int)$row['type'];
 		db_query($sql, 'Could not delete supp invoice items');
-		$sql = "DELETE FROM ".TB_PREF."supp_trans WHERE trans_no = {$row['trans_no']} AND type = {$row['type']}";
+		$sql = "DELETE FROM ".TB_PREF."supp_trans WHERE trans_no = ".(int)$row['trans_no']." AND type = ".(int)$row['type'];
 		db_query($sql, 'Could not delete supp trans');
 		delete_attachments_and_comments($row['type'], $row['trans_no']);
 	}
-	$sql = "SELECT id FROM ".TB_PREF."workorders WHERE released_date <= '$to' AND closed=1";
+	$sql = "SELECT id FROM ".TB_PREF."workorders WHERE released_date <= ".db_escape($to)." AND closed=1";
 	$result = db_query($sql, 'Could not retrieve workorders');
 	while ($row = db_fetch($result)) {
-		$sql = "SELECT issue_no FROM ".TB_PREF."wo_issues WHERE workorder_id = {$row['id']}"; 
+		$sql = "SELECT issue_no FROM ".TB_PREF."wo_issues WHERE workorder_id = ".(int)$row['id']; 
 		$res = db_query($sql, 'Could not retrieve wo issues');
 		while ($row2 = db_fetch_row($res)) {
-			$sql = "DELETE FROM ".TB_PREF."wo_issue_items WHERE issue_id = {$row2[0]}";
+			$sql = "DELETE FROM ".TB_PREF."wo_issue_items WHERE issue_id = ".(int)$row2[0];
 			db_query($sql, 'Could not delete wo issue items');
-			$sql = "DELETE FROM ".TB_PREF."wo_issues WHERE workorder_id = {$row2[0]}";
+			$sql = "DELETE FROM ".TB_PREF."wo_issues WHERE workorder_id = ".(int)$row2[0];
 			db_query($sql, 'Could not delete wo issues');
 			delete_attachments_and_comments(ST_MANUISSUE, $row2[0]);
 		}		
-		$sql = "DELETE FROM ".TB_PREF."wo_manufacture WHERE workorder_id = {$row['id']}";
+		$sql = "DELETE FROM ".TB_PREF."wo_manufacture WHERE workorder_id = ".(int)$row['id'];
 		db_query($sql, 'Could not delete wo manufacture');
-		$sql = "DELETE FROM ".TB_PREF."wo_requirements WHERE workorder_id = {$row['id']}";
+		$sql = "DELETE FROM ".TB_PREF."wo_requirements WHERE workorder_id = ".(int)$row['id'];
 		db_query($sql, 'Could not delete wo requirements');
-		$sql = "DELETE FROM ".TB_PREF."workorders WHERE id = {$row['id']}";
+		$sql = "DELETE FROM ".TB_PREF."workorders WHERE id = ".(int)$row['id'];
 		db_query($sql, 'Could not delete workorders');
 		delete_attachments_and_comments(ST_WORKORDER, $row['id']);
 	}
 	$sql = "SELECT loc_code, stock_id, SUM(qty) AS qty,"
 		." SUM(-qty*IF(type=".ST_SUPPRECEIVE." OR type=".ST_SUPPCREDIT.", price, standard_cost)) AS std_cost"
-		." FROM ".TB_PREF."stock_moves WHERE tran_date <= '$to' GROUP by loc_code, stock_id";
+		." FROM ".TB_PREF."stock_moves WHERE tran_date <= ".db_escape($to)." GROUP by loc_code, stock_id";
 	$result = db_query($sql, 'Could not retrieve stock moves');
 	while ($row = db_fetch($result)) {
-		$sql = "DELETE FROM ".TB_PREF."stock_moves WHERE tran_date <= '$to' AND loc_code = '{$row['loc_code']}' AND stock_id = '{$row['stock_id']}'";
+		$sql = "DELETE FROM ".TB_PREF."stock_moves WHERE tran_date <= ".db_escape($to)." AND loc_code = ".db_escape($row['loc_code'])." AND stock_id = ".db_escape($row['stock_id']);
 		db_query($sql, 'Could not delete stock moves');
 		$qty = $row['qty'];
 		$std_cost = ($qty == 0 ? 0 : round2($row['std_cost'] / $qty, user_price_dec()));
 		$sql = "INSERT INTO ".TB_PREF."stock_moves (stock_id, loc_code, tran_date, reference, qty, standard_cost) VALUES
-			('{$row['stock_id']}', '{$row['loc_code']}', '$to', '$ref', $qty, $std_cost)";   
+			(".db_escape($row['stock_id']).", ".db_escape($row['loc_code']).", ".db_escape($to).", ".db_escape($ref).", ".db_escape($qty).", ".db_escape($std_cost).")";   
 		db_query($sql, 'Could not insert stock move');
 	}		
-	$sql = "DELETE FROM ".TB_PREF."voided WHERE date_ <= '$to'";
+	$sql = "DELETE FROM ".TB_PREF."voided WHERE date_ <= ".db_escape($to);
 	db_query($sql, 'Could not delete voided items');
-	$sql = "DELETE FROM ".TB_PREF."trans_tax_details WHERE tran_date <= '$to'";
+	$sql = "DELETE FROM ".TB_PREF."trans_tax_details WHERE tran_date <= ".db_escape($to);
 	db_query($sql, 'Could not delete trans tax details');
-	$sql = "DELETE FROM ".TB_PREF."exchange_rates WHERE date_ <= '$to'";
+	$sql = "DELETE FROM ".TB_PREF."exchange_rates WHERE date_ <= ".db_escape($to);
 	db_query($sql, 'Could not delete exchange rates');
-	$sql = "DELETE FROM ".TB_PREF."budget_trans WHERE tran_date <= '$to'";
+	$sql = "DELETE FROM ".TB_PREF."budget_trans WHERE tran_date <= ".db_escape($to);
 	db_query($sql, 'Could not delete budget trans');
 	$sql = "SELECT account, SUM(amount) AS amount, person_type_id, person_id FROM "
-		.TB_PREF."gl_trans WHERE tran_date <= '$to' GROUP by account, person_type_id, person_id";
+		.TB_PREF."gl_trans WHERE tran_date <= ".db_escape($to)." GROUP by account, person_type_id, person_id";
 	$result = db_query($sql, 'Could not retrieve gl trans');
 	$trans_no = get_next_trans_no(ST_JOURNAL);
 
@@ -366,12 +366,12 @@ function delete_this_fiscalyear($selected_id) {
 	$total = 0.0;
 	while ($row = db_fetch($result)) {
 		if ($last_account != $row['account']) {// deletes all subledgers postings, so do it once for account
-			$sql = "DELETE FROM ".TB_PREF."gl_trans WHERE tran_date <= '$to' AND account = '{$row['account']}'";
+			$sql = "DELETE FROM ".TB_PREF."gl_trans WHERE tran_date <= ".db_escape($to)." AND account = ".db_escape($row['account']);
 			db_query($sql, 'Could not delete gl trans');
 			$last_account = $row['account'];
 		}
 		if (is_account_balancesheet($row['account']) && $row['amount']) {
-			$sql = "INSERT INTO ".TB_PREF."gl_trans (type, type_no, tran_date, account, memo_, amount, person_type_id, person_id) VALUES (".ST_JOURNAL.", $trans_no, '$to', '{$row['account']}', '$ref', {$row['amount']}, "
+			$sql = "INSERT INTO ".TB_PREF."gl_trans (type, type_no, tran_date, account, memo_, amount, person_type_id, person_id) VALUES (".ST_JOURNAL.", ".(int)$trans_no.", ".db_escape($to).", ".db_escape($row['account']).", ".db_escape($ref).", ".db_escape($row['amount']).", "
 				.db_escape($row['person_type_id'], true).", ".db_escape($row['person_id'], true).")";
 			db_query($sql, 'Could not insert gl trans');
 			if ($row['amount'] > 0.0)
@@ -389,38 +389,38 @@ function delete_this_fiscalyear($selected_id) {
 		$Refs->save($trans_type, $trans_no, $reference);
 		add_audit_trail($trans_type, $trans_no, $date_);
 	}
-	$sql = "SELECT bank_act, SUM(amount) AS amount FROM ".TB_PREF."bank_trans WHERE trans_date <= '$to' GROUP BY bank_act";
+	$sql = "SELECT bank_act, SUM(amount) AS amount FROM ".TB_PREF."bank_trans WHERE trans_date <= ".db_escape($to)." GROUP BY bank_act";
 	$result = db_query($sql, "Could not retrieve bank trans");
 	while ($row = db_fetch($result)) {
-		$sql = "DELETE FROM ".TB_PREF."bank_trans WHERE trans_date <= '$to' AND bank_act = '{$row['bank_act']}'";
+		$sql = "DELETE FROM ".TB_PREF."bank_trans WHERE trans_date <= ".db_escape($to)." AND bank_act = ".db_escape($row['bank_act']);
 		db_query($sql, 'Could not delete bank trans');
 		$sql = "INSERT INTO ".TB_PREF."bank_trans (type, trans_no, trans_date, bank_act, ref, amount) VALUES
-			(0, 0, '$to', '{$row['bank_act']}', '$ref', {$row['amount']})";
+			(0, 0, ".db_escape($to).", ".db_escape($row['bank_act']).", ".db_escape($ref).", ".db_escape($row['amount']).")";
 		db_query($sql, 'Could not insert bank trans');
 	}	
 	
-	$sql = "DELETE FROM ".TB_PREF."audit_trail WHERE gl_date <= '$to' AND type <> ".ST_DIMENSION;
+	$sql = "DELETE FROM ".TB_PREF."audit_trail WHERE gl_date <= ".db_escape($to)." AND type <> ".ST_DIMENSION;
 	db_query($sql, 'Could not delete audit trail');
 
 	$sql = "SELECT type, id FROM ".TB_PREF."comments WHERE type != ".ST_SALESQUOTE." AND type != ".ST_SALESORDER." AND type != ".ST_PURCHORDER." AND type != ".ST_DIMENSION;
 	$result = db_query($sql, 'Could not retrieve comments');
 	while ($row = db_fetch($result)) {
-		$sql = "SELECT count(*) FROM ".TB_PREF."gl_trans WHERE type = {$row['type']} AND type_no = {$row['id']}";
+		$sql = "SELECT count(*) FROM ".TB_PREF."gl_trans WHERE type = ".(int)$row['type']." AND type_no = ".(int)$row['id'];
 		$res = db_query($sql, 'Could not retrieve gl_trans');
 		$row2 = db_fetch_row($res);
 		if ($row2[0] == 0) {// if no link, then delete comments
-			$sql = "DELETE FROM ".TB_PREF."comments WHERE type = {$row['type']} AND id = {$row['id']}";
+			$sql = "DELETE FROM ".TB_PREF."comments WHERE type = ".(int)$row['type']." AND id = ".(int)$row['id'];
 			db_query($sql, 'Could not delete comments');
 		}
 	}	
 	$sql = "SELECT type, id FROM ".TB_PREF."refs WHERE type != ".ST_SALESQUOTE." AND type != ".ST_SALESORDER." AND type != ".ST_PURCHORDER." AND type != ".ST_DIMENSION;
 	$result = db_query($sql, 'Could not retrieve refs');
 	while ($row = db_fetch($result)) {
-		$sql = "SELECT count(*) FROM ".TB_PREF."gl_trans WHERE type = {$row['type']} AND type_no = {$row['id']}";
+		$sql = "SELECT count(*) FROM ".TB_PREF."gl_trans WHERE type = ".(int)$row['type']." AND type_no = ".(int)$row['id'];
 		$res = db_query($sql, 'Could not retrieve gl_trans');
 		$row2 = db_fetch_row($res);
 		if ($row2[0] == 0) {// if no link, then delete refs
-			$sql = "DELETE FROM ".TB_PREF."refs WHERE type = {$row['type']} AND id = {$row['id']}";
+			$sql = "DELETE FROM ".TB_PREF."refs WHERE type = ".(int)$row['type']." AND id = ".(int)$row['id'];
 			db_query($sql, 'Could not delete refs');
 		}
 	}	

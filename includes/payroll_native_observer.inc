@@ -23,23 +23,23 @@ function pay_glb_001_native_queries($prefix, $company_id, $entity_id)
     $pr='`'.$p.'hrm_pay_rec_001_profiles`';
     $cl='`'.$p.'hrm_pay_rec_001_checklists`';
     return array(
-        'has_run'=>"SELECT COUNT(*) AS c FROM $r r WHERE r.legal_entity_id=$e",
-        'has_items'=>"SELECT COUNT(*) AS c FROM $i i INNER JOIN $r r ON r.run_id=i.run_id".
-            " AND r.legal_entity_id=i.legal_entity_id WHERE r.legal_entity_id=$e",
-        'has_journal'=>"SELECT COUNT(*) AS c FROM $j j WHERE j.company_id=$c AND j.legal_entity_id=$e",
-        'has_posting'=>"SELECT COUNT(*) AS c FROM $g g INNER JOIN $j j".
-            " ON j.journal_intent_id=g.journal_intent_id WHERE j.company_id=$c AND j.legal_entity_id=$e",
-        'has_gl_reconciliation'=>"SELECT COUNT(*) AS c FROM $gr gr INNER JOIN $j j".
-            " ON j.journal_intent_id=gr.journal_intent_id WHERE j.company_id=$c AND j.legal_entity_id=$e",
-        'has_rec_profile'=>"SELECT COUNT(*) AS c FROM $pr p INNER JOIN $r r".
+        'has_run'=>"SELECT COUNT(*) AS c FROM ".$r." r WHERE r.legal_entity_id=".$e,
+        'has_items'=>"SELECT COUNT(*) AS c FROM ".$i." i INNER JOIN ".$r." r ON r.run_id=i.run_id".
+            " AND r.legal_entity_id=i.legal_entity_id WHERE r.legal_entity_id=".$e,
+        'has_journal'=>"SELECT COUNT(*) AS c FROM ".$j." j WHERE j.company_id=".$c." AND j.legal_entity_id=".$e,
+        'has_posting'=>"SELECT COUNT(*) AS c FROM ".$g." g INNER JOIN ".$j." j".
+            " ON j.journal_intent_id=g.journal_intent_id WHERE j.company_id=".$c." AND j.legal_entity_id=".$e,
+        'has_gl_reconciliation'=>"SELECT COUNT(*) AS c FROM ".$gr." gr INNER JOIN ".$j." j".
+            " ON j.journal_intent_id=gr.journal_intent_id WHERE j.company_id=".$c." AND j.legal_entity_id=".$e,
+        'has_rec_profile'=>"SELECT COUNT(*) AS c FROM ".$pr." p INNER JOIN ".$r." r".
             " ON r.run_id=p.pay_core_run_id AND r.legal_entity_id=p.legal_entity_id".
             " AND r.payroll_period_id=p.payroll_period_id".
-            " WHERE p.company_id=$c AND p.legal_entity_id=$e",
-        'has_checklist'=>"SELECT COUNT(*) AS c FROM $cl cl INNER JOIN $pr p".
+            " WHERE p.company_id=".$c." AND p.legal_entity_id=".$e,
+        'has_checklist'=>"SELECT COUNT(*) AS c FROM ".$cl." cl INNER JOIN ".$pr." p".
             " ON p.reconciliation_profile_id=cl.reconciliation_profile_id".
-            " INNER JOIN $r r ON r.run_id=p.pay_core_run_id".
+            " INNER JOIN ".$r." r ON r.run_id=p.pay_core_run_id".
             " AND r.legal_entity_id=p.legal_entity_id AND r.payroll_period_id=p.payroll_period_id".
-            " WHERE p.company_id=$c AND p.legal_entity_id=$e"
+            " WHERE p.company_id=".$c." AND p.legal_entity_id=".$e
     );
 }
 
