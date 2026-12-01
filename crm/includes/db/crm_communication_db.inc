@@ -158,7 +158,7 @@ function search_crm_communications($filters = array(), $limit = 50, $offset = 0)
     }
     if (!empty($filters['search'])) {
         $search = db_escape('%' . $filters['search'] . '%');
-        $sql .= " AND (cl.subject LIKE $search OR cl.body LIKE $search)";
+        $sql .= " AND (cl.subject LIKE ".$search." OR cl.body LIKE ".$search.")";
     }
     if (!empty($filters['date_from'])) {
         $sql .= " AND cl.date_time >= " . db_escape($filters['date_from']);

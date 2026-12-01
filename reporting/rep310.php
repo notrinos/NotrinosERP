@@ -46,8 +46,8 @@ function getTransactions($category, $location, $fromsupp, $item, $from, $to) {
 			".TB_PREF."stock_category category
 		WHERE item.stock_id=move.stock_id
 		AND item.category_id=category.category_id
-		AND move.tran_date>='$from'
-		AND move.tran_date<='$to'
+		AND move.tran_date>=".db_escape($from)."
+		AND move.tran_date<=".db_escape($to)."
 		AND (move.type=".ST_SUPPRECEIVE." OR move.type=".ST_SUPPCREDIT.")
 		AND (item.mb_flag='B' OR item.mb_flag='M')";
 		if ($category != 0)

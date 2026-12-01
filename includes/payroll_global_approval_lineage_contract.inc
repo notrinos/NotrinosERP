@@ -37,8 +37,8 @@ function pay_glb_001_approval_lineage_query($prefix,$scope,$entity,$selection)
        "AND i.payroll_period_id=j.payroll_period_id ".
        "AND i.payroll_group_id=j.payroll_group_id ".
        "AND i.legal_entity_id=j.legal_entity_id ".
-       "WHERE j.company_id=$c AND j.legal_entity_id=$e ".
-       "AND j.payroll_period_id=$period";
+       "WHERE j.company_id=".$c." AND j.legal_entity_id=".$e." ".
+       "AND j.payroll_period_id=".$period;
 }
 
 /** Reject altered, replayed or authority-promoting diagnostic projections. */

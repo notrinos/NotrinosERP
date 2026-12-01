@@ -44,8 +44,8 @@ function getTransactions($from, $to) {
 		AND grn.id = grn_line.grn_batch_id 
 		AND grn_line.po_detail_item = poline.po_detail_item
 		AND grn_line.qty_recd>0
-		AND grn.delivery_date>='$from'
-		AND grn.delivery_date<='$to'
+		AND grn.delivery_date>=".db_escape($from)."
+		AND grn.delivery_date<=".db_escape($to)."
 		AND item.mb_flag <>'F'
 		ORDER BY item.stock_id, grn.delivery_date";
 

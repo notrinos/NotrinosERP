@@ -49,8 +49,8 @@ function GetSalesOrders($from, $to, $category=0, $location=null, $backorder=0) {
 					AND sorder.trans_type = ".ST_SALESORDER."
 				INNER JOIN ".TB_PREF."stock_master item
 					ON line.stk_code = item.stock_id
-			WHERE sorder.ord_date >='$fromdate'
-				AND sorder.ord_date <='$todate'";
+			WHERE sorder.ord_date >=".db_escape($fromdate)."
+				AND sorder.ord_date <=".db_escape($todate);
 	if ($category > 0)
 		$sql .= " AND item.category_id=".db_escape($category);
 	if ($location != null)

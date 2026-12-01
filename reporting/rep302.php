@@ -75,14 +75,14 @@ function getPeriods($category, $location) {
 	$date0 = date('Y-m-d',mktime(0,0,0,date('m')-4,1,date('Y')));
 
 	$sql = "SELECT move.stock_id, move.loc_code,
-				SUM(CASE WHEN tran_date >= '$date0' AND tran_date < '$date1' THEN -qty ELSE 0 END) AS prd0,
-				SUM(CASE WHEN tran_date >= '$date1' AND tran_date < '$date2' THEN -qty ELSE 0 END) AS prd1,
-				SUM(CASE WHEN tran_date >= '$date2' AND tran_date < '$date3' THEN -qty ELSE 0 END) AS prd2,
-				SUM(CASE WHEN tran_date >= '$date3' AND tran_date < '$date4' THEN -qty ELSE 0 END) AS prd3,
-				SUM(CASE WHEN tran_date >= '$date4' AND tran_date <= '$date5' THEN -qty ELSE 0 END) AS prd4
+				SUM(CASE WHEN tran_date >= ".db_escape($date0)." AND tran_date < ".db_escape($date1)." THEN -qty ELSE 0 END) AS prd0,
+				SUM(CASE WHEN tran_date >= ".db_escape($date1)." AND tran_date < ".db_escape($date2)." THEN -qty ELSE 0 END) AS prd1,
+				SUM(CASE WHEN tran_date >= ".db_escape($date2)." AND tran_date < ".db_escape($date3)." THEN -qty ELSE 0 END) AS prd2,
+				SUM(CASE WHEN tran_date >= ".db_escape($date3)." AND tran_date < ".db_escape($date4)." THEN -qty ELSE 0 END) AS prd3,
+				SUM(CASE WHEN tran_date >= ".db_escape($date4)." AND tran_date <= ".db_escape($date5)." THEN -qty ELSE 0 END) AS prd4
 			FROM ".TB_PREF."stock_moves move
 			INNER JOIN ".TB_PREF."stock_master item ON item.stock_id=move.stock_id
-			WHERE move.tran_date >= '$date0' AND move.tran_date <= '$date5'
+			WHERE move.tran_date >= ".db_escape($date0)." AND move.tran_date <= ".db_escape($date5)."
 			AND (move.type=13 OR move.type=11)
 			AND (item.mb_flag='B' OR item.mb_flag='M')";
 	if ($category != 0)

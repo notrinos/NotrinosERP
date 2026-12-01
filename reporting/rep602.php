@@ -32,8 +32,8 @@ print_bank_transactions_reconcile();
 
 function get_bank_balance_to($to, $account) {
 	$to = date2sql($to);
-	$sql = "SELECT SUM(amount) FROM ".TB_PREF."bank_trans WHERE bank_act='$account'
-	AND trans_date < '$to'";
+	$sql = "SELECT SUM(amount) FROM ".TB_PREF."bank_trans WHERE bank_act=".db_escape($account)."
+	AND trans_date < ".db_escape($to);
 	$result = db_query($sql, 'The starting balance on hand could not be calculated');
 	$row = db_fetch_row($result);
 	return $row[0];
@@ -46,9 +46,9 @@ function get_bank_transactions($from, $to, $account) {
 			FROM "
 				.TB_PREF."bank_trans trans
 				LEFT JOIN ".TB_PREF."comments com ON trans.type = com.type AND trans.trans_no = com.id
-		WHERE trans.bank_act = '$account'
-		AND trans_date >= '$from'
-		AND trans_date <= '$to'
+		WHERE trans.bank_act = ".db_escape($account)."
+		AND trans_date >= ".db_escape($from)."
+		AND trans_date <= ".db_escape($to)."
 		AND trans.amount <> 0
 		ORDER BY trans_date,trans.id";
 
@@ -166,11 +166,11 @@ function print_bank_transactions_reconcile() {
 		
 		// Calculate Bank Balance as per reco
 		$date = date2sql($to);
-		$sql = "SELECT SUM(IF(reconciled<='$date' AND reconciled !='0000-00-00', amount, 0)) as reconciled,
+		$sql = "SELECT SUM(IF(reconciled<=".db_escape($date)." AND reconciled !='0000-00-00', amount, 0)) as reconciled,
 				 SUM(amount) as books_total
 			FROM ".TB_PREF."bank_trans trans
 			WHERE bank_act=".db_escape($account['id'])."
-			AND trans_date <= '$date'";	
+			AND trans_date <= ".db_escape($date);	
 			
 		//	." AND trans.reconciled IS NOT NULL";
 		//display_notification($sql);

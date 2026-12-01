@@ -50,8 +50,8 @@ function getTransactions($category, $location, $fromcust, $from, $to, $show_serv
 		AND trans.debtor_no=debtor.debtor_no
 		AND move.type=trans.type
 		AND move.trans_no=trans.trans_no
-		AND move.tran_date>='$from'
-		AND move.tran_date<='$to'
+		AND move.tran_date>=".db_escape($from)."
+		AND move.tran_date<=".db_escape($to)."
 		AND (trans.type=".ST_CUSTDELIVERY." OR move.type=".ST_CUSTCREDIT.")";
 
 	if (!$show_service)

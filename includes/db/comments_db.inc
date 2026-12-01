@@ -39,7 +39,7 @@ function update_comments($type, $id, $date_, $memo_) {
 		$date = date2sql($date_);
 		$sql = "UPDATE ".TB_PREF."comments SET memo_=".db_escape($memo_)
 			." WHERE type=".db_escape($type)." AND id=".db_escape($id)
-			." AND date_='$date'";
+			." AND date_=".db_escape($date);
 		db_query($sql, 'could not update comments');
 	}
 }

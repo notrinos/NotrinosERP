@@ -470,12 +470,12 @@ class BoxReports {
 				$IV = $type_shortcuts[ST_SALESINVOICE];
 				$ref = ($SysPrefs->print_invoice_no() == 1 ? 'trans_no' : 'reference');
 				$sql = "SELECT concat(debtor_trans.trans_no, '-', debtor_trans.type) AS TNO,
-							concat('$IV ', debtor_trans.$ref,' ', debtor.name) as IName
+							concat(".db_escape($IV.' ').", debtor_trans.".$ref.",' ', debtor.name) as IName
 					FROM ".TB_PREF."debtors_master debtor,"
 						.TB_PREF."debtor_trans debtor_trans LEFT JOIN ".TB_PREF."voided AS vd ON debtor_trans.type=vd.type AND
 						debtor_trans.trans_no=vd.id
 					WHERE debtor_trans.type=".ST_SALESINVOICE." AND debtor.debtor_no=debtor_trans.debtor_no AND ISNULL(vd.id)
-					AND debtor_trans.tran_date > SUBDATE(CURRENT_DATE, INTERVAL $day_range DAY)
+					AND debtor_trans.tran_date > SUBDATE(CURRENT_DATE, INTERVAL ".(int)$day_range." DAY)
 					ORDER BY debtor_trans.trans_no DESC";
 				return combo_input($name, '', $sql, 'TNO', 'IName',array('order'=>false));
 
@@ -483,54 +483,54 @@ class BoxReports {
 				$CN = $type_shortcuts[ST_CUSTCREDIT];
 				$ref = ($SysPrefs->print_invoice_no() == 1 ? "trans_no" : "reference");
 				$sql = "SELECT concat(debtor_trans.trans_no, '-', debtor_trans.type) AS TNO,
-						concat('$CN ', debtor_trans.$ref,' ', debtor.name) as IName
+						concat(".db_escape($CN.' ').", debtor_trans.".$ref.",' ', debtor.name) as IName
 					FROM ".TB_PREF."debtors_master debtor,"
 						.TB_PREF."debtor_trans debtor_trans LEFT JOIN ".TB_PREF."voided AS vd ON debtor_trans.type=vd.type AND
 						debtor_trans.trans_no=vd.id
 					WHERE debtor_trans.type=".ST_CUSTCREDIT." AND debtor.debtor_no=debtor_trans.debtor_no AND ISNULL(vd.id)
-					AND debtor_trans.tran_date > SUBDATE(CURRENT_DATE, INTERVAL $day_range DAY)
+					AND debtor_trans.tran_date > SUBDATE(CURRENT_DATE, INTERVAL ".(int)$day_range." DAY)
 					ORDER BY debtor_trans.trans_no DESC";
 				return combo_input($name, '', $sql, 'TNO', 'IName',array('order'=>false));
 
 			case 'DELIVERY':
 				$DN = $type_shortcuts[ST_CUSTDELIVERY];
 				$sql = "SELECT concat(debtor_trans.trans_no, '-', debtor_trans.type) AS TNO,
-						concat(debtor_trans.trans_no, ' $DN ', debtor.name) as IName
+						concat(debtor_trans.trans_no, ".db_escape(' '.$DN.' ').", debtor.name) as IName
 					FROM ".TB_PREF."debtors_master debtor,"
 						.TB_PREF."debtor_trans debtor_trans LEFT JOIN ".TB_PREF."voided AS vd ON debtor_trans.type=vd.type AND
 						debtor_trans.trans_no=vd.id
 					WHERE debtor_trans.type=".ST_CUSTDELIVERY." AND debtor.debtor_no=debtor_trans.debtor_no AND ISNULL(vd.id)
-					AND debtor_trans.tran_date > SUBDATE(CURRENT_DATE, INTERVAL $day_range DAY)
+					AND debtor_trans.tran_date > SUBDATE(CURRENT_DATE, INTERVAL ".(int)$day_range." DAY)
 					ORDER BY debtor_trans.trans_no DESC";
 				return combo_input($name, '', $sql, 'TNO', 'IName',array('order'=>false));
 
 			case 'ORDERS':
 				$ref = ($SysPrefs->print_invoice_no() == 1 ? "order_no" : "reference");
-				$sql = "SELECT sorder.order_no, concat(sorder.$ref, '-', debtor.name) as IName
+				$sql = "SELECT sorder.order_no, concat(sorder.".$ref.", '-', debtor.name) as IName
 					FROM ".TB_PREF."debtors_master debtor,"
 						.TB_PREF."sales_orders sorder
 					WHERE debtor.debtor_no=sorder.debtor_no	AND sorder.trans_type=".ST_SALESORDER." 
-					AND sorder.ord_date > SUBDATE(CURRENT_DATE, INTERVAL $day_range DAY)
+					AND sorder.ord_date > SUBDATE(CURRENT_DATE, INTERVAL ".(int)$day_range." DAY)
 					ORDER BY sorder.order_no DESC";
 				return combo_input($name, '', $sql, 'order_no', 'IName',array('order'=>false));
 
 			case 'QUOTATIONS':
 				$ref = ($SysPrefs->print_invoice_no() == 1 ? "order_no" : "reference");
-				$sql = "SELECT sorder.order_no, concat(sorder.$ref, '-', debtor.name) as IName
+				$sql = "SELECT sorder.order_no, concat(sorder.".$ref.", '-', debtor.name) as IName
 					FROM ".TB_PREF."debtors_master debtor,"
 						.TB_PREF."sales_orders sorder
 					WHERE debtor.debtor_no=sorder.debtor_no	AND sorder.trans_type=".ST_SALESQUOTE." 
-					AND sorder.ord_date > SUBDATE(CURRENT_DATE, INTERVAL $day_range DAY)
+					AND sorder.ord_date > SUBDATE(CURRENT_DATE, INTERVAL ".(int)$day_range." DAY)
 					ORDER BY sorder.order_no DESC";
 				return combo_input($name, '', $sql, 'order_no', 'IName',array('order'=>false));
 
 			case 'PO':
 				$ref = ($SysPrefs->print_invoice_no() == 1 ? "order_no" : "reference");
-				$sql = "SELECT po.order_no, concat(po.$ref, '-', supplier.supp_name) as IName
+				$sql = "SELECT po.order_no, concat(po.".$ref.", '-', supplier.supp_name) as IName
 					FROM ".TB_PREF."suppliers supplier,"
 						.TB_PREF."purch_orders po
 					WHERE supplier.supplier_id=po.supplier_id
-					AND po.ord_date > SUBDATE(CURRENT_DATE, INTERVAL $day_range DAY)
+					AND po.ord_date > SUBDATE(CURRENT_DATE, INTERVAL ".(int)$day_range." DAY)
 					ORDER BY po.order_no DESC";
 				return combo_input($name, '', $sql, 'order_no', 'IName',array('order'=>false));
 
@@ -540,13 +540,13 @@ class BoxReports {
 				$CN = $type_shortcuts[ST_SUPPCREDIT];
 				$ref = ($SysPrefs->print_invoice_no() == 1 ? "trans_no" : "reference");
 				$sql = "SELECT concat(trans.trans_no, '-',trans.type) AS TNO,
-						concat(trans.$ref, IF(trans.type=".ST_BANKPAYMENT.", ' $BP ', IF(trans.type=".ST_SUPPAYMENT.", ' $SP ', 
-						' $CN ')), supplier.supp_name) as IName
+						concat(trans.".$ref.", IF(trans.type=".ST_BANKPAYMENT.", ".db_escape(' '.$BP.' ').", IF(trans.type=".ST_SUPPAYMENT.", ".db_escape(' '.$SP.' ').", 
+						".db_escape(' '.$CN.' ').")), supplier.supp_name) as IName
 					FROM ".TB_PREF."suppliers supplier, "
 						.TB_PREF."supp_trans trans  LEFT JOIN ".TB_PREF."voided AS vd ON trans.type=vd.type AND trans.trans_no=vd.id
 					WHERE trans.type IN(".ST_BANKPAYMENT.",".ST_SUPPAYMENT.",".ST_SUPPCREDIT.") AND
 						supplier.supplier_id=trans.supplier_id AND ISNULL(vd.id)
-						AND trans.tran_date > SUBDATE(CURRENT_DATE, INTERVAL $day_range DAY)
+						AND trans.tran_date > SUBDATE(CURRENT_DATE, INTERVAL ".(int)$day_range." DAY)
 					ORDER BY trans.trans_no DESC";
 				return combo_input($name, '', $sql, 'TNO', 'IName',array('order'=>false));
 
@@ -555,12 +555,12 @@ class BoxReports {
 				$CP = $type_shortcuts[ST_CUSTPAYMENT];
 				$ref = ($SysPrefs->print_invoice_no() == 1 ? "trans_no" : "reference");
 				$sql = "SELECT concat(trans.trans_no, '-', trans.type) AS TNO,
-							concat(trans.$ref, IF(trans.type=".ST_BANKDEPOSIT.", ' $BD ', ' $CP '), debtor.name) as IName
+							concat(trans.".$ref.", IF(trans.type=".ST_BANKDEPOSIT.", ".db_escape(' '.$BD.' ').", ".db_escape(' '.$CP.' ')."), debtor.name) as IName
 					FROM ".TB_PREF."debtors_master debtor,"
 						.TB_PREF."debtor_trans trans LEFT JOIN ".TB_PREF."voided AS vd ON trans.type=vd.type AND trans.trans_no=vd.id
 					WHERE trans.type IN(".ST_BANKDEPOSIT.",".ST_CUSTPAYMENT.",".ST_CUSTCREDIT.") AND
 						debtor.debtor_no=trans.debtor_no AND ISNULL(vd.id)
-						AND trans.tran_date > SUBDATE(CURRENT_DATE, INTERVAL $day_range DAY)
+						AND trans.tran_date > SUBDATE(CURRENT_DATE, INTERVAL ".(int)$day_range." DAY)
 					ORDER BY trans.trans_no DESC";
 				return combo_input($name, '', $sql, 'TNO', 'IName',array('order'=>false));
 

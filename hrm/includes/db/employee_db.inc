@@ -467,10 +467,10 @@ function get_employee_directory_projection_sql($show_inactive = false, $search =
 	$search = trim((string)$search);
 	if ($search !== '') {
 		$like = db_escape('%'.$search.'%');
-		$sql .= " AND (e.employee_id LIKE $like
-			OR e.first_name LIKE $like
-			OR e.last_name LIKE $like
-			OR e.email LIKE $like)";
+		$sql .= " AND (e.employee_id LIKE ".$like."
+			OR e.first_name LIKE ".$like."
+			OR e.last_name LIKE ".$like."
+			OR e.email LIKE ".$like.")";
 	}
 
 	return $sql." ORDER BY e.employee_id";
@@ -753,7 +753,7 @@ function get_employees($department_id=0, $all=false, $position_id=0, $grade_id=0
 
 	if (!empty($search)) {
 		$s = db_escape('%'.$search.'%');
-		$sql .= " AND (e.employee_id LIKE $s OR e.first_name LIKE $s OR e.last_name LIKE $s OR e.mobile LIKE $s OR e.email LIKE $s)";
+		$sql .= " AND (e.employee_id LIKE ".$s." OR e.first_name LIKE ".$s." OR e.last_name LIKE ".$s." OR e.mobile LIKE ".$s." OR e.email LIKE ".$s.")";
 	}
 
 	$sql .= " ORDER BY e.first_name, e.last_name";

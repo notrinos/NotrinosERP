@@ -107,8 +107,8 @@ class crm_leads_entity extends Entity {
 		}
 		if (!empty($filters['search'])) {
 			$search = db_escape('%' . $filters['search'] . '%');
-			$sql .= " AND (l.title LIKE $search OR l.company_name LIKE $search
-					  OR l.contact_name LIKE $search OR l.email LIKE $search)";
+			$sql .= " AND (l.title LIKE ".$search." OR l.company_name LIKE ".$search."
+					  OR l.contact_name LIKE ".$search." OR l.email LIKE ".$search.")";
 		}
 		if (!empty($filters['date_from'])) {
 			$sql .= " AND l.date_created >= " . db_escape($filters['date_from']);
@@ -167,8 +167,8 @@ class crm_leads_entity extends Entity {
 		}
 		if (!empty($filters['search'])) {
 			$search = db_escape('%' . $filters['search'] . '%');
-			$sql .= " AND (l.title LIKE $search OR l.company_name LIKE $search
-					  OR l.contact_name LIKE $search OR l.email LIKE $search)";
+			$sql .= " AND (l.title LIKE ".$search." OR l.company_name LIKE ".$search."
+					  OR l.contact_name LIKE ".$search." OR l.email LIKE ".$search.")";
 		}
 		if (!empty($filters['date_from'])) {
 			$sql .= " AND l.date_created >= " . db_escape($filters['date_from']);

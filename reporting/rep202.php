@@ -40,20 +40,20 @@ function get_invoices($supplier_id, $to, $all=true) {
 	$sql = "SELECT trans.type,
 		trans.reference,
 		trans.tran_date,
-		$value as Balance,
-		IF ((TO_DAYS('$todate') - TO_DAYS($due)) > 0,$value,0) AS Due,
-		IF ((TO_DAYS('$todate') - TO_DAYS($due)) > $PastDueDays1,$value,0) AS Overdue1,
-		IF ((TO_DAYS('$todate') - TO_DAYS($due)) > $PastDueDays2,$value,0) AS Overdue2
+		".$value." as Balance,
+		IF ((TO_DAYS(".db_escape($todate).") - TO_DAYS(".$due.")) > 0,".$value.",0) AS Due,
+		IF ((TO_DAYS(".db_escape($todate).") - TO_DAYS(".$due.")) > ".(int)$PastDueDays1.",".$value.",0) AS Overdue1,
+		IF ((TO_DAYS(".db_escape($todate).") - TO_DAYS({$due})) > {$PastDueDays2},{$value},0) AS Overdue2
 
 		FROM ".TB_PREF."suppliers supplier,
 			".TB_PREF."supp_trans trans
 
 		WHERE supplier.supplier_id = trans.supplier_id
-			AND trans.supplier_id = $supplier_id
-			AND trans.tran_date <= '$todate'
+			AND trans.supplier_id = ".(int)$supplier_id."
+			AND trans.tran_date <= ".db_escape($todate)."
 			AND ABS(trans.ov_amount + trans.ov_gst + trans.ov_discount) > ".FLOAT_COMP_DELTA;
 	if (!$all)
-		$sql .= "AND $value <> 0 ";
+		$sql .= "AND ".$value." <> 0 ";
 	$sql .= " ORDER BY trans.tran_date";
 
 	return db_query($sql, 'The supplier details could not be retrieved');

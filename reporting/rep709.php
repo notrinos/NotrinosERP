@@ -47,8 +47,8 @@ function getTaxTransactions($from, $to) {
 		LEFT JOIN ".TB_PREF."cust_branch as branch ON dtrans.branch_code=branch.branch_code
 		WHERE (taxrec.amount <> 0 OR taxrec.net_amount <> 0)
 			AND !ISNULL(taxrec.reg_type)
-			AND taxrec.tran_date >= '$fromdate'
-			AND taxrec.tran_date <= '$todate'
+			AND taxrec.tran_date >= ".db_escape($fromdate)."
+			AND taxrec.tran_date <= ".db_escape($todate)."
 		ORDER BY taxrec.trans_type, taxrec.tran_date, taxrec.trans_no, taxrec.ex_rate";
 
 	return db_query($sql, 'No transactions were returned');
@@ -60,7 +60,7 @@ function getTaxTypes() {
 }
 
 function getTaxInfo($id) {
-	$sql = "SELECT * FROM ".TB_PREF."tax_types WHERE id=$id";
+	$sql = "SELECT * FROM ".TB_PREF."tax_types WHERE id=".(int)$id;
 	$result = db_query($sql, 'No transactions were returned');
 	return db_fetch($result);
 }

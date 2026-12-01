@@ -39,7 +39,7 @@ function getTransactions($supplier_id, $date) {
 		FROM ".TB_PREF."supp_trans
 		WHERE supplier_id=".db_escape($supplier_id)."
 		AND (type=".ST_SUPPINVOICE." OR type=".ST_SUPPCREDIT.")
-		AND tran_date >='$date'";
+		AND tran_date >=".db_escape($date);
 
 	$result = db_query($sql, 'No transactions were returned');
 

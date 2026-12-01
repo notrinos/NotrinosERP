@@ -44,14 +44,14 @@ function get_crm_contracts($filters = array(), $limit = 0, $offset = 0)
     }
     if (!empty($filters['search'])) {
         $search = db_escape('%' . $filters['search'] . '%');
-        $sql .= " AND (c.title LIKE $search OR c.contract_ref LIKE $search
-                  OR d.name LIKE $search)";
+        $sql .= " AND (c.title LIKE ".$search." OR c.contract_ref LIKE ".$search."
+                  OR d.name LIKE ".$search.")";
     }
     if (!empty($filters['expiring_within_days'])) {
         $days = (int)$filters['expiring_within_days'];
         $sql .= " AND c.status = 'active'
                   AND c.end_date IS NOT NULL
-                  AND c.end_date <= DATE_ADD(CURDATE(), INTERVAL $days DAY)
+                  AND c.end_date <= DATE_ADD(CURDATE(), INTERVAL ".$days." DAY)
                   AND c.end_date >= CURDATE()";
     }
 

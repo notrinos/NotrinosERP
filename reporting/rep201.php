@@ -40,7 +40,7 @@ function get_open_balance($supplier_id, $to) {
 		FROM ".TB_PREF."supp_trans t
 		WHERE t.supplier_id = ".db_escape($supplier_id);
 	if ($to)
-		$sql .= " AND t.tran_date < '$to'";
+		$sql .= " AND t.tran_date < ".db_escape($to);
 	$sql .= " GROUP BY supplier_id";
 
 	$result = db_query($sql, 'No transactions were returned');
@@ -51,10 +51,10 @@ function getTransactions($supplier_id, $from, $to) {
 	$sql = "SELECT *,
 				(ov_amount + ov_gst + ov_discount) AS TotalAmount,
 				alloc AS Allocated,
-				((type = ".ST_SUPPINVOICE.") AND due_date < '$to') AS OverDue
+				((type = ".ST_SUPPINVOICE.") AND due_date < ".db_escape($to).") AS OverDue
 			FROM ".TB_PREF."supp_trans
 			WHERE tran_date >= '".date2sql($from)."' AND tran_date <= '".date2sql($to)."' 
-				AND supplier_id = '$supplier_id' AND ov_amount != 0
+				AND supplier_id = ".db_escape($supplier_id)." AND ov_amount != 0
 				ORDER BY tran_date";
 
 	$result = db_query($sql, 'No transactions were returned');

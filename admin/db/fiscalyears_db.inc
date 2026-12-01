@@ -137,7 +137,7 @@ function close_year($year) {
 	$myrow = fiscal_year_entity::find($year);
 	$to = $myrow['end'];
 	// retrieve total balances from balance sheet accounts
-	$sql = "SELECT SUM(amount) FROM ".TB_PREF."gl_trans INNER JOIN ".TB_PREF."chart_master ON account=account_code INNER JOIN ".TB_PREF."chart_types ON account_type=id INNER JOIN ".TB_PREF."chart_class ON class_id=cid WHERE ctype>=".CL_ASSETS." AND ctype <=".CL_EQUITY." AND tran_date <= '$to'";
+	$sql = "SELECT SUM(amount) FROM ".TB_PREF."gl_trans INNER JOIN ".TB_PREF."chart_master ON account=account_code INNER JOIN ".TB_PREF."chart_types ON account_type=id INNER JOIN ".TB_PREF."chart_class ON class_id=cid WHERE ctype>=".CL_ASSETS." AND ctype <=".CL_EQUITY." AND tran_date <= ".db_escape($to);
 	$result = db_query($sql, 'The total balance could not be calculated');
 
 	$row = db_fetch_row($result);

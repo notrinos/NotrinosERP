@@ -24,7 +24,7 @@ function add_audit_trail($trans_type, $trans_no, $trans_date, $descr='') {
 	db_query($sql, 'Cannot add audit info');
 	// all audit records beside just inserted one should have gl_seq set to NULL
 	// to avoid need for subqueries (not existing in MySQL 3) all over the code
-	$sql = "UPDATE ".TB_PREF."audit_trail audit LEFT JOIN ".TB_PREF."fiscal_year year ON year.begin<='$date' AND year.end>='$date'
+	$sql = "UPDATE ".TB_PREF."audit_trail audit LEFT JOIN ".TB_PREF."fiscal_year year ON year.begin<=".db_escape($date)." AND year.end>=".db_escape($date)."
 		SET audit.gl_seq = IF(audit.id=".db_insert_id().", 0, NULL),"
 		."audit.fiscal_year=year.id"
 		. " WHERE type=".db_escape($trans_type)." AND trans_no="
@@ -115,7 +115,7 @@ function get_journal_number($type, $trans_no) {
 	$sql = "SELECT	MAX(gl_seq) as gl_seq  FROM ".TB_PREF."audit_trail"
 		. " WHERE type=".db_escape($type)
 		." AND trans_no=".db_escape($trans_no)
-		." AND gl_date<='$cdate'"; // date is stored in sql format
+		." AND gl_date<=".db_escape($cdate); // date is stored in sql format
 		// ." AND (gl_date<='$cdate'" // some transaction can be not sequenced due to 0 amount, however after edition this could change
 		// ." OR gl_seq>0)";
 	$res = db_query($sql, 'Cannot check transaction');

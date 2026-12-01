@@ -37,8 +37,8 @@ function pay_glb_001_run_result_candidate_query($prefix,$scope,$entity,$selectio
         "AND s.payroll_relationship_id=i.payroll_relationship_id " .
         "AND s.calendar_period_id=i.calendar_period_id " .
         "LEFT JOIN $corrections cl ON cl.predecessor_result_id=r.result_id " .
-        "WHERE run.run_id=$run AND run.legal_entity_id=$entityId " .
-        "AND run.payroll_period_id=$period";
+        "WHERE run.run_id=".$run." AND run.legal_entity_id=".$entityId." " .
+        "AND run.payroll_period_id=".$period;
 }
 
 /** Validate minimized candidate diagnostic without permitting authority promotion. */

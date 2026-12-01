@@ -486,10 +486,10 @@ function get_grn_items($grn_batch_id=0, $supplier_id='', $outstanding_only=false
 
 		$inv_cond = "invoice_item.supp_trans_type=".ST_SUPPINVOICE." AND invoice_item.supp_trans_no ";
 		if (is_array($invoice_no))
-			$inv_cond .= " IN (".implode(',' , $invoice_no) . ")";
+			$inv_cond .= " IN (".implode(',', array_map('intval', $invoice_no)).")";
 		else
-			$inv_cond .= " = $invoice_no";
-		$sql .= "($inv_cond) AND grn_item.id=invoice_item.grn_item_id";
+			$inv_cond .= " = ".(int)$invoice_no;
+		$sql .= "(".$inv_cond.") AND grn_item.id=invoice_item.grn_item_id";
 	}
 	$sql .= " WHERE grn_item.grn_batch_id=grn.id AND grn_item.po_detail_item=po_item.po_detail_item";
 

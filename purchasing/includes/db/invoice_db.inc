@@ -714,7 +714,7 @@ function is_reference_already_there($supplier_id, $supp_reference, $trans_no=0) 
 		.db_escape($supp_reference) 
 		. " AND ov_amount!=0"; // ignore voided invoice references
 	if ($trans_no)
-		$sql .= " AND trans_no!=$trans_no";
+		$sql .= " AND trans_no!=".(int)$trans_no;
 	$result=db_query($sql, 'The sql to check for the previous entry of the same invoice failed');
 
 	$myrow = db_fetch_row($result);

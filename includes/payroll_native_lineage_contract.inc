@@ -29,9 +29,9 @@ function pay_glb_001_lineage_queries($prefix, $scope, $entity, $selection)
     $glrec='`'.$p.'hrm_pay_gl_001_reconciliations`';
     $profile='`'.$p.'hrm_pay_rec_001_profiles`';
     $checks='`'.$p.'hrm_pay_rec_001_checklists`';
-    $runWhere="run_id=$r AND legal_entity_id=$e AND payroll_period_id=$per";
-    $jWhere="j.company_id=$c AND j.legal_entity_id=$e AND j.payroll_period_id=$per";
-    $prWhere="p.company_id=$c AND p.legal_entity_id=$e AND p.payroll_period_id=$per AND p.pay_core_run_id=$r";
+    $runWhere="run_id=".$r." AND legal_entity_id=".$e." AND payroll_period_id=".$per;
+    $jWhere="j.company_id=".$c." AND j.legal_entity_id=".$e." AND j.payroll_period_id=".$per;
+    $prWhere="p.company_id=".$c." AND p.legal_entity_id=".$e." AND p.payroll_period_id=".$per." AND p.pay_core_run_id=".$r;
     return array(
         'run'=>"SELECT state,state_version,state_sha256 FROM $runs WHERE $runWhere LIMIT 2",
         'items'=>"SELECT COUNT(*) AS total_count, COALESCE(SUM(CASE WHEN i.item_state='completed' AND i.result_sha256 REGEXP '^[a-f0-9]{64}$' THEN 0 ELSE 1 END),0) AS incomplete_count FROM $items i INNER JOIN $runs r ON r.run_id=i.run_id AND r.legal_entity_id=i.legal_entity_id WHERE i.run_id=$r AND r.legal_entity_id=$e AND r.payroll_period_id=$per",

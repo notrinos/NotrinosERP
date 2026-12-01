@@ -117,8 +117,8 @@ function get_supp_account_curr_balances($date) {
 function get_account_home_balance($person_id, $person_type, $rec_account, $to_date) {
 
 	$sql = "SELECT SUM(amount) FROM ".TB_PREF."gl_trans  
-	WHERE person_id=".db_escape($person_id)." AND account='$rec_account' 
-	AND person_type_id=$person_type AND tran_date <= '".date2sql($to_date)."'";
+	WHERE person_id=".db_escape($person_id)." AND account=".db_escape($rec_account)." 
+	AND person_type_id=".(int)$person_type." AND tran_date <= ".db_escape(date2sql($to_date));
 
 	$result = db_query($sql, "The AR/AP balance for customer $person_id could not be calculated");
 	$row = db_fetch_row($result);

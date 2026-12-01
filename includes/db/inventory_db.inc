@@ -210,14 +210,14 @@ function get_deliveries_from_trans($stock_id, $move_id) {
 	$sql = "SELECT SUM(-qty), SUM(-qty*IF(type=".ST_SUPPRECEIVE." OR type=".ST_SUPPCREDIT.", price, standard_cost))
 		FROM ".TB_PREF."stock_moves
 		WHERE stock_id=".db_escape($stock_id)." AND qty < 0 AND
-		trans_id>='$move_id' GROUP BY stock_id";
+		trans_id>=".(int)$move_id." GROUP BY stock_id";
 	$result = db_query($sql, "The deliveries could not be updated");
 	$row = db_fetch_row($result);
 	
 	$sql = "SELECT IF(type=".ST_SUPPRECEIVE." OR type=".ST_SUPPCREDIT.", price, standard_cost)
 		FROM ".TB_PREF."stock_moves
 		WHERE stock_id=".db_escape($stock_id)." 
-		AND trans_id ='$move_id'";
+		AND trans_id =".(int)$move_id;
 	$result = db_query($sql, "The deliveries could not be updated");
 	$cost = db_fetch_row($result);
 
@@ -225,7 +225,7 @@ function get_deliveries_from_trans($stock_id, $move_id) {
 	$sql = "SELECT SUM(qty)
 		FROM ".TB_PREF."stock_moves
 		WHERE stock_id=".db_escape($stock_id)." AND 
-		trans_id<'$move_id' GROUP BY stock_id";
+		trans_id<".(int)$move_id." GROUP BY stock_id";
 	$result = db_query($sql, 'The deliveries could not be updated');
 	$qoh = db_fetch_row($result);
 

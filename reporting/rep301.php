@@ -51,7 +51,7 @@ function get_inventory_average_costs($category, $location, $to_date) {
 			ON grn.id=move.trans_no AND move.type=".ST_SUPPRECEIVE."
 		LEFT JOIN ".TB_PREF."suppliers supplier
 			ON IFNULL(grn.supplier_id, credit.supplier_id)=supplier.supplier_id
-		WHERE move.tran_date <= '$to_date'
+		WHERE move.tran_date <= ".db_escape($to_date)."
 			AND move.standard_cost > 0.001
 			AND move.qty <> 0
 			AND move.type <> ".ST_LOCTRANSFER."
@@ -100,7 +100,7 @@ function getTransactions($category, $location, $date) {
 		WHERE item.stock_id=move.stock_id
 		AND item.category_id=category.category_id
 		AND item.mb_flag<>'D' AND mb_flag <> 'F' 
-		AND move.tran_date <= '".date2sql($date)."'
+		AND move.tran_date <= ".db_escape(date2sql($date))."
 		AND item.units = units.abbr";
 		if ($category != 0)
 			$sql .= " AND item.category_id = ".db_escape($category);
@@ -117,7 +117,7 @@ function getTransactions($category, $location, $date) {
 			item.inactive,
 			item.material_cost,
 			units.decimals
-		HAVING ROUND(SUM(move.qty), IF(units.decimals <> -1, units.decimals, $dec)) != 0";
+		HAVING ROUND(SUM(move.qty), IF(units.decimals <> -1, units.decimals, ".(int)$dec.")) != 0";
 		$sql .= " ORDER BY item.category_id, item.stock_id";
 
 	return db_query($sql, 'No transactions were returned');

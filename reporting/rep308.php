@@ -88,7 +88,7 @@ function get_costed_movement_metrics($category, $location, $from_date, $to_date)
 			ON IFNULL(grn.supplier_id, credit.supplier_id)=supplier.supplier_id
 		LEFT JOIN ".TB_PREF."voided voided
 			ON voided.type=move.type AND voided.id=move.trans_no
-		WHERE move.tran_date <= '$to_sql'
+		WHERE move.tran_date <= ".db_escape($to_sql)."
 			AND stock.mb_flag <> 'D' AND stock.mb_flag <> 'F'";
 	if ($category != 0)
 		$sql .= " AND stock.category_id=".db_escape($category);

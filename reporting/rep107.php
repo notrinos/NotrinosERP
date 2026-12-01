@@ -36,7 +36,7 @@ function get_invoice_range($from, $to, $currency=false) {
 	if ($currency !== false)
 		$sql .= " AND cust.curr_code=".db_escape($currency);
 
-	$sql .= " ORDER BY trans.tran_date, trans.$ref";
+	$sql .= " ORDER BY trans.tran_date, trans.".$ref;
 
 	return db_query($sql, 'Could not retrieve invoice range');
 }

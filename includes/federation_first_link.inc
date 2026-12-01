@@ -67,7 +67,7 @@ function federation_first_link_collisions_for_update($row)
         return false;
     $sql="SELECT external_subject_link_id,provider_id,user_id,external_subject_hash,verifier_transaction_id,link_status,deprovisioned_at "
         ."FROM ".TB_PREF."user_federation_external_subject_links WHERE "
-        ."(provider_id=$provider_id AND (external_subject_hash=".db_escape($subject)." OR user_id=$user_id)) OR verifier_transaction_id=$transaction_id "
+        ."(provider_id=".$provider_id." AND (external_subject_hash=".db_escape($subject)." OR user_id=".$user_id.")) OR verifier_transaction_id=".$transaction_id." "
         ."ORDER BY external_subject_link_id FOR UPDATE";
     $result=db_query($sql,'could not lock PAY-SEC-004 first-link collision custody');
     if (!$result)

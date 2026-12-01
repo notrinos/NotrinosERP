@@ -38,7 +38,7 @@ function get_open_balance($debtorno, $to) {
 		WHERE t.debtor_no = ".db_escape($debtorno)
 		." AND t.type <> ".ST_CUSTDELIVERY;
 	if ($to)
-		$sql .= " AND t.tran_date < '$to'";
+		$sql .= " AND t.tran_date < ".db_escape($to);
 	$sql .= " GROUP BY debtor_no";
 
 	$result = db_query($sql, 'No transactions were returned');
@@ -51,24 +51,24 @@ function get_transactions($debtorno, $from, $to) {
 			"(SELECT trans_type_from as trans_type, trans_no_from as trans_no, date_alloc, sum(amt) amount
 			FROM ".TB_PREF."cust_allocations alloc
 				WHERE person_id=".db_escape($debtorno)."
-					AND date_alloc <= '$to'
+					AND date_alloc <= ".db_escape($to)."
 				GROUP BY trans_type_from, trans_no_from) alloc_from";
 	$allocated_to = 
 			"(SELECT trans_type_to as trans_type, trans_no_to as trans_no, date_alloc, sum(amt) amount
 			FROM ".TB_PREF."cust_allocations alloc
 				WHERE person_id=".db_escape($debtorno)."
-					AND date_alloc <= '$to'
+					AND date_alloc <= ".db_escape($to)."
 				GROUP BY trans_type_to, trans_no_to) alloc_to";
 
 	 $sql = "SELECT trans.*,
 		IF(trans.prep_amount, trans.prep_amount, trans.ov_amount + trans.ov_gst + trans.ov_freight + trans.ov_freight_tax + trans.ov_discount)
 			AS TotalAmount,
 		IFNULL(alloc_from.amount, alloc_to.amount) AS Allocated,
-		((trans.type = ".ST_SALESINVOICE.")	AND trans.due_date < '$to') AS OverDue
+		((trans.type = ".ST_SALESINVOICE.")	AND trans.due_date < ".db_escape($to).") AS OverDue
 		FROM ".TB_PREF."debtor_trans trans
 			LEFT JOIN ".TB_PREF."voided voided ON trans.type=voided.type AND trans.trans_no=voided.id
-			LEFT JOIN $allocated_from ON alloc_from.trans_type = trans.type AND alloc_from.trans_no = trans.trans_no
-			LEFT JOIN $allocated_to ON alloc_to.trans_type = trans.type AND alloc_to.trans_no = trans.trans_no
+			LEFT JOIN ".$allocated_from." ON alloc_from.trans_type = trans.type AND alloc_from.trans_no = trans.trans_no
+			LEFT JOIN ".$allocated_to." ON alloc_to.trans_type = trans.type AND alloc_to.trans_no = trans.trans_no
 
 		WHERE trans.tran_date >= '".date2sql($from)."'
 			AND trans.tran_date <= '".date2sql($to)."'

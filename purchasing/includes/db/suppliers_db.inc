@@ -103,22 +103,22 @@ function get_supplier_details($supplier_id, $to=null, $all=true) {
 	$due = "IF (trans.type=".ST_SUPPINVOICE." OR trans.type=".ST_SUPPCREDIT.",trans.due_date,trans.tran_date)";
 	$sql = "SELECT supp.supp_name, supp.curr_code, ".TB_PREF."payment_terms.terms,
 
-		Sum(IFNULL($value,0)) AS Balance,
+		Sum(IFNULL(".$value.",0)) AS Balance,
 
-		Sum(IF ((TO_DAYS('$todate') - TO_DAYS($due)) > 0,$value,0)) AS Due,
-		Sum(IF ((TO_DAYS('$todate') - TO_DAYS($due)) > $past1,$value,0)) AS Overdue1,
-		Sum(IF ((TO_DAYS('$todate') - TO_DAYS($due)) > $past2,$value,0)) AS Overdue2,
+		Sum(IF ((TO_DAYS(".db_escape($todate).") - TO_DAYS(".$due.")) > 0,".$value.",0)) AS Due,
+		Sum(IF ((TO_DAYS(".db_escape($todate).") - TO_DAYS(".$due.")) > ".(int)$past1.",".$value.",0)) AS Overdue1,
+		Sum(IF ((TO_DAYS(".db_escape($todate).") - TO_DAYS(".$due.")) > ".(int)$past2.",".$value.",0)) AS Overdue2,
 		supp.credit_limit - Sum(IFNULL(IF(trans.type=".ST_SUPPCREDIT.", -1, 1) 
 			* (ov_amount + ov_gst + ov_discount),0)) as cur_credit,
 		supp.tax_group_id
 
 		FROM ".TB_PREF."suppliers supp
-			 LEFT JOIN ".TB_PREF."supp_trans trans ON supp.supplier_id = trans.supplier_id AND trans.tran_date <= '$todate',
+			 LEFT JOIN ".TB_PREF."supp_trans trans ON supp.supplier_id = trans.supplier_id AND trans.tran_date <= ".db_escape($todate).",
 			 ".TB_PREF."payment_terms
 
 		WHERE
 			 supp.payment_terms = ".TB_PREF."payment_terms.terms_indicator
-			 AND supp.supplier_id = $supplier_id ";
+			 AND supp.supplier_id = ".(int)$supplier_id." ";
 	if (!$all)
 		$sql .= "AND $value <> 0 "; 
 	$sql .= "GROUP BY

@@ -33,11 +33,11 @@ function getTransactions($debtorno, $date, $show_also_allocated) {
 		trans.due_date,
 		IF(prep_amount, prep_amount, ov_amount + ov_gst + ov_freight + ov_freight_tax + ov_discount) AS TotalAmount,
 		alloc AS Allocated,
-		((trans.type = ".ST_SALESINVOICE.") AND due_date < '$date') AS OverDue
+		((trans.type = ".ST_SALESINVOICE.") AND due_date < ".db_escape($date).") AS OverDue
 		FROM ".TB_PREF."debtor_trans trans
 		LEFT JOIN ".TB_PREF."voided as v
 			ON trans.trans_no=v.id AND trans.type=v.type
-		WHERE tran_date <= '$date' AND debtor_no = ".db_escape($debtorno)."
+		WHERE tran_date <= ".db_escape($date)." AND debtor_no = ".db_escape($debtorno)."
 			AND trans.type <> ".ST_CUSTDELIVERY." AND ISNULL(v.date_)
 			AND ABS(ABS(ov_amount) + ov_gst + ov_freight + ov_freight_tax + ov_discount) > ". FLOAT_COMP_DELTA;
 	

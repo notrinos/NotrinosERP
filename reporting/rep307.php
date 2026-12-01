@@ -43,13 +43,13 @@ function fetch_inventory_movements($category, $location, $from_date, $to_date) {
 	$sql = "SELECT stock.stock_id, stock.description AS name,
 			stock.category_id, stock.units, cat.description,
 			units.decimals,
-			SUM(CASE WHEN voided.id IS NULL AND move.tran_date <= '$opening_sql'
+			SUM(CASE WHEN voided.id IS NULL AND move.tran_date <= ".db_escape($opening_sql)."
 				THEN move.qty ELSE 0 END) AS opening_qty,
-			SUM(CASE WHEN move.tran_date >= '$from_sql' AND move.tran_date <= '$to_sql'
+			SUM(CASE WHEN move.tran_date >= ".db_escape($from_sql)." AND move.tran_date <= ".db_escape($to_sql)."
 				AND move.qty > 0 THEN move.qty ELSE 0 END) AS inward_qty,
-			-SUM(CASE WHEN move.tran_date >= '$from_sql' AND move.tran_date <= '$to_sql'
+			-SUM(CASE WHEN move.tran_date >= ".db_escape($from_sql)." AND move.tran_date <= ".db_escape($to_sql)."
 				AND move.qty < 0 THEN move.qty ELSE 0 END) AS outward_qty,
-			SUM(CASE WHEN voided.id IS NULL AND move.tran_date <= '$to_sql'
+			SUM(CASE WHEN voided.id IS NULL AND move.tran_date <= ".db_escape($to_sql)."
 				THEN move.qty ELSE 0 END) AS closing_qty
 		FROM ".TB_PREF."stock_master stock
 		LEFT JOIN ".TB_PREF."stock_category cat ON stock.category_id=cat.category_id
