@@ -34,16 +34,6 @@ include_once($path_to_root . '/hrm/includes/db/hrm_tracking_reference_writer_db.
  */
 
 /**
- * Check whether a table exists in current company database.
- *
- * @param string $table_name
- * @return bool
- */
-function employee_table_exists($table_name) {
-	return db_table_exists($table_name);
-}
-
-/**
  * Normalize user or SQL date to SQL date format.
  *
  * @param string $date_value

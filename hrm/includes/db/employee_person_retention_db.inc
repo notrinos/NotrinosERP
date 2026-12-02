@@ -22,7 +22,7 @@ function hrm_person_retention_tables_ready()
         'hrm_employee_worker_map', 'hrm_person_canonical_link_workers',
         'domain_audit_events', 'domain_audit_chain_state'
     ) as $table) {
-        if (!hrm_person_worker_table_exists($table))
+        if (!db_table_exists($table))
             return false;
     }
     return true;

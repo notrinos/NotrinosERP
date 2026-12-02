@@ -7,7 +7,7 @@ include_once(dirname(__FILE__).'/employee_salary_db.inc');
 include_once(dirname(__FILE__).'/payroll_element_governance_db.inc');
 include_once(dirname(__FILE__).'/hrm_time_governance_db.inc');
 
-function hrm_cmp_001_tables_ready(){return function_exists('employee_table_exists')&&employee_table_exists('hrm_comp_salary_ranges')&&employee_table_exists('hrm_comp_award_receipts')&&employee_table_exists('hrm_comp_cutover_receipts');}
+function hrm_cmp_001_tables_ready(){return db_table_exists('hrm_comp_salary_ranges')&&db_table_exists('hrm_comp_award_receipts')&&db_table_exists('hrm_comp_cutover_receipts');}
 function hrm_cmp_001_insert_idempotent($table,$id_col,$sha_col,$sha,$sql,&$error){
 	$q=db_query('SELECT '.$id_col.','.$sha_col.' FROM '.TB_PREF.$table.' WHERE '.$sha_col.'='.db_escape($sha).' LIMIT 2 FOR UPDATE');
 	if(!$q||db_num_rows($q)>1){

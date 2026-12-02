@@ -198,7 +198,7 @@ function set_leave_request_status(
  * @return bool
  */
 function sync_leave_request_to_leave_details($request_id) {
-    if (!function_exists('employee_table_exists') || !employee_table_exists('leave_details'))
+    if (!db_table_exists('leave_details'))
         return true;
 
     $request = get_leave_request($request_id);
@@ -258,7 +258,7 @@ function sync_leave_request_to_leave_details($request_id) {
  * @return bool
  */
 function leave_request_projection_status_matches($request_id, $expected_status) {
-    if (!function_exists('employee_table_exists') || !employee_table_exists('leave_details'))
+    if (!db_table_exists('leave_details'))
         return true;
 
     $request = get_leave_request($request_id);

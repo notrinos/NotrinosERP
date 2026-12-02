@@ -1080,10 +1080,10 @@ function payroll_reversal_get_leave_balance_for_update($employee_id, $leave_id, 
  */
 function payroll_capture_posting_reversal_snapshot(&$payslip_doc) {
     if (!payroll_reversal_evidence_table_ready()
-        || !employee_table_exists('loan_repayments')
-        || !employee_table_exists('employee_loans')
-        || !employee_table_exists('leave_balances')
-        || !employee_table_exists('leave_requests')
+        || !db_table_exists('loan_repayments')
+        || !db_table_exists('employee_loans')
+        || !db_table_exists('leave_balances')
+        || !db_table_exists('leave_requests')
     ) {
         return false;
     }
@@ -3070,7 +3070,7 @@ function post_payslip_to_gl(&$payslip_doc) {
  * @return void
  */
 function payroll_sync_leave_balances_for_period($employee_id, $from_date, $to_date) {
-    if (!function_exists('employee_table_exists') || !employee_table_exists('leave_balances')) return;
+    if (!db_table_exists('leave_balances')) return;
     $to_sql = date2sql($to_date);
     $fiscal_year = get_leave_balance_fiscal_year_for_date($to_sql);
     if (function_exists('hrm_lve_001_tables_ready') && hrm_lve_001_tables_ready()) {
@@ -3083,7 +3083,7 @@ function payroll_sync_leave_balances_for_period($employee_id, $from_date, $to_da
         }
         return;
     }
-    if (!employee_table_exists('leave_requests')) return;
+    if (!db_table_exists('leave_requests')) return;
     list($year_start, $year_end) = _payroll_get_year_bounds($fiscal_year);
     $approved = array(); $pending = array();
     $approved_res = db_query("SELECT leave_id, SUM(days) total_days FROM ".TB_PREF."leave_requests WHERE employee_id = ".db_escape($employee_id)." AND status = 1 AND from_date >= ".db_escape($year_start)." AND from_date <= ".db_escape($year_end)." GROUP BY leave_id", 'Could not summarize approved leave requests');
@@ -3293,12 +3293,12 @@ function _payroll_get_leave_summary($employee_id, $from_sql, $to_sql) {
         'breakdown' => array(),
     );
 
-    if (!function_exists('employee_table_exists') || !employee_table_exists('leave_details')) {
+    if (!db_table_exists('leave_details')) {
         $leave_cache[$cache_key] = $summary;
         return $leave_cache[$cache_key];
     }
 
-    $has_leave_types = employee_table_exists('leave_types');
+    $has_leave_types = db_table_exists('leave_types');
     $select_pay_rate = ($has_leave_types && function_exists('leave_type_has_column') && leave_type_has_column('pay_rate'))
         ? 'lt.pay_rate'
         : 'NULL';
@@ -3396,9 +3396,7 @@ function _payroll_get_overtime_breakdown($employee_id, $from_sql, $to_sql) {
 
     $rows = array();
     $overtime_table = function_exists('overtime_type_table') ? overtime_type_table() : 'overtime';
-    $has_overtime_master = function_exists('check_empty_result')
-        ? check_empty_result("SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ".db_escape(TB_PREF.$overtime_table))
-        : false;
+    $has_overtime_master = db_table_exists($overtime_table);
     $overtime_join = $has_overtime_master
         ? ' LEFT JOIN '.TB_PREF.$overtime_table.' ot ON ot.overtime_id = a.overtime_type_id'
         : '';

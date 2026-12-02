@@ -70,7 +70,7 @@ function hrm_employee_projection_state_fingerprint()
     if ($ctx === false) return false;
     foreach ($sources as $source) {
         list($table,$order) = $source;
-        if (!hrm_person_worker_table_exists($table)) return false;
+        if (!db_table_exists($table)) return false;
         $rows = db_query('SELECT * FROM '.TB_PREF.$table.' ORDER BY '.$order,
             'could not fingerprint Employee compatibility state');
         if (!$rows) return false;

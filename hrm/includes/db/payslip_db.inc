@@ -12,16 +12,6 @@
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
 
 /**
- * Check whether a table exists in current company database.
- *
- * @param string $table_name Table name without prefix.
- * @return bool
- */
-function payslip_table_exists($table_name) {
-	return db_table_exists($table_name);
-}
-
-/**
  * Get fallback header columns for the standard payslips schema.
  *
  * @return array
@@ -64,7 +54,7 @@ function payslip_header_table() {
 	if ($table_name !== null)
 		return $table_name;
 
-	if (payslip_table_exists('payslips')) {
+	if (db_table_exists('payslips')) {
 		$table_name = 'payslips';
 		return $table_name;
 	}
@@ -86,7 +76,7 @@ function payslip_table_columns($table_name) {
 		return $cache[$table_name];
 
 	$columns = array();
-	if (!payslip_table_exists($table_name)) {
+	if (!db_table_exists($table_name)) {
 		$cache[$table_name] = $columns;
 		return $columns;
 	}
@@ -499,7 +489,7 @@ function add_payslip(&$payslip_doc) {
 		}
 	}
 
-	if ($payslip_id && payslip_table_exists('payslip_details') && !empty($payslip_doc->lines)) {
+	if ($payslip_id && db_table_exists('payslip_details') && !empty($payslip_doc->lines)) {
 		$detail_columns = payslip_table_columns('payslip_details');
 		if (empty($detail_columns))
 			$detail_columns = payslip_default_detail_columns();
@@ -744,7 +734,7 @@ function get_payslip_detail_projection_sql($payslip_id, $table_name) {
  */
 function get_payslip_details($payslip_id) {
 	$table_name = 'payslip_details';
-	if (!payslip_table_exists($table_name))
+	if (!db_table_exists($table_name))
 		return false;
 
 	$sql = get_payslip_detail_projection_sql($payslip_id, $table_name);

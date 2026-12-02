@@ -19,7 +19,7 @@ if (!function_exists('append_domain_audit_event'))
 /** @return bool */
 function hrm_person_bank_table_ready()
 {
-    return hrm_person_worker_table_exists('hrm_person_bank_accounts');
+    return db_table_exists('hrm_person_bank_accounts');
 }
 
 /**

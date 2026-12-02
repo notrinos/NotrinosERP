@@ -24,19 +24,6 @@ function hrm_person_worker_actor_id()
 }
 
 /**
- * Return whether one company-scoped foundation table exists.
- *
- * Kept local so migration seeding does not load the complete employee writer.
- *
- * @param string $table
- * @return bool
- */
-function hrm_person_worker_table_exists($table)
-{
-	return db_table_exists($table);
-}
-
-/**
  * Return true only when every foundation table exists for this company.
  *
  * @return bool
@@ -47,7 +34,7 @@ function hrm_person_worker_tables_ready()
         && pay_glb_001_native_reader_schema_cached('person_worker'))return true;
 	foreach (array('hrm_persons', 'hrm_person_names', 'hrm_workers',
 		'hrm_employee_worker_map') as $table) {
-		if (!hrm_person_worker_table_exists($table))
+		if (!db_table_exists($table))
 			return false;
 	}
 	return true;
@@ -542,7 +529,7 @@ function get_hrm_person_worker_report_names_batch_as_of($employee_refs, $as_of)
 	if (!hrm_person_worker_tables_ready())
 		return false;
 	foreach (array('hrm_person_canonical_links', 'hrm_person_canonical_link_workers') as $table) {
-		if (!hrm_person_worker_table_exists($table))
+		if (!db_table_exists($table))
 			return false;
 	}
 	$groups = array('employee_number' => array(), 'employee_id' => array());
@@ -784,6 +771,39 @@ function get_hrm_person_worker_report_name_as_of($employee_ref, $as_of, $batch =
 		return hrm_person_worker_report_name_from_batch($batch, $employee_ref, $as_of);
 	$row = get_hrm_person_worker_as_of($employee_ref, $as_of);
 	return hrm_person_worker_report_name_from_row($row);
+}
+
+/**
+ * Return one HRM report row's employee display name at the report's fixed as-of instant.
+ *
+ * The report SQL remains authoritative for cohort, filters, aggregates, ordering and the exact legacy
+ * employee_name fallback. Only an accepted canonical link may replace that display value with the canonical
+ * Person name. The attendance, document expiry, employee list, leave balance, leave computation, loan
+ * outstanding, overtime and salary sheet reports use it; each passes its own completed chunk of names.
+ *
+ * @param array $row Report row with employee_id and employee_name.
+ * @param string|false $as_of Report as-of instant; false keeps the legacy name.
+ * @param array|false|null $batch Completed chunk names; null retains singleton compatibility.
+ * @return string
+ */
+function hrm_report_employee_display_name($row, $as_of, $batch = null)
+{
+	$legacy_name = is_array($row) && isset($row['employee_name'])
+		? (string)$row['employee_name'] : '';
+	if (!is_array($row) || !isset($row['employee_id'])
+		|| trim((string)$row['employee_id']) === '' || $as_of === false)
+		return $legacy_name;
+
+	$identity = get_hrm_person_worker_report_name_as_of($row['employee_id'], $as_of, $batch);
+	if (!is_array($identity) || empty($identity['canonical_linked']))
+		return $legacy_name;
+
+	$first_name = isset($identity['first_name']) ? trim((string)$identity['first_name']) : '';
+	$middle_name = isset($identity['middle_name']) ? trim((string)$identity['middle_name']) : '';
+	$last_name = isset($identity['last_name']) ? trim((string)$identity['last_name']) : '';
+	$canonical_name = trim($first_name.' '.($middle_name !== '' ? $middle_name.' ' : '').$last_name);
+
+	return $canonical_name !== '' ? $canonical_name : $legacy_name;
 }
 
 /** @param array|false $row @return array|false Normalized least-data name. */

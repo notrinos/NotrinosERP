@@ -19,7 +19,7 @@ include_once(dirname(__FILE__).'/payroll_element_governance_db.inc');
 function hrm_lve_001_tables_ready() {
     global $db_connections, $SysPrefs;
 
-    if (!function_exists('employee_table_exists'))
+    if (!function_exists('db_table_exists'))
         return false;
 
     $company = isset($_SESSION['wa_current_user']->cur_con) ? $_SESSION['wa_current_user']->cur_con : 0;
@@ -50,9 +50,9 @@ function hrm_lve_001_tables_ready() {
         }
     }
 
-    return employee_table_exists('hrm_leave_policy_versions')
-        && employee_table_exists('hrm_leave_movements')
-        && employee_table_exists('hrm_leave_request_receipts');
+    return db_table_exists('hrm_leave_policy_versions')
+        && db_table_exists('hrm_leave_movements')
+        && db_table_exists('hrm_leave_request_receipts');
 }
 function hrm_lve_001_insert_idempotent($table,$id_col,$hash_col,$hash,$sql,&$error){
 	$q=db_query('SELECT '.$id_col.','.$hash_col.' FROM '.TB_PREF.$table.' WHERE '.$hash_col.'='.db_escape($hash).' LIMIT 2 FOR UPDATE');

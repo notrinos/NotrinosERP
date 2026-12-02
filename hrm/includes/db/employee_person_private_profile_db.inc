@@ -19,8 +19,8 @@ if (!function_exists('hrm_person_sensitive_mask'))
 /** @return bool */
 function hrm_person_private_profile_tables_ready()
 {
-	return hrm_person_worker_table_exists('hrm_person_addresses')
-		&& hrm_person_worker_table_exists('hrm_person_emergency_contacts');
+	return db_table_exists('hrm_person_addresses')
+		&& db_table_exists('hrm_person_emergency_contacts');
 }
 
 /**

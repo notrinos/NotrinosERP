@@ -526,8 +526,8 @@ function hrm_person_sensitive_current_value_state(
  */
 function hrm_person_sensitive_tables_ready()
 {
-	return hrm_person_worker_table_exists('hrm_person_contacts')
-		&& hrm_person_worker_table_exists('hrm_person_identifiers');
+	return db_table_exists('hrm_person_contacts')
+		&& db_table_exists('hrm_person_identifiers');
 }
 
 /**

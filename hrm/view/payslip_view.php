@@ -76,7 +76,7 @@ function get_payslip_view_list($limit=200) {
  * @return string
  */
 function get_payslip_view_employee_name($employee_code, $as_of=false) {
-    if ($employee_code === '' || !employee_table_exists('employees'))
+    if ($employee_code === '' || !db_table_exists('employees'))
         return '';
 
     // Preserve the pre-adoption wrapper contract for existing one-argument use.

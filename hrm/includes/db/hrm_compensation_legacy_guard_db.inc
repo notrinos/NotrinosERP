@@ -2,7 +2,7 @@
 /** HRM-CMP-001 legacy salary compatibility guard; deliberately dependency-light. */
 function hrm_cmp_001_legacy_tables_ready()
 {
-    return function_exists('employee_table_exists') && employee_table_exists('hrm_comp_cutover_receipts');
+    return db_table_exists('hrm_comp_cutover_receipts');
 }
 function hrm_cmp_001_projection_context_matches($employee_id)
 {

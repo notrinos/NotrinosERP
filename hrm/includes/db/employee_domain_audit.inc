@@ -101,7 +101,7 @@ function hrm_employee_deletion_audit_snapshot($employee_id)
         'employee_documents', 'employee_dependents', 'employee_history',
         'employee_salary', 'leave_balances',
     ) as $table) {
-        if (!employee_table_exists($table)) {
+        if (!db_table_exists($table)) {
             $snapshot['related'][$table] = array();
             continue;
         }

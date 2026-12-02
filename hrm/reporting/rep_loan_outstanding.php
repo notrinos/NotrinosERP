@@ -25,38 +25,6 @@ include_once($path_to_root.'/hrm/includes/hrm_security.inc');
 include_once($path_to_root.'/hrm/includes/db/employee_person_worker_db.inc');
 
 /**
- * Resolve one Loan Outstanding Report employee display at the report's fixed as-of instant.
- *
- * The loan SQL remains authoritative for cohort, filters, loan amounts, outstanding
- * balances, status and ordering and supplies the exact legacy employee_name fallback.
- * Only an accepted canonical link may replace that display value with the canonical
- * Person name.
- *
- * @param array $row
- * @param string|false $as_of
- * @param array|false|null $batch Completed chunk names; null retains singleton compatibility.
- * @return string
- */
-function loan_outstanding_report_authoritative_name($row, $as_of, $batch=null) {
-    $legacy_name = is_array($row) && isset($row['employee_name'])
-        ? (string)$row['employee_name'] : '';
-    if (!is_array($row) || !isset($row['employee_id'])
-        || trim((string)$row['employee_id']) === '' || $as_of === false)
-        return $legacy_name;
-
-    $identity = get_hrm_person_worker_report_name_as_of($row['employee_id'], $as_of, $batch);
-    if (!is_array($identity) || empty($identity['canonical_linked']))
-        return $legacy_name;
-
-    $first_name = isset($identity['first_name']) ? trim((string)$identity['first_name']) : '';
-    $middle_name = isset($identity['middle_name']) ? trim((string)$identity['middle_name']) : '';
-    $last_name = isset($identity['last_name']) ? trim((string)$identity['last_name']) : '';
-    $canonical_name = trim($first_name.' '.($middle_name !== '' ? $middle_name.' ' : '').$last_name);
-
-    return $canonical_name !== '' ? $canonical_name : $legacy_name;
-}
-
-/**
  * Print loan outstanding report.
  *
  * @return void
@@ -121,7 +89,7 @@ function print_loan_outstanding_report() {
 
     foreach (hrm_person_worker_name_batch_rows($res, array('employee_id'), $as_of, 'loan_outstanding_report_authoritative_name_batch') as $row) {
         $rep->TextCol(0, 1, $row['loan_id']);
-        $rep->TextCol(1, 2, $row['employee_id'].' '.loan_outstanding_report_authoritative_name($row, $as_of, $GLOBALS['loan_outstanding_report_authoritative_name_batch']));
+        $rep->TextCol(1, 2, $row['employee_id'].' '.hrm_report_employee_display_name($row, $as_of, $GLOBALS['loan_outstanding_report_authoritative_name_batch']));
         $rep->TextCol(2, 3, $row['loan_type_name']);
         $rep->AmountCol(3, 4, $row['loan_amount'], $dec);
         $rep->AmountCol(4, 5, $row['outstanding_amount'], $dec);

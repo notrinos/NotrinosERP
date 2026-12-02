@@ -19,19 +19,7 @@ include_once($path_to_root . '/hrm/includes/db/leave_types_entity.inc');
  * @return bool
  */
 function leave_type_has_column($column_name) {
-    static $cache = array();
-
-    if (isset($cache[$column_name]))
-        return $cache[$column_name];
-
-    if (!function_exists('employee_table_exists') || !employee_table_exists('leave_types'))
-        return $cache[$column_name] = false;
-
-    $sql = "SHOW COLUMNS FROM ".TB_PREF."leave_types LIKE ".db_escape($column_name);
-    $result = db_query($sql, 'could not check leave_types column');
-    $cache[$column_name] = ($result && db_num_rows($result) > 0);
-
-    return $cache[$column_name];
+    return db_column_exists('leave_types', $column_name);
 }
 
 /**

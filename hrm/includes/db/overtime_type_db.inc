@@ -18,7 +18,7 @@
  * @return string
  */
 function overtime_type_table() {
-    if (check_empty_result("SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ".db_escape(TB_PREF.'overtime_types')))
+    if (db_table_exists('overtime_types'))
         return 'overtime_types';
 
     return 'overtime';

@@ -56,36 +56,6 @@ function get_purchase_analytics_range($date_from = '', $date_to = '')
 }
 
 /**
- * Check whether one table exists in current company database.
- *
- * @param string $table_name
- * @return bool
- */
-function purchase_analytics_table_exists($table_name)
-{
-	global $db_connections;
-	$company = $_SESSION['wa_current_user']->cur_con;
-	$table_name = str_replace(TB_PREF, $db_connections[$company]['tbpref'], $table_name);
-	$sql = "SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=" . db_escape($table_name);
-	$result = db_query($sql, 'could not check analytics table existence');
-	return db_num_rows($result) > 0;
-}
-
-/**
- * Check whether one column exists in a table.
- *
- * @param string $table_name
- * @param string $column_name
- * @return bool
- */
-function purchase_analytics_column_exists($table_name, $column_name)
-{
-	$sql = "SHOW COLUMNS FROM " . $table_name . " LIKE " . db_escape($column_name);
-	$result = db_query($sql, 'could not check analytics column existence');
-	return $result && db_num_rows($result) > 0;
-}
-
-/**
  * Execute scalar analytics query.
  *
  * @param string $sql
@@ -184,7 +154,7 @@ function get_purchase_dashboard_data($date_from, $date_to)
 
 	$pending_invoice_count = 0;
 	$pending_invoice_value = 0;
-	if (purchase_analytics_table_exists(TB_PREF . 'grn_items')) {
+	if (db_table_exists('grn_items')) {
 		$pending_invoice_count_sql = "SELECT COUNT(*)
 			FROM " . TB_PREF . "grn_items item
 			WHERE item.qty_recd > item.quantity_inv";
@@ -198,7 +168,7 @@ function get_purchase_dashboard_data($date_from, $date_to)
 	}
 
 	$matching_exceptions_count = 0;
-	if (purchase_analytics_table_exists(TB_PREF . 'purch_matching_exceptions')) {
+	if (db_table_exists('purch_matching_exceptions')) {
 		$matching_exceptions_count_sql = "SELECT COUNT(*)
 			FROM " . TB_PREF . "purch_matching_exceptions
 			WHERE status = 'open'";
@@ -217,7 +187,7 @@ function get_purchase_dashboard_data($date_from, $date_to)
 	}
 
 	$lead_time_average_days = 0;
-	if (purchase_analytics_table_exists(TB_PREF . 'grn_batch')) {
+	if (db_table_exists('grn_batch')) {
 		$lead_time_sql = "SELECT COALESCE(AVG(DATEDIFF(grn.delivery_date, po.ord_date)), 0)
 			FROM " . TB_PREF . "grn_batch grn
 			INNER JOIN " . TB_PREF . "purch_orders po ON po.order_no = grn.purch_order_no
@@ -333,7 +303,7 @@ function get_vendor_spend_analysis($date_from, $date_to, $top_n = 20)
  */
 function get_category_spend_analysis($date_from, $date_to)
 {
-	if (!purchase_analytics_table_exists(TB_PREF . 'supp_invoice_items'))
+	if (!db_table_exists('supp_invoice_items'))
 		return array();
 
 	list($sql_date_from, $sql_date_to) = get_purchase_analytics_range($date_from, $date_to);
@@ -371,7 +341,7 @@ function get_category_spend_analysis($date_from, $date_to)
  */
 function get_lead_time_analysis($date_from, $date_to, $supplier_id = 0)
 {
-	if (!purchase_analytics_table_exists(TB_PREF . 'grn_batch'))
+	if (!db_table_exists('grn_batch'))
 		return array();
 
 	list($sql_date_from, $sql_date_to) = get_purchase_analytics_range($date_from, $date_to);
@@ -411,7 +381,7 @@ function get_lead_time_analysis($date_from, $date_to, $supplier_id = 0)
  */
 function get_price_variance_report($date_from, $date_to)
 {
-	if (!purchase_analytics_table_exists(TB_PREF . 'supp_invoice_items'))
+	if (!db_table_exists('supp_invoice_items'))
 		return array();
 
 	list($sql_date_from, $sql_date_to) = get_purchase_analytics_range($date_from, $date_to);
@@ -487,7 +457,7 @@ function get_purchase_savings_report($date_from, $date_to)
  */
 function get_vendor_comparison_report($stock_id, $date_from, $date_to)
 {
-	if (!purchase_analytics_table_exists(TB_PREF . 'supp_invoice_items') || $stock_id === '')
+	if (!db_table_exists('supp_invoice_items') || $stock_id === '')
 		return array();
 
 	list($sql_date_from, $sql_date_to) = get_purchase_analytics_range($date_from, $date_to);
@@ -530,7 +500,7 @@ function get_procurement_efficiency_report($date_from, $date_to)
 	list($sql_date_from, $sql_date_to) = get_purchase_analytics_range($date_from, $date_to);
 
 	$po_to_grn_days = 0;
-	if (purchase_analytics_table_exists(TB_PREF . 'grn_batch')) {
+	if (db_table_exists('grn_batch')) {
 		$sql = "SELECT COALESCE(AVG(DATEDIFF(grn.delivery_date, po.ord_date)), 0)
 			FROM " . TB_PREF . "grn_batch grn
 			INNER JOIN " . TB_PREF . "purch_orders po ON po.order_no = grn.purch_order_no
@@ -540,7 +510,7 @@ function get_procurement_efficiency_report($date_from, $date_to)
 	}
 
 	$grn_to_invoice_days = 0;
-	if (purchase_analytics_table_exists(TB_PREF . 'grn_items') && purchase_analytics_table_exists(TB_PREF . 'supp_invoice_items')) {
+	if (db_table_exists('grn_items') && db_table_exists('supp_invoice_items')) {
 		$sql = "SELECT COALESCE(AVG(DATEDIFF(trans.tran_date, grn.delivery_date)), 0)
 			FROM " . TB_PREF . "supp_invoice_items item
 			INNER JOIN " . TB_PREF . "supp_trans trans ON trans.trans_no = item.supp_trans_no AND trans.type = item.supp_trans_type
@@ -553,7 +523,7 @@ function get_procurement_efficiency_report($date_from, $date_to)
 	}
 
 	$requisition_to_po_days = 0;
-	if (purchase_analytics_table_exists(TB_PREF . 'purch_requisitions') && purchase_analytics_column_exists(TB_PREF . 'purch_orders', 'requisition_id')) {
+	if (db_table_exists('purch_requisitions') && db_column_exists('purch_orders', 'requisition_id')) {
 		$sql = "SELECT COALESCE(AVG(DATEDIFF(po.ord_date, req.request_date)), 0)
 			FROM " . TB_PREF . "purch_orders po
 			INNER JOIN " . TB_PREF . "purch_requisitions req ON req.id = po.requisition_id
@@ -606,7 +576,7 @@ function get_purchase_budget_variance($date_from, $date_to, $dimension_id = 0, $
 		&& $sql_date_to === date('Y-m-t', strtotime($sql_date_to));
 	$budget_amount = null;
 	$budget_rows = 0;
-	if (purchase_analytics_table_exists(TB_PREF . 'budget_trans')) {
+	if (db_table_exists('budget_trans')) {
 		$budget_sql = "SELECT COALESCE(SUM(trans.amount), 0) AS amount, COUNT(*) AS budget_rows
 			FROM " . TB_PREF . "budget_trans trans" . $joins . "
 			WHERE c.ctype IN " . $classes . " AND trans.tran_date >= " . db_escape($sql_date_from) . "
@@ -638,7 +608,7 @@ function get_purchase_budget_variance($date_from, $date_to, $dimension_id = 0, $
  */
 function refresh_purch_kpi_cache()
 {
-	if (!purchase_analytics_table_exists(TB_PREF . 'purch_kpi_cache'))
+	if (!db_table_exists('purch_kpi_cache'))
 		return false;
 
 	$dashboard_data = get_purchase_dashboard_data(date2sql(begin_fiscalyear()), date2sql(Today()));

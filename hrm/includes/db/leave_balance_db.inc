@@ -181,9 +181,7 @@ function ensure_leave_balance_entitlements_for_filters($fiscal_year=0, $employee
     while ($row = db_fetch($result))
         $pairs[$row['employee_id'].':'.(int)$row['leave_id']] = array($row['employee_id'], (int)$row['leave_id']);
 
-    if (!function_exists('employee_table_exists')
-        || !employee_table_exists('employees')
-        || !employee_table_exists('leave_policies')) {
+    if (!db_table_exists('employees') || !db_table_exists('leave_policies')) {
         foreach ($pairs as $pair)
             ensure_leave_balance_entitlement($pair[0], $pair[1], $fiscal_year, $as_of_date);
         return;

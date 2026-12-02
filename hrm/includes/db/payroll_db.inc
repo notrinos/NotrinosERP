@@ -88,21 +88,6 @@ function payroll_payslip_header_table() {
 }
 
 /**
- * Check whether a linked payslip column exists.
- *
- * @param string $table_name Table name without prefix.
- * @param string $column_name
- * @return bool
- */
-function payroll_payslip_has_column($table_name, $column_name) {
-    return check_empty_result(
-        "SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE()"
-        ." AND TABLE_NAME = ".db_escape(TB_PREF.$table_name)
-        ." AND COLUMN_NAME = ".db_escape($column_name)
-    );
-}
-
-/**
  * Add payroll period.
  *
  * @param string $period_name
@@ -2261,7 +2246,7 @@ function payroll_period_financial_side_effects($period, $lock=true) {
         $period_id,
         $payslip_table,
         $lock,
-        payroll_payslip_has_column($payslip_table, 'gl_trans_no')
+        db_column_exists($payslip_table, 'gl_trans_no')
     );
     if ($sql === false) {
         $result['code'] = 'payslip_evidence_unavailable';
@@ -2717,7 +2702,7 @@ function update_payroll_period_totals($period_id) {
             SUM(IFNULL(net_salary, IFNULL(payable_amount, 0))) as total_net,
             SUM(IFNULL(total_cost, IFNULL(employer_contributions, 0) + IFNULL(net_salary, IFNULL(payable_amount, 0)))) as total_employer_cost
             FROM ".TB_PREF.$payslip_table." WHERE payroll_period_id = ".db_escape((int)$period_id);
-		if (payroll_payslip_has_column($payslip_table, 'status'))
+		if (db_column_exists($payslip_table, 'status'))
 			$sum_sql .= " AND COALESCE(status, 0) <> 6";
         $sum_res = db_query($sum_sql, 'could not aggregate payroll period totals');
         $sum_row = db_fetch_assoc($sum_res);
@@ -2788,23 +2773,23 @@ function void_payroll_period($period_id) {
     $linked_payslip_changed_fields = array();
     if ($payslip_table) {
         $set_parts = array();
-        if (payroll_payslip_has_column($payslip_table, 'status')) {
+        if (db_column_exists($payslip_table, 'status')) {
             $set_parts[] = "status = 6";
             $linked_payslip_changed_fields[] = 'status';
         }
-        if (payroll_payslip_has_column($payslip_table, 'voided')) {
+        if (db_column_exists($payslip_table, 'voided')) {
             $set_parts[] = "voided = 1";
             $linked_payslip_changed_fields[] = 'voided';
         }
-        if (payroll_payslip_has_column($payslip_table, 'is_voided')) {
+        if (db_column_exists($payslip_table, 'is_voided')) {
             $set_parts[] = "is_voided = 1";
             $linked_payslip_changed_fields[] = 'is_voided';
         }
-        if (payroll_payslip_has_column($payslip_table, 'inactive')) {
+        if (db_column_exists($payslip_table, 'inactive')) {
             $set_parts[] = "inactive = 1";
             $linked_payslip_changed_fields[] = 'inactive';
         }
-        if (payroll_payslip_has_column($payslip_table, 'voided_date')) {
+        if (db_column_exists($payslip_table, 'voided_date')) {
             $set_parts[] = "voided_date = ".db_escape(date2sql(Today()));
             $linked_payslip_changed_fields[] = 'voided_date';
         }

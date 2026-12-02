@@ -84,14 +84,14 @@ function get_report_payslips($year, $month, $department_id=0, $employee_id='') {
     $emp_col = payslip_has_column($table_name, 'employee_id') ? 'employee_id' : 'emp_id';
     $date_col = payslip_has_column($table_name, 'from_date') ? 'from_date' : (payslip_has_column($table_name, 'tran_date') ? 'tran_date' : 'to_date');
 
-    $employee_join = employee_table_exists('employees')
+    $employee_join = db_table_exists('employees')
         ? " LEFT JOIN ".TB_PREF."employees e ON e.employee_id = p.$emp_col "
         : '';
-    $department_join = employee_table_exists('employees')
+    $department_join = db_table_exists('employees')
         ? " LEFT JOIN ".TB_PREF."departments d ON d.department_id = e.department_id "
         : '';
 
-    $select_name = employee_table_exists('employees')
+    $select_name = db_table_exists('employees')
         ? "TRIM(CONCAT(COALESCE(e.first_name,''), ' ', COALESCE(e.last_name,''))) employee_name"
         : "'' employee_name";
 
@@ -103,7 +103,7 @@ function get_report_payslips($year, $month, $department_id=0, $employee_id='') {
     if ($employee_id !== '' && $employee_id !== ALL_TEXT)
         $where[] = "p.$emp_col = ".db_escape($employee_id);
 
-    if ((int)$department_id > 0 && employee_table_exists('employees'))
+    if ((int)$department_id > 0 && db_table_exists('employees'))
         $where[] = "e.department_id = ".db_escape((int)$department_id);
 
     $sql = "SELECT p.*, p.".$id_col." payslip_row_id, p.".$emp_col." employee_code,
@@ -125,7 +125,7 @@ function get_report_payslips($year, $month, $department_id=0, $employee_id='') {
  * @return resource|false
  */
 function get_report_payslip_lines($payslip_id) {
-    if (!payslip_table_exists('payslip_details'))
+    if (!db_table_exists('payslip_details'))
         return false;
 
     $sql = "SELECT * FROM ".TB_PREF."payslip_details

@@ -33,8 +33,8 @@ function hrm_compatibility_profile_values($employee, $schema_version = 2)
 /** Is the additive profile schema present in this company? No cross-company cache. */
 function hrm_compatibility_profile_ready()
 {
-    return hrm_person_worker_table_exists('hrm_worker_profile_versions')
-        && hrm_person_worker_table_exists('hrm_employee_projection_policy');
+    return db_table_exists('hrm_worker_profile_versions')
+        && db_table_exists('hrm_employee_projection_policy');
 }
 
 /** Bind every encrypted chunk to company, Worker, sequence, predecessor and time. */

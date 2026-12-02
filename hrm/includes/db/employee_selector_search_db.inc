@@ -181,8 +181,8 @@ function hrm_employee_selector_search($settings, $term = '', $after = null, $sel
     $canonical = !empty($settings['canonical']) && hrm_person_worker_user_can_read()
         && isset($settings['as_of']) && hrm_person_worker_normalize_as_of($settings['as_of']) !== false
         && hrm_person_worker_tables_ready()
-        && hrm_person_worker_table_exists('hrm_person_canonical_links')
-        && hrm_person_worker_table_exists('hrm_person_canonical_link_workers');
+        && db_table_exists('hrm_person_canonical_links')
+        && db_table_exists('hrm_person_canonical_link_workers');
     $fragment = $selected === null && trim($term) !== '' && trim($term) !== '*';
     $text_rules = $canonical || $fragment ? hrm_employee_selector_text_rules($canonical) : false;
     if (($canonical || $fragment) && $text_rules === false)
