@@ -1,5 +1,6 @@
 <?php
 /** Sales-agreement reference custody shared by native and generic writers. */
+require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once __DIR__.'/../../../tracking/includes/tracking_reference_writer_fence.inc';
 require_once __DIR__.'/../../../tracking/includes/tracking_financial_reference_writer.inc';
 
@@ -182,8 +183,8 @@ function sales_agreement_dimension_maintenance($identity,$persist)
     try{
         if(!begin_transaction())dimension_financial_reference_failure();
         if(!db_query('SELECT custom_data FROM '.TB_PREF.'sales_agreement_lines LIMIT 0'))dimension_financial_reference_failure();
-        $headers=sales_agreement_lifecycle_rows('SELECT * FROM '.TB_PREF.'sales_agreements WHERE id='.$id.' FOR UPDATE');
-        $lines=sales_agreement_lifecycle_rows('SELECT * FROM '.TB_PREF.'sales_agreement_lines WHERE agreement_id='.$id.' ORDER BY id FOR UPDATE');
+        $headers=db_query_rows('SELECT * FROM '.TB_PREF.'sales_agreements WHERE id='.$id.' FOR UPDATE');
+        $lines=db_query_rows('SELECT * FROM '.TB_PREF.'sales_agreement_lines WHERE agreement_id='.$id.' ORDER BY id FOR UPDATE');
         if(!$headers || count($headers)!==1 || $lines===false)dimension_financial_reference_failure();
         $masters=array();
         foreach(array_merge($headers,$lines) as $row){
@@ -196,12 +197,12 @@ function sales_agreement_dimension_maintenance($identity,$persist)
             if($ref)$masters[$ref]=$ref;
         }
         sort($masters,SORT_NUMERIC);
-        foreach($masters as $master)if(sales_agreement_lifecycle_rows('SELECT id FROM '.TB_PREF.'dimensions WHERE id='.$master.' FOR UPDATE')===false)dimension_financial_reference_failure();
+        foreach($masters as $master)if(db_query_rows('SELECT id FROM '.TB_PREF.'dimensions WHERE id='.$master.' FOR UPDATE')===false)dimension_financial_reference_failure();
         foreach($lines as $line)if(!dimension_ordinary_master_write('sales_agreement_lines',$line['id'],array(),function(){return true;},true))dimension_financial_reference_failure();
         $result=dimension_ordinary_master_write('sales_agreements',$id,array(),function($admitted)use($id,$headers,$lines,$persist,$context){
             if(!call_user_func($persist) || dimension_financial_reference_context()!==$context)return false;
-            $after_headers=sales_agreement_lifecycle_rows('SELECT * FROM '.TB_PREF.'sales_agreements WHERE id='.$id.' FOR UPDATE');
-            $after_lines=sales_agreement_lifecycle_rows('SELECT * FROM '.TB_PREF.'sales_agreement_lines WHERE agreement_id='.$id.' ORDER BY id FOR UPDATE');
+            $after_headers=db_query_rows('SELECT * FROM '.TB_PREF.'sales_agreements WHERE id='.$id.' FOR UPDATE');
+            $after_lines=db_query_rows('SELECT * FROM '.TB_PREF.'sales_agreement_lines WHERE agreement_id='.$id.' ORDER BY id FOR UPDATE');
             if(!$after_headers || count($after_headers)!==1 || $after_lines===false)return false;
             foreach(array('total_committed','total_ordered','total_delivered','total_invoiced') as $field){unset($headers[0][$field],$after_headers[0][$field]);}
             foreach($lines as $index=>$line)foreach(array('ordered_qty','delivered_qty','invoiced_qty') as $field)unset($lines[$index][$field]);

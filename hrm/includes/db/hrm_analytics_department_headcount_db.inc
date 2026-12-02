@@ -6,6 +6,7 @@
  * custody. No generic metric runtime, employee drill-down, export, HR/payroll
  * mutation, or network authority is enabled.
  */
+require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
 include_once($path_to_root.'/hrm/includes/db/hrm_analytics_headcount_db.inc');
 include_once($path_to_root.'/includes/hrm_analytics_department_headcount_contract.inc');
@@ -33,7 +34,7 @@ function hrm_anl_001_department_headcount_source_rows($as_of_utc, &$error = null
         ."FROM ".TB_PREF."employees e LEFT JOIN ".TB_PREF."departments d ON d.department_id=e.department_id "
         ."WHERE ".$where." GROUP BY COALESCE(d.department_name, 'Unassigned') "
         ."ORDER BY COALESCE(d.department_name, 'Unassigned')";
-    $rows = hrm_anl_001_headcount_runtime_rows($sql);
+    $rows = db_query_rows($sql);
     if ($rows === false) return hrm_anl_001_headcount_runtime_fail($error, 'department_headcount_query_failed');
     $out = array();
     foreach ($rows as $row)

@@ -7,6 +7,7 @@
  * never stores raw prompts, generated prose, employee identity, bank data or
  * tax data.
  */
+require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
 include_once($path_to_root.'/includes/payroll_assistant_contract.inc');
 include_once($path_to_root.'/includes/payroll_assistant_grounding_contract.inc');
@@ -20,14 +21,6 @@ function pay_ai_001_runtime_fail(&$error, $code)
 {
     $error = $code;
     return false;
-}
-
-/** @return array|false */
-function pay_ai_001_runtime_one($sql)
-{
-    $result = db_query($sql);
-    if (!$result || db_num_rows($result) !== 1) return false;
-    return db_fetch_assoc($result);
 }
 
 /** @return array|null|false */
@@ -256,7 +249,7 @@ function pay_ai_001_record_output_review($ai_output_id, $disposition_code, $reas
     global $transaction_level;
     if (!empty($transaction_level)) return pay_ai_001_runtime_fail($error, 'ai_review_owned_transaction_required');
     begin_transaction();
-    $output = pay_ai_001_runtime_one('SELECT * FROM '.TB_PREF.'hrm_pay_ai_001_outputs WHERE company_id='.(int)$company.' AND ai_output_id='.(int)$output_id.' LIMIT 2 FOR UPDATE');
+    $output = db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_ai_001_outputs WHERE company_id='.(int)$company.' AND ai_output_id='.(int)$output_id.' LIMIT 2 FOR UPDATE');
     if ($output === false) { cancel_transaction(); return pay_ai_001_runtime_fail($error, 'ai_output_not_found'); }
     $existing = db_query('SELECT ai_review_id FROM '.TB_PREF.'hrm_pay_ai_001_reviews WHERE company_id='.(int)$company.' AND ai_output_id='.(int)$output_id.' LIMIT 2');
     if (!$existing) { cancel_transaction(); return pay_ai_001_runtime_fail($error, 'ai_review_lookup_failed'); }

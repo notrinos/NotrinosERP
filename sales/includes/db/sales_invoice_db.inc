@@ -166,7 +166,7 @@ function write_sales_invoice(&$invoice) {
 				// pair. DIM-FND-005 keeps the characterized E08 equality/default adapter only for a
 				// legacy (unsnapshotted) line; an explicit intent (including Explicitly Unassigned)
 				// is honored and never falls through to a default.
-				$planned_pair = sales_fulfillment_line_pair($classification_plan, $line_no);
+				$planned_pair = dimension_source_revision_plan_line_pair($classification_plan, $line_no);
 				if ($planned_pair !== null) {
 					$dim = $planned_pair[1];
 					$dim2 = $planned_pair[2];

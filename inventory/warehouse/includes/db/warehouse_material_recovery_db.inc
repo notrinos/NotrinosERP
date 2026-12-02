@@ -57,7 +57,7 @@ function material_terminal_review_receipt($identity, $history)
         'draft_id'=>(int)$draft['id'], 'company_sha256'=>material_core_context(true),
         'submitted_source_sha256'=>$data['material_source_sha256'],
         'history_sha256'=>material_transfer_release_history_hash($prior),
-        'action_sha256'=>material_core_source_fingerprint(array('header'=>$unsigned, 'lines'=>array())),
+        'action_sha256'=>warehouse_core_source_fingerprint(array('header'=>$unsigned, 'lines'=>array())),
         'source_sha256'=>isset($receipt['source_sha256']) ? $receipt['source_sha256'] : null);
     if ($receipt !== $expected || !is_string($expected['source_sha256'])
         || !preg_match('/^[a-f0-9]{64}$/D', $expected['source_sha256'])) return false;
@@ -78,7 +78,7 @@ function material_replacement_recovery_custody($identity, $history)
     $source = material_core_source((int)$identity, $status);
     if (!$source || (int)$source['header']['requested_by'] !== (int)$_SESSION['wa_current_user']->user
         || (int)$terminal['draft']['submitted_by'] !== (int)$source['header']['requested_by']
-        || material_core_source_fingerprint($source) !== $terminal['receipt']['source_sha256']) return false;
+        || warehouse_core_source_fingerprint($source) !== $terminal['receipt']['source_sha256']) return false;
     $release = material_historical_transfer_release($identity, $terminal['data']['material_previous_release_id']);
     if (!$release || $release['receipt']['schema'] !== 'material-transfer-release-v2') return false;
     // Reconstruct only fields changed by native submit and terminal commands.

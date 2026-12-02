@@ -7,6 +7,7 @@
  * consumers are wired by payroll_country_activation_runtime_db.inc and consume only the
  * immutable metadata produced here.
  */
+require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
 $pay_ctry_002_activation_root = isset($path_to_root) ? $path_to_root : dirname(dirname(dirname(__DIR__)));
 $pay_ctry_002_activation_dependencies = array(
@@ -32,10 +33,6 @@ function pay_ctry_002_activation_access()
 function pay_ctry_002_activation_hash_equals($a,$b)
 {
     return is_string($a)&&is_string($b)&&function_exists('hash_equals')?hash_equals($a,$b):((string)$a===(string)$b);
-}
-function pay_ctry_002_activation_fetch_one($sql)
-{
-    $q=db_query($sql);if(!$q||db_num_rows($q)!==1)return false;return db_fetch_assoc($q);
 }
 function pay_ctry_002_activation_insert_id()
 {
@@ -219,7 +216,7 @@ function pay_ctry_002_activation_joined_row_for_update($proposal_id)
           .'pay_ctry_activation_approvals a ON a.activation_proposal_id=p.activation_proposal_id INNER JOIN '.TB_PREF.'pay_ctry_activation_impact_simulations i ON i.impact_simulation_id=p.impact_simulation_id INNER JOIN '
           .TB_PREF.'pay_ctry_site_installations s ON s.site_installation_id=p.site_installation_id WHERE p.activation_proposal_id='
           .(int)$proposal_id.' LIMIT 2 FOR UPDATE';
-    return pay_ctry_002_activation_fetch_one($sql);
+    return db_query_single_row($sql);
 }
 function pay_ctry_002_activation_row_is_exact(array $r,$executor,&$error)
 {

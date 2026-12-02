@@ -226,7 +226,7 @@ echo '<div style="display:flex;gap:12px;margin:10px 0;flex-wrap:wrap;">';
 $status_labels = get_shipment_statuses();
 foreach ($summary as $status => $count) {
 	if ($status === 'cancelled' && $count === 0) continue;
-	$color = get_shipment_status_color($status);
+	$color = get_wh_operation_status_color($status);
 	$label = isset($status_labels[$status]) ? $status_labels[$status] : $status;
 	echo '<div style="background:#fff;border:2px solid ' . $color . ';border-radius:8px;padding:8px 16px;text-align:center;min-width:100px;">'
 		. '<div style="font-size:22px;font-weight:bold;color:' . $color . ';">' . $count . '</div>'

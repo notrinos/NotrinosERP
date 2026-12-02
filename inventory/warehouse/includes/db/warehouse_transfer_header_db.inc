@@ -1,5 +1,6 @@
 <?php
 /** Native Transfer construction and maintenance preserve complete source custody. */
+require_once(__DIR__.'/../../../../includes/db/query_rows.inc');
 require_once __DIR__.'/warehouse_transfer_line_db.inc';
 
 /** Validate authored fields before SQL can truncate, coerce or normalize them. */
@@ -20,9 +21,9 @@ function transfer_header_values($from, $to, $date, $type, $reference, $memo, $sh
         'expected_ship_date'=>$ship === '' ? null : $ship, 'expected_recv_date'=>$receive === '' ? null : $receive);
     $select = array();
     foreach ($values as $field=>$value) $select[] = ($value === null ? 'NULL' : db_escape($value)).' AS '.$field;
-    $rows = transfer_core_rows('SELECT '.implode(',', $select));
+    $rows = db_query_rows('SELECT '.implode(',', $select));
     if (!$rows) return false;
-    $lengths = transfer_core_rows('SELECT CHAR_LENGTH('.db_escape($rows[0]['from_loc_code']).') AS from_length,'
+    $lengths = db_query_rows('SELECT CHAR_LENGTH('.db_escape($rows[0]['from_loc_code']).') AS from_length,'
         .'CHAR_LENGTH('.db_escape($rows[0]['to_loc_code']).') AS to_length,'
         .'CHAR_LENGTH('.db_escape($rows[0]['reference']).') AS reference_length,'
         .'OCTET_LENGTH('.db_escape($rows[0]['memo']).') AS memo_length');
@@ -35,7 +36,7 @@ function transfer_header_history_editable($history, $maker)
 {
     if ($history === false) return false;
     foreach ($history['drafts'] as $draft) {
-        $workflow = transfer_core_rows('SELECT trans_type FROM '.TB_PREF.'approval_workflows WHERE id='.(int)$draft['workflow_id'].' FOR UPDATE');
+        $workflow = db_query_rows('SELECT trans_type FROM '.TB_PREF.'approval_workflows WHERE id='.(int)$draft['workflow_id'].' FOR UPDATE');
         if (!in_array((int)$draft['status'], array(APPROVAL_STATUS_REJECTED, APPROVAL_STATUS_CANCELLED), true)
             || (int)$draft['submitted_by'] !== (int)$maker || !$workflow
             || (int)$workflow[0]['trans_type'] !== ST_WH_TRANSFER_ORDER) return false;
@@ -53,7 +54,7 @@ function transfer_header_creation_state()
         'SELECT a.* FROM '.TB_PREF.'approval_actions a INNER JOIN '.TB_PREF.'approval_drafts d ON d.id=a.draft_id WHERE d.trans_type='.ST_WH_TRANSFER_ORDER.' ORDER BY a.id FOR UPDATE',
         'SELECT * FROM '.TB_PREF.'wh_transfer_orders ORDER BY transfer_no FOR UPDATE',
         'SELECT * FROM '.TB_PREF.'voided WHERE type='.ST_WH_TRANSFER_ORDER.' ORDER BY id FOR UPDATE') as $query) {
-        $rows = transfer_core_rows($query);
+        $rows = db_query_rows($query);
         if ($rows === false) return false;
         $state[] = $rows;
     }
@@ -69,7 +70,7 @@ function transfer_header_dependencies($source, $actor)
         if ($rows[0]['loc_code'] !== (string)$code) return false;
     foreach ($source['lines'] as $line)
         if ($dependencies['stock'][$line['stock_id']][0]['stock_id'] !== $line['stock_id']) return false;
-    $users = transfer_core_rows('SELECT id,role_id,inactive FROM '.TB_PREF.'users WHERE id='.$actor.' FOR UPDATE');
+    $users = db_query_rows('SELECT id,role_id,inactive FROM '.TB_PREF.'users WHERE id='.$actor.' FOR UPDATE');
     if (!$users || $users[0]['inactive'] || (int)$users[0]['role_id'] !== (int)$_SESSION['wa_current_user']->access) return false;
     $dependencies['maker'] = $users;
     return $dependencies;
@@ -122,7 +123,7 @@ function write_native_transfer_header($identity, $from, $to, $date, $type, $refe
         $result = dimension_ordinary_master_write('wh_transfer_orders', $creating ? null : $identity, array(),
             function($ignored) use ($creating, &$identity, &$expected, &$creation, $number, $actor, $historical, $context) {
                 if (transfer_core_context() !== $context) return false;
-                $now = transfer_core_rows('SELECT NOW() AS now_');
+                $now = db_query_rows('SELECT NOW() AS now_');
                 if (!$now) return false;
                 if ($creating) $expected['header'] += array('transfer_no'=>$number, 'status'=>'draft', 'transit_loc_id'=>null,
                     'actual_ship_date'=>null, 'actual_recv_date'=>null, 'requested_by'=>$actor, 'approved_by'=>null,
@@ -141,14 +142,14 @@ function write_native_transfer_header($identity, $from, $to, $date, $type, $refe
                 }
                 // Canonical column order makes fingerprinting independent of the
                 // authored field order while still comparing every stored field.
-                $rows = transfer_core_rows('SELECT * FROM '.TB_PREF.'wh_transfer_orders WHERE transfer_id='.$identity.' FOR UPDATE');
+                $rows = db_query_rows('SELECT * FROM '.TB_PREF.'wh_transfer_orders WHERE transfer_id='.$identity.' FOR UPDATE');
                 if (!$rows || array_diff_key($rows[0], $expected['header']) || array_diff_key($expected['header'], $rows[0])) return false;
                 $expected['header'] = array_replace($rows[0], $expected['header']);
                 if ($creating) { $creation[2][] = $rows[0]; usort($creation[2], function($a, $b) { return (int)$a['transfer_no'] - (int)$b['transfer_no']; }); }
                 return $creating ? (db_preserve_insert_id($identity) ? $identity : false) : true;
             }, true);
         $current = $result ? transfer_line_source($identity) : false;
-        if (!$current || transfer_core_source_fingerprint($current) !== transfer_core_source_fingerprint($expected)
+        if (!$current || warehouse_core_source_fingerprint($current) !== warehouse_core_source_fingerprint($expected)
             || ($creating ? transfer_header_creation_state() !== $creation : transfer_core_history($identity) !== $history)
             || transfer_header_dependencies($expected, $actor) !== $dependencies || transfer_core_context() !== $context
             || !commit_transaction()) { cancel_transaction(); return false; }

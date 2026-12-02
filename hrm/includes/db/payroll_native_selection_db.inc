@@ -1,5 +1,6 @@
 <?php
 /** S39 initial independent selection and negative events; no correction or financial authority. */
+require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once dirname(__FILE__).'/payroll_native_producer_db.inc';
 require_once dirname(dirname(dirname(dirname(__FILE__)))).'/includes/payroll_native_selection_admission.inc';
 
@@ -19,7 +20,7 @@ function pay_glb_001_native_selection_begin(&$error=null)
 function pay_glb_001_native_selection_operation($operation_id,$positive,$checker,&$error=null)
 {
     if (pay_glb_001_native_helper_id($operation_id,$error)===false) return false;
-    $start=hrm_pay_core_004_read_one('SELECT * FROM '.TB_PREF.'hrm_pay_glb_001_native_command_receipts WHERE command_receipt_id='.(int)$operation_id
+    $start=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_glb_001_native_command_receipts WHERE command_receipt_id='.(int)$operation_id
         .' AND company_id='.(int)user_company().' AND command_domain=\'native.start\' LIMIT 2 FOR UPDATE');
     $stored=$start?json_decode($start['request_context_json'],true):false;
     if (!is_array($stored) || !isset($stored['operation']) || !is_array($stored['operation'])
@@ -32,7 +33,7 @@ function pay_glb_001_native_selection_operation($operation_id,$positive,$checker
     $seal=pay_glb_001_native_producer_command('native.seal',pay_glb_001_native_producer_scope_hash($context),$context['command_key_sha256'],$error);
     if (!is_array($seal) || pay_glb_001_native_producer_command_valid($seal,$context['request_sha256'],$maker,$error)===false
         || $seal['effect_kind']!=='native_execution') { $error='native_selection_actual_terminal_required';return false; }
-    $execution=hrm_pay_core_004_read_one('SELECT * FROM '.TB_PREF.'hrm_pay_glb_001_native_executions WHERE native_execution_id='.(int)$seal['effect_id'].' LIMIT 2 FOR UPDATE');
+    $execution=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_glb_001_native_executions WHERE native_execution_id='.(int)$seal['effect_id'].' LIMIT 2 FOR UPDATE');
     $d=$execution?pay_glb_001_native_receipt_decode_v1('execution',$execution['receipt_json'],$error):false;
     if ($d===false || $d['maker_id']!==(string)$maker || $d['request_sha256']!==$context['request_sha256']
         || $d['revision_no']!==(isset($context['replacement'])?$context['replacement']['revision_no']:'1') || $d['source_kind']!=='GOVERNED_NATIVE_V1'
@@ -58,7 +59,7 @@ function pay_glb_001_native_selection_audit_proof(array $context,$action,$effect
 {
     $company=(int)$context['scope']['company_id'];$legal=(int)$context['scope']['legal_entity_id'];
     if (!pay_glb_001_native_producer_hold_key_lock($company,$error)) return false;
-    $count=hrm_pay_core_004_read_one('SELECT COUNT(*) n FROM '.TB_PREF.'domain_audit_events WHERE company_id='.$company.' AND legal_entity_id IN (0,'.$legal.')');
+    $count=db_query_single_row('SELECT COUNT(*) n FROM '.TB_PREF.'domain_audit_events WHERE company_id='.$company.' AND legal_entity_id IN (0,'.$legal.')');
     if (!$count || (int)$count['n']>65536) { $error='native_selection_audit_verification_bound';return false; }
     $chain=$verify_chain?verify_domain_audit_chain($company,$legal):array('ok'=>true);
     $manifest=domain_audit_keyring_manifest($company);
@@ -70,7 +71,7 @@ function pay_glb_001_native_selection_audit_proof(array $context,$action,$effect
         if ($hash===false) { $error='native_selection_historical_audit_key_missing';return false; }
         $hashes[]=db_escape($hash);
     }
-    $row=hrm_pay_core_004_read_one('SELECT event_id,event_hash FROM '.TB_PREF.'domain_audit_events WHERE company_id='.$company.' AND legal_entity_id='.$legal
+    $row=db_query_single_row('SELECT event_id,event_hash FROM '.TB_PREF.'domain_audit_events WHERE company_id='.$company.' AND legal_entity_id='.$legal
         .' AND entity_type=\'pay_glb_native_execution\' AND action='.db_escape('pay_glb.native.'.$action).' AND actor_user_id='.(int)$actor
         .' AND entity_key_hash IN ('.implode(',',$hashes).') LIMIT 2');
     if (!$row) { $error='native_selection_causal_audit_required';return false; }
@@ -80,7 +81,7 @@ function pay_glb_001_native_selection_audit_proof(array $context,$action,$effect
 /** Lock and verify the complete bounded append-only selection chain for the SQL scope. */
 function pay_glb_001_native_selection_latest(array $scope,&$error=null)
 {
-    $period=hrm_pay_core_004_read_one('SELECT period_id FROM '.TB_PREF.'payroll_periods WHERE period_id='.(int)$scope['payroll_period_id'].' LIMIT 2 FOR UPDATE');
+    $period=db_query_single_row('SELECT period_id FROM '.TB_PREF.'payroll_periods WHERE period_id='.(int)$scope['payroll_period_id'].' LIMIT 2 FOR UPDATE');
     if (!$period) { $error='native_selection_scope_lock_failed';return false; }
     $where='company_id='.(int)$scope['company_id'].' AND legal_entity_id='.(int)$scope['legal_entity_id']
         .' AND payroll_group_id='.(int)$scope['payroll_group_id'].' AND payroll_period_id='.(int)$scope['payroll_period_id'];
@@ -100,10 +101,10 @@ function pay_glb_001_native_selection_latest(array $scope,&$error=null)
             }
         }
         if ($d['event_kind']==='select') {
-            $execution=hrm_pay_core_004_read_one('SELECT execution_sha256 FROM '.TB_PREF.'hrm_pay_glb_001_native_executions WHERE native_execution_id='.(int)$row['native_execution_id'].' LIMIT 2');
+            $execution=db_query_single_row('SELECT execution_sha256 FROM '.TB_PREF.'hrm_pay_glb_001_native_executions WHERE native_execution_id='.(int)$row['native_execution_id'].' LIMIT 2');
             if (!$execution || $execution['execution_sha256']!==$d['native_execution_sha256']) { $error='native_selection_chain_execution_invalid';return false; }
         } elseif ($row['native_execution_id']!==null || $d['native_execution_sha256']!==null) { $error='native_selection_negative_execution_invalid';return false; }
-        $command=hrm_pay_core_004_read_one('SELECT * FROM '.TB_PREF.'hrm_pay_glb_001_native_command_receipts WHERE company_id='.(int)$scope['company_id']
+        $command=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_glb_001_native_command_receipts WHERE company_id='.(int)$scope['company_id']
             .' AND command_domain=\'native.selection_check\' AND effect_kind=\'native_selection\' AND effect_id='.(int)$row['selection_event_id'].' LIMIT 2 FOR UPDATE');
         $cd=$command?pay_glb_001_native_receipt_decode_v1('command',$command['receipt_json'],$error):false;
         if ($cd===false || $cd['company_id']!==$d['company_id'] || $cd['actor_id']!==$d['checker_id']
@@ -199,7 +200,7 @@ function pay_glb_001_native_selection_check($proposal_id,&$error=null)
     if (!pay_glb_001_native_require_schema($state,false)) { $error='native_selection_schema_invalid';return false; }
     if (!pay_glb_001_native_selection_begin($error)) return false;
     if (pay_glb_001_native_selection_principal()===false) { pay_glb_001_native_producer_finish(false,$error);return false; }
-    $proposal=hrm_pay_core_004_read_one('SELECT * FROM '.TB_PREF.'hrm_pay_glb_001_native_command_receipts WHERE company_id='.(int)$p['company_id']
+    $proposal=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_glb_001_native_command_receipts WHERE company_id='.(int)$p['company_id']
         .' AND command_receipt_id='.(int)$proposal_id.' AND command_domain=\'native.selection_propose\' LIMIT 2 FOR UPDATE');
     $request=$proposal?json_decode($proposal['request_context_json'],true):false;
     if (!is_array($request) || !isset($request['operation_id'],$request['event_kind'],$request['command_key_sha256'],$request['reason_code'],$request['maker_id'])

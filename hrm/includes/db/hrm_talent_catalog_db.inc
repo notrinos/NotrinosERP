@@ -6,6 +6,7 @@
  * does not seed rows, mutate legacy recruitment/training/appraisal state, or
  * grant payroll/compensation/employment-decision authority.
  */
+require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
 include_once($path_to_root.'/includes/hrm_talent_contract.inc');
 
@@ -88,14 +89,6 @@ function hrm_tal_001_payload_sha256(array $payload)
     return hash('sha256', json_encode($payload, JSON_UNESCAPED_SLASHES));
 }
 
-/** @return array|false */
-function hrm_tal_001_single_row($sql)
-{
-    $result = db_query($sql);
-    if (!$result || db_num_rows($result) !== 1) return false;
-    return db_fetch_assoc($result);
-}
-
 /** @return bool */
 function hrm_tal_001_catalog_window_available($table, $code_column, $code, $from, $to, &$error)
 {
@@ -105,7 +98,7 @@ function hrm_tal_001_catalog_window_available($table, $code_column, $code, $from
         .' AND '.$code_column.'='.db_escape($code)
         .' AND effective_from<='.db_escape($end)
         .' AND COALESCE(effective_to,\'9999-12-31\')>='.db_escape($from);
-    $row = hrm_tal_001_single_row($sql);
+    $row = db_query_single_row($sql);
     if ($row === false) return hrm_tal_001_catalog_fail($error, 'catalog_overlap_check_failed');
     if ((int)$row['n'] !== 0) return hrm_tal_001_catalog_fail($error, 'catalog_effective_window_overlaps');
     return true;

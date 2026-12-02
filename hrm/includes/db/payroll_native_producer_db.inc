@@ -5,6 +5,7 @@
  * and final execution/members/replay/PAY-AUD custody commit atomically.
  * No legacy preparation, CORE-009 relabelling, business approval or GL effect.
  */
+require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once dirname(dirname(dirname(dirname(__FILE__)))).'/includes/payroll_native_execution_admission.inc';
 require_once dirname(__FILE__).'/payroll_calculation_governance_db.inc';
 require_once dirname(__FILE__).'/payroll_result_approval_governance_db.inc';
@@ -57,7 +58,7 @@ function pay_glb_001_native_producer_begin($operation_id=null,$replacement=false
 {
     if($operation_id!==null){
         if(pay_glb_001_native_helper_id($operation_id,$error)===false)return false;
-        $row=hrm_pay_core_004_read_one('SELECT request_context_json FROM '.TB_PREF.'hrm_pay_glb_001_native_command_receipts WHERE company_id='.(int)user_company()
+        $row=db_query_single_row('SELECT request_context_json FROM '.TB_PREF.'hrm_pay_glb_001_native_command_receipts WHERE company_id='.(int)user_company()
             .' AND command_domain=\'native.start\' AND command_receipt_id='.(int)$operation_id.' AND OCTET_LENGTH(request_context_json)<=16785408 LIMIT 2');
         $data=$row?json_decode($row['request_context_json'],true):false;
         $replacement=is_array($data) && isset($data['operation']['replacement']);
@@ -71,7 +72,7 @@ function pay_glb_001_native_producer_historical_proof($result_id,$executor,$proo
 {
     if(!is_array($proof) || !isset($proof['result_id'],$proof['integrity_evidence_id'],$proof['integrity_sha256'])
         || $proof['result_id']!==$result_id || pay_glb_001_native_helper_id($proof['integrity_evidence_id'],$error)===false){$error='native_producer_historical_proof_invalid';return false;}
-    $row=hrm_pay_core_004_read_one('SELECT * FROM '.TB_PREF.'hrm_pay_core_004_integrity_evidence WHERE result_id='.(int)$result_id
+    $row=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_core_004_integrity_evidence WHERE result_id='.(int)$result_id
         .' AND integrity_evidence_id='.(int)$proof['integrity_evidence_id'].' LIMIT 2 FOR UPDATE');
     if(!$row || $row['verification_status']!=='verified' || (int)$row['verified_by']<=0 || (int)$row['verified_by']===$executor
         || $row['integrity_sha256']!==$proof['integrity_sha256']){$error='native_producer_historical_proof_source_invalid';return false;}
@@ -118,10 +119,10 @@ function pay_glb_001_native_producer_scope($period_id,$minor_units,&$error=null,
     if ($period===false) return false;
     foreach (array('legal_entity_id','payroll_group_id','group_version_id','calendar_period_id') as $field)
         if (pay_glb_001_native_helper_id((string)$period[$field],$error)===false) return false;
-    $entity=hrm_pay_core_004_read_one('SELECT legal_entity_id,entity_code,country_code,base_currency,entity_status,source FROM '.TB_PREF.'hrm_legal_entities WHERE legal_entity_id='.(int)$period['legal_entity_id'].' LIMIT 2'.(!empty($GLOBALS['transaction_level'])?' FOR UPDATE':''));
+    $entity=db_query_single_row('SELECT legal_entity_id,entity_code,country_code,base_currency,entity_status,source FROM '.TB_PREF.'hrm_legal_entities WHERE legal_entity_id='.(int)$period['legal_entity_id'].' LIMIT 2'.(!empty($GLOBALS['transaction_level'])?' FOR UPDATE':''));
     if($entity!==false)$entity=pay_glb_001_native_producer_sql_strings($entity,$error);
-    $group=hrm_pay_core_004_read_one('SELECT gv.version_sha256,gv.effective_from,gv.effective_to,g.group_sha256 FROM '.TB_PREF.'hrm_payroll_group_versions gv INNER JOIN '.TB_PREF.'hrm_payroll_groups g ON g.payroll_group_id=gv.payroll_group_id WHERE gv.group_version_id='.(int)$period['group_version_id'].' LIMIT 2'.(!empty($GLOBALS['transaction_level'])?' FOR UPDATE':''));
-    $calendar=hrm_pay_core_004_read_one('SELECT cp.period_start,cp.period_end,mp.period_start mapped_start,mp.period_end mapped_end,mp.currency_code FROM '
+    $group=db_query_single_row('SELECT gv.version_sha256,gv.effective_from,gv.effective_to,g.group_sha256 FROM '.TB_PREF.'hrm_payroll_group_versions gv INNER JOIN '.TB_PREF.'hrm_payroll_groups g ON g.payroll_group_id=gv.payroll_group_id WHERE gv.group_version_id='.(int)$period['group_version_id'].' LIMIT 2'.(!empty($GLOBALS['transaction_level'])?' FOR UPDATE':''));
+    $calendar=db_query_single_row('SELECT cp.period_start,cp.period_end,mp.period_start mapped_start,mp.period_end mapped_end,mp.currency_code FROM '
       .TB_PREF.'hrm_payroll_calendar_periods cp INNER JOIN '.TB_PREF.'hrm_payroll_legacy_period_mapping_plans mp ON mp.calendar_version_id=cp.calendar_version_id WHERE cp.calendar_period_id='
       .(int)$period['calendar_period_id'].' AND mp.legacy_period_id='.$id.' LIMIT 2'.(!empty($GLOBALS['transaction_level'])?' FOR UPDATE':''));
     if (!$entity || !$group || $entity['entity_status']!=='active' || !pay_glb_001_code($entity['entity_code'])
@@ -136,7 +137,7 @@ function pay_glb_001_native_producer_scope($period_id,$minor_units,&$error=null,
     if (!$calendar || $calendar['period_start']!==$period['from_date'] || $calendar['period_end']!==$period['to_date']
         || $calendar['mapped_start']!==$period['from_date'] || $calendar['mapped_end']!==$period['to_date']
         || $calendar['currency_code']!==$entity['base_currency']) { $error='native_producer_calendar_or_currency_mapping_drift';return false; }
-    $currency=hrm_pay_core_004_read_one('SELECT curr_abrev FROM '.TB_PREF.'currencies WHERE curr_abrev='.db_escape($entity['base_currency']).' AND inactive=0 LIMIT 2');
+    $currency=db_query_single_row('SELECT curr_abrev FROM '.TB_PREF.'currencies WHERE curr_abrev='.db_escape($entity['base_currency']).' AND inactive=0 LIMIT 2');
     if (!$currency) { $error='native_producer_currency_unavailable';return false; }
     $principal=$purpose==='native_execute'?pay_glb_001_native_execution_principal():
         ($purpose==='native_select' && function_exists('pay_glb_001_native_selection_principal')?pay_glb_001_native_selection_principal():
@@ -225,10 +226,10 @@ function pay_glb_001_native_producer_source_context($period_id,$command_key_sha,
             || pay_glb_001_native_helper_id($entry['snapshot_id'],$error)===false) { $error='native_producer_source_entry_invalid';return false; }
         $entry_json=hrm_pay_core_004_canonical_json($entry);
         if ($entry_json===false || ($source_bytes+=strlen($entry_json))>16777216) { $error='native_producer_source_memory_limit';return false; }
-        $row=hrm_pay_core_004_read_one('SELECT snapshot_id,payroll_relationship_id,assignment_id,calendar_period_id,legal_entity_id,currency,run_identity,snapshot_sha256,sealed_by,OCTET_LENGTH(snapshot_payload_json) payload_bytes FROM '.TB_PREF.'hrm_pay_core_004_snapshots WHERE snapshot_id='.(int)$entry['snapshot_id'].' LIMIT 2'.(!empty($GLOBALS['transaction_level'])?' FOR UPDATE':''));
+        $row=db_query_single_row('SELECT snapshot_id,payroll_relationship_id,assignment_id,calendar_period_id,legal_entity_id,currency,run_identity,snapshot_sha256,sealed_by,OCTET_LENGTH(snapshot_payload_json) payload_bytes FROM '.TB_PREF.'hrm_pay_core_004_snapshots WHERE snapshot_id='.(int)$entry['snapshot_id'].' LIMIT 2'.(!empty($GLOBALS['transaction_level'])?' FOR UPDATE':''));
         if (!$row || (int)$row['sealed_by']===$producer_actor) { $error='native_producer_independently_sealed_snapshot_required';return false; }
         if ((int)$row['payload_bytes']>1048576) { $error='native_producer_snapshot_payload_limit';return false; }
-        $payload=hrm_pay_core_004_read_one('SELECT snapshot_payload_json FROM '.TB_PREF.'hrm_pay_core_004_snapshots WHERE snapshot_id='.(int)$entry['snapshot_id'].' LIMIT 2');
+        $payload=db_query_single_row('SELECT snapshot_payload_json FROM '.TB_PREF.'hrm_pay_core_004_snapshots WHERE snapshot_id='.(int)$entry['snapshot_id'].' LIMIT 2');
         if (!$payload) { $error='native_producer_snapshot_payload_missing';return false; }
         $row['snapshot_payload_json']=$payload['snapshot_payload_json'];
         $material=hrm_pay_core_005_snapshot_from_row($row,$error);
@@ -486,13 +487,13 @@ function pay_glb_001_native_producer_abort($operation_id,$reason_code,&$error=nu
         || !pay_glb_001_native_field_valid('selection','reason_code',$reason_code)
         || !user_check_access('SA_HRM_RECOVER_PAY_CORE_RESULT')) { $error='native_producer_recovery_permission_or_reason_invalid';return false; }
     if(!pay_glb_001_native_producer_begin($operation_id,false,$error))return false;
-    $role=hrm_pay_core_004_read_one('SELECT areas,sections,inactive FROM '.TB_PREF.'security_roles WHERE id='.(int)$_SESSION['wa_current_user']->access.' LIMIT 2 FOR UPDATE');
+    $role=db_query_single_row('SELECT areas,sections,inactive FROM '.TB_PREF.'security_roles WHERE id='.(int)$_SESSION['wa_current_user']->access.' LIMIT 2 FOR UPDATE');
     $area=isset($security_areas['SA_HRM_RECOVER_PAY_CORE_RESULT'][0])?$security_areas['SA_HRM_RECOVER_PAY_CORE_RESULT'][0]:null;
     if (!$role || $area===null || (int)$role['inactive']!==0 || !in_array((string)$area,explode(';',$role['areas']),true)
         || !in_array((string)($area & ~0xff),explode(';',$role['sections']),true)) {
         pay_glb_001_native_producer_finish(false,$error);$error='native_producer_current_recovery_permission_required';return false;
     }
-    $start=hrm_pay_core_004_read_one('SELECT * FROM '.TB_PREF.'hrm_pay_glb_001_native_command_receipts WHERE command_receipt_id='.(int)$operation_id.' AND command_domain=\'native.start\' LIMIT 2 FOR UPDATE');
+    $start=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_glb_001_native_command_receipts WHERE command_receipt_id='.(int)$operation_id.' AND command_domain=\'native.start\' LIMIT 2 FOR UPDATE');
     $stored=$start?json_decode($start['request_context_json'],true):false;
     if (!is_array($stored) || !isset($stored['operation']) || !is_array($stored['operation'])
         || !isset($stored['operation']['request_sha256'],$stored['operation']['scope'],$stored['operation']['command_key_sha256'])) {
@@ -529,7 +530,7 @@ function pay_glb_001_native_producer_abort($operation_id,$reason_code,&$error=nu
 function pay_glb_001_native_producer_load($operation_id,&$error=null,$allow_readmission=false)
 {
     $id=pay_glb_001_native_helper_id($operation_id,$error);if ($id===false) return false;
-    $row=hrm_pay_core_004_read_one('SELECT * FROM '.TB_PREF.'hrm_pay_glb_001_native_command_receipts WHERE command_receipt_id='.$id.' AND command_domain=\'native.start\' LIMIT 2 FOR UPDATE');
+    $row=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_glb_001_native_command_receipts WHERE command_receipt_id='.$id.' AND command_domain=\'native.start\' LIMIT 2 FOR UPDATE');
     $principal=pay_glb_001_native_execution_principal();
     if (!$row || $principal===false || (string)$row['company_id']!==(string)$principal['company_id']) { $error='native_producer_operation_missing_or_denied';return false; }
     $stored=json_decode($row['request_context_json'],true);
@@ -573,7 +574,7 @@ function pay_glb_001_native_producer_latest_readmission($operation_id,array $sta
         || $d['effect_sha256']!==pay_glb_001_native_producer_hash('readmission',$data['admission'])) {
         $error='native_producer_readmission_receipt_invalid';return false;
     }
-    $previous=hrm_pay_core_004_read_one('SELECT * FROM '.TB_PREF.'hrm_pay_glb_001_native_command_receipts WHERE command_receipt_id='.(int)$data['previous_command_receipt_id'].' LIMIT 2 FOR UPDATE');
+    $previous=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_glb_001_native_command_receipts WHERE command_receipt_id='.(int)$data['previous_command_receipt_id'].' LIMIT 2 FOR UPDATE');
     if (!$previous || pay_glb_001_native_producer_command_valid($previous,$context['request_sha256'],$actor,$error)===false
         || !in_array($previous['command_domain'],array('native.start','native.readmit'),true)
         || $previous['scope_sha256']!==$row['scope_sha256'] || $previous['command_sha256']!==$data['previous_command_sha256']
@@ -665,7 +666,7 @@ function pay_glb_001_native_producer_calculate($operation_id,$relationship_id,&$
 /** Validate the latest independent CORE-004 integrity receipt and its exact source hash. */
 function pay_glb_001_native_producer_integrity($result_id,$executor,&$error=null)
 {
-    $row=hrm_pay_core_004_read_one('SELECT * FROM '.TB_PREF.'hrm_pay_core_004_integrity_evidence WHERE result_id='.(int)$result_id.' ORDER BY integrity_evidence_id DESC LIMIT 1 FOR UPDATE');
+    $row=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_core_004_integrity_evidence WHERE result_id='.(int)$result_id.' ORDER BY integrity_evidence_id DESC LIMIT 1 FOR UPDATE');
     if (!$row || $row['verification_status']!=='verified' || (int)$row['verified_by']===$executor
         || (int)$row['verified_by']<=0 || !pay_glb_001_sha256($row['evidence_sha256'])) {
         $error='native_producer_current_independent_integrity_required';return false;
@@ -753,7 +754,7 @@ function pay_glb_001_native_producer_sealed_replay(array $operation,array $mater
     $context=$operation['context'];$principal=pay_glb_001_native_producer_verification_principal($producer_actor,$verification_purpose);
     $d=$principal===false?false:pay_glb_001_native_producer_command_valid($command,$context['request_sha256'],$principal['actor_user_id'],$error);
     if ($d===false || $d['effect_kind']!=='native_execution') { $error='native_producer_seal_replay_denied';return false; }
-    $row=hrm_pay_core_004_read_one('SELECT * FROM '.TB_PREF.'hrm_pay_glb_001_native_executions WHERE native_execution_id='.(int)$d['effect_id'].' LIMIT 2 FOR UPDATE');
+    $row=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_glb_001_native_executions WHERE native_execution_id='.(int)$d['effect_id'].' LIMIT 2 FOR UPDATE');
     $receipt=$row?pay_glb_001_native_receipt_decode_v1('execution',$row['receipt_json'],$error):false;
     $stored=json_decode($command['request_context_json'],true);
     if ($receipt===false || !is_array($stored) || !isset($stored['event'],$stored['operation_id'])
@@ -788,7 +789,7 @@ function pay_glb_001_native_producer_sealed_replay(array $operation,array $mater
         if (!is_array($proof) || !isset($proof['integrity_evidence_id'],$proof['result_id'],$proof['integrity_sha256'])
             || pay_glb_001_native_helper_id($proof['integrity_evidence_id'],$error)===false
             || $proof['result_id']!==$material['members'][$index]['core004_result_id']) { $error='native_producer_sealed_proof_invalid';return false; }
-        $old=hrm_pay_core_004_read_one('SELECT integrity_sha256,verification_status,verified_by FROM '.TB_PREF.'hrm_pay_core_004_integrity_evidence WHERE integrity_evidence_id='.(int)$proof['integrity_evidence_id'].' AND result_id='.(int)$proof['result_id'].' LIMIT 2 FOR UPDATE');
+        $old=db_query_single_row('SELECT integrity_sha256,verification_status,verified_by FROM '.TB_PREF.'hrm_pay_core_004_integrity_evidence WHERE integrity_evidence_id='.(int)$proof['integrity_evidence_id'].' AND result_id='.(int)$proof['result_id'].' LIMIT 2 FOR UPDATE');
         if (!$old || $old['integrity_sha256']!==$proof['integrity_sha256'] || $old['verification_status']!=='verified' || (int)$old['verified_by']===$principal['actor_user_id']) {
             $error='native_producer_sealed_proof_source_mismatch';return false;
         }

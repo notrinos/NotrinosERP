@@ -1,5 +1,6 @@
 <?php
 /** A6 source-admitted current native observations; no grants, payroll decision or financial effect. */
+require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once dirname(__FILE__).'/payroll_native_finance_db.inc';
 require_once dirname(__FILE__).'/employee_person_worker_db.inc';
 require_once dirname(__FILE__).'/payroll_native_reader_schema_db.inc';
@@ -121,9 +122,9 @@ function pay_glb_001_native_reader_next(array $p,$epoch,$offset,$key)
 /** Verify actual journal/reconciliation/review/authority bodies and their protected native causal receipts. */
 function pay_glb_001_native_reader_financial_proof(array $j,array $binding,array $leaf,&$error=null)
 {
-    $a=hrm_pay_core_004_read_one('SELECT * FROM '.TB_PREF.'hrm_pay_gl_001_posting_authorities WHERE authority_id='.(int)$leaf['authority_id'].' LIMIT 2 FOR UPDATE');
-    $r=$a?hrm_pay_core_004_read_one('SELECT * FROM '.TB_PREF.'hrm_pay_gl_001_reconciliations WHERE reconciliation_id='.(int)$a['reconciliation_id'].' LIMIT 2 FOR UPDATE'):false;
-    $v=$a?hrm_pay_core_004_read_one('SELECT * FROM '.TB_PREF.'hrm_pay_gl_001_reviews WHERE review_id='.(int)$a['review_id'].' LIMIT 2 FOR UPDATE'):false;
+    $a=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_gl_001_posting_authorities WHERE authority_id='.(int)$leaf['authority_id'].' LIMIT 2 FOR UPDATE');
+    $r=$a?db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_gl_001_reconciliations WHERE reconciliation_id='.(int)$a['reconciliation_id'].' LIMIT 2 FOR UPDATE'):false;
+    $v=$a?db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_gl_001_reviews WHERE review_id='.(int)$a['review_id'].' LIMIT 2 FOR UPDATE'):false;
     if(!$a || !$r || !$v || (string)$a['journal_intent_id']!==(string)$j['journal_intent_id']
         || (string)$r['journal_intent_id']!==(string)$j['journal_intent_id'] || (string)$v['reconciliation_id']!==(string)$r['reconciliation_id']
         || $r['status']!=='reconciled' || $v['decision']!=='approved'
@@ -158,7 +159,7 @@ function pay_glb_001_native_reader_population(array $artifacts,array $period,&$e
             || pay_glb_001_native_helper_id((string)$binding['worker_id'],$error)===false){
             $error='native_reader_person_binding_unavailable';return false;
         }
-        $person=hrm_pay_core_004_read_one('SELECT person_id FROM '.TB_PREF.'hrm_persons WHERE person_id='.(int)$binding['person_id'].' LIMIT 2 FOR UPDATE');
+        $person=db_query_single_row('SELECT person_id FROM '.TB_PREF.'hrm_persons WHERE person_id='.(int)$binding['person_id'].' LIMIT 2 FOR UPDATE');
         if(!$person){$error='native_reader_person_missing';return false;}
         $locked=get_hrm_person_worker_binding((int)$employee['employee_number'],true);
         if(!$locked || $locked['retired_at']!==null || (string)$locked['person_id']!==(string)$person['person_id']
@@ -179,7 +180,7 @@ function pay_glb_001_native_reader_scope(array $scope,array $entity,&$error=null
 {
     $latest=pay_glb_001_native_selection_latest($scope,$error);if(!$latest){if($error===null)$error='native_reader_selection_unavailable';return false;}
     $period=hrm_pay_core_010_period_scope((int)$scope['payroll_period_id'],true,$error);
-    $group=hrm_pay_core_004_read_one('SELECT group_code FROM '.TB_PREF.'hrm_payroll_groups WHERE payroll_group_id='.(int)$scope['payroll_group_id'].' LIMIT 2 FOR UPDATE');
+    $group=db_query_single_row('SELECT group_code FROM '.TB_PREF.'hrm_payroll_groups WHERE payroll_group_id='.(int)$scope['payroll_group_id'].' LIMIT 2 FOR UPDATE');
     if(!$period || !$group || !pay_glb_001_native_reader_group_code($group['group_code'])){$error='native_reader_period_or_group_unavailable';return false;}
     $key=pay_glb_001_native_producer_hash('reader-key',array('actor_id'=>(string)$_SESSION['wa_current_user']->user,'selection_sha256'=>$latest['selection_sha256']));
     if($latest['event_kind']!=='select'){
@@ -287,7 +288,7 @@ function pay_glb_001_native_reader_review_locked(array $payload,&$error=null)
     if($p===false || pay_glb_001_native_approval_principal('approve',$error)===false
         || !isset($payload['command_key_sha256'],$payload['payload_sha256'])
         || !pay_glb_001_sha256($payload['command_key_sha256']) || !pay_glb_001_sha256($payload['payload_sha256']))return false;
-    $cmd=hrm_pay_core_004_read_one('SELECT * FROM '.TB_PREF.'hrm_pay_glb_001_native_command_receipts WHERE company_id='.(int)$p['company_id']
+    $cmd=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_glb_001_native_command_receipts WHERE company_id='.(int)$p['company_id']
         ." AND command_domain='native.submit' AND command_key_sha256=".db_escape($payload['command_key_sha256']).' LIMIT 2 FOR UPDATE');
     if(!$cmd || $cmd['effect_kind']!=='central_payroll_draft'){$error='native_reader_review_submission_unavailable';return false;}
     $draft=get_approval_draft_for_update((int)$cmd['effect_id']);$stored=$draft?pay_glb_001_native_approval_decode($draft,$error):false;

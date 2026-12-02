@@ -1,16 +1,17 @@
 <?php
 /** Native standalone demand lines retain source, review and classification custody. */
+require_once(__DIR__.'/../../../../includes/db/query_rows.inc');
 require_once __DIR__.'/warehouse_material_core_db.inc';
 
 /** Read the complete current standalone draft, including an empty line set. */
 function material_line_source($identity)
 {
-    $headers = material_core_rows('SELECT * FROM '.TB_PREF.'wh_material_requests WHERE request_id='.$identity.' FOR UPDATE');
+    $headers = db_query_rows('SELECT * FROM '.TB_PREF.'wh_material_requests WHERE request_id='.$identity.' FOR UPDATE');
     if (!$headers || count($headers) !== 1 || $headers[0]['status'] !== 'draft'
         || (int)$headers[0]['requested_by'] !== (int)$_SESSION['wa_current_user']->user
         || !empty($headers[0]['linked_doc_type']) || !empty($headers[0]['linked_doc_no'])) return false;
-    $pairs = material_core_rows('SELECT id FROM '.TB_PREF.'purch_requisitions WHERE material_request_id='.$identity.' ORDER BY id FOR UPDATE');
-    $lines = material_core_rows('SELECT * FROM '.TB_PREF.'wh_material_request_lines WHERE request_id='.$identity.' ORDER BY line_id FOR UPDATE');
+    $pairs = db_query_rows('SELECT id FROM '.TB_PREF.'purch_requisitions WHERE material_request_id='.$identity.' ORDER BY id FOR UPDATE');
+    $lines = db_query_rows('SELECT * FROM '.TB_PREF.'wh_material_request_lines WHERE request_id='.$identity.' ORDER BY line_id FOR UPDATE');
     if ($pairs === false || $pairs || $lines === false) return false;
     $ids = array();
     foreach ($lines as $line) {
@@ -18,7 +19,7 @@ function material_line_source($identity)
         $ids[] = (int)$line['line_id'];
     }
     if ($ids) {
-        $links = material_core_rows('SELECT id FROM '.TB_PREF.'purch_requisition_lines WHERE material_request_line_id IN ('
+        $links = db_query_rows('SELECT id FROM '.TB_PREF.'purch_requisition_lines WHERE material_request_line_id IN ('
             .implode(',', $ids).') ORDER BY id FOR UPDATE');
         if ($links === false || $links) return false;
     }
@@ -39,11 +40,11 @@ function material_line_values($quantity, $date, $memo)
         || (int)$parts[1] < 1000 || !checkdate((int)$parts[2], (int)$parts[3], (int)$parts[1]))) return false;
     if ($memo !== null && (!is_string($memo) || strpos($memo, "\0") !== false)) return false;
     // Compare against the exact native escaped representation, including '0'.
-    $rows = material_core_rows('SELECT CAST('.db_escape(number_format($rounded, 4, '.', '')).' AS DECIMAL(15,4)) AS qty_requested,'
+    $rows = db_query_rows('SELECT CAST('.db_escape(number_format($rounded, 4, '.', '')).' AS DECIMAL(15,4)) AS qty_requested,'
         .($date === null ? 'NULL' : db_escape($date)).' AS required_date,'
         .($memo === null || $memo === '' ? 'NULL' : db_escape($memo)).' AS memo');
     if (!$rows) return false;
-    $length = material_core_rows('SELECT CHAR_LENGTH('.($rows[0]['memo'] === null ? 'NULL' : db_escape($rows[0]['memo'])).') AS length_');
+    $length = db_query_rows('SELECT CHAR_LENGTH('.($rows[0]['memo'] === null ? 'NULL' : db_escape($rows[0]['memo'])).') AS length_');
     return $length && ($length[0]['length_'] === null || (int)$length[0]['length_'] <= 255) ? $rows[0] : false;
 }
 
@@ -61,7 +62,7 @@ function write_standalone_material_line($operation, $key, $data, $expected_paren
         if (!begin_transaction()) return false;
         $parent = $identity;
         if ($operation !== 'add') {
-            $hint = material_core_rows('SELECT request_id FROM '.TB_PREF.'wh_material_request_lines WHERE line_id='.$identity);
+            $hint = db_query_rows('SELECT request_id FROM '.TB_PREF.'wh_material_request_lines WHERE line_id='.$identity);
             $parent = $hint ? dimension_writer_reference_id($hint[0]['request_id']) : false;
         }
         if (!$parent || ($expected_parent !== null && $parent !== dimension_writer_reference_id($expected_parent))) { cancel_transaction(); return false; }
@@ -81,7 +82,7 @@ function write_standalone_material_line($operation, $key, $data, $expected_paren
                 || !($values = material_line_values($data['quantity'], $data['required_date'], $data['memo']))) { cancel_transaction(); return false; }
             $stock_id = $old ? $old['stock_id'] : (isset($data['stock_id']) ? dimension_writer_stock_id($data['stock_id']) : false);
             if ($stock_id === false) { cancel_transaction(); return false; }
-            $stock = material_core_rows('SELECT stock_id,inactive FROM '.TB_PREF.'stock_master WHERE stock_id='.db_escape($stock_id).' FOR UPDATE');
+            $stock = db_query_rows('SELECT stock_id,inactive FROM '.TB_PREF.'stock_master WHERE stock_id='.db_escape($stock_id).' FOR UPDATE');
             if (!$stock || $stock[0]['stock_id'] !== $stock_id || (!$old && $stock[0]['inactive'])) { cancel_transaction(); return false; }
         }
         $result = dimension_ordinary_master_write('wh_material_request_lines', $old ? $identity : null, array(),
@@ -112,7 +113,7 @@ function write_standalone_material_line($operation, $key, $data, $expected_paren
                     }
                 }
                 $current = material_line_source($parent);
-                if (!$current || material_core_source_fingerprint($current) !== material_core_source_fingerprint($expected)
+                if (!$current || warehouse_core_source_fingerprint($current) !== warehouse_core_source_fingerprint($expected)
                     || material_core_history($parent) !== $history || material_core_context() !== $context) return false;
                 if ($operation === 'add' && !db_preserve_insert_id($line_id)) return false;
                 return $operation === 'add' ? $line_id : true;

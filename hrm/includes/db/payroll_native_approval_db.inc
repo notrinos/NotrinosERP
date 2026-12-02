@@ -1,5 +1,6 @@
 <?php
 /** Native v2 submission and terminal custody through the existing central payroll workflow. */
+require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once dirname(__FILE__).'/payroll_native_projection_db.inc';
 
 /** Require fresh source-purpose roles plus the independently default-disabled approval flag. */
@@ -22,7 +23,7 @@ function pay_glb_001_native_approval_policy(&$error=null)
         $workflow_casts[]='CAST(w.'.$field.' AS CHAR) AS '.$field;
     $level_casts=array();foreach(array('id','workflow_id','level','role_id','min_approvers','amount_threshold','amount_upper',
         'escalation_days','escalation_to_level','is_active') as $field)$level_casts[]='CAST(l.'.$field.' AS CHAR) AS '.$field;
-    $w=hrm_pay_core_004_read_one('SELECT w.*,'.implode(',',$workflow_casts).' FROM '.TB_PREF.'approval_workflows w WHERE trans_type='.(int)ST_PAYROLL_PERIOD.' AND is_active=1 LIMIT 2 FOR UPDATE');
+    $w=db_query_single_row('SELECT w.*,'.implode(',',$workflow_casts).' FROM '.TB_PREF.'approval_workflows w WHERE trans_type='.(int)ST_PAYROLL_PERIOD.' AND is_active=1 LIMIT 2 FOR UPDATE');
     $q=$w?db_query('SELECT l.*,'.implode(',',$level_casts).' FROM '.TB_PREF.'approval_levels l WHERE workflow_id='.(int)$w['id'].' AND is_active=1 ORDER BY l.level,l.role_id LIMIT 129 FOR UPDATE'):false;
     if (!$w || !$q || db_num_rows($q)<1 || db_num_rows($q)>128) { $error='native_approval_actual_workflow_required';return false; }
     $rows=array();$minimum=array();
@@ -55,7 +56,7 @@ function pay_glb_001_native_approval_command_valid(array $row,array $request,&$e
 /** Rebuild the actual complete current intent from immutable producer/projection bytes. */
 function pay_glb_001_native_approval_context($selection_id,$intent_id,&$error=null)
 {
-    $intent=hrm_pay_core_004_read_one('SELECT * FROM '.TB_PREF.'hrm_pay_core_010_approval_intents WHERE approval_intent_id='.(int)$intent_id.' LIMIT 2 FOR UPDATE');
+    $intent=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_core_010_approval_intents WHERE approval_intent_id='.(int)$intent_id.' LIMIT 2 FOR UPDATE');
     $prepared=$intent?pay_glb_001_native_projection_prepare_locked($selection_id,$intent['command_key'],'read',$error):false;
     $projection=$prepared===false?false:pay_glb_001_native_projection_existing_locked($prepared,$error);
     if ($projection===false) return false;

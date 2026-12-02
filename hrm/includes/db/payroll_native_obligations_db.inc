@@ -1,5 +1,6 @@
 <?php
 /** Internal financial-obligation checks; denial never rewrites payroll, payment, filing or GL custody. */
+require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once dirname(dirname(dirname(dirname(__FILE__)))).'/includes/payroll_journal_contract.inc';
 
 /** Parse a signed two-place accounting value without floating-point arithmetic. */
@@ -64,7 +65,7 @@ function pay_glb_001_native_finance_posting_leaf(array $journal,&$error=null)
     $q=db_query('SELECT * FROM '.TB_PREF.'hrm_pay_gl_001_gl_postings WHERE journal_intent_id='.(int)$journal['journal_intent_id'].' ORDER BY posting_id LIMIT 4097 FOR UPDATE');
     if(!$q || db_num_rows($q)>4096)return false;$leaf=null;
     while($p=db_fetch_assoc($q)) {
-        $a=hrm_pay_core_004_read_one('SELECT * FROM '.TB_PREF.'hrm_pay_gl_001_posting_authorities WHERE authority_id='.(int)$p['authority_id'].' LIMIT 2 FOR UPDATE');
+        $a=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_gl_001_posting_authorities WHERE authority_id='.(int)$p['authority_id'].' LIMIT 2 FOR UPDATE');
         $pred=$leaf===null?null:$leaf['effect_key'];
         if(!$a || (string)$a['journal_intent_id']!==(string)$journal['journal_intent_id']
             || ($leaf===null && ($p['posting_kind']!=='post' || $p['predecessor_posting_id']!==null))
@@ -78,7 +79,7 @@ function pay_glb_001_native_finance_posting_leaf(array $journal,&$error=null)
             || !pay_glb_001_native_finance_ledger_proof($p,$error)
             || ($native_binding!==null && pay_glb_001_native_finance_gl_binding_proof($p,$native_binding,$error)===false))return false;
         if($leaf!==null) {
-            $link=hrm_pay_core_004_read_one('SELECT rr.*,rc.command_sha256,rc.reason_code,rc.command_kind,rc.target_posting_id,rc.journal_intent_id '
+            $link=db_query_single_row('SELECT rr.*,rc.command_sha256,rc.reason_code,rc.command_kind,rc.target_posting_id,rc.journal_intent_id '
                 .'FROM '.TB_PREF.'hrm_pay_gl_001_reversal_repost_links rr JOIN '.TB_PREF.'hrm_pay_gl_001_recovery_commands rc '
                 .'ON rc.recovery_command_id=rr.recovery_command_id WHERE rr.successor_posting_id='.(int)$p['posting_id'].' LIMIT 2 FOR UPDATE');
             if(!$link || (string)$link['target_posting_id']!==(string)$leaf['posting_id']

@@ -1,5 +1,6 @@
 <?php
 /** Reader schema proofs and immediate verified-selection handoff under transaction locks; authorization is never cached. */
+require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 
 /** Reuse only the immediately verified same-scope selection held by the reader's period/key/metadata locks. */
 function pay_glb_001_native_reader_projection_selection(array $scope)
@@ -29,7 +30,7 @@ function pay_glb_001_native_reader_schema_cached($kind)
         || hrm_migration_active_table_prefix()!==$c['prefix']
         || !isset($GLOBALS['transaction_resource_releases']['pay_glb.native.reader_schema'])
         || $GLOBALS['transaction_resource_releases']['pay_glb.native.reader_schema']!=='pay_glb_001_native_reader_schema_release')return false;
-    $row=hrm_pay_core_004_read_one('SELECT CONNECTION_ID() connection_id,DATABASE() database_name');
+    $row=db_query_single_row('SELECT CONNECTION_ID() connection_id,DATABASE() database_name');
     return $row && (string)$row['connection_id']===$c['connection_id'] && $row['database_name']===$c['database_name'];
 }
 
@@ -44,7 +45,7 @@ function pay_glb_001_native_reader_engine_metadata($table)
         || hrm_migration_active_table_prefix()!==$c['prefix']
         || !isset($GLOBALS['transaction_resource_releases']['pay_glb.native.reader_schema'])
         || $GLOBALS['transaction_resource_releases']['pay_glb.native.reader_schema']!=='pay_glb_001_native_reader_schema_release')return null;
-    $row=hrm_pay_core_004_read_one('SELECT CONNECTION_ID() connection_id,DATABASE() database_name');
+    $row=db_query_single_row('SELECT CONNECTION_ID() connection_id,DATABASE() database_name');
     $physical=hrm_migration_physical_table_name($table);
     if(!$row || (string)$row['connection_id']!==$c['connection_id'] || $row['database_name']!==$c['database_name']
         || $physical===false || !array_key_exists($physical,$c['engines']))return null;
@@ -69,7 +70,7 @@ function pay_glb_001_native_reader_schema_begin(array $principal,$started,&$erro
         || (int)$GLOBALS['pay_glb_001_native_key_lock_company']!==(int)$principal['company_id']){
         $error='native_reader_schema_owner_invalid';return false;
     }
-    $row=hrm_pay_core_004_read_one('SELECT CONNECTION_ID() connection_id,DATABASE() database_name');
+    $row=db_query_single_row('SELECT CONNECTION_ID() connection_id,DATABASE() database_name');
     $prefix=hrm_migration_active_table_prefix();
     if(!$row || !is_string($row['database_name']) || $row['database_name']==='' || $prefix===false
         || !register_transaction_resource_release('pay_glb.native.reader_schema','pay_glb_001_native_reader_schema_release')){

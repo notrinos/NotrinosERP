@@ -1,5 +1,6 @@
 <?php
 /** Full replacement native production with actual approved CORE-007 lineage; default-disabled. */
+require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
 require_once dirname(__FILE__).'/payroll_native_selection_db.inc';
 require_once dirname(__FILE__).'/payroll_retro_governance_db.inc';
@@ -32,7 +33,7 @@ function pay_glb_001_native_replacement_require_schema(&$error=null)
     foreach(array('hrm_pay_core_004_results'=>array('gross_amount','deduction_amount','net_amount'),
         'hrm_pay_core_004_result_lines'=>array('amount','quantity','rate'),'hrm_pay_retro_deltas'=>array('original_amount','recomputed_amount','delta_amount')) as $table=>$columns){
         $physical=hrm_migration_physical_table_name($table);if($physical===false){$error='native_replacement_storage_scope_invalid';return false;}
-        foreach($columns as $column){$row=hrm_pay_core_004_read_one('SELECT COLUMN_TYPE FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='.db_escape($physical).' AND COLUMN_NAME='.db_escape($column));
+        foreach($columns as $column){$row=db_query_single_row('SELECT COLUMN_TYPE FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='.db_escape($physical).' AND COLUMN_NAME='.db_escape($column));
             if(!$row || strtolower($row['COLUMN_TYPE'])!==($table==='hrm_pay_retro_deltas'?'decimal(30,8)':'decimal(24,8)')){$error='native_replacement_storage_precision_drift';return false;}}}
     return true;
 }
@@ -41,12 +42,12 @@ function pay_glb_001_native_replacement_require_schema(&$error=null)
 function pay_glb_001_native_replacement_predecessor($selection_id,$purpose,&$error=null)
 {
     if(pay_glb_001_native_helper_id($selection_id,$error)===false)return false;
-    $selection=hrm_pay_core_004_read_one('SELECT * FROM '.TB_PREF.'hrm_pay_glb_001_native_selection_events WHERE company_id='.(int)user_company()
+    $selection=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_glb_001_native_selection_events WHERE company_id='.(int)user_company()
         .' AND selection_event_id='.(int)$selection_id.' LIMIT 2 FOR UPDATE');
     if(!$selection || $selection['event_kind']!=='select'){$error='native_replacement_selected_predecessor_required';return false;}
     $scope=array();foreach(array('company_id','legal_entity_id','payroll_group_id','payroll_period_id') as $field)$scope[$field]=(string)$selection[$field];
     $latest=pay_glb_001_native_selection_latest($scope,$error);if($latest===false)return false;
-    $seal=hrm_pay_core_004_read_one('SELECT * FROM '.TB_PREF.'hrm_pay_glb_001_native_command_receipts WHERE company_id='.(int)user_company()
+    $seal=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_glb_001_native_command_receipts WHERE company_id='.(int)user_company()
         .' AND command_domain=\'native.seal\' AND effect_kind=\'native_execution\' AND effect_id='.(int)$selection['native_execution_id'].' LIMIT 2 FOR UPDATE');
     $event=$seal?json_decode($seal['request_context_json'],true):false;
     if(!is_array($event) || !isset($event['operation_id'],$event['event']['integrity_proofs'])){$error='native_replacement_terminal_source_required';return false;}
@@ -77,7 +78,7 @@ function pay_glb_001_native_retro_context_source($context_id,array $plan,array $
         || $affected['original_snapshot_sha256']!==$original['snapshot_sha256'] || (string)$event['payroll_relationship_id']!==$original['payroll_relationship_id']){
         $error='native_retro_affected_source_invalid';return false;
     }
-    $snap=hrm_pay_core_004_read_one('SELECT snapshot_id,sealed_by FROM '.TB_PREF.'hrm_pay_core_004_snapshots WHERE snapshot_sha256='.db_escape($plan['snapshot_sha256']).' LIMIT 2 FOR UPDATE');
+    $snap=db_query_single_row('SELECT snapshot_id,sealed_by FROM '.TB_PREF.'hrm_pay_core_004_snapshots WHERE snapshot_sha256='.db_escape($plan['snapshot_sha256']).' LIMIT 2 FOR UPDATE');
     if(!$snap || (int)$snap['sealed_by']===$actor){$error='native_retro_independently_sealed_recompute_required';return false;}
     $scope=$plan['snapshot_material']['descriptor'];
     foreach(array('payroll_relationship_id','assignment_id','calendar_period_id','legal_entity_id','currency') as $field){
@@ -121,7 +122,7 @@ function pay_glb_001_native_retro_record_deltas($context_id,array $plan,$selecti
     $request=$prepared['request'];$source=$prepared['source'];$d=$source['delta']['core007_deltas'];$actor=current_user_id_or_zero();
     $owned=pay_glb_001_native_producer_command('native.retro_delta',pay_glb_001_native_producer_scope_hash($request),$key,$error);
     if($owned===false){pay_glb_001_native_producer_finish(false,$error);return false;}
-    $count=hrm_pay_core_004_read_one('SELECT COUNT(*) n FROM '.TB_PREF.'hrm_pay_retro_deltas WHERE context_id='.(int)$context_id.' FOR UPDATE');
+    $count=db_query_single_row('SELECT COUNT(*) n FROM '.TB_PREF.'hrm_pay_retro_deltas WHERE context_id='.(int)$context_id.' FOR UPDATE');
     if(!$count || ($owned===null && (int)$count['n']!==0) || ($owned!==null && (int)$count['n']!==count($d['rows']))){pay_glb_001_native_producer_finish(false,$error);$error='native_retro_unowned_or_incomplete_deltas_denied';return false;}
     foreach($d['rows'] as $line){
         $existing=hrm_pay_core_007_one('SELECT * FROM '.TB_PREF.'hrm_pay_retro_deltas WHERE context_id='.(int)$context_id.' AND delta_key='.db_escape($line['delta_key']).' LIMIT 2 FOR UPDATE');
@@ -190,7 +191,7 @@ function pay_glb_001_native_replacement_approved_plan($plan_id,array $plan,array
         foreach($expected as $field=>$value){$actual=$row[$field];if(in_array($field,array('original_amount','recomputed_amount','delta_amount'),true))$actual=pay_glb_001_native_retro_decimal_6($actual,$error,true);
             if((string)$value!==($actual===false?false:(string)$actual)){$error='native_retro_delta_row_identity_invalid';return false;}}
     }
-    $command=hrm_pay_core_004_read_one('SELECT * FROM '.TB_PREF.'hrm_pay_glb_001_native_command_receipts WHERE company_id='.(int)user_company()
+    $command=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_glb_001_native_command_receipts WHERE company_id='.(int)user_company()
         .' AND command_domain=\'native.retro_delta\' AND effect_kind=\'core007_delta_set\' AND effect_id='.(int)$p['context_id']
         .' AND effect_sha256='.db_escape($p['delta_set_sha256']).' LIMIT 2 FOR UPDATE');
     $cd=$command?pay_glb_001_native_producer_command_valid($command,$command['request_sha256'],$computed_by,$error):false;
@@ -263,7 +264,7 @@ function pay_glb_001_native_replacement_build($period,$key,array $input,$selecti
     $context['source_manifest_sha256']=pay_glb_001_native_producer_hash('source-manifest',$context['sources']);unset($context['request_sha256']);
     $json=hrm_pay_core_004_canonical_json($context);if($json===false || strlen($json)>16777216){$error='native_replacement_context_bound';return false;}
     $context['request_sha256']=pay_glb_001_native_producer_hash('request',$context);
-    $head=hrm_pay_core_004_read_one('SELECT native_execution_id,revision_no,request_sha256,predecessor_execution_id FROM '.TB_PREF.'hrm_pay_glb_001_native_executions WHERE company_id='.(int)$context['scope']['company_id']
+    $head=db_query_single_row('SELECT native_execution_id,revision_no,request_sha256,predecessor_execution_id FROM '.TB_PREF.'hrm_pay_glb_001_native_executions WHERE company_id='.(int)$context['scope']['company_id']
         .' AND legal_entity_id='.(int)$context['scope']['legal_entity_id'].' AND payroll_group_id='.(int)$context['scope']['payroll_group_id'].' AND payroll_period_id='.(int)$context['scope']['payroll_period_id'].' ORDER BY revision_no DESC LIMIT 1 FOR UPDATE');
     $own_head=$head && $head['request_sha256']===$context['request_sha256'] && (string)$head['revision_no']===$context['replacement']['revision_no']
         && (string)$head['predecessor_execution_id']===$context['replacement']['predecessor_execution_id'];
@@ -297,7 +298,7 @@ function pay_glb_001_native_replacement_review_member($operation_id,$relationshi
 {
     $p=pay_glb_001_native_correction_review_principal();
     if($p===false || pay_glb_001_native_helper_id($operation_id,$error)===false || pay_glb_001_native_helper_id($relationship,$error)===false)return false;
-    $start=hrm_pay_core_004_read_one('SELECT * FROM '.TB_PREF.'hrm_pay_glb_001_native_command_receipts WHERE company_id='.(int)$p['company_id']
+    $start=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_glb_001_native_command_receipts WHERE company_id='.(int)$p['company_id']
         .' AND command_receipt_id='.(int)$operation_id.' AND command_domain=\'native.start\' AND OCTET_LENGTH(request_context_json)<=16785408 LIMIT 2 FOR UPDATE');
     $stored=$start?json_decode($start['request_context_json'],true):false;
     if(!is_array($stored) || !isset($stored['operation']['replacement'])){$error='native_retro_review_replacement_required';return false;}
@@ -337,7 +338,7 @@ function pay_glb_001_native_replacement_finalize($operation_id,$relationship,&$e
     $old=pay_glb_001_native_producer_command('native.retro_finalize',pay_glb_001_native_producer_scope_hash($context),$key,$error);
     if($old===false){pay_glb_001_native_producer_finish(false,$error);return false;}
     $lineage=hrm_pay_core_007_finalize_lineage((int)$retro['retro_plan_id'],(int)$data['result'],$error);
-    $row=$lineage===false?false:hrm_pay_core_004_read_one('SELECT * FROM '.TB_PREF.'hrm_pay_core_004_correction_lineage WHERE lineage_id='.(int)$lineage.' LIMIT 2 FOR UPDATE');
+    $row=$lineage===false?false:db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_core_004_correction_lineage WHERE lineage_id='.(int)$lineage.' LIMIT 2 FOR UPDATE');
     if(!$row){pay_glb_001_native_producer_finish(false,$error);return false;}
     if($old!==null){
         $cd=pay_glb_001_native_receipt_decode_v1('command',$old['receipt_json'],$error);
@@ -362,7 +363,7 @@ function pay_glb_001_native_replacement_finalize($operation_id,$relationship,&$e
 function pay_glb_001_native_replacement_lineage_proof(array $op,array $source,$result,&$error=null)
 {
     $retro=$source['retro'];$owner=(int)$op['row']['actor_id'];
-    $row=hrm_pay_core_004_read_one('SELECT * FROM '.TB_PREF.'hrm_pay_core_004_correction_lineage WHERE predecessor_result_id='.(int)$retro['original_result_id'].' AND successor_result_id='.(int)$result.' LIMIT 2 FOR UPDATE');
+    $row=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_core_004_correction_lineage WHERE predecessor_result_id='.(int)$retro['original_result_id'].' AND successor_result_id='.(int)$result.' LIMIT 2 FOR UPDATE');
     $r=hrm_pay_core_004_recompute_integrity((int)$result,$error);
     if(!$row || $r===false || $r['executor_id']!==$owner || $row['checker_id']!==$retro['checker_id'] || $row['reason_code']!==$retro['reason_code']
         || $row['approval_evidence_sha256']!==$retro['approval_evidence_sha256'] || $row['lineage_kind']!==$retro['plan_type']){$error='native_retro_actual_independent_lineage_required';return false;}

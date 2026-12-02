@@ -1,5 +1,6 @@
 <?php
 /** Canonical generic Transfer CRUD delegates to the native command owners. */
+require_once(__DIR__.'/../../../../includes/db/query_rows.inc');
 require_once __DIR__.'/warehouse_transfers_db.inc';
 require_once __DIR__.'/warehouse_transfer_header_db.inc';
 
@@ -7,7 +8,7 @@ require_once __DIR__.'/warehouse_transfer_header_db.inc';
 function transfer_entity_creation_state()
 {
     $state = transfer_header_creation_state();
-    $lines = transfer_core_rows('SELECT * FROM '.TB_PREF.'wh_transfer_order_lines ORDER BY line_id FOR UPDATE');
+    $lines = db_query_rows('SELECT * FROM '.TB_PREF.'wh_transfer_order_lines ORDER BY line_id FOR UPDATE');
     if ($state === false || $lines === false) return false;
     $state[] = $lines;
     return $state;
@@ -33,7 +34,7 @@ function write_transfer_order_entity($owner, $operation, $key, $next, $validate)
         if (!begin_transaction()) return false;
         $parent = $header ? $identity : (isset($next['transfer_id']) ? dimension_writer_reference_id($next['transfer_id']) : false);
         if (!$header && $identity !== null) {
-            $hint = transfer_core_rows('SELECT transfer_id FROM '.TB_PREF.$owner.' WHERE line_id='.$identity);
+            $hint = db_query_rows('SELECT transfer_id FROM '.TB_PREF.$owner.' WHERE line_id='.$identity);
             $parent = $hint ? dimension_writer_reference_id($hint[0]['transfer_id']) : false;
         }
         if (!$header && !$parent) { cancel_transaction(); return false; }
@@ -119,7 +120,7 @@ function write_transfer_order_entity($owner, $operation, $key, $next, $validate)
         // A late native SQL effect cannot leave an attributable demand pointing
         // at a removed header, even within the same transaction/connection.
         if ($result && $header && $operation === 'delete'
-            && transfer_core_rows('SELECT request_id FROM '.TB_PREF.'wh_material_requests WHERE linked_doc_type='
+            && db_query_rows('SELECT request_id FROM '.TB_PREF.'wh_material_requests WHERE linked_doc_type='
                 .ST_LOCTRANSFER.' AND linked_doc_no='.$identity.' ORDER BY request_id FOR UPDATE') !== array()) {
             cancel_transaction(); return false;
         }
@@ -161,14 +162,14 @@ function write_transfer_entity_metadata($owner, $identity, $parent, $payload, $c
         function($ignored) use ($owner, $identity, $parent, $payload, $header, $source, $expected, $history, $context, $query, $dependencies) {
             if ($context !== transfer_core_context() || transfer_line_source($parent) !== $source
                 || transfer_core_history($parent) !== $history) return false;
-            $masters = $query ? transfer_core_rows($query) : array();
+            $masters = $query ? db_query_rows($query) : array();
             if ($masters === false || !db_query('UPDATE '.TB_PREF.$owner.' SET custom_data='
                 .($payload === null ? 'NULL' : "'".db_escape_function($payload)."'")
                 .($header ? ',updated_at=updated_at' : '').' WHERE '.($header ? 'transfer_id' : 'line_id').'='.$identity)) return false;
             $current = transfer_line_source($parent);
-            return $current && transfer_core_source_fingerprint($current) === transfer_core_source_fingerprint($expected)
+            return $current && warehouse_core_source_fingerprint($current) === warehouse_core_source_fingerprint($expected)
                 && transfer_core_history($parent) === $history && transfer_core_context() === $context
                 && transfer_header_dependencies($expected, (int)$_SESSION['wa_current_user']->user) === $dependencies
-                && (!$query || transfer_core_rows($query) === $masters);
+                && (!$query || db_query_rows($query) === $masters);
         }, true);
 }

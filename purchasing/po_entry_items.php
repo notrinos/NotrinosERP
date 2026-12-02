@@ -15,6 +15,7 @@ include_once($path_to_root.'/purchasing/includes/po_class.inc');
 include_once($path_to_root.'/includes/session.inc');
 include_once($path_to_root.'/purchasing/includes/purchasing_ui.inc');
 include_once($path_to_root.'/purchasing/includes/db/suppliers_db.inc');
+include_once($path_to_root.'/includes/agreement_rules.inc');
 include_once($path_to_root.'/reporting/includes/reporting.inc');
 include_once($path_to_root.'/tracking/includes/tracking_budget_availability.inc');
 
@@ -229,7 +230,7 @@ function load_purchase_order_from_agreement(&$purchase_order, $agreement_id) {
 
 	$agreement_lines = get_agreement_lines((int)$agreement['id']);
 	while ($agreement_line = db_fetch($agreement_lines)) {
-		if (!is_purch_agreement_line_data_valid(
+		if (!agreement_line_data_is_valid(
 			$agreement_line['committed_qty'],
 			$agreement_line['unit_price'],
 			$agreement_line['discount_percent'],

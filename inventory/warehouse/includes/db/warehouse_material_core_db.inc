@@ -1,5 +1,6 @@
 <?php
 /** Standalone material demand uses the registered core, never local approval. */
+require_once(__DIR__.'/../../../../includes/db/query_rows.inc');
 require_once __DIR__.'/../../../../tracking/includes/tracking_reference_writer_fence.inc';
 require_once __DIR__.'/warehouse_review_lock_db.inc';
 
@@ -26,28 +27,6 @@ function material_core_context($portable = false)
         $actor->access, is_object($db) ? spl_object_hash($db) : $db)));
 }
 
-/** Current associative rows, preserving exact intrinsic and opaque history. */
-function material_core_rows($sql)
-{
-    $result = db_query($sql);
-    if (!$result) return false;
-    $rows = array();
-    while ($row = db_fetch_assoc($result)) $rows[] = $row;
-    return $rows;
-}
-
-/** Bind DB values without depending on PDO's PHP-version-specific numeric types. */
-function material_core_source_fingerprint($source)
-{
-    $canonical = $source;
-    foreach ($canonical['header'] as $field=>$value)
-        if ($value !== null) $canonical['header'][$field] = (string)$value;
-    foreach ($canonical['lines'] as $index=>$line)
-        foreach ($line as $field=>$value)
-            if ($value !== null) $canonical['lines'][$index][$field] = (string)$value;
-    return hash('sha256', serialize($canonical));
-}
-
 /** Transaction-local admission and completion custody; never a session flag. */
 function material_core_permit($operation, $value = null)
 {
@@ -67,7 +46,7 @@ function release_material_core_permit()
 /** All family histories are decoded by the core; unknown custody is not absent. */
 function material_core_history($identity)
 {
-    $drafts = material_core_rows('SELECT * FROM '.TB_PREF.'approval_drafts WHERE trans_type='
+    $drafts = db_query_rows('SELECT * FROM '.TB_PREF.'approval_drafts WHERE trans_type='
         .ST_WH_MATERIAL_REQUEST.' ORDER BY id FOR UPDATE');
     if ($drafts === false) return false;
     $matches = array(); $ids = array(); $approval = get_approval_workflow_service();
@@ -78,7 +57,7 @@ function material_core_history($identity)
         if ((int)$data['request_id'] !== $identity) continue;
         $matches[] = $draft; $ids[] = (int)$draft['id'];
     }
-    $actions = $ids ? material_core_rows('SELECT * FROM '.TB_PREF.'approval_actions WHERE draft_id IN ('
+    $actions = $ids ? db_query_rows('SELECT * FROM '.TB_PREF.'approval_actions WHERE draft_id IN ('
         .implode(',', $ids).') ORDER BY id FOR UPDATE') : array();
     return $actions === false ? false : array('drafts'=>$matches, 'actions'=>$actions);
 }
@@ -86,12 +65,12 @@ function material_core_history($identity)
 /** Lock only standalone unconsumed demand; paired requisitions keep their owner. */
 function material_core_source($identity, $status)
 {
-    $headers = material_core_rows('SELECT * FROM '.TB_PREF.'wh_material_requests WHERE request_id='.$identity.' FOR UPDATE');
+    $headers = db_query_rows('SELECT * FROM '.TB_PREF.'wh_material_requests WHERE request_id='.$identity.' FOR UPDATE');
     if (!$headers || count($headers) !== 1 || $headers[0]['status'] !== $status
         || !empty($headers[0]['linked_doc_type']) || !empty($headers[0]['linked_doc_no'])) return false;
-    $pairs = material_core_rows('SELECT id FROM '.TB_PREF.'purch_requisitions WHERE material_request_id='.$identity.' ORDER BY id FOR UPDATE');
+    $pairs = db_query_rows('SELECT id FROM '.TB_PREF.'purch_requisitions WHERE material_request_id='.$identity.' ORDER BY id FOR UPDATE');
     if ($pairs === false || $pairs) return false;
-    $lines = material_core_rows('SELECT * FROM '.TB_PREF.'wh_material_request_lines WHERE request_id='.$identity.' ORDER BY line_id FOR UPDATE');
+    $lines = db_query_rows('SELECT * FROM '.TB_PREF.'wh_material_request_lines WHERE request_id='.$identity.' ORDER BY line_id FOR UPDATE');
     if (!$lines) return false;
     foreach ($lines as $line)
         if (!is_numeric($line['qty_requested']) || !is_finite((float)$line['qty_requested'])
@@ -102,7 +81,7 @@ function material_core_source($identity, $status)
 /** Verify newly authored core history independently of old raw payload encoding. */
 function material_core_new_action($row, $draft, $type, $level, $permit)
 {
-    $now = material_core_rows('SELECT NOW() AS now_');
+    $now = db_query_rows('SELECT NOW() AS now_');
     return $now && (int)$row['draft_id'] === (int)$draft && $row['action_type'] === $type
         && (int)$row['user_id'] === (int)$permit['actor']['user_id'] && (int)$row['level'] === (int)$level
         && $row['comments'] === $permit['audit']['comments'] && $row['ip_address'] === $permit['audit']['ip']
@@ -157,7 +136,7 @@ function validate_material_core_action($action, $data, $draft, $actor, $comments
         || $data['material_company_sha256'] !== material_core_context(true)) return false;
     $history = material_core_history($identity);
     $source = material_core_source($identity, 'submitted');
-    if (!$history || !$source || material_core_source_fingerprint($source) !== $data['material_source_sha256']
+    if (!$history || !$source || warehouse_core_source_fingerprint($source) !== $data['material_source_sha256']
         || !material_core_review_matches($data, $source, $draft)) return false;
     $reference = $source['header']['reference'] === null || $source['header']['reference'] === ''
         ? format_material_request_no($source['header']['request_no']) : $source['header']['reference'];
@@ -176,9 +155,9 @@ function validate_material_core_action($action, $data, $draft, $actor, $comments
     }
     if ($submissions !== 1) return false;
     $number = (int)$pending[0]['reserved_trans_no'];
-    $owners = material_core_rows('SELECT id FROM '.TB_PREF.'approval_drafts WHERE trans_type='.ST_WH_MATERIAL_REQUEST
+    $owners = db_query_rows('SELECT id FROM '.TB_PREF.'approval_drafts WHERE trans_type='.ST_WH_MATERIAL_REQUEST
         .' AND reserved_trans_no='.$number.' ORDER BY id FOR UPDATE');
-    $reserved = material_core_rows('SELECT * FROM '.TB_PREF.'voided WHERE type='.ST_WH_MATERIAL_REQUEST.' AND id='.$number.' FOR UPDATE');
+    $reserved = db_query_rows('SELECT * FROM '.TB_PREF.'voided WHERE type='.ST_WH_MATERIAL_REQUEST.' AND id='.$number.' FOR UPDATE');
     if ($number <= 0 || !$owners || count($owners) !== 1 || !$reserved || count($reserved) !== 1
         || $reserved[0]['memo_'] !== 'APPROVAL_RESERVED') return false;
     $workflow = get_approval_workflow_by_type(ST_WH_MATERIAL_REQUEST, true);
@@ -189,7 +168,7 @@ function validate_material_core_action($action, $data, $draft, $actor, $comments
         if ((int)$draft['submitted_by'] !== (int)$actor['user_id']) return false;
     } elseif ((int)$draft['submitted_by'] === (int)$actor['user_id']
         || !get_approval_workflow_service()->canActOnDraft((int)$draft['id'], true)) return false;
-    $audit = material_core_rows('SELECT NOW() AS started,'.db_escape($comments, true).' AS comments,'
+    $audit = db_query_rows('SELECT NOW() AS started,'.db_escape($comments, true).' AS comments,'
         .db_escape(isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : '').' AS ip');
     if (!$audit || !register_transaction_resource_release('material-core', 'release_material_core_permit')) return false;
     return material_core_permit('set', array('action'=>$action, 'context'=>$context, 'actor'=>$actor,
@@ -249,7 +228,7 @@ function verify_material_core_completion($outcome, $draft, $actor, $comments)
         $status = $outcome === 'approved' ? APPROVAL_STATUS_APPROVED : ($outcome === 'rejected' ? APPROVAL_STATUS_REJECTED
             : ($outcome === 'cancelled' ? APPROVAL_STATUS_CANCELLED : APPROVAL_STATUS_PENDING));
         if ((int)$row['status'] !== $status || (int)$row['current_level'] !== (int)$old['current_level'] + ($outcome === 'pending_next_level' ? 1 : 0)) return false;
-        $now = material_core_rows('SELECT NOW() AS now_');
+        $now = db_query_rows('SELECT NOW() AS now_');
         if (!$now || ($terminal && (!$row['completed_date'] || $row['completed_date'] < $permit['audit']['started']
             || $row['completed_date'] > $now[0]['now_']))) return false;
         if (!$terminal && ($row['completed_date'] !== $old['completed_date'] || $row['approved_trans_no'] !== $old['approved_trans_no'])) return false;
@@ -258,7 +237,7 @@ function verify_material_core_completion($outcome, $draft, $actor, $comments)
         foreach (array('status','current_level','completed_date','approved_trans_no') as $field) $row[$field] = $old[$field];
         if ($row !== $old) return false;
     }
-    $reserved = material_core_rows('SELECT * FROM '.TB_PREF.'voided WHERE type='.ST_WH_MATERIAL_REQUEST
+    $reserved = db_query_rows('SELECT * FROM '.TB_PREF.'voided WHERE type='.ST_WH_MATERIAL_REQUEST
         .' AND id='.(int)$permit['draft']['reserved_trans_no'].' FOR UPDATE');
     $expected = $permit['reserved'];
     if ($outcome === 'approved') $expected = array();
@@ -272,20 +251,20 @@ function verify_material_core_completion($outcome, $draft, $actor, $comments)
             'request_id'=>(int)$permit['data']['request_id'], 'draft_id'=>(int)$draft['id'],
             'company_sha256'=>material_core_context(true),
             'submitted_source_sha256'=>$permit['data']['material_source_sha256'],
-            'history_sha256'=>material_core_source_fingerprint(array('header'=>array(), 'lines'=>array_merge($history['drafts'], $history['actions']))),
-            'action_sha256'=>material_core_source_fingerprint(array('header'=>$new, 'lines'=>array())),
-            'source_sha256'=>material_core_source_fingerprint($source)));
+            'history_sha256'=>warehouse_core_source_fingerprint(array('header'=>array(), 'lines'=>array_merge($history['drafts'], $history['actions']))),
+            'action_sha256'=>warehouse_core_source_fingerprint(array('header'=>$new, 'lines'=>array())),
+            'source_sha256'=>warehouse_core_source_fingerprint($source)));
         if ($receipt === false || !db_query('UPDATE '.TB_PREF.'approval_actions SET draft_data_snapshot='
             .db_escape($receipt).' WHERE id='.(int)$new['id'].' AND draft_data_snapshot IS NULL')
             || db_num_affected_rows() !== 1) return false;
-        $literal = material_core_rows('SELECT '.db_escape($receipt).' AS snapshot_');
+        $literal = db_query_rows('SELECT '.db_escape($receipt).' AS snapshot_');
         if (!$literal) return false;
         $new['draft_data_snapshot'] = $literal[0]['snapshot_'];
         $history['actions'][] = $new;
         $expected_history = material_core_history((int)$permit['data']['request_id']);
         if ($expected_history !== $history
             || material_core_source((int)$permit['data']['request_id'], $source['header']['status']) !== $source
-            || material_core_rows('SELECT * FROM '.TB_PREF.'voided WHERE type='.ST_WH_MATERIAL_REQUEST
+            || db_query_rows('SELECT * FROM '.TB_PREF.'voided WHERE type='.ST_WH_MATERIAL_REQUEST
                 .' AND id='.(int)$permit['draft']['reserved_trans_no'].' FOR UPDATE') !== $expected
             || material_core_context() !== $permit['context']) return false;
     }
@@ -321,7 +300,7 @@ function submit_standalone_material_to_core($request_id)
         }
         if (!$source || $history === false || (int)$source['header']['requested_by'] !== (int)$_SESSION['wa_current_user']->user) { cancel_transaction(); return false; }
         foreach ($history['drafts'] as $draft) {
-            $prior_workflow = material_core_rows('SELECT trans_type FROM '.TB_PREF.'approval_workflows WHERE id='.(int)$draft['workflow_id'].' FOR UPDATE');
+            $prior_workflow = db_query_rows('SELECT trans_type FROM '.TB_PREF.'approval_workflows WHERE id='.(int)$draft['workflow_id'].' FOR UPDATE');
             if ((!in_array((int)$draft['status'], array(APPROVAL_STATUS_REJECTED, APPROVAL_STATUS_CANCELLED), true)
                 && !($released && (int)$draft['status'] === APPROVAL_STATUS_APPROVED))
                 || (int)$draft['submitted_by'] !== (int)$source['header']['requested_by']
@@ -330,11 +309,11 @@ function submit_standalone_material_to_core($request_id)
         $workflow = get_approval_workflow_by_type(ST_WH_MATERIAL_REQUEST, true);
         if (!$workflow || empty($workflow['is_active']) || !workflow_has_active_levels($workflow['id'], true)) { cancel_transaction(); return false; }
         if (!in_array($source['header']['request_type'], array('purchase','transfer','manufacturing','issue'), true)
-            || !material_core_rows('SELECT loc_code FROM '.TB_PREF.'locations WHERE loc_code='
+            || !db_query_rows('SELECT loc_code FROM '.TB_PREF.'locations WHERE loc_code='
                 .db_escape($source['header']['warehouse_loc_code']).' AND inactive=0 FOR UPDATE')) { cancel_transaction(); return false; }
         // Freeze valuation inputs used by the existing review collector.
         foreach ($source['lines'] as $line) {
-            $stock = material_core_rows('SELECT stock_id,material_cost FROM '.TB_PREF.'stock_master WHERE stock_id='.db_escape($line['stock_id']).' AND inactive=0 FOR UPDATE');
+            $stock = db_query_rows('SELECT stock_id,material_cost FROM '.TB_PREF.'stock_master WHERE stock_id='.db_escape($line['stock_id']).' AND inactive=0 FOR UPDATE');
             if (!$stock || !is_numeric($stock[0]['material_cost']) || !is_finite((float)$stock[0]['material_cost']) || (float)$stock[0]['material_cost'] < 0) { cancel_transaction(); return false; }
         }
         if (!db_query("UPDATE ".TB_PREF."wh_material_requests SET status='submitted',updated_at=NOW() WHERE request_id=".$identity.' AND status='.db_escape($source['header']['status']))
@@ -346,7 +325,7 @@ function submit_standalone_material_to_core($request_id)
         if ($submitted !== $expected) { cancel_transaction(); return false; }
         $data = get_material_request_submission_data($identity);
         if (!$data || !is_finite((float)$data['total_estimated']) || (float)$data['total_estimated'] < 0) { cancel_transaction(); return false; }
-        $data['material_source_sha256'] = material_core_source_fingerprint($submitted);
+        $data['material_source_sha256'] = warehouse_core_source_fingerprint($submitted);
         $data['material_company_sha256'] = material_core_context(true);
         if ($released) $data['material_previous_release_id'] = (int)$released['action']['id'];
         if ($recovery) $data['material_previous_terminal_id'] = (int)$recovery['terminal']['action']['id'];

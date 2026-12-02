@@ -452,7 +452,7 @@ function sales_fulfillment_plan_evidence($plan)
 			'source_revision_id' => isset($line_plan['source']['revision_id'])
 				? (int)$line_plan['source']['revision_id'] : 0,
 			'override' => $line_plan['override'] !== null);
-	$header = sales_fulfillment_header_pair($plan);
+	$header = dimension_source_revision_plan_header_pair($plan);
 	return array('version' => 1, 'state' => 'snapshot', 'trans_type' => (int)$plan['trans_type'],
 		'flow' => (string)$plan['flow'],
 		'header' => array((int)$header[1], (int)$header[2],
@@ -498,34 +498,6 @@ function sales_fulfillment_plan($doc, $trans_type)
 }
 
 /**
- * Header values of a plan.
- *
- * @param array|null $plan Plan
- * @return array|null axis => value
- */
-function sales_fulfillment_header_pair($plan)
-{
-	if (!is_array($plan) || !isset($plan['header']['axes'][1], $plan['header']['axes'][2]))
-		return null;
-	return array(1 => (int)$plan['header']['axes'][1]['value'], 2 => (int)$plan['header']['axes'][2]['value']);
-}
-
-/**
- * Line values of a plan; null keeps the legacy resolver for that line.
- *
- * @param array|null $plan Plan
- * @param mixed $index Cart line index
- * @return array|null axis => value
- */
-function sales_fulfillment_line_pair($plan, $index)
-{
-	if (!is_array($plan) || !isset($plan['lines'][$index]['axes'][1], $plan['lines'][$index]['axes'][2]))
-		return null;
-	return array(1 => (int)$plan['lines'][$index]['axes'][1]['value'],
-		2 => (int)$plan['lines'][$index]['axes'][2]['value']);
-}
-
-/**
  * Mirror the planned header pair onto the cart so the debtor header and every header-attributed
  * ledger row (receivable, discount, freight, tax) carry the one recorded pair.
  *
@@ -535,7 +507,7 @@ function sales_fulfillment_line_pair($plan, $index)
  */
 function sales_fulfillment_apply_header($doc, $plan)
 {
-	$pair = sales_fulfillment_header_pair($plan);
+	$pair = dimension_source_revision_plan_header_pair($plan);
 	if ($pair === null || !is_object($doc))
 		return;
 	$doc->dimension_id = $pair[1];
@@ -572,25 +544,6 @@ function sales_fulfillment_source_header_values($cart)
 }
 
 /**
- * Compare the durable classification-relevant bytes of one stored revision.
- *
- * @param array $current Current verified revision
- * @param array $fields Prepared candidate fields
- * @return bool
- */
-function sales_fulfillment_revision_equivalent($current, $fields)
-{
-	foreach (array('dimension_id', 'dimension2_id', 'mode1', 'mode2', 'origin1', 'origin2',
-		'basis1', 'basis2', 'policy1_version', 'policy2_version', 'effective_date',
-		'line_quantity', 'override_reason', 'resolution_payload') as $name) {
-		$current_value = array_key_exists($name, $current) ? $current[$name] : null;
-		if ((string)$current_value !== (string)$fields[$name])
-			return false;
-	}
-	return true;
-}
-
-/**
  * Persist one fulfillment revision, converging on an identical retry and appending on change.
  *
  * @param int $trans_type Delivery or invoice type
@@ -620,7 +573,7 @@ function sales_fulfillment_persist_revision($trans_type, $document_key, $line_ki
 		throw new DimensionFinancialReferenceWriteException(
 			_('The current Sales classification revision cannot be verified. Nothing was saved.'));
 	if ($current['state'] === 'available') {
-		if (sales_fulfillment_revision_equivalent($current['revision'], $prepared['fields']))
+		if (dimension_source_revision_equivalent($current['revision'], $prepared['fields']))
 			return array('ok' => true, 'revision_id' => (int)$current['revision']['source_revision_id'],
 				'created' => false);
 		$options['predecessor_revision_id'] = (int)$current['revision']['source_revision_id'];

@@ -9,6 +9,7 @@
  * secrets, executes legacy bank transactions, posts GL, opens network sockets, or
  * executes country-pack PHP callbacks.
  */
+require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
 include_once($path_to_root.'/includes/payroll_payment_contract.inc');
 include_once($path_to_root.'/hrm/includes/db/payroll_result_approval_governance_db.inc');
@@ -21,8 +22,6 @@ function pay_pmt_001_runtime_fail(&$error,$code){$error=$code;return false;}
 function pay_pmt_001_current_company(){return isset($_SESSION['wa_current_user']->company)?(int)$_SESSION['wa_current_user']->company:-1;}
 function pay_pmt_001_require_access($permission,&$error){return current_user_has_access($permission)?true:pay_pmt_001_runtime_fail($error,'permission_denied');}
 function pay_pmt_001_now(){return gmdate('Y-m-d H:i:s');}
-function pay_pmt_001_db_one($sql){$q=db_query($sql);if(!$q||db_num_rows($q)!==1)return false;return db_fetch_assoc($q);}
-function pay_pmt_001_db_rows($sql){$q=db_query($sql);if(!$q)return false;$rows=array();while($r=db_fetch_assoc($q))$rows[]=$r;return $rows;}
 function pay_pmt_001_assert_company($company,&$error){return (int)$company===pay_pmt_001_current_company()?true:pay_pmt_001_runtime_fail($error,'company_scope_denied');}
 function pay_pmt_001_begin_owned_transaction(&$error){global $transaction_level;if(!empty($transaction_level))return pay_pmt_001_runtime_fail($error,'owned_transaction_required');begin_transaction();return true;}
 function pay_pmt_001_sql_nullable($v){return $v===null?'NULL':db_escape($v);}
@@ -42,13 +41,13 @@ function pay_pmt_001_current_approval($period_id,$for_update=false,&$error=null)
    .TB_PREF."hrm_pay_core_010_approvals a JOIN ".TB_PREF."hrm_pay_core_010_approval_intents i ON i.approval_intent_id=a.approval_intent_id WHERE a.payroll_period_id="
    .$period_id." AND i.payroll_group_id=".(int)$scope['payroll_group_id']." AND i.legal_entity_id=".(int)$scope['legal_entity_id']
    ." AND LOWER(a.decision_token)='approved' ORDER BY a.approval_id DESC LIMIT 2".($for_update?' FOR UPDATE':'');
- $rows=pay_pmt_001_db_rows($sql);if($rows===false||count($rows)<1)return pay_pmt_001_runtime_fail($error,'approved_payroll_result_missing');$a=$rows[0];if(!hash_equals((string)$results['set']['result_set_sha256'],(string)$a['result_set_sha256']))return pay_pmt_001_runtime_fail($error,'stale_or_superseded_payroll_result');
+ $rows=db_query_rows($sql);if($rows===false||count($rows)<1)return pay_pmt_001_runtime_fail($error,'approved_payroll_result_missing');$a=$rows[0];if(!hash_equals((string)$results['set']['result_set_sha256'],(string)$a['result_set_sha256']))return pay_pmt_001_runtime_fail($error,'stale_or_superseded_payroll_result');
  $proof=hrm_pay_core_010_approval(array('intent_id'=>(int)$a['approval_intent_id'],'payroll_period_id'=>$period_id,'result_set_sha256'=>$a['result_set_sha256'],
    'projection_set_sha256'=>$a['projection_set_sha256'],'intent_sha256'=>$a['intent_sha256'],'approval_draft_id'=>(int)$a['approval_draft_id'],
    'decision_token'=>'approved','approver_id'=>(int)$a['approver_id'],'maker_id'=>(int)$a['maker_id']),$ae);
  if($proof===false||!hash_equals((string)$proof['approval_sha256'],(string)$a['approval_sha256']))return pay_pmt_001_runtime_fail($error,
    'approval_hash_mismatch');
- $projectionRows=pay_pmt_001_db_rows('SELECT result_id,result_sha256,projection_sha256 FROM '.TB_PREF.'hrm_pay_core_010_projections WHERE payroll_period_id='
+ $projectionRows=db_query_rows('SELECT result_id,result_sha256,projection_sha256 FROM '.TB_PREF.'hrm_pay_core_010_projections WHERE payroll_period_id='
    .$period_id.' ORDER BY result_id');
  $projection=$projectionRows===false?false:hrm_pay_core_010_projection_set($projectionRows,$pe);
  if($projection===false||!hash_equals((string)$projection['projection_set_sha256'],(string)$a['projection_set_sha256'])||(int)$projection['projection_count']!==(int)$results['set']['result_count'])return pay_pmt_001_runtime_fail($error,
@@ -70,7 +69,7 @@ function pay_pmt_001_current_gl_journal(array $core,$currency,&$error=null){
    ." AND j.payroll_group_id=".(int)$s['payroll_group_id']." AND j.legal_entity_id=".(int)$s['legal_entity_id']." AND j.result_set_sha256="
    .db_escape($r['set']['result_set_sha256'])." AND j.approval_sha256=".db_escape($a['approval_sha256'])." AND j.currency_code="
    .db_escape($currency)." AND rc.status='reconciled' AND rv.decision='approved' ORDER BY rv.review_id DESC LIMIT 2";
- $rows=pay_pmt_001_db_rows($sql);
+ $rows=db_query_rows($sql);
  if($rows===false||count($rows)!==1)return pay_pmt_001_runtime_fail($error,'pay_gl_reconciliation_binding_missing_or_ambiguous');
  $j=$rows[0];
  if((int)$j['company_id']!==pay_pmt_001_current_company()||(int)$j['debit_minor']!==(int)$j['credit_minor']||!is_sha256_hex($j['journal_sha256']))return pay_pmt_001_runtime_fail($error,
@@ -83,7 +82,7 @@ function pay_pmt_001_person_for_result(array $result,&$error=null){
  $error=null;
  $relationship=(int)$result['payroll_relationship_id'];
  if($relationship<=0)return pay_pmt_001_runtime_fail($error,'payroll_relationship_missing');
- $row=pay_pmt_001_db_one('SELECT w.person_id,pr.worker_id FROM '.TB_PREF.'hrm_payroll_relationships pr JOIN '.TB_PREF.'hrm_workers w ON w.worker_id=pr.worker_id WHERE pr.payroll_relationship_id='
+ $row=db_query_single_row('SELECT w.person_id,pr.worker_id FROM '.TB_PREF.'hrm_payroll_relationships pr JOIN '.TB_PREF.'hrm_workers w ON w.worker_id=pr.worker_id WHERE pr.payroll_relationship_id='
    .$relationship.' LIMIT 2');
  if(!$row||(int)$row['person_id']<=0)return pay_pmt_001_runtime_fail($error,'person_scope_ambiguous_or_missing');
  return (int)$row['person_id'];
@@ -160,7 +159,7 @@ function pay_pmt_001_create_payment_intents_for_period($period_id,$value_at_utc,
  $ok=false;
  do{
    foreach($groups as $currency=>$rows){
-     $existingByApproval=pay_pmt_001_db_one('SELECT * FROM '.TB_PREF.'hrm_pay_pmt_001_payment_intents WHERE result_set_sha256='
+     $existingByApproval=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_pmt_001_payment_intents WHERE result_set_sha256='
        .db_escape($core['results']['set']['result_set_sha256']).' AND approval_sha256='.db_escape($core['approval']['approval_sha256'])
        .' AND currency_code='.db_escape($currency).' LIMIT 2');
      if($existingByApproval){
@@ -194,7 +193,7 @@ function pay_pmt_001_create_payment_intents_for_period($period_id,$value_at_utc,
        $error='intent_hash_failed';
        break 2;
      }
-     $existing=pay_pmt_001_db_one('SELECT * FROM '.TB_PREF.'hrm_pay_pmt_001_payment_intents WHERE intent_sha256='.db_escape($intentSha)
+     $existing=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_pmt_001_payment_intents WHERE intent_sha256='.db_escape($intentSha)
        .' LIMIT 2');
      if($existing){
        $out[]=$existing;
@@ -251,7 +250,7 @@ function pay_pmt_001_revalidate_intent($intent,$value_at_utc,&$error=null){
    (string)$intent['approval_sha256']))return pay_pmt_001_runtime_fail($error,'stale_or_superseded_approval_denied');
  $current=array();
  foreach($core['results']['rows'] as $r)$current[$r['result_sha256']]=$r;
- $items=pay_pmt_001_db_rows('SELECT * FROM '.TB_PREF.'hrm_pay_pmt_001_payment_items WHERE payment_intent_id='.(int)$intent['payment_intent_id']
+ $items=db_query_rows('SELECT * FROM '.TB_PREF.'hrm_pay_pmt_001_payment_items WHERE payment_intent_id='.(int)$intent['payment_intent_id']
    .' ORDER BY item_no');
  if($items===false||!count($items))return pay_pmt_001_runtime_fail($error,'payment_items_missing');
  foreach($items as $it){
@@ -279,7 +278,7 @@ function pay_pmt_001_prepare_batch(array $intent_ids,$payment_date,&$error=null)
  sort($ids,SORT_NUMERIC);
  if(count($ids)!==1)return pay_pmt_001_runtime_fail($error,'batch_requires_single_currency_intent');
  foreach($ids as $id)if($id<=0)return pay_pmt_001_runtime_fail($error,'batch_intent_invalid');
- $rows=pay_pmt_001_db_rows('SELECT * FROM '.TB_PREF.'hrm_pay_pmt_001_payment_intents WHERE payment_intent_id IN ('.implode(',',
+ $rows=db_query_rows('SELECT * FROM '.TB_PREF.'hrm_pay_pmt_001_payment_intents WHERE payment_intent_id IN ('.implode(',',
    $ids).') ORDER BY payment_intent_id');
  if($rows===false||count($rows)!==count($ids))return pay_pmt_001_runtime_fail($error,'batch_intent_missing');
  $first=$rows[0];
@@ -292,7 +291,7 @@ function pay_pmt_001_prepare_batch(array $intent_ids,$payment_date,&$error=null)
      'batch_scope_mixed');
    if(!pay_pmt_001_revalidate_intent($intent,$payment_date.' 12:00:00',$error))return false;
    $intentHashes[]=$intent['intent_sha256'];
-   $its=pay_pmt_001_db_rows('SELECT payment_item_id,item_sha256,amount_minor FROM '.TB_PREF.'hrm_pay_pmt_001_payment_items WHERE payment_intent_id='
+   $its=db_query_rows('SELECT payment_item_id,item_sha256,amount_minor FROM '.TB_PREF.'hrm_pay_pmt_001_payment_items WHERE payment_intent_id='
      .(int)$intent['payment_intent_id'].' ORDER BY payment_item_id');
    if($its===false||!count($its))return pay_pmt_001_runtime_fail($error,'batch_item_missing');
    foreach($its as $it){
@@ -308,7 +307,7 @@ function pay_pmt_001_prepare_batch(array $intent_ids,$payment_date,&$error=null)
    'intent_set_sha256'=>pay_pmt_001_hash($intentHashes),'item_set_sha256'=>pay_pmt_001_hash($itemHashes),'total_minor'=>$total);
  $sha=pay_pmt_001_batch_sha256($basis);
  if($sha===false)return pay_pmt_001_runtime_fail($error,'batch_hash_failed');
- $existing=pay_pmt_001_db_one('SELECT * FROM '.TB_PREF.'hrm_pay_pmt_001_batches WHERE batch_sha256='.db_escape($sha).' LIMIT 2');
+ $existing=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_pmt_001_batches WHERE batch_sha256='.db_escape($sha).' LIMIT 2');
  if($existing)return $existing;
  if(!pay_pmt_001_begin_owned_transaction($error))return false;
  $at=pay_pmt_001_now();
@@ -346,10 +345,10 @@ function pay_pmt_001_release_batch($batch_id,$decision,$assurance_event_sha256,&
  $actor=current_user_id_or_zero();
  if(!in_array($decision,array('approved','rejected'),true)||!is_sha256_hex($assurance_event_sha256)||$actor<=0)return pay_pmt_001_runtime_fail($error,
    'release_input_invalid');
- $batch=pay_pmt_001_db_one('SELECT * FROM '.TB_PREF.'hrm_pay_pmt_001_batches WHERE payment_batch_id='.(int)$batch_id.' LIMIT 2');
+ $batch=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_pmt_001_batches WHERE payment_batch_id='.(int)$batch_id.' LIMIT 2');
  if(!$batch||!pay_pmt_001_assert_company((int)$batch['company_id'],$error))return pay_pmt_001_runtime_fail($error,$error?:'batch_missing');
  if((int)$batch['prepared_by']===$actor)return pay_pmt_001_runtime_fail($error,'maker_checker_separation_required');
- $items=pay_pmt_001_db_rows('SELECT DISTINCT pi.* FROM '.TB_PREF.'hrm_pay_pmt_001_batch_items bi JOIN '.TB_PREF.'hrm_pay_pmt_001_payment_items it ON it.payment_item_id=bi.payment_item_id JOIN '
+ $items=db_query_rows('SELECT DISTINCT pi.* FROM '.TB_PREF.'hrm_pay_pmt_001_batch_items bi JOIN '.TB_PREF.'hrm_pay_pmt_001_payment_items it ON it.payment_item_id=bi.payment_item_id JOIN '
    .TB_PREF.'hrm_pay_pmt_001_payment_intents pi ON pi.payment_intent_id=it.payment_intent_id WHERE bi.payment_batch_id='.(int)$batch_id
    .' ORDER BY pi.payment_intent_id');
  if($items===false||!count($items))return pay_pmt_001_runtime_fail($error,'batch_intent_custody_missing');
@@ -357,7 +356,7 @@ function pay_pmt_001_release_batch($batch_id,$decision,$assurance_event_sha256,&
  $basis=array('payment_batch_id'=>(int)$batch_id,'batch_sha256'=>$batch['batch_sha256'],'maker_id'=>(int)$batch['prepared_by'],
    'checker_id'=>$actor,'assurance_event_sha256'=>$assurance_event_sha256,'decision'=>$decision);
  $sha=pay_pmt_001_release_sha256($basis);
- $existing=pay_pmt_001_db_rows('SELECT * FROM '.TB_PREF.'hrm_pay_pmt_001_batch_releases WHERE payment_batch_id='.(int)$batch_id
+ $existing=db_query_rows('SELECT * FROM '.TB_PREF.'hrm_pay_pmt_001_batch_releases WHERE payment_batch_id='.(int)$batch_id
    .' ORDER BY batch_release_id DESC LIMIT 2');
  if($existing===false)return pay_pmt_001_runtime_fail($error,'release_lookup_failed');
  if(count($existing)){
@@ -384,7 +383,7 @@ function pay_pmt_001_country_renderer_contract(array $batch,array $renderer,&$er
    .TB_PREF."pay_ctry_pack_artifact_contracts ac JOIN ".TB_PREF."pay_ctry_capability_contract_definitions d ON d.capability_definition_id=ac.capability_definition_id JOIN "
    .TB_PREF."pay_ctry_capability_contract_versions v ON v.registry_version_id=ac.registry_version_id JOIN ".TB_PREF."pay_ctry_host_adapters h ON h.adapter_code=ac.host_adapter AND h.adapter_version=ac.host_version WHERE ac.pack_version_id="
    .$pack." AND d.capability_code='jurisdiction.bank_files' AND ac.host_adapter='bank-files.renderer.v1' AND ac.host_version='1.0' ORDER BY ac.ordinal_no,ac.artifact_contract_id LIMIT 2";
- $rows=pay_pmt_001_db_rows($sql);
+ $rows=db_query_rows($sql);
  if($rows===false||count($rows)!==1)return pay_pmt_001_runtime_fail($error,'bank_renderer_contract_missing_or_ambiguous');
  $c=$rows[0];
  $claim=array('pack_version_id'=>$pack,'artifact_id'=>(int)$c['artifact_id'],'capability_code'=>$c['capability_code'],'artifact_type'=>$c['artifact_type'],
@@ -408,7 +407,7 @@ function pay_pmt_001_render_released_batch($batch_release_id,array $renderer,&$e
  if(pay_pmt_001_token($renderer['renderer_id'],96)===false||pay_pmt_001_token($renderer['renderer_version'],24)===false||pay_pmt_001_token($renderer['provider_id'],
    96)===false||!is_sha256_hex($renderer['provider_config_sha256'])||!is_sha256_hex($renderer['external_object_ref_sha256']))return pay_pmt_001_runtime_fail($error,
    'renderer_input_invalid');
- $rel=pay_pmt_001_db_one('SELECT br.*,b.* FROM '.TB_PREF.'hrm_pay_pmt_001_batch_releases br JOIN '.TB_PREF.'hrm_pay_pmt_001_batches b ON b.payment_batch_id=br.payment_batch_id WHERE br.batch_release_id='
+ $rel=db_query_single_row('SELECT br.*,b.* FROM '.TB_PREF.'hrm_pay_pmt_001_batch_releases br JOIN '.TB_PREF.'hrm_pay_pmt_001_batches b ON b.payment_batch_id=br.payment_batch_id WHERE br.batch_release_id='
    .(int)$batch_release_id.' LIMIT 2');
  if(!$rel||$rel['decision']!=='approved'||!pay_pmt_001_assert_company((int)$rel['company_id'],$error))return pay_pmt_001_runtime_fail($error,
    $error?:'approved_release_missing');
@@ -422,7 +421,7 @@ function pay_pmt_001_render_released_batch($batch_release_id,array $renderer,&$e
  if((string)$renderer['renderer_id']!==(string)$contract['host_adapter']||(string)$renderer['renderer_version']!==(string)$contract['host_version'])return pay_pmt_001_runtime_fail($error,
    'renderer_contract_binding_mismatch');
  if($renderer['media_type']!==$contract['media_type'])return pay_pmt_001_runtime_fail($error,'renderer_media_type_mismatch');
- $rows=pay_pmt_001_db_rows('SELECT bi.batch_item_no,bi.payment_item_sha256,bi.batch_item_sha256,it.payment_item_id,it.item_sha256,it.currency_code,it.amount_minor,a.allocation_no,a.person_bank_account_id,a.bank_account_row_version,a.allocation_weight_ppm,a.allocated_amount_minor,a.beneficiary_token_sha256,a.allocation_sha256 FROM '
+ $rows=db_query_rows('SELECT bi.batch_item_no,bi.payment_item_sha256,bi.batch_item_sha256,it.payment_item_id,it.item_sha256,it.currency_code,it.amount_minor,a.allocation_no,a.person_bank_account_id,a.bank_account_row_version,a.allocation_weight_ppm,a.allocated_amount_minor,a.beneficiary_token_sha256,a.allocation_sha256 FROM '
    .TB_PREF.'hrm_pay_pmt_001_batch_items bi JOIN '.TB_PREF.'hrm_pay_pmt_001_payment_items it ON it.payment_item_id=bi.payment_item_id JOIN '
    .TB_PREF.'hrm_pay_pmt_001_item_allocations a ON a.payment_item_id=it.payment_item_id WHERE bi.payment_batch_id='.(int)$rel['payment_batch_id']
    .' ORDER BY bi.batch_item_no,a.allocation_no');
@@ -445,7 +444,7 @@ function pay_pmt_001_render_released_batch($batch_release_id,array $renderer,&$e
    'provider_config_sha256'=>$renderer['provider_config_sha256'],'media_type'=>$renderer['media_type'],'payload_sha256'=>$payload,
    'total_minor'=>(int)$rel['total_minor'],'item_count'=>(int)$membership['item_count']);
  $sha=pay_pmt_001_artifact_sha256($basis);
- $existing=pay_pmt_001_db_one('SELECT * FROM '.TB_PREF.'hrm_pay_pmt_001_artifacts WHERE artifact_sha256='.db_escape($sha)
+ $existing=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_pmt_001_artifacts WHERE artifact_sha256='.db_escape($sha)
    .' LIMIT 2');
  if($existing)return $existing;
  $at=pay_pmt_001_now();
@@ -530,7 +529,7 @@ function pay_pmt_001_authorize_transmission($payment_artifact_id,$transmission_k
  $actor=current_user_id_or_zero();
  $kind=pay_pmt_001_token($transmission_kind,32);
  if($actor<=0||$kind===false||!is_sha256_hex($assurance_event_sha256))return pay_pmt_001_runtime_fail($error,'transmission_input_invalid');
- $a=pay_pmt_001_db_one('SELECT a.*,b.company_id,b.prepared_by,br.checker_id FROM '.TB_PREF.'hrm_pay_pmt_001_artifacts a JOIN '
+ $a=db_query_single_row('SELECT a.*,b.company_id,b.prepared_by,br.checker_id FROM '.TB_PREF.'hrm_pay_pmt_001_artifacts a JOIN '
    .TB_PREF.'hrm_pay_pmt_001_batch_releases br ON br.batch_release_id=a.batch_release_id JOIN '.TB_PREF.'hrm_pay_pmt_001_batches b ON b.payment_batch_id=br.payment_batch_id WHERE a.payment_artifact_id='
    .(int)$payment_artifact_id.' AND br.decision=\'approved\' LIMIT 2');
  if(!$a||!pay_pmt_001_assert_company((int)$a['company_id'],$error))return pay_pmt_001_runtime_fail($error,$error?:'artifact_missing');
@@ -538,7 +537,7 @@ function pay_pmt_001_authorize_transmission($payment_artifact_id,$transmission_k
  $basis=array('artifact_sha256'=>$a['artifact_sha256'],'provider_id'=>$a['provider_id'],'provider_config_sha256'=>$a['provider_config_sha256'],
    'transmission_kind'=>$kind);
  $key=pay_pmt_001_outbox_key($basis);
- $existing=pay_pmt_001_db_one('SELECT * FROM '.TB_PREF.'hrm_pay_pmt_001_outbox WHERE idempotency_key_sha256='.db_escape($key)
+ $existing=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_pmt_001_outbox WHERE idempotency_key_sha256='.db_escape($key)
    .' LIMIT 2');
  if($existing)return $existing;
  $at=pay_pmt_001_now();
@@ -557,12 +556,12 @@ function pay_pmt_001_record_transmission_attempt($outbox_id,$status,$result_evid
  $status=strtolower((string)$status);
  if(!in_array($status,$allowed,true)||!is_sha256_hex($result_evidence_sha256)||($provider_reference_sha256!==null&&!is_sha256_hex($provider_reference_sha256)))return pay_pmt_001_runtime_fail($error,
    'transmission_evidence_invalid');
- $ob=pay_pmt_001_db_one('SELECT o.*,a.provider_id artifact_provider,a.provider_config_sha256 artifact_config FROM '.TB_PREF
+ $ob=db_query_single_row('SELECT o.*,a.provider_id artifact_provider,a.provider_config_sha256 artifact_config FROM '.TB_PREF
    .'hrm_pay_pmt_001_outbox o JOIN '.TB_PREF.'hrm_pay_pmt_001_artifacts a ON a.payment_artifact_id=o.payment_artifact_id WHERE o.outbox_id='
    .(int)$outbox_id.' LIMIT 2');
  if(!$ob||$ob['provider_id']!==$ob['artifact_provider']||!hash_equals((string)$ob['provider_config_sha256'],(string)$ob['artifact_config']))return pay_pmt_001_runtime_fail($error,
    'provider_configuration_mismatch');
- $prior=pay_pmt_001_db_rows('SELECT * FROM '.TB_PREF.'hrm_pay_pmt_001_transmission_attempts WHERE outbox_id='.(int)$outbox_id
+ $prior=db_query_rows('SELECT * FROM '.TB_PREF.'hrm_pay_pmt_001_transmission_attempts WHERE outbox_id='.(int)$outbox_id
    .' ORDER BY attempt_no DESC LIMIT 2');
  if($prior===false)return pay_pmt_001_runtime_fail($error,'attempt_lookup_failed');
  if(count($prior)){
@@ -593,13 +592,13 @@ function pay_pmt_001_record_failure($outbox_id,$failure_kind,$reason_code,$evide
  $amount=pay_pmt_001_posint($affected_amount_minor);
  if(!in_array($kind,array('rejection','return','partial_return','timeout_uncertain'),true)||$reason===false||!is_sha256_hex($evidence_sha256)||$amount===false||!is_sha256_hex($affected_item_set_sha256))return pay_pmt_001_runtime_fail($error,
    'failure_input_invalid');
- $ob=pay_pmt_001_db_one('SELECT o.*,a.total_minor FROM '.TB_PREF.'hrm_pay_pmt_001_outbox o JOIN '.TB_PREF.'hrm_pay_pmt_001_artifacts a ON a.payment_artifact_id=o.payment_artifact_id WHERE o.outbox_id='
+ $ob=db_query_single_row('SELECT o.*,a.total_minor FROM '.TB_PREF.'hrm_pay_pmt_001_outbox o JOIN '.TB_PREF.'hrm_pay_pmt_001_artifacts a ON a.payment_artifact_id=o.payment_artifact_id WHERE o.outbox_id='
    .(int)$outbox_id.' LIMIT 2');
  if(!$ob||$amount>(int)$ob['total_minor'])return pay_pmt_001_runtime_fail($error,'failure_scope_invalid');
  $basis=array('outbox_id'=>(int)$outbox_id,'artifact_sha256'=>$ob['artifact_sha256'],'failure_kind'=>$kind,'reason_code'=>$reason,
    'evidence_sha256'=>$evidence_sha256,'affected_amount_minor'=>$amount,'affected_item_set_sha256'=>$affected_item_set_sha256);
  $sha=pay_pmt_001_failure_sha256($basis);
- $existing=pay_pmt_001_db_one('SELECT * FROM '.TB_PREF.'hrm_pay_pmt_001_failures WHERE failure_sha256='.db_escape($sha).' LIMIT 2');
+ $existing=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_pmt_001_failures WHERE failure_sha256='.db_escape($sha).' LIMIT 2');
  if($existing)return $existing;
  $at=pay_pmt_001_now();
  $sql='INSERT INTO '.TB_PREF.'hrm_pay_pmt_001_failures (outbox_id,artifact_sha256,failure_kind,reason_code,evidence_sha256,affected_amount_minor,affected_item_set_sha256,failure_sha256,recorded_by,recorded_at,created_at) VALUES ('
@@ -617,7 +616,7 @@ function pay_pmt_001_record_reissue($payment_failure_id,$predecessor_payment_ite
  $actor=current_user_id_or_zero();
  $reason=pay_pmt_001_token($reason_code,64);
  if($actor<=0||$reason===false||!is_sha256_hex($assurance_event_sha256))return pay_pmt_001_runtime_fail($error,'reissue_input_invalid');
- $row=pay_pmt_001_db_one('SELECT f.failure_sha256,f.artifact_sha256,b.company_id,b.legal_entity_id,b.payroll_group_id,b.payroll_period_id,b.currency_code,p.payment_item_id,p.item_sha256,p.source_result_sha256 old_result,i.payment_intent_id,i.intent_sha256,i.prepared_by FROM '
+ $row=db_query_single_row('SELECT f.failure_sha256,f.artifact_sha256,b.company_id,b.legal_entity_id,b.payroll_group_id,b.payroll_period_id,b.currency_code,p.payment_item_id,p.item_sha256,p.source_result_sha256 old_result,i.payment_intent_id,i.intent_sha256,i.prepared_by FROM '
    .TB_PREF.'hrm_pay_pmt_001_failures f JOIN '.TB_PREF.'hrm_pay_pmt_001_outbox o ON o.outbox_id=f.outbox_id JOIN '.TB_PREF
    .'hrm_pay_pmt_001_artifacts a ON a.payment_artifact_id=o.payment_artifact_id AND a.artifact_sha256=f.artifact_sha256 JOIN '
    .TB_PREF.'hrm_pay_pmt_001_batch_releases br ON br.batch_release_id=a.batch_release_id AND br.decision=\'approved\' JOIN '
@@ -628,7 +627,7 @@ function pay_pmt_001_record_reissue($payment_failure_id,$predecessor_payment_ite
  if(!$row)return pay_pmt_001_runtime_fail($error,'reissue_lineage_missing');
  if(!pay_pmt_001_assert_company((int)$row['company_id'],$error))return pay_pmt_001_runtime_fail($error,$error?:'cross_company_payment');
  if((int)$row['prepared_by']===$actor)return pay_pmt_001_runtime_fail($error,'reissue_maker_checker_required');
- $newItems=pay_pmt_001_db_rows('SELECT source_result_sha256 FROM '.TB_PREF.'hrm_pay_pmt_001_payment_items WHERE payment_intent_id='
+ $newItems=db_query_rows('SELECT source_result_sha256 FROM '.TB_PREF.'hrm_pay_pmt_001_payment_items WHERE payment_intent_id='
    .(int)$successor_payment_intent_id);
  if($newItems===false||!count($newItems))return pay_pmt_001_runtime_fail($error,'reissue_successor_empty');
  foreach($newItems as $n)if(hash_equals((string)$n['source_result_sha256'],(string)$row['old_result']))return pay_pmt_001_runtime_fail($error,
@@ -636,7 +635,7 @@ function pay_pmt_001_record_reissue($payment_failure_id,$predecessor_payment_ite
  $basis=array('failure_sha256'=>$row['failure_sha256'],'predecessor_payment_item_sha256'=>$row['item_sha256'],'successor_payment_intent_sha256'=>$row['intent_sha256'],
    'maker_id'=>(int)$row['prepared_by'],'checker_id'=>$actor,'reason_code'=>$reason);
  $sha=pay_pmt_001_reissue_sha256($basis);
- $existing=pay_pmt_001_db_one('SELECT * FROM '.TB_PREF.'hrm_pay_pmt_001_reissues WHERE payment_failure_id='.(int)$payment_failure_id
+ $existing=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_pmt_001_reissues WHERE payment_failure_id='.(int)$payment_failure_id
    .' AND predecessor_payment_item_id='.(int)$predecessor_payment_item_id.' LIMIT 2');
  if($existing){
    if(hash_equals((string)$existing['reissue_sha256'],$sha))return $existing;
@@ -661,13 +660,13 @@ function pay_pmt_001_record_settlement($outbox_id,$provider_reference_sha256,$cu
  if(!is_sha256_hex($provider_reference_sha256)||$currency===false||$amount===false||!in_array($status,array('settled','partial',
    'rejected','returned'),true)||!is_sha256_hex($evidence_sha256)||pay_pmt_001_time($settled_at)===false)return pay_pmt_001_runtime_fail($error,
    'settlement_input_invalid');
- $ob=pay_pmt_001_db_one('SELECT o.*,a.total_minor,b.currency_code FROM '.TB_PREF.'hrm_pay_pmt_001_outbox o JOIN '.TB_PREF
+ $ob=db_query_single_row('SELECT o.*,a.total_minor,b.currency_code FROM '.TB_PREF.'hrm_pay_pmt_001_outbox o JOIN '.TB_PREF
    .'hrm_pay_pmt_001_artifacts a ON a.payment_artifact_id=o.payment_artifact_id JOIN '.TB_PREF.'hrm_pay_pmt_001_batch_releases br ON br.batch_release_id=a.batch_release_id JOIN '
    .TB_PREF.'hrm_pay_pmt_001_batches b ON b.payment_batch_id=br.payment_batch_id WHERE o.outbox_id='.(int)$outbox_id.' LIMIT 2');
  if(!$ob||$currency!==$ob['currency_code']||$amount>(int)$ob['total_minor'])return pay_pmt_001_runtime_fail($error,'settlement_scope_mismatch');
  $sha=pay_pmt_001_hash(array('outbox_id'=>(int)$outbox_id,'provider_reference_sha256'=>$provider_reference_sha256,'currency_code'=>$currency,
    'settled_minor'=>$amount,'settlement_status'=>$status,'evidence_sha256'=>$evidence_sha256,'settled_at'=>$settled_at));
- $existing=pay_pmt_001_db_one('SELECT * FROM '.TB_PREF.'hrm_pay_pmt_001_settlements WHERE settlement_sha256='.db_escape($sha)
+ $existing=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_pmt_001_settlements WHERE settlement_sha256='.db_escape($sha)
    .' LIMIT 2');
  if($existing)return $existing;
  $at=pay_pmt_001_now();
@@ -693,7 +692,7 @@ function pay_pmt_001_reconcile_payment($outbox_id,$payment_settlement_id=null,&$
    .TB_PREF.'hrm_pay_pmt_001_batch_items bi ON bi.payment_batch_id=b.payment_batch_id JOIN '.TB_PREF.'hrm_pay_pmt_001_payment_items it ON it.payment_item_id=bi.payment_item_id JOIN '
    .TB_PREF.'hrm_pay_pmt_001_payment_intents pi ON pi.payment_intent_id=it.payment_intent_id WHERE o.outbox_id='.(int)$outbox_id
    .' ORDER BY pi.payment_intent_id,bi.batch_item_no';
- $rows=pay_pmt_001_db_rows($sql);
+ $rows=db_query_rows($sql);
  if($rows===false||!count($rows)||$actor<=0)return pay_pmt_001_runtime_fail($error,'reconciliation_scope_missing');
  $intentIds=array_values(array_unique(array_map(function($x){return (int)$x['payment_intent_id'];},$rows)));
  if(count($intentIds)!==1)return pay_pmt_001_runtime_fail($error,'reconciliation_requires_single_intent_batch');
@@ -721,12 +720,12 @@ function pay_pmt_001_reconcile_payment($outbox_id,$payment_settlement_id=null,&$
  if($journal===false)return pay_pmt_001_runtime_fail($error,$ge?:'reconciliation_pay_gl_binding_missing');
  if(!hash_equals((string)$journal['journal_sha256'],(string)$r['pay_gl_journal_sha256']))return pay_pmt_001_runtime_fail($error,'reconciliation_pay_gl_binding_stale');
 
- $attempts=pay_pmt_001_db_rows('SELECT * FROM '.TB_PREF.'hrm_pay_pmt_001_transmission_attempts WHERE outbox_id='.(int)$outbox_id.' ORDER BY attempt_no DESC LIMIT 1');
+ $attempts=db_query_rows('SELECT * FROM '.TB_PREF.'hrm_pay_pmt_001_transmission_attempts WHERE outbox_id='.(int)$outbox_id.' ORDER BY attempt_no DESC LIMIT 1');
  if($attempts===false||count($attempts)!==1)return pay_pmt_001_runtime_fail($error,'transmission_evidence_missing');
  $attempt=$attempts[0];
  $settlement=null;$settled=0;$settleEvidence=null;
  if($payment_settlement_id!==null){
-  $settlement=pay_pmt_001_db_one('SELECT * FROM '.TB_PREF.'hrm_pay_pmt_001_settlements WHERE payment_settlement_id='.(int)$payment_settlement_id.' AND outbox_id='.(int)$outbox_id.' LIMIT 2');
+  $settlement=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_pmt_001_settlements WHERE payment_settlement_id='.(int)$payment_settlement_id.' AND outbox_id='.(int)$outbox_id.' LIMIT 2');
   if(!$settlement)return pay_pmt_001_runtime_fail($error,'settlement_evidence_missing');
   if((string)$settlement['currency_code']!==(string)$r['currency_code'])return pay_pmt_001_runtime_fail($error,'settlement_currency_mismatch');
   $settled=(int)$settlement['settled_minor'];$settleEvidence=$settlement['evidence_sha256'];
@@ -738,7 +737,7 @@ function pay_pmt_001_reconcile_payment($outbox_id,$payment_settlement_id=null,&$
    'currency_code'=>$r['currency_code'],'approved_minor'=>$approved,'intent_minor'=>(int)$r['intent_minor'],'batch_minor'=>(int)$r['batch_minor'],
    'artifact_minor'=>(int)$r['artifact_minor'],'settled_minor'=>$settled,'status'=>$status);
  $sha=pay_pmt_001_reconciliation_sha256($basis);
- $existing=pay_pmt_001_db_one('SELECT * FROM '.TB_PREF.'hrm_pay_pmt_001_reconciliations WHERE reconciliation_sha256='.db_escape($sha).' LIMIT 2');
+ $existing=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_pmt_001_reconciliations WHERE reconciliation_sha256='.db_escape($sha).' LIMIT 2');
  if($existing)return $existing;
  $at=pay_pmt_001_now();
  $sql='INSERT INTO '.TB_PREF.'hrm_pay_pmt_001_reconciliations (payment_intent_id,payment_batch_id,payment_artifact_id,outbox_id,'
@@ -784,7 +783,7 @@ function pay_pmt_001_approve_cutover($legal_entity_id,$payroll_group_id,$effecti
  $date=pay_pmt_001_date($effective_from);
  if($actor<=0||$date===false||!is_sha256_hex($proposal_sha256)||!is_sha256_hex($assurance_event_sha256))return pay_pmt_001_runtime_fail($error,
    'cutover_approval_input_invalid');
- $rows=pay_pmt_001_db_rows('SELECT actor_user_id,restricted_diff,event_hash FROM '.TB_PREF.'domain_audit_events WHERE company_id='
+ $rows=db_query_rows('SELECT actor_user_id,restricted_diff,event_hash FROM '.TB_PREF.'domain_audit_events WHERE company_id='
    .$company.' AND legal_entity_id='.(int)$legal_entity_id." AND entity_type='pay-pmt-001-cutover' AND action='prepared' AND reason_code='pay-pmt-001-cutover-prepared' ORDER BY event_id DESC LIMIT 10");
  if($rows===false)return pay_pmt_001_runtime_fail($error,'cutover_proposal_lookup_failed');
  $maker=0;
@@ -799,7 +798,7 @@ function pay_pmt_001_approve_cutover($legal_entity_id,$payroll_group_id,$effecti
  $basis=array('company_id'=>$company,'legal_entity_id'=>(int)$legal_entity_id,'payroll_group_id'=>(int)$payroll_group_id,
    'effective_from'=>$date,'proposal_sha256'=>$proposal_sha256,'maker_id'=>$maker,'checker_id'=>$actor,'assurance_event_sha256'=>$assurance_event_sha256);
  $sha=pay_pmt_001_cutover_sha256($basis);
- $existing=pay_pmt_001_db_one('SELECT * FROM '.TB_PREF.'hrm_pay_pmt_001_cutovers WHERE cutover_sha256='.db_escape($sha).' LIMIT 2');
+ $existing=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_pmt_001_cutovers WHERE cutover_sha256='.db_escape($sha).' LIMIT 2');
  if($existing)return $existing;
  $sql='INSERT INTO '.TB_PREF.'hrm_pay_pmt_001_cutovers (company_id,legal_entity_id,payroll_group_id,effective_from,proposal_sha256,maker_id,checker_id,assurance_event_sha256,cutover_sha256,created_at) VALUES ('
    .implode(',',array_map('db_escape',array($company,$legal_entity_id,$payroll_group_id,$date,$proposal_sha256,$maker,$actor,

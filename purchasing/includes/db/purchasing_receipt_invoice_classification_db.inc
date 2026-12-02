@@ -598,7 +598,7 @@ function purchasing_receipt_plan_evidence($plan)
 	$gl_lines = array();
 	foreach ($plan['gl_lines'] as $index => $gl_plan)
 		$gl_lines[(string)$index] = array((int)$gl_plan['axes'][1]['value'], (int)$gl_plan['axes'][2]['value']);
-	$header = purchasing_receipt_header_pair($plan);
+	$header = dimension_source_revision_plan_header_pair($plan);
 	return array('version' => 1, 'state' => 'snapshot', 'trans_type' => (int)$plan['trans_type'],
 		'flow' => (string)$plan['flow'],
 		'header' => array((int)$header[1], (int)$header[2],
@@ -645,53 +645,6 @@ function purchasing_receipt_plan($doc, $trans_type)
 }
 
 /**
- * Header values of a plan.
- *
- * @param array|null $plan Plan
- * @return array|null axis => value
- */
-function purchasing_receipt_header_pair($plan)
-{
-	if (!is_array($plan) || !isset($plan['header']['axes'][1], $plan['header']['axes'][2]))
-		return null;
-	return array(1 => (int)$plan['header']['axes'][1]['value'], 2 => (int)$plan['header']['axes'][2]['value']);
-}
-
-/**
- * Line values of a plan; null keeps the legacy resolver for that line.
- *
- * @param array|null $plan Plan
- * @param mixed $index Cart line index
- * @return array|null axis => value
- */
-function purchasing_receipt_line_pair($plan, $index)
-{
-	if (!is_array($plan) || !isset($plan['lines'][$index]['axes'][1], $plan['lines'][$index]['axes'][2]))
-		return null;
-	return array(1 => (int)$plan['lines'][$index]['axes'][1]['value'],
-		2 => (int)$plan['lines'][$index]['axes'][2]['value']);
-}
-
-/**
- * Compare the durable classification-relevant bytes of one stored revision.
- *
- * @param array $current Current verified revision
- * @param array $fields Prepared candidate fields
- * @return bool
- */
-function purchasing_receipt_revision_equivalent($current, $fields)
-{
-	foreach (array('dimension_id', 'dimension2_id', 'mode1', 'mode2', 'origin1', 'origin2',
-		'basis1', 'basis2', 'policy1_version', 'policy2_version', 'effective_date',
-		'line_quantity', 'override_reason', 'resolution_payload') as $name) {
-		$current_value = array_key_exists($name, $current) ? $current[$name] : null;
-		if ((string)$current_value !== (string)$fields[$name])
-			return false;
-	}
-	return true;
-}
-
-/**
  * Persist one receipt/bill revision, converging on an identical retry and appending on change.
  *
  * @param int $trans_type Receipt or bill type
@@ -721,7 +674,7 @@ function purchasing_receipt_persist_revision($trans_type, $document_key, $line_k
 		throw new DimensionFinancialReferenceWriteException(
 			_('The current purchasing classification revision cannot be verified. Nothing was saved.'));
 	if ($current['state'] === 'available') {
-		if (purchasing_receipt_revision_equivalent($current['revision'], $prepared['fields']))
+		if (dimension_source_revision_equivalent($current['revision'], $prepared['fields']))
 			return array('ok' => true, 'revision_id' => (int)$current['revision']['source_revision_id'],
 				'created' => false);
 		$options['predecessor_revision_id'] = (int)$current['revision']['source_revision_id'];

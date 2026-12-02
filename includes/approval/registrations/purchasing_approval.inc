@@ -11,6 +11,7 @@
 ***********************************************************************/
 
 include_once($path_to_root . '/includes/approval/ui/approval_ui.inc');
+require_once(__DIR__.'/../../../includes/agreement_rules.inc');
 include_once($path_to_root . '/inventory/warehouse/includes/db/warehouse_material_po_approval_db.inc');
 include_once($path_to_root . '/purchasing/includes/db/purch_requisition_reopen_db.inc');
 
@@ -61,7 +62,7 @@ ApprovalWorkflow::registerTransactionType(ST_PURCHAGREEMENT, array(
 	'executor'       => 'execute_approved_purchase_agreement',
 	'rejector'       => 'reject_purchase_agreement_draft',
 	'canceler'       => 'cancel_purchase_agreement_draft',
-	'amount_getter'  => 'get_purchase_agreement_draft_amount',
+	'amount_getter'  => 'agreement_draft_committed_amount',
 	'draft_renderer' => 'render_purchase_agreement_draft',
 	'edit_url'       => 'purchasing/purch_agreement_entry.php',
 	'action_locker' => 'lock_purchase_agreement_core_action',
@@ -690,30 +691,6 @@ function get_purchase_requisition_draft_amount($draft_data)
 }
 
 /**
- * Calculate the committed total amount of a purchase agreement draft.
- *
- * @param array $draft_data Decoded JSON draft data
- * @return float
- */
-function get_purchase_agreement_draft_amount($draft_data)
-{
-	if (isset($draft_data['total_committed']))
-		return (float)$draft_data['total_committed'];
-
-	$total = 0;
-	if (!empty($draft_data['line_items'])) {
-		foreach ($draft_data['line_items'] as $line) {
-			$quantity = isset($line['committed_qty']) ? (float)$line['committed_qty'] : 0;
-			$price = isset($line['unit_price']) ? (float)$line['unit_price'] : 0;
-			$discount = isset($line['discount_percent']) ? (float)$line['discount_percent'] : 0;
-			$total += $quantity * ($price * (1 - ($discount / 100)));
-		}
-	}
-
-	return $total;
-}
-
-/**
  * Calculate the total estimated amount of a procurement plan draft.
  *
  * @param array $draft_data Decoded JSON draft data
@@ -909,7 +886,7 @@ function render_purchase_agreement_draft($draft_data)
 	$html .= '<tr><th>' . _('Start Date') . '</th><td>' . htmlspecialchars(isset($draft_data['date_start']) ? $draft_data['date_start'] : '') . '</td>';
 	$html .= '<th>' . _('End Date') . '</th><td>' . htmlspecialchars(isset($draft_data['date_end']) ? $draft_data['date_end'] : '') . '</td></tr>';
 	$html .= '<tr><th>' . _('Delivery Location') . '</th><td>' . htmlspecialchars(isset($draft_data['delivery_location_name']) ? $draft_data['delivery_location_name'] : (isset($draft_data['delivery_location']) ? $draft_data['delivery_location'] : '')) . '</td>';
-	$html .= '<th>' . _('Committed Total') . '</th><td><b>' . number_format(get_purchase_agreement_draft_amount($draft_data), 2) . '</b></td></tr>';
+	$html .= '<th>' . _('Committed Total') . '</th><td><b>' . number_format(agreement_draft_committed_amount($draft_data), 2) . '</b></td></tr>';
 	$html .= '<tr><th>'._('Classifications').'</th><td colspan="3">'.htmlspecialchars(implode(', ',$classification))
 		.($opaque ? ' '.htmlspecialchars(_('Additional retained classification requires owner review.')) : '').'</td></tr>';
 	if (!empty($draft_data['terms_and_conditions']))

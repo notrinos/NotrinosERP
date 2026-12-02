@@ -1,5 +1,6 @@
 <?php
 /** Approved standalone source custody; historical approval bytes stay immutable. */
+require_once(__DIR__.'/../../../../includes/db/query_rows.inc');
 require_once __DIR__.'/warehouse_material_core_db.inc';
 
 /**
@@ -17,7 +18,7 @@ function material_approved_custody($identity)
     if (!$custody) return false;
     $ids = array();
     foreach ($source['lines'] as $line) $ids[] = (int)$line['line_id'];
-    $links = material_core_rows('SELECT id FROM '.TB_PREF.'purch_requisition_lines WHERE material_request_line_id IN ('
+    $links = db_query_rows('SELECT id FROM '.TB_PREF.'purch_requisition_lines WHERE material_request_line_id IN ('
         .implode(',', $ids).') ORDER BY id FOR UPDATE');
     return $links === array() ? $custody : false;
 }
@@ -40,7 +41,7 @@ function material_core_approved_projection($identity, $source, $history)
         || (int)$source['header']['approved_by'] === (int)$source['header']['requested_by']) return false;
     $approved = array(); $approval = get_approval_workflow_service();
     foreach ($history['drafts'] as $draft) {
-        $workflow = material_core_rows('SELECT trans_type FROM '.TB_PREF.'approval_workflows WHERE id='.(int)$draft['workflow_id'].' FOR UPDATE');
+        $workflow = db_query_rows('SELECT trans_type FROM '.TB_PREF.'approval_workflows WHERE id='.(int)$draft['workflow_id'].' FOR UPDATE');
         $data = $approval->decodeStoredDraftData($draft['draft_data']);
         if (!$workflow || (int)$workflow[0]['trans_type'] !== ST_WH_MATERIAL_REQUEST
             || (int)$draft['submitted_by'] !== (int)$source['header']['requested_by']
@@ -89,9 +90,9 @@ function material_core_approved_projection($identity, $source, $history)
     $expected = array('schema'=>'material-approved-source-v1', 'request_id'=>(int)$identity,
         'draft_id'=>(int)$draft['id'], 'company_sha256'=>material_core_context(true),
         'submitted_source_sha256'=>$data['material_source_sha256'],
-        'history_sha256'=>material_core_source_fingerprint(array('header'=>array(), 'lines'=>array_merge($history['drafts'], $actions))),
-        'action_sha256'=>material_core_source_fingerprint(array('header'=>$unsigned, 'lines'=>array())),
-        'source_sha256'=>material_core_source_fingerprint($source));
+        'history_sha256'=>warehouse_core_source_fingerprint(array('header'=>array(), 'lines'=>array_merge($history['drafts'], $actions))),
+        'action_sha256'=>warehouse_core_source_fingerprint(array('header'=>$unsigned, 'lines'=>array())),
+        'source_sha256'=>warehouse_core_source_fingerprint($source));
     if ($receipt !== $expected) return false;
     return array('source'=>$source, 'history'=>$history, 'draft'=>$draft);
 }
@@ -111,29 +112,29 @@ function cancel_standalone_material_approved($request_id, $comments = '')
         if (!$custody || (int)$custody['source']['header']['requested_by'] !== (int)$_SESSION['wa_current_user']->user) {
             cancel_transaction(); return false;
         }
-        $clock = material_core_rows('SELECT NOW() AS now_');
+        $clock = db_query_rows('SELECT NOW() AS now_');
         if (!$clock || !db_query('UPDATE '.TB_PREF."wh_material_requests SET status='cancelled',updated_at=NOW() WHERE request_id="
             .$identity." AND status='approved'") || db_num_affected_rows() !== 1) { cancel_transaction(); return false; }
         $source = material_core_source($identity, 'cancelled');
-        $now = material_core_rows('SELECT NOW() AS now_'); $expected = $custody['source'];
+        $now = db_query_rows('SELECT NOW() AS now_'); $expected = $custody['source'];
         if (!$source || !$now || !$source['header']['updated_at'] || $source['header']['updated_at'] < $clock[0]['now_']
             || $source['header']['updated_at'] > $now[0]['now_']) { cancel_transaction(); return false; }
         $expected['header']['status'] = 'cancelled'; $expected['header']['updated_at'] = $source['header']['updated_at'];
         if ($source !== $expected) { cancel_transaction(); return false; }
         $snapshot = json_encode(array('schema'=>'material-source-cancel-v1', 'request_id'=>$identity,
             'draft_id'=>(int)$custody['draft']['id'], 'company_sha256'=>material_core_context(true),
-            'approved_source_sha256'=>material_core_source_fingerprint($custody['source']),
-            'source_sha256'=>material_core_source_fingerprint($source)));
+            'approved_source_sha256'=>warehouse_core_source_fingerprint($custody['source']),
+            'source_sha256'=>warehouse_core_source_fingerprint($source)));
         if ($snapshot === false) { cancel_transaction(); return false; }
         $action_id = add_approval_action($custody['draft']['id'], 'source_cancel', null, $custody['draft']['current_level'], $comments, $snapshot, null);
         if (!$action_id) { cancel_transaction(); return false; }
         $history = material_core_history($identity);
         if (!$history || count($history['actions']) !== count($custody['history']['actions'])+1) { cancel_transaction(); return false; }
         $new = array_pop($history['actions']);
-        $literal = material_core_rows('SELECT '.db_escape($comments, true).' AS comments,'.db_escape($snapshot, true).' AS snapshot_,'
+        $literal = db_query_rows('SELECT '.db_escape($comments, true).' AS comments,'.db_escape($snapshot, true).' AS snapshot_,'
             .db_escape(isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : '').' AS ip,NOW() AS now_');
         $ids = array(); foreach ($source['lines'] as $line) $ids[] = (int)$line['line_id'];
-        $links = material_core_rows('SELECT id FROM '.TB_PREF.'purch_requisition_lines WHERE material_request_line_id IN ('
+        $links = db_query_rows('SELECT id FROM '.TB_PREF.'purch_requisition_lines WHERE material_request_line_id IN ('
             .implode(',', $ids).') ORDER BY id FOR UPDATE');
         if (!$literal || $history !== $custody['history'] || (int)$new['id'] !== (int)$action_id
             || (int)$new['draft_id'] !== (int)$custody['draft']['id'] || $new['action_type'] !== 'source_cancel'

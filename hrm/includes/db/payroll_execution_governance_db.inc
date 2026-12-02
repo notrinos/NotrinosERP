@@ -6,6 +6,7 @@
  * immutable custody evidence only; it does not calculate payroll, post GL,
  * execute payments, mutate historical payslips or transfer production authority.
  */
+require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
 include_once(dirname(dirname(__FILE__)).'/payroll/payroll_execution_contract.inc');
 include_once(dirname(__FILE__).'/payroll_execution_schema_db.inc');
@@ -59,11 +60,6 @@ function hrm_pay_core_004_snapshot_material($scope,$identity_sets,&$error=null)
     return array('descriptor'=>$descriptor,'identity_sets'=>$sets,'payload_json'=>$payload,'snapshot_sha256'=>$snapshot_sha);
 }
 
-function hrm_pay_core_004_read_one($sql)
-{
-    $q=db_query($sql);return $q&&db_num_rows($q)===1?db_fetch_assoc($q):false;
-}
-
 function hrm_pay_core_004_seal_snapshot($scope,$identity_sets,&$error=null)
 {
     $error=null;$actor=current_user_id_or_zero();
@@ -71,12 +67,12 @@ function hrm_pay_core_004_seal_snapshot($scope,$identity_sets,&$error=null)
     $material=hrm_pay_core_004_snapshot_material($scope,$identity_sets,$error);if($material===false)return false;
     $literal=hrm_pay_core_004_json_sql_literal($material['payload_json']);if($literal===false){$error='snapshot_json_storage_invalid';return false;}
     $d=$material['descriptor'];$manage=hrm_pay_core_004_manage_transaction();if($manage)begin_transaction();
-    $rel=hrm_pay_core_004_read_one('SELECT payroll_relationship_id,legal_entity_id FROM '.TB_PREF.'hrm_payroll_relationships WHERE payroll_relationship_id='.(int)$d['payroll_relationship_id'].' LIMIT 2 FOR UPDATE');
-    $per=hrm_pay_core_004_read_one('SELECT calendar_period_id FROM '.TB_PREF.'hrm_payroll_calendar_periods WHERE calendar_period_id='.(int)$d['calendar_period_id'].' LIMIT 2');
+    $rel=db_query_single_row('SELECT payroll_relationship_id,legal_entity_id FROM '.TB_PREF.'hrm_payroll_relationships WHERE payroll_relationship_id='.(int)$d['payroll_relationship_id'].' LIMIT 2 FOR UPDATE');
+    $per=db_query_single_row('SELECT calendar_period_id FROM '.TB_PREF.'hrm_payroll_calendar_periods WHERE calendar_period_id='.(int)$d['calendar_period_id'].' LIMIT 2');
     if(!$rel||!$per){if($manage)cancel_transaction();$error='snapshot_scope_missing';return false;}
     if(!empty($rel['legal_entity_id'])&&(int)$rel['legal_entity_id']!==(int)$d['legal_entity_id']){if($manage)cancel_transaction();$error='legal_entity_scope_mismatch';return false;}
-    if($d['assignment_id']!==null){$member=hrm_pay_core_004_read_one('SELECT relationship_member_id FROM '.TB_PREF.'hrm_payroll_relationship_members WHERE payroll_relationship_id='.(int)$d['payroll_relationship_id'].' AND assignment_id='.(int)$d['assignment_id'].' LIMIT 2');if(!$member){if($manage)cancel_transaction();$error='assignment_scope_mismatch';return false;}}
-    $existing=hrm_pay_core_004_read_one('SELECT snapshot_id,snapshot_payload_json,sealed_by FROM '.TB_PREF.'hrm_pay_core_004_snapshots WHERE snapshot_sha256='.db_escape($material['snapshot_sha256']).' LIMIT 2 FOR UPDATE');
+    if($d['assignment_id']!==null){$member=db_query_single_row('SELECT relationship_member_id FROM '.TB_PREF.'hrm_payroll_relationship_members WHERE payroll_relationship_id='.(int)$d['payroll_relationship_id'].' AND assignment_id='.(int)$d['assignment_id'].' LIMIT 2');if(!$member){if($manage)cancel_transaction();$error='assignment_scope_mismatch';return false;}}
+    $existing=db_query_single_row('SELECT snapshot_id,snapshot_payload_json,sealed_by FROM '.TB_PREF.'hrm_pay_core_004_snapshots WHERE snapshot_sha256='.db_escape($material['snapshot_sha256']).' LIMIT 2 FOR UPDATE');
     if($existing){if(!hash_equals((string)$existing['snapshot_payload_json'],$material['payload_json'])){if($manage)cancel_transaction();$error='snapshot_hash_collision';return false;}$id=(int)$existing['snapshot_id'];if($manage)commit_transaction();return $id;}
     $sql='INSERT INTO '.TB_PREF.'hrm_pay_core_004_snapshots (payroll_relationship_id,assignment_id,calendar_period_id,run_identity,legal_entity_id,currency,approved_inputs_sha256,element_versions_sha256,eligibility_sha256,rule_artifacts_sha256,source_events_sha256,configuration_sha256,snapshot_payload_json,snapshot_sha256,sealed_by) VALUES ('
         .(int)$d['payroll_relationship_id'].','.($d['assignment_id']===null?'NULL':(int)$d['assignment_id']).','.(int)$d['calendar_period_id'].','.db_escape($d['run_identity']).','.(int)$d['legal_entity_id'].','.db_escape($d['currency']).','
@@ -94,7 +90,7 @@ function hrm_pay_core_004_result_component_hashes($lines,$traces,&$error=null)
 
 function hrm_pay_core_004_replay_matches($result_id,$result_sha,$line_set_sha,$trace_set_sha)
 {
-    $r=hrm_pay_core_004_read_one('SELECT result_sha256,line_set_sha256,trace_set_sha256 FROM '.TB_PREF.'hrm_pay_core_004_results WHERE result_id='.(int)$result_id.' LIMIT 2');
+    $r=db_query_single_row('SELECT result_sha256,line_set_sha256,trace_set_sha256 FROM '.TB_PREF.'hrm_pay_core_004_results WHERE result_id='.(int)$result_id.' LIMIT 2');
     if(!$r||!hash_equals((string)$r['result_sha256'],$result_sha)||!hash_equals((string)$r['line_set_sha256'],$line_set_sha)||!hash_equals((string)$r['trace_set_sha256'],$trace_set_sha))return false;
     $lh=array();$q=db_query('SELECT line_sha256 FROM '.TB_PREF.'hrm_pay_core_004_result_lines WHERE result_id='.(int)$result_id);if(!$q)return false;while($x=db_fetch_assoc($q))$lh[]=(string)$x['line_sha256'];
     $th=array();$q=db_query('SELECT trace_sha256 FROM '.TB_PREF.'hrm_pay_core_004_traces WHERE result_id='.(int)$result_id);if(!$q)return false;while($x=db_fetch_assoc($q))$th[]=(string)$x['trace_sha256'];
@@ -107,13 +103,13 @@ function hrm_pay_core_004_append_result($snapshot_id,$totals,$lines,$traces,&$er
     if($executor<=0||!current_user_has_access('SA_HRM_WRITE_PAY_CORE_RESULT')){$error='access_denied';return false;}
     $components=hrm_pay_core_004_result_component_hashes($lines,$traces,$error);if($components===false)return false;
     $manage=hrm_pay_core_004_manage_transaction();if($manage)begin_transaction();
-    $snapshot=hrm_pay_core_004_read_one('SELECT snapshot_sha256,currency FROM '.TB_PREF.'hrm_pay_core_004_snapshots WHERE snapshot_id='.$snapshot_id.' LIMIT 2 FOR UPDATE');if(!$snapshot){if($manage)cancel_transaction();$error='snapshot_missing';return false;}
+    $snapshot=db_query_single_row('SELECT snapshot_sha256,currency FROM '.TB_PREF.'hrm_pay_core_004_snapshots WHERE snapshot_id='.$snapshot_id.' LIMIT 2 FOR UPDATE');if(!$snapshot){if($manage)cancel_transaction();$error='snapshot_missing';return false;}
     $descriptor=array('snapshot_sha256'=>$snapshot['snapshot_sha256'],'currency'=>isset($totals['currency'])?(string)$totals['currency']:'',
       'gross_amount'=>isset($totals['gross_amount'])?$totals['gross_amount']:null,'deduction_amount'=>isset($totals['deduction_amount'])?$totals['deduction_amount']:null,
       'net_amount'=>isset($totals['net_amount'])?$totals['net_amount']:null,'line_set_sha256'=>$components['line_set_sha256'],
       'trace_set_sha256'=>$components['trace_set_sha256']);
     if(!hrm_pay_core_004_validate_result_descriptor($descriptor)||$descriptor['currency']!==$snapshot['currency']){if($manage)cancel_transaction();$error='result_descriptor_invalid';return false;}
-    $result_sha=hrm_pay_core_004_result_sha256($descriptor);$existing=hrm_pay_core_004_read_one('SELECT result_id,executor_id FROM '.TB_PREF.'hrm_pay_core_004_results WHERE result_sha256='.db_escape($result_sha).' LIMIT 2 FOR UPDATE');
+    $result_sha=hrm_pay_core_004_result_sha256($descriptor);$existing=db_query_single_row('SELECT result_id,executor_id FROM '.TB_PREF.'hrm_pay_core_004_results WHERE result_sha256='.db_escape($result_sha).' LIMIT 2 FOR UPDATE');
     if($existing){$id=(int)$existing['result_id'];if((int)$existing['executor_id']!==$executor||!hrm_pay_core_004_replay_matches($id,$result_sha,$components['line_set_sha256'],$components['trace_set_sha256'])){if($manage)cancel_transaction();$error='result_replay_mismatch';return false;}if($manage)commit_transaction();return $id;}
     $sql='INSERT INTO '.TB_PREF.'hrm_pay_core_004_results (snapshot_id,snapshot_sha256,currency,gross_amount,deduction_amount,net_amount,line_set_sha256,trace_set_sha256,result_sha256,executor_id) VALUES ('
       .$snapshot_id.','.db_escape($descriptor['snapshot_sha256']).','.db_escape($descriptor['currency']).','.db_escape((string)$descriptor['gross_amount'])
@@ -216,7 +212,7 @@ function hrm_pay_core_004_record_integrity($result_id,$verification_status,$evid
       return false;
     }
     if((int)$row['n']>0){
-      $lineage=hrm_pay_core_004_read_one('SELECT lineage_id FROM '.TB_PREF.'hrm_pay_core_004_correction_lineage WHERE successor_result_id='
+      $lineage=db_query_single_row('SELECT lineage_id FROM '.TB_PREF.'hrm_pay_core_004_correction_lineage WHERE successor_result_id='
         .$result_id.' LIMIT 2');
       if(!$lineage){
         if($manage)cancel_transaction();
@@ -225,7 +221,7 @@ function hrm_pay_core_004_record_integrity($result_id,$verification_status,$evid
       }
     }
     $integrity_sha=hrm_pay_core_004_hash(array('result_id'=>$result_id,'snapshot_sha256'=>$integrity['snapshot_sha256'],'result_sha256'=>$integrity['result_sha256'],'line_set_sha256'=>$integrity['line_set_sha256'],'trace_set_sha256'=>$integrity['trace_set_sha256'],'verification_status'=>$verification_status,'evidence_sha256'=>$evidence_sha256,'verified_by'=>$reviewer));
-    $existing=hrm_pay_core_004_read_one('SELECT integrity_evidence_id FROM '.TB_PREF.'hrm_pay_core_004_integrity_evidence WHERE integrity_sha256='.db_escape($integrity_sha).' LIMIT 2 FOR UPDATE');if($existing){$id=(int)$existing['integrity_evidence_id'];if($manage)commit_transaction();return $id;}
+    $existing=db_query_single_row('SELECT integrity_evidence_id FROM '.TB_PREF.'hrm_pay_core_004_integrity_evidence WHERE integrity_sha256='.db_escape($integrity_sha).' LIMIT 2 FOR UPDATE');if($existing){$id=(int)$existing['integrity_evidence_id'];if($manage)commit_transaction();return $id;}
     $sql='INSERT INTO '.TB_PREF.'hrm_pay_core_004_integrity_evidence (result_id,snapshot_sha256,result_sha256,line_set_sha256,trace_set_sha256,verification_status,evidence_sha256,integrity_sha256,verified_by) VALUES ('
       .$result_id.','.db_escape($integrity['snapshot_sha256']).','.db_escape($integrity['result_sha256']).','.db_escape($integrity['line_set_sha256'])
       .','.db_escape($integrity['trace_set_sha256']).','.db_escape($verification_status).','.db_escape($evidence_sha256).','
@@ -269,7 +265,7 @@ function hrm_pay_core_004_record_lineage($predecessor_result_id,$successor_resul
       return false;
     }
     $sha=hrm_pay_core_004_hash(array('predecessor_result_sha256'=>$a['result_sha256'],'successor_result_sha256'=>$b['result_sha256'],'lineage_kind'=>$lineage_kind,'reason_code'=>$reason,'approval_evidence_sha256'=>$approval_evidence_sha256,'checker_id'=>$checker));
-    $existing=hrm_pay_core_004_read_one('SELECT lineage_id,lineage_sha256 FROM '.TB_PREF.'hrm_pay_core_004_correction_lineage WHERE successor_result_id='
+    $existing=db_query_single_row('SELECT lineage_id,lineage_sha256 FROM '.TB_PREF.'hrm_pay_core_004_correction_lineage WHERE successor_result_id='
       .$successor_result_id.' LIMIT 2 FOR UPDATE');
     if($existing){
       if(!hash_equals((string)$existing['lineage_sha256'],$sha)){
@@ -324,7 +320,7 @@ function hrm_pay_core_004_record_legacy_provenance($source_kind,$source_id,$sour
       .db_escape($source_kind).','.$source_id.','.db_escape($source_sha256).','.db_escape($provenance_state).','.db_escape($gap_json)
       .','.db_escape($evidence_sha256).','.db_escape($sha).','.$actor.')';
     if(!db_query($sql)){
-      $existing=hrm_pay_core_004_read_one('SELECT legacy_provenance_id FROM '.TB_PREF.'hrm_pay_core_004_legacy_provenance_gaps WHERE provenance_sha256='
+      $existing=db_query_single_row('SELECT legacy_provenance_id FROM '.TB_PREF.'hrm_pay_core_004_legacy_provenance_gaps WHERE provenance_sha256='
         .db_escape($sha).' LIMIT 2');
       if($existing)return (int)$existing['legacy_provenance_id'];
       $error='legacy_provenance_insert_failed';
@@ -335,7 +331,7 @@ function hrm_pay_core_004_record_legacy_provenance($source_kind,$source_id,$sour
 
 function hrm_pay_core_004_verified_integrity($integrity_evidence_id,$result_id)
 {
-    return hrm_pay_core_004_read_one('SELECT integrity_evidence_id,verified_by FROM '.TB_PREF.'hrm_pay_core_004_integrity_evidence WHERE integrity_evidence_id='.(int)$integrity_evidence_id.' AND result_id='.(int)$result_id." AND verification_status='verified' LIMIT 2");
+    return db_query_single_row('SELECT integrity_evidence_id,verified_by FROM '.TB_PREF.'hrm_pay_core_004_integrity_evidence WHERE integrity_evidence_id='.(int)$integrity_evidence_id.' AND result_id='.(int)$result_id." AND verification_status='verified' LIMIT 2");
 }
 
 function hrm_pay_core_004_record_recovery($result_id,$integrity_evidence_id,$recovery_state,$action_token,$evidence_sha256,&$error=null)
@@ -345,7 +341,7 @@ function hrm_pay_core_004_record_recovery($result_id,$integrity_evidence_id,$rec
     $manage=hrm_pay_core_004_manage_transaction();if($manage)begin_transaction();$integrity=hrm_pay_core_004_verified_integrity($integrity_evidence_id,$result_id);if(!$integrity){if($manage)cancel_transaction();$error='verified_integrity_required';return false;}
     $sha=hrm_pay_core_004_hash(array('result_id'=>$result_id,'integrity_evidence_id'=>$integrity_evidence_id,'recovery_state'=>$recovery_state,
       'action_token'=>$action,'evidence_sha256'=>$evidence_sha256,'reviewer_id'=>$reviewer));
-    $existing=hrm_pay_core_004_read_one('SELECT recovery_evidence_id FROM '.TB_PREF.'hrm_pay_core_004_recovery_evidence WHERE recovery_sha256='
+    $existing=db_query_single_row('SELECT recovery_evidence_id FROM '.TB_PREF.'hrm_pay_core_004_recovery_evidence WHERE recovery_sha256='
       .db_escape($sha).' LIMIT 2 FOR UPDATE');
     if($existing){
       $id=(int)$existing['recovery_evidence_id'];
@@ -373,7 +369,7 @@ function hrm_pay_core_004_record_archive($result_id,$integrity_evidence_id,$arch
     $sha=hrm_pay_core_004_hash(array('result_id'=>$result_id,'integrity_evidence_id'=>$integrity_evidence_id,'archive_state'=>$archive_state,
       'archive_locator_sha256'=>$archive_locator_sha256,'archive_payload_sha256'=>$archive_payload_sha256,'evidence_sha256'=>$evidence_sha256,
       'reviewer_id'=>$reviewer));
-    $existing=hrm_pay_core_004_read_one('SELECT archive_evidence_id FROM '.TB_PREF.'hrm_pay_core_004_archive_evidence WHERE archive_sha256='
+    $existing=db_query_single_row('SELECT archive_evidence_id FROM '.TB_PREF.'hrm_pay_core_004_archive_evidence WHERE archive_sha256='
       .db_escape($sha).' LIMIT 2 FOR UPDATE');
     if($existing){
       $id=(int)$existing['archive_evidence_id'];
@@ -397,7 +393,7 @@ function hrm_pay_core_004_read_trace_projection($result_id,$payroll_relationship
 {
     $error=null;$result_id=(int)$result_id;$payroll_relationship_id=(int)$payroll_relationship_id;
     if(!current_user_has_access('SA_HRM_VIEW_PAY_CORE')||$result_id<=0||$payroll_relationship_id<=0){$error='access_denied';return false;}
-    $scope=hrm_pay_core_004_read_one('SELECT s.payroll_relationship_id FROM '.TB_PREF.'hrm_pay_core_004_results r INNER JOIN '.TB_PREF.'hrm_pay_core_004_snapshots s ON s.snapshot_id=r.snapshot_id WHERE r.result_id='.$result_id.' LIMIT 2');if(!$scope||(int)$scope['payroll_relationship_id']!==$payroll_relationship_id){$error='object_scope_denied';return false;}
+    $scope=db_query_single_row('SELECT s.payroll_relationship_id FROM '.TB_PREF.'hrm_pay_core_004_results r INNER JOIN '.TB_PREF.'hrm_pay_core_004_snapshots s ON s.snapshot_id=r.snapshot_id WHERE r.result_id='.$result_id.' LIMIT 2');if(!$scope||(int)$scope['payroll_relationship_id']!==$payroll_relationship_id){$error='object_scope_denied';return false;}
     $can_digest=current_user_has_access('SA_HRM_VIEW_PAY_CORE_TRACE_DIGEST')&&current_user_has_access('SA_HRM_VIEW_SALARY');
     $q=db_query('SELECT trace_seq,trace_kind,artifact_sha256,input_sha256,output_sha256,value_mode,value_digest,trace_sha256 FROM '
       .TB_PREF.'hrm_pay_core_004_traces WHERE result_id='.$result_id.' ORDER BY trace_seq');

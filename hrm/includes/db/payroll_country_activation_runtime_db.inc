@@ -6,6 +6,7 @@
  * country-pack callback and never grants the pack ERP, accounting, employee,
  * bank, tax, security, administration, or unrestricted SQL authority.
  */
+require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
 $pay_ctry_002_runtime_root = isset($path_to_root) ? $path_to_root : dirname(dirname(dirname(__DIR__)));
 if (!function_exists('pay_ctry_002_validate_runtime_snapshot')) include_once($pay_ctry_002_runtime_root.'/includes/payroll_country_activation_contract.inc');
@@ -117,7 +118,7 @@ function pay_ctry_002_append_outbox_intent(array $event,&$error=null)
 {
     $error=null;foreach(array('outbox_key','event_type','source_type','source_id','company_id','scope_type','effective_at','payload_sha256','created_by') as $k)if(!array_key_exists($k,$event)){$error='outbox_missing_'.$k;return false;}
     if(!pay_ctry_002_token($event['outbox_key'],96)||!pay_ctry_002_token($event['event_type'],32)||!pay_ctry_002_token($event['source_type'],32)||pay_ctry_002_uint($event['source_id'],false)===false||pay_ctry_002_sha256($event['payload_sha256'])===false){$error='outbox_descriptor_invalid';return false;}
-    $hash=pay_ctry_002_hash($event);$existing=pay_ctry_002_activation_fetch_one('SELECT outbox_id,outbox_sha256 FROM '.TB_PREF.'pay_ctry_activation_outbox WHERE outbox_key='.db_escape($event['outbox_key']).' LIMIT 2 FOR UPDATE');
+    $hash=pay_ctry_002_hash($event);$existing=db_query_single_row('SELECT outbox_id,outbox_sha256 FROM '.TB_PREF.'pay_ctry_activation_outbox WHERE outbox_key='.db_escape($event['outbox_key']).' LIMIT 2 FOR UPDATE');
     if($existing!==false){if(!pay_ctry_002_activation_hash_equals((string)$existing['outbox_sha256'],$hash)){$error='outbox_replay_mismatch';return false;}return (int)$existing['outbox_id'];}
     $sql='INSERT INTO '.TB_PREF.'pay_ctry_activation_outbox (outbox_key,event_type,source_type,source_id,activation_id,suspension_id,company_id,scope_type,legal_entity_id,payroll_scope_key,effective_at,payload_sha256,outbox_sha256,created_by,created_at) VALUES ('
       .db_escape($event['outbox_key']).','.db_escape($event['event_type']).','.db_escape($event['source_type']).','.(int)$event['source_id']
@@ -134,7 +135,7 @@ function pay_ctry_002_deliver_outbox_event($outbox_id,$target_code='runtime_guar
 {
     $error=null;$actor=current_user_id_or_zero();$now_epoch=$now_epoch===null?time():(int)$now_epoch;
     if($actor<=0||(!function_exists('user_check_access')||(!user_check_access(PAY_CTRY_002_RECOVERY_PERMISSION)&&!user_check_access(PAY_CTRY_002_EXECUTOR_PERMISSION)))){$error='outbox_delivery_unauthorized';return false;}
-    if(!pay_ctry_002_runtime_tables_ready()){$error='outbox_schema_not_ready';return false;}$out=pay_ctry_002_activation_fetch_one('SELECT * FROM '.TB_PREF.'pay_ctry_activation_outbox WHERE outbox_id='.(int)$outbox_id.' LIMIT 2 FOR UPDATE');if(!is_array($out)){$error='outbox_missing';return false;}
+    if(!pay_ctry_002_runtime_tables_ready()){$error='outbox_schema_not_ready';return false;}$out=db_query_single_row('SELECT * FROM '.TB_PREF.'pay_ctry_activation_outbox WHERE outbox_id='.(int)$outbox_id.' LIMIT 2 FOR UPDATE');if(!is_array($out)){$error='outbox_missing';return false;}
     $q=db_query('SELECT attempt_no FROM '.TB_PREF.'pay_ctry_activation_delivery_attempts WHERE outbox_id='.(int)$outbox_id
       .' ORDER BY attempt_no DESC LIMIT 1 FOR UPDATE');
     if(!$q){
@@ -165,7 +166,7 @@ function pay_ctry_002_append_lifecycle_event($binding_id,$action,$reason,$action
     if(!pay_ctry_002_runtime_tables_ready()){$error='lifecycle_schema_not_ready';return false;}if(!empty($GLOBALS['transaction_level'])){$error='lifecycle_requires_owned_transaction';return false;}
     begin_transaction();$ok=false;$out=false;
     do{
-        $binding=pay_ctry_002_activation_fetch_one('SELECT b.*,a.action_type AS activation_action_type,s.pack_version_id FROM '
+        $binding=db_query_single_row('SELECT b.*,a.action_type AS activation_action_type,s.pack_version_id FROM '
           .TB_PREF.'pay_ctry_activation_bindings b INNER JOIN '.TB_PREF.'pay_ctry_activations a ON a.activation_id=b.activation_id INNER JOIN '
           .TB_PREF.'pay_ctry_site_installations s ON s.site_installation_id=b.site_installation_id WHERE b.binding_id='.(int)$binding_id
           .' LIMIT 2 FOR UPDATE');
@@ -244,7 +245,7 @@ function pay_ctry_002_capture_run_binding($run_id,$company,$legal_entity_id,$fro
       'from_date'=>$from_date,'to_date'=>$to_date,'resolution_state'=>$state,'binding_id'=>$binding_id,'binding_sha256'=>$binding_sha,
       'snapshot_sha256'=>$snapshot,'captured_by'=>(int)$actor);
     if(!pay_ctry_002_validate_runtime_snapshot($descriptor,$error))return false;
-    $existing=pay_ctry_002_activation_fetch_one('SELECT * FROM '.TB_PREF.'pay_ctry_activation_run_bindings WHERE run_id='.(int)$run_id.' LIMIT 2 FOR UPDATE');if($existing!==false){return pay_ctry_002_activation_hash_equals((string)$existing['snapshot_sha256'],$snapshot)?$existing:false;}
+    $existing=db_query_single_row('SELECT * FROM '.TB_PREF.'pay_ctry_activation_run_bindings WHERE run_id='.(int)$run_id.' LIMIT 2 FOR UPDATE');if($existing!==false){return pay_ctry_002_activation_hash_equals((string)$existing['snapshot_sha256'],$snapshot)?$existing:false;}
     $sql='INSERT INTO '.TB_PREF.'pay_ctry_activation_run_bindings (run_id,binding_id,activation_id,company_id,scope_type,legal_entity_id,payroll_scope_key,from_date,to_date,resolution_state,binding_sha256,snapshot_sha256,captured_by,created_at) VALUES ('
       .(int)$run_id.','.($binding_id===null?'NULL':(int)$binding_id).','.($activation_id===null?'NULL':(int)$activation_id)
       .','.(int)$company.','.db_escape($scope_type).','.(empty($legal_entity_id)?'NULL':(int)$legal_entity_id).',NULL,'.db_escape($from_date)
@@ -266,7 +267,7 @@ function pay_ctry_002_assert_run_binding_current($run_id,$for_update=true,&$erro
       $error='run_guard_schema_not_ready';
       return false;
     }
-    $snap=pay_ctry_002_activation_fetch_one('SELECT * FROM '.TB_PREF.'pay_ctry_activation_run_bindings WHERE run_id='.(int)$run_id
+    $snap=db_query_single_row('SELECT * FROM '.TB_PREF.'pay_ctry_activation_run_bindings WHERE run_id='.(int)$run_id
       .' LIMIT 2'.($for_update?' FOR UPDATE':''));
     if(!is_array($snap)){
       $error='run_binding_snapshot_missing';

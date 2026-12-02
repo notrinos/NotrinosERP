@@ -9,6 +9,7 @@
 	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 	See the License here <http://www.gnu.org/licenses/gpl-3.0.html>.
 ***********************************************************************/
+require_once(__DIR__.'/../../../../includes/db/query_rows.inc');
 require_once __DIR__ . '/../../../includes/db/traceability_tracking_db.inc';
 
 /**
@@ -360,7 +361,7 @@ function delete_transfer_order($transfer_id) {
     try {
         if (!begin_transaction()) return false;
         $history = transfer_core_history($identity);
-        $rows = transfer_core_rows('SELECT status FROM '.TB_PREF.'wh_transfer_orders WHERE transfer_id='.$identity.' FOR UPDATE');
+        $rows = db_query_rows('SELECT status FROM '.TB_PREF.'wh_transfer_orders WHERE transfer_id='.$identity.' FOR UPDATE');
         $source = $rows ? transfer_core_source($identity, $rows[0]['status'], true) : false;
         if (!$history || $history['drafts'] || !$source || !in_array($source['header']['status'], array('draft','cancelled'), true)
             || (int)$source['header']['requested_by'] !== (int)$_SESSION['wa_current_user']->user
@@ -371,8 +372,8 @@ function delete_transfer_order($transfer_id) {
             || !db_query('DELETE FROM '.TB_PREF.'wh_transfer_orders WHERE transfer_id='.$identity)
             || db_num_affected_rows() !== 1 || transfer_core_context() !== $context
             || transfer_core_history($identity) !== $history
-            || transfer_core_rows('SELECT * FROM '.TB_PREF.'wh_transfer_orders WHERE transfer_id='.$identity.' FOR UPDATE') !== array()
-            || transfer_core_rows('SELECT * FROM '.TB_PREF.'wh_transfer_order_lines WHERE transfer_id='.$identity.' FOR UPDATE') !== array()
+            || db_query_rows('SELECT * FROM '.TB_PREF.'wh_transfer_orders WHERE transfer_id='.$identity.' FOR UPDATE') !== array()
+            || db_query_rows('SELECT * FROM '.TB_PREF.'wh_transfer_order_lines WHERE transfer_id='.$identity.' FOR UPDATE') !== array()
             || !commit_transaction()) { cancel_transaction(); return false; }
         return true;
     } catch (Exception $exception) { cancel_transaction(); return false;
@@ -723,7 +724,7 @@ function receive_transfer_order($transfer_id, $recv_date, $received = array(), $
     if (!begin_transaction()) return $result;
     $custody = transfer_fulfillment_custody($identity);
     if (!$custody || ($expected_source !== null && (!is_string($expected_source)
-        || !hash_equals(transfer_core_source_fingerprint($custody['source']), $expected_source)))) {
+        || !hash_equals(warehouse_core_source_fingerprint($custody['source']), $expected_source)))) {
         cancel_transaction();
         $result['message'] = _('Transfer receipt evidence or quantities have changed. Reload this order before receiving items.');
         return $result;
@@ -734,8 +735,8 @@ function receive_transfer_order($transfer_id, $recv_date, $received = array(), $
     // Serialize duplicate receipts and cancellation against the real current
     // header, not an earlier page read. All quantities are validated under the
     // same InnoDB locks before the first inbound stock move is written.
-    $header = transfer_core_rows('SELECT * FROM '.TB_PREF.'wh_transfer_orders WHERE transfer_id='.$identity.' FOR UPDATE');
-    $locked_lines = transfer_core_rows('SELECT * FROM '.TB_PREF.'wh_transfer_order_lines WHERE transfer_id='.$identity.' ORDER BY line_id FOR UPDATE');
+    $header = db_query_rows('SELECT * FROM '.TB_PREF.'wh_transfer_orders WHERE transfer_id='.$identity.' FOR UPDATE');
+    $locked_lines = db_query_rows('SELECT * FROM '.TB_PREF.'wh_transfer_order_lines WHERE transfer_id='.$identity.' ORDER BY line_id FOR UPDATE');
     if (!$header || count($header) !== 1 || !in_array($header[0]['status'], array('in_transit','shipped'), true)
         || empty($header[0]['shipped_by']) || $header[0]['actual_ship_date'] === null
         || !empty($header[0]['received_by']) || $header[0]['actual_recv_date'] !== null

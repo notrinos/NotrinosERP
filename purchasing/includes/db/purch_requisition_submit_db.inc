@@ -1,5 +1,6 @@
 <?php
 /** Atomic native submission through the existing shared-core registration. */
+require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once __DIR__.'/purch_requisition_approve_db.inc';
 
 /** Keep submission ownership private to the current native transaction. */
@@ -65,12 +66,12 @@ function submit_purch_requisition_to_core($requisition_id)
             if (!in_array((int)$draft['status'], array(APPROVAL_STATUS_REJECTED, APPROVAL_STATUS_CANCELLED), true)) { cancel_transaction(); return false; }
         $history = $drafts ? purch_requisition_reopen_history($drafts) : array('drafts'=>array(), 'actions'=>array());
         if (!$history) { cancel_transaction(); return false; }
-        $headers = purch_requisition_reopen_rows('SELECT * FROM '.TB_PREF.'purch_requisitions WHERE id='.$identity.' FOR UPDATE');
+        $headers = db_query_rows('SELECT * FROM '.TB_PREF.'purch_requisitions WHERE id='.$identity.' FOR UPDATE');
         // Rejected sources must first use the existing attributable core reopen.
         if (!$headers || $headers[0]['status'] !== 'draft') { cancel_transaction(); return false; }
         $source = dimension_writer_reference_id($headers[0]['material_request_id']);
         if (!$source || purch_requisition_reopen_drafts($identity, $source, $approval) === false) { cancel_transaction(); return false; }
-        $lines = purch_requisition_reopen_rows('SELECT * FROM '.TB_PREF.'purch_requisition_lines WHERE requisition_id='.$identity.' ORDER BY id FOR UPDATE');
+        $lines = db_query_rows('SELECT * FROM '.TB_PREF.'purch_requisition_lines WHERE requisition_id='.$identity.' ORDER BY id FOR UPDATE');
         if (!$lines) { cancel_transaction(); return false; }
         $data = purch_requisition_locked_submission_data(array('header'=>$headers[0], 'lines'=>$lines));
         $snapshot = purch_requisition_reopen_source($identity, 'draft', $data);

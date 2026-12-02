@@ -1,5 +1,6 @@
 <?php
 /** Native unshipped Transfer Order cancellation, retaining original core decisions. */
+require_once(__DIR__.'/../../../../includes/db/query_rows.inc');
 require_once __DIR__.'/warehouse_transfer_core_db.inc';
 
 /**
@@ -61,7 +62,7 @@ function transfer_approved_projection_custody($identity, $source, $history, $ori
         || (int)$source['header']['approved_by'] === (int)$source['header']['requested_by']) return false;
     $approved = array(); $approval = get_approval_workflow_service();
     foreach ($history['drafts'] as $draft) {
-        $workflow = transfer_core_rows('SELECT trans_type FROM '.TB_PREF.'approval_workflows WHERE id='.(int)$draft['workflow_id'].' FOR UPDATE');
+        $workflow = db_query_rows('SELECT trans_type FROM '.TB_PREF.'approval_workflows WHERE id='.(int)$draft['workflow_id'].' FOR UPDATE');
         $data = $approval->decodeStoredDraftData($draft['draft_data']);
         if (!$workflow || count($workflow) !== 1 || (int)$workflow[0]['trans_type'] !== ST_WH_TRANSFER_ORDER
             || !is_array($data) || !isset($data['transfer_company_sha256'], $data['transfer_source_sha256'])
@@ -85,10 +86,10 @@ function transfer_approved_projection_custody($identity, $source, $history, $ori
     $expected = array('schema'=>'transfer-approved-source-v1', 'transfer_id'=>$identity,
         'draft_id'=>(int)$draft['id'], 'company_sha256'=>transfer_core_context(true),
         'submitted_source_sha256'=>$data['transfer_source_sha256'],
-        'history_sha256'=>transfer_core_source_fingerprint(array('header'=>array(),
+        'history_sha256'=>warehouse_core_source_fingerprint(array('header'=>array(),
             'lines'=>array_merge($history['drafts'], $actions))),
-        'action_sha256'=>transfer_core_source_fingerprint(array('header'=>$unsigned, 'lines'=>array())),
-        'source_sha256'=>transfer_core_source_fingerprint($source));
+        'action_sha256'=>warehouse_core_source_fingerprint(array('header'=>$unsigned, 'lines'=>array())),
+        'source_sha256'=>warehouse_core_source_fingerprint($source));
     if ($receipt !== $expected) return false;
     return array('source'=>$source, 'history'=>$history, 'draft'=>$draft);
 }
@@ -108,8 +109,8 @@ function transfer_cancelled_linked_custody($transfer_id)
     if (!$history || !$history['actions']) return false;
     $origin = transfer_review_material_origin($identity);
     if (!is_array($origin)) return false;
-    $headers = transfer_core_rows('SELECT * FROM '.TB_PREF.'wh_transfer_orders WHERE transfer_id='.$identity.' FOR UPDATE');
-    $lines = transfer_core_rows('SELECT * FROM '.TB_PREF.'wh_transfer_order_lines WHERE transfer_id='.$identity.' ORDER BY line_id FOR UPDATE');
+    $headers = db_query_rows('SELECT * FROM '.TB_PREF.'wh_transfer_orders WHERE transfer_id='.$identity.' FOR UPDATE');
+    $lines = db_query_rows('SELECT * FROM '.TB_PREF.'wh_transfer_order_lines WHERE transfer_id='.$identity.' ORDER BY line_id FOR UPDATE');
     if (!$headers || count($headers) !== 1 || !$lines) return false;
     return transfer_cancelled_projection_custody($identity,
         array('header'=>$headers[0], 'lines'=>$lines), $history, $origin);
@@ -147,7 +148,7 @@ function transfer_cancelled_projection_custody($identity, $source, $history, $or
         || ($receipt['approved_updated_at'] !== null && !is_string($receipt['approved_updated_at']))
         || $action['action_type'] !== 'source_cancel') return false;
     if ($origin !== $receipt['material_origin']) return false;
-    $clock = transfer_core_rows('SELECT NOW() AS now_');
+    $clock = db_query_rows('SELECT NOW() AS now_');
     if (!$clock
         || $source['header']['status'] !== 'cancelled' || !$source['header']['updated_at']
         || !$action['action_date'] || $action['action_date'] < $source['header']['updated_at']
@@ -161,8 +162,8 @@ function transfer_cancelled_projection_custody($identity, $source, $history, $or
         || (int)$action['draft_id'] !== (int)$custody['draft']['id']
         || (int)$action['level'] !== (int)$custody['draft']['current_level']
         || $action['action_date'] < $custody['draft']['completed_date']
-        || $receipt['approved_source_sha256'] !== transfer_core_source_fingerprint($approved)
-        || $receipt['source_sha256'] !== transfer_core_source_fingerprint($source)) return false;
+        || $receipt['approved_source_sha256'] !== warehouse_core_source_fingerprint($approved)
+        || $receipt['source_sha256'] !== warehouse_core_source_fingerprint($source)) return false;
     return array('source'=>$source, 'approved'=>$custody, 'history'=>$history,
         'action'=>$action, 'receipt'=>$receipt, 'material_origin'=>$origin);
 }
@@ -181,11 +182,11 @@ function cancel_native_transfer_draft($transfer_id)
             || $source['header']['approved_by'] !== null || $source['header']['approval_date'] !== null) {
             cancel_transaction(); return false;
         }
-        $clock = transfer_core_rows('SELECT NOW() AS now_');
+        $clock = db_query_rows('SELECT NOW() AS now_');
         if (!$clock || !db_query('UPDATE '.TB_PREF."wh_transfer_orders SET status='cancelled',updated_at=NOW() WHERE transfer_id="
             .$identity." AND status='draft'") || db_num_affected_rows() !== 1) { cancel_transaction(); return false; }
         $finished = transfer_core_source($identity, 'cancelled', true);
-        $now = transfer_core_rows('SELECT NOW() AS now_'); $expected = $source;
+        $now = db_query_rows('SELECT NOW() AS now_'); $expected = $source;
         if (!$finished || !$now || !$finished['header']['updated_at']
             || $finished['header']['updated_at'] < $clock[0]['now_']
             || $finished['header']['updated_at'] > $now[0]['now_']) { cancel_transaction(); return false; }
@@ -209,9 +210,9 @@ function transfer_cancelled_source_matches($identity, $approved, $started)
         || !is_array($approved) || !isset($approved['header']['transfer_id'], $approved['header']['status'], $approved['lines'])
         || (int)$approved['header']['transfer_id'] !== $identity || $approved['header']['status'] !== 'approved'
         || !is_string($started)) return false;
-    $headers = transfer_core_rows('SELECT * FROM '.TB_PREF.'wh_transfer_orders WHERE transfer_id='.$identity.' FOR UPDATE');
-    $lines = transfer_core_rows('SELECT * FROM '.TB_PREF.'wh_transfer_order_lines WHERE transfer_id='.$identity.' ORDER BY line_id FOR UPDATE');
-    $clock = transfer_core_rows('SELECT NOW() AS now_');
+    $headers = db_query_rows('SELECT * FROM '.TB_PREF.'wh_transfer_orders WHERE transfer_id='.$identity.' FOR UPDATE');
+    $lines = db_query_rows('SELECT * FROM '.TB_PREF.'wh_transfer_order_lines WHERE transfer_id='.$identity.' ORDER BY line_id FOR UPDATE');
+    $clock = db_query_rows('SELECT NOW() AS now_');
     if (!$headers || count($headers) !== 1 || $lines === false || !$clock
         || !$headers[0]['updated_at'] || $headers[0]['updated_at'] < $started
         || $headers[0]['updated_at'] > $clock[0]['now_']) return false;
@@ -239,15 +240,15 @@ function cancel_native_transfer_approved($transfer_id, $comments = '')
         }
         $origin = transfer_review_material_origin($identity);
         if ($origin === false) { cancel_transaction(); return false; }
-        $clock = transfer_core_rows('SELECT NOW() AS now_');
+        $clock = db_query_rows('SELECT NOW() AS now_');
         if (!$clock || !db_query('UPDATE '.TB_PREF."wh_transfer_orders SET status='cancelled',updated_at=NOW() WHERE transfer_id="
             .$identity." AND status='approved'") || db_num_affected_rows() !== 1) { cancel_transaction(); return false; }
         $source = transfer_cancelled_source_matches($identity, $custody['source'], $clock[0]['now_']);
         if (!$source) { cancel_transaction(); return false; }
         $receipt = array('schema'=>'transfer-source-cancel-v1', 'transfer_id'=>$identity,
             'draft_id'=>(int)$custody['draft']['id'], 'company_sha256'=>transfer_core_context(true),
-            'approved_source_sha256'=>transfer_core_source_fingerprint($custody['source']),
-            'source_sha256'=>transfer_core_source_fingerprint($source));
+            'approved_source_sha256'=>warehouse_core_source_fingerprint($custody['source']),
+            'source_sha256'=>warehouse_core_source_fingerprint($source));
         if ($origin !== null) {
             // Preserve the overwritten value exactly, including SQL NULL, so
             // a later recovery reader never guesses its approved timestamp.
@@ -264,7 +265,7 @@ function cancel_native_transfer_approved($transfer_id, $comments = '')
         if (!$history || count($history['drafts']) !== count($custody['history']['drafts'])
             || count($history['actions']) !== count($custody['history']['actions'])+1) { cancel_transaction(); return false; }
         $new = array_pop($history['actions']);
-        $literal = transfer_core_rows('SELECT '.db_escape($comments, true).' AS comments,'.db_escape($snapshot, true).' AS snapshot_,'
+        $literal = db_query_rows('SELECT '.db_escape($comments, true).' AS comments,'.db_escape($snapshot, true).' AS snapshot_,'
             .db_escape(isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : '').' AS ip,NOW() AS now_');
         if (!$literal || $history['drafts'] !== $custody['history']['drafts']
             || $history['actions'] !== $custody['history']['actions']

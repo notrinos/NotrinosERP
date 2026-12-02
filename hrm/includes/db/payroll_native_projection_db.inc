@@ -1,5 +1,6 @@
 <?php
 /** Actual native v2 projection and intent custody; central approval and GL remain separate. */
+require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once dirname(__FILE__).'/payroll_native_replacement_db.inc';
 require_once dirname(__FILE__).'/payroll_result_approval_governance_db.inc';
 require_once dirname(dirname(__FILE__)).'/payroll/payroll_native_projection_contract.inc';
@@ -16,7 +17,7 @@ function pay_glb_001_native_projection_require_schema(&$error=null)
     $physical=hrm_migration_physical_table_name('hrm_pay_core_010_approval_intents');
     if($physical===false){$error='native_projection_intent_storage_scope_invalid';return false;}
     foreach (array('gross_amount','deduction_amount','net_amount') as $field) {
-        $r=hrm_pay_core_004_read_one('SELECT COLUMN_TYPE FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='
+        $r=db_query_single_row('SELECT COLUMN_TYPE FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='
             .db_escape($physical).' AND COLUMN_NAME='.db_escape($field));
         if (!$r || strtolower($r['COLUMN_TYPE'])!=='decimal(20,6)') { $error='native_projection_intent_storage_drift';return false; }
     }
@@ -33,7 +34,7 @@ function pay_glb_001_native_projection_cutover(array $scope,&$error=null)
     while ($row=db_fetch_assoc($q)) {
         $parity_sha=null;
         if ($row['parity_id']!==null) {
-            $p=hrm_pay_core_004_read_one('SELECT * FROM '.TB_PREF.'hrm_pay_core_010_parity_evidence WHERE parity_id='.(int)$row['parity_id'].' LIMIT 2 FOR UPDATE');
+            $p=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_core_010_parity_evidence WHERE parity_id='.(int)$row['parity_id'].' LIMIT 2 FOR UPDATE');
             $pbody=$p; if ($pbody) unset($pbody['parity_id'],$pbody['created_at'],$pbody['parity_sha256']);
             $parity=$pbody?hrm_pay_core_010_parity($pbody,$error):false;
             if ($parity===false || $parity['parity_sha256']!==$p['parity_sha256'] || $p['parity_status']!=='match'
@@ -73,7 +74,7 @@ function pay_glb_001_native_projection_prepare_locked($selection_id,$key,$action
         $error='native_projection_request_identity_invalid';return false;
     }
     if (!pay_glb_001_native_projection_require_schema($error)) return false;
-    $selection=hrm_pay_core_004_read_one('SELECT * FROM '.TB_PREF.'hrm_pay_glb_001_native_selection_events WHERE company_id='.(int)$p['company_id']
+    $selection=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_glb_001_native_selection_events WHERE company_id='.(int)$p['company_id']
         .' AND selection_event_id='.(int)$selection_id.' LIMIT 2 FOR UPDATE');
     if (!$selection || $selection['event_kind']!=='select') { $error='native_projection_selected_event_required';return false; }
     $scope=array();foreach (array('company_id','legal_entity_id','payroll_group_id','payroll_period_id') as $field) $scope[$field]=(string)$selection[$field];
@@ -83,7 +84,7 @@ function pay_glb_001_native_projection_prepare_locked($selection_id,$key,$action
     if (!$latest || (string)$latest['selection_event_id']!==$selection_id || $latest['event_kind']!=='select') {
         $error='native_projection_stale_selection';return false;
     }
-    $seal=hrm_pay_core_004_read_one('SELECT * FROM '.TB_PREF.'hrm_pay_glb_001_native_command_receipts WHERE company_id='.(int)$p['company_id']
+    $seal=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_glb_001_native_command_receipts WHERE company_id='.(int)$p['company_id']
         .' AND command_domain=\'native.seal\' AND effect_kind=\'native_execution\' AND effect_id='.(int)$selection['native_execution_id'].' LIMIT 2 FOR UPDATE');
     $event=$seal?json_decode($seal['request_context_json'],true):false;
     $op=is_array($event)&&isset($event['operation_id'])?pay_glb_001_native_selection_operation($event['operation_id'],true,true,$error):false;
@@ -160,7 +161,7 @@ function pay_glb_001_native_projection_existing_locked(array $prepared,&$error=n
     $ids=array();$actor=null;$key=null;$projection_commands=array();
     foreach ($prepared['artifacts'] as $artifact) {
         $d=$artifact['descriptor'];
-        $row=hrm_pay_core_004_read_one('SELECT * FROM '.TB_PREF.'hrm_pay_core_010_projections WHERE result_id='.(int)$d['result_id']
+        $row=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_core_010_projections WHERE result_id='.(int)$d['result_id']
             .' AND projection_contract_version='.db_escape(pay_glb_001_native_projection_version()).' LIMIT 2 FOR UPDATE');
         if (!$row || $row['legacy_payslip_id']!==null) { $error='native_projection_complete_v2_rows_required';return false; }
         foreach ($d as $field=>$value) if ((string)$row[$field]!== (string)$value) { $error='native_projection_stored_descriptor_mismatch';return false; }
@@ -265,7 +266,7 @@ function pay_glb_001_native_prepare_approval_intent($selection_id,$key,&$error=n
     $req=$prepared['request'];$intent=$prepared['intent'];$old=pay_glb_001_native_producer_command('native.intent',$req['scope_sha256'],$key,$error);
     if ($old===false) { pay_glb_001_native_producer_finish(false,$error);return false; }
     if ($old!==null) {
-        $row=hrm_pay_core_004_read_one('SELECT * FROM '.TB_PREF.'hrm_pay_core_010_approval_intents WHERE approval_intent_id='.(int)$old['effect_id'].' LIMIT 2 FOR UPDATE');
+        $row=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_core_010_approval_intents WHERE approval_intent_id='.(int)$old['effect_id'].' LIMIT 2 FOR UPDATE');
         $d=pay_glb_001_native_receipt_decode_v1('command',$old['receipt_json'],$error);
         if (!$row || $d===false || $d['request_sha256']!==$req['request_sha256'] || $d['actor_id']!==$req['actor_id']
             || $d['purpose_code']!=='PAY_GLB_001_NATIVE_INTENT' || $d['effect_kind']!=='core010_intent'

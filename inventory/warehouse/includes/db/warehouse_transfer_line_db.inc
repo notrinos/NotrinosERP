@@ -1,5 +1,6 @@
 <?php
 /** Native draft line commands retain complete Transfer source and core history. */
+require_once(__DIR__.'/../../../../includes/db/query_rows.inc');
 require_once __DIR__.'/warehouse_transfer_core_db.inc';
 
 /** Lock a maker-owned, unconsumed standalone draft, including an empty line set. */
@@ -42,9 +43,9 @@ function transfer_line_values($data)
         $sets[] = ($id ? $id : 'NULL').' AS '.$field;
     }
     $sets[] = ($data['memo'] === null || $data['memo'] === '' ? 'NULL' : db_escape($data['memo'])).' AS memo';
-    $values = transfer_core_rows('SELECT '.implode(',', $sets));
+    $values = db_query_rows('SELECT '.implode(',', $sets));
     if (!$values) return false;
-    $length = transfer_core_rows('SELECT CHAR_LENGTH('.($values[0]['memo'] === null ? 'NULL' : db_escape($values[0]['memo'])).') AS length_');
+    $length = db_query_rows('SELECT CHAR_LENGTH('.($values[0]['memo'] === null ? 'NULL' : db_escape($values[0]['memo'])).') AS length_');
     return $length && ($length[0]['length_'] === null || (int)$length[0]['length_'] <= 255) ? $values[0] : false;
 }
 
@@ -62,14 +63,14 @@ function write_native_transfer_line($operation, $key, $data, $expected_parent = 
         if (!begin_transaction()) return false;
         $parent = $identity;
         if ($operation !== 'add') {
-            $hint = transfer_core_rows('SELECT transfer_id FROM '.TB_PREF.'wh_transfer_order_lines WHERE line_id='.$identity);
+            $hint = db_query_rows('SELECT transfer_id FROM '.TB_PREF.'wh_transfer_order_lines WHERE line_id='.$identity);
             $parent = $hint ? dimension_writer_reference_id($hint[0]['transfer_id']) : false;
         }
         if (!$parent || ($expected_parent !== null && $parent !== dimension_writer_reference_id($expected_parent))) { cancel_transaction(); return false; }
         $history = transfer_core_history($parent); $source = transfer_line_source($parent);
         if ($history === false || !$source) { cancel_transaction(); return false; }
         foreach ($history['drafts'] as $draft) {
-            $workflow = transfer_core_rows('SELECT trans_type FROM '.TB_PREF.'approval_workflows WHERE id='.(int)$draft['workflow_id'].' FOR UPDATE');
+            $workflow = db_query_rows('SELECT trans_type FROM '.TB_PREF.'approval_workflows WHERE id='.(int)$draft['workflow_id'].' FOR UPDATE');
             if (!in_array((int)$draft['status'], array(APPROVAL_STATUS_REJECTED, APPROVAL_STATUS_CANCELLED), true)
                 || (int)$draft['submitted_by'] !== (int)$source['header']['requested_by']
                 || !$workflow || (int)$workflow[0]['trans_type'] !== ST_WH_TRANSFER_ORDER) { cancel_transaction(); return false; }
@@ -122,14 +123,14 @@ function write_native_transfer_line($operation, $key, $data, $expected_parent = 
                         .' WHERE line_id='.$identity.' AND transfer_id='.$parent)) return false;
                 }
                 $current = transfer_line_source($parent);
-                if (!$current || transfer_core_source_fingerprint($current) !== transfer_core_source_fingerprint($expected)
+                if (!$current || warehouse_core_source_fingerprint($current) !== warehouse_core_source_fingerprint($expected)
                     || transfer_core_history($parent) !== $history || transfer_core_dependencies($expected) !== $dependencies
                     || transfer_core_context() !== $context) return false;
                 if ($operation === 'add' && !db_preserve_insert_id($line_id)) return false;
                 return $operation === 'add' ? $line_id : true;
             }, true, $operation === 'delete');
         $current = $result ? transfer_line_source($parent) : false;
-        if (!$current || transfer_core_source_fingerprint($current) !== transfer_core_source_fingerprint($expected)
+        if (!$current || warehouse_core_source_fingerprint($current) !== warehouse_core_source_fingerprint($expected)
             || transfer_core_history($parent) !== $history || transfer_core_dependencies($expected) !== $dependencies
             || transfer_core_context() !== $context || !commit_transaction()) { cancel_transaction(); return false; }
         if ($operation === 'add' && !db_preserve_insert_id($result)) return false;

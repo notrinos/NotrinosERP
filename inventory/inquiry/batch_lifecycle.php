@@ -121,20 +121,20 @@ if ($batch_id > 0) {
 
 		echo "<div style='display:flex;gap:15px;margin:10px 0 20px 0;flex-wrap:wrap;'>";
 
-		display_batch_lifecycle_stat_card(_('Movements'), $summary['total_movements'], '#337ab7');
-		display_batch_lifecycle_stat_card(_('QC Inspections'), $summary['total_inspections'], '#5bc0de');
-		display_batch_lifecycle_stat_card(_('Recalls'), $summary['total_recalls'], '#d9534f');
-		display_batch_lifecycle_stat_card(_('Total Inbound'),
+		display_lifecycle_stat_card(_('Movements'), $summary['total_movements'], '#337ab7');
+		display_lifecycle_stat_card(_('QC Inspections'), $summary['total_inspections'], '#5bc0de');
+		display_lifecycle_stat_card(_('Recalls'), $summary['total_recalls'], '#d9534f');
+		display_lifecycle_stat_card(_('Total Inbound'),
 			'+' . number_format2($summary['total_inbound'], get_qty_dec()), '#5cb85c');
-		display_batch_lifecycle_stat_card(_('Total Outbound'),
+		display_lifecycle_stat_card(_('Total Outbound'),
 			'-' . number_format2($summary['total_outbound'], get_qty_dec()), '#f0ad4e');
-		display_batch_lifecycle_stat_card(_('Net Qty'),
+		display_lifecycle_stat_card(_('Net Qty'),
 			number_format2($summary['total_inbound'] - $summary['total_outbound'], get_qty_dec()), '#333');
 
 		if ($summary['first_event_date'])
-			display_batch_lifecycle_stat_card(_('First Event'), sql2date($summary['first_event_date']), '#777');
+			display_lifecycle_stat_card(_('First Event'), sql2date($summary['first_event_date']), '#777');
 		if ($summary['last_event_date'])
-			display_batch_lifecycle_stat_card(_('Last Event'), sql2date($summary['last_event_date']), '#777');
+			display_lifecycle_stat_card(_('Last Event'), sql2date($summary['last_event_date']), '#777');
 
 		echo "</div>";
 
@@ -355,17 +355,3 @@ end_page();
 //  H E L P E R   F U N C T I O N S
 //======================================================================
 
-/**
- * Display a summary statistics card for batch lifecycle.
- *
- * @param string $label  Card label
- * @param mixed  $value  Card value (number or text)
- * @param string $color  Border/accent color
- */
-function display_batch_lifecycle_stat_card($label, $value, $color) {
-	echo "<div style='border:1px solid #ddd;border-left:4px solid $color;padding:10px 15px;"
-		. "min-width:100px;background:#fff;border-radius:3px;'>"
-		. "<div style='font-size:20px;font-weight:bold;color:$color;'>" . htmlspecialchars($value) . "</div>"
-		. "<div style='font-size:11px;color:#888;margin-top:2px;'>" . htmlspecialchars($label) . "</div>"
-		. "</div>";
-}

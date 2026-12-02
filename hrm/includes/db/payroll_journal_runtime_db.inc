@@ -7,6 +7,7 @@
  * The finance review of a reconciled journal is decided in the shared approval workflow.
  * No payment, bank or statutory filing authority is provided here.
  */
+require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
 include_once($path_to_root.'/includes/payroll_journal_contract.inc');
 include_once($path_to_root.'/hrm/includes/db/payroll_result_approval_governance_db.inc');
@@ -25,8 +26,6 @@ function pay_gl_001_runtime_fail(&$error,$code){$error=$code;return false;}
 function pay_gl_001_current_company(){return isset($_SESSION['wa_current_user']->company)?(int)$_SESSION['wa_current_user']->company:0;}
 function pay_gl_001_require_access($permission,&$error){return current_user_has_access($permission)?true:pay_gl_001_runtime_fail($error,'permission_denied');}
 function pay_gl_001_now(){return date('Y-m-d H:i:s');}
-function pay_gl_001_db_one($sql){$q=db_query($sql);if(!$q||db_num_rows($q)!==1)return false;return db_fetch_assoc($q);}
-function pay_gl_001_db_rows($sql){$q=db_query($sql);if(!$q)return false;$rows=array();while($r=db_fetch_assoc($q))$rows[]=$r;return $rows;}
 function pay_gl_001_minor_decimal($minor){return number_format(((int)$minor)/100,2,'.','');}
 function pay_gl_001_scope_lock($company){$q=db_query("SELECT value FROM ".TB_PREF."sys_prefs WHERE name='coy_name' AND category='setup.company' FOR UPDATE");return $q!==false&&db_num_rows($q)===1;}
 function pay_gl_001_assert_scope($company,&$error){return (int)$company===pay_gl_001_current_company()?true:pay_gl_001_runtime_fail($error,'company_scope_denied');}
@@ -60,7 +59,7 @@ function pay_gl_001_stage_event($kind,$company,$legal,$payloadSha,&$error=null){
 function pay_gl_001_require_stage_event($kind,$company,$legal,$payloadSha,&$error=null){
  $error=null;
  if(!is_sha256_hex($payloadSha)||!function_exists('append_domain_audit_event'))return pay_gl_001_runtime_fail($error,'maker_evidence_unavailable');
- $rows=pay_gl_001_db_rows("SELECT actor_user_id,restricted_diff,event_hash FROM ".TB_PREF."domain_audit_events WHERE company_id="
+ $rows=db_query_rows("SELECT actor_user_id,restricted_diff,event_hash FROM ".TB_PREF."domain_audit_events WHERE company_id="
    .db_escape((int)$company)." AND legal_entity_id=".db_escape((int)$legal)." AND entity_type=".db_escape('pay-gl-001-'.$kind)
    ." AND action='prepared' AND reason_code=".db_escape($kind.'-prepared')." ORDER BY event_id DESC LIMIT 2");
  if($rows===false||!count($rows))return pay_gl_001_runtime_fail($error,'maker_evidence_missing');
@@ -132,7 +131,7 @@ function pay_gl_001_core_line_facts(array $p,array $results,&$error=null){
    $integrity=hrm_pay_core_004_recompute_integrity($rid,$integrityError);
    if($integrity===false||!hash_equals($resultSha,(string)$integrity['result_sha256']))return pay_gl_001_runtime_fail($error,
      'core_010_line_integrity_mismatch');
-   $rows=pay_gl_001_db_rows("SELECT result_line_id,line_no,element_version_id,line_kind,amount,line_sha256 FROM ".TB_PREF
+   $rows=db_query_rows("SELECT result_line_id,line_no,element_version_id,line_kind,amount,line_sha256 FROM ".TB_PREF
      ."hrm_pay_core_004_result_lines WHERE result_id=".db_escape($rid)." ORDER BY line_no,result_line_id");
    if($rows===false||!count($rows))return pay_gl_001_runtime_fail($error,'core_010_result_lines_missing');
    foreach($rows as $line){
@@ -178,9 +177,9 @@ function pay_gl_001_publish_mapping(array $spec,&$error=null){
  }
  $snapshot=pay_gl_001_mapping_snapshot($canon,$error);if($snapshot===false)return false;
  begin_transaction();if(!pay_gl_001_scope_lock($company)){cancel_transaction();return pay_gl_001_runtime_fail($error,'mapping_lock_failed');}
- $existing=pay_gl_001_db_one("SELECT mapping_version_id,mapping_snapshot_sha256 FROM ".TB_PREF."hrm_pay_gl_001_mapping_versions WHERE mapping_snapshot_sha256=".db_escape($snapshot)." LIMIT 2");
+ $existing=db_query_single_row("SELECT mapping_version_id,mapping_snapshot_sha256 FROM ".TB_PREF."hrm_pay_gl_001_mapping_versions WHERE mapping_snapshot_sha256=".db_escape($snapshot)." LIMIT 2");
  if($existing){commit_transaction();return array('mapping_version_id'=>(int)$existing['mapping_version_id'],'mapping_snapshot_sha256'=>$snapshot,'idempotent'=>true);}
- $overlap=pay_gl_001_db_rows("SELECT mapping_version_id FROM ".TB_PREF."hrm_pay_gl_001_mapping_versions WHERE company_id=".db_escape($company)." AND legal_entity_id=".db_escape($legal)." AND mapping_key=".db_escape($mapping_key)." AND effective_from<=".db_escape($to===null?'9999-12-31':$to)." AND (effective_to IS NULL OR effective_to>=".db_escape($from).") FOR UPDATE");
+ $overlap=db_query_rows("SELECT mapping_version_id FROM ".TB_PREF."hrm_pay_gl_001_mapping_versions WHERE company_id=".db_escape($company)." AND legal_entity_id=".db_escape($legal)." AND mapping_key=".db_escape($mapping_key)." AND effective_from<=".db_escape($to===null?'9999-12-31':$to)." AND (effective_to IS NULL OR effective_to>=".db_escape($from).") FOR UPDATE");
  if($overlap===false||count($overlap)){cancel_transaction();return pay_gl_001_runtime_fail($error,'mapping_ambiguous');}
  $now=pay_gl_001_now();
  $sql="INSERT INTO ".TB_PREF."hrm_pay_gl_001_mapping_versions (company_id,legal_entity_id,mapping_key,effective_from,effective_to,"
@@ -206,9 +205,9 @@ function pay_gl_001_publish_mapping(array $spec,&$error=null){
 /** Load and reconstitute the exact immutable mapping snapshot; ambiguity/missing is fail-closed. */
 function pay_gl_001_load_mapping_snapshot($sha,$company,$legal,$date,&$error=null){
  $error=null;if(!is_sha256_hex($sha)||!pay_gl_001_date($date)||!pay_gl_001_assert_scope($company,$error))return false;
- $v=pay_gl_001_db_one("SELECT * FROM ".TB_PREF."hrm_pay_gl_001_mapping_versions WHERE mapping_snapshot_sha256=".db_escape($sha)." AND company_id=".db_escape((int)$company)." AND legal_entity_id=".db_escape((int)$legal)." AND effective_from<=".db_escape($date)." AND (effective_to IS NULL OR effective_to>=".db_escape($date).") LIMIT 2");
+ $v=db_query_single_row("SELECT * FROM ".TB_PREF."hrm_pay_gl_001_mapping_versions WHERE mapping_snapshot_sha256=".db_escape($sha)." AND company_id=".db_escape((int)$company)." AND legal_entity_id=".db_escape((int)$legal)." AND effective_from<=".db_escape($date)." AND (effective_to IS NULL OR effective_to>=".db_escape($date).") LIMIT 2");
  if(!$v)return pay_gl_001_runtime_fail($error,'mapping_missing_or_inactive');
- $rows=pay_gl_001_db_rows("SELECT * FROM ".TB_PREF."hrm_pay_gl_001_mapping_rules WHERE mapping_version_id=".db_escape((int)$v['mapping_version_id'])." ORDER BY rule_no");
+ $rows=db_query_rows("SELECT * FROM ".TB_PREF."hrm_pay_gl_001_mapping_rules WHERE mapping_version_id=".db_escape((int)$v['mapping_version_id'])." ORDER BY rule_no");
  if($rows===false||!count($rows))return pay_gl_001_runtime_fail($error,'mapping_missing');
  $rules=array();
  foreach($rows as $r){
@@ -230,7 +229,7 @@ function pay_gl_001_require_versioned_owner($action,array $p,&$error=null){
  $original=$p;
  if(!isset($p['approval_sha256'],$p['result_set_sha256'])){
   if(empty($p['journal_intent_id']))return pay_gl_001_runtime_fail($error,'actual_journal_custody_required');
-  $p=pay_gl_001_db_one("SELECT * FROM ".TB_PREF."hrm_pay_gl_001_journal_intents WHERE journal_intent_id=".(int)$p['journal_intent_id']." LIMIT 2");
+  $p=db_query_single_row("SELECT * FROM ".TB_PREF."hrm_pay_gl_001_journal_intents WHERE journal_intent_id=".(int)$p['journal_intent_id']." LIMIT 2");
   if(!$p)return pay_gl_001_runtime_fail($error,'actual_journal_custody_required');
  }
  $q=db_query("SELECT i.projection_contract_version FROM ".TB_PREF."hrm_pay_core_010_approvals a JOIN ".TB_PREF."hrm_pay_core_010_approval_intents i ON i.approval_intent_id=a.approval_intent_id WHERE a.approval_sha256=".db_escape($p['approval_sha256'])." AND a.result_set_sha256=".db_escape($p['result_set_sha256'])." LIMIT 2");
@@ -268,7 +267,7 @@ function pay_gl_001_require_core_010_approval(array $p,&$error){
    ." AND a.result_set_sha256=".db_escape($p['result_set_sha256'])." AND i.result_set_sha256=".db_escape($p['result_set_sha256'])
    ." AND i.payroll_period_id=".db_escape((int)$p['payroll_period_id'])." AND i.payroll_group_id=".db_escape((int)$p['payroll_group_id'])
    ." AND i.legal_entity_id=".db_escape((int)$p['legal_entity_id'])." LIMIT 2";
- $a=pay_gl_001_db_one($sql);
+ $a=db_query_single_row($sql);
  if(!$a||strtolower((string)$a['decision_token'])!=='approved'||(int)$a['approval_period_id']!==(int)$p['payroll_period_id']||
    (int)$a['intent_period_id']!==(int)$p['payroll_period_id']||(int)$a['payroll_group_id']!==(int)$p['payroll_group_id']||(int)$a['legal_entity_id']!==(int)$p['legal_entity_id']||
    !hash_equals((string)$a['approval_result_set_sha256'],(string)$a['intent_result_set_sha256'])||!hash_equals((string)$a['approval_projection_set_sha256'],
@@ -289,7 +288,7 @@ function pay_gl_001_require_core_010_approval(array $p,&$error){
  if($proof===false||!hash_equals((string)$proof['approval_sha256'],(string)$a['approval_sha256']))return pay_gl_001_runtime_fail($error,'core_010_approval_hash_mismatch');
  $scope=hrm_pay_core_010_period_scope((int)$p['payroll_period_id'],false,$scopeError);$state=$scope!==false?hrm_pay_core_010_state_for_scope(array('payroll_group_id'=>(int)$scope['payroll_group_id'],'legal_entity_id'=>(int)$scope['legal_entity_id']),false,$stateError):false;
  $results=$scope!==false?hrm_pay_core_010_result_set_for_period((int)$p['payroll_period_id'],false,$resultError):false;
- $projectionRows=$results!==false?pay_gl_001_db_rows("SELECT result_id,result_sha256,projection_sha256 FROM ".TB_PREF."hrm_pay_core_010_projections WHERE payroll_period_id=".db_escape((int)$p['payroll_period_id'])." ORDER BY result_id"):false;
+ $projectionRows=$results!==false?db_query_rows("SELECT result_id,result_sha256,projection_sha256 FROM ".TB_PREF."hrm_pay_core_010_projections WHERE payroll_period_id=".db_escape((int)$p['payroll_period_id'])." ORDER BY result_id"):false;
  $projections=$projectionRows!==false?hrm_pay_core_010_projection_set($projectionRows,$projectionError):false;$projectionMembersMatch=$projectionRows!==false&&$results!==false&&count($projectionRows)===count($results['set']['results']);
  if($projectionMembersMatch)foreach($results['set']['results'] as $i=>$current){if((int)$projectionRows[$i]['result_id']!==(int)$current['result_id']||!hash_equals((string)$projectionRows[$i]['result_sha256'],(string)$current['result_sha256'])){$projectionMembersMatch=false;break;}}
  if($scope===false||$state===false||$results===false||$projectionRows===false||$projections===false||!$projectionMembersMatch||
@@ -301,7 +300,7 @@ function pay_gl_001_require_core_010_approval(array $p,&$error){
    (int)$a['result_count']!==(int)$results['set']['result_count']||!hash_equals((string)$results['set']['gross_amount'],(string)$a['gross_amount'])||
    !hash_equals((string)$results['set']['deduction_amount'],(string)$a['deduction_amount'])||!hash_equals((string)$results['set']['net_amount'],
    (string)$a['net_amount']))return pay_gl_001_runtime_fail($error,'core_010_current_custody_mismatch');
- $newer=pay_gl_001_db_rows("SELECT a2.approval_id FROM ".TB_PREF."hrm_pay_core_010_approvals a2 JOIN ".TB_PREF."hrm_pay_core_010_approval_intents i2 ON i2.approval_intent_id=a2.approval_intent_id WHERE i2.payroll_period_id="
+ $newer=db_query_rows("SELECT a2.approval_id FROM ".TB_PREF."hrm_pay_core_010_approvals a2 JOIN ".TB_PREF."hrm_pay_core_010_approval_intents i2 ON i2.approval_intent_id=a2.approval_intent_id WHERE i2.payroll_period_id="
    .db_escape((int)$p['payroll_period_id'])." AND i2.payroll_group_id=".db_escape((int)$p['payroll_group_id'])." AND i2.legal_entity_id="
    .db_escape((int)$p['legal_entity_id'])." AND a2.approval_id>".db_escape((int)$a['approval_id'])." AND LOWER(a2.decision_token)='approved' LIMIT 1");
  if($newer===false)return pay_gl_001_runtime_fail($error,'core_010_approval_check_failed');if(count($newer))return pay_gl_001_runtime_fail($error,'stale_or_superseded_payroll_result');
@@ -354,7 +353,7 @@ function pay_gl_001_create_journal_intent(array $p,&$error=null){
   foreach(array('source_result_sha256','source_line_key','source_kind','source_key','entry_side','amount_minor','memo_code','allocations') as $k)if(!array_key_exists($k,$src))return pay_gl_001_runtime_fail($error,'source_line_missing');
   if(!is_sha256_hex($src['source_result_sha256'])||!pay_gl_001_token($src['source_line_key'],96)||!in_array($src['entry_side'],array('debit','credit'),true)||(int)$src['amount_minor']<=0||!pay_gl_001_token($src['memo_code'],64)||!is_array($src['allocations'])||!count($src['allocations']))return pay_gl_001_runtime_fail($error,'source_line_invalid');
   if(!isset($GLOBALS['pay_glb_001_native_finance_owner'])){
-    $member=pay_gl_001_db_one("SELECT projection_id FROM ".TB_PREF."hrm_pay_core_010_projections WHERE payroll_period_id="
+    $member=db_query_single_row("SELECT projection_id FROM ".TB_PREF."hrm_pay_core_010_projections WHERE payroll_period_id="
       .db_escape((int)$p['payroll_period_id'])." AND payroll_group_id=".db_escape((int)$p['payroll_group_id'])." AND legal_entity_id="
       .db_escape((int)$p['legal_entity_id'])." AND result_sha256=".db_escape($src['source_result_sha256'])." LIMIT 2");
     if(!$member)return pay_gl_001_runtime_fail($error,'source_result_not_in_approved_core_010_scope');
@@ -413,7 +412,7 @@ function pay_gl_001_create_journal_intent(array $p,&$error=null){
  if($debit!==$credit)return pay_gl_001_runtime_fail($error,'journal_unbalanced');
  $journal=$basis;$journal['line_set_sha256']=pay_gl_001_line_set_sha256($lines);$journal['allocation_set_sha256']=pay_gl_001_allocation_set_sha256($allocs);$journal['debit_minor']=$debit;$journal['credit_minor']=$credit;$journal['journal_sha256']=pay_gl_001_journal_sha256($journal);$recon=pay_gl_001_reconcile($journal,$lines,$allocs,$error);if(!$recon)return false;
  begin_transaction();if(!pay_gl_001_scope_lock((int)$p['company_id'])){cancel_transaction();return pay_gl_001_runtime_fail($error,'journal_lock_failed');}
- $existing=pay_gl_001_db_one("SELECT * FROM ".TB_PREF."hrm_pay_gl_001_journal_intents WHERE result_set_sha256=".db_escape($p['result_set_sha256'])." AND approval_sha256=".db_escape($p['approval_sha256'])." LIMIT 2");
+ $existing=db_query_single_row("SELECT * FROM ".TB_PREF."hrm_pay_gl_001_journal_intents WHERE result_set_sha256=".db_escape($p['result_set_sha256'])." AND approval_sha256=".db_escape($p['approval_sha256'])." LIMIT 2");
  if($existing){
    $same=(int)$existing['company_id']===(int)$p['company_id']&&(int)$existing['legal_entity_id']===(int)$p['legal_entity_id']&&
      (int)$existing['payroll_group_id']===(int)$p['payroll_group_id']&&(int)$existing['payroll_period_id']===(int)$p['payroll_period_id']&&
@@ -481,11 +480,11 @@ function pay_gl_001_create_journal_intent(array $p,&$error=null){
 /** Recompute journal, allocations and explicit two-slot projections independently before finance review. */
 function pay_gl_001_reconcile_intent($journal_intent_id,&$error=null){
  $error=null;if(!pay_gl_001_require_access(PAY_GL_001_REVIEW_PERMISSION,$error))return false;$jid=(int)$journal_intent_id;
- $j=pay_gl_001_db_one("SELECT * FROM ".TB_PREF."hrm_pay_gl_001_journal_intents WHERE journal_intent_id=".db_escape($jid)." LIMIT 2");if(!$j||!pay_gl_001_assert_scope((int)$j['company_id'],$error))return pay_gl_001_runtime_fail($error,'journal_missing_or_scope_denied');
+ $j=db_query_single_row("SELECT * FROM ".TB_PREF."hrm_pay_gl_001_journal_intents WHERE journal_intent_id=".db_escape($jid)." LIMIT 2");if(!$j||!pay_gl_001_assert_scope((int)$j['company_id'],$error))return pay_gl_001_runtime_fail($error,'journal_missing_or_scope_denied');
  if(!pay_gl_001_require_versioned_owner('gl_reconcile',$j,$error))return false;
  if(!is_date_in_fiscalyear(sql2date($j['journal_date'])))return pay_gl_001_runtime_fail($error,'closed_or_invalid_fiscal_period');
  if(!pay_gl_001_require_core_010_approval($j,$error))return false;$mapping=pay_gl_001_load_mapping_snapshot($j['mapping_snapshot_sha256'],(int)$j['company_id'],(int)$j['legal_entity_id'],$j['journal_date'],$error);if(!$mapping)return false;
- $lr=pay_gl_001_db_rows("SELECT * FROM ".TB_PREF."hrm_pay_gl_001_journal_lines WHERE journal_intent_id=".db_escape($jid)." ORDER BY line_no");
+ $lr=db_query_rows("SELECT * FROM ".TB_PREF."hrm_pay_gl_001_journal_lines WHERE journal_intent_id=".db_escape($jid)." ORDER BY line_no");
  if($lr===false||!count($lr))return pay_gl_001_runtime_fail($error,'journal_lines_missing');
  $lines=array();
  $lineById=array();
@@ -500,14 +499,14 @@ function pay_gl_001_reconcile_intent($journal_intent_id,&$error=null){
    $lines[]=$l;
    $lineById[(int)$r['journal_line_id']]=$l;
  }
- $ar=pay_gl_001_db_rows("SELECT * FROM ".TB_PREF."hrm_pay_gl_001_allocations a JOIN ".TB_PREF."hrm_pay_gl_001_journal_lines l ON l.journal_line_id=a.journal_line_id WHERE l.journal_intent_id=".db_escape($jid)." ORDER BY l.line_no,a.allocation_no");if($ar===false||!count($ar))return pay_gl_001_runtime_fail($error,'allocations_missing');$allocs=array();$projectionHashes=array();
+ $ar=db_query_rows("SELECT * FROM ".TB_PREF."hrm_pay_gl_001_allocations a JOIN ".TB_PREF."hrm_pay_gl_001_journal_lines l ON l.journal_line_id=a.journal_line_id WHERE l.journal_intent_id=".db_escape($jid)." ORDER BY l.line_no,a.allocation_no");if($ar===false||!count($ar))return pay_gl_001_runtime_fail($error,'allocations_missing');$allocs=array();$projectionHashes=array();
  foreach($ar as $r){
    $line=$lineById[(int)$r['journal_line_id']];
    $a=array('canonical_line_sha256'=>$line['canonical_line_sha256'],'allocation_no'=>(int)$r['allocation_no'],'allocated_amount_minor'=>(int)$r['allocated_amount_minor'],
      'allocation_weight_ppm'=>(int)$r['allocation_weight_ppm'],'allocation_sha256'=>$r['allocation_sha256']);
    if(!pay_gl_001_validate_allocation($a,$error))return false;
    $allocs[]=$a;
-   $xr=pay_gl_001_db_rows("SELECT * FROM ".TB_PREF."hrm_pay_gl_001_allocation_axes WHERE allocation_id=".db_escape((int)$r['allocation_id'])
+   $xr=db_query_rows("SELECT * FROM ".TB_PREF."hrm_pay_gl_001_allocation_axes WHERE allocation_id=".db_escape((int)$r['allocation_id'])
      ." ORDER BY axis_no");
    if($xr===false||!count($xr))return pay_gl_001_runtime_fail($error,'allocation_axes_missing');
    $axes=array();
@@ -539,7 +538,7 @@ function pay_gl_001_reconcile_intent($journal_intent_id,&$error=null){
    'native_projection_set_sha256'=>$projectionSet,'debit_minor'=>(int)$j['debit_minor'],'credit_minor'=>(int)$j['credit_minor'],
    'status'=>'reconciled'));
  begin_transaction();
- $existing=pay_gl_001_db_one("SELECT * FROM ".TB_PREF."hrm_pay_gl_001_reconciliations WHERE journal_intent_id=".db_escape($jid)
+ $existing=db_query_single_row("SELECT * FROM ".TB_PREF."hrm_pay_gl_001_reconciliations WHERE journal_intent_id=".db_escape($jid)
    ." LIMIT 2");
  if($existing){
    if(!hash_equals($existing['reconciliation_sha256'],$recSha)){
@@ -635,13 +634,13 @@ function payroll_gl_review_record_approval($draft_data,$draft_id){
  $error=null;$actor=current_user_id_or_zero();
  if($actor<=0||(int)$draft_id<=0||!pay_gl_001_require_access(PAY_GL_001_REVIEW_PERMISSION,$error)||!is_array($draft_data)||empty($draft_data['reconciliation_id'])||!isset($draft_data['reconciliation_sha256']))return false;
  $id=(int)$draft_data['reconciliation_id'];
- $r=pay_gl_001_db_one("SELECT rc.*,ji.company_id,ji.prepared_by,ji.approval_sha256,ji.result_set_sha256,mv.maker_id,mv.checker_id FROM "
+ $r=db_query_single_row("SELECT rc.*,ji.company_id,ji.prepared_by,ji.approval_sha256,ji.result_set_sha256,mv.maker_id,mv.checker_id FROM "
    .TB_PREF."hrm_pay_gl_001_reconciliations rc JOIN ".TB_PREF."hrm_pay_gl_001_journal_intents ji ON ji.journal_intent_id=rc.journal_intent_id JOIN "
    .TB_PREF."hrm_pay_gl_001_mapping_versions mv ON mv.mapping_snapshot_sha256=ji.mapping_snapshot_sha256 WHERE rc.reconciliation_id="
    .db_escape($id)." LIMIT 2 FOR UPDATE");
  if(!$r||!hash_equals((string)$r['reconciliation_sha256'],(string)$draft_data['reconciliation_sha256'])||!pay_gl_001_assert_scope((int)$r['company_id'],$error)
   ||in_array($actor,array((int)$r['prepared_by'],(int)$r['created_by'],(int)$r['maker_id'],(int)$r['checker_id']),true)||pay_gl_001_approval_contract_version($r,$error)===false)return false;
- $ex=pay_gl_001_db_one("SELECT * FROM ".TB_PREF."hrm_pay_gl_001_reviews WHERE reconciliation_id=".db_escape($id)." LIMIT 2 FOR UPDATE");
+ $ex=db_query_single_row("SELECT * FROM ".TB_PREF."hrm_pay_gl_001_reviews WHERE reconciliation_id=".db_escape($id)." LIMIT 2 FOR UPDATE");
  if($ex)return $ex['decision']==='approved'&&(int)$ex['reviewer_id']===$actor?(int)$ex['review_id']:false;
  $at=pay_gl_001_now();$sha=pay_gl_001_hash(array('reconciliation_sha256'=>$r['reconciliation_sha256'],'decision'=>'approved','reviewer_id'=>$actor,'reviewed_at'=>$at));
  $sql="INSERT INTO ".TB_PREF."hrm_pay_gl_001_reviews (reconciliation_id,decision,reviewer_id,reviewed_at,review_sha256,created_at) VALUES (".db_escape($id).",".db_escape('approved').",".db_escape($actor).",".db_escape($at).",".db_escape($sha).",".db_escape($at).")";
@@ -658,10 +657,10 @@ function payroll_gl_review_record_approval($draft_data,$draft_id){
  */
 function pay_gl_001_recorded_finance_review($reconciliation_id,&$error=null){
  $error=null;if(!pay_gl_001_require_access(PAY_GL_001_REVIEW_PERMISSION,$error))return false;$actor=current_user_id_or_zero();
- $r=pay_gl_001_db_one("SELECT rc.*,ji.company_id,ji.approval_sha256,ji.result_set_sha256 FROM ".TB_PREF."hrm_pay_gl_001_reconciliations rc JOIN ".TB_PREF."hrm_pay_gl_001_journal_intents ji ON ji.journal_intent_id=rc.journal_intent_id WHERE rc.reconciliation_id=".db_escape((int)$reconciliation_id)." LIMIT 2");
+ $r=db_query_single_row("SELECT rc.*,ji.company_id,ji.approval_sha256,ji.result_set_sha256 FROM ".TB_PREF."hrm_pay_gl_001_reconciliations rc JOIN ".TB_PREF."hrm_pay_gl_001_journal_intents ji ON ji.journal_intent_id=rc.journal_intent_id WHERE rc.reconciliation_id=".db_escape((int)$reconciliation_id)." LIMIT 2");
  if(!$r||!pay_gl_001_assert_scope((int)$r['company_id'],$error))return pay_gl_001_runtime_fail($error,'reconciliation_missing_or_scope_denied');
  if(!pay_gl_001_require_versioned_owner('gl_review',$r,$error))return false;
- $v=pay_gl_001_db_one("SELECT * FROM ".TB_PREF."hrm_pay_gl_001_reviews WHERE reconciliation_id=".db_escape((int)$reconciliation_id)." LIMIT 2");
+ $v=db_query_single_row("SELECT * FROM ".TB_PREF."hrm_pay_gl_001_reviews WHERE reconciliation_id=".db_escape((int)$reconciliation_id)." LIMIT 2");
  if(!$v)return pay_gl_001_runtime_fail($error,'finance_review_not_decided');
  if((int)$v['reviewer_id']!==$actor)return pay_gl_001_runtime_fail($error,'review_sod_denied');
  if(!hash_equals(pay_gl_001_hash(array('reconciliation_sha256'=>$r['reconciliation_sha256'],'decision'=>$v['decision'],'reviewer_id'=>(int)$v['reviewer_id'],'reviewed_at'=>$v['reviewed_at'])),(string)$v['review_sha256']))return pay_gl_001_runtime_fail($error,'review_hash_mismatch');
@@ -671,14 +670,14 @@ function pay_gl_001_recorded_finance_review($reconciliation_id,&$error=null){
 /** Posting execution authorization is a distinct immutable command. */
 function pay_gl_001_authorize_posting($journal_intent_id,$command_key,&$error=null){
  $error=null;if(!pay_gl_001_require_access(PAY_GL_001_POST_PERMISSION,$error))return false;if(!pay_gl_001_token($command_key,128))return pay_gl_001_runtime_fail($error,'posting_command_invalid');$executor=current_user_id_or_zero();
- $r=pay_gl_001_db_one("SELECT ji.*,rc.reconciliation_id,rv.review_id,rv.reviewer_id,rv.decision,rv.review_sha256,mv.maker_id,mv.checker_id FROM "
+ $r=db_query_single_row("SELECT ji.*,rc.reconciliation_id,rv.review_id,rv.reviewer_id,rv.decision,rv.review_sha256,mv.maker_id,mv.checker_id FROM "
    .TB_PREF."hrm_pay_gl_001_journal_intents ji JOIN ".TB_PREF."hrm_pay_gl_001_reconciliations rc ON rc.journal_intent_id=ji.journal_intent_id JOIN "
    .TB_PREF."hrm_pay_gl_001_reviews rv ON rv.reconciliation_id=rc.reconciliation_id JOIN ".TB_PREF."hrm_pay_gl_001_mapping_versions mv ON mv.mapping_snapshot_sha256=ji.mapping_snapshot_sha256 WHERE ji.journal_intent_id="
    .db_escape((int)$journal_intent_id)." LIMIT 2");
  if(!$r||$r['decision']!=='approved'||!pay_gl_001_assert_scope((int)$r['company_id'],$error)||in_array($executor,array((int)$r['prepared_by'],(int)$r['reviewer_id'],(int)$r['maker_id'],(int)$r['checker_id']),true))return pay_gl_001_runtime_fail($error,'posting_sod_denied');
  if(!pay_gl_001_require_versioned_owner('gl_authorize',$r,$error))return false;
  $key=hash('sha256',$command_key);$at=pay_gl_001_now();$sha=pay_gl_001_hash(array('journal_sha256'=>$r['journal_sha256'],'reconciliation_id'=>(int)$r['reconciliation_id'],'review_sha256'=>$r['review_sha256'],'command_key_sha256'=>$key,'executor_id'=>$executor,'authorized_at'=>$at));
- begin_transaction();$ex=pay_gl_001_db_one("SELECT * FROM ".TB_PREF."hrm_pay_gl_001_posting_authorities WHERE command_key_sha256=".db_escape($key)." LIMIT 2");if($ex){if((int)$ex['journal_intent_id']!==(int)$journal_intent_id||(int)$ex['executor_id']!==$executor){cancel_transaction();return pay_gl_001_runtime_fail($error,'posting_command_conflict');}commit_transaction();return $ex;}
+ begin_transaction();$ex=db_query_single_row("SELECT * FROM ".TB_PREF."hrm_pay_gl_001_posting_authorities WHERE command_key_sha256=".db_escape($key)." LIMIT 2");if($ex){if((int)$ex['journal_intent_id']!==(int)$journal_intent_id||(int)$ex['executor_id']!==$executor){cancel_transaction();return pay_gl_001_runtime_fail($error,'posting_command_conflict');}commit_transaction();return $ex;}
  $sql="INSERT INTO ".TB_PREF."hrm_pay_gl_001_posting_authorities (journal_intent_id,reconciliation_id,review_id,"
    ."command_key_sha256,executor_id,authorized_at,authority_sha256,created_at) VALUES (".implode(',',array_map('db_escape',
    array((int)$journal_intent_id,(int)$r['reconciliation_id'],(int)$r['review_id'],$key,$executor,$at,$sha,$at))).")";
@@ -696,18 +695,18 @@ function pay_gl_001_authorize_posting($journal_intent_id,$command_key,&$error=nu
  * New events (post/repost) need an enabled, existing, open master on the correct axis; a reversal must equal the original posted pair exactly.
  */
 function pay_gl_001_native_classification_preflight(array $j,$kind,$pred,&$error){
- $rows=pay_gl_001_db_rows("SELECT a.allocation_id,a.allocation_no,a.allocation_sha256,mr.dimension1_axis_code,mr.dimension2_axis_code FROM "
+ $rows=db_query_rows("SELECT a.allocation_id,a.allocation_no,a.allocation_sha256,mr.dimension1_axis_code,mr.dimension2_axis_code FROM "
    .TB_PREF."hrm_pay_gl_001_journal_lines l JOIN ".TB_PREF."hrm_pay_gl_001_allocations a ON a.journal_line_id=l.journal_line_id JOIN "
    .TB_PREF."hrm_pay_gl_001_mapping_rules mr ON mr.rule_sha256=l.mapping_rule_sha256 WHERE l.journal_intent_id=".db_escape((int)$j['journal_intent_id'])
    ." ORDER BY l.line_no,a.allocation_no");
  if($rows===false||!count($rows))return pay_gl_001_runtime_fail($error,'posting_lines_missing');
  $entries=array();
  foreach($rows as $r){
-  $xr=pay_gl_001_db_rows("SELECT * FROM ".TB_PREF."hrm_pay_gl_001_allocation_axes WHERE allocation_id=".db_escape((int)$r['allocation_id'])." ORDER BY axis_no");
+  $xr=db_query_rows("SELECT * FROM ".TB_PREF."hrm_pay_gl_001_allocation_axes WHERE allocation_id=".db_escape((int)$r['allocation_id'])." ORDER BY axis_no");
   if($xr===false||!count($xr))return pay_gl_001_runtime_fail($error,'posting_axes_missing');
   $axes=array();foreach($xr as $x)$axes[]=array('allocation_sha256'=>$r['allocation_sha256'],'axis_no'=>(int)$x['axis_no'],'axis_code'=>$x['axis_code'],'axis_value_key'=>$x['axis_value_key'],'axis_value_sha256'=>$x['axis_value_sha256'],'core_slot_hint'=>$x['core_slot_hint']===null?null:(int)$x['core_slot_hint'],'axis_sha256'=>$x['axis_sha256']);
   $entry=array('allocation_no'=>(int)$r['allocation_no'],'axes'=>$axes,'rule'=>array('dimension1_axis_code'=>$r['dimension1_axis_code'],'dimension2_axis_code'=>$r['dimension2_axis_code']),'predecessor_counter'=>null);
-  if($kind==='reverse'){$pl=pay_gl_001_db_one("SELECT gl_counter FROM ".TB_PREF."hrm_pay_gl_001_gl_posting_lines WHERE posting_id=".db_escape((int)$pred['posting_id'])." AND allocation_id=".db_escape((int)$r['allocation_id'])." LIMIT 2");if(!$pl)return pay_gl_001_runtime_fail($error,'reversal_predecessor_line_missing');$entry['predecessor_counter']=(int)$pl['gl_counter'];}
+  if($kind==='reverse'){$pl=db_query_single_row("SELECT gl_counter FROM ".TB_PREF."hrm_pay_gl_001_gl_posting_lines WHERE posting_id=".db_escape((int)$pred['posting_id'])." AND allocation_id=".db_escape((int)$r['allocation_id'])." LIMIT 2");if(!$pl)return pay_gl_001_runtime_fail($error,'reversal_predecessor_line_missing');$entry['predecessor_counter']=(int)$pl['gl_counter'];}
   $entries[]=$entry;
  }
  return pay_native_classification_effect_preflight($kind,$entries,$error);
@@ -717,7 +716,7 @@ function pay_gl_001_native_classification_preflight(array $j,$kind,$pred,&$error
 function pay_gl_001_write_gl_effect(array $j,array $authority,$kind,$pred,$date,&$error){
  if(!pay_gl_001_require_versioned_owner($kind==='post'?'gl_post':'gl_recover',$j,$error))return false;
  if(!in_array($kind,array('post','reverse','repost'),true)||!is_date_in_fiscalyear(sql2date($date)))return pay_gl_001_runtime_fail($error,'closed_or_invalid_fiscal_period');
- $predEffect=$pred?((isset($pred['effect_key'])?$pred['effect_key']:null)):null;$effect=pay_gl_001_effect_key($kind,$j['journal_sha256'],$predEffect);$existing=pay_gl_001_db_one("SELECT * FROM ".TB_PREF."hrm_pay_gl_001_gl_postings WHERE effect_key=".db_escape($effect)." LIMIT 2");if($existing)return $existing;
+ $predEffect=$pred?((isset($pred['effect_key'])?$pred['effect_key']:null)):null;$effect=pay_gl_001_effect_key($kind,$j['journal_sha256'],$predEffect);$existing=db_query_single_row("SELECT * FROM ".TB_PREF."hrm_pay_gl_001_gl_postings WHERE effect_key=".db_escape($effect)." LIMIT 2");if($existing)return $existing;
   if(!pay_gl_001_native_classification_preflight($j,$kind,$pred,$error))return false;
   $trans=(int)get_next_trans_no(ST_JOURNAL);$actor=current_user_id_or_zero();$at=pay_gl_001_now();$postSha=pay_gl_001_hash(array('effect_key'=>$effect,'journal_sha256'=>$j['journal_sha256'],'authority_sha256'=>$authority['authority_sha256'],'gl_type'=>ST_JOURNAL,'gl_trans_no'=>$trans,'journal_date'=>$date,'posted_by'=>$actor));
   $glCurrency=$j['currency_code'];
@@ -741,7 +740,7 @@ function pay_gl_001_write_gl_effect(array $j,array $authority,$kind,$pred,$date,
    .db_escape($actor).",".db_escape($at).",".db_escape($at).")";
  if(!db_query($sql))return pay_gl_001_runtime_fail($error,'posting_effect_insert_failed');
  $pid=(int)db_insert_id();
- $rows=pay_gl_001_db_rows("SELECT l.*,a.allocation_id,a.allocation_no,a.allocated_amount_minor,a.allocation_sha256,"
+ $rows=db_query_rows("SELECT l.*,a.allocation_id,a.allocation_no,a.allocated_amount_minor,a.allocation_sha256,"
    ."mr.dimension1_axis_code,mr.dimension2_axis_code,mv.mapping_version_id FROM ".TB_PREF."hrm_pay_gl_001_journal_lines l JOIN "
    .TB_PREF."hrm_pay_gl_001_allocations a ON a.journal_line_id=l.journal_line_id JOIN ".TB_PREF."hrm_pay_gl_001_mapping_rules mr ON mr.rule_sha256=l.mapping_rule_sha256 JOIN "
    .TB_PREF."hrm_pay_gl_001_mapping_versions mv ON mv.mapping_version_id=mr.mapping_version_id WHERE l.journal_intent_id="
@@ -749,7 +748,7 @@ function pay_gl_001_write_gl_effect(array $j,array $authority,$kind,$pred,$date,
  if($rows===false||!count($rows))return pay_gl_001_runtime_fail($error,'posting_lines_missing');
  $journalAmount=0;
  foreach($rows as $r){
-   $xr=pay_gl_001_db_rows("SELECT * FROM ".TB_PREF."hrm_pay_gl_001_allocation_axes WHERE allocation_id=".db_escape((int)$r['allocation_id'])
+   $xr=db_query_rows("SELECT * FROM ".TB_PREF."hrm_pay_gl_001_allocation_axes WHERE allocation_id=".db_escape((int)$r['allocation_id'])
      ." ORDER BY axis_no");
    if($xr===false||!count($xr))return pay_gl_001_runtime_fail($error,'posting_axes_missing');
    $axes=array();
@@ -763,7 +762,7 @@ function pay_gl_001_write_gl_effect(array $j,array $authority,$kind,$pred,$date,
    $signed=($r['entry_side']==='debit'?1:-1)*$minor;
    $glAmountMinor=$signed;
    if($kind==='reverse'){
-     $predecessorLine=pay_gl_001_db_one("SELECT home_amount_minor,gl_counter FROM ".TB_PREF."hrm_pay_gl_001_gl_posting_lines WHERE posting_id="
+     $predecessorLine=db_query_single_row("SELECT home_amount_minor,gl_counter FROM ".TB_PREF."hrm_pay_gl_001_gl_posting_lines WHERE posting_id="
        .db_escape((int)$pred['posting_id'])." AND allocation_id=".db_escape((int)$r['allocation_id'])." LIMIT 2");
      if(!$predecessorLine)return pay_gl_001_runtime_fail($error,'reversal_predecessor_line_missing');
      $glAmountMinor=-(int)$predecessorLine['home_amount_minor'];
@@ -796,13 +795,13 @@ function pay_gl_001_write_gl_effect(array $j,array $authority,$kind,$pred,$date,
 function pay_gl_001_post_approved_intent($authority_id,&$error=null){
  $error=null;
  if(!pay_gl_001_require_access(PAY_GL_001_POST_PERMISSION,$error))return false;
- $a=pay_gl_001_db_one("SELECT pa.*,ji.* FROM ".TB_PREF."hrm_pay_gl_001_posting_authorities pa JOIN ".TB_PREF."hrm_pay_gl_001_journal_intents ji ON ji.journal_intent_id=pa.journal_intent_id WHERE pa.authority_id="
+ $a=db_query_single_row("SELECT pa.*,ji.* FROM ".TB_PREF."hrm_pay_gl_001_posting_authorities pa JOIN ".TB_PREF."hrm_pay_gl_001_journal_intents ji ON ji.journal_intent_id=pa.journal_intent_id WHERE pa.authority_id="
    .db_escape((int)$authority_id)." LIMIT 2");
  if(!$a||!pay_gl_001_assert_scope((int)$a['company_id'],$error)||current_user_id_or_zero()!==(int)$a['executor_id'])return pay_gl_001_runtime_fail($error,
    'posting_authority_denied');
  if(!pay_gl_001_require_versioned_owner('gl_post',$a,$error))return false;
  if(!pay_gl_001_require_core_010_approval($a,$error)||!pay_gl_001_load_mapping_snapshot($a['mapping_snapshot_sha256'],(int)$a['company_id'],(int)$a['legal_entity_id'],$a['journal_date'],$error))return false;
- begin_transaction();if(!pay_gl_001_scope_lock((int)$a['company_id'])){cancel_transaction();return pay_gl_001_runtime_fail($error,'posting_lock_failed');}$effect=pay_gl_001_effect_key('post',$a['journal_sha256'],null);$ex=pay_gl_001_db_one("SELECT * FROM ".TB_PREF."hrm_pay_gl_001_gl_postings WHERE effect_key=".db_escape($effect)." LIMIT 2");if($ex){commit_transaction();return $ex;}
+ begin_transaction();if(!pay_gl_001_scope_lock((int)$a['company_id'])){cancel_transaction();return pay_gl_001_runtime_fail($error,'posting_lock_failed');}$effect=pay_gl_001_effect_key('post',$a['journal_sha256'],null);$ex=db_query_single_row("SELECT * FROM ".TB_PREF."hrm_pay_gl_001_gl_postings WHERE effect_key=".db_escape($effect)." LIMIT 2");if($ex){commit_transaction();return $ex;}
  $r=pay_gl_001_write_gl_effect($a,$a,'post',null,$a['journal_date'],$error);if(!$r){cancel_transaction();return false;}commit_transaction();return $r;
 }
 
@@ -816,7 +815,7 @@ function pay_gl_001_recovery_stage_payload(array $spec,&$error=null){
  $target=(int)((isset($spec['target_posting_id'])?$spec['target_posting_id']:0));
  if(!in_array($kind,array('reverse','repost'),true)||!pay_gl_001_date($date)||!pay_gl_001_token($reason,64)||!pay_gl_001_token($key,
    128)||$target<=0)return pay_gl_001_runtime_fail($error,'recovery_command_invalid');
- $p=pay_gl_001_db_one("SELECT gp.*,ji.company_id,ji.legal_entity_id,ji.journal_sha256,ji.approval_sha256,ji.result_set_sha256 FROM "
+ $p=db_query_single_row("SELECT gp.*,ji.company_id,ji.legal_entity_id,ji.journal_sha256,ji.approval_sha256,ji.result_set_sha256 FROM "
    .TB_PREF."hrm_pay_gl_001_gl_postings gp JOIN ".TB_PREF."hrm_pay_gl_001_journal_intents ji ON ji.journal_intent_id=gp.journal_intent_id WHERE gp.posting_id="
    .db_escape($target)." LIMIT 2");
  if(!$p||!pay_gl_001_assert_scope((int)$p['company_id'],$error)||(int)$p['legal_entity_id']<=0)return pay_gl_001_runtime_fail($error,
@@ -869,7 +868,7 @@ function pay_gl_001_create_recovery_command(array $spec,&$error=null){
  $p=$stage['target'];
  $keySha=hash('sha256',$key);$at=pay_gl_001_now();$cmdSha=pay_gl_001_hash(array('company_id'=>(int)$p['company_id'],'journal_intent_id'=>(int)$p['journal_intent_id'],'target_posting_id'=>(int)$p['posting_id'],'command_kind'=>$kind,'recovery_date'=>$date,'command_key_sha256'=>$keySha,'reason_code'=>$reason,'maker_id'=>$maker,'reviewer_id'=>$reviewer,'approved_at'=>$at));
  begin_transaction();
- $ex=pay_gl_001_db_one("SELECT * FROM ".TB_PREF."hrm_pay_gl_001_recovery_commands WHERE command_key_sha256=".db_escape($keySha)
+ $ex=db_query_single_row("SELECT * FROM ".TB_PREF."hrm_pay_gl_001_recovery_commands WHERE command_key_sha256=".db_escape($keySha)
    ." LIMIT 2");
  if($ex){
    $same=(int)$ex['target_posting_id']===(int)$p['posting_id']&&$ex['command_kind']===$kind&&$ex['recovery_date']===$date&&
@@ -898,7 +897,7 @@ function pay_gl_001_create_recovery_command(array $spec,&$error=null){
 function pay_gl_001_execute_recovery($recovery_command_id,&$error=null){
  $error=null;
  if(!pay_gl_001_require_access(PAY_GL_001_REVERSE_PERMISSION,$error))return false;
- $c=pay_gl_001_db_one("SELECT gc.*,gp.effect_key predecessor_effect,gp.posting_kind predecessor_kind,gp.authority_id,ji.* FROM "
+ $c=db_query_single_row("SELECT gc.*,gp.effect_key predecessor_effect,gp.posting_kind predecessor_kind,gp.authority_id,ji.* FROM "
    .TB_PREF."hrm_pay_gl_001_recovery_commands gc JOIN ".TB_PREF."hrm_pay_gl_001_gl_postings gp ON gp.posting_id=gc.target_posting_id JOIN "
    .TB_PREF."hrm_pay_gl_001_journal_intents ji ON ji.journal_intent_id=gc.journal_intent_id WHERE gc.recovery_command_id="
    .db_escape((int)$recovery_command_id)." LIMIT 2");
@@ -906,7 +905,7 @@ function pay_gl_001_execute_recovery($recovery_command_id,&$error=null){
    'recovery_authority_denied');
  if(!pay_gl_001_require_versioned_owner('gl_recover',$c,$error))return false;
  if(!is_date_in_fiscalyear(sql2date($c['recovery_date'])))return pay_gl_001_runtime_fail($error,'closed_or_invalid_fiscal_period');
- $authority=pay_gl_001_db_one("SELECT * FROM ".TB_PREF."hrm_pay_gl_001_posting_authorities WHERE authority_id=".db_escape((int)$c['authority_id'])
+ $authority=db_query_single_row("SELECT * FROM ".TB_PREF."hrm_pay_gl_001_posting_authorities WHERE authority_id=".db_escape((int)$c['authority_id'])
    ." LIMIT 2");
  if(!$authority)return pay_gl_001_runtime_fail($error,'recovery_predecessor_authority_missing');
  $pred=array('posting_id'=>(int)$c['target_posting_id'],'effect_key'=>$c['predecessor_effect']);
@@ -915,7 +914,7 @@ function pay_gl_001_execute_recovery($recovery_command_id,&$error=null){
    cancel_transaction();
    return pay_gl_001_runtime_fail($error,'recovery_lock_failed');
  }
- $ex=pay_gl_001_db_one("SELECT rr.*,gp.* FROM ".TB_PREF."hrm_pay_gl_001_reversal_repost_links rr JOIN ".TB_PREF."hrm_pay_gl_001_gl_postings gp ON gp.posting_id=rr.successor_posting_id WHERE rr.recovery_command_id="
+ $ex=db_query_single_row("SELECT rr.*,gp.* FROM ".TB_PREF."hrm_pay_gl_001_reversal_repost_links rr JOIN ".TB_PREF."hrm_pay_gl_001_gl_postings gp ON gp.posting_id=rr.successor_posting_id WHERE rr.recovery_command_id="
    .db_escape((int)$recovery_command_id)." LIMIT 2");
  if($ex){
    commit_transaction();
@@ -1002,7 +1001,7 @@ function pay_gl_001_activate_cutover(array $spec,&$error=null){
    cancel_transaction();
    return pay_gl_001_runtime_fail($error,'cutover_lock_failed');
  }
- $ex=pay_gl_001_db_one("SELECT * FROM ".TB_PREF."hrm_pay_gl_001_cutovers WHERE company_id=".db_escape($company)." AND legal_entity_id="
+ $ex=db_query_single_row("SELECT * FROM ".TB_PREF."hrm_pay_gl_001_cutovers WHERE company_id=".db_escape($company)." AND legal_entity_id="
    .db_escape($legal)." AND payroll_group_id=".db_escape($group)." AND effective_from=".db_escape($from)." LIMIT 2");
  if($ex){
    if(!hash_equals($ex['mapping_snapshot_sha256'],$map)||(int)$ex['approved_by']!==$approvedBy||(int)$ex['reviewer_id']!==$reviewer){
@@ -1038,13 +1037,13 @@ function pay_gl_001_legacy_posting_authority_active($legal_entity_id,$payroll_gr
 function pay_gl_001_drilldown($journal_intent_id,&$error=null){
  $error=null;
  if(!pay_gl_001_require_access(PAY_GL_001_VIEW_PERMISSION,$error))return false;
- $j=pay_gl_001_db_one("SELECT journal_intent_id,company_id,legal_entity_id,payroll_group_id,payroll_period_id,"
+ $j=db_query_single_row("SELECT journal_intent_id,company_id,legal_entity_id,payroll_group_id,payroll_period_id,"
    ."result_set_sha256,approval_sha256,journal_sha256,mapping_snapshot_sha256,line_set_sha256,"
    ."allocation_set_sha256,debit_minor,credit_minor,journal_date,currency_code FROM ".TB_PREF."hrm_pay_gl_001_journal_intents WHERE journal_intent_id="
    .db_escape((int)$journal_intent_id)." LIMIT 2");
  if(!$j||!pay_gl_001_assert_scope((int)$j['company_id'],$error))return pay_gl_001_runtime_fail($error,'drilldown_scope_denied');
  if(!pay_gl_001_require_versioned_owner('gl_view',$j,$error))return false;
- $rows=pay_gl_001_db_rows("SELECT l.line_no,l.account_code,l.entry_side,l.amount_minor,l.canonical_line_sha256,a.allocation_no,"
+ $rows=db_query_rows("SELECT l.line_no,l.account_code,l.entry_side,l.amount_minor,l.canonical_line_sha256,a.allocation_no,"
    ."a.allocated_amount_minor,a.allocation_sha256,ax.axis_no,ax.axis_code,ax.axis_value_sha256,"
    ."ax.core_slot_hint,gpl.core_dimension_id,gpl.core_dimension2_id,gpl.gl_counter,gp.gl_type,"
    ."gp.gl_trans_no,gp.posting_kind,gp.posting_sha256 FROM ".TB_PREF."hrm_pay_gl_001_journal_lines l JOIN ".TB_PREF."hrm_pay_gl_001_allocations a ON a.journal_line_id=l.journal_line_id JOIN "

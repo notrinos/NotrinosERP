@@ -286,7 +286,7 @@ function add_gl_trans_credit_costs($order, $order_line, $credit_no, $date_, $cre
 	// the invoice-line pair, COGS and stock with the delivery-line pair), never from a current default.
 	// DIM-FND-005 keeps the characterized E08 equality/default adapter only for a legacy (unsnapshotted)
 	// line; an explicit intent (including Explicitly Unassigned) is honored and never falls through.
-	$planned_pair = sales_fulfillment_line_pair($classification_plan, $line_no);
+	$planned_pair = dimension_source_revision_plan_line_pair($classification_plan, $line_no);
 	$planned_cogs_pair = sales_credit_cogs_pair($classification_plan, $line_no);
 	if ($planned_pair !== null) {
 		$dim = $planned_pair[1];

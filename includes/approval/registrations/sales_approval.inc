@@ -11,6 +11,7 @@
 ***********************************************************************/
 
 include_once($path_to_root . '/includes/approval/ui/approval_ui.inc');
+require_once(__DIR__.'/../../../includes/agreement_rules.inc');
 include_once($path_to_root . '/sales/includes/db/sales_commission_db.inc');
 
 /**
@@ -52,7 +53,7 @@ ApprovalWorkflow::registerTransactionType(ST_SALESAGREEMENT, array(
 	'executor'       => 'execute_approved_sales_agreement',
 	'rejector'       => 'reject_sales_agreement_draft',
 	'canceler'       => 'cancel_sales_agreement_draft',
-	'amount_getter'  => 'get_sales_agreement_draft_amount',
+	'amount_getter'  => 'agreement_draft_committed_amount',
 	'draft_renderer' => 'render_sales_agreement_draft',
 	'edit_url'       => 'sales/sales_agreement_entry.php',
 	'action_locker' => 'lock_sales_agreement_core_action',
@@ -608,25 +609,6 @@ function cancel_sales_agreement_draft($draft_data, $draft_id, $comments)
 }
 
 
-/** Sales agreement shared-core callback, preserving the native source family. */
-function get_sales_agreement_draft_amount($draft_data)
-{
-	if (isset($draft_data['total_committed']))
-		return (float)$draft_data['total_committed'];
-
-	$total = 0;
-	if (!empty($draft_data['line_items'])) {
-		foreach ($draft_data['line_items'] as $line) {
-			$quantity = isset($line['committed_qty']) ? (float)$line['committed_qty'] : 0;
-			$price = isset($line['unit_price']) ? (float)$line['unit_price'] : 0;
-			$discount = isset($line['discount_percent']) ? (float)$line['discount_percent'] : 0;
-			$total += $quantity * ($price * (1 - ($discount / 100)));
-		}
-	}
-
-	return $total;
-}
-
 
 /** Sales agreement shared-core callback, preserving the native source family. */
 function render_sales_agreement_draft($draft_data)
@@ -650,7 +632,7 @@ function render_sales_agreement_draft($draft_data)
 	$html .= '<tr><th>' . _('Start Date') . '</th><td>' . htmlspecialchars(isset($draft_data['date_start']) ? $draft_data['date_start'] : '') . '</td>';
 	$html .= '<th>' . _('End Date') . '</th><td>' . htmlspecialchars(isset($draft_data['date_end']) ? $draft_data['date_end'] : '') . '</td></tr>';
 	$html .= '<tr><th>' . _('Branch') . '</th><td>' . htmlspecialchars(isset($draft_data['branch_name']) ? $draft_data['branch_name'] : (isset($draft_data['branch_code']) ? $draft_data['branch_code'] : '')) . '</td>';
-	$html .= '<th>' . _('Committed Total') . '</th><td><b>' . number_format(get_sales_agreement_draft_amount($draft_data), 2) . '</b></td></tr>';
+	$html .= '<th>' . _('Committed Total') . '</th><td><b>' . number_format(agreement_draft_committed_amount($draft_data), 2) . '</b></td></tr>';
 	$html .= '<tr><th>'._('Classifications').'</th><td colspan="3">'.htmlspecialchars(implode(', ',$classification))
 		.($opaque ? ' '.htmlspecialchars(_('Additional retained classification requires owner review.')) : '').'</td></tr>';
 	if (!empty($draft_data['terms_and_conditions']))

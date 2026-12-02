@@ -552,3 +552,38 @@ function display_abc_summary_cards($summary) {
 
 	echo "</div>\n";
 }
+
+/**
+ * Check whether a submitted value is a non-negative integer string of at most ten digits.
+ *
+ * @param mixed $value Submitted value.
+ * @param int $max_value Maximum accepted value.
+ * @return bool
+ */
+function warehouse_is_non_negative_integer($value, $max_value = 2147483647) {
+	if (!is_scalar($value) || !preg_match('/^\d+$/', trim((string)$value))) {
+		return false;
+	}
+
+	$value = trim((string)$value);
+	if (strlen($value) > 10) {
+		return false;
+	}
+
+	return (int)$value <= $max_value;
+}
+
+/**
+ * Read the operation id posted by an action button.
+ *
+ * @param string $action_key POST key for the clicked action button.
+ * @return int Operation id, or 0 when missing/invalid.
+ */
+function get_submitted_operation_id($action_key)
+{
+	if (!isset($_POST[$action_key]) || !is_scalar($_POST[$action_key]))
+		return 0;
+
+	$op_id = (int)$_POST[$action_key];
+	return $op_id > 0 ? $op_id : 0;
+}

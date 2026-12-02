@@ -1,5 +1,6 @@
 <?php
 /** Native v2 financial custody through the actual PAY-GL engine; default-disabled, never a parallel ledger. */
+require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once dirname(__FILE__).'/payroll_native_approval_db.inc';
 require_once dirname(__FILE__).'/payroll_native_obligations_db.inc';
 require_once dirname(__FILE__).'/payroll_journal_completion_schema_db.inc';
@@ -55,9 +56,9 @@ function pay_glb_001_native_finance_intent_proof(array $i,&$error=null)
 function pay_glb_001_native_finance_approval_binding($approval_id,$current,&$error=null)
 {
     if(empty($GLOBALS['transaction_level']) || pay_glb_001_native_helper_id($approval_id,$error)===false)return false;
-    $a=hrm_pay_core_004_read_one('SELECT * FROM '.TB_PREF.'hrm_pay_core_010_approvals WHERE approval_id='.(int)$approval_id.' LIMIT 2 FOR UPDATE');
-    $i=$a?hrm_pay_core_004_read_one('SELECT * FROM '.TB_PREF.'hrm_pay_core_010_approval_intents WHERE approval_intent_id='.(int)$a['approval_intent_id'].' LIMIT 2 FOR UPDATE'):false;
-    $b=$a?hrm_pay_core_004_read_one('SELECT * FROM '.TB_PREF.'hrm_pay_glb_001_native_approval_bindings WHERE approval_id='.(int)$approval_id.' LIMIT 2 FOR UPDATE'):false;
+    $a=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_core_010_approvals WHERE approval_id='.(int)$approval_id.' LIMIT 2 FOR UPDATE');
+    $i=$a?db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_core_010_approval_intents WHERE approval_intent_id='.(int)$a['approval_intent_id'].' LIMIT 2 FOR UPDATE'):false;
+    $b=$a?db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_glb_001_native_approval_bindings WHERE approval_id='.(int)$approval_id.' LIMIT 2 FOR UPDATE'):false;
     $d=$b?pay_glb_001_native_receipt_decode_v1('approval_binding',$b['receipt_json'],$error):false;
     $draft=$a?get_approval_draft_for_update((int)$a['approval_draft_id']):false;
     $payload=$draft?pay_glb_001_native_approval_decode($draft,$error):false;
@@ -269,24 +270,24 @@ function pay_glb_001_native_finance_context($approval_id,$action,$key,array $inp
     $j=null;$r=null;$v=null;$a=null;$target=null;$command=null;$jid=null;
     if(isset($input['journal_intent_id']))$jid=$input['journal_intent_id'];
     if(isset($input['reconciliation_id'])) {
-        $r=hrm_pay_core_004_read_one('SELECT * FROM '.TB_PREF.'hrm_pay_gl_001_reconciliations WHERE reconciliation_id='.(int)$input['reconciliation_id'].' LIMIT 2 FOR UPDATE');
+        $r=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_gl_001_reconciliations WHERE reconciliation_id='.(int)$input['reconciliation_id'].' LIMIT 2 FOR UPDATE');
         if(!$r)return false;$jid=(string)$r['journal_intent_id'];
     }
     if(isset($input['authority_id'])) {
-        $a=hrm_pay_core_004_read_one('SELECT * FROM '.TB_PREF.'hrm_pay_gl_001_posting_authorities WHERE authority_id='.(int)$input['authority_id'].' LIMIT 2 FOR UPDATE');
+        $a=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_gl_001_posting_authorities WHERE authority_id='.(int)$input['authority_id'].' LIMIT 2 FOR UPDATE');
         if(!$a || (string)$a['executor_id']!==$actor)return false;$jid=(string)$a['journal_intent_id'];
     }
     if(isset($input['recovery_command_id'])) {
-        $command=hrm_pay_core_004_read_one('SELECT * FROM '.TB_PREF.'hrm_pay_gl_001_recovery_commands WHERE recovery_command_id='.(int)$input['recovery_command_id'].' LIMIT 2 FOR UPDATE');
+        $command=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_gl_001_recovery_commands WHERE recovery_command_id='.(int)$input['recovery_command_id'].' LIMIT 2 FOR UPDATE');
         if(!$command || (string)$command['reviewer_id']!==$actor)return false;$jid=(string)$command['journal_intent_id'];
-        $target=hrm_pay_core_004_read_one('SELECT * FROM '.TB_PREF.'hrm_pay_gl_001_gl_postings WHERE posting_id='.(int)$command['target_posting_id'].' LIMIT 2 FOR UPDATE');
+        $target=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_gl_001_gl_postings WHERE posting_id='.(int)$command['target_posting_id'].' LIMIT 2 FOR UPDATE');
     }
     if(isset($input['target_posting_id'])) {
-        $target=hrm_pay_core_004_read_one('SELECT * FROM '.TB_PREF.'hrm_pay_gl_001_gl_postings WHERE posting_id='.(int)$input['target_posting_id'].' LIMIT 2 FOR UPDATE');
+        $target=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_gl_001_gl_postings WHERE posting_id='.(int)$input['target_posting_id'].' LIMIT 2 FOR UPDATE');
         if(!$target)return false;$jid=(string)$target['journal_intent_id'];
     }
     if($jid!==null) {
-        $j=hrm_pay_core_004_read_one('SELECT * FROM '.TB_PREF.'hrm_pay_gl_001_journal_intents WHERE journal_intent_id='.(int)$jid.' LIMIT 2 FOR UPDATE');
+        $j=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_gl_001_journal_intents WHERE journal_intent_id='.(int)$jid.' LIMIT 2 FOR UPDATE');
         if(!$j || $j['approval_sha256']!==$binding['approval']['approval_sha256'] || $j['result_set_sha256']!==$binding['intent']['result_set_sha256']
             || pay_gl_001_journal_sha256($j)!==$j['journal_sha256']
             || pay_glb_001_native_finance_effect_proof('gl_intent','pay_gl_journal_intent',$jid,$j['journal_sha256'],$binding,$error)===false)return false;
@@ -309,7 +310,7 @@ function pay_glb_001_native_finance_context($approval_id,$action,$key,array $inp
         if($debit!==$credit)return false;
     }
     if(in_array($action,array('gl_review','gl_authorize','gl_post'),true)) {
-        if($r===null)$r=hrm_pay_core_004_read_one('SELECT * FROM '.TB_PREF.'hrm_pay_gl_001_reconciliations WHERE journal_intent_id='.(int)$jid.' LIMIT 2 FOR UPDATE');
+        if($r===null)$r=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_gl_001_reconciliations WHERE journal_intent_id='.(int)$jid.' LIMIT 2 FOR UPDATE');
         if(!$r || (string)$r['created_by']===$actor || $r['journal_sha256']!==$j['journal_sha256']
             || $r['line_set_sha256']!==$j['line_set_sha256'] || $r['allocation_set_sha256']!==$j['allocation_set_sha256'] || $r['status']!=='reconciled'
             || pay_gl_001_hash(array('journal_sha256'=>$j['journal_sha256'],'line_set_sha256'=>$j['line_set_sha256'],
@@ -318,7 +319,7 @@ function pay_glb_001_native_finance_context($approval_id,$action,$key,array $inp
             || pay_glb_001_native_finance_effect_proof('gl_reconcile','pay_gl_reconciliation',(string)$r['reconciliation_id'],$r['reconciliation_sha256'],$binding,$error)===false)return false;
     }
     if(in_array($action,array('gl_authorize','gl_post'),true)) {
-        $v=hrm_pay_core_004_read_one('SELECT * FROM '.TB_PREF.'hrm_pay_gl_001_reviews WHERE reconciliation_id='.(int)$r['reconciliation_id'].' LIMIT 2 FOR UPDATE');
+        $v=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_gl_001_reviews WHERE reconciliation_id='.(int)$r['reconciliation_id'].' LIMIT 2 FOR UPDATE');
         if(!$v || $v['decision']!=='approved' || (string)$v['reviewer_id']===$actor
             || pay_gl_001_hash(array('reconciliation_sha256'=>$r['reconciliation_sha256'],'decision'=>$v['decision'],
                 'reviewer_id'=>(int)$v['reviewer_id'],'reviewed_at'=>$v['reviewed_at']))!==$v['review_sha256']
@@ -348,7 +349,7 @@ function pay_glb_001_native_finance_context($approval_id,$action,$key,array $inp
     }
     $excluded_journal=$jid;
     if($action==='gl_intent') {
-        $existing=hrm_pay_core_004_read_one('SELECT journal_intent_id,prepared_by FROM '.TB_PREF.'hrm_pay_gl_001_journal_intents WHERE approval_sha256='
+        $existing=db_query_single_row('SELECT journal_intent_id,prepared_by FROM '.TB_PREF.'hrm_pay_gl_001_journal_intents WHERE approval_sha256='
             .db_escape($binding['approval']['approval_sha256']).' AND result_set_sha256='.db_escape($binding['intent']['result_set_sha256']).' LIMIT 2 FOR UPDATE');
         if($existing){if((string)$existing['prepared_by']!==$actor)return false;$excluded_journal=(string)$existing['journal_intent_id'];}
     }
@@ -373,7 +374,7 @@ function pay_glb_001_native_finance_context($approval_id,$action,$key,array $inp
 /** Verify an immutable native GL binding, every FK/receipt column, typed command and protected audit. */
 function pay_glb_001_native_finance_gl_binding_proof(array $posting,array $binding,&$error=null)
 {
-    $row=hrm_pay_core_004_read_one('SELECT * FROM '.TB_PREF.'hrm_pay_glb_001_native_gl_bindings WHERE posting_id='.(int)$posting['posting_id'].' LIMIT 2 FOR UPDATE');
+    $row=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_glb_001_native_gl_bindings WHERE posting_id='.(int)$posting['posting_id'].' LIMIT 2 FOR UPDATE');
     $d=$row?pay_glb_001_native_receipt_decode_v1('gl_binding',$row['receipt_json'],$error):false;
     if($d===false || $d['approval_binding_sha256']!==$binding['binding']['binding_sha256']
         || (string)$row['approval_binding_id']!==(string)$binding['binding']['approval_binding_id']
@@ -395,11 +396,11 @@ function pay_glb_001_native_finance_gl_binding_proof(array $posting,array $bindi
 /** Append the real PAY-GL effect binding after exact balanced ledger read-back, under the same transaction. */
 function pay_glb_001_native_finance_bind(array $o,array $result,&$error=null)
 {
-    $p=hrm_pay_core_004_read_one('SELECT * FROM '.TB_PREF.'hrm_pay_gl_001_gl_postings WHERE posting_id='.(int)$result['posting_id'].' LIMIT 2 FOR UPDATE');
+    $p=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_gl_001_gl_postings WHERE posting_id='.(int)$result['posting_id'].' LIMIT 2 FOR UPDATE');
     if(!$p || !pay_glb_001_native_finance_ledger_proof($p,$error))return false;
-    $a=hrm_pay_core_004_read_one('SELECT * FROM '.TB_PREF.'hrm_pay_gl_001_posting_authorities WHERE authority_id='.(int)$p['authority_id'].' LIMIT 2 FOR UPDATE');
-    $r=$a?hrm_pay_core_004_read_one('SELECT * FROM '.TB_PREF.'hrm_pay_gl_001_reconciliations WHERE reconciliation_id='.(int)$a['reconciliation_id'].' LIMIT 2 FOR UPDATE'):false;
-    $j=$a?hrm_pay_core_004_read_one('SELECT * FROM '.TB_PREF.'hrm_pay_gl_001_journal_intents WHERE journal_intent_id='.(int)$a['journal_intent_id'].' LIMIT 2 FOR UPDATE'):false;
+    $a=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_gl_001_posting_authorities WHERE authority_id='.(int)$p['authority_id'].' LIMIT 2 FOR UPDATE');
+    $r=$a?db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_gl_001_reconciliations WHERE reconciliation_id='.(int)$a['reconciliation_id'].' LIMIT 2 FOR UPDATE'):false;
+    $j=$a?db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_gl_001_journal_intents WHERE journal_intent_id='.(int)$a['journal_intent_id'].' LIMIT 2 FOR UPDATE'):false;
     if(!$r || !$j)return false;
     $effect=pay_glb_001_native_producer_hash('native-gl-effect',array('approval_binding_sha256'=>$o['binding']['binding']['binding_sha256'],
         'effect_key'=>$p['effect_key'],'posting_sha256'=>$p['posting_sha256'],'request_sha256'=>$o['request']['request_sha256']));
@@ -446,7 +447,7 @@ function pay_glb_001_native_finance_execute($approval_id,$action,$key,array $inp
             }
             $result=$stored['result'];
             if(in_array($action,array('gl_post','gl_recover'),true)) {
-                $p=hrm_pay_core_004_read_one('SELECT * FROM '.TB_PREF.'hrm_pay_gl_001_gl_postings WHERE posting_id='.(int)$result['posting_id'].' LIMIT 2 FOR UPDATE');
+                $p=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_gl_001_gl_postings WHERE posting_id='.(int)$result['posting_id'].' LIMIT 2 FOR UPDATE');
                 if(!$p || !pay_glb_001_native_finance_ledger_proof($p,$error) || pay_glb_001_native_finance_gl_binding_proof($p,$o['binding'],$error)===false){pay_glb_001_native_producer_finish(false,$error);return false;}
             }
         } else {

@@ -10,8 +10,10 @@
 	See the License here <http://www.gnu.org/licenses/gpl-3.0.html>.
 ***********************************************************************/
 
+require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 include_once($path_to_root . '/includes/date_functions.inc');
 include_once($path_to_root . '/includes/hooks.inc');
+require_once(__DIR__.'/../../../includes/agreement_rules.inc');
 include_once($path_to_root . '/purchasing/includes/po_class.inc');
 include_once($path_to_root . '/purchasing/includes/db/po_db.inc');
 include_once($path_to_root . '/purchasing/includes/db/suppliers_db.inc');
@@ -51,25 +53,6 @@ function get_purch_agreement_statuses()
 }
 
 /**
- * Get the badge color for one agreement status.
- *
- * @param string $status
- * @return string
- */
-function get_purch_agreement_status_color($status)
-{
-	$colors = array(
-		'draft' => '#6c757d',
-		'confirmed' => '#17a2b8',
-		'active' => '#28a745',
-		'expired' => '#dc3545',
-		'cancelled' => '#343a40',
-	);
-
-	return isset($colors[$status]) ? $colors[$status] : '#6c757d';
-}
-
-/**
  * Render an agreement status badge.
  *
  * @param string $status
@@ -79,7 +62,7 @@ function purch_agreement_status_badge($status)
 {
 	$statuses = get_purch_agreement_statuses();
 	$label = isset($statuses[$status]) ? $statuses[$status] : $status;
-	$color = get_purch_agreement_status_color($status);
+	$color = agreement_status_color($status);
 
 	return '<span style="display:inline-block;padding:2px 8px;border-radius:3px;font-size:11px;'
 		. 'font-weight:bold;color:#fff;background:' . $color . ';">' . $label . '</span>';
@@ -124,47 +107,6 @@ function get_editable_purch_agreement($agreement_id)
 }
 
 /**
- * Validate one agreement line at the service layer.
- *
- * @param float       $committed_qty
- * @param float       $unit_price
- * @param float       $discount_percent
- * @param float       $min_qty_per_order
- * @param string|null $price_valid_until SQL date or null
- * @return bool
- */
-function is_purch_agreement_line_data_valid($committed_qty, $unit_price, $discount_percent,
-	$min_qty_per_order = 0, $price_valid_until = null)
-{
-	if (!is_numeric($committed_qty) || (float)$committed_qty <= 0)
-		return false;
-
-	if (!is_numeric($unit_price) || (float)$unit_price < 0)
-		return false;
-
-	if (!is_numeric($discount_percent)
-		|| (float)$discount_percent < 0
-		|| (float)$discount_percent > 100)
-		return false;
-
-	if (!is_numeric($min_qty_per_order) || (float)$min_qty_per_order < 0)
-		return false;
-
-	if ((float)$min_qty_per_order > (float)$committed_qty)
-		return false;
-
-	if ($price_valid_until !== null && $price_valid_until !== '' && $price_valid_until != '0000-00-00') {
-		if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $price_valid_until, $matches))
-			return false;
-
-		if (!checkdate((int)$matches[2], (int)$matches[3], (int)$matches[1]))
-			return false;
-	}
-
-	return true;
-}
-
-/**
  * Check whether the agreement already contains the stock id on another line.
  *
  * @param int    $agreement_id
@@ -203,7 +145,7 @@ function can_submit_purch_agreement_draft($agreement_id)
 	$lines = get_agreement_lines($agreement_id);
 	while ($line = db_fetch($lines)) {
 		if (trim($line['stock_id']) === ''
-			|| !is_purch_agreement_line_data_valid(
+			|| !agreement_line_data_is_valid(
 				$line['committed_qty'],
 				$line['unit_price'],
 				$line['discount_percent'],
@@ -807,7 +749,7 @@ function add_agreement_line($agreement_id, $stock_id, $committed_qty, $unit_pric
 			|| trim($stock_id) === ''
 			|| !$item
 			|| purch_agreement_has_duplicate_stock($agreement_id, $stock_id)
-			|| !is_purch_agreement_line_data_valid(
+			|| !agreement_line_data_is_valid(
 				$committed_qty,
 				$unit_price,
 				$discount,
@@ -892,7 +834,7 @@ function update_agreement_line($line_id, $stock_id, $committed_qty, $unit_price,
 			|| trim($stock_id) === ''
 			|| !$item
 			|| purch_agreement_has_duplicate_stock((int)$line['agreement_id'], $stock_id, $line_id)
-			|| !is_purch_agreement_line_data_valid(
+			|| !agreement_line_data_is_valid(
 				$committed_qty,
 				$unit_price,
 				$discount,
@@ -1122,7 +1064,7 @@ function get_purch_agreement_price_row($supplier_id, $stock_id, $quantity, $date
 
 	$result = db_query($sql, 'could not get purchase agreement price');
 	while ($row = db_fetch($result)) {
-		if (!is_purch_agreement_line_data_valid(
+		if (!agreement_line_data_is_valid(
 			$row['committed_qty'],
 			$row['unit_price'],
 			$row['discount_percent'],
@@ -1272,7 +1214,7 @@ function auto_renew_agreements()
 {
     if (!purch_agreement_lifecycle_context()) return array();
     $outer = !empty($GLOBALS['transaction_level']);
-    $result = purch_agreement_lifecycle_rows('SELECT id FROM '.TB_PREF."purch_agreements WHERE auto_renew=1 AND status IN ('confirmed','active') AND date_end IS NOT NULL AND date_end<".db_escape(date2sql(Today())).' ORDER BY id');
+    $result = db_query_rows('SELECT id FROM '.TB_PREF."purch_agreements WHERE auto_renew=1 AND status IN ('confirmed','active') AND date_end IS NOT NULL AND date_end<".db_escape(date2sql(Today())).' ORDER BY id');
     if ($result === false) return array();
     $renewed = array();
     foreach ($result as $row) {

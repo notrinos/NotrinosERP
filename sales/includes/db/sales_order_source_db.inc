@@ -1,5 +1,6 @@
 <?php
 /** Current ordinary Sales order source custody through the existing shared core. */
+require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once __DIR__.'/sales_agreement_order_db.inc';
 require_once __DIR__.'/sales_classification_db.inc';
 
@@ -20,7 +21,7 @@ function sales_order_source_row($table,$field,$value)
     $keys=array('debtors_master'=>'debtor_no','cust_branch'=>'branch_code','stock_master'=>'stock_id',
         'locations'=>'loc_code','payment_terms'=>'terms_indicator','sales_types'=>'id','dimensions'=>'id');
     if(!isset($keys[$table]) || $keys[$table]!==$field)throw new RuntimeException('Sales source identity is unavailable.');
-    $rows=sales_agreement_lifecycle_rows('SELECT * FROM '.TB_PREF.$table.' WHERE '.$field.'='.db_escape($value).' FOR UPDATE');
+    $rows=db_query_rows('SELECT * FROM '.TB_PREF.$table.' WHERE '.$field.'='.db_escape($value).' FOR UPDATE');
     if(!$rows || count($rows)!==1)throw new RuntimeException('Sales source owner is unavailable.');return $rows[0];
 }
 
@@ -34,7 +35,7 @@ function prepare_native_sales_order($cart)
     $source=null;
     if($id){
         // Match the agreement family before its header/current linked effects.
-        if(sales_agreement_lifecycle_rows('SELECT id FROM '.TB_PREF.'approval_drafts WHERE trans_type='.ST_SALESAGREEMENT.' ORDER BY id FOR UPDATE')===false)throw new RuntimeException('Agreement source custody is unavailable.');
+        if(db_query_rows('SELECT id FROM '.TB_PREF.'approval_drafts WHERE trans_type='.ST_SALESAGREEMENT.' ORDER BY id FOR UPDATE')===false)throw new RuntimeException('Agreement source custody is unavailable.');
         $source=sales_agreement_lifecycle_source($id);$header=$source?$source['header']:null;
         if(!$header || $header['status']!=='active' || !empty($header['inactive']) || !is_date($cart->document_date)
             || $header['date_start']>date2sql($cart->document_date) || ($header['date_end'] && $header['date_end']!=='0000-00-00' && $header['date_end']<date2sql($cart->document_date))
@@ -62,7 +63,7 @@ function prepare_native_sales_order($cart)
         $line_payloads[$index]=$raw;
         $parent_id=dimension_writer_reference_id(isset($line->src_id)?$line->src_id:0);if($parent_id===false)throw new RuntimeException('Quotation identity is invalid.');$line->src_id=$parent_id;
         if($parent_id){
-            $rows=sales_agreement_lifecycle_rows('SELECT * FROM '.TB_PREF.'sales_order_details WHERE id='.db_escape($line->src_id).' AND trans_type='.ST_SALESQUOTE.' FOR UPDATE');
+            $rows=db_query_rows('SELECT * FROM '.TB_PREF.'sales_order_details WHERE id='.db_escape($line->src_id).' AND trans_type='.ST_SALESQUOTE.' FOR UPDATE');
             if(!$rows || count($rows)!==1 || $rows[0]['stk_code']!==$line->stock_id)throw new RuntimeException('Current quotation line is unavailable.');
             $quote=sales_order_dimension_rows('sales_orders',(int)$rows[0]['order_no'],ST_SALESQUOTE);
             if(!$quote || (int)$quote[0]['debtor_no']!==(int)$cart->customer_id || (int)$quote[0]['branch_code']!==(int)$cart->Branch)throw new RuntimeException('Quotation source belongs to another customer.');
@@ -297,7 +298,7 @@ function sales_order_source_admission($number,$type,$operation,$order)
     if($requested===false || ($operation!=='add' && $requested!==$existing))dimension_financial_reference_failure();
     $id=$operation==='add'?$requested:$existing;
     if($id){
-        if(sales_agreement_lifecycle_rows('SELECT id FROM '.TB_PREF.'approval_drafts WHERE trans_type='.ST_SALESAGREEMENT.' ORDER BY id FOR UPDATE')===false)dimension_financial_reference_failure();
+        if(db_query_rows('SELECT id FROM '.TB_PREF.'approval_drafts WHERE trans_type='.ST_SALESAGREEMENT.' ORDER BY id FOR UPDATE')===false)dimension_financial_reference_failure();
         $source=sales_agreement_lifecycle_source($id);if(!$source)dimension_financial_reference_failure();
     }
     $state=array('id'=>$id,'source'=>$source,'operation'=>$operation,'context'=>dimension_financial_reference_context());

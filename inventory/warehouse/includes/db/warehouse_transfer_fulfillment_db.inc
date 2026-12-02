@@ -1,5 +1,6 @@
 <?php
 /** Persist standalone and explicitly valued linked stock custody on the core action trail. */
+require_once(__DIR__.'/../../../../includes/db/query_rows.inc');
 require_once __DIR__.'/warehouse_transfer_terminal_db.inc';
 require_once __DIR__.'/warehouse_material_transfer_fulfillment_db.inc';
 
@@ -15,7 +16,7 @@ function transfer_fulfillment_period_allowed($date)
     if (!transfer_core_context() || empty($GLOBALS['transaction_level'])
         || !is_string($date) || !preg_match('/^([0-9]{4})-([0-9]{2})-([0-9]{2})$/D', $date, $parts)
         || (int)$parts[1] < 1000 || !checkdate((int)$parts[2], (int)$parts[3], (int)$parts[1])) return false;
-    $rows = transfer_core_rows('SELECT name,value FROM '.TB_PREF."sys_prefs WHERE name IN ('f_year','gl_closing_date') ORDER BY name FOR UPDATE");
+    $rows = db_query_rows('SELECT name,value FROM '.TB_PREF."sys_prefs WHERE name IN ('f_year','gl_closing_date') ORDER BY name FOR UPDATE");
     if (!$rows || count($rows) !== 2) return false;
     $prefs = array();
     foreach ($rows as $row) $prefs[$row['name']] = $row['value'];
@@ -26,7 +27,7 @@ function transfer_fulfillment_period_allowed($date)
     if ($closing !== '' && (!preg_match('/^([0-9]{4})-([0-9]{2})-([0-9]{2})$/D', $closing, $parts)
         || (int)$parts[1] < 1000 || !checkdate((int)$parts[2], (int)$parts[3], (int)$parts[1])
         || $date <= $closing)) return false;
-    $years = transfer_core_rows('SELECT id,closed FROM '.TB_PREF.'fiscal_year WHERE begin<='
+    $years = db_query_rows('SELECT id,closed FROM '.TB_PREF.'fiscal_year WHERE begin<='
         .db_escape($date).' AND end>='.db_escape($date).' ORDER BY id FOR UPDATE');
     // Ambiguous/absent or closed years cannot acquire new posting authority.
     return $years && count($years) === 1 && (string)$years[0]['closed'] === '0'
@@ -38,8 +39,8 @@ function transfer_fulfillment_period_allowed($date)
 function transfer_fulfillment_source($identity)
 {
     if (!transfer_core_context() || !($identity = dimension_writer_reference_id($identity))) return false;
-    $headers = transfer_core_rows('SELECT * FROM '.TB_PREF.'wh_transfer_orders WHERE transfer_id='.$identity.' FOR UPDATE');
-    $lines = transfer_core_rows('SELECT * FROM '.TB_PREF.'wh_transfer_order_lines WHERE transfer_id='.$identity.' ORDER BY line_id FOR UPDATE');
+    $headers = db_query_rows('SELECT * FROM '.TB_PREF.'wh_transfer_orders WHERE transfer_id='.$identity.' FOR UPDATE');
+    $lines = db_query_rows('SELECT * FROM '.TB_PREF.'wh_transfer_order_lines WHERE transfer_id='.$identity.' ORDER BY line_id FOR UPDATE');
     return $headers && count($headers) === 1 && $lines ? array('header'=>$headers[0], 'lines'=>$lines) : false;
 }
 
@@ -47,7 +48,7 @@ function transfer_fulfillment_source($identity)
 function transfer_fulfillment_equal($left, $right)
 {
     return is_array($left) && is_array($right)
-        && transfer_core_source_fingerprint($left) === transfer_core_source_fingerprint($right);
+        && warehouse_core_source_fingerprint($left) === warehouse_core_source_fingerprint($right);
 }
 
 /** Bind every raw movement column, including retained JSON, rather than amounts alone. */
@@ -59,10 +60,10 @@ function transfer_fulfillment_movement_hash($moves)
         if (!dimension_writer_reference_id($id)) return false;
         $ids[] = (int)$id;
     }
-    $rows = transfer_core_rows('SELECT * FROM '.TB_PREF.'stock_moves WHERE trans_id IN ('
+    $rows = db_query_rows('SELECT * FROM '.TB_PREF.'stock_moves WHERE trans_id IN ('
         .implode(',', $ids).') ORDER BY trans_id FOR UPDATE');
     return $rows && count($rows) === count($ids)
-        ? transfer_core_source_fingerprint(array('header'=>array(), 'lines'=>$rows)) : false;
+        ? warehouse_core_source_fingerprint(array('header'=>array(), 'lines'=>$rows)) : false;
 }
 
 /** Validate an exact source transition and its actual, locked movement identities. */
@@ -94,7 +95,7 @@ function transfer_fulfillment_transition($before, $after, $event, $actor, $date,
         if ($qty == 0) { if (isset($moves[$id])) return false; continue; }
         if (!isset($moves[$id]) || !dimension_writer_reference_id($moves[$id]) || isset($used[$moves[$id]])) return false;
         $used[$moves[$id]] = true;
-        $rows = transfer_core_rows('SELECT * FROM '.TB_PREF.'stock_moves WHERE trans_id='.(int)$moves[$id].' FOR UPDATE');
+        $rows = db_query_rows('SELECT * FROM '.TB_PREF.'stock_moves WHERE trans_id='.(int)$moves[$id].' FOR UPDATE');
         if (!$rows || count($rows) !== 1) return false;
         $move = $rows[0];
         if ((int)$move['type'] !== ST_LOCTRANSFER || !dimension_writer_reference_id($move['trans_no'])
@@ -112,7 +113,7 @@ function transfer_fulfillment_transition($before, $after, $event, $actor, $date,
     if (count($used) !== count($moves) || $trans_no === null) return false;
     // A transaction identity must contain exactly this event's moves, not a
     // colliding generic location transfer or an extra unbound line.
-    $all = transfer_core_rows('SELECT trans_id FROM '.TB_PREF.'stock_moves WHERE type='.ST_LOCTRANSFER
+    $all = db_query_rows('SELECT trans_id FROM '.TB_PREF.'stock_moves WHERE type='.ST_LOCTRANSFER
         .' AND trans_no='.$trans_no.' ORDER BY trans_id FOR UPDATE');
     if (!$all || count($all) !== count($used)) return false;
     foreach ($all as $row) if (!isset($used[$row['trans_id']])) return false;
@@ -151,9 +152,9 @@ function transfer_fulfillment_custody($identity)
             || $receipt['schema'] !== 'transfer-stock-'.$event.($material === null ? '-v1' : '-v2') || $receipt['transfer_id'] !== $identity
             || $receipt['company_sha256'] !== transfer_core_context(true)) return false;
         $unsigned = $action; $unsigned['draft_data_snapshot'] = null;
-        if ($receipt['history_sha256'] !== transfer_core_source_fingerprint(array('header'=>array(),
+        if ($receipt['history_sha256'] !== warehouse_core_source_fingerprint(array('header'=>array(),
                 'lines'=>array_merge($prefix['drafts'], $prefix['actions'])))
-            || $receipt['action_sha256'] !== transfer_core_source_fingerprint(array('header'=>$unsigned, 'lines'=>array()))) return false;
+            || $receipt['action_sha256'] !== warehouse_core_source_fingerprint(array('header'=>$unsigned, 'lines'=>array()))) return false;
         if ($current === null) {
             if ($material !== null) {
                 if (!isset($receipt['material']) || !is_array($receipt['material'])
@@ -211,13 +212,13 @@ function transfer_fulfillment_record($identity, $custody, $event, $date, $moves)
     $id = add_approval_action($custody['draft']['id'], 'stock_'.$event, null,
         $custody['draft']['current_level'], null, null, null);
     if (!$id) return false;
-    $rows = transfer_core_rows('SELECT * FROM '.TB_PREF.'approval_actions WHERE id='.(int)$id.' FOR UPDATE');
+    $rows = db_query_rows('SELECT * FROM '.TB_PREF.'approval_actions WHERE id='.(int)$id.' FOR UPDATE');
     if (!$rows || count($rows) !== 1) return false;
     $receipt = array('schema'=>'transfer-stock-'.$event.($linked ? '-v2' : '-v1'), 'transfer_id'=>$identity,
         'company_sha256'=>transfer_core_context(true),
-        'history_sha256'=>transfer_core_source_fingerprint(array('header'=>array(),
+        'history_sha256'=>warehouse_core_source_fingerprint(array('header'=>array(),
             'lines'=>array_merge($history['drafts'], $history['actions']))),
-        'action_sha256'=>transfer_core_source_fingerprint(array('header'=>$rows[0], 'lines'=>array())),
+        'action_sha256'=>warehouse_core_source_fingerprint(array('header'=>$rows[0], 'lines'=>array())),
         'date'=>$date, 'before'=>$before, 'after'=>$after, 'moves'=>$moves,
         'movement_sha256'=>transfer_fulfillment_movement_hash($moves));
     if ($linked) $receipt['material'] = array('origin'=>$custody['material_origin'],

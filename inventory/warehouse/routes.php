@@ -47,33 +47,13 @@ function warehouse_route_post_fields_are_scalar($field_names) {
 }
 
 /**
- * Check whether a submitted value is a non-negative integer string.
- *
- * @param mixed $value Submitted value.
- * @param int $max_value Maximum accepted value.
- * @return bool
- */
-function warehouse_route_is_non_negative_integer($value, $max_value = 2147483647) {
-	if (!is_scalar($value) || !preg_match('/^\d+$/', trim((string)$value))) {
-		return false;
-	}
-
-	$value = trim((string)$value);
-	if (strlen($value) > 10) {
-		return false;
-	}
-
-	return (int)$value <= $max_value;
-}
-
-/**
  * Check whether a submitted value is a positive integer string.
  *
  * @param mixed $value Submitted value.
  * @return bool
  */
 function warehouse_route_is_positive_integer($value) {
-	return warehouse_route_is_non_negative_integer($value) && (int)$value > 0;
+	return warehouse_is_non_negative_integer($value) && (int)$value > 0;
 }
 
 simple_page_mode(true);
@@ -115,7 +95,7 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 		set_focus('route_type');
 	}
 
-	if ($input_error == 0 && !warehouse_route_is_non_negative_integer($sequence)) {
+	if ($input_error == 0 && !warehouse_is_non_negative_integer($sequence)) {
 		$input_error = 1;
 		display_error(_('Sequence must be a non-negative integer.'));
 		set_focus('sequence');
@@ -231,13 +211,13 @@ if (isset($_POST['AddRule']) && get_post('edit_route_id')) {
 	}
 
 	$rule_sequence = get_post('rule_sequence');
-	if ($input_error == 0 && !warehouse_route_is_non_negative_integer($rule_sequence)) {
+	if ($input_error == 0 && !warehouse_is_non_negative_integer($rule_sequence)) {
 		$input_error = 1;
 		display_error(_('Rule sequence must be a non-negative integer.'));
 	}
 
 	$delay_days = get_post('rule_delay_days');
-	if ($input_error == 0 && !warehouse_route_is_non_negative_integer($delay_days, 3650)) {
+	if ($input_error == 0 && !warehouse_is_non_negative_integer($delay_days, 3650)) {
 		$input_error = 1;
 		display_error(_('Delay days must be a non-negative integer.'));
 	}

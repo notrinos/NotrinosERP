@@ -1,5 +1,6 @@
 <?php
 /** Native standalone draft header maintenance retains source and core custody. */
+require_once(__DIR__.'/../../../../includes/db/query_rows.inc');
 require_once __DIR__.'/warehouse_material_line_db.inc';
 
 /** Validate native header inputs and compare their actual escaped DB values. */
@@ -19,9 +20,9 @@ function material_header_values($type, $location, $date, $required, $reference, 
         'reference'=>$reference === '' ? null : $reference, 'memo'=>$memo === '' ? null : $memo);
     $select = array();
     foreach ($values as $field=>$value) $select[] = ($value === null ? 'NULL' : db_escape($value)).' AS '.$field;
-    $rows = material_core_rows('SELECT '.implode(',', $select));
+    $rows = db_query_rows('SELECT '.implode(',', $select));
     if (!$rows) return false;
-    $lengths = material_core_rows('SELECT CHAR_LENGTH('.db_escape($rows[0]['warehouse_loc_code']).') AS location_length,'
+    $lengths = db_query_rows('SELECT CHAR_LENGTH('.db_escape($rows[0]['warehouse_loc_code']).') AS location_length,'
         .'CHAR_LENGTH('.db_escape($rows[0]['reference']).') AS reference_length,'
         .'OCTET_LENGTH('.db_escape($rows[0]['memo']).') AS memo_length');
     return $lengths && (int)$lengths[0]['location_length'] <= 5 && (int)$lengths[0]['reference_length'] <= 60
@@ -46,7 +47,7 @@ function write_standalone_material_header($request_id, $type, $location, $date, 
         foreach ($history['drafts'] as $draft)
             if (!in_array((int)$draft['status'], array(APPROVAL_STATUS_REJECTED, APPROVAL_STATUS_CANCELLED), true)
                 || (int)$draft['submitted_by'] !== (int)$source['header']['requested_by']) { cancel_transaction(); return false; }
-        $locations = material_core_rows('SELECT loc_code,inactive FROM '.TB_PREF.'locations WHERE loc_code='
+        $locations = db_query_rows('SELECT loc_code,inactive FROM '.TB_PREF.'locations WHERE loc_code='
             .db_escape($values['warehouse_loc_code']).' FOR UPDATE');
         if (!$locations || $locations[0]['loc_code'] !== $values['warehouse_loc_code']
             || ($locations[0]['inactive'] && $source['header']['warehouse_loc_code'] !== $values['warehouse_loc_code'])) {
@@ -55,7 +56,7 @@ function write_standalone_material_header($request_id, $type, $location, $date, 
         $result = dimension_ordinary_master_write('wh_material_requests', $identity, array(),
             function($ignored) use ($identity, $values, $source, $history, $context) {
                 if (material_core_context() !== $context) return false;
-                $now = material_core_rows('SELECT NOW() AS updated_at');
+                $now = db_query_rows('SELECT NOW() AS updated_at');
                 if (!$now) return false;
                 $expected = $source;
                 $expected['header'] = array_merge($source['header'], $values, $now[0]);
@@ -64,7 +65,7 @@ function write_standalone_material_header($request_id, $type, $location, $date, 
                     $sets[] = $field.'='.($value === null ? 'NULL' : db_escape($value));
                 if (!db_query('UPDATE '.TB_PREF.'wh_material_requests SET '.implode(',', $sets).' WHERE request_id='.$identity)) return false;
                 $current = material_line_source($identity);
-                return $current && material_core_source_fingerprint($current) === material_core_source_fingerprint($expected)
+                return $current && warehouse_core_source_fingerprint($current) === warehouse_core_source_fingerprint($expected)
                     && material_core_history($identity) === $history && material_core_context() === $context;
             }, true);
         if (!$result || material_core_context() !== $context || !commit_transaction()) { cancel_transaction(); return false; }

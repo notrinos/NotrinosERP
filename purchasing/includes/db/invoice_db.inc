@@ -224,7 +224,7 @@ function add_supp_invoice(&$supp_trans, $options = array()) {
 		display_error($classification_refusal->getMessage());
 		return false;
 	}
-	$planned_header = purchasing_receipt_header_pair($classification_plan);
+	$planned_header = dimension_source_revision_plan_header_pair($classification_plan);
 	if ($planned_header !== null) {
 		$dim = $planned_header[1];
 		$dim2 = $planned_header[2];
@@ -376,7 +376,7 @@ function add_supp_invoice(&$supp_trans, $options = array()) {
 			dimension_resolution_document_intent($supp_trans, 2)));
 		// DIM-PUR-003: a snapshotted line posts with its immutable pair; the item default above
 		// remains only for a legacy line.
-		$planned_pair = purchasing_receipt_line_pair($classification_plan, $line_no);
+		$planned_pair = dimension_source_revision_plan_line_pair($classification_plan, $line_no);
 		if ($planned_pair !== null) {
 			$dim = $planned_pair[1];
 			$dim2 = $planned_pair[2];

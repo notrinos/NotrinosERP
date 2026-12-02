@@ -27,21 +27,7 @@ page($_SESSION['page_title']);
 
 include_once($path_to_root . '/includes/ui.inc');
 include_once($path_to_root . '/inventory/warehouse/includes/db/warehouse_operations_db.inc');
-
-/**
- * Read an operation id from a submitted action button payload.
- *
- * @param string $action_key POST key for the clicked action button.
- * @return int Operation id, or 0 when missing/invalid.
- */
-function get_submitted_operation_id($action_key)
-{
-	if (!isset($_POST[$action_key]) || !is_scalar($_POST[$action_key]))
-		return 0;
-
-	$op_id = (int)$_POST[$action_key];
-	return $op_id > 0 ? $op_id : 0;
-}
+include_once($path_to_root . '/inventory/warehouse/includes/warehouse_ui.inc');
 
 /**
  * Validate and normalize receipt dashboard filter values.

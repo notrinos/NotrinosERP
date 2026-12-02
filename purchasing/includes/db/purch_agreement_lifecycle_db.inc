@@ -1,6 +1,8 @@
 <?php
 /** Current agreement status/renewal custody through the existing shared core. */
+require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once __DIR__.'/purch_agreement_tracking_db.inc';
+require_once(__DIR__.'/../../../includes/agreement_rules.inc');
 require_once __DIR__ . '/purchasing_custom_data.inc';
 
 /** Bind a native command to actor, role, company configuration and connection. */
@@ -12,16 +14,6 @@ function purch_agreement_lifecycle_context($portable = false)
     $company = array($user->cur_con, $db_connections[$user->cur_con]);
     return hash('sha256', serialize($portable ? $company : array($company, $user->user, $user->access,
         is_object($db) ? spl_object_hash($db) : $db)));
-}
-
-/** Read exact current rows through the normal driver, without optional-store inference. */
-function purch_agreement_lifecycle_rows($sql)
-{
-    $rows = db_query($sql);
-    if (!$rows) return false;
-    $result = array();
-    while ($row = db_fetch_assoc($rows)) $result[] = $row;
-    return $result;
 }
 
 /** Normalize intrinsic DB values across PHP/PDO runtimes, preserving null and raw JSON. */
@@ -37,18 +29,18 @@ function purch_agreement_lifecycle_canonical($source)
 /** Lock this core family first, matching native draft/Entity maintenance. */
 function lock_purchase_agreement_core_action($draft = null, $actor = null)
 {
-    if (!function_exists('is_purch_agreement_line_data_valid')) require_once __DIR__.'/purch_agreement_db.inc';
+    if (!function_exists('update_agreement_fulfillment')) require_once __DIR__.'/purch_agreement_db.inc';
     if (!purch_agreement_lifecycle_context() || empty($GLOBALS['transaction_level'])) return false;
     if ($actor !== null && ((int)$actor['user_id'] !== (int)$_SESSION['wa_current_user']->user
         || (int)$actor['role_id'] !== (int)$_SESSION['wa_current_user']->access)) return false;
-    return purch_agreement_lifecycle_rows('SELECT id FROM '.TB_PREF.'approval_drafts WHERE trans_type='
+    return db_query_rows('SELECT id FROM '.TB_PREF.'approval_drafts WHERE trans_type='
         .ST_PURCHAGREEMENT.' ORDER BY id FOR UPDATE') !== false;
 }
 
 /** Decode every family identity through the core; unknown custody is never absence. */
 function purch_agreement_lifecycle_history($id)
 {
-    $rows = purch_agreement_lifecycle_rows('SELECT * FROM '.TB_PREF.'approval_drafts WHERE trans_type='
+    $rows = db_query_rows('SELECT * FROM '.TB_PREF.'approval_drafts WHERE trans_type='
         .ST_PURCHAGREEMENT.' ORDER BY id FOR UPDATE');
     if ($rows === false || !function_exists('get_approval_workflow_service')) return false;
     $history = array(); $service = get_approval_workflow_service();
@@ -63,19 +55,19 @@ function purch_agreement_lifecycle_history($id)
 /** Lock parent, actual linked effects, then children in the established native order. */
 function purch_agreement_lifecycle_source($id)
 {
-    $headers = purch_agreement_lifecycle_rows('SELECT * FROM '.TB_PREF.'purch_agreements WHERE id='.$id.' FOR UPDATE');
+    $headers = db_query_rows('SELECT * FROM '.TB_PREF.'purch_agreements WHERE id='.$id.' FOR UPDATE');
     if (!$headers || count($headers) !== 1) return false;
-    $effects = purch_agreement_lifecycle_rows('SELECT po.order_no,detail.* FROM '.TB_PREF.'purch_orders po LEFT JOIN '
+    $effects = db_query_rows('SELECT po.order_no,detail.* FROM '.TB_PREF.'purch_orders po LEFT JOIN '
         .TB_PREF.'purch_order_details detail ON detail.order_no=po.order_no WHERE po.agreement_id='.$id
         .' ORDER BY po.order_no,detail.po_detail_item FOR UPDATE');
-    $lines = purch_agreement_lifecycle_rows('SELECT * FROM '.TB_PREF.'purch_agreement_lines WHERE agreement_id='.$id.' ORDER BY id FOR UPDATE');
+    $lines = db_query_rows('SELECT * FROM '.TB_PREF.'purch_agreement_lines WHERE agreement_id='.$id.' ORDER BY id FOR UPDATE');
     // Native conversion also takes location before supplier. All owner rows
     // precede Dimension masters; review-name reads below only reacquire these.
     $header = $headers[0];
     foreach (array('SELECT loc_code FROM '.TB_PREF.'locations WHERE loc_code='.db_escape($header['delivery_location']).' FOR UPDATE',
         'SELECT supplier_id FROM '.TB_PREF.'suppliers WHERE supplier_id='.(int)$header['supplier_id'].' FOR UPDATE',
         'SELECT id FROM '.TB_PREF.'users WHERE id='.(int)$header['buyer_id'].' FOR UPDATE') as $query)
-        if (purch_agreement_lifecycle_rows($query) === false) return false;
+        if (db_query_rows($query) === false) return false;
     return $effects === false || $lines === false ? false : array('header'=>$headers[0], 'lines'=>$lines, 'effects'=>$effects);
 }
 
@@ -123,7 +115,7 @@ function purch_agreement_lifecycle_write($identity, $callback, $core = false)
             if ($axis) $locks[$axis] = $axis;
         }
         sort($locks,SORT_NUMERIC);
-        foreach ($locks as $lock) if (purch_agreement_lifecycle_rows('SELECT id FROM '.TB_PREF.'dimensions WHERE id='.$lock.' FOR UPDATE') === false) { cancel_transaction(); return false; }
+        foreach ($locks as $lock) if (db_query_rows('SELECT id FROM '.TB_PREF.'dimensions WHERE id='.$lock.' FOR UPDATE') === false) { cancel_transaction(); return false; }
         foreach ($source['lines'] as $line)
             if (!dimension_ordinary_master_write('purch_agreement_lines', $line['id'], array(), function($admitted) { return true; }, true)) {
                 cancel_transaction(); return false;
@@ -160,19 +152,6 @@ function purch_agreement_lifecycle_store($source, $changes)
     },true);
 }
 
-/** Add command metadata without decoding opaque JSON into an empty replacement. */
-function purch_agreement_lifecycle_metadata($raw, $fields)
-{
-    if ($raw === null || $raw === '') $data = array();
-    else {
-        $data = json_decode($raw,true);
-        if (!is_array($data) || dimension_master_payload_references($raw) === false) return false;
-    }
-    foreach ($fields as $key=>$value) $data[$key] = $value;
-    $next = json_encode($data);
-    return is_string($next) && dimension_master_payload_transition($raw,$next) !== false ? $next : false;
-}
-
 /** Current state-machine transition; confirmation is an admitted core execution only. */
 function purch_agreement_lifecycle_transition($identity, $status, $reason = '', $core = false)
 {
@@ -191,7 +170,7 @@ function purch_agreement_lifecycle_transition($identity, $status, $reason = '', 
             || ($header['date_end'] && $header['date_end'] !== '0000-00-00' && $header['date_end'] < date2sql(Today())))) return false;
         $changes = array('status'=>$status,'inactive'=>in_array($status,array('expired','cancelled'),true) ? 1 : 0);
         if ($reason !== '') {
-            $json = purch_agreement_lifecycle_metadata($header['custom_data'],array('status_reason_'.$status=>$reason));
+            $json = agreement_lifecycle_metadata($header['custom_data'],array('status_reason_'.$status=>$reason));
             if ($json === false) return false;
             $changes['custom_data'] = $json;
         }
@@ -209,7 +188,7 @@ function purch_agreement_review_valid($source)
     if (!$source || $source['header']['status'] !== 'draft' || !$source['lines'] || $source['effects']) return false;
     $total = 0;
     foreach ($source['lines'] as $line) {
-        if (!is_purch_agreement_line_data_valid($line['committed_qty'],$line['unit_price'],$line['discount_percent'],
+        if (!agreement_line_data_is_valid($line['committed_qty'],$line['unit_price'],$line['discount_percent'],
             $line['min_qty_per_order'],$line['price_valid_until']) || trim($line['stock_id']) === '') return false;
         $total += (float)$line['committed_qty'] * (float)$line['unit_price'] * (1-(float)$line['discount_percent']/100);
     }
@@ -221,16 +200,16 @@ function purch_agreement_review_valid($source)
 function purch_agreement_review_data($source)
 {
     $header = $source['header']; $data = array('agreement_id'=>(int)$header['id']);
-    $supplier = purch_agreement_lifecycle_rows('SELECT supp_name FROM '.TB_PREF.'suppliers WHERE supplier_id='.(int)$header['supplier_id'].' AND inactive=0 FOR UPDATE');
+    $supplier = db_query_rows('SELECT supp_name FROM '.TB_PREF.'suppliers WHERE supplier_id='.(int)$header['supplier_id'].' AND inactive=0 FOR UPDATE');
     if (!$supplier || count($supplier) !== 1) return false;
     $data['supplier_name'] = $supplier[0]['supp_name']; $data['buyer_name'] = ''; $data['delivery_location_name'] = '';
     if ((int)$header['buyer_id']) {
-        $buyer = purch_agreement_lifecycle_rows('SELECT real_name FROM '.TB_PREF.'users WHERE id='.(int)$header['buyer_id'].' AND inactive=0 FOR UPDATE');
+        $buyer = db_query_rows('SELECT real_name FROM '.TB_PREF.'users WHERE id='.(int)$header['buyer_id'].' AND inactive=0 FOR UPDATE');
         if (!$buyer || count($buyer) !== 1) return false;
         $data['buyer_name'] = $buyer[0]['real_name'];
     }
     if ($header['delivery_location'] !== '') {
-        $location = purch_agreement_lifecycle_rows('SELECT location_name FROM '.TB_PREF.'locations WHERE loc_code='.db_escape($header['delivery_location']).' AND inactive=0 FOR UPDATE');
+        $location = db_query_rows('SELECT location_name FROM '.TB_PREF.'locations WHERE loc_code='.db_escape($header['delivery_location']).' AND inactive=0 FOR UPDATE');
         if (!$location || count($location) !== 1) return false;
         $data['delivery_location_name'] = $location[0]['location_name'];
     }
@@ -308,7 +287,7 @@ function validate_purchase_agreement_core_action($action,$data,$draft,$actor,$co
 /** Verify actual core publication, not a successful-looking return array. */
 function purch_agreement_core_published($identity,$data,$status,$before = null)
 {
-    $rows = purch_agreement_lifecycle_rows('SELECT * FROM '.TB_PREF.'approval_drafts WHERE id='.(int)$identity.' FOR UPDATE');
+    $rows = db_query_rows('SELECT * FROM '.TB_PREF.'approval_drafts WHERE id='.(int)$identity.' FOR UPDATE');
     if (!$rows || count($rows) !== 1) return false;
     $row = $rows[0];
     if ((int)$row['trans_type'] !== ST_PURCHAGREEMENT || (int)$row['status'] !== (int)$status
@@ -339,7 +318,7 @@ function execute_purchase_agreement_core_action($action,$data,$draft_id,$comment
         if ($source['header']['status'] !== 'draft') return false;
         $fields = $action === 'reject' ? array('approval_rejection_reason'=>$comments,'approval_rejected_draft_id'=>(int)$draft_id)
             : array('approval_cancel_reason'=>$comments,'approval_cancelled_draft_id'=>(int)$draft_id);
-        $json = purch_agreement_lifecycle_metadata($source['header']['custom_data'],$fields);
+        $json = agreement_lifecycle_metadata($source['header']['custom_data'],$fields);
         if ($json === false || !purch_agreement_lifecycle_store($source,array('custom_data'=>$json))) return false;
         return array('changes'=>array('custom_data'=>$json),'result'=>true);
     },true);
@@ -372,7 +351,7 @@ function renew_purchase_agreement($identity)
         if (empty($header['auto_renew']) || !in_array($header['status'],array('confirmed','active'),true)
             || !$header['date_end'] || $header['date_end'] === '0000-00-00' || $header['date_end'] >= date2sql(Today())
             || (int)$header['renewal_period_months'] < 1 || !$source['lines']) return false;
-        $metadata = purch_agreement_lifecycle_metadata($header['custom_data'],array());
+        $metadata = agreement_lifecycle_metadata($header['custom_data'],array());
         if ($metadata === false) return false;
         $existing = json_decode($metadata,true);
         if (!empty($existing['renewed_to_agreement_id'])) return false;
@@ -391,7 +370,7 @@ function renew_purchase_agreement($identity)
         if (!$result) return false;
         if ($result['status'] === 'auto_approved' && date2sql($start) <= date2sql(Today()) && date2sql($end) >= date2sql(Today())
             && !activate_agreement($new)) return false;
-        $json = purch_agreement_lifecycle_metadata($header['custom_data'],array('renewed_to_agreement_id'=>(int)$new));
+        $json = agreement_lifecycle_metadata($header['custom_data'],array('renewed_to_agreement_id'=>(int)$new));
         $changes = array('custom_data'=>$json,'status'=>'expired','inactive'=>1);
         if ($json === false || !purch_agreement_lifecycle_store($source,$changes)) return false;
         $hook = array('old_id'=>(int)$header['id'],'new_id'=>(int)$new);hook_invoke_all('purch_agreement_renewed',$hook);

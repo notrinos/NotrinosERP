@@ -1,5 +1,6 @@
 <?php
 /** Material-request PO custody through the existing registered purchasing workflow. */
+require_once(__DIR__.'/../../../../includes/db/query_rows.inc');
 
 /** Verify native hook output and stored header/lines against the locked, immutable zero-price intent. */
 function verify_material_request_purchase_order_effect($intent, $cart, $number) {
@@ -75,8 +76,8 @@ function collect_material_request_purchase_order_data($snapshot) {
 	$data['material_request_conversion'] = array('version'=>2,
 		'request_id'=>(int)$snapshot['header']['request_id'],
 		'order_date'=>date2sql($snapshot['cart']->orig_order_date),
-		'source_sha256'=>material_core_source_fingerprint(array('header'=>$snapshot['header'], 'lines'=>$snapshot['lines'])),
-		'approved_custody_sha256'=>material_core_source_fingerprint(array(
+		'source_sha256'=>warehouse_core_source_fingerprint(array('header'=>$snapshot['header'], 'lines'=>$snapshot['lines'])),
+		'approved_custody_sha256'=>warehouse_core_source_fingerprint(array(
 			'header'=>array(), 'lines'=>array_merge($snapshot['material_custody']['history']['drafts'],
 				$snapshot['material_custody']['history']['actions']))));
 	return $data;
@@ -197,11 +198,11 @@ function release_material_po_completion() { return material_po_completion('clear
 function material_purchase_source_matches($snapshot, $header) {
 	$identity = (int)$snapshot['header']['request_id'];
 	$ids = array(); foreach ($snapshot['material_custody']['source']['lines'] as $line) $ids[] = (int)$line['line_id'];
-	return material_core_rows($snapshot['header_query']) === array($header)
-		&& material_core_rows($snapshot['line_query']) === $snapshot['lines']
+	return db_query_rows($snapshot['header_query']) === array($header)
+		&& db_query_rows($snapshot['line_query']) === $snapshot['lines']
 		&& material_core_history($identity) === $snapshot['material_custody']['history']
-		&& material_core_rows('SELECT id FROM '.TB_PREF.'purch_requisitions WHERE material_request_id='.$identity.' ORDER BY id FOR UPDATE') === array()
-		&& material_core_rows('SELECT id FROM '.TB_PREF.'purch_requisition_lines WHERE material_request_line_id IN ('
+		&& db_query_rows('SELECT id FROM '.TB_PREF.'purch_requisitions WHERE material_request_id='.$identity.' ORDER BY id FOR UPDATE') === array()
+		&& db_query_rows('SELECT id FROM '.TB_PREF.'purch_requisition_lines WHERE material_request_line_id IN ('
 			.implode(',', $ids).') ORDER BY id FOR UPDATE') === array();
 }
 

@@ -1017,7 +1017,7 @@ function get_putaway_bin_for_item($stock_id, $warehouse_loc_code, $qty) {
  * @param string $stock_id            Item code for error context.
  * @return string Trimmed text value, or empty string if missing/invalid.
  */
-function get_grn_post_text_field($key, &$validation_errors, $field_label, $stock_id) {
+function get_warehouse_post_text_field($key, &$validation_errors, $field_label, $stock_id) {
 	if (!isset($_POST[$key]) || $_POST[$key] === null)
 		return '';
 
@@ -1083,7 +1083,7 @@ function validate_grn_tracking_payload($po, &$validation_errors) {
 			}
 
 			$serial_data_key = 'serial_' . $line_no;
-			$serial_text = get_grn_post_text_field(
+			$serial_text = get_warehouse_post_text_field(
 				$serial_data_key,
 				$validation_errors,
 				_('Serial input'),
@@ -1169,7 +1169,7 @@ function validate_grn_tracking_payload($po, &$validation_errors) {
 
 		if (item_has_batch_tracking($stock_id)) {
 			$batch_no_key = 'batch_no_' . $line_no;
-			$batch_no = get_grn_post_text_field(
+			$batch_no = get_warehouse_post_text_field(
 				$batch_no_key,
 				$validation_errors,
 				_('Batch number'),
@@ -1204,14 +1204,14 @@ function validate_grn_tracking_payload($po, &$validation_errors) {
 			}
 
 			$expiry_key = 'batch_expiry_' . $line_no;
-			$expiry_date = get_grn_post_text_field(
+			$expiry_date = get_warehouse_post_text_field(
 				$expiry_key,
 				$validation_errors,
 				_('Batch expiry date'),
 				$stock_id
 			);
 			$mfg_key = 'batch_mfg_' . $line_no;
-			$mfg_date = get_grn_post_text_field(
+			$mfg_date = get_warehouse_post_text_field(
 				$mfg_key,
 				$validation_errors,
 				_('Batch manufacturing date'),
@@ -2360,32 +2360,6 @@ function process_delivery_tracking_and_wms($delivery, $delivery_no, $date_, $loc
 }
 
 /**
- * Get a delivery post text field and validate scalar shape.
- *
- * @param string $key               Post field key.
- * @param array  $validation_errors Output validation errors.
- * @param string $field_label       Human label.
- * @param string $stock_id          Item code for context.
- * @return string
- */
-function get_delivery_post_text_field($key, &$validation_errors, $field_label, $stock_id) {
-	if (!isset($_POST[$key]) || $_POST[$key] === null)
-		return '';
-
-	$value = $_POST[$key];
-	if (!is_scalar($value)) {
-		$validation_errors[] = sprintf(
-			_('%s for item %s must be plain text.'),
-			$field_label,
-			$stock_id
-		);
-		return '';
-	}
-
-	return trim((string)$value);
-}
-
-/**
  * Validate delivery serial/batch payload before stock mutation.
  *
  * @param object $delivery          Delivery cart object.
@@ -2438,7 +2412,7 @@ function validate_delivery_tracking_payload($delivery, $location, &$validation_e
 			}
 
 			$serial_data_key = 'delivery_serial_' . $line_no;
-			$serial_text = get_delivery_post_text_field(
+			$serial_text = get_warehouse_post_text_field(
 				$serial_data_key,
 				$validation_errors,
 				_('Delivery serial input'),
@@ -2556,7 +2530,7 @@ function validate_delivery_tracking_payload($delivery, $location, &$validation_e
 
 		if (item_has_batch_tracking($stock_id)) {
 			$batch_data_key = 'delivery_batch_' . $line_no;
-			$batch_text = get_delivery_post_text_field(
+			$batch_text = get_warehouse_post_text_field(
 				$batch_data_key,
 				$validation_errors,
 				_('Delivery batch input'),

@@ -1,5 +1,6 @@
 <?php
 /** Canonical generic demand CRUD delegates to the existing native commands. */
+require_once(__DIR__.'/../../../../includes/db/query_rows.inc');
 require_once __DIR__.'/warehouse_material_requests_db.inc';
 require_once __DIR__.'/warehouse_material_create_db.inc';
 require_once __DIR__.'/warehouse_material_remove_db.inc';
@@ -15,7 +16,7 @@ function material_entity_creation_state()
         'SELECT * FROM '.TB_PREF.'voided WHERE type='.ST_WH_MATERIAL_REQUEST.' ORDER BY id FOR UPDATE',
         'SELECT * FROM '.TB_PREF.'wh_material_request_lines ORDER BY line_id FOR UPDATE');
     foreach ($queries as $query) {
-        $rows = material_core_rows($query);
+        $rows = db_query_rows($query);
         if ($rows === false) return false;
         $state[] = $rows;
     }
@@ -44,7 +45,7 @@ function write_material_request_entity($owner, $operation, $key, $next, $validat
         if (!begin_transaction()) return false;
         $parent = $header ? $identity : (isset($next['request_id']) ? dimension_writer_reference_id($next['request_id']) : false);
         if (!$header && $identity !== null) {
-            $hint = material_core_rows('SELECT request_id FROM '.TB_PREF.$owner.' WHERE line_id='.$identity);
+            $hint = db_query_rows('SELECT request_id FROM '.TB_PREF.$owner.' WHERE line_id='.$identity);
             $parent = $hint ? dimension_writer_reference_id($hint[0]['request_id']) : false;
         }
         if (!$header && !$parent) { cancel_transaction(); return false; }
@@ -115,9 +116,9 @@ function write_material_request_entity($owner, $operation, $key, $next, $validat
             if ($header) {
                 $values = material_header_values($data['request_type'], $data['warehouse_loc_code'], $data['request_date'],
                     $data['required_date'], $data['reference'], $data['memo']);
-                $dependency = $values ? material_core_rows('SELECT loc_code FROM '.TB_PREF.'locations WHERE loc_code='
+                $dependency = $values ? db_query_rows('SELECT loc_code FROM '.TB_PREF.'locations WHERE loc_code='
                     .db_escape($values['warehouse_loc_code']).' FOR UPDATE') : false;
-            } else $dependency = material_core_rows('SELECT stock_id FROM '.TB_PREF.'stock_master WHERE stock_id='
+            } else $dependency = db_query_rows('SELECT stock_id FROM '.TB_PREF.'stock_master WHERE stock_id='
                 .db_escape($old['stock_id']).' FOR UPDATE');
             if (!$dependency) { cancel_transaction(); return false; }
         }
@@ -125,9 +126,9 @@ function write_material_request_entity($owner, $operation, $key, $next, $validat
             ? dimension_ordinary_master_write($owner, $identity, array('custom_data'=>$next['custom_data']), $persist, true)
             : $persist(array());
         if ($result && $header && $operation === 'delete') {
-            $result = material_core_rows('SELECT request_id FROM '.TB_PREF.$owner.' WHERE request_id='.$identity.' FOR UPDATE') === array()
-                && material_core_rows('SELECT line_id FROM '.TB_PREF.'wh_material_request_lines WHERE request_id='.$identity.' FOR UPDATE') === array()
-                && material_core_rows('SELECT id FROM '.TB_PREF.'purch_requisitions WHERE material_request_id='.$identity.' FOR UPDATE') === array()
+            $result = db_query_rows('SELECT request_id FROM '.TB_PREF.$owner.' WHERE request_id='.$identity.' FOR UPDATE') === array()
+                && db_query_rows('SELECT line_id FROM '.TB_PREF.'wh_material_request_lines WHERE request_id='.$identity.' FOR UPDATE') === array()
+                && db_query_rows('SELECT id FROM '.TB_PREF.'purch_requisitions WHERE material_request_id='.$identity.' FOR UPDATE') === array()
                 && material_core_history($identity) === $history;
         }
         if (!$result || material_core_context() !== $context || !commit_transaction()) { cancel_transaction(); return false; }
@@ -179,7 +180,7 @@ function write_material_entity_metadata($owner, $identity, $parent, $payload, $c
         function($ignored) use ($owner, $identity, $parent, $payload, $header, $source, $expected, $history, $context, $master_query) {
             if ($context !== material_core_context() || material_line_source($parent) !== $source
                 || material_core_history($parent) !== $history) return false;
-            $masters = $master_query ? material_core_rows($master_query) : array();
+            $masters = $master_query ? db_query_rows($master_query) : array();
             if ($masters === false) return false;
             // Suppress the header's automatic updated_at effect: the native
             // header command already owns that timestamp and its verification.
@@ -187,8 +188,8 @@ function write_material_entity_metadata($owner, $identity, $parent, $payload, $c
                 .($header ? ',updated_at=updated_at' : '').' WHERE '.($header ? 'request_id' : 'line_id').'='.(int)$identity;
             if (!db_query($sql)) return false;
             $current = material_line_source($parent);
-            return $current && material_core_source_fingerprint($current) === material_core_source_fingerprint($expected)
+            return $current && warehouse_core_source_fingerprint($current) === warehouse_core_source_fingerprint($expected)
                 && material_core_history($parent) === $history && material_core_context() === $context
-                && (!$master_query || material_core_rows($master_query) === $masters);
+                && (!$master_query || db_query_rows($master_query) === $masters);
         }, true);
 }

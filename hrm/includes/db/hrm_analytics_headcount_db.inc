@@ -9,6 +9,7 @@
  * fixed small-cohort policy, stores hashes/aggregate evidence only, and denies
  * export, drill-down, HR mutation, payroll mutation and network authority.
  */
+require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
 include_once($path_to_root.'/hrm/includes/db/hrm_analytics_catalog_db.inc');
 
@@ -17,24 +18,6 @@ function hrm_anl_001_headcount_runtime_fail(&$error, $code)
 {
     $error = $code;
     return false;
-}
-
-/** @return array|false */
-function hrm_anl_001_headcount_runtime_rows($sql)
-{
-    $result = db_query($sql);
-    if (!$result) return false;
-    $rows = array();
-    while ($row = db_fetch_assoc($result)) $rows[] = $row;
-    return $rows;
-}
-
-/** @return array|false */
-function hrm_anl_001_headcount_runtime_one($sql)
-{
-    $result = db_query($sql);
-    if (!$result || db_num_rows($result) !== 1) return false;
-    return db_fetch_assoc($result);
 }
 
 /** @return bool */
@@ -70,8 +53,8 @@ function hrm_anl_001_headcount_active_catalog($as_of_utc, &$error = null)
         .' AND policy_sha256='.db_escape($policy['policy_sha256'])
         .' AND valid_from<='.db_escape($as_of_utc).' AND expires_at>'.db_escape($as_of_utc)
         .' ORDER BY valid_from DESC,suppression_policy_id DESC LIMIT 2';
-    $metric_rows = hrm_anl_001_headcount_runtime_rows($metric_sql);
-    $policy_rows = hrm_anl_001_headcount_runtime_rows($policy_sql);
+    $metric_rows = db_query_rows($metric_sql);
+    $policy_rows = db_query_rows($policy_sql);
     if ($metric_rows === false || $policy_rows === false || count($metric_rows) !== 1 || count($policy_rows) !== 1)
         return hrm_anl_001_headcount_runtime_fail($error, 'approved_headcount_catalog_missing_or_ambiguous');
     $metric = $metric_rows[0];
@@ -109,9 +92,9 @@ function hrm_anl_001_headcount_source_totals($as_of_utc, &$error = null)
 {
     if (!hrm_anl_001_headcount_datetime($as_of_utc)) return hrm_anl_001_headcount_runtime_fail($error, 'as_of_utc_invalid');
     $where = hrm_anl_001_headcount_effective_where(substr($as_of_utc, 0, 10));
-    $primary = hrm_anl_001_headcount_runtime_one('SELECT COUNT(*) active_count FROM '.TB_PREF.'employees e WHERE '.$where);
+    $primary = db_query_single_row('SELECT COUNT(*) active_count FROM '.TB_PREF.'employees e WHERE '.$where);
     if ($primary === false || !isset($primary['active_count'])) return hrm_anl_001_headcount_runtime_fail($error, 'headcount_primary_query_failed');
-    $groups = hrm_anl_001_headcount_runtime_rows('SELECT e.department_id,COUNT(*) active_count FROM '.TB_PREF.'employees e WHERE '.$where.' GROUP BY e.department_id ORDER BY e.department_id');
+    $groups = db_query_rows('SELECT e.department_id,COUNT(*) active_count FROM '.TB_PREF.'employees e WHERE '.$where.' GROUP BY e.department_id ORDER BY e.department_id');
     if ($groups === false) return hrm_anl_001_headcount_runtime_fail($error, 'headcount_reconciliation_query_failed');
     $normalized = array();
     foreach ($groups as $row) {
@@ -123,17 +106,17 @@ function hrm_anl_001_headcount_source_totals($as_of_utc, &$error = null)
 /** @return array|false */
 function hrm_anl_001_headcount_existing_evidence($company, $request_sha256, $result_sha256, $query_sha256, &$error = null)
 {
-    $request_rows = hrm_anl_001_headcount_runtime_rows('SELECT * FROM '.TB_PREF.'hrm_anl_001_snapshot_requests WHERE company_id='.(int)$company.' AND request_sha256='.db_escape($request_sha256).' LIMIT 2');
+    $request_rows = db_query_rows('SELECT * FROM '.TB_PREF.'hrm_anl_001_snapshot_requests WHERE company_id='.(int)$company.' AND request_sha256='.db_escape($request_sha256).' LIMIT 2');
     if ($request_rows === false) return hrm_anl_001_headcount_runtime_fail($error, 'snapshot_request_lookup_failed');
     if (count($request_rows) === 0) return null;
     if (count($request_rows) !== 1) return hrm_anl_001_headcount_runtime_fail($error, 'snapshot_request_duplicate_state');
     $request = $request_rows[0];
-    $snapshot_rows = hrm_anl_001_headcount_runtime_rows('SELECT * FROM '.TB_PREF.'hrm_anl_001_snapshots WHERE company_id='.(int)$company.' AND snapshot_request_id='.(int)$request['snapshot_request_id'].' LIMIT 2');
+    $snapshot_rows = db_query_rows('SELECT * FROM '.TB_PREF.'hrm_anl_001_snapshots WHERE company_id='.(int)$company.' AND snapshot_request_id='.(int)$request['snapshot_request_id'].' LIMIT 2');
     if ($snapshot_rows === false || count($snapshot_rows) !== 1) return hrm_anl_001_headcount_runtime_fail($error, 'snapshot_evidence_incomplete');
     $snapshot = $snapshot_rows[0];
     if (!isset($snapshot['result_sha256']) || !hash_equals((string)$snapshot['result_sha256'], (string)$result_sha256))
         return hrm_anl_001_headcount_runtime_fail($error, 'snapshot_result_hash_mismatch');
-    $audit_rows = hrm_anl_001_headcount_runtime_rows('SELECT * FROM '.TB_PREF.'hrm_anl_001_query_audits WHERE company_id='.(int)$company.' AND snapshot_id='.(int)$snapshot['snapshot_id'].' AND query_sha256='.db_escape($query_sha256).' LIMIT 2');
+    $audit_rows = db_query_rows('SELECT * FROM '.TB_PREF.'hrm_anl_001_query_audits WHERE company_id='.(int)$company.' AND snapshot_id='.(int)$snapshot['snapshot_id'].' AND query_sha256='.db_escape($query_sha256).' LIMIT 2');
     if ($audit_rows === false || count($audit_rows) !== 1) return hrm_anl_001_headcount_runtime_fail($error, 'query_audit_evidence_incomplete');
     return array('request' => $request, 'snapshot' => $snapshot, 'audit' => $audit_rows[0]);
 }

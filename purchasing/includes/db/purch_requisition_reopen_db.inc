@@ -1,5 +1,6 @@
 <?php
 /** Reopen only through retained core approval custody; never grant approval. */
+require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once __DIR__.'/purch_requisition_header_db.inc';
 
 /** Bind both native owners before reading either company's restricted source. */
@@ -7,16 +8,6 @@ function purch_requisition_reopen_context()
 {
     $context = purch_requisition_header_context();
     return $context !== false && $_SESSION['wa_current_user']->can_access('SA_MATERIALREQUEST') ? $context : false;
-}
-
-/** Read associative current rows so retained comparisons are driver independent. */
-function purch_requisition_reopen_rows($sql)
-{
-    $result = db_query($sql);
-    if (!$result) return false;
-    $rows = array();
-    while ($row = db_fetch_assoc($result)) $rows[] = $row;
-    return $rows;
 }
 
 /** One-use cancellation validation, released at the owning SQL boundary. */
@@ -59,7 +50,7 @@ function release_purch_requisition_reopen_permit()
  */
 function purch_requisition_reopen_drafts($identity, $source, $approval)
 {
-    $rows = purch_requisition_reopen_rows('SELECT * FROM '.TB_PREF.'approval_drafts WHERE trans_type IN ('
+    $rows = db_query_rows('SELECT * FROM '.TB_PREF.'approval_drafts WHERE trans_type IN ('
         .ST_PURCHREQUISITION.','.ST_WH_MATERIAL_REQUEST.') ORDER BY id FOR UPDATE');
     if ($rows === false) return false;
     $matches = array();
@@ -89,7 +80,7 @@ function purch_requisition_reopen_history($drafts)
         $rows[] = $draft;
         $ids[] = (int)$draft['id'];
     }
-    $actions = purch_requisition_reopen_rows('SELECT * FROM '.TB_PREF.'approval_actions WHERE draft_id IN ('
+    $actions = db_query_rows('SELECT * FROM '.TB_PREF.'approval_actions WHERE draft_id IN ('
         .implode(',', $ids).') ORDER BY id FOR UPDATE');
     return $actions === false ? false : array('drafts'=>$rows, 'actions'=>$actions);
 }
@@ -142,23 +133,23 @@ function verify_purch_requisition_reopen_history($history, $identity, $source, $
  */
 function purch_requisition_reopen_source($identity, $status, $data)
 {
-    $headers = purch_requisition_reopen_rows('SELECT * FROM '.TB_PREF.'purch_requisitions WHERE id='.$identity.' FOR UPDATE');
+    $headers = db_query_rows('SELECT * FROM '.TB_PREF.'purch_requisitions WHERE id='.$identity.' FOR UPDATE');
     if (!$headers || $headers[0]['status'] !== $status) return false;
     $header = $headers[0];
     $source = dimension_writer_reference_id($header['material_request_id']);
     if (!$source) return false;
-    $materials = purch_requisition_reopen_rows('SELECT * FROM '.TB_PREF.'wh_material_requests WHERE request_id='.$source.' FOR UPDATE');
+    $materials = db_query_rows('SELECT * FROM '.TB_PREF.'wh_material_requests WHERE request_id='.$source.' FOR UPDATE');
     if (!$materials || $materials[0]['request_type'] !== 'purchase'
         || $materials[0]['status'] !== ($status === 'submitted' ? 'submitted' : 'draft')
         || !empty($materials[0]['linked_doc_type']) || !empty($materials[0]['linked_doc_no'])) return false;
-    $links = purch_requisition_reopen_rows('SELECT id FROM '.TB_PREF.'purch_requisitions WHERE material_request_id='.$source.' ORDER BY id FOR UPDATE');
+    $links = db_query_rows('SELECT id FROM '.TB_PREF.'purch_requisitions WHERE material_request_id='.$source.' ORDER BY id FOR UPDATE');
     if (!$links || count($links) !== 1 || (int)$links[0]['id'] !== $identity) return false;
     foreach (array('purch_rfq','purch_orders') as $table) {
-        $effects = purch_requisition_reopen_rows('SELECT requisition_id FROM '.TB_PREF.$table.' WHERE requisition_id='.$identity.' FOR UPDATE');
+        $effects = db_query_rows('SELECT requisition_id FROM '.TB_PREF.$table.' WHERE requisition_id='.$identity.' FOR UPDATE');
         if ($effects === false || $effects) return false;
     }
-    $lines = purch_requisition_reopen_rows('SELECT * FROM '.TB_PREF.'purch_requisition_lines WHERE requisition_id='.$identity.' ORDER BY id FOR UPDATE');
-    $material_lines = purch_requisition_reopen_rows('SELECT * FROM '.TB_PREF.'wh_material_request_lines WHERE request_id='.$source.' ORDER BY line_id FOR UPDATE');
+    $lines = db_query_rows('SELECT * FROM '.TB_PREF.'purch_requisition_lines WHERE requisition_id='.$identity.' ORDER BY id FOR UPDATE');
+    $material_lines = db_query_rows('SELECT * FROM '.TB_PREF.'wh_material_request_lines WHERE request_id='.$source.' ORDER BY line_id FOR UPDATE');
     if ($lines === false || $material_lines === false || count($lines) !== count($material_lines)) return false;
     $paired = array();
     foreach ($material_lines as $line) {
@@ -171,7 +162,7 @@ function purch_requisition_reopen_source($identity, $status, $data)
             || !in_array($line['status'], $status === 'submitted' ? array('pending') : array('pending','rejected'), true)
             || $line['stock_id'] !== $paired[$key]['stock_id']
             || (float)$line['quantity'] <= 0 || (float)$line['quantity'] !== (float)$paired[$key]['qty_requested']) return false;
-        $owners = purch_requisition_reopen_rows('SELECT id FROM '.TB_PREF.'purch_requisition_lines WHERE material_request_line_id='.$key.' ORDER BY id FOR UPDATE');
+        $owners = db_query_rows('SELECT id FROM '.TB_PREF.'purch_requisition_lines WHERE material_request_line_id='.$key.' ORDER BY id FOR UPDATE');
         if (!$owners || count($owners) !== 1 || (int)$owners[0]['id'] !== (int)$line['id']) return false;
         unset($paired[$key]);
     }
@@ -213,9 +204,9 @@ function verify_purch_requisition_reopen($snapshot, $context)
 {
     $identity = (int)$snapshot['header']['id'];
     $source = (int)$snapshot['material']['request_id'];
-    $headers = purch_requisition_reopen_rows('SELECT * FROM '.TB_PREF.'purch_requisitions WHERE id='.$identity.' FOR UPDATE');
-    $materials = purch_requisition_reopen_rows('SELECT * FROM '.TB_PREF.'wh_material_requests WHERE request_id='.$source.' FOR UPDATE');
-    $lines = purch_requisition_reopen_rows('SELECT * FROM '.TB_PREF.'purch_requisition_lines WHERE requisition_id='.$identity.' ORDER BY id FOR UPDATE');
+    $headers = db_query_rows('SELECT * FROM '.TB_PREF.'purch_requisitions WHERE id='.$identity.' FOR UPDATE');
+    $materials = db_query_rows('SELECT * FROM '.TB_PREF.'wh_material_requests WHERE request_id='.$source.' FOR UPDATE');
+    $lines = db_query_rows('SELECT * FROM '.TB_PREF.'purch_requisition_lines WHERE requisition_id='.$identity.' ORDER BY id FOR UPDATE');
     if (!$headers || !$materials || $headers[0]['status'] !== 'draft' || $materials[0]['status'] !== 'draft'
         || $lines === false || count($lines) !== count($snapshot['lines'])) return false;
     $headers[0]['status'] = $snapshot['header']['status'];
@@ -226,7 +217,7 @@ function verify_purch_requisition_reopen($snapshot, $context)
         $lines[$index]['status'] = $snapshot['lines'][$index]['status'];
     }
     return $headers[0] === $snapshot['header'] && $materials[0] === $snapshot['material'] && $lines === $snapshot['lines']
-        && purch_requisition_reopen_rows('SELECT * FROM '.TB_PREF.'wh_material_request_lines WHERE request_id='.$source.' ORDER BY line_id FOR UPDATE') === $snapshot['material_lines']
+        && db_query_rows('SELECT * FROM '.TB_PREF.'wh_material_request_lines WHERE request_id='.$source.' ORDER BY line_id FOR UPDATE') === $snapshot['material_lines']
         && purch_requisition_reopen_context() === $context;
 }
 
@@ -440,7 +431,7 @@ function reopen_purch_requisition_from_core($requisition_id)
         if (!$snapshot || purch_requisition_reopen_drafts($identity, (int)$snapshot['header']['material_request_id'], $approval) === false
             || !write_purch_requisition_reopen($snapshot, $context)) { cancel_transaction(); return false; }
         $action = add_approval_action((int)$latest['id'], 'reopen', null, 0, $comments);
-        $actions = $action ? purch_requisition_reopen_rows('SELECT * FROM '.TB_PREF.'approval_actions WHERE id='.(int)$action.' FOR UPDATE') : false;
+        $actions = $action ? db_query_rows('SELECT * FROM '.TB_PREF.'approval_actions WHERE id='.(int)$action.' FOR UPDATE') : false;
         if (!$actions || (int)$actions[0]['draft_id'] !== (int)$latest['id'] || $actions[0]['action_type'] !== 'reopen'
             || (int)$actions[0]['user_id'] !== (int)$_SESSION['wa_current_user']->user
             || !verify_purch_requisition_reopen($snapshot, $context)

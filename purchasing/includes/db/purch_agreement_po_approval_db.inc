@@ -1,6 +1,7 @@
 <?php
 /** Immutable agreement conversions through the existing purchasing approval registration. */
 require_once __DIR__.'/purchasing_classification_db.inc';
+require_once(__DIR__.'/../../../includes/agreement_rules.inc');
 
 /** Build a current locked agreement and native cart without consuming source or reservations. */
 function prepare_agreement_purchase_order($agreement_id, $line_selections = array(), $order_date = null) {
@@ -64,7 +65,7 @@ function prepare_agreement_purchase_order($agreement_id, $line_selections = arra
 		$source_lines[] = $agreement_line;
 		if ($agreement_line['stock_description'] === null) throw new RuntimeException('Agreement item is unavailable.');
 		$agreement_line['ordered_qty'] = isset($ordered[$agreement_line['stock_id']]) ? $ordered[$agreement_line['stock_id']] : 0;
-		if (!is_purch_agreement_line_data_valid(
+		if (!agreement_line_data_is_valid(
 			$agreement_line['committed_qty'],
 			$agreement_line['unit_price'],
 			$agreement_line['discount_percent'],

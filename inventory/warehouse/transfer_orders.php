@@ -522,7 +522,7 @@ if ($selected_id > 0 || isset($_POST['New'])) {
 		}
 		if ($show_receive_qty) {
 			$receipt_source = transfer_fulfillment_source((int)$selected_id);
-			hidden('transfer_receipt_source', $receipt_source ? transfer_core_source_fingerprint($receipt_source) : '');
+			hidden('transfer_receipt_source', $receipt_source ? warehouse_core_source_fingerprint($receipt_source) : '');
 			echo '<br><br>';
 			start_table(TABLESTYLE_NOBORDER);
 			date_row(_('Receive Date:'), 'recv_date', '', true);

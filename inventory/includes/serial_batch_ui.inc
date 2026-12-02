@@ -595,3 +595,18 @@ function display_batch_location_breakdown($batch_id) {
 	if (!$has_rows)
 		display_note(_('No stock in any location for this batch.'));
 }
+
+/**
+ * Display a summary statistics card on the serial and batch lifecycle pages.
+ *
+ * @param string $label  Card label
+ * @param mixed  $value  Card value (number or text)
+ * @param string $color  Border/accent color
+ */
+function display_lifecycle_stat_card($label, $value, $color) {
+	echo "<div style='border:1px solid #ddd;border-left:4px solid $color;padding:10px 15px;"
+		. "min-width:100px;background:#fff;border-radius:3px;'>"
+		. "<div style='font-size:20px;font-weight:bold;color:$color;'>" . htmlspecialchars($value) . "</div>"
+		. "<div style='font-size:11px;color:#888;margin-top:2px;'>" . htmlspecialchars($label) . "</div>"
+		. "</div>";
+}

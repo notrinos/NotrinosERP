@@ -1,5 +1,6 @@
 <?php
 /** Paired requisition ordering belongs to its verified native purchase command. */
+require_once(__DIR__.'/../../../../includes/db/query_rows.inc');
 require_once __DIR__.'/warehouse_material_core_db.inc';
 
 /**
@@ -38,7 +39,7 @@ function link_paired_material_purchase_order($request_id, $order_no, $snapshot)
             'actions'=>'SELECT action.* FROM '.TB_PREF.'approval_actions action INNER JOIN '.TB_PREF.'approval_drafts draft ON draft.id=action.draft_id WHERE '.$history_scope.' ORDER BY action.id FOR UPDATE');
         $rows = array();
         foreach ($queries as $key=>$query) {
-            $rows[$key] = material_core_rows($query);
+            $rows[$key] = db_query_rows($query);
             if ($rows[$key] === false) { cancel_transaction(); return false; }
         }
         if (count($rows['pair']) !== 1 || (int)$rows['pair'][0]['id'] !== $requisition
@@ -59,11 +60,11 @@ function link_paired_material_purchase_order($request_id, $order_no, $snapshot)
         // reserved identity, including zero-price and supplier-description rules.
         $intent = json_decode(json_encode($snapshot['cart']), true);
         verify_agreement_purchase_order_effect($intent, $snapshot['cart'], $number);
-        $clock = material_core_rows('SELECT NOW() AS now_');
+        $clock = db_query_rows('SELECT NOW() AS now_');
         if (!$clock || !db_query('UPDATE '.TB_PREF."wh_material_requests SET status='ordered', linked_doc_type=".ST_PURCHORDER
             .', linked_doc_no='.$number.', updated_at=NOW() WHERE request_id='.$identity." AND status='approved' AND (linked_doc_no IS NULL OR linked_doc_no=0)")
             || db_num_affected_rows() !== 1) { cancel_transaction(); return false; }
-        $current = material_core_rows($queries['header']); $now = material_core_rows('SELECT NOW() AS now_');
+        $current = db_query_rows($queries['header']); $now = db_query_rows('SELECT NOW() AS now_');
         if (!$current || !$now || !$current[0]['updated_at'] || $current[0]['updated_at'] < $clock[0]['now_']
             || $current[0]['updated_at'] > $now[0]['now_']) { cancel_transaction(); return false; }
         $expected = $rows['header'];
@@ -71,7 +72,7 @@ function link_paired_material_purchase_order($request_id, $order_no, $snapshot)
         if ($current[0]['status'] !== 'ordered' || (int)$current[0]['linked_doc_type'] !== ST_PURCHORDER
             || (int)$current[0]['linked_doc_no'] !== $number || $current !== $expected) { cancel_transaction(); return false; }
         foreach ($queries as $key=>$query)
-            if ($key !== 'header' && material_core_rows($query) !== $rows[$key]) { cancel_transaction(); return false; }
+            if ($key !== 'header' && db_query_rows($query) !== $rows[$key]) { cancel_transaction(); return false; }
         verify_agreement_purchase_order_effect($intent, $snapshot['cart'], $number);
         if (material_core_context() !== $context || !requisition_purchase_authorized() || !commit_transaction()) { cancel_transaction(); return false; }
         return true;

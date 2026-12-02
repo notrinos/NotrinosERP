@@ -1,5 +1,6 @@
 <?php
 /** S39 exact additive custody metadata and interrupted-DDL resume guards. */
+require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 include_once(dirname(__FILE__).'/migration_readiness_db.inc');
 
 /** Return exact columns, indexes, restrictive FKs and CHECKs for six tables. */
@@ -246,14 +247,6 @@ function pay_glb_001_native_schema_prefix()
     return $prefix!==false && strlen($prefix)<=16 ? $prefix : false;
 }
 
-/** Read metadata with existing DB wrappers and no authority assertions. */
-function pay_glb_001_native_schema_rows($sql)
-{
-    $query=db_query($sql); if (!$query) return false;
-    $rows=array(); while ($row=db_fetch_assoc($query)) $rows[]=$row;
-    return $rows;
-}
-
 /** Compare a table's complete column/index/FK/CHECK/engine projection. */
 function pay_glb_001_native_schema_table_valid($model,&$error=null)
 {
@@ -263,7 +256,7 @@ function pay_glb_001_native_schema_table_valid($model,&$error=null)
     if ($physical===false || !hrm_migration_table_exists($model['name'])) {
         $error='schema_table_missing'; return false;
     }
-    $rows=pay_glb_001_native_schema_rows('SHOW FULL COLUMNS FROM '.$quote.$physical.$quote);
+    $rows=db_query_rows('SHOW FULL COLUMNS FROM '.$quote.$physical.$quote);
     if ($rows===false || count($rows)!==count($model['columns'])) {
         $error='schema_column_count'; return false;
     }
@@ -280,12 +273,12 @@ function pay_glb_001_native_schema_table_valid($model,&$error=null)
             $error='schema_column_projection:'.$column['name']; return false;
         }
     }
-    $table=pay_glb_001_native_schema_rows("SELECT ENGINE,TABLE_COLLATION FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=".db_escape($physical));
+    $table=db_query_rows("SELECT ENGINE,TABLE_COLLATION FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=".db_escape($physical));
     if (!$table || count($table)!==1 || strtolower($table[0]['ENGINE'])!=='innodb'
         || $table[0]['TABLE_COLLATION']!=='utf8mb4_general_ci') {
         $error='schema_engine_collation'; return false;
     }
-    $rows=pay_glb_001_native_schema_rows('SHOW INDEX FROM '.$quote.$physical.$quote);
+    $rows=db_query_rows('SHOW INDEX FROM '.$quote.$physical.$quote);
     if ($rows===false) { $error='schema_index_metadata'; return false; }
     $actual_indexes=array();
     foreach ($rows as $row) {
@@ -304,9 +297,9 @@ function pay_glb_001_native_schema_table_valid($model,&$error=null)
     if ($actual_indexes!==$expected_indexes) { $error='schema_index_projection'; return false; }
     // MariaDB materializes a costly metadata join even with exact table filters.
     // Read each table's columns/rules separately and reconcile the same projection.
-    $rows=pay_glb_001_native_schema_rows("SELECT CONSTRAINT_NAME,COLUMN_NAME,REFERENCED_TABLE_NAME,REFERENCED_COLUMN_NAME FROM INFORMATION_SCHEMA.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=".db_escape($physical)." AND REFERENCED_TABLE_NAME IS NOT NULL ORDER BY CONSTRAINT_NAME,ORDINAL_POSITION");
+    $rows=db_query_rows("SELECT CONSTRAINT_NAME,COLUMN_NAME,REFERENCED_TABLE_NAME,REFERENCED_COLUMN_NAME FROM INFORMATION_SCHEMA.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=".db_escape($physical)." AND REFERENCED_TABLE_NAME IS NOT NULL ORDER BY CONSTRAINT_NAME,ORDINAL_POSITION");
     if ($rows===false || count($rows)!==count($model['fks'])) { $error='schema_fk_count'; return false; }
-    $rules=pay_glb_001_native_schema_rows("SELECT CONSTRAINT_NAME,UPDATE_RULE,DELETE_RULE FROM INFORMATION_SCHEMA.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME=".db_escape($physical));
+    $rules=db_query_rows("SELECT CONSTRAINT_NAME,UPDATE_RULE,DELETE_RULE FROM INFORMATION_SCHEMA.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME=".db_escape($physical));
     if ($rules===false || count($rules)!==count($model['fks'])) { $error='schema_fk_count'; return false; }
     $constraint_rules=array();
     foreach ($rules as $rule) {
@@ -327,7 +320,7 @@ function pay_glb_001_native_schema_table_valid($model,&$error=null)
             $error='schema_fk_projection'; return false;
         }
     }
-    $rows=pay_glb_001_native_schema_rows("SELECT CONSTRAINT_NAME,CHECK_CLAUSE FROM INFORMATION_SCHEMA.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME=".db_escape($physical));
+    $rows=db_query_rows("SELECT CONSTRAINT_NAME,CHECK_CLAUSE FROM INFORMATION_SCHEMA.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME=".db_escape($physical));
     if ($rows===false || count($rows)!==count($model['checks'])) { $error='schema_check_count'; return false; }
     $expected=array();
     foreach ($model['checks'] as $index=>$check)
@@ -345,7 +338,7 @@ function pay_glb_001_native_schema_triggers_valid($model,&$error=null)
 {
     $error=null; $prefix=pay_glb_001_native_schema_prefix();
     if ($prefix===false) { $error='schema_prefix_invalid'; return false; }
-    $rows=pay_glb_001_native_schema_rows("SELECT TRIGGER_NAME,EVENT_MANIPULATION,ACTION_TIMING,ACTION_ORIENTATION,ACTION_STATEMENT FROM INFORMATION_SCHEMA.TRIGGERS WHERE TRIGGER_SCHEMA=DATABASE() AND EVENT_OBJECT_TABLE=".db_escape($prefix.$model['name']));
+    $rows=db_query_rows("SELECT TRIGGER_NAME,EVENT_MANIPULATION,ACTION_TIMING,ACTION_ORIENTATION,ACTION_STATEMENT FROM INFORMATION_SCHEMA.TRIGGERS WHERE TRIGGER_SCHEMA=DATABASE() AND EVENT_OBJECT_TABLE=".db_escape($prefix.$model['name']));
     if ($rows===false || count($rows)!==2) { $error='schema_trigger_count'; return false; }
     $seen=array();
     foreach ($rows as $row) {
@@ -375,7 +368,7 @@ function pay_glb_001_native_require_schema($patch,$zero_seed=false)
             || !pay_glb_001_native_schema_triggers_valid($model,$error))
             return hrm_migration_fail($patch,HRM_MIGRATION_PROJECTION_MISMATCH,$model['name'].': '.$error);
         if ($zero_seed) {
-            $rows=pay_glb_001_native_schema_rows('SELECT COUNT(*) n FROM '.TB_PREF.$model['name']);
+            $rows=db_query_rows('SELECT COUNT(*) n FROM '.TB_PREF.$model['name']);
             if (!$rows || (string)$rows[0]['n']!=='0')
                 return hrm_migration_fail($patch,HRM_MIGRATION_PROJECTION_MISMATCH,'native_custody_nonzero');
         }

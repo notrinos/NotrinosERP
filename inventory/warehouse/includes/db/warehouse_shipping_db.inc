@@ -51,23 +51,6 @@ function get_shipment_statuses() {
 }
 
 /**
- * Get CSS color for a shipment status.
- *
- * @param string $status Status code.
- * @return string CSS color hex code.
- */
-function get_shipment_status_color($status) {
-	$colors = array(
-		'draft'       => '#6c757d',
-		'ready'       => '#007bff',
-		'in_progress' => '#ffc107',
-		'done'        => '#28a745',
-		'cancelled'   => '#dc3545',
-	);
-	return isset($colors[$status]) ? $colors[$status] : '#6c757d';
-}
-
-/**
  * Render a colored shipment status badge.
  *
  * @param string $status Status code.
@@ -76,7 +59,7 @@ function get_shipment_status_color($status) {
 function shipment_status_badge($status) {
 	$statuses = get_shipment_statuses();
 	$label = isset($statuses[$status]) ? $statuses[$status] : $status;
-	$color = get_shipment_status_color($status);
+	$color = get_wh_operation_status_color($status);
 	return '<span style="background:' . $color . ';color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;">'
 		. htmlspecialchars($label) . '</span>';
 }

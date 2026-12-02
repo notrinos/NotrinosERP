@@ -1669,6 +1669,53 @@ function dimension_source_revision_source_evidence($descriptor, $snapshot)
 }
 
 /**
+ * Header values of a classification plan.
+ *
+ * @param array|null $plan Plan
+ * @return array|null axis => value
+ */
+function dimension_source_revision_plan_header_pair($plan)
+{
+	if (!is_array($plan) || !isset($plan['header']['axes'][1], $plan['header']['axes'][2]))
+		return null;
+	return array(1 => (int)$plan['header']['axes'][1]['value'], 2 => (int)$plan['header']['axes'][2]['value']);
+}
+
+/**
+ * Line values of a classification plan; null keeps the legacy resolver for that line.
+ *
+ * @param array|null $plan Plan
+ * @param mixed $index Cart line index
+ * @return array|null axis => value
+ */
+function dimension_source_revision_plan_line_pair($plan, $index)
+{
+	if (!is_array($plan) || !isset($plan['lines'][$index]['axes'][1], $plan['lines'][$index]['axes'][2]))
+		return null;
+	return array(1 => (int)$plan['lines'][$index]['axes'][1]['value'],
+		2 => (int)$plan['lines'][$index]['axes'][2]['value']);
+}
+
+/**
+ * Compare the durable classification-relevant bytes of one stored revision.
+ *
+ * @param array $current Current verified revision
+ * @param array $fields Prepared candidate fields
+ * @return bool
+ */
+function dimension_source_revision_equivalent($current, $fields)
+{
+	foreach (array('dimension_id', 'dimension2_id', 'mode1', 'mode2', 'origin1', 'origin2',
+		'basis1', 'basis2', 'policy1_version', 'policy2_version', 'effective_date',
+		'line_quantity', 'override_reason', 'resolution_payload') as $name) {
+		$current_value = array_key_exists($name, $current) ? $current[$name] : null;
+		if ((string)$current_value !== (string)$fields[$name])
+			return false;
+	}
+	return true;
+}
+
+/**
  * Apply a verified snapshot to a fresh document carrier for reload.
  *
  * The snapshot intents carry persisted evidence, so they are attached through the same

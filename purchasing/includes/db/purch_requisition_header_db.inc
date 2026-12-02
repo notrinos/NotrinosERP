@@ -1,5 +1,6 @@
 <?php
 /** Atomic native requisition header commands; no approval or deletion certificate. */
+require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once __DIR__.'/../../../tracking/includes/tracking_reference_writer_fence.inc';
 // require_once __DIR__.'/purchasing_classification_db.inc';
 require_once __DIR__.'/../../../tracking/includes/tracking_source_revision.inc';
@@ -175,7 +176,7 @@ function write_purch_requisition_header($operation, $key, $data)
                             'approval_drafts'=>'trans_type='.ST_WH_MATERIAL_REQUEST,
                             'approval_actions'=>'draft_id IN (SELECT id FROM '.TB_PREF.'approval_drafts WHERE trans_type='.ST_WH_MATERIAL_REQUEST.')',
                             'voided'=>'type='.ST_WH_MATERIAL_REQUEST) as $table=>$where) {
-                            $rows = material_core_rows('SELECT * FROM '.TB_PREF.$table.' WHERE '.$where.' ORDER BY 1 FOR UPDATE');
+                            $rows = db_query_rows('SELECT * FROM '.TB_PREF.$table.' WHERE '.$where.' ORDER BY 1 FOR UPDATE');
                             if ($rows === false) return false;
                             $construction[$table] = array('where'=>$where,'rows'=>$rows);
                         }
@@ -194,16 +195,16 @@ function write_purch_requisition_header($operation, $key, $data)
                     if (!db_query('UPDATE '.TB_PREF.'purch_requisitions SET reference='.db_escape($reference).' WHERE id='.(int)$id)) return false;
                     if ($construction !== null) {
                         foreach ($construction as $table=>$saved)
-                            if (material_core_rows('SELECT * FROM '.TB_PREF.$table.' WHERE '.$saved['where'].' ORDER BY 1 FOR UPDATE') !== $saved['rows']) return false;
-                        $pairs = material_core_rows('SELECT * FROM '.TB_PREF.'purch_requisitions WHERE material_request_id='.(int)$source.' ORDER BY id FOR UPDATE');
-                        $children = material_core_rows('SELECT line_id FROM '.TB_PREF.'wh_material_request_lines WHERE request_id='.(int)$source.' ORDER BY line_id FOR UPDATE');
-                        $native_children = material_core_rows('SELECT id FROM '.TB_PREF.'purch_requisition_lines WHERE requisition_id='.(int)$id.' ORDER BY id FOR UPDATE');
+                            if (db_query_rows('SELECT * FROM '.TB_PREF.$table.' WHERE '.$saved['where'].' ORDER BY 1 FOR UPDATE') !== $saved['rows']) return false;
+                        $pairs = db_query_rows('SELECT * FROM '.TB_PREF.'purch_requisitions WHERE material_request_id='.(int)$source.' ORDER BY id FOR UPDATE');
+                        $children = db_query_rows('SELECT line_id FROM '.TB_PREF.'wh_material_request_lines WHERE request_id='.(int)$source.' ORDER BY line_id FOR UPDATE');
+                        $native_children = db_query_rows('SELECT id FROM '.TB_PREF.'purch_requisition_lines WHERE requisition_id='.(int)$id.' ORDER BY id FOR UPDATE');
                         if (!$pairs || count($pairs) !== 1 || (int)$pairs[0]['id'] !== (int)$id || $children === false || $children
                             || $native_children === false || $native_children) return false;
                         $expected_columns = array();
                         foreach ($columns as $index=>$field)
                             $expected_columns[] = ($field === 'reference' ? db_escape($reference) : $values[$index]).' AS '.$field;
-                        $expected_parent = material_core_rows('SELECT '.implode(',', $expected_columns));
+                        $expected_parent = db_query_rows('SELECT '.implode(',', $expected_columns));
                         if (!$expected_parent) return false;
                         $expected_parent[0] += array('approved_by'=>0,'approved_date'=>null,'rejected_by'=>0,'rejected_date'=>null,'rejection_reason'=>null);
                         foreach ($expected_parent[0] as $field=>$value)

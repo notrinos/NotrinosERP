@@ -1,5 +1,6 @@
 <?php
 /** Guard the existing core rejection; never infer approval from a source ID. */
+require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once __DIR__.'/purch_requisition_reopen_db.inc';
 
 /** Keep validation local to one core action and the owning SQL transaction. */
@@ -50,9 +51,9 @@ function verify_purch_requisition_rejection($snapshot, $context, $actor, $reason
 {
     $identity = (int)$snapshot['header']['id'];
     $source = (int)$snapshot['material']['request_id'];
-    $headers = purch_requisition_reopen_rows('SELECT * FROM '.TB_PREF.'purch_requisitions WHERE id='.$identity.' FOR UPDATE');
-    $materials = purch_requisition_reopen_rows('SELECT * FROM '.TB_PREF.'wh_material_requests WHERE request_id='.$source.' FOR UPDATE');
-    $lines = purch_requisition_reopen_rows('SELECT * FROM '.TB_PREF.'purch_requisition_lines WHERE requisition_id='.$identity.' ORDER BY id FOR UPDATE');
+    $headers = db_query_rows('SELECT * FROM '.TB_PREF.'purch_requisitions WHERE id='.$identity.' FOR UPDATE');
+    $materials = db_query_rows('SELECT * FROM '.TB_PREF.'wh_material_requests WHERE request_id='.$source.' FOR UPDATE');
+    $lines = db_query_rows('SELECT * FROM '.TB_PREF.'purch_requisition_lines WHERE requisition_id='.$identity.' ORDER BY id FOR UPDATE');
     if (!$headers || !$materials || $lines === false || count($lines) !== count($snapshot['lines'])
         || $headers[0]['status'] !== 'rejected' || $materials[0]['status'] !== 'draft'
         || (int)$headers[0]['rejected_by'] !== $actor || empty($headers[0]['rejected_date'])
@@ -65,7 +66,7 @@ function verify_purch_requisition_rejection($snapshot, $context, $actor, $reason
         $lines[$index]['status'] = $snapshot['lines'][$index]['status'];
     }
     return $headers[0] === $snapshot['header'] && $materials[0] === $snapshot['material'] && $lines === $snapshot['lines']
-        && purch_requisition_reopen_rows('SELECT * FROM '.TB_PREF.'wh_material_request_lines WHERE request_id='.$source.' ORDER BY line_id FOR UPDATE') === $snapshot['material_lines']
+        && db_query_rows('SELECT * FROM '.TB_PREF.'wh_material_request_lines WHERE request_id='.$source.' ORDER BY line_id FOR UPDATE') === $snapshot['material_lines']
         && purch_requisition_reopen_context() === $context;
 }
 

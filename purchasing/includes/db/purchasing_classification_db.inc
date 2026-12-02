@@ -687,20 +687,6 @@ function purchasing_classification_approval_request($capture)
 }
 
 /**
- * Remove the sealed approval envelope from a payload before exact business-data comparison.
- *
- * @param mixed $data Draft payload
- * @return mixed
- */
-function purchasing_classification_without_approval_envelope($data)
-{
-	if (!is_array($data))
-		return $data;
-	unset($data[approval_dimension_snapshot_payload_key()]);
-	return $data;
-}
-
-/**
  * Remove request/capture metadata that is expected to change while a source is written.
  *
  * Business fields, stock ids, quantities, prices and stable line tokens remain in the comparison.

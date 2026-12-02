@@ -50,7 +50,7 @@ ApprovalWorkflow::registerTransactionType(ST_WH_MATERIAL_REQUEST, array(
 	'executor'       => 'execute_approved_material_request',
 	'rejector'       => 'reject_material_request_draft',
 	'canceler'       => 'cancel_material_request_draft',
-	'amount_getter'  => 'get_material_request_draft_amount',
+	'amount_getter'  => 'get_warehouse_line_draft_amount',
 	'draft_renderer' => 'render_material_request_draft',
 	'edit_url'       => 'inventory/warehouse/material_requests.php',
 ));
@@ -65,7 +65,7 @@ ApprovalWorkflow::registerTransactionType(ST_WH_TRANSFER_ORDER, array(
 	'executor'       => 'execute_approved_warehouse_transfer_order',
 	'rejector'       => 'reject_warehouse_transfer_order_draft',
 	'canceler'       => 'cancel_warehouse_transfer_order_draft',
-	'amount_getter'  => 'get_warehouse_transfer_order_draft_amount',
+	'amount_getter'  => 'get_warehouse_line_draft_amount',
 	'draft_renderer' => 'render_warehouse_transfer_order_draft',
 	'edit_url'       => 'inventory/warehouse/transfer_orders.php',
 ));
@@ -416,35 +416,13 @@ function get_inventory_transfer_draft_amount($draft_data)
 }
 
 /**
- * Calculate total amount of a material request draft.
+ * Estimated total of a material request or transfer order draft: the stored total_estimated, else quantity
+ * requested times unit cost over the lines.
  *
  * @param array $draft_data Decoded JSON draft data
  * @return float
  */
-function get_material_request_draft_amount($draft_data)
-{
-	if (isset($draft_data['total_estimated']))
-		return (float)$draft_data['total_estimated'];
-
-	$total = 0;
-	if (!empty($draft_data['lines']) && is_array($draft_data['lines'])) {
-		foreach ($draft_data['lines'] as $line) {
-			$qty = isset($line['qty_requested']) ? (float)$line['qty_requested'] : 0;
-			$cost = isset($line['unit_cost']) ? (float)$line['unit_cost'] : 0;
-			$total += $qty * $cost;
-		}
-	}
-
-	return $total;
-}
-
-/**
- * Calculate total amount of a transfer order draft.
- *
- * @param array $draft_data
- * @return float
- */
-function get_warehouse_transfer_order_draft_amount($draft_data)
+function get_warehouse_line_draft_amount($draft_data)
 {
 	if (isset($draft_data['total_estimated']))
 		return (float)$draft_data['total_estimated'];

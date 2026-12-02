@@ -26,6 +26,7 @@ include_once($path_to_root . '/includes/date_functions.inc');
 include_once($path_to_root . '/includes/ui.inc');
 include_once($path_to_root . '/includes/ui/ui_lists.inc');
 include_once($path_to_root . '/sales/includes/db/sales_agreement_db.inc');
+include_once($path_to_root . '/includes/agreement_rules.inc');
 
 $js = '';
 if (user_use_date_picker())
@@ -115,7 +116,7 @@ if (!empty($status_summary)) {
 	echo '<div style="display:flex;gap:10px;flex-wrap:wrap;margin:12px 0;">';
 	foreach ($status_summary as $status => $summary) {
 		$label = isset($statuses[$status]) ? $statuses[$status] : $status;
-		$color = get_sales_agreement_status_color($status);
+		$color = agreement_status_color($status);
 
 		echo '<div style="background:#fff;border:1px solid #ddd;border-left:4px solid '
 			. $color . ';padding:8px 14px;border-radius:4px;min-width:200px;">';

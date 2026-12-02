@@ -5,6 +5,7 @@
  * Owns only orchestration state/evidence. It does not own payroll calculation,
  * GL, payment, statutory filing, approval or historical-result mutation.
  */
+require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
 include_once(dirname(__FILE__).'/payroll_run_schema_db.inc');
 include_once(dirname(__FILE__).'/../payroll/payroll_run_contract.inc');
@@ -12,7 +13,6 @@ include_once(dirname(__FILE__).'/payroll_country_activation_runtime_db.inc');
 
 function hrm_pay_core_009_access($p){return function_exists('user_check_access')&&user_check_access($p);}
 function hrm_pay_core_009_manage_transaction(){return empty($GLOBALS['transaction_level']);}
-function hrm_pay_core_009_one($sql){$r=db_query($sql);if(!$r||db_num_rows($r)!==1)return false;return db_fetch_assoc($r);}
 function hrm_pay_core_009_utc_sql($unix=null){if($unix===null)$unix=time();return gmdate('Y-m-d H:i:s',(int)$unix);}
 function hrm_pay_core_009_utc_iso($unix=null){if($unix===null)$unix=time();return gmdate('Y-m-d\TH:i:s\Z',(int)$unix);}
 function hrm_pay_core_009_nullable_sql_id($v){return $v===null?'NULL':(string)(int)$v;}
@@ -80,7 +80,7 @@ function hrm_pay_core_009_start_run($period_name,$from_date,$to_date,$department
     $items=array();
     foreach($employees as $employee){$employee_id=is_array($employee)?trim((string)($employee['employee_id']??'')):'';$scope=hrm_pay_core_009_resolve_employee_scope($employee_id,$from,$to,true,$se);if($scope===false){if($manage)cancel_transaction();$error=$se;return false;}$items[]=array('employee_id'=>$employee_id,'scope'=>$scope);}
     $request=hrm_pay_core_009_run_request($period_name,$from,$to,$items,$chunk_size,$re);if($request===false){if($manage)cancel_transaction();$error=$re;return false;}
-    $same=hrm_pay_core_009_one('SELECT * FROM '.TB_PREF.'hrm_pay_core_009_runs WHERE request_sha256='.db_escape($request['request_sha256']).' LIMIT 2 FOR UPDATE');
+    $same=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_core_009_runs WHERE request_sha256='.db_escape($request['request_sha256']).' LIMIT 2 FOR UPDATE');
     if($same){if((int)$same['created_by']!==$actor){if($manage)cancel_transaction();$error='request_owned_by_other_actor';return false;}if($manage)commit_transaction();return array('run_id'=>(int)$same['run_id'],'payroll_period_id'=>(int)$same['payroll_period_id'],'run_key'=>$same['run_key'],'replayed'=>true);}
     if(!function_exists('add_payroll_period')){if($manage)cancel_transaction();$error='payroll_period_writer_unavailable';return false;}
     $period_id=add_payroll_period($period_name,$from,$to,$department_id?$department_id:null);if(!$period_id){if($manage)cancel_transaction();$error='payroll_period_create_failed';return false;}
@@ -117,7 +117,7 @@ function hrm_pay_core_009_start_run($period_name,$from_date,$to_date,$department
     if($manage)commit_transaction();return array('run_id'=>$run_id,'payroll_period_id'=>(int)$period_id,'run_key'=>$request['run_key'],'replayed'=>false);
 }
 
-function hrm_pay_core_009_get_run($run_id,$for_update=false){return hrm_pay_core_009_one('SELECT * FROM '.TB_PREF.'hrm_pay_core_009_runs WHERE run_id='.(int)$run_id.' LIMIT 2'.($for_update?' FOR UPDATE':''));}
+function hrm_pay_core_009_get_run($run_id,$for_update=false){return db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_core_009_runs WHERE run_id='.(int)$run_id.' LIMIT 2'.($for_update?' FOR UPDATE':''));}
 function hrm_pay_core_009_run_state_from_row(array $r,&$error=null){return hrm_pay_core_009_state_descriptor($r['run_key'],$r['state'],$r['state_version'],$r['request_sha256'],$r['checkpoint_no'],$r['lease_token_sha256'],$error);}
 function hrm_pay_core_009_run_owned_by_actor(array $run,$actor){return (int)$actor>0&&(int)$run['created_by']===(int)$actor;}
 
@@ -409,7 +409,7 @@ function hrm_pay_core_009_record_item_outcome($run_id,$run_item_id,$lease_token,
       $error=$run?$le:'run_missing';
       return false;
     }
-    $item=hrm_pay_core_009_one('SELECT * FROM '.TB_PREF.'hrm_pay_core_009_items WHERE run_item_id='.(int)$run_item_id.' AND run_id='
+    $item=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_core_009_items WHERE run_item_id='.(int)$run_item_id.' AND run_id='
       .(int)$run_id.' LIMIT 2 FOR UPDATE');
     if(!$item||$item['item_state']!=='running'||empty($item['lease_token_sha256'])||!hash_equals($item['lease_token_sha256'],
       $lease_sha)){

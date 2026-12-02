@@ -12,6 +12,7 @@
 
 include_once($path_to_root . '/includes/date_functions.inc');
 include_once($path_to_root . '/includes/hooks.inc');
+require_once(__DIR__.'/../../../includes/agreement_rules.inc');
 require_once __DIR__.'/sales_agreement_lifecycle_db.inc';
 require_once __DIR__.'/sales_classification_db.inc';
 
@@ -88,47 +89,6 @@ function get_sales_agreement_line($line_id)
 }
 
 /**
- * Validate one agreement line at the service layer.
- *
- * @param double $committed_qty
- * @param double $unit_price
- * @param double $discount_percent
- * @param double $min_qty_per_order
- * @param string $price_valid_until  SQL date or null
- * @return bool
- */
-function is_sales_agreement_line_data_valid($committed_qty, $unit_price, $discount_percent,
-	$min_qty_per_order = 0, $price_valid_until = null)
-{
-	if (!is_numeric($committed_qty) || (float)$committed_qty <= 0)
-		return false;
-
-	if (!is_numeric($unit_price) || (float)$unit_price < 0)
-		return false;
-
-	if (!is_numeric($discount_percent)
-		|| (float)$discount_percent < 0
-		|| (float)$discount_percent > 100)
-		return false;
-
-	if (!is_numeric($min_qty_per_order) || (float)$min_qty_per_order < 0)
-		return false;
-
-	if ((float)$min_qty_per_order > (float)$committed_qty)
-		return false;
-
-	if ($price_valid_until !== null && $price_valid_until !== '' && $price_valid_until != '0000-00-00') {
-		if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $price_valid_until, $matches))
-			return false;
-
-		if (!checkdate((int)$matches[2], (int)$matches[3], (int)$matches[1]))
-			return false;
-	}
-
-	return true;
-}
-
-/**
  * Check whether the agreement already contains the stock id on another line.
  *
  * @param int    $agreement_id
@@ -172,25 +132,6 @@ function get_sales_agreement_id_for_sales_order($order_no)
 }
 
 /**
- * Return the badge color for a given agreement status.
- *
- * @param string $status
- * @return string  CSS color string.
- */
-function get_sales_agreement_status_color($status)
-{
-	$colors = array(
-		'draft'     => '#6c757d',
-		'confirmed' => '#17a2b8',
-		'active'    => '#28a745',
-		'expired'   => '#dc3545',
-		'cancelled' => '#343a40',
-	);
-
-	return isset($colors[$status]) ? $colors[$status] : '#6c757d';
-}
-
-/**
  * Render an HTML status badge for an agreement.
  *
  * @param string $status
@@ -200,7 +141,7 @@ function sales_agreement_status_badge($status)
 {
 	$statuses = get_sales_agreement_statuses();
 	$label    = isset($statuses[$status]) ? $statuses[$status] : $status;
-	$color    = get_sales_agreement_status_color($status);
+	$color    = agreement_status_color($status);
 
 	return '<span style="display:inline-block;padding:2px 8px;border-radius:3px;font-size:11px;'
 		. 'font-weight:bold;color:#fff;background:' . $color . ';">' . $label . '</span>';
@@ -576,7 +517,7 @@ function add_sales_agreement_line($agreement_id, $stock_id, $committed_qty, $uni
 		|| !is_sales_agreement_editable_status($agreement['status'])
 		|| trim($stock_id) === ''
 		|| sales_agreement_has_duplicate_stock($agreement_id, $stock_id)
-		|| !is_sales_agreement_line_data_valid(
+		|| !agreement_line_data_is_valid(
 			$committed_qty,
 			$unit_price,
 			$discount_percent,
@@ -652,7 +593,7 @@ function update_sales_agreement_line($line_id, $stock_id, $committed_qty, $unit_
 		|| !is_sales_agreement_editable_status($agreement['status'])
 		|| trim($stock_id) === ''
 		|| sales_agreement_has_duplicate_stock($agreement_id, $stock_id, $line_id)
-		|| !is_sales_agreement_line_data_valid(
+		|| !agreement_line_data_is_valid(
 			$committed_qty,
 			$unit_price,
 			$discount_percent,

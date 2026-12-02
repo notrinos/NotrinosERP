@@ -9,6 +9,7 @@
 	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 	See the License here <http://www.gnu.org/licenses/gpl-3.0.html>.
 ***********************************************************************/
+require_once(__DIR__.'/../../../../includes/db/query_rows.inc');
 
 /**
  * Warehouse Material Requests — CRUD and lifecycle management.
@@ -341,7 +342,7 @@ function get_pending_material_request_approval_draft($request_id)
 	$context = material_core_context();
 	$identity = dimension_writer_reference_id($request_id);
 	if (!$context || !$identity) return false;
-	$rows = material_core_rows('SELECT * FROM '.TB_PREF.'approval_drafts WHERE trans_type='
+	$rows = db_query_rows('SELECT * FROM '.TB_PREF.'approval_drafts WHERE trans_type='
 		.ST_WH_MATERIAL_REQUEST.' AND status=0 ORDER BY id');
 	if ($rows === false) return false;
 	$match = false;
@@ -654,15 +655,15 @@ function write_material_request_purchase_order($snapshot, $approval_draft_id = 0
 		$current_lines[] = $line;
 	if ($snapshot['lines'] !== $current_lines)
 		throw new RuntimeException('Material request source lines changed.');
-	$clock = material_core_rows('SELECT NOW() AS now_');
+	$clock = db_query_rows('SELECT NOW() AS now_');
 	if (!$clock || !db_query('UPDATE '.TB_PREF."wh_material_requests SET status='ordered', linked_doc_type=".ST_PURCHORDER
 		.', linked_doc_no='.(int)$po_no.", updated_at=NOW() WHERE request_id=".(int)$request_id
 		." AND status='approved' AND (linked_doc_no IS NULL OR linked_doc_no=0)", 'could not link material request purchase order')
 		|| db_num_affected_rows() !== 1)
 		throw new RuntimeException('Material request linkage changed.');
 	// Verify the whole terminal source after linking, including trigger/hook effects.
-	$headers = material_core_rows($snapshot['header_query']);
-	$finished = material_core_rows('SELECT NOW() AS now_');
+	$headers = db_query_rows($snapshot['header_query']);
+	$finished = db_query_rows('SELECT NOW() AS now_');
 	$expected = $snapshot['header'];
 	if (!$headers || count($headers) !== 1 || !$finished || !$headers[0]['updated_at']
 		|| $headers[0]['updated_at'] < $clock[0]['now_'] || $headers[0]['updated_at'] > $finished[0]['now_'])

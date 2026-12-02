@@ -61,32 +61,13 @@ function warehouse_location_is_non_negative_number($value) {
 }
 
 /**
- * Check whether a value is a non-negative integer string.
- *
- * @param mixed $value Submitted value.
- * @return bool
- */
-function warehouse_location_is_non_negative_integer($value, $max_value = 2147483647) {
-	if (!is_scalar($value) || !preg_match('/^\d+$/', trim((string)$value))) {
-		return false;
-	}
-
-	$value = trim((string)$value);
-	if (strlen($value) > 10) {
-		return false;
-	}
-
-	return (int)$value <= $max_value;
-}
-
-/**
  * Check whether a submitted location ID is a positive integer.
  *
  * @param mixed $value Submitted value.
  * @return bool
  */
 function warehouse_location_is_positive_integer($value) {
-	return warehouse_location_is_non_negative_integer($value) && (int)$value > 0;
+	return warehouse_is_non_negative_integer($value) && (int)$value > 0;
 }
 
 //-------------------------------------------------------------------------------------
@@ -120,7 +101,7 @@ if (isset($_POST['bulk_create']) && $_POST['bulk_create'] != '') {
 		$input_error = 1;
 		display_error(_('Please select a location type for bulk creation.'));
 	}
-	if ($input_error == 0 && !warehouse_location_is_non_negative_integer($bulk_count_value, 200)) {
+	if ($input_error == 0 && !warehouse_is_non_negative_integer($bulk_count_value, 200)) {
 		$input_error = 1;
 		display_error(_('Bulk count must be between 1 and 200.'));
 	}
@@ -233,7 +214,7 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 		$input_error = 1;
 		display_error(_('The location name must be 100 characters or less.'));
 		set_focus('loc_name');
-	} elseif ($input_error == 0 && !warehouse_location_is_non_negative_integer($location_type_id)) {
+	} elseif ($input_error == 0 && !warehouse_is_non_negative_integer($location_type_id)) {
 		$input_error = 1;
 		display_error(_('Please select a location type.'));
 		set_focus('location_type_id');
@@ -276,12 +257,12 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 		display_error(_('Max volume must be a non-negative number.'));
 		set_focus('max_volume');
 	}
-	if ($input_error == 0 && $max_units !== '' && !warehouse_location_is_non_negative_integer($max_units)) {
+	if ($input_error == 0 && $max_units !== '' && !warehouse_is_non_negative_integer($max_units)) {
 		$input_error = 1;
 		display_error(_('Max units must be a non-negative integer.'));
 		set_focus('max_units');
 	}
-	if ($input_error == 0 && $pick_sequence !== '' && !warehouse_location_is_non_negative_integer($pick_sequence)) {
+	if ($input_error == 0 && $pick_sequence !== '' && !warehouse_is_non_negative_integer($pick_sequence)) {
 		$input_error = 1;
 		display_error(_('Pick sequence must be a non-negative integer.'));
 		set_focus('pick_sequence');
@@ -290,7 +271,7 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 		&& $storage_category_id !== ''
 		&& $storage_category_id != -1
 		&& $storage_category_id != 0
-		&& !warehouse_location_is_non_negative_integer($storage_category_id)) {
+		&& !warehouse_is_non_negative_integer($storage_category_id)) {
 		$input_error = 1;
 		display_error(_('Storage category must be a valid selection.'));
 		set_focus('storage_category_id');

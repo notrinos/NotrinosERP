@@ -203,7 +203,7 @@ function add_grn(&$po, $preserve_approved_intent = false) {
 			$stock_gl_code = get_stock_gl_code($order_line->stock_id);
 			// DIM-PUR-003: a snapshotted order line posts with its immutable pair; the item default is
 			// kept only for a legacy (unsnapshotted) line.
-			$planned_pair = purchasing_receipt_line_pair($classification_plan, $line_no);
+			$planned_pair = dimension_source_revision_plan_line_pair($classification_plan, $line_no);
 			if ($planned_pair !== null) {
 				$stock_gl_code['dimension_id'] = $planned_pair[1];
 				$stock_gl_code['dimension2_id'] = $planned_pair[2];

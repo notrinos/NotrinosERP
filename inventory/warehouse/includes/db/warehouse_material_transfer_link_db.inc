@@ -1,5 +1,6 @@
 <?php
 /** Standalone material demand -> native Transfer draft: approval and source custody. */
+require_once(__DIR__.'/../../../../includes/db/query_rows.inc');
 require_once __DIR__.'/warehouse_material_terminal_db.inc';
 require_once __DIR__.'/warehouse_transfer_line_db.inc';
 
@@ -88,10 +89,10 @@ function material_transfer_link_intent($custody, $transfer, $actor, $from, $auth
         'material_company_sha256'=>$material_company,
         'transfer_company_sha256'=>$transfer_company,
         'approved_updated_at'=>$custody['source']['header']['updated_at'],
-        'approved_source_sha256'=>material_core_source_fingerprint($custody['source']),
-        'approved_history_sha256'=>material_core_source_fingerprint(array('header'=>array(),
+        'approved_source_sha256'=>warehouse_core_source_fingerprint($custody['source']),
+        'approved_history_sha256'=>warehouse_core_source_fingerprint(array('header'=>array(),
             'lines'=>array_merge($custody['history']['drafts'], $custody['history']['actions']))),
-        'transfer_draft_sha256'=>transfer_core_source_fingerprint($transfer));
+        'transfer_draft_sha256'=>warehouse_core_source_fingerprint($transfer));
     if (in_array($schema, array('material-transfer-link-v2','material-transfer-link-v3'), true)) {
         // Capture actual pre-review values, including SQL NULL. A later reader
         // must never guess updated_at from created_at or its current clock.
@@ -142,7 +143,7 @@ function material_transfer_current_valuation($source)
         $ids[$line['stock_id']] = db_escape($line['stock_id']);
     }
     ksort($ids, SORT_STRING);
-    $rows = transfer_core_rows('SELECT stock_id,material_cost FROM '.TB_PREF.'stock_master WHERE stock_id IN ('
+    $rows = db_query_rows('SELECT stock_id,material_cost FROM '.TB_PREF.'stock_master WHERE stock_id IN ('
         .implode(',', $ids).') ORDER BY stock_id FOR UPDATE');
     if (!$rows || count($rows) !== count($ids)) return false;
     $costs = array();
@@ -206,7 +207,7 @@ function material_transfer_original_draft($transfer, $receipt)
     } elseif ($receipt['schema'] !== 'material-transfer-link-v1'
         || isset($receipt['transfer_draft_transition'])) return false;
     return isset($original['header']['status']) && $original['header']['status'] === 'draft'
-        && transfer_core_source_fingerprint($original) === $receipt['transfer_draft_sha256'] ? $original : false;
+        && warehouse_core_source_fingerprint($original) === $receipt['transfer_draft_sha256'] ? $original : false;
 }
 
 /**
@@ -233,13 +234,13 @@ function material_transfer_origin_custody($request_id)
     $receipt = material_transfer_link_receipt($link);
     if (!$receipt) return false;
     $transfer_id = dimension_writer_reference_id($receipt['transfer_id']);
-    $headers = material_core_rows('SELECT * FROM '.TB_PREF.'wh_material_requests WHERE request_id='.$identity.' FOR UPDATE');
-    $lines = material_core_rows('SELECT * FROM '.TB_PREF.'wh_material_request_lines WHERE request_id='.$identity.' ORDER BY line_id FOR UPDATE');
-    $pairs = material_core_rows('SELECT id FROM '.TB_PREF.'purch_requisitions WHERE material_request_id='.$identity.' ORDER BY id FOR UPDATE');
+    $headers = db_query_rows('SELECT * FROM '.TB_PREF.'wh_material_requests WHERE request_id='.$identity.' FOR UPDATE');
+    $lines = db_query_rows('SELECT * FROM '.TB_PREF.'wh_material_request_lines WHERE request_id='.$identity.' ORDER BY line_id FOR UPDATE');
+    $pairs = db_query_rows('SELECT id FROM '.TB_PREF.'purch_requisitions WHERE material_request_id='.$identity.' ORDER BY id FOR UPDATE');
     $to_history = transfer_core_history($transfer_id);
-    $to_header = transfer_core_rows('SELECT * FROM '.TB_PREF.'wh_transfer_orders WHERE transfer_id='.$transfer_id.' FOR UPDATE');
-    $to_lines = transfer_core_rows('SELECT * FROM '.TB_PREF.'wh_transfer_order_lines WHERE transfer_id='.$transfer_id.' ORDER BY line_id FOR UPDATE');
-    $links = material_core_rows('SELECT request_id FROM '.TB_PREF.'wh_material_requests WHERE linked_doc_type='
+    $to_header = db_query_rows('SELECT * FROM '.TB_PREF.'wh_transfer_orders WHERE transfer_id='.$transfer_id.' FOR UPDATE');
+    $to_lines = db_query_rows('SELECT * FROM '.TB_PREF.'wh_transfer_order_lines WHERE transfer_id='.$transfer_id.' ORDER BY line_id FOR UPDATE');
+    $links = db_query_rows('SELECT request_id FROM '.TB_PREF.'wh_material_requests WHERE linked_doc_type='
         .ST_LOCTRANSFER.' AND linked_doc_no='.$transfer_id.' ORDER BY request_id FOR UPDATE');
     $line_ids = array();
     if ($lines) foreach ($lines as $row) {
@@ -247,7 +248,7 @@ function material_transfer_origin_custody($request_id)
         if (!$line_id) return false;
         $line_ids[] = $line_id;
     }
-    $requisition_lines = $line_ids ? material_core_rows('SELECT id FROM '.TB_PREF.
+    $requisition_lines = $line_ids ? db_query_rows('SELECT id FROM '.TB_PREF.
         'purch_requisition_lines WHERE material_request_line_id IN ('.implode(',', $line_ids).
         ') ORDER BY id FOR UPDATE') : false;
     if (!$headers || count($headers) !== 1 || !$lines || $pairs !== array() || $requisition_lines !== array()
@@ -413,19 +414,19 @@ function link_approved_material_transfer($request_id, $transfer_id, $snapshot)
         || $history['drafts'] || $history['actions'] || !$native
         || $native !== $snapshot['transfer']
         || !material_transfer_pair_matches($custody['source'], $native, $actor, $snapshot['from'], null, $valuation)) return false;
-    $existing = material_core_rows('SELECT request_id FROM '.TB_PREF.'wh_material_requests WHERE linked_doc_type='
+    $existing = db_query_rows('SELECT request_id FROM '.TB_PREF.'wh_material_requests WHERE linked_doc_type='
         .ST_LOCTRANSFER.' AND linked_doc_no='.$to_identity.' ORDER BY request_id FOR UPDATE');
-    $started = material_core_rows('SELECT NOW() AS now_');
+    $started = db_query_rows('SELECT NOW() AS now_');
     if ($existing !== array() || !$started) return false;
     if (!db_query('UPDATE '.TB_PREF."wh_material_requests SET status='ordered',linked_doc_type="
         .ST_LOCTRANSFER.',linked_doc_no='.$to_identity.',updated_at=NOW() WHERE request_id='
         .$identity." AND status='approved' AND linked_doc_type IS NULL AND linked_doc_no IS NULL")
         || db_num_affected_rows() !== 1) return false;
-    $headers = material_core_rows('SELECT * FROM '.TB_PREF.'wh_material_requests WHERE request_id='.$identity.' FOR UPDATE');
-    $lines = material_core_rows('SELECT * FROM '.TB_PREF.'wh_material_request_lines WHERE request_id='.$identity.' ORDER BY line_id FOR UPDATE');
-    $links = material_core_rows('SELECT request_id FROM '.TB_PREF.'wh_material_requests WHERE linked_doc_type='
+    $headers = db_query_rows('SELECT * FROM '.TB_PREF.'wh_material_requests WHERE request_id='.$identity.' FOR UPDATE');
+    $lines = db_query_rows('SELECT * FROM '.TB_PREF.'wh_material_request_lines WHERE request_id='.$identity.' ORDER BY line_id FOR UPDATE');
+    $links = db_query_rows('SELECT request_id FROM '.TB_PREF.'wh_material_requests WHERE linked_doc_type='
         .ST_LOCTRANSFER.' AND linked_doc_no='.$to_identity.' ORDER BY request_id FOR UPDATE');
-    $finished = material_core_rows('SELECT NOW() AS now_');
+    $finished = db_query_rows('SELECT NOW() AS now_');
     if (!$headers || count($headers) !== 1 || $lines === false || !$finished
         || !$headers[0]['updated_at'] || $headers[0]['updated_at'] < $started[0]['now_']
         || $headers[0]['updated_at'] > $finished[0]['now_']) return false;
@@ -447,8 +448,8 @@ function link_approved_material_transfer($request_id, $transfer_id, $snapshot)
         || transfer_core_history($to_identity) !== $history
         || material_core_context() !== $material_context
         || transfer_core_context() !== $transfer_context) return false;
-    $to_headers = transfer_core_rows('SELECT * FROM '.TB_PREF.'wh_transfer_orders WHERE transfer_id='.$to_identity.' FOR UPDATE');
-    $to_lines = transfer_core_rows('SELECT * FROM '.TB_PREF.'wh_transfer_order_lines WHERE transfer_id='
+    $to_headers = db_query_rows('SELECT * FROM '.TB_PREF.'wh_transfer_orders WHERE transfer_id='.$to_identity.' FOR UPDATE');
+    $to_lines = db_query_rows('SELECT * FROM '.TB_PREF.'wh_transfer_order_lines WHERE transfer_id='
         .$to_identity.' ORDER BY line_id FOR UPDATE');
     if (!$to_headers || count($to_headers) !== 1 || $to_lines === false
         || array('header'=>$to_headers[0], 'lines'=>$to_lines) !== $native) return false;
@@ -467,7 +468,7 @@ function link_approved_material_transfer($request_id, $transfer_id, $snapshot)
     // The shared audit writer stores JSON through db_escape(), which encodes
     // HTML quotes. Compare the exact SQL-bound bytes, as native terminal
     // receipts do; the custody reader separately decodes and verifies intent.
-    $literal = material_core_rows('SELECT '.db_escape($encoded, true).' AS snapshot_');
+    $literal = db_query_rows('SELECT '.db_escape($encoded, true).' AS snapshot_');
     if (!$literal || $actions !== $custody['history']['actions'] || (int)$action['id'] !== (int)$action_id
         || (int)$action['draft_id'] !== $draft_id || $action['action_type'] !== 'source_transfer'
         || (int)$action['user_id'] !== $actor || (int)$action['level'] !== $level

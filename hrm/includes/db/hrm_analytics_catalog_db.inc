@@ -7,6 +7,7 @@
  * then append the exact built-in headcount definition and suppression policy.
  * No catalog row can be updated or deleted after insertion.
  */
+require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
 include_once($path_to_root.'/includes/hrm_analytics_contract.inc');
 include_once($path_to_root.'/includes/hrm_analytics_headcount_contract.inc');
@@ -57,14 +58,6 @@ function hrm_anl_001_runtime_catalog_writer_ready(&$error)
 function hrm_anl_001_catalog_sql_nullable($value)
 {
     return $value === null ? 'NULL' : db_escape($value);
-}
-
-/** @return array|false */
-function hrm_anl_001_catalog_one($sql)
-{
-    $result = db_query($sql);
-    if (!$result || db_num_rows($result) !== 1) return false;
-    return db_fetch_assoc($result);
 }
 
 /** @return array */
@@ -147,7 +140,7 @@ function hrm_anl_001_catalog_review_event($review_event_sha256, &$error = null)
         .' AND action='.db_escape('reviewed')
         .' AND reason_code='.db_escape('hrm-anl-001-headcount-catalog-review')
         .' AND event_hash='.db_escape($review_event_sha256).' LIMIT 2';
-    $row = hrm_anl_001_catalog_one($sql);
+    $row = db_query_single_row($sql);
     if ($row === false) return hrm_anl_001_catalog_fail($error, 'catalog_review_event_missing');
     $payload = json_decode((string)$row['restricted_diff'], true);
     if (!is_array($payload)) return hrm_anl_001_catalog_fail($error, 'catalog_review_payload_invalid');

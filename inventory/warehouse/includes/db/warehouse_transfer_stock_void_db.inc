@@ -1,5 +1,6 @@
 <?php
 /** Retain native WMS movement receipts at the shared stock-transfer void boundary. */
+require_once(__DIR__.'/../../../../includes/db/query_rows.inc');
 require_once __DIR__.'/warehouse_transfer_fulfillment_db.inc';
 
 /**
@@ -15,11 +16,11 @@ function warehouse_transfer_stock_void_allowed($type_no)
         || !($type_no = dimension_writer_reference_id($type_no))
         || !lock_warehouse_review_family(ST_WH_MATERIAL_REQUEST)
         || !lock_warehouse_review_family(ST_WH_TRANSFER_ORDER)) return false;
-    $headers = transfer_core_rows('SELECT transfer_id FROM '.TB_PREF."wh_transfer_orders WHERE actual_ship_date IS NOT NULL OR status IN ('shipped','in_transit','received') ORDER BY transfer_id FOR UPDATE");
-    $events = transfer_core_rows('SELECT DISTINCT d.approved_trans_no AS transfer_id FROM '.TB_PREF.'approval_drafts d INNER JOIN '
+    $headers = db_query_rows('SELECT transfer_id FROM '.TB_PREF."wh_transfer_orders WHERE actual_ship_date IS NOT NULL OR status IN ('shipped','in_transit','received') ORDER BY transfer_id FOR UPDATE");
+    $events = db_query_rows('SELECT DISTINCT d.approved_trans_no AS transfer_id FROM '.TB_PREF.'approval_drafts d INNER JOIN '
         .TB_PREF."approval_actions a ON a.draft_id=d.id WHERE d.trans_type=".ST_WH_TRANSFER_ORDER
         ." AND a.action_type IN ('stock_dispatch','stock_receipt') ORDER BY d.approved_trans_no FOR UPDATE");
-    $moves = transfer_core_rows('SELECT trans_id,custom_data FROM '.TB_PREF.'stock_moves WHERE type='.ST_LOCTRANSFER
+    $moves = db_query_rows('SELECT trans_id,custom_data FROM '.TB_PREF.'stock_moves WHERE type='.ST_LOCTRANSFER
         .' AND trans_no='.$type_no.' ORDER BY trans_id FOR UPDATE');
     if ($headers === false || $events === false || $moves === false) return false;
     $ids = array(); $targets = array();

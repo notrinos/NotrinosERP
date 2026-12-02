@@ -18,6 +18,7 @@ include_once($path_to_root . '/includes/date_functions.inc');
 include_once($path_to_root . '/includes/ui.inc');
 include_once($path_to_root . '/includes/ui/ui_lists.inc');
 include_once($path_to_root . '/purchasing/includes/purchasing_db.inc');
+include_once($path_to_root . '/includes/agreement_rules.inc');
 
 $js = '';
 if (user_use_date_picker())
@@ -82,7 +83,7 @@ end_table(1);
 if (!empty($status_summary)) {
 	echo '<div style="display:flex;gap:10px;flex-wrap:wrap;margin:12px 0;">';
 	foreach ($status_summary as $status => $summary) {
-		echo '<div style="background:#fff;border:1px solid #ddd;border-left:4px solid ' . get_purch_agreement_status_color($status) . ';padding:8px 14px;border-radius:4px;min-width:200px;">';
+		echo '<div style="background:#fff;border:1px solid #ddd;border-left:4px solid ' . agreement_status_color($status) . ';padding:8px 14px;border-radius:4px;min-width:200px;">';
 		echo '<div style="font-size:13px;color:#666;">' . htmlspecialchars($statuses[$status]) . '</div>';
 		echo '<div style="font-size:18px;font-weight:bold;">' . (int)$summary['count'] . '</div>';
 		echo '<div style="font-size:12px;color:#666;">' . _('Committed: ') . price_format($summary['total_committed']) . '</div>';

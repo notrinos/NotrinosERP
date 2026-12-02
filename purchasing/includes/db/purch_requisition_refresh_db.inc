@@ -1,5 +1,6 @@
 <?php
 /** Maker-owned pending recovery through the existing core cancellation/submission. */
+require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once __DIR__.'/purch_requisition_submit_db.inc';
 
 /** Present only this maker's identifiable duplicate reviews; execution locks all custody. */
@@ -27,9 +28,9 @@ function get_purch_requisition_duplicate_drafts($requisition_id)
 /** Read only the locked reservations and notices owned by the explicit old reviews. */
 function purch_requisition_duplicate_effect_rows($ids, $reserved)
 {
-    $numbers = purch_requisition_reopen_rows('SELECT * FROM '.TB_PREF.'voided WHERE type='.ST_PURCHREQUISITION
+    $numbers = db_query_rows('SELECT * FROM '.TB_PREF.'voided WHERE type='.ST_PURCHREQUISITION
         .' AND id IN ('.implode(',', $reserved).') ORDER BY id FOR UPDATE');
-    $notices = purch_requisition_reopen_rows('SELECT * FROM '.TB_PREF.'approval_notifications WHERE draft_id IN ('
+    $notices = db_query_rows('SELECT * FROM '.TB_PREF.'approval_notifications WHERE draft_id IN ('
         .implode(',', $ids).') ORDER BY id FOR UPDATE');
     return $numbers === false || $notices === false ? false : array('numbers'=>$numbers, 'notices'=>$notices);
 }
@@ -79,8 +80,8 @@ function recover_purch_requisition_duplicate_approvals($requisition_id, $expecte
             $snapshot = $current;
             $pending[] = (int)$draft['id'];
             $number = dimension_writer_reference_id($draft['reserved_trans_no']);
-            $workflow = purch_requisition_reopen_rows('SELECT id,trans_type FROM '.TB_PREF.'approval_workflows WHERE id='.(int)$draft['workflow_id'].' FOR UPDATE');
-            $owners = $number ? purch_requisition_reopen_rows('SELECT id FROM '.TB_PREF.'approval_drafts WHERE trans_type='.ST_PURCHREQUISITION
+            $workflow = db_query_rows('SELECT id,trans_type FROM '.TB_PREF.'approval_workflows WHERE id='.(int)$draft['workflow_id'].' FOR UPDATE');
+            $owners = $number ? db_query_rows('SELECT id FROM '.TB_PREF.'approval_drafts WHERE trans_type='.ST_PURCHREQUISITION
                 .' AND reserved_trans_no='.$number.' ORDER BY id FOR UPDATE') : false;
             if (!$number || in_array($number, $reserved, true) || !$workflow || (int)$workflow[0]['trans_type'] !== ST_PURCHREQUISITION
                 || !$owners || count($owners) !== 1 || (int)$owners[0]['id'] !== (int)$draft['id']) { cancel_transaction(); return false; }
@@ -166,7 +167,7 @@ function recover_purch_requisition_duplicate_approvals($requisition_id, $expecte
         if (!$history || !$audit) { cancel_transaction(); return false; }
         foreach (array_merge($expected, array((int)$result['draft_id'])) as $draft_id) {
             $id = add_approval_action($draft_id, 'resubmit', null, 0, $comments);
-            $rows = $id ? purch_requisition_reopen_rows('SELECT * FROM '.TB_PREF.'approval_actions WHERE id='.(int)$id.' FOR UPDATE') : false;
+            $rows = $id ? db_query_rows('SELECT * FROM '.TB_PREF.'approval_actions WHERE id='.(int)$id.' FOR UPDATE') : false;
             $finished = db_query('SELECT NOW()');
             $finished = $finished ? db_fetch_row($finished) : false;
             if (!$rows || !$finished || !purch_requisition_new_action_matches($rows[0], $draft_id, 'resubmit',
@@ -233,7 +234,7 @@ function refresh_purch_requisition_approval($requisition_id, $expected_draft_id)
             || (int)$old['submitted_by'] !== (int)$_SESSION['wa_current_user']->user) {
             cancel_transaction(); return false;
         }
-        $history = purch_requisition_reopen_rows('SELECT * FROM '.TB_PREF.'approval_actions WHERE draft_id='.$expected.' ORDER BY id FOR UPDATE');
+        $history = db_query_rows('SELECT * FROM '.TB_PREF.'approval_actions WHERE draft_id='.$expected.' ORDER BY id FOR UPDATE');
         $snapshot = purch_requisition_reopen_source($identity, 'submitted', $old['decoded']);
         if (!$history || !$snapshot || !$snapshot['lines']
             || (isset($old['decoded']['requisition_source_sha256'])
@@ -244,7 +245,7 @@ function refresh_purch_requisition_approval($requisition_id, $expected_draft_id)
         if (!is_array($result) || !isset($result['status'], $result['draft_id'])
             || $result['status'] !== 'pending' || (int)$result['draft_id'] === $expected) { cancel_transaction(); return false; }
         $successor = get_approval_draft_for_update($result['draft_id']);
-        $previous_rows = purch_requisition_reopen_rows('SELECT * FROM '.TB_PREF.'approval_drafts WHERE id='.$expected.' FOR UPDATE');
+        $previous_rows = db_query_rows('SELECT * FROM '.TB_PREF.'approval_drafts WHERE id='.$expected.' FOR UPDATE');
         $previous = $previous_rows ? $previous_rows[0] : false;
         // Cancellation may only change core terminal state/date and notifications.
         unset($old['decoded']);
@@ -266,7 +267,7 @@ function refresh_purch_requisition_approval($requisition_id, $expected_draft_id)
         if (!$chain || !$audit) { cancel_transaction(); return false; }
         foreach (array($expected, (int)$result['draft_id']) as $draft_id) {
             $action = add_approval_action($draft_id, 'resubmit', null, 0, $comment);
-            $rows = $action ? purch_requisition_reopen_rows('SELECT * FROM '.TB_PREF.'approval_actions WHERE id='.(int)$action.' FOR UPDATE') : false;
+            $rows = $action ? db_query_rows('SELECT * FROM '.TB_PREF.'approval_actions WHERE id='.(int)$action.' FOR UPDATE') : false;
             $finished = db_query('SELECT NOW()');
             $finished = $finished ? db_fetch_row($finished) : false;
             if (!$rows || !$finished || !purch_requisition_new_action_matches($rows[0], $draft_id, 'resubmit',
@@ -277,10 +278,10 @@ function refresh_purch_requisition_approval($requisition_id, $expected_draft_id)
         $after = purch_requisition_reopen_source($identity, 'submitted', $data);
         if ($after) $after['material']['updated_at'] = $snapshot['material']['updated_at'];
         foreach ($history as $record) {
-            $retained = purch_requisition_reopen_rows('SELECT * FROM '.TB_PREF.'approval_actions WHERE id='.(int)$record['id'].' FOR UPDATE');
+            $retained = db_query_rows('SELECT * FROM '.TB_PREF.'approval_actions WHERE id='.(int)$record['id'].' FOR UPDATE');
             if (!$retained || $retained[0] !== $record) { cancel_transaction(); return false; }
         }
-        if ($after !== $snapshot || purch_requisition_reopen_rows('SELECT * FROM '.TB_PREF.'approval_drafts WHERE id='.$expected.' FOR UPDATE') !== array($previous)
+        if ($after !== $snapshot || db_query_rows('SELECT * FROM '.TB_PREF.'approval_drafts WHERE id='.$expected.' FOR UPDATE') !== array($previous)
             || get_approval_draft_for_update($result['draft_id']) !== $successor
             || purch_requisition_reopen_context() !== $context || (int)$_SESSION['wa_current_user']->access !== $role
             || ($drafts = purch_requisition_reopen_drafts($identity, (int)$snapshot['material']['request_id'], $approval)) === false

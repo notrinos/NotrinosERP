@@ -1,6 +1,8 @@
 <?php
 /** Source-bound Sales agreement conversions through the existing Sales order core. */
+require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once __DIR__.'/sales_agreement_lifecycle_db.inc';
+require_once(__DIR__.'/../../../includes/agreement_rules.inc');
 
 /** Bind conversion authority to the actual current company and native actor. */
 function agreement_sales_order_context($portable=false)
@@ -15,10 +17,10 @@ function agreement_sales_order_tax($lock)
     $result=array();
     foreach(array('tax_types'=>'id','tax_groups'=>'id','tax_group_items'=>'tax_group_id,tax_type_id',
         'item_tax_types'=>'id','item_tax_type_exemptions'=>'item_tax_type_id,tax_type_id') as $table=>$order){
-        $rows=sales_agreement_lifecycle_rows('SELECT * FROM '.TB_PREF.$table.' ORDER BY '.$order.($lock?' FOR UPDATE':''));
+        $rows=db_query_rows('SELECT * FROM '.TB_PREF.$table.' ORDER BY '.$order.($lock?' FOR UPDATE':''));
         if($rows===false)throw new RuntimeException('Sales tax configuration is unavailable.');$result[$table]=$rows;
     }
-    $result['algorithm']=sales_agreement_lifecycle_rows("SELECT name,value FROM ".TB_PREF."sys_prefs WHERE name='tax_algorithm' ORDER BY name".($lock?' FOR UPDATE':''));
+    $result['algorithm']=db_query_rows("SELECT name,value FROM ".TB_PREF."sys_prefs WHERE name='tax_algorithm' ORDER BY name".($lock?' FOR UPDATE':''));
     if($result['algorithm']===false)throw new RuntimeException('Sales tax policy is unavailable.');
     return $result;
 }
@@ -33,16 +35,16 @@ function prepare_agreement_sales_order($identity,$selections=array(),$order_date
     $source=sales_agreement_lifecycle_source($id);$a=$source?$source['header']:null;
     if(!$a || $a['status']!=='active' || !empty($a['inactive']) || $a['date_start']>date2sql($date)
         || ($a['date_end'] && $a['date_end']!=='0000-00-00' && $a['date_end']<date2sql($date)))throw new RuntimeException('Sales agreement is unavailable for ordering.');
-    $customers=sales_agreement_lifecycle_rows('SELECT * FROM '.TB_PREF.'debtors_master WHERE debtor_no='.(int)$a['debtor_no'].' AND inactive=0 FOR UPDATE');
-    $branches=sales_agreement_lifecycle_rows('SELECT * FROM '.TB_PREF.'cust_branch WHERE debtor_no='.(int)$a['debtor_no'].' AND inactive=0'
+    $customers=db_query_rows('SELECT * FROM '.TB_PREF.'debtors_master WHERE debtor_no='.(int)$a['debtor_no'].' AND inactive=0 FOR UPDATE');
+    $branches=db_query_rows('SELECT * FROM '.TB_PREF.'cust_branch WHERE debtor_no='.(int)$a['debtor_no'].' AND inactive=0'
         .((int)$a['branch_code']?' AND branch_code='.(int)$a['branch_code']:'').' ORDER BY branch_code FOR UPDATE');
     if(!$customers || count($customers)!==1 || !$branches)throw new RuntimeException('Current Sales customer/branch is unavailable.');
     $customer=$customers[0];$branch=$branches[0];
     if($a['currency']!=='' && $a['currency']!==$customer['curr_code'])throw new RuntimeException('Agreement/customer currency differs.');
-    $locations=sales_agreement_lifecycle_rows('SELECT * FROM '.TB_PREF.'locations WHERE loc_code='.db_escape($branch['default_location']).' AND inactive=0 FOR UPDATE');
-    $types=sales_agreement_lifecycle_rows('SELECT * FROM '.TB_PREF.'sales_types WHERE id='.(int)$customer['sales_type'].' AND inactive=0 FOR UPDATE');
+    $locations=db_query_rows('SELECT * FROM '.TB_PREF.'locations WHERE loc_code='.db_escape($branch['default_location']).' AND inactive=0 FOR UPDATE');
+    $types=db_query_rows('SELECT * FROM '.TB_PREF.'sales_types WHERE id='.(int)$customer['sales_type'].' AND inactive=0 FOR UPDATE');
     $payment=(int)$a['payment_terms']?(int)$a['payment_terms']:(int)$customer['payment_terms'];
-    $terms=sales_agreement_lifecycle_rows('SELECT * FROM '.TB_PREF.'payment_terms WHERE terms_indicator='.$payment.' FOR UPDATE');
+    $terms=db_query_rows('SELECT * FROM '.TB_PREF.'payment_terms WHERE terms_indicator='.$payment.' FOR UPDATE');
     if(!$locations || !$types || !$terms)throw new RuntimeException('Current Sales defaults are unavailable.');
     $cart=new Cart(ST_SALESORDER);$cart->set_customer($a['debtor_no'],$customer['name'],$customer['curr_code'],$customer['discount'],$payment);
     $cart->set_branch($branch['branch_code'],$branch['tax_group_id'],'','','');
@@ -60,12 +62,12 @@ function prepare_agreement_sales_order($identity,$selections=array(),$order_date
     foreach($source['lines'] as $line){
         $key=(int)$line['id'];$requested=isset($selections[$key])?$selections[$key]:null;unset($selected[$key]);
         if($requested!==null && (!is_numeric($requested) || !is_finite((float)$requested) || (float)$requested<0))throw new RuntimeException('Sales agreement quantity is invalid.');
-        if(!is_sales_agreement_line_data_valid($line['committed_qty'],$line['unit_price'],$line['discount_percent'],$line['min_qty_per_order'],$line['price_valid_until']))throw new RuntimeException('Sales agreement line is invalid.');
+        if(!agreement_line_data_is_valid($line['committed_qty'],$line['unit_price'],$line['discount_percent'],$line['min_qty_per_order'],$line['price_valid_until']))throw new RuntimeException('Sales agreement line is invalid.');
         if($line['price_valid_until'] && $line['price_valid_until']!=='0000-00-00' && $line['price_valid_until']<date2sql($date))continue;
         $remaining=max(0,(float)$line['committed_qty']-(isset($ordered[$line['stock_id']])?$ordered[$line['stock_id']]:0));
         $qty=$requested===null?$remaining:min((float)$requested,$remaining);if($qty<=0)continue;
         if($qty<(float)$line['min_qty_per_order'])throw new RuntimeException('Sales agreement minimum quantity is not met.');
-        $current=sales_agreement_lifecycle_rows('SELECT * FROM '.TB_PREF.'stock_master WHERE stock_id='.db_escape($line['stock_id']).' AND inactive=0 FOR UPDATE');
+        $current=db_query_rows('SELECT * FROM '.TB_PREF.'stock_master WHERE stock_id='.db_escape($line['stock_id']).' AND inactive=0 FOR UPDATE');
         if(!$current || count($current)!==1)throw new RuntimeException('Sales agreement item is unavailable.');$items[]=$current[0];
         $index=count($cart->line_items);$cart->add_to_cart($index,$line['stock_id'],$qty,$line['unit_price'],(float)$line['discount_percent']/100,0,0,$line['description']!==''?$line['description']:$current[0]['description']);
         $payloads[$index]=$line['custom_data']===null || $line['custom_data']===''?'{}':$line['custom_data'];
@@ -79,10 +81,10 @@ function prepare_agreement_sales_order($identity,$selections=array(),$order_date
     // Native constructors use consistent reads: current locked defaults must match them.
     foreach(array('debtors_master'=>array('debtor_no',$a['debtor_no'],$customer), 'cust_branch'=>array('branch_code',$branch['branch_code'],$branch),
         'sales_types'=>array('id',$types[0]['id'],$types[0]),'payment_terms'=>array('terms_indicator',$payment,$terms[0])) as $table=>$row){
-        $read=sales_agreement_lifecycle_rows('SELECT * FROM '.TB_PREF.$table.' WHERE '.$row[0].'='.db_escape($row[1]));
+        $read=db_query_rows('SELECT * FROM '.TB_PREF.$table.' WHERE '.$row[0].'='.db_escape($row[1]));
         if(!$read || count($read)!==1 || $read[0]!==$row[2])throw new RuntimeException('Sales default snapshot changed; retry a fresh command.');
     }
-    foreach($items as $item){$read=sales_agreement_lifecycle_rows('SELECT * FROM '.TB_PREF.'stock_master WHERE stock_id='.db_escape($item['stock_id']));if(!$read || $read[0]!==$item)throw new RuntimeException('Sales item snapshot changed; retry a fresh command.');}
+    foreach($items as $item){$read=db_query_rows('SELECT * FROM '.TB_PREF.'stock_master WHERE stock_id='.db_escape($item['stock_id']));if(!$read || $read[0]!==$item)throw new RuntimeException('Sales item snapshot changed; retry a fresh command.');}
     if(dimension_master_payload_references($a['custom_data'])===false)throw new RuntimeException('Agreement classification requires owner recovery.');
     $retained=$a['custom_data']===null || $a['custom_data']===''?array():json_decode($a['custom_data'],true);
     $payload=json_encode(array('dimension_id'=>(int)$a['dimension_id'],'dimension2_id'=>(int)$a['dimension2_id'],'agreement_data'=>$retained));
@@ -90,7 +92,7 @@ function prepare_agreement_sales_order($identity,$selections=array(),$order_date
         $transition=dimension_master_payload_transition(null,$raw);if($transition===false)throw new RuntimeException('Agreement classification is unavailable.');
         foreach($transition['new'] as $ref){if(isset($masters[$ref[0]]) && $masters[$ref[0]][1]!==$ref[1])throw new RuntimeException('Conflicting agreement classification axes.');$masters[$ref[0]]=$ref;}
     }
-    $dimension_rows=array();ksort($masters,SORT_NUMERIC);foreach($masters as $ref){$rows=sales_agreement_lifecycle_rows('SELECT * FROM '.TB_PREF.'dimensions WHERE id='.$ref[0].' FOR UPDATE');if(!$rows || (int)$rows[0]['closed'] || (int)$rows[0]['type_']!==$ref[1])throw new RuntimeException('Fresh agreement classification is unavailable.');$dimension_rows[]=$rows[0];}
+    $dimension_rows=array();ksort($masters,SORT_NUMERIC);foreach($masters as $ref){$rows=db_query_rows('SELECT * FROM '.TB_PREF.'dimensions WHERE id='.$ref[0].' FOR UPDATE');if(!$rows || (int)$rows[0]['closed'] || (int)$rows[0]['type_']!==$ref[1])throw new RuntimeException('Fresh agreement classification is unavailable.');$dimension_rows[]=$rows[0];}
     return array('cart'=>$cart,'source'=>$source,'masters'=>array($customer,$branch,$locations,$types,$terms,$items,$tax),
         'header_payload'=>$payload,'line_payloads'=>$payloads,'dimensions'=>$dimension_rows,'selections'=>$selections);
 }
@@ -312,11 +314,11 @@ function verify_agreement_sales_order_masters($snapshot)
         'sales_types'=>array('id',$types[0]['id'],$types),
         'payment_terms'=>array('terms_indicator',$terms[0]['terms_indicator'],$terms));
     foreach($expected as $table=>$row)
-        if(sales_agreement_lifecycle_rows('SELECT * FROM '.TB_PREF.$table.' WHERE '.$row[0].'='.db_escape($row[1]).' FOR UPDATE')!==$row[2])throw new RuntimeException('Sales agreement reviewed master changed during execution.');
+        if(db_query_rows('SELECT * FROM '.TB_PREF.$table.' WHERE '.$row[0].'='.db_escape($row[1]).' FOR UPDATE')!==$row[2])throw new RuntimeException('Sales agreement reviewed master changed during execution.');
     foreach($items as $item)
-        if(sales_agreement_lifecycle_rows('SELECT * FROM '.TB_PREF.'stock_master WHERE stock_id='.db_escape($item['stock_id']).' FOR UPDATE')!==array($item))throw new RuntimeException('Sales agreement reviewed item changed during execution.');
+        if(db_query_rows('SELECT * FROM '.TB_PREF.'stock_master WHERE stock_id='.db_escape($item['stock_id']).' FOR UPDATE')!==array($item))throw new RuntimeException('Sales agreement reviewed item changed during execution.');
     foreach($snapshot['dimensions'] as $dimension)
-        if(sales_agreement_lifecycle_rows('SELECT * FROM '.TB_PREF.'dimensions WHERE id='.(int)$dimension['id'].' FOR UPDATE')!==array($dimension))throw new RuntimeException('Sales agreement reviewed classification changed during execution.');
+        if(db_query_rows('SELECT * FROM '.TB_PREF.'dimensions WHERE id='.(int)$dimension['id'].' FOR UPDATE')!==array($dimension))throw new RuntimeException('Sales agreement reviewed classification changed during execution.');
     if(agreement_sales_order_tax(true)!==$tax)throw new RuntimeException('Sales agreement reviewed tax configuration changed during execution.');
 }
 

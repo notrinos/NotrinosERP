@@ -1,12 +1,13 @@
 <?php
 /** Attributable release of unconsumed demand after independent Transfer cancellation. */
+require_once(__DIR__.'/../../../../includes/db/query_rows.inc');
 require_once __DIR__.'/warehouse_material_transfer_link_db.inc';
 require_once __DIR__.'/warehouse_transfer_terminal_db.inc';
 
 /** Fingerprint complete immutable review rows using the native canonical representation. */
 function material_transfer_release_history_hash($history)
 {
-    return material_core_source_fingerprint(array('header'=>array(),
+    return warehouse_core_source_fingerprint(array('header'=>array(),
         'lines'=>array_merge($history['drafts'], $history['actions'])));
 }
 
@@ -197,7 +198,7 @@ function material_transfer_release_lineage($history, $request_id, $selected_even
                 || $action['action_date'] < $pending_link_at) return false;
             $unsigned = $action;
             $unsigned['draft_data_snapshot'] = null;
-            if ($receipt['action_sha256'] !== material_core_source_fingerprint(array(
+            if ($receipt['action_sha256'] !== warehouse_core_source_fingerprint(array(
                     'header'=>$unsigned, 'lines'=>array()))) return false;
             $cycle = $pending;
             $cycle['release_event_id'] = $event_id;
@@ -415,7 +416,7 @@ function material_transfer_release_asof_draft_prefix($history, $request_id, $rel
                 || $action['action_date'] < $receipt['released_transition']['updated_at']) return false;
             $unsigned = $action;
             $unsigned['draft_data_snapshot'] = null;
-            if ($receipt['action_sha256'] !== material_core_source_fingerprint(array(
+            if ($receipt['action_sha256'] !== warehouse_core_source_fingerprint(array(
                 'header'=>$unsigned, 'lines'=>array()))) return false;
             $cycle = array('link_event_id'=>$pending['link_event_id'],
                 'release_event_id'=>$event_id, 'transfer_id'=>$link['transfer_id'],
@@ -503,11 +504,11 @@ function material_historical_transfer_release($request_id, $action_id)
         || !($transfer_id = dimension_writer_reference_id($receipt['transfer_id']))
         || $receipt['material_company_sha256'] !== material_core_context(true)
         || $receipt['transfer_company_sha256'] !== transfer_core_context(true)) return false;
-    $headers = material_core_rows('SELECT * FROM '.TB_PREF.'wh_material_requests WHERE request_id='.$identity.' FOR UPDATE');
-    $lines = material_core_rows('SELECT * FROM '.TB_PREF.'wh_material_request_lines WHERE request_id='.$identity.' ORDER BY line_id FOR UPDATE');
+    $headers = db_query_rows('SELECT * FROM '.TB_PREF.'wh_material_requests WHERE request_id='.$identity.' FOR UPDATE');
+    $lines = db_query_rows('SELECT * FROM '.TB_PREF.'wh_material_request_lines WHERE request_id='.$identity.' ORDER BY line_id FOR UPDATE');
     $to_history = transfer_core_history($transfer_id);
-    $to_headers = transfer_core_rows('SELECT * FROM '.TB_PREF.'wh_transfer_orders WHERE transfer_id='.$transfer_id.' FOR UPDATE');
-    $to_lines = transfer_core_rows('SELECT * FROM '.TB_PREF.'wh_transfer_order_lines WHERE transfer_id='.$transfer_id.' ORDER BY line_id FOR UPDATE');
+    $to_headers = db_query_rows('SELECT * FROM '.TB_PREF.'wh_transfer_orders WHERE transfer_id='.$transfer_id.' FOR UPDATE');
+    $to_lines = db_query_rows('SELECT * FROM '.TB_PREF.'wh_transfer_order_lines WHERE transfer_id='.$transfer_id.' ORDER BY line_id FOR UPDATE');
     if (!$headers || count($headers) !== 1 || !$lines || !$to_history
         || !$to_headers || count($to_headers) !== 1 || !$to_lines) return false;
     $source = array('header'=>$headers[0], 'lines'=>$lines);
@@ -549,12 +550,12 @@ function material_released_transfer_custody($request_id)
     if (!$source || $source['header']['linked_doc_type'] !== null || $source['header']['linked_doc_no'] !== null
         || $source['header']['request_type'] !== 'transfer') return false;
     $ids = array(); foreach ($source['lines'] as $line) $ids[] = (int)$line['line_id'];
-    $pairs = material_core_rows('SELECT id FROM '.TB_PREF.'purch_requisition_lines WHERE material_request_line_id IN ('
+    $pairs = db_query_rows('SELECT id FROM '.TB_PREF.'purch_requisition_lines WHERE material_request_line_id IN ('
         .implode(',', $ids).') ORDER BY id FOR UPDATE');
     $to_history = transfer_core_history($transfer_id);
-    $headers = transfer_core_rows('SELECT * FROM '.TB_PREF.'wh_transfer_orders WHERE transfer_id='.$transfer_id.' FOR UPDATE');
-    $lines = transfer_core_rows('SELECT * FROM '.TB_PREF.'wh_transfer_order_lines WHERE transfer_id='.$transfer_id.' ORDER BY line_id FOR UPDATE');
-    $links = material_core_rows('SELECT request_id FROM '.TB_PREF.'wh_material_requests WHERE linked_doc_type='
+    $headers = db_query_rows('SELECT * FROM '.TB_PREF.'wh_transfer_orders WHERE transfer_id='.$transfer_id.' FOR UPDATE');
+    $lines = db_query_rows('SELECT * FROM '.TB_PREF.'wh_transfer_order_lines WHERE transfer_id='.$transfer_id.' ORDER BY line_id FOR UPDATE');
+    $links = db_query_rows('SELECT request_id FROM '.TB_PREF.'wh_material_requests WHERE linked_doc_type='
         .ST_LOCTRANSFER.' AND linked_doc_no='.$transfer_id.' ORDER BY request_id FOR UPDATE');
     if ($pairs !== array() || !$to_history || !$headers || count($headers) !== 1 || !$lines || $links !== array()) return false;
     $transfer = array('header'=>$headers[0], 'lines'=>$lines);
@@ -626,7 +627,7 @@ function material_released_transfer_projection($request_id, $source, $history, $
     if ($origin) foreach ($origin['material_history']['drafts'] as $row)
         if ((int)$row['id'] === (int)$receipt['draft_id']) $draft = $row;
     $unsigned = $action; $unsigned['draft_data_snapshot'] = null;
-    $clock = material_core_rows('SELECT NOW() AS now_');
+    $clock = db_query_rows('SELECT NOW() AS now_');
     if (!$cancelled || !$clock || !$draft || $receipt['draft_id'] !== (int)$origin['receipt']['approved_draft_id']
         || (int)$action['draft_id'] !== $receipt['draft_id']
         || (int)$action['user_id'] !== (int)$source['header']['requested_by']
@@ -634,12 +635,12 @@ function material_released_transfer_projection($request_id, $source, $history, $
         || !$source['header']['updated_at'] || !$action['action_date'] || $action['ip_address'] === null
         || $source['header']['updated_at'] < $cancelled['action']['action_date']
         || $action['action_date'] < $source['header']['updated_at'] || $action['action_date'] > $clock[0]['now_']
-        || $receipt['ordered_source_sha256'] !== material_core_source_fingerprint($ordered)
-        || $receipt['source_sha256'] !== material_core_source_fingerprint($source)
+        || $receipt['ordered_source_sha256'] !== warehouse_core_source_fingerprint($ordered)
+        || $receipt['source_sha256'] !== warehouse_core_source_fingerprint($source)
         || $receipt['history_sha256'] !== material_transfer_release_history_hash($prior)
-        || $receipt['transfer_source_sha256'] !== transfer_core_source_fingerprint($transfer)
+        || $receipt['transfer_source_sha256'] !== warehouse_core_source_fingerprint($transfer)
         || $receipt['transfer_history_sha256'] !== material_transfer_release_history_hash($to_history)
-        || $receipt['action_sha256'] !== material_core_source_fingerprint(array('header'=>$unsigned, 'lines'=>array()))) return false;
+        || $receipt['action_sha256'] !== warehouse_core_source_fingerprint(array('header'=>$unsigned, 'lines'=>array()))) return false;
     return array('source'=>$source, 'history'=>$history, 'origin'=>$origin,
         'cancelled'=>$cancelled, 'action'=>$action, 'receipt'=>$receipt);
 }
@@ -665,12 +666,12 @@ function release_cancelled_material_transfer($request_id, $comments = '')
             || $cancelled['source'] !== $origin['transfer'] || $cancelled['history'] !== $origin['transfer_history']) {
             cancel_transaction(); return false;
         }
-        $clock = material_core_rows('SELECT NOW() AS now_');
+        $clock = db_query_rows('SELECT NOW() AS now_');
         if (!$clock || !db_query('UPDATE '.TB_PREF."wh_material_requests SET status='approved',linked_doc_type=NULL,linked_doc_no=NULL,updated_at=NOW() WHERE request_id="
             .$identity." AND status='ordered' AND linked_doc_type=".ST_LOCTRANSFER.' AND linked_doc_no='.$transfer_id)
             || db_num_affected_rows() !== 1) { cancel_transaction(); return false; }
         $source = material_core_source($identity, 'approved'); $expected = $origin['material'];
-        $now = material_core_rows('SELECT NOW() AS now_');
+        $now = db_query_rows('SELECT NOW() AS now_');
         if (!$source || !$now || !$source['header']['updated_at'] || $source['header']['updated_at'] < $clock[0]['now_']
             || $source['header']['updated_at'] > $now[0]['now_']) { cancel_transaction(); return false; }
         $expected['header']['status'] = 'approved'; $expected['header']['linked_doc_type'] = null;
@@ -683,7 +684,7 @@ function release_cancelled_material_transfer($request_id, $comments = '')
         $history = $action_id ? material_core_history($identity) : false;
         if (!$history || count($history['actions']) !== count($origin['material_history']['actions'])+1) { cancel_transaction(); return false; }
         $action = array_pop($history['actions']);
-        $literal = material_core_rows('SELECT '.db_escape($comments, true).' AS comments,'.db_escape(isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : '').' AS ip,NOW() AS now_');
+        $literal = db_query_rows('SELECT '.db_escape($comments, true).' AS comments,'.db_escape(isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : '').' AS ip,NOW() AS now_');
         if (!$literal || $history !== $origin['material_history'] || (int)$action['id'] !== (int)$action_id
             || (int)$action['draft_id'] !== $draft_id || $action['action_type'] !== 'source_release'
             || (int)$action['user_id'] !== (int)$_SESSION['wa_current_user']->user
@@ -696,12 +697,12 @@ function release_cancelled_material_transfer($request_id, $comments = '')
         $receipt = array('schema'=>'material-transfer-release-v2', 'request_id'=>$identity, 'transfer_id'=>$transfer_id,
             'draft_id'=>$draft_id, 'material_company_sha256'=>material_core_context(true),
             'transfer_company_sha256'=>transfer_core_context(true), 'ordered_transition'=>$transition,
-            'ordered_source_sha256'=>material_core_source_fingerprint($origin['material']),
-            'source_sha256'=>material_core_source_fingerprint($source),
+            'ordered_source_sha256'=>warehouse_core_source_fingerprint($origin['material']),
+            'source_sha256'=>warehouse_core_source_fingerprint($source),
             'history_sha256'=>material_transfer_release_history_hash($origin['material_history']),
-            'transfer_source_sha256'=>transfer_core_source_fingerprint($origin['transfer']),
+            'transfer_source_sha256'=>warehouse_core_source_fingerprint($origin['transfer']),
             'transfer_history_sha256'=>material_transfer_release_history_hash($origin['transfer_history']),
-            'action_sha256'=>material_core_source_fingerprint(array('header'=>$action, 'lines'=>array())));
+            'action_sha256'=>warehouse_core_source_fingerprint(array('header'=>$action, 'lines'=>array())));
         $receipt['released_transition'] = array();
         foreach (array('status','linked_doc_type','linked_doc_no','updated_at') as $field)
             $receipt['released_transition'][$field] = $source['header'][$field];
@@ -711,7 +712,7 @@ function release_cancelled_material_transfer($request_id, $comments = '')
             || db_num_affected_rows() !== 1) { cancel_transaction(); return false; }
         $finished = material_released_transfer_custody($identity);
         if (!$finished || $finished['source'] !== $source || $finished['receipt'] !== $receipt
-            || material_core_source_fingerprint($finished['origin']['material']) !== material_core_source_fingerprint($origin['material'])
+            || warehouse_core_source_fingerprint($finished['origin']['material']) !== warehouse_core_source_fingerprint($origin['material'])
             || $finished['origin']['material_history'] !== $origin['material_history'] || $finished['cancelled'] !== $cancelled
             || material_core_context() !== $context || transfer_core_context() !== $to_context
             || !commit_transaction()) { cancel_transaction(); return false; }
