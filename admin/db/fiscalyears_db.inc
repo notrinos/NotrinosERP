@@ -14,39 +14,6 @@ require_once($path_to_root.'/admin/db/fiscal_years_entity.inc');
 require_once($path_to_root.'/tracking/includes/tracking_retention_authority.inc');
 require_once($path_to_root.'/tracking/includes/tracking_archive_retention.inc');
 
-/**
- * Validate that a stored unique_name resolves safely within the attachments directory.
- * Returns the resolved absolute path on success, or false if the path is unsafe.
- * This is a standalone helper for db-level functions that need to safely unlink
- * attachment files without including the full UI attachment class.
- *
- * @param string $unique_name The stored attachment filename.
- * @return string|false The resolved safe absolute path, or false if the path is unsafe.
- */
-function _safe_attach_file_path($unique_name) {
-	if ($unique_name === '' || $unique_name === null) {
-		return false;
-	}
-	// Reject any path separators, null bytes, or parent directory traversal sequences.
-	if (strpbrk($unique_name, "\\/\0") !== false || strpos($unique_name, '..') !== false) {
-		return false;
-	}
-	$attach_dir = company_path() . '/attachments';
-	$full_path = realpath($attach_dir . '/' . $unique_name);
-	if ($full_path === false) {
-		return false;
-	}
-	$real_attach_dir = realpath($attach_dir);
-	if ($real_attach_dir === false) {
-		return false;
-	}
-	// Ensure the resolved path is strictly within the attachments directory.
-	if (strpos($full_path, $real_attach_dir . DIRECTORY_SEPARATOR) !== 0) {
-		return false;
-	}
-	return $full_path;
-}
-
 // fiscal year CRUD has been migrated to fiscal_year_entity class
 //    ::find()         → replaces get_fiscalyear()
 //    ::all_db_resource() → replaces get_all_fiscalyears()
@@ -172,10 +139,14 @@ function open_year($year) {
 
 //---------------------------------------------------------------------------------------------
 function delete_attachments_and_comments($type_no, $trans_no) {
+	global $path_to_root;
+
 	// B07: a Dimension's own identity-bound evidence is never removed by a purge.
 	if ((int)$type_no === (int)ST_DIMENSION)
 		return;
-	
+	// Only the purge needs the attachment service, so pages do not load it with this file.
+	require_once($path_to_root.'/includes/attachment_service.inc');
+
 	$sql = "SELECT * FROM ".TB_PREF."attachments WHERE type_no = ".(int)$type_no." AND trans_no = ".(int)$trans_no;
 	$result = db_query($sql, 'Could not retrieve attachments');
 	$delflag = false;
@@ -183,7 +154,7 @@ function delete_attachments_and_comments($type_no, $trans_no) {
 		$delflag = true;
 		// Validate stored unique_name before unlinking to prevent path traversal.
 		if ($row['unique_name']) {
-			$safe_path = _safe_attach_file_path($row['unique_name']);
+			$safe_path = get_safe_attachment_path($row['unique_name']);
 			if ($safe_path !== false && file_exists($safe_path))
 				unlink($safe_path);
 		}

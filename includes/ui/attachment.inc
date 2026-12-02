@@ -31,38 +31,6 @@ class attachments extends simple_crud {
 		
 	}
 
-	/**
-	 * Validate that a stored unique_name resolves safely within the attachments directory.
-	 * Returns the resolved absolute path on success, or false if the path is unsafe.
-	 * This prevents path traversal attacks when reading, downloading, or deleting files.
-	 *
-	 * @param string $unique_name The stored attachment filename (must be a plain filename, not a path).
-	 * @return string|false The resolved safe absolute path, or false if the path is unsafe.
-	 */
-	function _safe_attachment_path($unique_name) {
-		if ($unique_name === '' || $unique_name === null) {
-			return false;
-		}
-		// Reject any path separators, null bytes, or parent directory traversal sequences.
-		if (strpbrk($unique_name, "\\/\0") !== false || strpos($unique_name, '..') !== false) {
-			return false;
-		}
-		$attach_dir = company_path() . '/attachments';
-		$full_path = realpath($attach_dir . '/' . $unique_name);
-		if ($full_path === false) {
-			return false;
-		}
-		$real_attach_dir = realpath($attach_dir);
-		if ($real_attach_dir === false) {
-			return false;
-		}
-		// Ensure the resolved path is strictly within the attachments directory.
-		if (strpos($full_path, $real_attach_dir . DIRECTORY_SEPARATOR) !== 0) {
-			return false;
-		}
-		return $full_path;
-	}
-
 	function list_view() {
 		global $Ajax, $path_to_root, $session_debtor_no, $session_supplier_id;
 		br();
@@ -76,7 +44,7 @@ class attachments extends simple_crud {
 				if(in_ajax())
 					$Ajax->redirect($path_to_root.'/admin/attachments.php?dl='.$keys[0]);
 				else {					
-					$safe_path = $this->_safe_attachment_path($row['unique_name']);
+					$safe_path = get_safe_attachment_path($row['unique_name']);
 					if ($safe_path === false || !file_exists($safe_path)) {
 						display_error(_('Attachment file not found or path is invalid.'));
 					} else {
@@ -299,7 +267,7 @@ class attachments extends simple_crud {
 		$row = db_fetch(db_query($sql), "Cannot retrieve attachment $this->selected_id");
 
 		if ($row['unique_name']) {
-			$safe_path = $this->_safe_attachment_path($row['unique_name']);
+			$safe_path = get_safe_attachment_path($row['unique_name']);
 			if ($safe_path !== false && file_exists($safe_path))
 				unlink($safe_path);
 		}

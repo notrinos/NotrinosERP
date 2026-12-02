@@ -23,38 +23,6 @@ include_once($path_to_root.'/admin/db/transactions_db.inc');
 include_once($path_to_root.'/inventory/includes/db/items_db.inc');
 include_once($path_to_root.'/includes/attachment_service.inc');
 
-/**
- * Validate that a stored unique_name resolves safely within the attachments directory.
- * Returns the resolved absolute path on success, or false if the path is unsafe.
- * This prevents path traversal attacks when reading, downloading, or deleting files.
- *
- * @param string $unique_name The stored attachment filename (must be a plain filename, not a path).
- * @return string|false The resolved safe absolute path, or false if the path is unsafe.
- */
-function safe_attachment_file_path($unique_name) {
-	if ($unique_name === '' || $unique_name === null) {
-		return false;
-	}
-	// Reject any path separators, null bytes, or parent directory traversal sequences.
-	if (strpbrk($unique_name, "\\/\0") !== false || strpos($unique_name, '..') !== false) {
-		return false;
-	}
-	$attach_dir = company_path() . '/attachments';
-	$full_path = realpath($attach_dir . '/' . $unique_name);
-	if ($full_path === false) {
-		return false;
-	}
-	$real_attach_dir = realpath($attach_dir);
-	if ($real_attach_dir === false) {
-		return false;
-	}
-	// Ensure the resolved path is strictly within the attachments directory.
-	if (strpos($full_path, $real_attach_dir . DIRECTORY_SEPARATOR) !== 0) {
-		return false;
-	}
-	return $full_path;
-}
-
 if (isset($_GET['vw']))
 	$view_id = $_GET['vw'];
 else
@@ -79,7 +47,7 @@ if ($view_id != -1) {
 		if(in_ajax())
 			$Ajax->popup($_SERVER['PHP_SELF'].'?vw='.$view_id);
 		else {
-			$safe_path = safe_attachment_file_path($row['unique_name']);
+			$safe_path = get_safe_attachment_path($row['unique_name']);
 			if ($safe_path === false) {
 				display_error(_('Invalid attachment path.'));
 				exit();
@@ -127,7 +95,7 @@ if ($download_id != -1) {
 		if(in_ajax())
 			$Ajax->redirect($_SERVER['PHP_SELF'].'?dl='.$download_id);
 		else {
-			$safe_path = safe_attachment_file_path($row['unique_name']);
+			$safe_path = get_safe_attachment_path($row['unique_name']);
 			if ($safe_path === false) {
 				display_error(_('Invalid attachment path.'));
 				exit();
@@ -242,7 +210,7 @@ if ($Mode == 'Delete') {
 		$Mode = 'RESET';
 	} else {
 		if ($row['unique_name']) {
-			$safe_path = safe_attachment_file_path($row['unique_name']);
+			$safe_path = get_safe_attachment_path($row['unique_name']);
 			if ($safe_path !== false && file_exists($safe_path))
 				unlink($safe_path);
 		}
