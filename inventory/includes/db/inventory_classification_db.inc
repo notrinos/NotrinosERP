@@ -105,23 +105,6 @@ function inventory_classification_schema_ready()
 }
 
 /**
- * Build a bounded opaque token accepted by the durable revision authority.
- *
- * @param string $prefix Token prefix
- * @return string
- */
-function inventory_classification_token($prefix)
-{
-	$prefix = preg_replace('/[^a-z0-9_]/', '', strtolower((string)$prefix));
-	if ($prefix === '' || !preg_match('/^[a-z]/', $prefix))
-		$prefix = 'source';
-	$random = function_exists('openssl_random_pseudo_bytes') ? openssl_random_pseudo_bytes(24) : null;
-	$hex = is_string($random) && strlen($random) > 0
-		? bin2hex($random) : hash('sha256', uniqid('', true).mt_rand().microtime(true));
-	return substr($prefix, 0, 8).'_'.substr($hex, 0, 48);
-}
-
-/**
  * Canonical eight-decimal absolute quantity accepted by the source-revision contract.
  *
  * @param mixed $quantity Signed stock quantity
@@ -534,7 +517,7 @@ function inventory_classification_ensure_draft_identity($header, $items)
 		throw new DimensionFinancialReferenceWriteException(_('The inventory classification carrier is unavailable.'));
 	if (!isset($header->classification_draft_token) || !is_string($header->classification_draft_token)
 		|| $header->classification_draft_token === '')
-		$header->classification_draft_token = inventory_classification_token('invdraft');
+		$header->classification_draft_token = dimension_source_revision_random_token('invdraft');
 	$key = dimension_source_revision_draft_key($header->classification_draft_token);
 	if ($key === false)
 		throw new DimensionFinancialReferenceWriteException(_('The inventory draft classification identity is invalid.'));
@@ -543,7 +526,7 @@ function inventory_classification_ensure_draft_identity($header, $items)
 			throw new DimensionFinancialReferenceWriteException(_('An inventory classification line is invalid.'));
 		if (!isset($line->classification_token) || !is_string($line->classification_token)
 			|| $line->classification_token === '')
-			$line->classification_token = inventory_classification_token('line');
+			$line->classification_token = dimension_source_revision_random_token('line');
 	}
 	return $key;
 }

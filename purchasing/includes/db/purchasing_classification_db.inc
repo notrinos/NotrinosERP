@@ -53,24 +53,6 @@ function purchasing_classification_type_supported($trans_type)
 }
 
 /**
- * Build a bounded opaque token accepted by the durable revision authority.
- *
- * @param string $prefix Token prefix
- * @return string
- */
-function purchasing_classification_token($prefix)
-{
-	$prefix = preg_replace('/[^a-z0-9_]/', '', strtolower((string)$prefix));
-	if ($prefix === '' || !preg_match('/^[a-z]/', $prefix))
-		$prefix = 'source';
-	$random = function_exists('openssl_random_pseudo_bytes')
-		? openssl_random_pseudo_bytes(24) : null;
-	$hex = is_string($random) && strlen($random) > 0
-		? bin2hex($random) : hash('sha256', uniqid('', true).mt_rand().microtime(true));
-	return substr($prefix, 0, 8).'_'.substr($hex, 0, 48);
-}
-
-/**
  * Canonical quantity accepted by the eight-decimal source-revision contract.
  *
  * @param mixed $quantity Source line quantity
@@ -253,41 +235,6 @@ function purchasing_classification_source_snapshot($source)
 }
 
 /**
- * Return one axis source entry from a verified source snapshot.
- *
- * @param array $snapshot Snapshot-shaped source read
- * @param int $axis Native axis
- * @return array Empty source set or line_snapshot/header_snapshot entry
- */
-function purchasing_classification_snapshot_axis_source($snapshot, $axis)
-{
-	if (!is_array($snapshot) || !isset($snapshot['state']) || $snapshot['state'] !== 'available'
-		|| !isset($snapshot['intents'][(int)$axis]))
-		return array();
-	return $snapshot['intents'][(int)$axis];
-}
-
-/**
- * Describe one source read for a sealed resolution payload.
- *
- * @param array|false $descriptor Source descriptor
- * @param array $snapshot Snapshot read
- * @return array
- */
-function purchasing_classification_source_evidence($descriptor, $snapshot)
-{
-	if ($descriptor === false)
-		return array('state' => 'none');
-	$evidence = array('state' => isset($snapshot['state']) ? (string)$snapshot['state'] : 'unknown',
-		'source' => $descriptor);
-	if (isset($snapshot['revision']['source_revision_id']))
-		$evidence['revision_id'] = (int)$snapshot['revision']['source_revision_id'];
-	if (!empty($snapshot['codes']))
-		$evidence['codes'] = array_values($snapshot['codes']);
-	return $evidence;
-}
-
-/**
  * Return the in-memory header intent for one axis.
  *
  * A selected value recorded directly on a legacy carrier is adopted as explicit intent only for a
@@ -441,7 +388,7 @@ function purchasing_classification_resolve_entry($cart, $line, $line_index, $new
 		}
 		if (!$own_line_snapshot)
 			$sources[$axis] = purchasing_classification_add_intent_source($sources[$axis],
-				'line_snapshot', purchasing_classification_snapshot_axis_source($line_snapshot, $axis));
+				'line_snapshot', dimension_source_revision_snapshot_axis_intent($line_snapshot, $axis));
 		if (is_array($header_intent[$axis]) && !empty($header_intent[$axis]['intent']['persisted'])) {
 			// The reviewed header evidence of this same document is the current decision.
 			$sources[$axis] = purchasing_classification_add_intent_source($sources[$axis],
@@ -451,7 +398,7 @@ function purchasing_classification_resolve_entry($cart, $line, $line_index, $new
 				'header_explicit', $header_intent[$axis] === null
 					? dimension_resolution_inherit($origin.'_header') : $header_intent[$axis]);
 			$sources[$axis] = purchasing_classification_add_intent_source($sources[$axis],
-				'header_snapshot', purchasing_classification_snapshot_axis_source($header_snapshot, $axis));
+				'header_snapshot', dimension_source_revision_snapshot_axis_intent($header_snapshot, $axis));
 		}
 		$sources[$axis]['partner_default'] = dimension_resolution_default_intent(
 			$supplier[$axis], 'partner_default');
@@ -491,8 +438,8 @@ function purchasing_classification_resolve_entry($cart, $line, $line_index, $new
 		'enabled_axes' => $enabled,
 		'policy_version' => (int)$pair['policy_version'],
 		'axes' => array(1 => $pair['axes'][1], 2 => $pair['axes'][2]),
-		'header_source' => purchasing_classification_source_evidence($header_source, $header_snapshot),
-		'line_source' => purchasing_classification_source_evidence($line_source, $line_snapshot));
+		'header_source' => dimension_source_revision_source_evidence($header_source, $header_snapshot),
+		'line_source' => dimension_source_revision_source_evidence($line_source, $line_snapshot));
 	$result['ok'] = true;
 	$result['pair'] = $pair;
 	$result['axes'] = $pair['axes'];
@@ -623,7 +570,7 @@ function purchasing_classification_ensure_draft_identity($cart)
 		throw new DimensionFinancialReferenceWriteException(_('The purchasing classification carrier is unavailable.'));
 	if (!isset($cart->classification_draft_token) || !is_string($cart->classification_draft_token)
 		|| $cart->classification_draft_token === '')
-		$cart->classification_draft_token = purchasing_classification_token('purchdraft');
+		$cart->classification_draft_token = dimension_source_revision_random_token('purchdraft');
 	$key = dimension_source_revision_draft_key($cart->classification_draft_token);
 	if ($key === false)
 		throw new DimensionFinancialReferenceWriteException(_('The purchasing draft classification identity is invalid.'));
@@ -634,7 +581,7 @@ function purchasing_classification_ensure_draft_identity($cart)
 			throw new DimensionFinancialReferenceWriteException(_('A purchasing classification line is invalid.'));
 		if (!isset($line->classification_token) || !is_string($line->classification_token)
 			|| $line->classification_token === '')
-			$line->classification_token = purchasing_classification_token('line');
+			$line->classification_token = dimension_source_revision_random_token('line');
 	}
 	return $key;
 }

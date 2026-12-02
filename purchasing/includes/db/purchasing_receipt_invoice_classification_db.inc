@@ -489,7 +489,7 @@ function purchasing_receipt_resolve_plan($doc, $trans_type, $hooks = array())
 		if ($header_source['state'] === 'available' && $axis <= $enabled) {
 			$row = $header_source['snapshot']['revision']['axes'][$axis];
 			if ($row['mode'] !== 'not_applicable') {
-				$snapshot_source = purchasing_classification_snapshot_axis_source($header_source['snapshot'], $axis);
+				$snapshot_source = dimension_source_revision_snapshot_axis_intent($header_source['snapshot'], $axis);
 				$snapshot_value = (int)$row['value'];
 			}
 		}
@@ -533,7 +533,7 @@ function purchasing_receipt_resolve_plan($doc, $trans_type, $hooks = array())
 				$sources[$axis]['line_explicit'] = $override['intents'][$axis];
 			if ($has_line_snapshot && $axis <= $enabled
 				&& $entry['snapshot']['revision']['axes'][$axis]['mode'] !== 'not_applicable')
-				$sources[$axis]['line_snapshot'] = purchasing_classification_snapshot_axis_source(
+				$sources[$axis]['line_snapshot'] = dimension_source_revision_snapshot_axis_intent(
 					$entry['snapshot'], $axis);
 			$sources[$axis]['header_explicit'] = $header_override[$axis]
 				? $header_sources[$axis]['header_explicit'] : dimension_resolution_inherit('purchasing_header');

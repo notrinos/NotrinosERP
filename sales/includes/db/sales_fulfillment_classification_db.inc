@@ -351,7 +351,7 @@ function sales_fulfillment_resolve_plan($doc, $trans_type, $hooks = array())
 			// A snapshot that was "not applicable" while the category was off cannot decide a new
 			// event now that the category is enabled; it is skipped and the lower sources decide.
 			if ($row['mode'] !== 'not_applicable') {
-				$snapshot_source = sales_classification_snapshot_axis_source($header_source['snapshot'], $axis);
+				$snapshot_source = dimension_source_revision_snapshot_axis_intent($header_source['snapshot'], $axis);
 				$snapshot_value = (int)$row['value'];
 			}
 		}
@@ -390,7 +390,7 @@ function sales_fulfillment_resolve_plan($doc, $trans_type, $hooks = array())
 				$sources[$axis]['line_explicit'] = $override['intents'][$axis];
 			if ($has_line_snapshot && $axis <= $enabled
 				&& $entry['snapshot']['revision']['axes'][$axis]['mode'] !== 'not_applicable')
-				$sources[$axis]['line_snapshot'] = sales_classification_snapshot_axis_source(
+				$sources[$axis]['line_snapshot'] = dimension_source_revision_snapshot_axis_intent(
 					$entry['snapshot'], $axis);
 			$sources[$axis]['header_explicit'] = $header_override[$axis]
 				? $header_sources[$axis]['header_explicit'] : dimension_resolution_inherit('sales_header');

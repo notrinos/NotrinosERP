@@ -205,7 +205,7 @@ function manufacturing_cost_classification_draft($stock_id, $date_, $carrier = n
 	$result = array('payload' => array(), 'context' => array());
 	if (!manufacturing_cost_classification_ready())
 		return $result;
-	$token = inventory_classification_token('wodraft');
+	$token = dimension_source_revision_random_token('wodraft');
 	$key = dimension_source_revision_draft_key($token);
 	$effective = date2sql($date_);
 	if ($key === false || dimension_source_revision_date($effective) === false)

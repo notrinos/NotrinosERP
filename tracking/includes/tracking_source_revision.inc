@@ -225,6 +225,26 @@ function dimension_source_revision_clean_token($value, $maximum)
 }
 
 /**
+ * Build a bounded random token for a draft cart or a draft line.
+ *
+ * The result always satisfies dimension_source_revision_draft_key() and the `draft_line` key
+ * vocabulary: a lower-case prefix of at most eight characters, an underscore and 48 hex characters.
+ *
+ * @param string $prefix Token prefix such as `salesdraft`, `purchdraft`, `invdraft` or `line`
+ * @return string
+ */
+function dimension_source_revision_random_token($prefix)
+{
+	$prefix = preg_replace('/[^a-z0-9_]/', '', strtolower((string)$prefix));
+	if ($prefix === '' || !preg_match('/^[a-z]/', $prefix))
+		$prefix = 'source';
+	$random = function_exists('openssl_random_pseudo_bytes') ? openssl_random_pseudo_bytes(24) : null;
+	$hex = is_string($random) && strlen($random) > 0
+		? bin2hex($random) : hash('sha256', uniqid('', true).mt_rand().microtime(true));
+	return substr($prefix, 0, 8).'_'.substr($hex, 0, 48);
+}
+
+/**
  * Validate one stored key (document, line or account) without control or separator characters.
  *
  * @param mixed $value Raw value
@@ -1607,6 +1627,45 @@ function dimension_source_revision_snapshot_source($snapshot, $axis)
 		return false;
 	$source = $snapshot['revision']['line_kind'] === 'header' ? 'header_snapshot' : 'line_snapshot';
 	return array($source => $snapshot['intents'][$axis]);
+}
+
+/**
+ * Return the stored intent of one axis from a verified source snapshot.
+ *
+ * Document conversions (order to delivery, order to receipt, and so on) carry this value as their
+ * `line_snapshot` or `header_snapshot` source. Unlike dimension_source_revision_snapshot_source(),
+ * it returns the bare intent, and an empty array when the snapshot is not available.
+ *
+ * @param array $snapshot Snapshot-shaped source read
+ * @param int $axis Native axis 1 or 2
+ * @return array Stored intent, or an empty array
+ */
+function dimension_source_revision_snapshot_axis_intent($snapshot, $axis)
+{
+	if (!is_array($snapshot) || !isset($snapshot['state']) || $snapshot['state'] !== 'available'
+		|| !isset($snapshot['intents'][(int)$axis]))
+		return array();
+	return $snapshot['intents'][(int)$axis];
+}
+
+/**
+ * Describe one source read for a sealed resolution payload.
+ *
+ * @param array|false $descriptor Source descriptor, or false when the document has no source
+ * @param array $snapshot Snapshot read
+ * @return array State, source descriptor, revision id and refusal codes when present
+ */
+function dimension_source_revision_source_evidence($descriptor, $snapshot)
+{
+	if ($descriptor === false)
+		return array('state' => 'none');
+	$evidence = array('state' => isset($snapshot['state']) ? (string)$snapshot['state'] : 'unknown',
+		'source' => $descriptor);
+	if (isset($snapshot['revision']['source_revision_id']))
+		$evidence['revision_id'] = (int)$snapshot['revision']['source_revision_id'];
+	if (!empty($snapshot['codes']))
+		$evidence['codes'] = array_values($snapshot['codes']);
+	return $evidence;
 }
 
 /**
