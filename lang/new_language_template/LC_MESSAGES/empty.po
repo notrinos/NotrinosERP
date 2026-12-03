@@ -4271,19 +4271,10 @@ msgstr ""
 msgid "Payroll &Summary"
 msgstr ""
 
-msgid "Headcount &Summary"
+msgid "Head&count"
 msgstr ""
 
 msgid "Payroll &Operations"
-msgstr ""
-
-msgid "Headcount by &Department"
-msgstr ""
-
-msgid "Headcount by Employment &Type"
-msgstr ""
-
-msgid "Headcount &Matrix"
 msgstr ""
 
 msgid "Assistive Headcount &Review"
@@ -6826,39 +6817,6 @@ msgstr ""
 msgid "Could not get leads by source"
 msgstr ""
 
-msgid "Table not found"
-msgstr ""
-
-msgid "Could not get expiring batches"
-msgstr ""
-
-msgid "Could not get expiring warranties"
-msgstr ""
-
-msgid "Could not count pending QC"
-msgstr ""
-
-msgid "Sold"
-msgstr ""
-
-msgid "Scrapped"
-msgstr ""
-
-msgid "In Stock"
-msgstr ""
-
-msgid "Could not get serial status summary"
-msgstr ""
-
-msgid "Could not count active recalls"
-msgstr ""
-
-msgid "Could not get quarantine items"
-msgstr ""
-
-msgid "Could not count open warranty claims"
-msgstr ""
-
 msgid "Deals"
 msgstr ""
 
@@ -7248,60 +7206,6 @@ msgid "Class"
 msgstr ""
 
 msgid "Database Size"
-msgstr ""
-
-msgid "Expiring Batches (30 days)"
-msgstr ""
-
-msgid "Batch"
-msgstr ""
-
-msgid "Expiry"
-msgstr ""
-
-msgid "No batches expiring soon"
-msgstr ""
-
-msgid "Warranty Expiring (30 days)"
-msgstr ""
-
-msgid "Serial No"
-msgstr ""
-
-msgid "No warranties expiring soon"
-msgstr ""
-
-msgid "Pending QC Inspections"
-msgstr ""
-
-msgid "Pending QC"
-msgstr ""
-
-msgid "Serial Status Summary"
-msgstr ""
-
-msgid "No serial tracking data"
-msgstr ""
-
-msgid "Active Recalls"
-msgstr ""
-
-msgid "Quarantine Items"
-msgstr ""
-
-msgid "Batch/Serial"
-msgstr ""
-
-msgid "Hold Date"
-msgstr ""
-
-msgid "No items in quarantine"
-msgstr ""
-
-msgid "Open Warranty Claims"
-msgstr ""
-
-msgid "Open Claims"
 msgstr ""
 
 msgid "Employees by Department"
@@ -11436,10 +11340,25 @@ msgstr ""
 msgid "Payment Transactions"
 msgstr ""
 
-msgid "Headcount Matrix"
+msgid "Company total"
 msgstr ""
 
-msgid "Headcount by department and employment type is not enabled until database version 1.0.926."
+msgid "Employment type"
+msgstr ""
+
+msgid "Department and employment type"
+msgstr ""
+
+msgid "Other / legacy code"
+msgstr ""
+
+msgid "Suppressed"
+msgstr ""
+
+msgid "Headcount"
+msgstr ""
+
+msgid "Headcount is not enabled until database version 1.0.926."
 msgstr ""
 
 msgid "Invalid CSRF token."
@@ -11448,82 +11367,16 @@ msgstr ""
 msgid "A valid as-at date is required."
 msgstr ""
 
-msgid "Headcount matrix query refused: "
+msgid "The headcount query was refused: "
 msgstr ""
 
-msgid "Screen-only department x employment-type aggregates for the already-approved active-headcount metric. The matrix exactly reconciles to the company total. If any non-zero matrix cell is below the minimum cohort threshold, every non-zero cell is suppressed to prevent reconstruction by subtraction. Employee detail, row/column marginals, arbitrary filters, export and drill-down remain unavailable."
+msgid "Active employees of the signed-in company on the chosen date, shown on screen only. The counts use the headcount definition two users approved and are checked against the source records. A group smaller than five is hidden and every query is logged. Employee detail, export and drill-down are not available."
 msgstr ""
 
 msgid "As at date:"
 msgstr ""
 
-msgid "Run Headcount Matrix"
-msgstr ""
-
-msgid "Other / legacy code"
-msgstr ""
-
-msgid "Employment Type"
-msgstr ""
-
-msgid "Suppression"
-msgstr ""
-
-msgid "Suppressed"
-msgstr ""
-
-msgid " and query audit ID "
-msgstr ""
-
-msgid ". No source-total hash, raw suppressed count, employee identifier, row/column marginal, export file or drill-down token is exposed by this screen."
-msgstr ""
-
-msgid "Evidence recorded under snapshot ID "
-msgstr ""
-
-msgid "Headcount by Department"
-msgstr ""
-
-msgid "Headcount by department is not enabled until database version 1.0.918."
-msgstr ""
-
-msgid "Headcount by department query refused: "
-msgstr ""
-
-msgid "Screen-only department aggregates for the already-approved active-headcount metric. Small cohorts are suppressed and complementary suppression is applied when needed to prevent subtraction disclosure. Employee detail, arbitrary filters, export and drill-down remain unavailable."
-msgstr ""
-
-msgid "Run Department Headcount"
-msgstr ""
-
-msgid ". No source-total hash, raw suppressed count, employee identifier, export file or drill-down token is exposed by this screen."
-msgstr ""
-
-msgid "Headcount by Employment Type"
-msgstr ""
-
-msgid "Headcount by employment type is not enabled until database version 1.0.922."
-msgstr ""
-
-msgid "Headcount by employment type query refused: "
-msgstr ""
-
-msgid "Screen-only employment-type aggregates for the already-approved active-headcount metric. The five fixed HRM employment-type codes plus an other bucket are reconciled to the company total. Small cohorts are suppressed and complementary suppression is applied when needed. Employee detail, arbitrary filters, export and drill-down remain unavailable."
-msgstr ""
-
-msgid "Run Employment-Type Headcount"
-msgstr ""
-
-msgid "Headcount Summary"
-msgstr ""
-
-msgid "Headcount summary is not enabled until database version 1.0.914."
-msgstr ""
-
-msgid "Headcount query refused: "
-msgstr ""
-
-msgid "Totals for the signed-in company, shown on screen only. They use the built-in headcount catalog approved by two users, are checked against the source records, hide any group smaller than five and are logged. Export, drill-down, department detail and employee identifiers are not available."
+msgid "Show by:"
 msgstr ""
 
 msgid "Show Headcount"
@@ -11535,7 +11388,23 @@ msgstr ""
 msgid "Suppression band"
 msgstr ""
 
-msgid ". No source-total hash, employee row, department breakdown, export file or drill-down token is exposed by this screen."
+msgid "Employment Type"
+msgstr ""
+
+msgid "Suppression"
+msgstr ""
+
+msgid "Groups are hidden together when needed, so that no hidden count can be worked out from the total."
+msgstr ""
+
+msgid "The five employment types and Other add up to the company total."
+msgstr ""
+
+msgid "If any cell is below five, every non-zero cell is hidden, so that no cell can be worked out from the others. Row and column totals are not shown."
+msgstr ""
+
+#, php-format
+msgid "Logged under snapshot ID %d and query audit ID %d."
 msgstr ""
 
 msgid "Leave Balance"
@@ -15310,9 +15179,6 @@ msgid "Closing Date:"
 msgstr ""
 
 msgid "Add Opening"
-msgstr ""
-
-msgid "Headcount"
 msgstr ""
 
 msgid "Job Title"
@@ -23245,6 +23111,9 @@ msgstr ""
 msgid "Recalled"
 msgstr ""
 
+msgid "Scrapped"
+msgstr ""
+
 msgid "Cannot delete this serial number because it has movement history."
 msgstr ""
 
@@ -23465,6 +23334,9 @@ msgid "Batch/Lot Info"
 msgstr ""
 
 msgid "Batch No"
+msgstr ""
+
+msgid "Expiry"
 msgstr ""
 
 msgid "dd/mm/yyyy"
@@ -23914,6 +23786,12 @@ msgid "Total Equipment"
 msgstr ""
 
 msgid "No Warranty"
+msgstr ""
+
+msgid "Open Claims"
+msgstr ""
+
+msgid "Serial No"
 msgstr ""
 
 msgid "Delivery"
@@ -26578,6 +26456,9 @@ msgstr ""
 msgid "Inspection #%d"
 msgstr ""
 
+msgid "Batch"
+msgstr ""
+
 msgid "Inspector"
 msgstr ""
 
@@ -27860,6 +27741,9 @@ msgstr ""
 
 #, php-format
 msgid "Bins above 85% capacity"
+msgstr ""
+
+msgid "Pending QC"
 msgstr ""
 
 msgid "Inspections awaiting completion"
@@ -29856,6 +29740,9 @@ msgstr ""
 
 #, php-format
 msgid "Pack Operation #%d"
+msgstr ""
+
+msgid "Batch/Serial"
 msgstr ""
 
 msgid "Package"
