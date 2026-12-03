@@ -55,20 +55,6 @@ function rec_checkbox($row) {
 	return is_closed_trans($row['type'], $row['trans_no']) ? '--' : checkbox(null, $name, $value, true, _('Reconcile this transaction')).hidden($hidden, $value, false);
 }
 
-function systype_name($dummy, $type) {
-	global $systypes_array;
-	
-	return $systypes_array[$type];
-}
-
-function trans_view($trans) {
-	return get_trans_view_str($trans['type'], $trans['trans_no']);
-}
-
-function gl_view($row) {
-	return get_gl_view_str($row['type'], $row['trans_no']);
-}
-
 function fmt_debit($row) {
 	return $row['amount'] >= 0 ? price_format($row['amount']) : '';
 }
@@ -237,15 +223,15 @@ $act = get_bank_account($_POST['bank_account']);
 display_heading($act['bank_account_name'].' - '.$act['bank_curr_code']);
 
 $cols = array(
-	_('Type') => array('fun'=>'systype_name', 'ord'=>''),
-	_('#') => array('fun'=>'trans_view', 'ord'=>''),
+	_('Type') => array('fun'=>'pager_systype_name', 'ord'=>''),
+	_('#') => array('fun'=>'pager_trans_view_link', 'ord'=>''),
 	_('Reference'), 
 	_('Date') => 'date',
 	_('Debit') => array('align'=>'right', 'fun'=>'fmt_debit'), 
 	_('Credit') => array('align'=>'right','insert'=>true, 'fun'=>'fmt_credit'), 
 	_('Person/Item') => array('fun'=>'fmt_person'), 
 	_('Memo') => array('fun'=>'fmt_memo'),
-	array('insert'=>true, 'fun'=>'gl_view'),
+	array('insert'=>true, 'fun'=>'pager_gl_view_link'),
 	'X'=>array('insert'=>true, 'fun'=>'rec_checkbox')
 );
 $table =& new_db_pager('trans_tbl', $sql, $cols);

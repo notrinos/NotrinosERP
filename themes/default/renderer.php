@@ -508,6 +508,7 @@ class renderer {
 		echo "<script>!function(){try{var s='modernSidebarCollapsed';if(window.localStorage.getItem(s)==='1'){var e=document.getElementById('modern-app-shell');if(e)e.classList.add('modern-sidebar-collapsed')}}catch(t){}}();</script>";
 
 		if (!$no_menu) {
+			echo "<a class='modern-skip-link' href='#modern-main-content'>"._('Skip to main content')."</a>";
 			echo "<header class='modern-topbar'>";
 			echo "<div class='modern-topbar-left'>";
 			echo "<button id='modern-sidebar-toggle' class='modern-sidebar-toggle' type='button' aria-label='"._('Toggle navigation')."'>".$this->icon_svg('menu', 'modern-icon modern-toggle-icon')."</button>";
@@ -542,9 +543,9 @@ class renderer {
 			}
 			echo "</aside>";
 			echo "<div id='modern-sidebar-overlay' class='modern-sidebar-overlay'></div>";
-			echo "<main class='modern-main-content' id='modern-main-content'>";
+			echo "<main class='modern-main-content' id='modern-main-content' tabindex='-1'>";
 		} else {
-			echo "<main class='modern-main-content modern-main-no-menu' id='modern-main-content'>";
+			echo "<main class='modern-main-content modern-main-no-menu' id='modern-main-content' tabindex='-1'>";
 			echo "<div class='modern-floating-indicator'><div id='modern-ajax-status' class='modern-ajax-status' data-kind='' aria-live='polite' aria-hidden='true'><img id='ajaxmark' class='modern-ajax-indicator' src='".$indicator."' style='visibility:hidden;' alt='ajaxmark'></div></div>";
 		}
 

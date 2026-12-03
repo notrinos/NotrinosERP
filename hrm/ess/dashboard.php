@@ -11,7 +11,7 @@ if(!$c){
 	end_page();
 	exit;
 }
-hrm_ess_002_emit_shell_start(_('Employee Self Service'),'dashboard');
+hrm_ess_002_emit_shell_start('dashboard');
 echo '<p>'._('Your identity, Employment, Assignment and Legal Entity scope are resolved from the signed-in account. No employee identifier from the browser is trusted.')
 	.'</p><div class="ess2-grid">';
 if(current_user_has_access('SA_HRM_ESS_REQUEST_SELF_PROFILE_CHANGE'))hrm_ess_002_ui_card_link('self_profile_change.php',_('Profile change'),

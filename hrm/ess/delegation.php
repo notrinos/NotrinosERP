@@ -34,7 +34,7 @@ if (isset($_POST['grant_proxy']) || isset($_POST['revoke_proxy'])) {
         $is_error = $result === false;
     }
 }
-hrm_ess_002_emit_shell_start(_('ESS Delegation'), 'proxy');
+hrm_ess_002_emit_shell_start('proxy');
 if ($message !== null)
     hrm_ess_002_ui_status($message, $is_error);
 echo '<p>'._('This narrows a direct-team delegation that is already approved. It never widens the delegator’s authority, skips effective dates, or gives payroll or accounting authority.').'</p>';

@@ -75,16 +75,8 @@ submit_cells('SearchOrders', _('Apply Filter'),'',_('Select documents'), 'defaul
 end_row();
 end_table(1);
 //---------------------------------------------------------------------------------------------
-function trans_view($trans) {
-	return get_trans_view_str(ST_PURCHORDER, $trans['order_no']);
-}
-
 function edit_link($row) {
 	return trans_editor_link(ST_PURCHORDER, $row['order_no']);
-}
-
-function prt_link($row) {
-	return print_document_link($row['order_no'], _('Print'), ST_PURCHORDER, ICON_PRINT);
 }
 
 function receive_link($row) {
@@ -105,7 +97,7 @@ $sql = get_sql_for_po_search(get_post('OrdersAfterDate'), get_post('OrdersToDate
 
 /*show a table of the orders returned by the sql */
 $cols = array(
-		_('#') => array('fun'=>'trans_view', 'ord'=>''), 
+		_('#') => array('fun'=>'purchase_order_list_view_link', 'ord'=>''), 
 		_('Reference'), 
 		_('Supplier') => array('ord'=>''),
 		_('Location'),
@@ -115,7 +107,7 @@ $cols = array(
 		_('Order Total') => 'amount',
 		array('insert'=>true, 'fun'=>'edit_link'),
 		array('insert'=>true, 'fun'=>'receive_link'),
-		array('insert'=>true, 'fun'=>'prt_link')
+		array('insert'=>true, 'fun'=>'purchase_order_list_print_link')
 );
 
 if (get_post('StockLocation') != ALL_TEXT)

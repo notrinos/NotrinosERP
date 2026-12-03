@@ -31,7 +31,7 @@ if (isset($_POST['ess2_overtime'])) {
 }
 $time_rows = hrm_ess_002_self_time();
 $request_rows = hrm_ess_002_self_overtime_requests();
-hrm_ess_002_emit_shell_start(_('My Time'), 'time');
+hrm_ess_002_emit_shell_start('time');
 if ($message !== null)
     hrm_ess_002_ui_status($message, $is_error);
 hrm_ess_002_ui_table(_('Reviewed and approved time'), array(_('Date'), _('Minutes'), _('Status')), is_array($time_rows) ? $time_rows : array(), array('work_date', 'duration_minutes', 'status_token'));

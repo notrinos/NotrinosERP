@@ -21,7 +21,7 @@ if(isset($_POST['ess2_team_action'])){
 }
 $leave=hrm_ess_002_team_pending_requests($as_of,'leave');
 $ot=hrm_ess_002_team_pending_requests($as_of,'overtime');
-hrm_ess_002_emit_shell_start(_('Team Approvals'),'team');
+hrm_ess_002_emit_shell_start('team');
 if($msg)hrm_ess_002_ui_status($msg,$err);
 foreach(array('leave'=>$leave,'overtime'=>$ot) as $kind=>$rows){
 	echo '<h2>'.hrm_ess_002_h($kind==='leave'?_('Leave requests'):_('Overtime requests')).'</h2>';

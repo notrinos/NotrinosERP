@@ -77,7 +77,7 @@ function display_type ($type, $typename, $from, $to, $begin, $end, $compare, $co
 		}
 		else {
 			$rep->AmountCol(3, 4, $acc_balance * $convert, $dec);
-			$rep->AmountCol(4, 5, Achieve($per_balance, $acc_balance), $pdec);
+			$rep->AmountCol(4, 5, dimension_budget_achieved($per_balance, $acc_balance), $pdec);
 		}
 
 		$rep->NewLine();
@@ -123,7 +123,7 @@ function display_type ($type, $typename, $from, $to, $begin, $end, $compare, $co
 		}
 		else {
 			$rep->AmountCol(3, 4, ($code_acc_balance + $acc_balance_total) * $convert, $dec);
-			$rep->AmountCol(4, 5, Achieve(($code_per_balance + $per_balance_total), ($code_acc_balance + $acc_balance_total)), $pdec);
+			$rep->AmountCol(4, 5, dimension_budget_achieved(($code_per_balance + $per_balance_total), ($code_acc_balance + $acc_balance_total)), $pdec);
 		}
 		if ($graphics) {
 			$pg->x[] = $typename;
@@ -142,17 +142,6 @@ function display_type ($type, $typename, $from, $to, $begin, $end, $compare, $co
 print_profit_and_loss_statement();
 
 //----------------------------------------------------------------------------------------------------
-
-function Achieve($d1, $d2) {
-	if ($d1 == 0 && $d2 == 0)
-		return 0;
-	elseif ($d2 == 0)
-		return 999;
-	$ret = ($d1 / $d2 * 100.0);
-	if ($ret > 999)
-		$ret = 999;
-	return $ret;
-}
 
 //----------------------------------------------------------------------------------------------------
 
@@ -272,7 +261,7 @@ function print_profit_and_loss_statement() {
 		}
 		else {
 			$rep->AmountCol(3, 4, $class_acc_total * $convert, $dec);
-			$rep->AmountCol(4, 5, Achieve($class_per_total, $class_acc_total), $pdec);
+			$rep->AmountCol(4, 5, dimension_budget_achieved($class_per_total, $class_acc_total), $pdec);
 		}
 		$rep->Font();
 		$rep->NewLine(2);	
@@ -291,7 +280,7 @@ function print_profit_and_loss_statement() {
 	}
 	else {
 		$rep->AmountCol(3, 4, $salesacc * -1, $dec);
-		$rep->AmountCol(4, 5, Achieve($salesper, $salesacc), $pdec);
+		$rep->AmountCol(4, 5, dimension_budget_achieved($salesper, $salesacc), $pdec);
 	}
 	if ($graphics) {
 		$pg->x[] = _('Calculated Return');

@@ -62,19 +62,6 @@ function display_supplier_summary($supplier_record) {
 }
 
 //------------------------------------------------------------------------------------------------
-function systype_name($dummy, $type) {
-	global $systypes_array;
-	return $systypes_array[$type];
-}
-
-function trans_view($trans) {
-	return get_trans_view_str($trans['type'], $trans['trans_no']);
-}
-
-function due_date($row) {
-	return ($row['type']== ST_SUPPINVOICE) || ($row['type']== ST_SUPPCREDIT) ? $row['due_date'] : '';
-}
-
 function gl_view($row) {
 	if ($row['type'] == ST_SUPPRECEIVE && get_voided_entry(ST_SUPPRECEIVE, $row['trans_no']))
 		return set_icon(ICON_REMOVE, _('Voided.'));
@@ -156,13 +143,13 @@ if (get_post('RefreshInquiry') || list_updated('filterType'))
 $sql = get_sql_for_supplier_inquiry(get_post('filterType'), get_post('TransAfterDate'), get_post('TransToDate'), get_post('supplier_id'));
 
 $cols = array(
-			_('Type') => array('fun'=>'systype_name', 'ord'=>''), 
-			_('#') => array('fun'=>'trans_view', 'ord'=>'', 'align'=>'right'), 
+			_('Type') => array('fun'=>'pager_systype_name', 'ord'=>''), 
+			_('#') => array('fun'=>'pager_trans_view_link', 'ord'=>'', 'align'=>'right'), 
 			_('Reference'), 
 			_('Supplier'),
 			_("Supplier's Reference"), 
 			_('Date') => array('name'=>'tran_date', 'type'=>'date', 'ord'=>'desc'), 
-			_('Due Date') => array('type'=>'date', 'fun'=>'due_date'), 
+			_('Due Date') => array('type'=>'date', 'fun'=>'pager_supplier_invoice_due_date'), 
 			_('Currency') => array('align'=>'center'),
 			_('Amount') => array('align'=>'right', 'fun'=>'fmt_amount'), 
 			_('Balance') => array('align'=>'right', 'type'=>'amount'),

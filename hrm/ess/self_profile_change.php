@@ -117,16 +117,16 @@ if($ess_self_raw_method==='POST'){
 }
 
 page(_($help_context='My Profile Change'));
-echo '<main class="center" style="max-width:780px;margin:0 auto;text-align:left" aria-labelledby="ess-self-title">';
-if(!$authorized){display_error(_('Your current account is not authorized for bounded self-profile change requests.'));echo '</main>';end_page();exit;}
-if(!$ready){display_error(_('Software Upgrade must be completed before this self-service route is available.'));echo '</main>';end_page();exit;}
-if(!$secure){display_error(_('This self-service route requires HTTPS. No profile change can be requested over this connection.'));echo '</main>';end_page();exit;}
-if(!hrm_ess_self_change_route_supported_auth_method()){display_error(_('This session must use either local-password or approved federated OIDC authentication before this route can be used.'));echo '</main>';end_page();exit;}
+echo '<div class="ess2-shell" style="max-width:780px">';
+if(!$authorized){display_error(_('Your current account is not authorized for bounded self-profile change requests.'));echo '</div>';end_page();exit;}
+if(!$ready){display_error(_('Software Upgrade must be completed before this self-service route is available.'));echo '</div>';end_page();exit;}
+if(!$secure){display_error(_('This self-service route requires HTTPS. No profile change can be requested over this connection.'));echo '</div>';end_page();exit;}
+if(!hrm_ess_self_change_route_supported_auth_method()){display_error(_('This session must use either local-password or approved federated OIDC authentication before this route can be used.'));echo '</div>';end_page();exit;}
 if($message!=='')display_error($message);if($ok_message!=='')display_notification($ok_message);
 if(isset($_GET['step_up'])&&$_GET['step_up']==='failed')display_error(_('Independent reauthentication failed or was cancelled. No profile state was changed.'));
 if(isset($_GET['step_up'])&&$_GET['step_up']==='retry')display_warning(_('Independent reauthentication must be restarted. No profile state was changed.'));
 
-echo '<h2 id="ess-self-title">'._('My Profile Change').'</h2>';
+echo '';
 echo '<p>'._('Request changes to your own contact and private details only. Your profile does not change until another user approves the request and it is applied. Bank, tax, identifier and compensation data cannot be changed here.').'</p>';
 $auth_method=hrm_ess_self_change_route_auth_method();$assured=hrm_ess_self_change_route_assured(null,$now);
 $open=hrm_ess_self_change_route_open_request();
@@ -168,4 +168,4 @@ elseif(is_array($assured)&&$assured['operation']==='cancel'){
         end_form();echo '<p aria-live="polite">'._('Requested values remain pending until independent approval and execution.').'</p></section>';
     }
 }
-echo '</main>';end_page();
+echo '</div>';end_page();

@@ -829,3 +829,23 @@ function display_po_footer(&$trans) {
 
 	end_table();
 }
+
+/**
+ * Purchase order list column: link that opens the order.
+ *
+ * @param array $row List row with the key order_no.
+ * @return string Link HTML.
+ */
+function purchase_order_list_view_link($row) {
+	return get_trans_view_str(ST_PURCHORDER, $row['order_no']);
+}
+
+/**
+ * Purchase order list column: link that prints the order.
+ *
+ * @param array $row List row with the key order_no.
+ * @return string Link HTML.
+ */
+function purchase_order_list_print_link($row) {
+	return print_document_link($row['order_no'], _('Print'), ST_PURCHORDER, ICON_PRINT);
+}

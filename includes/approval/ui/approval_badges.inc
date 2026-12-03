@@ -168,3 +168,107 @@ function approval_urgency_indicator($submitted_date)
 
 	return '';
 }
+
+/**
+ * Approval list column: the amount with its currency, or a dash when there is no amount.
+ *
+ * @param array $row List row with the keys amount and currency.
+ * @return string Formatted amount.
+ */
+function approval_list_amount_cell($row)
+{
+	if ((float)$row['amount'] == 0)
+		return '-';
+
+	$formatted = number_format2($row['amount'], user_price_dec());
+
+	return $formatted . ($row['currency'] ? ' ' . $row['currency'] : '');
+}
+
+/**
+ * Approval list column: the workflow name, or a dash.
+ *
+ * @param array $row List row with the key workflow_name.
+ * @return string Escaped workflow name or dash.
+ */
+function approval_list_workflow_cell($row)
+{
+	return $row['workflow_name'] ? htmlspecialchars($row['workflow_name'], ENT_QUOTES, 'UTF-8') : '-';
+}
+
+/**
+ * Approval list column: the name of the user who submitted the draft, or a dash.
+ *
+ * @param array $row List row with the key submitted_by_name.
+ * @return string Escaped submitter name or dash.
+ */
+function approval_list_submitter_cell($row)
+{
+	return $row['submitted_by_name'] ? htmlspecialchars($row['submitted_by_name'], ENT_QUOTES, 'UTF-8') : '-';
+}
+
+/**
+ * Approval list column: the transaction type label.
+ *
+ * @param array $row List row with the key trans_type.
+ * @return string Transaction type label.
+ */
+function approval_list_trans_type_cell($row)
+{
+	return get_trans_type_label((int)$row['trans_type']);
+}
+
+/**
+ * Approval list column: the status badge.
+ *
+ * @param array $row List row with the key status.
+ * @return string Status badge HTML.
+ */
+function approval_list_status_cell($row)
+{
+	return approval_status_cell((int)$row['status']);
+}
+
+/**
+ * Approval list column: the date the draft was submitted.
+ *
+ * @param array $row List row with the key submitted_date.
+ * @return string Formatted date.
+ */
+function approval_list_submitted_date_cell($row)
+{
+	return sql2date($row['submitted_date']);
+}
+
+/**
+ * Approval list column: the date the approval was completed, or a dash.
+ *
+ * @param array $row List row with the key completed_date.
+ * @return string Formatted date or dash.
+ */
+function approval_list_completed_date_cell($row)
+{
+	return $row['completed_date'] ? sql2date($row['completed_date']) : '-';
+}
+
+/**
+ * Approval list column: the current approval level.
+ *
+ * @param array $row List row with the key current_level.
+ * @return int Level number.
+ */
+function approval_list_level_cell($row)
+{
+	return (int)$row['current_level'];
+}
+
+/**
+ * Approval list column: the draft summary, or a dash.
+ *
+ * @param array $row List row with the key summary.
+ * @return string Escaped summary or dash.
+ */
+function approval_list_summary_cell($row)
+{
+	return $row['summary'] ? htmlspecialchars($row['summary'], ENT_QUOTES, 'UTF-8') : '-';
+}

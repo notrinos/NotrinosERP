@@ -111,24 +111,12 @@ function exist_transaction($type, $type_no) {
 	return true;
 }
 
-function view_link($trans) {
-	if (!isset($trans['type']))
-		$trans['type'] = $_POST['filterType'];
-	return get_trans_view_str($trans['type'], $trans['trans_no']);
-}
-
 function select_link($row) {
 	if (!isset($row['type']))
 		$row['type'] = $_POST['filterType'];
 	if (!is_date_in_fiscalyear($row['trans_date'], true))
 		return _('N/A');
 	return "<div class='button-cell'>".button('Edit'.$row['trans_no'], _('Select'), _('Select'), ICON_EDIT2)."</div>";
-}
-
-function gl_view($row) {
-	if (!isset($row['type']))
-		$row['type'] = $_POST['filterType'];
-	return get_gl_view_str($row['type'], $row['trans_no']);
 }
 
 function date_view($row) {
@@ -177,10 +165,10 @@ function voiding_controls() {
 		return;
 
 	$cols = array(
-		_('#') => array('insert'=>true, 'fun'=>'view_link'),
+		_('#') => array('insert'=>true, 'fun'=>'transaction_list_view_link'),
 		_('Reference') => array('fun'=>'ref_view'),
 		_('Date') => array('type'=>'date', 'fun'=>'date_view', 'ord'=>''),
-		_('GL') => array('insert'=>true, 'fun'=>'gl_view', 'align'=>'center'),
+		_('GL') => array('insert'=>true, 'fun'=>'transaction_list_gl_link', 'align'=>'center'),
 		_('Select') => array('insert'=>true, 'fun'=>'select_link', 'align'=>'center')
 	);
 

@@ -677,6 +677,29 @@ function div_end() {
 	echo "</div>";
 }
 
+/**
+ * Print the links between the pages of one section, such as Employee Self Service or the warehouse scanner.
+ *
+ * The page renderer already prints the page title, the skip link and the main region, so a section adds only this
+ * navigation. The caller passes only the links the user may open.
+ *
+ * @param array  $links  Key => array(label, url), in display order.
+ * @param string $active Key of the page being shown; its link is marked as the current page.
+ * @param string $label  Accessible name of the navigation.
+ * @return void
+ */
+function section_navigation($links, $active, $label) {
+	$items = '';
+	foreach ($links as $key => $link) {
+		$current = (string)$key === (string)$active ? " class='current' aria-current='page'" : '';
+		$items .= "<li><a href='".htmlspecialchars($link[1], ENT_QUOTES, 'UTF-8')."'".$current.'>'
+			.htmlspecialchars($link[0], ENT_QUOTES, 'UTF-8')."</a></li>";
+	}
+	if ($items === '')
+		return;
+	echo "<nav class='section-nav' aria-label='".htmlspecialchars($label, ENT_QUOTES, 'UTF-8')."'><ul>".$items."</ul></nav>\n";
+}
+
 //-----------------------------------------------------------------------------
 //	Tabbed area:
 // 	$name - prefix for widget internal elements:

@@ -388,3 +388,15 @@ function get_inv_allocations($trans_no, $trans_type, $person_id) {
 	}
 	return $allocs;
 }
+
+/**
+ * Forget the allocation cart of the session.
+ *
+ * @return void
+ */
+function clear_allocations() {
+	if (isset($_SESSION['alloc'])) {
+		unset($_SESSION['alloc']->allocs);
+		unset($_SESSION['alloc']);
+	}
+}

@@ -40,7 +40,7 @@ if ($performance_enabled) {
     }
 }
 
-hrm_ess_002_emit_shell_start(_('Team Talent Profile'), 'team');
+hrm_ess_002_emit_shell_start('team');
 echo '<p>' . _('This read-only view uses only the signed-in manager and today’s effective date. Direct team members and approved, unrevoked team-view delegations are worked out on the server; this page accepts no employee choice or earlier as-of date. Evidence hashes, source, credential and actor references, payroll and compensation data and export are left out.')
 	. '</p>';
 hrm_ess_002_ui_table(

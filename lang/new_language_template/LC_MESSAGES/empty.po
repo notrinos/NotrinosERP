@@ -6660,12 +6660,6 @@ msgstr ""
 msgid "The security settings on your account do not permit you to access this function"
 msgstr ""
 
-msgid "Could not check table existence"
-msgstr ""
-
-msgid "Could not check table column existence"
-msgstr ""
-
 msgid "Could not count customers"
 msgstr ""
 
@@ -6748,18 +6742,6 @@ msgid "Could not count today deposits"
 msgstr ""
 
 msgid "Could not count today payments"
-msgstr ""
-
-msgid "Could not count employees"
-msgstr ""
-
-msgid "Could not count expiring documents"
-msgstr ""
-
-msgid "Could not count departments"
-msgstr ""
-
-msgid "Could not count unpaid salary periods"
 msgstr ""
 
 msgid "Could not count users"
@@ -7304,13 +7286,25 @@ msgstr ""
 msgid "Age Range"
 msgstr ""
 
+msgid "Could not count employees"
+msgstr ""
+
 msgid "Doc Expiry"
+msgstr ""
+
+msgid "Could not count expiring documents"
 msgstr ""
 
 msgid "Departments"
 msgstr ""
 
+msgid "Could not count departments"
+msgstr ""
+
 msgid "Unpaid Salaries"
+msgstr ""
+
+msgid "Could not count unpaid salary periods"
 msgstr ""
 
 msgid "Asset Responsibility"
@@ -10398,14 +10392,6 @@ msgstr ""
 msgid "Payslip employee linkage"
 msgstr ""
 
-#, php-format
-msgid "Payroll retro correction plan %d"
-msgstr ""
-
-#, php-format
-msgid "Payroll journal finance review %d"
-msgstr ""
-
 msgid "The shared tracking admission is unavailable, so the payroll posting is refused."
 msgstr ""
 
@@ -10428,6 +10414,14 @@ msgid "This payroll period has linked payroll or payment effects and cannot be r
 msgstr ""
 
 msgid "Payroll period has been reopened as Draft."
+msgstr ""
+
+#, php-format
+msgid "Payroll journal finance review %d"
+msgstr ""
+
+#, php-format
+msgid "Payroll retro correction plan %d"
 msgstr ""
 
 msgid "Voided"
@@ -10600,6 +10594,18 @@ msgstr ""
 msgid "You do not have permission to access this area."
 msgstr ""
 
+msgid "You do not have permission to change restricted employee bank details."
+msgstr ""
+
+msgid "You do not have permission to change restricted employee identity or tax details."
+msgstr ""
+
+msgid "You do not have permission to access restricted employee documents."
+msgstr ""
+
+msgid "You do not have permission to access restricted employee compensation."
+msgstr ""
+
 msgid "Approve team leave"
 msgstr ""
 
@@ -10631,18 +10637,6 @@ msgid "The approval workflow could not complete this action. Contact HR support 
 msgstr ""
 
 msgid "This action could not be completed. Try again or contact HR support."
-msgstr ""
-
-msgid "You do not have permission to change restricted employee bank details."
-msgstr ""
-
-msgid "You do not have permission to change restricted employee identity or tax details."
-msgstr ""
-
-msgid "You do not have permission to access restricted employee documents."
-msgstr ""
-
-msgid "You do not have permission to access restricted employee compensation."
 msgstr ""
 
 #, php-format
@@ -11091,33 +11085,6 @@ msgstr ""
 msgid "Inactive"
 msgstr ""
 
-msgid "Delegated"
-msgstr ""
-
-msgid "Direct"
-msgstr ""
-
-msgid "Reviewed"
-msgstr ""
-
-msgid "Automatically approved"
-msgstr ""
-
-msgid "Enrolled"
-msgstr ""
-
-msgid "Terminated"
-msgstr ""
-
-msgid "Waived"
-msgstr ""
-
-msgid "Unread"
-msgstr ""
-
-msgid "No records available."
-msgstr ""
-
 msgid "-- Keep current Assignment Job --"
 msgstr ""
 
@@ -11146,6 +11113,33 @@ msgid "-- All Leave Types --"
 msgstr ""
 
 msgid "-- Select Loan Type --"
+msgstr ""
+
+msgid "Delegated"
+msgstr ""
+
+msgid "Direct"
+msgstr ""
+
+msgid "Reviewed"
+msgstr ""
+
+msgid "Automatically approved"
+msgstr ""
+
+msgid "Enrolled"
+msgstr ""
+
+msgid "Terminated"
+msgstr ""
+
+msgid "Waived"
+msgstr ""
+
+msgid "Unread"
+msgstr ""
+
+msgid "No records available."
 msgstr ""
 
 msgid "The selected employee is invalid."
@@ -21339,18 +21333,6 @@ msgstr ""
 msgid "Package '%s' cannot be activated: its tracking posting parity is not accepted (%s)."
 msgstr ""
 
-msgid "Skip to main content"
-msgstr ""
-
-msgid "Employee self service"
-msgstr ""
-
-msgid "Home"
-msgstr ""
-
-msgid "Delegation"
-msgstr ""
-
 msgid "Requested bounded profile changes"
 msgstr ""
 
@@ -21418,6 +21400,15 @@ msgstr ""
 
 #, php-format
 msgid "%d work authorizations need expiry attention"
+msgstr ""
+
+msgid "Home"
+msgstr ""
+
+msgid "Delegation"
+msgstr ""
+
+msgid "Employee self service"
 msgstr ""
 
 msgid "This page is usable only with javascript enabled browsers."
@@ -23464,6 +23455,48 @@ msgid "e.g. 5:100 or batch_id:qty per line"
 msgstr ""
 
 msgid "Marked items have insufficient quantities in stock as on day of adjustment."
+msgstr ""
+
+msgid "Receive"
+msgstr ""
+
+msgid "Scan inbound items into bins"
+msgstr ""
+
+msgid "Scan outbound shipments"
+msgstr ""
+
+msgid "Ship"
+msgstr ""
+
+msgid "Bin-to-bin transfers"
+msgstr ""
+
+msgid "Cycle count verification"
+msgstr ""
+
+msgid "Serial Lookup"
+msgstr ""
+
+msgid "Trace serial number history"
+msgstr ""
+
+msgid "Put items into bins"
+msgstr ""
+
+msgid "Putaway"
+msgstr ""
+
+msgid "FEFO-guided order picking"
+msgstr ""
+
+msgid "Pick List"
+msgstr ""
+
+msgid "Scanner home"
+msgstr ""
+
+msgid "Warehouse scanner"
 msgstr ""
 
 msgid "Sale"
@@ -26038,9 +26071,6 @@ msgstr ""
 msgid "Mobile Putaway"
 msgstr ""
 
-msgid "Putaway"
-msgstr ""
-
 msgid "Scan Item for Putaway"
 msgstr ""
 
@@ -26066,45 +26096,6 @@ msgid "Putaway Another"
 msgstr ""
 
 msgid "Mobile Scanner"
-msgstr ""
-
-msgid "Warehouse Scanner"
-msgstr ""
-
-msgid "Select an operation"
-msgstr ""
-
-msgid "Receive"
-msgstr ""
-
-msgid "Scan inbound items into bins"
-msgstr ""
-
-msgid "Ship"
-msgstr ""
-
-msgid "Scan outbound shipments"
-msgstr ""
-
-msgid "Bin-to-bin transfers"
-msgstr ""
-
-msgid "Cycle count verification"
-msgstr ""
-
-msgid "Serial Lookup"
-msgstr ""
-
-msgid "Trace serial number history"
-msgstr ""
-
-msgid "Put items into bins"
-msgstr ""
-
-msgid "Pick List"
-msgstr ""
-
-msgid "FEFO-guided order picking"
 msgstr ""
 
 msgid "Access denied for this mobile action"
@@ -26288,9 +26279,6 @@ msgstr ""
 msgid "Mobile Count"
 msgstr ""
 
-msgid "Cycle Count"
-msgstr ""
-
 msgid "Load Active Count Sessions"
 msgstr ""
 
@@ -26327,9 +26315,6 @@ msgstr ""
 msgid "Mobile Receive"
 msgstr ""
 
-msgid "Scan Receive"
-msgstr ""
-
 msgid "Track"
 msgstr ""
 
@@ -26363,9 +26348,6 @@ msgstr ""
 msgid "Mobile Ship"
 msgstr ""
 
-msgid "Scan Ship"
-msgstr ""
-
 msgid "Scan Item to Ship"
 msgstr ""
 
@@ -26385,9 +26367,6 @@ msgid "Ship Next Item"
 msgstr ""
 
 msgid "Mobile Transfer"
-msgstr ""
-
-msgid "Bin Transfer"
 msgstr ""
 
 msgid "Scan Item to Transfer"
@@ -31307,6 +31286,9 @@ msgid "Cancel this transfer order"
 msgstr ""
 
 msgid "Count session not found."
+msgstr ""
+
+msgid "Cycle Count"
 msgstr ""
 
 msgid "Count #:"
@@ -40610,6 +40592,9 @@ msgid "View all notifications"
 msgstr ""
 
 msgid "Type / to search menu or actions..."
+msgstr ""
+
+msgid "Skip to main content"
 msgstr ""
 
 msgid "Toggle navigation"

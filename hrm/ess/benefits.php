@@ -52,7 +52,7 @@ if (is_array($rows)) {
         }
     }
 }
-hrm_ess_002_emit_shell_start(_('My Benefits'), 'benefits');
+hrm_ess_002_emit_shell_start('benefits');
 if ($message !== null)
     hrm_ess_002_ui_status($message, $is_error);
 hrm_ess_002_ui_table(_('Eligible benefits'), array(_('Plan'), _('Version'), _('Coverage basis'), _('Election'), _('Effective from')), is_array($rows) ? $rows : array(), array('plan_code', 'version_token', 'coverage_basis_code', 'enrollment_state', 'effective_from'));

@@ -30,15 +30,6 @@ print_bank_transactions_reconcile();
 
 //----------------------------------------------------------------------------------------------------
 
-function get_bank_balance_to($to, $account) {
-	$to = date2sql($to);
-	$sql = "SELECT SUM(amount) FROM ".TB_PREF."bank_trans WHERE bank_act=".db_escape($account)."
-	AND trans_date < ".db_escape($to);
-	$result = db_query($sql, 'The starting balance on hand could not be calculated');
-	$row = db_fetch_row($result);
-	return $row[0];
-}
-
 function get_bank_transactions($from, $to, $account) {
 	$from = date2sql($from);
 	$to = date2sql($to);
@@ -89,7 +80,7 @@ function print_bank_transactions_reconcile() {
 	$rep->NewPage();
 
 
-	$prev_balance = get_bank_balance_to($from, $account['id']);
+	$prev_balance = get_balance_before_for_bank_account($account['id'], $from);
 
 	$trans = get_bank_transactions($from, $to, $account['id']);
 

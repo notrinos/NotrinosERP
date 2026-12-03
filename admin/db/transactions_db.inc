@@ -238,3 +238,27 @@ function get_systype_db_info($type) {
 
 	display_db_error("invalid type ($type) sent to get_systype_db_info", '', true);
 }
+
+/**
+ * Transaction list column: link that opens the transaction of a row, using the type filter when the row has no type.
+ *
+ * @param array $row List row with the key trans_no and, when the list mixes types, type.
+ * @return string Link HTML.
+ */
+function transaction_list_view_link($row) {
+	if (!isset($row['type']))
+		$row['type'] = $_POST['filterType'];
+	return get_trans_view_str($row['type'], $row['trans_no']);
+}
+
+/**
+ * Transaction list column: link that opens the GL entries of a row, using the type filter when the row has no type.
+ *
+ * @param array $row List row with the key trans_no and, when the list mixes types, type.
+ * @return string Link HTML.
+ */
+function transaction_list_gl_link($row) {
+	if (!isset($row['type']))
+		$row['type'] = $_POST['filterType'];
+	return get_gl_view_str($row['type'], $row['trans_no']);
+}

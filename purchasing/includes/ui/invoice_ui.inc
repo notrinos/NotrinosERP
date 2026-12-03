@@ -676,3 +676,29 @@ if (!function_exists('get_duedate_from_terms')) {
 			$trans->due_date = add_days($date, $trans->terms['days_before_due']);
 	}
 }
+
+/**
+ * Supplier invoice or credit note: forget the GL line being entered and focus the account field again.
+ */
+function supplier_trans_clear_gl_fields() {
+	global $Ajax;
+
+	unset($_POST['gl_code']);
+	unset($_POST['dimension_id']);
+	unset($_POST['dimension2_id']);
+	unset($_POST['amount']);
+	unset($_POST['memo_']);
+	unset($_POST['AddGLCodeToTrans']);
+	$Ajax->activate('gl_items');
+	set_focus('gl_code');
+}
+
+/**
+ * Supplier invoice or credit note: forget a manually entered tax amount and redraw the totals.
+ */
+function supplier_trans_reset_tax_input() {
+	global $Ajax;
+
+	unset($_POST['mantax']);
+	$Ajax->activate('inv_tot');
+}

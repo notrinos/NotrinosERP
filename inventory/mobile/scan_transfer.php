@@ -20,6 +20,7 @@ $page_security = 'SA_LOCATIONTRANSFER';
 $path_to_root = '../..';
 
 include_once($path_to_root . '/includes/session.inc');
+include_once($path_to_root . '/inventory/includes/mobile_scanner_ui.inc');
 
 $_SESSION['page_title'] = _($help_context = 'Mobile Transfer');
 
@@ -43,10 +44,7 @@ while ($loc = db_fetch($wms_locs)) {
 
 <div class="mobile-page" id="mobile-transfer">
 
-	<div class="mobile-header">
-		<a href="<?php echo $path_to_root; ?>/inventory/mobile/" class="mobile-back">&#8592; Back</a>
-		<h2><?php echo _('Bin Transfer'); ?></h2>
-	</div>
+	<?php mobile_scanner_navigation('transfer'); ?>
 
 	<div class="mobile-steps">
 		<div class="mobile-step active" id="step-ind-1">

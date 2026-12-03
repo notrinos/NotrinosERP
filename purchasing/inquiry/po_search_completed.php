@@ -26,10 +26,6 @@ page(_($help_context = 'Search Purchase Orders'), false, false, '', $js);
 
 //---------------------------------------------------------------------------------------------
 
-function trans_view($trans) {
-	return get_trans_view_str(ST_PURCHORDER, $trans['order_no']);
-}
-
 function edit_link($row) {
 	global $page_nested;
 
@@ -43,10 +39,6 @@ function receive_link($row) {
 	return $page_nested || !$row['OverDue'] ? '' :
 		pager_link( _('Receive'),
 		'/purchasing/po_receive_items.php?PONumber='.$row['order_no'], ICON_RECEIVE);
-}
-
-function prt_link($row) {
-	return print_document_link($row['order_no'], _('Print'), ST_PURCHORDER, ICON_PRINT);
 }
 
 if (isset($_GET['order_number'])) {
@@ -112,7 +104,7 @@ $sql = get_sql_for_po_search_completed(get_post('OrdersAfterDate'), get_post('Or
 	get_post('SelectStockFromList'), get_post('also_closed'));
 
 $cols = array(
-		_('#') => array('fun'=>'trans_view', 'ord'=>'', 'align'=>'right'), 
+		_('#') => array('fun'=>'purchase_order_list_view_link', 'ord'=>'', 'align'=>'right'), 
 		_('Reference'), 
 		_('Supplier') => array('ord'=>''),
 		_('Location'),
@@ -122,7 +114,7 @@ $cols = array(
 		_('Order Total') => 'amount',
 		array('insert'=>true, 'fun'=>'edit_link'),
 		array('insert'=>true, 'fun'=>'receive_link'),
-		array('insert'=>true, 'fun'=>'prt_link')
+		array('insert'=>true, 'fun'=>'purchase_order_list_print_link')
 );
 
 if (get_post('StockLocation') != ALL_TEXT)

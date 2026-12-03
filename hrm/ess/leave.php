@@ -27,7 +27,7 @@ if(isset($_POST['ess2_leave'])){
 }
 $bal=hrm_ess_002_self_leave();
 $req=hrm_ess_002_self_leave_requests();
-hrm_ess_002_emit_shell_start(_('My Leave'),'leave');
+hrm_ess_002_emit_shell_start('leave');
 if($msg)hrm_ess_002_ui_status($msg,$err);
 hrm_ess_002_ui_table(_('Leave balances'),array(_('Leave type'),_('Available'),_('Reserved'),_('Consumed'),_('Unit')),
 	is_array($bal)?$bal:array(),array('leave_id','available_units','reserved_units','consumed_units','unit_code'));

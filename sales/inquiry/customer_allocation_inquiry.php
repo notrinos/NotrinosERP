@@ -59,24 +59,6 @@ function check_overdue($row) {
 	return ($row['OverDue'] == 1 && (abs($row['TotalAmount']) - $row['Allocated'] != 0));
 }
 
-function order_link($row) {
-	return $row['order_']>0 ? get_customer_trans_view_str(ST_SALESORDER, $row['order_']) : '';
-}
-
-function systype_name($dummy, $type) {
-	global $systypes_array;
-
-	return $systypes_array[$type];
-}
-
-function view_link($trans) {
-	return get_trans_view_str($trans['type'], $trans['trans_no']);
-}
-
-function due_date($row) {
-	return $row['type'] == ST_SALESINVOICE ? $row['due_date'] : '';
-}
-
 function fmt_balance($row) {
 	return ($row['type'] == ST_JOURNAL && $row['TotalAmount'] < 0 ? -$row['TotalAmount'] : $row['TotalAmount']) - $row['Allocated'];
 }
@@ -118,12 +100,12 @@ $sql = get_sql_for_customer_allocation_inquiry(get_post('TransAfterDate'), get_p
 //------------------------------------------------------------------------------------------------
 
 $cols = array(
-	_('Type') => array('fun'=>'systype_name'),
-	_('#') => array('fun'=>'view_link', 'align'=>'right'),
+	_('Type') => array('fun'=>'pager_systype_name'),
+	_('#') => array('fun'=>'pager_trans_view_link', 'align'=>'right'),
 	_('Reference'), 
-	_('Order') => array('fun'=>'order_link', 'ord'=>'', 'align'=>'right'), 
+	_('Order') => array('fun'=>'pager_sales_order_link', 'ord'=>'', 'align'=>'right'), 
 	_('Date') => array('name'=>'tran_date', 'type'=>'date', 'ord'=>'asc'),
-	_('Due Date') => array('type'=>'date', 'fun'=>'due_date'),
+	_('Due Date') => array('type'=>'date', 'fun'=>'pager_customer_invoice_due_date'),
 	_('Customer') => array('name' =>'name',  'ord'=>'asc'), 
 	_('Currency') => array('align'=>'center'),
 	_('Debit') => array('align'=>'right','fun'=>'fmt_debit'), 

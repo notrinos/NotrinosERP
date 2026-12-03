@@ -23,6 +23,7 @@ $page_security = 'SA_WAREHOUSE_OPERATIONS';
 $path_to_root = '../..';
 
 include_once($path_to_root . '/includes/session.inc');
+include_once($path_to_root . '/inventory/includes/mobile_scanner_ui.inc');
 
 $_SESSION['page_title'] = _($help_context = 'Mobile Receive');
 
@@ -49,10 +50,7 @@ while ($loc = db_fetch($wms_locs)) {
 
 <div class="mobile-page" id="mobile-receive">
 
-	<div class="mobile-header">
-		<a href="<?php echo $path_to_root; ?>/inventory/mobile/" class="mobile-back">&#8592; Back</a>
-		<h2><?php echo _('Scan Receive'); ?></h2>
-	</div>
+	<?php mobile_scanner_navigation('receive'); ?>
 
 	<!-- Step Indicator -->
 	<div class="mobile-steps">

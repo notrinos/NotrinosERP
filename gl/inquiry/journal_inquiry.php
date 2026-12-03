@@ -65,12 +65,6 @@ function journal_pos($row) {
 	return $row['gl_seq'] ? $row['gl_seq'] : '-';
 }
 
-function systype_name($dummy, $type) {
-	global $systypes_array;
-	
-	return $systypes_array[$type];
-}
-
 function person_link($row) {
 	return payment_person_name($row['person_type_id'],$row['person_id']);
 }
@@ -104,7 +98,7 @@ $sql = get_sql_for_journal_inquiry(get_post('filterType', -1), get_post('FromDat
 $cols = array(
 	_('#') => array('fun'=>'journal_pos', 'align'=>'center'), 
 	_('Date') =>array('name'=>'tran_date','type'=>'date','ord'=>'desc'),
-	_('Type') => array('fun'=>'systype_name'), 
+	_('Type') => array('fun'=>'pager_systype_name'), 
 	_('Trans #') => array('fun'=>'view_link'), 
 	_('Counterparty') => array('fun' => 'person_link'),
 	_("Supplier's Reference") => 'skip',

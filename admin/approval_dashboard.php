@@ -148,44 +148,6 @@ $active_tab = get_post('dashboard_tab', 'pending');
 // =====================================================
 
 /**
- * Format transaction type column in dashboard grid.
- *
- * @param array $row Grid row data
- * @return string    Formatted transaction type label
- */
-function dashboard_trans_type_cell($row)
-{
-	return get_trans_type_label((int)$row['trans_type']);
-}
-
-/**
- * Format status column in dashboard grid.
- *
- * @param array $row Grid row data
- * @return string    Status badge HTML
- */
-function dashboard_status_cell($row)
-{
-	return approval_status_cell((int)$row['status']);
-}
-
-/**
- * Format amount column in dashboard grid.
- *
- * @param array $row Grid row data
- * @return string    Formatted amount
- */
-function dashboard_amount_cell($row)
-{
-	if ((float)$row['amount'] == 0)
-		return '-';
-
-	$formatted = number_format2($row['amount'], user_price_dec());
-
-	return $formatted . ($row['currency'] ? ' ' . $row['currency'] : '');
-}
-
-/**
  * Format urgency indicator for pending items.
  *
  * @param array $row Grid row data
@@ -262,72 +224,6 @@ function dashboard_cancel_button($row)
 		return '-';
 
 	return button('CancelRow' . $row['id'], _('Cancel'), _('Cancel this submission'), ICON_CANCEL, 'cancel');
-}
-
-/**
- * Format submitted date for display.
- *
- * @param array $row Grid row data
- * @return string    Formatted date
- */
-function dashboard_date_cell($row)
-{
-	return sql2date($row['submitted_date']);
-}
-
-/**
- * Format completed date for display.
- *
- * @param array $row Grid row data
- * @return string    Formatted date or dash
- */
-function dashboard_completed_date_cell($row)
-{
-	return $row['completed_date'] ? sql2date($row['completed_date']) : '-';
-}
-
-/**
- * Format workflow name for dashboard grid.
- *
- * @param array $row Grid row data
- * @return string    Workflow name or dash
- */
-function dashboard_workflow_cell($row)
-{
-	return $row['workflow_name'] ? htmlspecialchars($row['workflow_name'], ENT_QUOTES, 'UTF-8') : '-';
-}
-
-/**
- * Format submitter name for dashboard grid.
- *
- * @param array $row Grid row data
- * @return string    Submitter name or dash
- */
-function dashboard_submitter_cell($row)
-{
-	return $row['submitted_by_name'] ? htmlspecialchars($row['submitted_by_name'], ENT_QUOTES, 'UTF-8') : '-';
-}
-
-/**
- * Format current approval level for dashboard grid.
- *
- * @param array $row Grid row data
- * @return string    Level number
- */
-function dashboard_level_cell($row)
-{
-	return (int)$row['current_level'];
-}
-
-/**
- * Format summary for dashboard grid.
- *
- * @param array $row Grid row data
- * @return string    Summary text or dash
- */
-function dashboard_summary_cell($row)
-{
-	return $row['summary'] ? htmlspecialchars($row['summary'], ENT_QUOTES, 'UTF-8') : '-';
 }
 
 /**
@@ -548,14 +444,14 @@ if ($active_tab === 'pending') {
 	$cols = array(
 		_('Urgency') => array('insert' => true, 'fun' => 'dashboard_urgency_cell', 'align' => 'center'),
 		_('Reference') => array('insert' => true, 'fun' => 'dashboard_reference_cell'),
-		_('Type') => array('insert' => true, 'fun' => 'dashboard_trans_type_cell'),
-		_('Workflow') => array('insert' => true, 'fun' => 'dashboard_workflow_cell'),
-		_('Submitted By') => array('insert' => true, 'fun' => 'dashboard_submitter_cell'),
-		_('Date') => array('insert' => true, 'fun' => 'dashboard_date_cell', 'ord' => ''),
-		_('Amount') => array('insert' => true, 'fun' => 'dashboard_amount_cell', 'align' => 'right'),
-		_('Level') => array('insert' => true, 'fun' => 'dashboard_level_cell', 'align' => 'center'),
+		_('Type') => array('insert' => true, 'fun' => 'approval_list_trans_type_cell'),
+		_('Workflow') => array('insert' => true, 'fun' => 'approval_list_workflow_cell'),
+		_('Submitted By') => array('insert' => true, 'fun' => 'approval_list_submitter_cell'),
+		_('Date') => array('insert' => true, 'fun' => 'approval_list_submitted_date_cell', 'ord' => ''),
+		_('Amount') => array('insert' => true, 'fun' => 'approval_list_amount_cell', 'align' => 'right'),
+		_('Level') => array('insert' => true, 'fun' => 'approval_list_level_cell', 'align' => 'center'),
 		_('Escalation') => array('insert' => true, 'fun' => 'dashboard_escalation_cell', 'align' => 'center'),
-		_('Summary') => array('insert' => true, 'fun' => 'dashboard_summary_cell'),
+		_('Summary') => array('insert' => true, 'fun' => 'approval_list_summary_cell'),
 		_('Actions') => array('insert' => true, 'fun' => 'dashboard_action_buttons', 'align' => 'center'),
 		_('View') => array('insert' => true, 'fun' => 'dashboard_view_link', 'align' => 'center'),
 	);
@@ -575,14 +471,14 @@ if ($active_tab === 'pending') {
 
 	$cols = array(
 		_('Reference') => array('insert' => true, 'fun' => 'dashboard_reference_cell'),
-		_('Type') => array('insert' => true, 'fun' => 'dashboard_trans_type_cell'),
-		_('Workflow') => array('insert' => true, 'fun' => 'dashboard_workflow_cell'),
-		_('Date') => array('insert' => true, 'fun' => 'dashboard_date_cell', 'ord' => ''),
-		_('Amount') => array('insert' => true, 'fun' => 'dashboard_amount_cell', 'align' => 'right'),
-		_('Status') => array('insert' => true, 'fun' => 'dashboard_status_cell', 'align' => 'center'),
-		_('Level') => array('insert' => true, 'fun' => 'dashboard_level_cell', 'align' => 'center'),
-		_('Completed') => array('insert' => true, 'fun' => 'dashboard_completed_date_cell'),
-		_('Summary') => array('insert' => true, 'fun' => 'dashboard_summary_cell'),
+		_('Type') => array('insert' => true, 'fun' => 'approval_list_trans_type_cell'),
+		_('Workflow') => array('insert' => true, 'fun' => 'approval_list_workflow_cell'),
+		_('Date') => array('insert' => true, 'fun' => 'approval_list_submitted_date_cell', 'ord' => ''),
+		_('Amount') => array('insert' => true, 'fun' => 'approval_list_amount_cell', 'align' => 'right'),
+		_('Status') => array('insert' => true, 'fun' => 'approval_list_status_cell', 'align' => 'center'),
+		_('Level') => array('insert' => true, 'fun' => 'approval_list_level_cell', 'align' => 'center'),
+		_('Completed') => array('insert' => true, 'fun' => 'approval_list_completed_date_cell'),
+		_('Summary') => array('insert' => true, 'fun' => 'approval_list_summary_cell'),
 		_('Cancel') => array('insert' => true, 'fun' => 'dashboard_cancel_button', 'align' => 'center'),
 		_('View') => array('insert' => true, 'fun' => 'dashboard_view_link', 'align' => 'center'),
 	);

@@ -28,28 +28,6 @@ page(_($help_context = 'Customer Transactions'), isset($_GET['customer_id']), fa
 
 //------------------------------------------------------------------------------------------------
 
-function systype_name($dummy, $type) {
-	global $systypes_array;
-
-	return $systypes_array[$type];
-}
-
-function order_view($row) {
-	return $row['order_'] > 0 ? get_customer_trans_view_str(ST_SALESORDER, $row['order_']) : '';
-}
-
-function trans_view($trans) {
-	return get_trans_view_str($trans['type'], $trans['trans_no']);
-}
-
-function due_date($row) {
-	return	$row['type'] == ST_SALESINVOICE	? $row['due_date'] : '';
-}
-
-function gl_view($row) {
-	return get_gl_view_str($row['type'], $row['trans_no']);
-}
-
 function fmt_amount($row) {
 	$value = $row['type']==ST_CUSTCREDIT || $row['type']==ST_CUSTPAYMENT || $row['type']==ST_BANKDEPOSIT ? -$row['TotalAmount'] : $row['TotalAmount'];
 	return price_format($value);
@@ -185,18 +163,18 @@ $sql = get_sql_for_customer_inquiry(get_post('TransAfterDate'), get_post('TransT
 //------------------------------------------------------------------------------------------------
 
 $cols = array(
-	_('Type') => array('fun'=>'systype_name', 'ord'=>''),
-	_('#') => array('fun'=>'trans_view', 'ord'=>'', 'align'=>'right'),
-	_('Order') => array('fun'=>'order_view', 'align'=>'right'), 
+	_('Type') => array('fun'=>'pager_systype_name', 'ord'=>''),
+	_('#') => array('fun'=>'pager_trans_view_link', 'ord'=>'', 'align'=>'right'),
+	_('Order') => array('fun'=>'pager_sales_order_link', 'align'=>'right'), 
 	_('Reference'), 
 	_('Date') => array('name'=>'tran_date', 'type'=>'date', 'ord'=>'desc'),
-	_('Due Date') => array('type'=>'date', 'fun'=>'due_date'),
+	_('Due Date') => array('type'=>'date', 'fun'=>'pager_customer_invoice_due_date'),
 	_('Customer') => array('ord'=>''), 
 	_('Branch') => array('ord'=>''), 
 	_('Currency') => array('align'=>'center'),
 	_('Amount') => array('align'=>'right', 'fun'=>'fmt_amount'), 
 	_('Balance') => array('align'=>'right', 'type'=>'amount'),
-		array('insert'=>true, 'fun'=>'gl_view'),
+		array('insert'=>true, 'fun'=>'pager_gl_view_link'),
 		array('insert'=>true, 'fun'=>'edit_link'),
 		array('insert'=>true, 'fun'=>'copy_link'),
 		array('insert'=>true, 'fun'=>'credit_link'),

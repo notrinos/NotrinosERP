@@ -25,7 +25,7 @@ if(!$allowed){
 	end_page();
 	exit;
 }
-hrm_ess_002_emit_shell_start(_('Payslip'),'pay');
+hrm_ess_002_emit_shell_start('pay');
 echo '<dl>';
 foreach(array('from_date'=>_('From'),'to_date'=>_('To'),'gross_pay'=>_('Gross pay'),'net_pay'=>_('Net pay')) as $k=>$label)if(array_key_exists($k,
 	$slip))echo '<dt>'.hrm_ess_002_h($label).'</dt><dd>'.hrm_ess_002_h($slip[$k]).'</dd>';

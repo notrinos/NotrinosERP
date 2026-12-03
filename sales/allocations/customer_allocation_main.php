@@ -52,16 +52,6 @@ if (isset($_POST['customer_id']))
 
 //--------------------------------------------------------------------------------
 
-function systype_name($dummy, $type) {
-	global $systypes_array;
-
-	return $systypes_array[$type];
-}
-
-function trans_view($trans) {
-	return get_trans_view_str($trans['type'], $trans['trans_no']);
-}
-
 function alloc_link($row) {
 	return pager_link(_('Allocate'),
 		'/sales/allocations/customer_allocate.php?trans_no='
@@ -84,8 +74,8 @@ function check_settled($row) {
 $sql = get_allocatable_from_cust_sql($customer_id, $settled);
 
 $cols = array(
-	_('Transaction Type') => array('fun'=>'systype_name'),
-	_('#') => array('fun'=>'trans_view', 'align'=>'right'),
+	_('Transaction Type') => array('fun'=>'pager_systype_name'),
+	_('#') => array('fun'=>'pager_trans_view_link', 'align'=>'right'),
 	_('Reference'), 
 	_('Date') => array('name'=>'tran_date', 'type'=>'date', 'ord'=>'asc'),
 	_('Customer') => array('ord'=>''),

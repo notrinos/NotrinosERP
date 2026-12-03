@@ -96,32 +96,12 @@ else if(isset($_GET['ModifyInvoice']))
 
 //--------------------------------------------------------------------------------------------------
 
-function clear_fields() {
-	global $Ajax;
-	
-	unset($_POST['gl_code']);
-	unset($_POST['dimension_id']);
-	unset($_POST['dimension2_id']);
-	unset($_POST['amount']);
-	unset($_POST['memo_']);
-	unset($_POST['AddGLCodeToTrans']);
-	$Ajax->activate('gl_items');
-	set_focus('gl_code');
-}
-
-function reset_tax_input() {
-	global $Ajax;
-
-	unset($_POST['mantax']);
-	$Ajax->activate('inv_tot');
-}
-
 //------------------------------------------------------------------------------------------------
 //	GL postings are often entered in the same form to two accounts
 //  so fileds are cleared only on user demand.
 //
 if (isset($_POST['ClearFields']))
-	clear_fields();
+	supplier_trans_clear_gl_fields();
 
 if (isset($_POST['AddGLCodeToTrans'])) {
 
@@ -152,7 +132,7 @@ if (isset($_POST['AddGLCodeToTrans'])) {
 
 	if ($input_error == false) {
 		$_SESSION['supp_trans']->add_gl_codes_to_trans($_POST['gl_code'], $gl_act_name, $_POST['dimension_id'], $_POST['dimension2_id'], input_num('amount'), $_POST['memo_']);
-		reset_tax_input();
+		supplier_trans_reset_tax_input();
 		set_focus('gl_code');
 	}
 }
@@ -338,7 +318,7 @@ function check_item_data($n) {
 function commit_item_data($n) {
 	if (check_item_data($n)) {
 		$_SESSION['supp_trans']->add_grn_to_trans($n, $_POST['po_detail_item'.$n], $_POST['item_code'.$n], $_POST['item_description'.$n], $_POST['qty_recd'.$n], $_POST['prev_quantity_inv'.$n], input_num('this_quantity_inv'.$n), $_POST['order_price'.$n], input_num('ChgPrice'.$n));
-		reset_tax_input();
+		supplier_trans_reset_tax_input();
 	}
 }
 
@@ -366,15 +346,15 @@ $id3 = find_submit('Delete');
 if ($id3 != -1) {
 	$_SESSION['supp_trans']->remove_grn_from_trans($id3);
 	$Ajax->activate('grn_items');
-	reset_tax_input();
+	supplier_trans_reset_tax_input();
 }
 
 $id4 = find_submit('Delete2');
 
 if ($id4 != -1) {
 	$_SESSION['supp_trans']->remove_gl_codes_from_trans($id4);
-	clear_fields();
-	reset_tax_input();
+	supplier_trans_clear_gl_fields();
+	supplier_trans_reset_tax_input();
 	$Ajax->activate('gl_items');
 }
 
@@ -388,7 +368,7 @@ if ($id5 != -1) {
 	$_POST['memo_'] = $_SESSION['supp_trans']->gl_codes[$id5]->memo_;
 
 	$_SESSION['supp_trans']->remove_gl_codes_from_trans($id5);
-	reset_tax_input();
+	supplier_trans_reset_tax_input();
 	$Ajax->activate('gl_items');
 }
 
@@ -406,7 +386,7 @@ if (isset($_POST['go'])) {
 	$Ajax->activate('gl_items');
 	display_quick_entries($_SESSION['supp_trans'], $_POST['qid'], input_num('totamount'), QE_SUPPINV);
 	$_POST['totamount'] = price_format(0); $Ajax->activate('totamount');
-	reset_tax_input();
+	supplier_trans_reset_tax_input();
 }
 
 start_form();

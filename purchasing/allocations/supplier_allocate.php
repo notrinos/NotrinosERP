@@ -29,13 +29,6 @@ page(_($help_context = 'Allocate Supplier Payment or Credit Note'), false, false
 
 //--------------------------------------------------------------------------------
 
-function clear_allocations() {
-	if (isset($_SESSION['alloc'])) {
-		unset($_SESSION['alloc']->allocs);
-		unset($_SESSION['alloc']);
-	}
-}
-
 function edit_allocations_for_transaction($type, $trans_no) {
 	global $systypes_array;
 

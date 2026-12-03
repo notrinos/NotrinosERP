@@ -11,7 +11,7 @@ if(!$c){
 	exit;
 }
 $rows=hrm_ess_002_self_payslips();
-hrm_ess_002_emit_shell_start(_('My Pay'),'pay');
+hrm_ess_002_emit_shell_start('pay');
 echo '<div role="region" aria-label="'._('Payslip history').'">';
 if(!is_array($rows)||!$rows)echo '<p>'._('No payslips are available.').'</p>';
 else{

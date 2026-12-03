@@ -39,7 +39,7 @@ if ($performance_enabled) {
     }
 }
 
-hrm_ess_002_emit_shell_start(_('My Talent Profile'), 'talent');
+hrm_ess_002_emit_shell_start('talent');
 echo '<p>' . _('This read-only view resolves your Employee scope from the signed-in ESS identity. It accepts no employee identifier from the browser and exposes no source, credential, verification, actor, or other sensitive reference hashes.') . '</p>';
 hrm_ess_002_ui_table(
     _('Skills'),

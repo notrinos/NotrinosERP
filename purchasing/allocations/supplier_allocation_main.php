@@ -52,16 +52,6 @@ if (isset($_POST['supplier_id']))
 
 //--------------------------------------------------------------------------------
 
-function systype_name($dummy, $type) {
-	global $systypes_array;
-
-	return $systypes_array[$type];
-}
-
-function trans_view($trans) {
-	return get_trans_view_str($trans['type'], $trans['trans_no']);
-}
-
 function alloc_link($row) {
 	return pager_link(_('Allocate'), '/purchasing/allocations/supplier_allocate.php?trans_no='.$row['trans_no'].'&trans_type='.$row['type'].'&supplier_id='.$row['supplier_id'], ICON_ALLOC);
 }
@@ -82,8 +72,8 @@ function check_settled($row) {
 $sql = get_allocatable_from_supp_sql($supplier_id, $settled);
 
 $cols = array(
-	_('Transaction Type') => array('fun'=>'systype_name'),
-	_('#') => array('fun'=>'trans_view', 'align'=>'right'),
+	_('Transaction Type') => array('fun'=>'pager_systype_name'),
+	_('#') => array('fun'=>'pager_trans_view_link', 'align'=>'right'),
 	_('Reference'), 
 	_('Date') => array('name'=>'tran_date', 'type'=>'date', 'ord'=>'asc'),
 	_('Supplier') => array('ord'=>''),

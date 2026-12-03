@@ -1018,6 +1018,66 @@ html[dir='rtl'] .modern-app-icon {
 .modern-app-shell ul.ajaxtabs li button span u {
 	text-decoration: none;
 }
+
+/* ── Section navigation (section_navigation(): Employee Self Service, warehouse scanner) ── */
+.modern-app-shell nav.section-nav {
+	margin: 0 0 var(--modern-space-4);
+	border-bottom: 2px solid var(--modern-color-border);
+	overflow-x: auto;
+	scrollbar-width: thin;
+}
+.modern-app-shell nav.section-nav ul {
+	display: flex;
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	gap: 2px;
+}
+.modern-app-shell nav.section-nav a {
+	display: inline-flex;
+	align-items: center;
+	min-height: 40px;
+	padding: 8px 16px;
+	margin-bottom: -2px;
+	border-bottom: 2px solid transparent;
+	color: var(--modern-color-muted);
+	font-size: 13px;
+	font-weight: 500;
+	text-decoration: none;
+	white-space: nowrap;
+}
+.modern-app-shell nav.section-nav a:hover,
+.modern-app-shell nav.section-nav a.current {
+	color: var(--modern-color-primary);
+	border-bottom-color: var(--modern-color-primary);
+}
+.modern-app-shell nav.section-nav a.current {
+	font-weight: 600;
+}
+.modern-app-shell nav.section-nav a:focus-visible {
+	outline: 3px solid var(--modern-color-primary);
+	outline-offset: -3px;
+}
+
+/* ── Skip link (first focusable element of every page with a menu) ── */
+.modern-skip-link {
+	position: absolute;
+	left: -10000px;
+	top: auto;
+}
+.modern-skip-link:focus {
+	left: var(--modern-space-4);
+	top: var(--modern-space-4);
+	z-index: 10000;
+	padding: var(--modern-space-3);
+	background: var(--modern-color-surface);
+	color: var(--modern-color-text);
+	border: 2px solid var(--modern-color-primary);
+	border-radius: var(--modern-control-radius);
+}
+.modern-main-content:focus {
+	outline: none;
+}
 .modern-app-shell div.spaceBox {
 	display: none;
 }

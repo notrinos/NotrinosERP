@@ -30,32 +30,6 @@ include_once($path_to_root . '/includes/ui.inc');
 include_once($path_to_root . '/inventory/warehouse/includes/db/warehouse_routes_db.inc');
 include_once($path_to_root . '/inventory/warehouse/includes/warehouse_ui.inc');
 
-/**
- * Check whether submitted route fields contain scalar values only.
- *
- * @param array $field_names Expected scalar field names.
- * @return bool
- */
-function warehouse_route_post_fields_are_scalar($field_names) {
-	foreach ($field_names as $field_name) {
-		if (isset($_POST[$field_name]) && is_array($_POST[$field_name])) {
-			return false;
-		}
-	}
-
-	return true;
-}
-
-/**
- * Check whether a submitted value is a positive integer string.
- *
- * @param mixed $value Submitted value.
- * @return bool
- */
-function warehouse_route_is_positive_integer($value) {
-	return warehouse_is_non_negative_integer($value) && (int)$value > 0;
-}
-
 simple_page_mode(true);
 if (isset($_POST['DeleteRule'])) {
 	$Mode = '';
@@ -74,7 +48,7 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 	$warehouse_loc_code = get_post('warehouse_loc_code');
 	$description = get_post('description');
 
-	if (!warehouse_route_post_fields_are_scalar(array(
+	if (!warehouse_post_fields_are_scalar(array(
 		'route_name', 'route_type', 'warehouse_loc_code', 'sequence',
 		'description', 'selected_id', 'is_default', 'active'
 	))) {
@@ -101,7 +75,7 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 		set_focus('sequence');
 	}
 
-	if ($input_error == 0 && $selected_id != -1 && !warehouse_route_is_positive_integer($selected_id)) {
+	if ($input_error == 0 && $selected_id != -1 && !warehouse_is_positive_integer($selected_id)) {
 		$input_error = 1;
 		display_error(_('Selected route must be a valid warehouse route.'));
 	}
@@ -155,7 +129,7 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 //-------------------------------------------------------------------------------------
 
 if ($Mode == 'Delete') {
-	if (!warehouse_route_is_positive_integer($selected_id) || !get_route((int)$selected_id)) {
+	if (!warehouse_is_positive_integer($selected_id) || !get_route((int)$selected_id)) {
 		display_error(_('Selected route must be a valid warehouse route.'));
 	} else {
 		$can = can_delete_route($selected_id);
@@ -179,7 +153,7 @@ if (isset($_POST['AddRule']) && get_post('edit_route_id')) {
 	$edit_route_id = (int)get_post('edit_route_id');
 	$input_error = 0;
 
-	if (!warehouse_route_post_fields_are_scalar(array(
+	if (!warehouse_post_fields_are_scalar(array(
 		'edit_route_id', 'rule_type', 'rule_sequence', 'rule_operation_type',
 		'rule_trigger_method', 'rule_delay_days', 'rule_from_loc_id', 'rule_to_loc_id'
 	))) {
@@ -187,7 +161,7 @@ if (isset($_POST['AddRule']) && get_post('edit_route_id')) {
 		display_error(_('One or more submitted rule fields contained an invalid value. Please review the form and try again.'));
 	}
 
-	if ($input_error == 0 && (!warehouse_route_is_positive_integer(get_post('edit_route_id')) || !get_route($edit_route_id))) {
+	if ($input_error == 0 && (!warehouse_is_positive_integer(get_post('edit_route_id')) || !get_route($edit_route_id))) {
 		$input_error = 1;
 		display_error(_('Please select a valid route before adding rules.'));
 	}
@@ -223,13 +197,13 @@ if (isset($_POST['AddRule']) && get_post('edit_route_id')) {
 	}
 
 	$from_loc_id = get_post('rule_from_loc_id');
-	if ($input_error == 0 && $from_loc_id !== '' && $from_loc_id != 0 && $from_loc_id != -1 && !warehouse_route_is_positive_integer($from_loc_id)) {
+	if ($input_error == 0 && $from_loc_id !== '' && $from_loc_id != 0 && $from_loc_id != -1 && !warehouse_is_positive_integer($from_loc_id)) {
 		$input_error = 1;
 		display_error(_('From location must be a valid warehouse location.'));
 	}
 
 	$to_loc_id = get_post('rule_to_loc_id');
-	if ($input_error == 0 && $to_loc_id !== '' && $to_loc_id != 0 && $to_loc_id != -1 && !warehouse_route_is_positive_integer($to_loc_id)) {
+	if ($input_error == 0 && $to_loc_id !== '' && $to_loc_id != 0 && $to_loc_id != -1 && !warehouse_is_positive_integer($to_loc_id)) {
 		$input_error = 1;
 		display_error(_('To location must be a valid warehouse location.'));
 	}
@@ -264,9 +238,9 @@ if (isset($_POST['AddRule']) && get_post('edit_route_id')) {
 if (isset($_POST['DeleteRule'])) {
 	$rule_id = $_POST['DeleteRule'];
 	$edit_route_id = get_post('edit_route_id');
-	if (!warehouse_route_post_fields_are_scalar(array('DeleteRule', 'edit_route_id'))
-		|| !warehouse_route_is_positive_integer($rule_id)
-		|| !warehouse_route_is_positive_integer($edit_route_id)
+	if (!warehouse_post_fields_are_scalar(array('DeleteRule', 'edit_route_id'))
+		|| !warehouse_is_positive_integer($rule_id)
+		|| !warehouse_is_positive_integer($edit_route_id)
 		|| !route_rule_belongs_to_route((int)$rule_id, (int)$edit_route_id)) {
 		display_error(_('Selected rule must belong to the route being edited.'));
 	} else {
@@ -288,7 +262,7 @@ if (isset($_POST['InstallTemplate'])) {
 	$template_warehouse = ($template_warehouse && $template_warehouse !== '' && $template_warehouse !== ALL_TEXT) ? $template_warehouse : null;
 	$template_default = check_value('template_default');
 
-	if (!warehouse_route_post_fields_are_scalar(array('template_key', 'template_warehouse', 'template_default'))) {
+	if (!warehouse_post_fields_are_scalar(array('template_key', 'template_warehouse', 'template_default'))) {
 		display_error(_('One or more submitted template fields contained an invalid value. Please review the form and try again.'));
 	} elseif ($template_warehouse !== null && !warehouse_route_warehouse_exists($template_warehouse)) {
 		display_error(_('Please select a valid active warehouse.'));
@@ -312,7 +286,7 @@ if (isset($_POST['TestResolve'])) {
 	$test_warehouse = get_post('test_warehouse');
 	$test_type = get_post('test_type');
 
-	if (!warehouse_route_post_fields_are_scalar(array('test_warehouse', 'test_type'))) {
+	if (!warehouse_post_fields_are_scalar(array('test_warehouse', 'test_type'))) {
 		display_error(_('One or more submitted test fields contained an invalid value. Please review the form and try again.'));
 	} elseif (!$test_warehouse) {
 		display_error(_('Please select a warehouse to test.'));
@@ -337,7 +311,7 @@ if ($Mode == 'RESET') {
 	$_POST['show_inactive'] = $sav;
 }
 
-if ($selected_id != -1 && (!warehouse_route_is_positive_integer($selected_id) || !get_route((int)$selected_id))) {
+if ($selected_id != -1 && (!warehouse_is_positive_integer($selected_id) || !get_route((int)$selected_id))) {
 	display_error(_('Selected route must be a valid warehouse route.'));
 	$selected_id = -1;
 	$Mode = 'RESET';

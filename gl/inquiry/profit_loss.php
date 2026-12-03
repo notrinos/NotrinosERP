@@ -203,18 +203,7 @@ function budget_achieved_cell($actual, $budget, $na) {
 	if ($na)
 		label_cell(_('N/A'), "align='right'");
 	else
-		amount_cell(Achieve($actual, $budget));
-}
-
-function Achieve($d1, $d2) {
-	if ($d1 == 0 && $d2 == 0)
-		return 0;
-	elseif ($d2 == 0)
-		return 999;
-	$ret = ($d1 / $d2 * 100.0);
-	if ($ret > 999)
-		$ret = 999;
-	return $ret;
+		amount_cell(dimension_budget_achieved($actual, $budget));
 }
 
 function inquiry_controls() {

@@ -30,22 +30,6 @@ include_once($path_to_root . '/inventory/warehouse/includes/db/warehouse_storage
 include_once($path_to_root . '/inventory/warehouse/includes/warehouse_ui.inc');
 
 /**
- * Check whether submitted warehouse location fields contain scalar values only.
- *
- * @param array $field_names Expected scalar field names.
- * @return bool
- */
-function warehouse_location_post_fields_are_scalar($field_names) {
-	foreach ($field_names as $field_name) {
-		if (isset($_POST[$field_name]) && is_array($_POST[$field_name])) {
-			return false;
-		}
-	}
-
-	return true;
-}
-
-/**
  * Check whether a value is a non-negative numeric string.
  *
  * @param mixed $value Submitted value.
@@ -58,16 +42,6 @@ function warehouse_location_is_non_negative_number($value) {
 
 	$number = (float)$value;
 	return is_finite($number) && $number >= 0 && $number <= 99999999999.9999;
-}
-
-/**
- * Check whether a submitted location ID is a positive integer.
- *
- * @param mixed $value Submitted value.
- * @return bool
- */
-function warehouse_location_is_positive_integer($value) {
-	return warehouse_is_non_negative_integer($value) && (int)$value > 0;
 }
 
 //-------------------------------------------------------------------------------------
@@ -93,11 +67,11 @@ if (isset($_POST['bulk_create']) && $_POST['bulk_create'] != '') {
 	$bulk_count_value = trim(get_post('bulk_count', ''));
 	$bulk_parent = get_post('bulk_parent_id', '');
 
-	if (!warehouse_location_post_fields_are_scalar(array('bulk_type_id', 'bulk_count', 'bulk_parent_id', 'warehouse'))) {
+	if (!warehouse_post_fields_are_scalar(array('bulk_type_id', 'bulk_count', 'bulk_parent_id', 'warehouse'))) {
 		$input_error = 1;
 		display_error(_('One or more submitted fields contained an invalid value. Please review the form and try again.'));
 	}
-	if ($input_error == 0 && !warehouse_location_is_positive_integer($bulk_type)) {
+	if ($input_error == 0 && !warehouse_is_positive_integer($bulk_type)) {
 		$input_error = 1;
 		display_error(_('Please select a location type for bulk creation.'));
 	}
@@ -114,7 +88,7 @@ if (isset($_POST['bulk_create']) && $_POST['bulk_create'] != '') {
 		$input_error = 1;
 		display_error(_('Please select a warehouse first.'));
 	}
-	if ($input_error == 0 && $bulk_parent !== '' && !warehouse_location_is_positive_integer($bulk_parent)) {
+	if ($input_error == 0 && $bulk_parent !== '' && !warehouse_is_positive_integer($bulk_parent)) {
 		$input_error = 1;
 		display_error(_('Parent location must be a valid warehouse location.'));
 	}
@@ -188,7 +162,7 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 	$allowed_abc_classes = array('', 'A', 'B', 'C');
 	$location_type = false;
 
-	if (!warehouse_location_post_fields_are_scalar(array(
+	if (!warehouse_post_fields_are_scalar(array(
 		'loc_code', 'loc_name', 'location_type_id', 'max_weight', 'max_volume', 'max_units',
 		'storage_category_id', 'zone_type', 'abc_class', 'pick_sequence', 'barcode',
 		'warehouse', 'parent_id', 'selected_id', 'is_default_receipt', 'is_default_ship',
@@ -231,7 +205,7 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 			set_focus('location_type_id');
 		}
 	}
-	if ($input_error == 0 && $selected_id != -1 && !warehouse_location_is_positive_integer($selected_id)) {
+	if ($input_error == 0 && $selected_id != -1 && !warehouse_is_positive_integer($selected_id)) {
 		$input_error = 1;
 		display_error(_('Selected location must be a valid warehouse location.'));
 	}
@@ -239,7 +213,7 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 		$input_error = 1;
 		display_error(_('Selected location does not belong to the selected warehouse.'));
 	}
-	if ($input_error == 0 && $selected_id == -1 && $parent_id !== '' && !warehouse_location_is_positive_integer($parent_id)) {
+	if ($input_error == 0 && $selected_id == -1 && $parent_id !== '' && !warehouse_is_positive_integer($parent_id)) {
 		$input_error = 1;
 		display_error(_('Parent location must be a valid warehouse location.'));
 	}
@@ -366,7 +340,7 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 //-------------------------------------------------------------------------------------
 
 if ($Mode == 'Delete' && $selected_id != -1) {
-	if (!warehouse_location_is_positive_integer($selected_id)) {
+	if (!warehouse_is_positive_integer($selected_id)) {
 		display_error(_('Selected location must be a valid warehouse location.'));
 	} elseif ($warehouse && !warehouse_location_belongs_to_warehouse((int)$selected_id, $warehouse)) {
 		display_error(_('Selected location does not belong to the selected warehouse.'));
@@ -437,14 +411,14 @@ if (list_updated('warehouse')) {
 }
 
 if ($parent_id !== '') {
-	if (!warehouse_location_is_positive_integer($parent_id) || !warehouse_location_belongs_to_warehouse((int)$parent_id, $warehouse)) {
+	if (!warehouse_is_positive_integer($parent_id) || !warehouse_location_belongs_to_warehouse((int)$parent_id, $warehouse)) {
 		display_error(_('Parent location does not belong to the selected warehouse.'));
 		$parent_id = '';
 		$_POST['parent_id'] = '';
 	}
 }
 
-if ($selected_id != -1 && (!warehouse_location_is_positive_integer($selected_id) || !warehouse_location_belongs_to_warehouse((int)$selected_id, $warehouse))) {
+if ($selected_id != -1 && (!warehouse_is_positive_integer($selected_id) || !warehouse_location_belongs_to_warehouse((int)$selected_id, $warehouse))) {
 	display_error(_('Selected location does not belong to the selected warehouse.'));
 	$selected_id = -1;
 	$Mode = 'RESET';

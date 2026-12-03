@@ -7,7 +7,7 @@ include_once(__DIR__.'/_common.inc');
 page(_('My Team'));
 $as_of=hrm_ess_002_today();
 $rows=get_hrm_ess_002_current_manager_scope($as_of,'team_view');
-hrm_ess_002_emit_shell_start(_('My Team'),'team');
+hrm_ess_002_emit_shell_start('team');
 echo '<p>'._('Team access is evaluated for the current effective date. Direct and delegated membership is resolved from effective-dated Assignment reporting relationships; historical or future manager scope is not accepted by this interactive route. Delegated rows require an explicit unrevoked capability for the same Legal Entity.')
 	.'</p>';
 hrm_ess_002_ui_table(_('Scoped team'),array(_('Worker'),_('Assignment'),_('Legal Entity'),_('Scope')),is_array($rows)?$rows:array(),

@@ -63,6 +63,69 @@ function get_gl_view_str_cell($type, $trans_no, $label='') {
 		return '<td>'.$str.'</td>';
 }
 
+/**
+ * Pager column: link that opens the transaction of a list row.
+ *
+ * @param array $row List row with the keys type and trans_no.
+ * @return string Link HTML.
+ */
+function pager_trans_view_link($row) {
+	return get_trans_view_str($row['type'], $row['trans_no']);
+}
+
+/**
+ * Pager column: link that opens the GL entries of a list row.
+ *
+ * @param array $row List row with the keys type and trans_no.
+ * @return string Link HTML.
+ */
+function pager_gl_view_link($row) {
+	return get_gl_view_str($row['type'], $row['trans_no']);
+}
+
+/**
+ * Pager column: the name of a transaction type.
+ *
+ * @param array $row List row (not used).
+ * @param int $type Transaction type.
+ * @return string Transaction type name.
+ */
+function pager_systype_name($row, $type) {
+	global $systypes_array;
+
+	return $systypes_array[$type];
+}
+
+/**
+ * Pager column: link to the sales order of a customer transaction, or nothing.
+ *
+ * @param array $row List row with the key order_.
+ * @return string Link HTML or an empty string.
+ */
+function pager_sales_order_link($row) {
+	return $row['order_'] > 0 ? get_customer_trans_view_str(ST_SALESORDER, $row['order_']) : '';
+}
+
+/**
+ * Pager column: the due date of a sales invoice; other customer transactions show none.
+ *
+ * @param array $row List row with the keys type and due_date.
+ * @return string Due date or an empty string.
+ */
+function pager_customer_invoice_due_date($row) {
+	return $row['type'] == ST_SALESINVOICE ? $row['due_date'] : '';
+}
+
+/**
+ * Pager column: the due date of a supplier invoice or credit note; other supplier transactions show none.
+ *
+ * @param array $row List row with the keys type and due_date.
+ * @return string Due date or an empty string.
+ */
+function pager_supplier_invoice_due_date($row) {
+	return $row['type'] == ST_SUPPINVOICE || $row['type'] == ST_SUPPCREDIT ? $row['due_date'] : '';
+}
+
 //--------------------------------------------------------------------------------------
 
 function get_customer_trans_view_str($type, $trans_no, $label='', $icon=false, $class='', $id='') {

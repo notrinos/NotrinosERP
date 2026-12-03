@@ -11,7 +11,7 @@ if(!$c){
 	exit;
 }
 $rows=hrm_ess_002_self_documents();
-hrm_ess_002_emit_shell_start(_('My Documents'),'documents');
+hrm_ess_002_emit_shell_start('documents');
 echo '<div role="region" aria-label="'._('Protected document list').'">';
 if(!is_array($rows)||!$rows)echo '<p>'._('No documents are available.').'</p>';
 else{

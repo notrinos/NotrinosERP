@@ -574,6 +574,32 @@ function warehouse_is_non_negative_integer($value, $max_value = 2147483647) {
 }
 
 /**
+ * Check that the named request fields, when submitted, are single values and not arrays.
+ *
+ * @param array $field_names Field names.
+ * @return bool
+ */
+function warehouse_post_fields_are_scalar($field_names) {
+	foreach ($field_names as $field_name) {
+		if (isset($_POST[$field_name]) && is_array($_POST[$field_name])) {
+			return false;
+		}
+	}
+
+	return true;
+}
+
+/**
+ * Check whether a submitted value is a positive integer string of at most ten digits.
+ *
+ * @param mixed $value Submitted value.
+ * @return bool
+ */
+function warehouse_is_positive_integer($value) {
+	return warehouse_is_non_negative_integer($value) && (int)$value > 0;
+}
+
+/**
  * Read the operation id posted by an action button.
  *
  * @param string $action_key POST key for the clicked action button.

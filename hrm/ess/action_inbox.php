@@ -11,7 +11,7 @@ if(!$c){
 	exit;
 }
 $rows=hrm_ess_002_self_notifications();
-hrm_ess_002_emit_shell_start(_('Action Inbox'),'inbox');
+hrm_ess_002_emit_shell_start('inbox');
 echo '<p>'._('Notifications are informational only. Opening an action does not confer approval authority; current authorization is always rechecked.')
 	.'</p>';
 hrm_ess_002_ui_table(_('Approval notifications'),array(_('Reference'),_('Type'),_('Read'),_('Created')),is_array($rows)?$rows:array(),
