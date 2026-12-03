@@ -61,7 +61,6 @@ class SuppliersApp extends application {
 		if ($use_procurement_planning)
 			$this->add_lapp_function(1, _('Reorder &Status'), 'purchasing/inquiry/reorder_status.php?', 'SA_REORDERRULES', MENU_INQUIRY);
 		if ($use_purchase_dashboard) {
-			$this->add_lapp_function(1, _('Purchase &Dashboard'), 'purchasing/dashboard/purchase_dashboard.php?', 'SA_PURCHDASHBOARD', MENU_INQUIRY);
 			$this->add_lapp_function(1, _('Purchase Spend &Analysis'), 'purchasing/inquiry/rep_purchase_spend.php?', 'SA_PURCHREPORT', MENU_INQUIRY);
 			$this->add_lapp_function(1, _('Vendor Per&formance'), 'purchasing/inquiry/rep_vendor_performance.php?', 'SA_PURCHREPORT', MENU_INQUIRY);
 			$this->add_lapp_function(1, _('Purchase Price &Variance'), 'purchasing/inquiry/rep_purchase_variance.php?', 'SA_PURCHREPORT', MENU_INQUIRY);
@@ -79,7 +78,7 @@ class SuppliersApp extends application {
 		if ($use_vendor_pricelists)
 			$this->add_lapp_function(2, _('Vendor Price&lists'), 'purchasing/manage/vendor_pricelists.php?', 'SA_VENDORPRICELIST', MENU_ENTRY);
 		if ($use_3way_matching)
-			$this->add_lapp_function(2, _('Purchase &Matching Config'), 'purchasing/manage/matching_config.php?', 'SA_PURCHMATCHCONFIG', MENU_ENTRY);
+			$this->add_lapp_function(2, _('Purchase &Matching Config'), 'purchasing/manage/matching_config.php?', 'SA_PURCHMATCHCONFIG', MENU_SETTINGS);
 		if ($use_procurement_planning)
 			$this->add_lapp_function(2, _('Purchasing Reorder R&ules'), 'purchasing/manage/reorder_rules.php?', 'SA_REORDERRULES', MENU_ENTRY);
 		if ($use_vendor_evaluation)

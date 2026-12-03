@@ -11,7 +11,7 @@
  * Nothing here stores target identifier or bank material: the session keeps only ids, row versions,
  * the action class and hash, and expiry times.
  */
-require_once(__DIR__.'/value_helpers.inc');
+require_once(__DIR__.'/../includes/value_helpers.inc');
 
 /**
  * Is a user signed in, and does the route's permission check allow them?

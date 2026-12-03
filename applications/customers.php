@@ -52,7 +52,6 @@ class CustomersApp extends application {
 			$this->add_lapp_function(1, _('&RMA Inquiry'), 'sales/inquiry/sales_rma_view.php', 'SA_SALESRETURN', MENU_INQUIRY);
 		if ($use_advanced_commissions)
 			$this->add_lapp_function(1, _('&Commission Inquiry'), 'sales/inquiry/commission_inquiry.php', 'SA_SALESCOMMISSION', MENU_INQUIRY);
-		$this->add_lapp_function(1, _('Sales &Dashboard'), 'sales/dashboard/sales_dashboard.php', 'SA_SALESDASHBOARD', MENU_INQUIRY, MENU_PROFILE_STANDARD);
 		$this->add_lapp_function(1, _('Sales Quotation I&nquiry'), 'sales/inquiry/sales_orders_view.php?type=32', 'SA_SALESTRANSVIEW', MENU_INQUIRY);
 		$this->add_lapp_function(1, _('Sales Order &Inquiry'), 'sales/inquiry/sales_orders_view.php?type=30', 'SA_SALESTRANSVIEW', MENU_INQUIRY);
 		$this->add_lapp_function(1, _('Customer Transaction &Inquiry'), 'sales/inquiry/customer_inquiry.php?', 'SA_SALESTRANSVIEW', MENU_INQUIRY);

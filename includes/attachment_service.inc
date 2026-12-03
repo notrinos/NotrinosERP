@@ -1462,33 +1462,25 @@ function stream_attachment_file($attachment, $mode = 'inline') {
 }
 
 /**
- * Verify that an attachment belongs to a specific entity type and ID.
+ * Check whether an entity's Attachments tab may act on an attachment id taken from the request.
  *
- * @param int $attachment_id  The attachment record ID.
- * @param int $type_no        Expected entity type (ST_CUSTOMER, ST_SUPPLIER, ST_EMPLOYEE, etc.).
- * @param int $trans_no       Expected entity numeric identifier.
- * @return bool  True if the attachment belongs to the specified entity.
+ * The tab of a customer, supplier, item, fixed asset or bank account lists only that entity's general
+ * attachments. An id posted back by an Edit, Update, View, Download or Delete button must resolve to one of
+ * those rows, so a guessed id cannot reach another entity's attachment or an HR employee document.
+ *
+ * @param int        $attachment_id  Attachment id from the request.
+ * @param int        $type_no        Document type of the tab (ST_CUSTOMER, ST_SUPPLIER, ST_ITEM, ...).
+ * @param int|string $trans_no       Entity number of the tab.
+ * @return bool  True if the row exists, is not an employee document and belongs to that entity.
  */
-function attachment_belongs_to_entity($attachment_id, $type_no, $trans_no) {
-    $attachment = get_attachment($attachment_id);
-    if (!$attachment) {
+function general_attachment_owned_by_entity($attachment_id, $type_no, $trans_no) {
+    if (!is_scalar($attachment_id) || !ctype_digit((string)$attachment_id)) {
         return false;
     }
-    return ((int)$attachment['type_no'] === (int)$type_no && (int)$attachment['trans_no'] === (int)$trans_no);
-}
-
-/**
- * Get the full HR-document-friendly display column set for an attachment.
- * Joins attachments to employee_documents and returns display-safe fields.
- *
- * @param int $attachment_id  The attachment ID.
- * @return array|false  Attachment row with display metadata, or false.
- */
-function get_attachment_display_info($attachment_id) {
-    $sql = "SELECT id, description AS doc_title, filename, filesize, filetype, tran_date, type_no, trans_no
-        FROM " . TB_PREF . "attachments WHERE id = " . db_escape($attachment_id);
-    $result = db_query($sql, 'Could not retrieve attachment display info');
-    return db_fetch_assoc($result);
+    $attachment = get_attachment($attachment_id);
+    return is_array($attachment) && !attachment_is_hr_employee_document($attachment)
+        && (int)$attachment['type_no'] === (int)$type_no
+        && (string)$attachment['trans_no'] === (string)(int)$trans_no;
 }
 
 // -----------------------------------------------------------------------
@@ -1528,54 +1520,6 @@ function general_attachment_record_is_listed($attachment) {
         || (string)$attachment['filename'] === '' || attachment_is_hr_employee_document($attachment))
         return false;
     return is_array($systypes_array) && array_key_exists((int)$attachment['type_no'], $systypes_array);
-}
-
-/**
- * Canonicalize and safely validate a legacy employee document file_path.
- *
- * Only accepts paths strictly inside company_path()/documents/employees/.
- * Rejects traversal, null bytes, symlink escapes, and non-existent files.
- *
- * @param string $file_path  Raw file_path from employee_documents.
- * @return string|false  Canonical absolute path, or false if unsafe/missing.
- */
-function canonical_legacy_employee_document_path($file_path) {
-    if (empty($file_path) || !is_string($file_path)) {
-        return false;
-    }
-
-    // Reject traversal sequences and null bytes.
-    if (strpbrk($file_path, "\0") !== false
-        || strpos($file_path, '..') !== false
-    ) {
-        return false;
-    }
-
-    $legacy_dir = company_path() . '/documents/employees';
-    $real_legacy_dir = realpath($legacy_dir);
-    if ($real_legacy_dir === false) {
-        return false;
-    }
-
-    // Resolve the full canonical path.
-    $full_path = realpath($file_path);
-    if ($full_path === false) {
-        return false;
-    }
-
-    // Ensure the resolved path is strictly within the legacy employee documents directory.
-    $dir_sep = DIRECTORY_SEPARATOR;
-    if (strpos($full_path, $real_legacy_dir . $dir_sep) !== 0
-        && $full_path !== $real_legacy_dir
-    ) {
-        return false;
-    }
-
-    if (!file_exists($full_path) || !is_file($full_path)) {
-        return false;
-    }
-
-    return $full_path;
 }
 
 /**
@@ -1651,73 +1595,3 @@ function harden_hrm_document_public_directories($company = null) {
     return true;
 }
 
-/**
- * Stream a legacy employee document file safely.
- *
- * Sends proper security headers and prevents inline rendering of active content.
- * Does NOT expose the raw filesystem path to the browser.
- * Exits after streaming.
- *
- * @param string $canonical_path  Validated canonical path from canonical_legacy_employee_document_path().
- * @param string $display_name    Document display name (used only for download filename).
- */
-function stream_legacy_file_safely($canonical_path, $display_name = '') {
-    if ($canonical_path === false || !file_exists($canonical_path)) {
-        header('HTTP/1.0 404 Not Found');
-        exit();
-    }
-
-    $filesize = filesize($canonical_path);
-    if ($filesize === false) {
-        header('HTTP/1.0 500 Internal Server Error');
-        exit();
-    }
-
-    // Detect MIME type server-side.
-    $mime = detect_attachment_mime($canonical_path);
-    if (empty($mime)) {
-        $mime = 'application/octet-stream';
-    }
-
-    // Prevent inline execution of active content.
-    $dangerous_mimes = array(
-        'text/html', 'application/xhtml+xml', 'text/javascript',
-        'application/javascript', 'application/x-httpd-php', 'application/x-shockwave-flash',
-    );
-    $disposition = 'inline';
-    if (in_array($mime, $dangerous_mimes)) {
-        $mime = 'application/octet-stream';
-        $disposition = 'attachment';
-    }
-
-    // Clean output buffers.
-    while (ob_get_level()) {
-        ob_end_clean();
-    }
-
-    // Security headers.
-    header('X-Content-Type-Options: nosniff');
-    header('Cache-Control: private, no-store, max-age=0');
-    header('Pragma: no-cache');
-
-    header('Content-Type: ' . $mime);
-    header('Content-Length: ' . $filesize);
-
-    // Build safe Content-Disposition.
-    if ($disposition === 'attachment') {
-        $safe_name = $display_name;
-        if (empty($safe_name)) {
-            $safe_name = basename($canonical_path);
-        }
-        $safe_name = str_replace(array('"', '\\', "\n", "\r"), '_', $safe_name);
-        if ($safe_name === '') {
-            $safe_name = 'file';
-        }
-        header('Content-Disposition: attachment; filename="' . $safe_name . '"');
-    } else {
-        header('Content-Disposition: inline');
-    }
-
-    readfile($canonical_path);
-    exit();
-}

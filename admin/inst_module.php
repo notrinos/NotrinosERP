@@ -237,7 +237,7 @@ if (get_post('Refresh')) {
 	foreach($exts as $i => $ext) {
 		if ($ext['package'] && ($ext['active'] ^ check_value('Active'.$i))) {
 			if (check_value('Active'.$i) && !check_src_ext_version($ext['version'])) {
-				display_warning(sprintf(_("Package '%s' is incompatible with current application version and cannot be activated.\n")._('Check Install/Activate page for newer package version.'), $ext['name']));
+				display_warning(sprintf(_("Package '%s' is incompatible with current application version and cannot be activated.\n")._('Check the App Store for a newer package version.'), $ext['name']));
 				continue;
 			}
 			$activated = activate_hooks($ext['package'], $comp, !$ext['active']);	// change active state

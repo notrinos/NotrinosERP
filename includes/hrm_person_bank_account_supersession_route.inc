@@ -1,5 +1,6 @@
 <?php
 /** HRM-FND-004 governed Person bank-account supersession browser boundary policy. */
+require_once(__DIR__.'/../includes/value_helpers.inc');
 require_once(__DIR__.'/hrm_step_up_route.inc');
 if (!defined('HRM_PERSON_BANK_SUPERSESSION_ROUTE_DB_VERSION')) define('HRM_PERSON_BANK_SUPERSESSION_ROUTE_DB_VERSION','1.0.306');
 if (!defined('HRM_PERSON_BANK_SUPERSESSION_ROUTE_MAX_QUERY_BYTES')) define('HRM_PERSON_BANK_SUPERSESSION_ROUTE_MAX_QUERY_BYTES',8192);

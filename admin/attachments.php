@@ -143,6 +143,9 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 	// Block generic add/update for ST_EMPLOYEE type.
 	if ((int)get_post('filterType') === ST_EMPLOYEE) {
 		$upload_error = _('Employee documents must be managed through the HR module.');
+	} elseif ($Mode == 'UPDATE_ITEM' && !general_attachment_record_is_listed(get_attachment($selected_id))) {
+		// Update only a row that the attachment list itself could show: never an employee document.
+		$upload_error = _('The selected attachment does not exist.');
 	} elseif (($_POST['filterType'] == ST_ITEM || $_POST['filterType'] == ST_FIXEDASSET) && $Mode == 'ADD_ITEM')
 		$_POST['trans_no'] = get_item_code_id($_POST['trans_no']);
 	if (!transaction_exists($_POST['filterType'], $_POST['trans_no']) || !ctype_digit($_POST['trans_no']))
@@ -175,8 +178,7 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 		if (!$file_replaced)
 			display_error(_('The attachment could not be replaced.'));
 		else {
-			update_attachment($selected_id, $_POST['filterType'], $_POST['trans_no'],
-				$_POST['description'], '', '', 0, '');
+			update_attachment($selected_id, $_POST['filterType'], $_POST['trans_no'], $_POST['description']);
 			display_notification(_('Attachment has been updated.'));
 			reset_form();
 		}
@@ -209,13 +211,10 @@ if ($Mode == 'Delete') {
 		reset_form();
 		$Mode = 'RESET';
 	} else {
-		if ($row['unique_name']) {
-			$safe_path = get_safe_attachment_path($row['unique_name']);
-			if ($safe_path !== false && file_exists($safe_path))
-				unlink($safe_path);
-		}
-		delete_attachment($selected_id);
-		display_notification(_('Attachment has been deleted.'));
+		if (delete_attachment_with_file($selected_id))
+			display_notification(_('Attachment has been deleted.'));
+		else
+			display_error(_('The attachment could not be deleted.'));
 		reset_form();
 	}
 	}
@@ -331,6 +330,10 @@ start_table(TABLESTYLE2);
 if ($selected_id != -1) {
 	if ($Mode == 'Edit') {
 		$row = get_attachment($selected_id);
+		if (!general_attachment_record_is_listed($row)) {
+			display_error(_('The selected attachment does not exist.'));
+			$row = array('trans_no' => '', 'description' => '');
+		}
 		$_POST['trans_no']  = $row['trans_no'];
 		$_POST['description']  = $row['description'];
 		hidden('trans_no', $row['trans_no']);

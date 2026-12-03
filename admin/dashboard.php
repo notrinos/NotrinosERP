@@ -10,7 +10,9 @@
 	See the License here <http://www.gnu.org/licenses/gpl-3.0.html>.
 ***********************************************************************/
 
-$page_security = 'SA_SETUPDISPLAY';
+// The application home: any signed-in user may open it for an application they can open. Each widget checks its own
+// access area, so a role sees only the widgets it is allowed to read.
+$page_security = 'SA_OPEN';
 $path_to_root = '..';
 
 include_once($path_to_root.'/includes/session.inc');
@@ -24,13 +26,23 @@ if ($SysPrefs->use_popup_windows)
 
 page(_($help_context = 'Dashboard'), false, false, '', $js);
 
+// SA_OPEN pages pass the bootstrap's upgrade block; the widgets query the database, so the home keeps that block.
+if (!$SysPrefs->db_ok) {
+	display_error(_('System is blocked after source upgrade until database is updated on System/Software Upgrade page'));
+	end_page();
+	exit;
+}
+
 if (isset($_GET['sel_app'])) {
 
 	$selected_app = $_GET['sel_app'];
 
 	$app = $_SESSION['App']->get_application($selected_app);
-	if (!$app || !$_SESSION['wa_current_user']->check_application_access($app))
-		return;
+	if (!$app || !$_SESSION['wa_current_user']->check_application_access($app)) {
+		display_error(_('The selected dashboard is not available to your account.'));
+		end_page();
+		exit;
+	}
 
 	$dir = company_path().'/pdf_files';
 
@@ -53,17 +65,23 @@ if (isset($_GET['sel_app'])) {
 	$dashboard->addWidgetWithClass(DA_CUSTOMER, 112, WIDGET_QUARTER, 'widget-small-stat');
 	$dashboard->addWidgetWithClass(DA_CUSTOMER, 113, WIDGET_QUARTER, 'widget-small-stat');
 	$dashboard->addWidgetWithClass(DA_CUSTOMER, 114, WIDGET_QUARTER, 'widget-small-stat');
-	// Sales dashboard widgets (115-120)
+	// Sales performance widgets (115-126): the one sales dashboard.
 	$dashboard->addWidgetWithClass(DA_CUSTOMER, 115, WIDGET_QUARTER, 'widget-small-stat');
 	$dashboard->addWidgetWithClass(DA_CUSTOMER, 116, WIDGET_QUARTER, 'widget-small-stat');
 	$dashboard->addWidgetWithClass(DA_CUSTOMER, 117, WIDGET_QUARTER, 'widget-small-stat');
 	$dashboard->addWidgetWithClass(DA_CUSTOMER, 118, WIDGET_QUARTER, 'widget-small-stat');
+	$dashboard->addWidgetWithClass(DA_CUSTOMER, 121, WIDGET_QUARTER, 'widget-small-stat');
+	$dashboard->addWidgetWithClass(DA_CUSTOMER, 122, WIDGET_QUARTER, 'widget-small-stat');
+	$dashboard->addWidgetWithClass(DA_CUSTOMER, 123, WIDGET_QUARTER, 'widget-small-stat');
+	$dashboard->addWidgetWithClass(DA_CUSTOMER, 124, WIDGET_QUARTER, 'widget-small-stat');
 	$dashboard->addWidget(DA_CUSTOMER, 101, WIDGET_HALF);
 	$dashboard->addWidget(DA_CUSTOMER, 102, WIDGET_HALF);
 	$dashboard->addWidget(DA_CUSTOMER, 103, WIDGET_HALF);
 	$dashboard->addWidget(DA_CUSTOMER, 104, WIDGET_HALF);
 	$dashboard->addWidget(DA_CUSTOMER, 119, WIDGET_HALF);
 	$dashboard->addWidget(DA_CUSTOMER, 120, WIDGET_HALF);
+	$dashboard->addWidget(DA_CUSTOMER, 125, WIDGET_HALF);
+	$dashboard->addWidget(DA_CUSTOMER, 126, WIDGET_HALF);
 
 	$dashboard->addDashboard(_('Supplier'), DA_SUPPLIER);
 	$dashboard->addWidgetWithClass(DA_SUPPLIER, 211, WIDGET_QUARTER, 'widget-small-stat');
@@ -171,7 +189,6 @@ if (isset($_GET['sel_app'])) {
 	$dashboard->addWidget(DA_SETUP, 809, WIDGET_HALF);
 	$dashboard->addWidget(DA_SETUP, 810, WIDGET_HALF);
 	$dashboard->addWidget(DA_SETUP, 811, WIDGET_HALF);
-	$dashboard->addWidget(DA_SETUP, 812, WIDGET_HALF);
 
 	$dashboard->addDashboard(_('Applications Store'), DA_STORE);
 	$dashboard->addWidget(DA_STORE, 2000, WIDGET_FULL);

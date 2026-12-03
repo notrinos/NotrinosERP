@@ -10,37 +10,41 @@
 	See the License here <http://www.gnu.org/licenses/gpl-3.0.html>.
 ***********************************************************************/
 
-$today = Today();
-$result = get_recurrent_invoices($today);
 $title = _('Overdue Recurrent Invoices');
 
 $widget = new Widget();
 $widget->setTitle($title);
 $widget->Start();
 
-$th = array(_('Description'), _('Template No'), _('Customer'), _('Branch').'/'._('Group'), _('Next invoice'));
-start_table(TABLESTYLE, "width='100%'");
-table_header($th);
+// The recurrent invoice list is part of invoicing, so it shows only to users who may create invoices.
+if ($widget->checkSecurity('SA_SALESINVOICE')) {
+	$today = Today();
+	$result = get_recurrent_invoices($today);
 
-$k = 0;
-while ($myrow = db_fetch($result)) {
-	if (!$myrow['overdue'])
-		continue;
-	alt_table_row_color($k);
+	$th = array(_('Description'), _('Template No'), _('Customer'), _('Branch').'/'._('Group'), _('Next invoice'));
+	start_table(TABLESTYLE, "width='100%'");
+	table_header($th);
 
-	label_cell($myrow['description']);
-	label_cell(get_customer_trans_view_str(ST_SALESORDER, $myrow['order_no']));
-	if ($myrow['debtor_no'] == 0) {
-		label_cell('');
-		label_cell(sales_group_entity::name($myrow['group_no']));
+	$k = 0;
+	while ($myrow = db_fetch($result)) {
+		if (!$myrow['overdue'])
+			continue;
+		alt_table_row_color($k);
+
+		label_cell($myrow['description']);
+		label_cell(get_customer_trans_view_str(ST_SALESORDER, $myrow['order_no']));
+		if ($myrow['debtor_no'] == 0) {
+			label_cell('');
+			label_cell(sales_group_entity::name($myrow['group_no']));
+		}
+		else {
+			label_cell(debtors_master_entity::name($myrow['debtor_no']));
+			label_cell(get_branch_name($myrow['group_no']));
+		}
+		label_cell(calculate_next_invoice($myrow), "align='center'");
+		end_row();
 	}
-	else {
-		label_cell(debtors_master_entity::name($myrow['debtor_no']));
-		label_cell(get_branch_name($myrow['group_no']));
-	}
-	label_cell(calculate_next_invoice($myrow), "align='center'");
-	end_row();
+	end_table();
 }
-end_table();
 
 $widget->End();

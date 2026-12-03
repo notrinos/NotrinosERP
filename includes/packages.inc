@@ -479,28 +479,6 @@ function get_notrinos_store_url($type = 'all', $params = array()) {
 }
 
 /**
- * Return the legacy local/manual manager URL for a package type.
- *
- * @param string $type
- * @param array $params
- * @return string
- */
-function get_legacy_package_manager_url($type, $params = array()) {
-	$map = array(
-		'extension' => 'admin/inst_module.php',
-		'theme' => 'admin/inst_theme.php',
-		'chart' => 'admin/inst_chart.php',
-		'language' => 'admin/inst_lang.php',
-	);
-
-	if (!isset($map[$type]))
-		return get_notrinos_store_url($type, $params);
-
-	$params['legacy'] = 'manage';
-	return get_package_admin_url($map[$type], $params);
-}
-
-/**
  * Return languages installed locally for manual management pages.
  *
  * @return array

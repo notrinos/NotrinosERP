@@ -151,7 +151,7 @@ class SalesNotificationProvider implements NotificationProvider
     public function getViewAllUrl()
     {
         global $path_to_root;
-        return $path_to_root . '/sales/dashboard/sales_dashboard.php';
+        return $path_to_root . '/admin/dashboard.php?sel_app=orders';
     }
 
     /**

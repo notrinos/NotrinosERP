@@ -30,7 +30,7 @@ class InventoryApp extends application {
 		$this->add_rapp_function(2, _('Inventory &Locations'), 'inventory/manage/locations.php?', 'SA_INVENTORYLOCATION', MENU_MAINTENANCE);
 		$this->add_rapp_function(2, _('&Units of Measure'), 'inventory/manage/item_units.php?', 'SA_UOM', MENU_MAINTENANCE);
 		$this->add_rapp_function(2, _('&Reorder Levels'), 'inventory/reorder_level.php?', 'SA_REORDER', MENU_MAINTENANCE, MENU_PROFILE_STANDARD);
-		$this->add_rapp_function(2, _('&Tracking Settings'), 'inventory/manage/tracking_settings.php?', 'SA_TRACKINGSETTINGS', MENU_MAINTENANCE, MENU_PROFILE_STANDARD);
+		$this->add_rapp_function(2, _('&Tracking Settings'), 'inventory/manage/tracking_settings.php?', 'SA_TRACKINGSETTINGS', MENU_SETTINGS, MENU_PROFILE_STANDARD);
 
 		$this->add_module(_('Item Tracking'));
 		$this->add_lapp_function(3, _('&Serial Numbers'), 'inventory/manage/serial_numbers.php?', 'SA_SERIALNUMBER', MENU_MAINTENANCE, MENU_PROFILE_STANDARD);
@@ -47,8 +47,8 @@ class InventoryApp extends application {
 		$this->add_rapp_function(3, _('Batch Li&fecycle'), 'inventory/inquiry/batch_lifecycle.php?', 'SA_TRACEABILITY', MENU_INQUIRY, MENU_PROFILE_ADVANCED);
 		$this->add_lapp_function(3, _('Customer &Equipment'), 'inventory/inquiry/customer_equipment.php?', 'SA_CUSTOMER_EQUIPMENT', MENU_INQUIRY, MENU_PROFILE_ADVANCED);
 		$this->add_rapp_function(3, _('Warranty &Provision'), 'inventory/inquiry/warranty_provision_inquiry.php?', 'SA_WARRANTY_PROVISION', MENU_INQUIRY, MENU_PROFILE_ADVANCED);
-		$this->add_rapp_function(3, _('Provision Se&ttings'), 'inventory/manage/warranty_provision_settings.php?', 'SA_TRACKINGSETTINGS', MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
-		$this->add_rapp_function(3, _('Re&gulatory Compliance'), 'inventory/manage/regulatory_compliance.php?', 'SA_REGULATORY', MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
+		$this->add_rapp_function(3, _('Provision Se&ttings'), 'inventory/manage/warranty_provision_settings.php?', 'SA_TRACKINGSETTINGS', MENU_SETTINGS, MENU_PROFILE_ADVANCED);
+		$this->add_rapp_function(3, _('Re&gulatory Compliance'), 'inventory/manage/regulatory_compliance.php?', 'SA_REGULATORY', MENU_SETTINGS, MENU_PROFILE_ADVANCED);
 
 		$this->add_module(_('Warehouse Management'));
 		$this->add_lapp_function(4, _('Warehouse &Dashboard'), 'inventory/warehouse/dashboard.php?', 'SA_WAREHOUSE_DASHBOARD', MENU_INQUIRY, MENU_PROFILE_STANDARD);

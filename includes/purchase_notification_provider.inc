@@ -157,7 +157,7 @@ class PurchaseNotificationProvider implements NotificationProvider
 	public function getViewAllUrl()
 	{
 		global $path_to_root;
-		return $path_to_root . '/purchasing/dashboard/purchase_dashboard.php';
+		return $path_to_root . '/admin/dashboard.php?sel_app=AP';
 	}
 
 	/**

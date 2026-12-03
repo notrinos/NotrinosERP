@@ -653,44 +653,6 @@ function get_aging_summary()
 }
 
 // -------------------------------------------------------------------------
-// Pipeline Value (from CRM)
-// -------------------------------------------------------------------------
-
-/**
- * Get pipeline value summary from CRM opportunities.
- * Only works when use_crm=1 and CRM tables exist.
- *
- * @return array ['stages'=>[...], 'total_value'=>float]
- */
-function get_pipeline_summary()
-{
-    if (!db_table_exists('crm_opportunities')) {
-        return array('stages' => array(), 'total_value' => 0);
-    }
-
-    $sql = "SELECT op.stage, COALESCE(SUM(op.expected_value), 0) AS total_value,
-                COUNT(*) AS opp_count
-            FROM ".TB_PREF."crm_opportunities op
-            WHERE op.status NOT IN ('won', 'lost')
-            GROUP BY op.stage
-            ORDER BY FIELD(op.stage, 'draft', 'sent', 'confirmed', 'negotiation', 'qualified', 'proposal')";
-    $result = db_query($sql, 'Cannot get pipeline summary');
-
-    $stages = array();
-    $total  = 0;
-    while ($row = db_fetch($result)) {
-        $value = (float)$row['total_value'];
-        $stages[] = array(
-            'stage' => $row['stage'],
-            'value' => $value,
-            'count' => (int)$row['opp_count'],
-        );
-        $total += $value;
-    }
-    return array('stages' => $stages, 'total_value' => $total);
-}
-
-// -------------------------------------------------------------------------
 // Return Rate
 // -------------------------------------------------------------------------
 
@@ -755,55 +717,49 @@ function get_commission_payable()
 }
 
 // -------------------------------------------------------------------------
-// Dashboard Data Aggregator
+// Month-to-date revenue change
 // -------------------------------------------------------------------------
 
 /**
- * Get comprehensive sales dashboard data.
+ * Date windows that compare month-to-date figures with the same days of the previous month.
  *
- * @param  string $date_from SQL date.
- * @param  string $date_to   SQL date.
- * @return array
+ * The previous window ends on the same day of the month, or on the last day of the previous
+ * month when that month is shorter (31 March compares with 1-28 or 1-29 February).
+ *
+ * @param  string $today SQL date of the last day counted.
+ * @return array         ['current_from', 'current_to', 'previous_from', 'previous_to'] as SQL dates.
  */
-function get_sales_dashboard_data($date_from, $date_to)
+function get_month_to_date_comparison_windows($today)
 {
-    $today     = date2sql(Today());
-    $prev_from = date('Y-m-d', strtotime($today . ' -60 days'));
-    $prev_to   = date('Y-m-d', strtotime($today . ' -30 days'));
-
-    $current_revenue  = get_total_revenue($date_from, $date_to);
-    $previous_revenue = get_total_revenue($prev_from, $prev_to);
-    $revenue_change   = $previous_revenue > 0
-        ? round((($current_revenue - $previous_revenue) / $previous_revenue) * 100, 1)
-        : 0;
-
-    $order_count    = get_order_count($date_from, $date_to);
-    $avg_order      = get_avg_order_value($date_from, $date_to);
-    $conversion     = get_quote_conversion_rate($date_from, $date_to);
-    $top_customers  = get_top_customers($date_from, $date_to, 5);
-    $top_products   = get_top_products($date_from, $date_to, 5);
-    $aging          = get_aging_summary();
-    $pipeline       = get_pipeline_summary();
-    $return_rate    = get_return_rate($date_from, $date_to);
-    $commission_pay = get_commission_payable();
-    $revenue_trend  = get_revenue_trend('monthly', 6);
-    $total_overdue  = $aging['1_30'] + $aging['31_60'] + $aging['61_90'] + $aging['90_plus'];
+    $today_time     = strtotime($today);
+    $month_start    = date('Y-m-01', $today_time);
+    $previous_start = date('Y-m-01', strtotime($month_start.' -1 month'));
+    $previous_day   = min((int)date('j', $today_time), (int)date('t', strtotime($previous_start)));
 
     return array(
-        'current_revenue'      => $current_revenue,
-        'previous_revenue'     => $previous_revenue,
-        'revenue_change_pct'   => $revenue_change,
-        'order_count'          => $order_count,
-        'avg_order_value'      => $avg_order,
-        'conversion_rate'      => $conversion['rate'],
-        'top_customers'        => $top_customers,
-        'top_products'         => $top_products,
-        'aging'                => $aging,
-        'total_overdue'        => $total_overdue,
-        'pipeline'             => $pipeline,
-        'return_rate'          => $return_rate['rate'],
-        'commission_payable'   => $commission_pay,
-        'revenue_trend'        => $revenue_trend,
+        'current_from'  => $month_start,
+        'current_to'    => date('Y-m-d', $today_time),
+        'previous_from' => $previous_start,
+        'previous_to'   => date('Y-m-', strtotime($previous_start)).sprintf('%02d', $previous_day),
+    );
+}
+
+/**
+ * Compare month-to-date revenue with the same days of the previous month.
+ *
+ * @param  string|null $today SQL date of the last day counted; null means today.
+ * @return array              ['current'=>float, 'previous'=>float, 'change_pct'=>float]
+ */
+function get_month_to_date_revenue_change($today = null)
+{
+    $windows  = get_month_to_date_comparison_windows($today === null ? date('Y-m-d') : $today);
+    $current  = get_total_revenue($windows['current_from'], $windows['current_to']);
+    $previous = get_total_revenue($windows['previous_from'], $windows['previous_to']);
+
+    return array(
+        'current'    => $current,
+        'previous'   => $previous,
+        'change_pct' => $previous > 0 ? round((($current - $previous) / $previous) * 100, 1) : 0,
     );
 }
 

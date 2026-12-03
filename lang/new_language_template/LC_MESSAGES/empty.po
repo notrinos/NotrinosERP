@@ -1173,6 +1173,9 @@ msgstr ""
 msgid "Attachment has been deleted."
 msgstr ""
 
+msgid "The attachment could not be deleted."
+msgstr ""
+
 msgid "Select a customer: "
 msgstr ""
 
@@ -1963,6 +1966,12 @@ msgstr ""
 msgid "Dashboard"
 msgstr ""
 
+msgid "System is blocked after source upgrade until database is updated on System/Software Upgrade page"
+msgstr ""
+
+msgid "The selected dashboard is not available to your account."
+msgstr ""
+
 msgid "Inventory"
 msgstr ""
 
@@ -2749,7 +2758,7 @@ msgid "Path"
 msgstr ""
 
 #, php-format
-msgid "Check Install/Activate page for newer package version."
+msgid "Check the App Store for a newer package version."
 msgstr ""
 
 #, php-format
@@ -2854,10 +2863,10 @@ msgstr ""
 msgid "Language package '%s' has been installed or updated."
 msgstr ""
 
-msgid "Browse repository packages from one place inside ERP. This first implementation slice brings extensions, themes, charts of accounts, and languages into a unified catalog while keeping the legacy installer pages available for local and manual packages."
+msgid "Browse and install extensions, themes, charts of accounts and languages from the package repository. Packages from a local file are managed under Local Management in this application."
 msgstr ""
 
-msgid "Catalog data now comes from notrinos.com while ERP install actions still use the repository installer"
+msgid "Catalog data comes from notrinos.com; installs use the package repository"
 msgstr ""
 
 msgid "Visible packages"
@@ -2953,7 +2962,7 @@ msgid "View All"
 msgstr ""
 
 #, php-format
-msgid "%s published in the remote repository. Use the legacy page for local or manual package management."
+msgid "%s published in the package repository. Local and manual packages are managed under Local Management."
 msgstr ""
 
 #, php-format
@@ -3331,6 +3340,21 @@ msgid "Clone This Role"
 msgstr ""
 
 msgid "Delete This Role"
+msgstr ""
+
+msgid "All Settings"
+msgstr ""
+
+msgid "Settings of every application on one page. The list follows your menus: it shows the settings pages you may open, in the applications your company uses."
+msgstr ""
+
+msgid "No settings page is open to you."
+msgstr ""
+
+msgid "Menu group"
+msgstr ""
+
+msgid "Settings"
 msgstr ""
 
 msgid "Shipping Company"
@@ -3918,9 +3942,6 @@ msgid "&RMA Inquiry"
 msgstr ""
 
 msgid "&Commission Inquiry"
-msgstr ""
-
-msgid "Sales &Dashboard"
 msgstr ""
 
 msgid "Sales Quotation I&nquiry"
@@ -4622,6 +4643,9 @@ msgstr ""
 msgid "&Company Setup"
 msgstr ""
 
+msgid "All Se&ttings"
+msgstr ""
+
 msgid "&User Accounts Setup"
 msgstr ""
 
@@ -4709,30 +4733,6 @@ msgstr ""
 msgid "Create/Update &Companies"
 msgstr ""
 
-msgid "Notrinos App &Store"
-msgstr ""
-
-msgid "Install/Update &Languages"
-msgstr ""
-
-msgid "Install/Activate &Extensions"
-msgstr ""
-
-msgid "Install/Activate &Themes"
-msgstr ""
-
-msgid "Install/Activate &Chart of Accounts"
-msgstr ""
-
-msgid "Country Packs"
-msgstr ""
-
-msgid "Country Pack &Verification"
-msgstr ""
-
-msgid "Country Pack &Trust"
-msgstr ""
-
 msgid "Software &Upgrade"
 msgstr ""
 
@@ -4746,6 +4746,9 @@ msgid "Browse &Packages"
 msgstr ""
 
 msgid "Manage &Languages"
+msgstr ""
+
+msgid "Country Packs"
 msgstr ""
 
 msgid "Signed Country &Packs"
@@ -4824,9 +4827,6 @@ msgid "Matching E&xceptions"
 msgstr ""
 
 msgid "Reorder &Status"
-msgstr ""
-
-msgid "Purchase &Dashboard"
 msgstr ""
 
 msgid "Purchase Spend &Analysis"
@@ -6651,9 +6651,6 @@ msgstr ""
 msgid "Recent Activities"
 msgstr ""
 
-msgid "The selected dashboard is not available to your account."
-msgstr ""
-
 msgid "Cannot find widget file"
 msgstr ""
 
@@ -6970,6 +6967,48 @@ msgstr ""
 msgid "90+"
 msgstr ""
 
+msgid "Quote Conversion"
+msgstr ""
+
+msgid "Quotes Converted (MTD)"
+msgstr ""
+
+msgid "Commission Payable"
+msgstr ""
+
+msgid "Invoices This Month"
+msgstr ""
+
+msgid "Invoices (MTD)"
+msgstr ""
+
+msgid "Revenue vs Last Month"
+msgstr ""
+
+msgid "Same Days Last Month"
+msgstr ""
+
+msgid "Revenue Trend (6 Months)"
+msgstr ""
+
+msgid "Invoices"
+msgstr ""
+
+msgid "No revenue in the last 6 months."
+msgstr ""
+
+msgid "Top Products (MTD)"
+msgstr ""
+
+msgid "Product"
+msgstr ""
+
+msgid "Qty"
+msgstr ""
+
+msgid "No product sales this month."
+msgstr ""
+
 #, php-format
 msgid "Top %s suppliers in fiscal year"
 msgstr ""
@@ -6989,9 +7028,6 @@ msgid "Suppliers"
 msgstr ""
 
 msgid "New Orders"
-msgstr ""
-
-msgid "Invoices"
 msgstr ""
 
 msgid "Spend This Fiscal Year"
@@ -7221,9 +7257,6 @@ msgid "Batch"
 msgstr ""
 
 msgid "Expiry"
-msgstr ""
-
-msgid "Qty"
 msgstr ""
 
 msgid "No batches expiring soon"
@@ -21594,9 +21627,6 @@ msgstr ""
 msgid "Access to application has been blocked until database upgrade is completed by system administrator."
 msgstr ""
 
-msgid "System is blocked after source upgrade until database is updated on System/Software Upgrade page"
-msgstr ""
-
 msgid "Access denied"
 msgstr ""
 
@@ -22226,7 +22256,14 @@ msgstr ""
 msgid "Cancel edition"
 msgstr ""
 
+msgid "Attachments cannot be added here for this document type."
+msgstr ""
+
 msgid "A New Attachment Added Successfully"
+msgstr ""
+
+#, php-format
+msgid "The Selected Attachment %s Updated Successfully"
 msgstr ""
 
 msgid "The Selected Attachment is Deleted Successfully"
@@ -23798,9 +23835,6 @@ msgstr ""
 msgid "Delivery #"
 msgstr ""
 
-msgid "Product"
-msgstr ""
-
 msgid "Trace Path"
 msgstr ""
 
@@ -25082,9 +25116,6 @@ msgid "UDI registration has been deleted."
 msgstr ""
 
 msgid "The UDI registration cannot be deleted while it retains a tracking reference."
-msgstr ""
-
-msgid "Settings"
 msgstr ""
 
 msgid "Regulatory Profiles"
@@ -32240,77 +32271,6 @@ msgstr ""
 msgid "Marked items are settled."
 msgstr ""
 
-msgid "Purchase Dashboard"
-msgstr ""
-
-msgid "Refresh purchase dashboard metrics"
-msgstr ""
-
-msgid "Total Spend"
-msgstr ""
-
-#, php-format
-msgid "Vs previous period: %s%%"
-msgstr ""
-
-msgid "Outstanding ordered value"
-msgstr ""
-
-msgid "value"
-msgstr ""
-
-msgid "Pending Invoices"
-msgstr ""
-
-msgid "Open exception records"
-msgstr ""
-
-msgid "Items currently flagged"
-msgstr ""
-
-msgid "Average Lead Time"
-msgstr ""
-
-msgid "PO to GRN cycle average"
-msgstr ""
-
-#, php-format
-msgid "%d purchase orders in period"
-msgstr ""
-
-msgid "Average PO Value"
-msgstr ""
-
-msgid "Spend Trend (Last 12 Months)"
-msgstr ""
-
-msgid "Visual"
-msgstr ""
-
-msgid "No spend trend data is available for the selected period."
-msgstr ""
-
-msgid "No vendor spend data is available for the selected period."
-msgstr ""
-
-msgid "No item spend data is available for the selected period."
-msgstr ""
-
-msgid "Quick Actions"
-msgstr ""
-
-msgid "New Requisition"
-msgstr ""
-
-msgid "New RFQ"
-msgstr ""
-
-msgid "New Purchase Order"
-msgstr ""
-
-msgid "View Reorder Status"
-msgstr ""
-
 #, php-format
 msgid "Received %s, qty %s."
 msgstr ""
@@ -33200,6 +33160,9 @@ msgstr ""
 msgid "Invoice Count"
 msgstr ""
 
+msgid "Total Spend"
+msgstr ""
+
 msgid "No vendor spend rows were found for this period."
 msgstr ""
 
@@ -33372,6 +33335,9 @@ msgid "Payment Reliability: "
 msgstr ""
 
 msgid "Service Score"
+msgstr ""
+
+msgid "Average Lead Time"
 msgstr ""
 
 msgid "Deliveries: "
@@ -37760,91 +37726,6 @@ msgstr ""
 msgid "Update Payment"
 msgstr ""
 
-msgid "Sales Dashboard"
-msgstr ""
-
-msgid "Sales Performance Overview"
-msgstr ""
-
-msgid "Track revenue, conversion, receivables, and pipeline performance from one workspace."
-msgstr ""
-
-#, php-format
-msgid "Period: %s to %s"
-msgstr ""
-
-msgid "Refresh Dashboard"
-msgstr ""
-
-msgid "vs previous period"
-msgstr ""
-
-msgid "Avg"
-msgstr ""
-
-msgid "Quote Conversion"
-msgstr ""
-
-msgid "Overdue AR"
-msgstr ""
-
-msgid "Commission Payable"
-msgstr ""
-
-msgid "Revenue Trend (6 Months)"
-msgstr ""
-
-msgid "No revenue data for this period."
-msgstr ""
-
-msgid "Top 5 Customers"
-msgstr ""
-
-msgid "No customer data for this period."
-msgstr ""
-
-msgid "Top 5 Products"
-msgstr ""
-
-msgid "No product data for this period."
-msgstr ""
-
-msgid "Pipeline Stages"
-msgstr ""
-
-msgid "No pipeline data available. Enable CRM module for pipeline tracking."
-msgstr ""
-
-msgid "AR Aging Summary"
-msgstr ""
-
-msgid "1-30 Days"
-msgstr ""
-
-msgid "31-60 Days"
-msgstr ""
-
-msgid "61-90 Days"
-msgstr ""
-
-msgid "90+ Days"
-msgstr ""
-
-msgid "Total Overdue"
-msgstr ""
-
-msgid "New Quotation"
-msgstr ""
-
-msgid "New Sales Order"
-msgstr ""
-
-msgid "View Quotations"
-msgstr ""
-
-msgid "Sales Reports"
-msgstr ""
-
 msgid "You have to enter valid stock code or nonempty description"
 msgstr ""
 
@@ -41500,6 +41381,9 @@ msgid "revision"
 msgstr ""
 
 msgid "Not declared"
+msgstr ""
+
+msgid "value"
 msgstr ""
 
 msgid "Shown as overdue when it is past and the value is still open."

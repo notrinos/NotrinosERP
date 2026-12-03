@@ -58,10 +58,10 @@ $summary = notrinos_store_summary($filtered_catalog);
 
 echo "<div class='notrinos-store-hero'>";
 echo "<h2>"._('Notrinos Store')."</h2>";
-echo "<p>"._('Browse repository packages from one place inside ERP. This first implementation slice brings extensions, themes, charts of accounts, and languages into a unified catalog while keeping the legacy installer pages available for local and manual packages.')."</p>";
+echo "<p>"._('Browse and install extensions, themes, charts of accounts and languages from the package repository. Packages from a local file are managed under Local Management in this application.')."</p>";
 echo "<div class='notrinos-store-meta'>";
 echo "<span class='notrinos-store-tag'>".notrinos_store_escape(notrinos_store_repository_tag())."</span>";
-echo "<span class='notrinos-store-tag'>"._('Catalog data now comes from notrinos.com while ERP install actions still use the repository installer')."</span>";
+echo "<span class='notrinos-store-tag'>"._('Catalog data comes from notrinos.com; installs use the package repository')."</span>";
 echo "</div>";
 echo "</div>";
 
@@ -78,13 +78,6 @@ echo "<div class='notrinos-store-links'>";
 if ($can_manage_country_packs) {
 	echo "<a href='pay_ctry_packs.php'>"._('Verify signed country packs')."</a>";
 }
-// foreach (notrinos_store_type_definitions() as $type => $definition) {
-// 	if ($type == 'all')
-// 		continue;
-// 	echo "<a href='".notrinos_store_escape(notrinos_store_legacy_url($type))."'>";
-// 	echo notrinos_store_escape(sprintf(_('%s legacy page'), $definition['label']));
-// 	echo "</a>";
-// }
 echo "</div>";
 
 start_form(false, notrinos_store_action_url($filters), 'notrinos_store_actions');
@@ -178,16 +171,6 @@ function notrinos_store_action_url($filters) {
 
 	$query = http_build_query($params);
 	return $_SERVER['PHP_SELF'].($query != '' ? '?'.$query : '');
-}
-
-/**
- * Return the legacy page URL for a package type.
- *
- * @param string $type
- * @return string
- */
-function notrinos_store_legacy_url($type) {
-	return get_legacy_package_manager_url($type);
 }
 
 /**
@@ -916,7 +899,7 @@ function notrinos_store_section_note($type) {
 	$definitions = notrinos_store_type_definitions();
 	$label = isset($definitions[$type]) ? $definitions[$type]['label'] : $type;
 
-	return sprintf(_('%s published in the remote repository. Use the legacy page for local or manual package management.'), $label);
+	return sprintf(_('%s published in the package repository. Local and manual packages are managed under Local Management.'), $label);
 }
 
 /**

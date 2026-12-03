@@ -120,13 +120,13 @@ class HrmApp extends application {
 		$this->add_rapp_function(2, _('&Tax Brackets'),             'hrm/manage/tax_brackets.php?',                        'SA_TAXBRACKET',        MENU_SETTINGS);
 		$this->add_rapp_function(2, _('Statutory &Deductions'),     'hrm/manage/statutory_deductions.php?',                'SA_STATUTORY',         MENU_SETTINGS);
 		$this->add_rapp_function(2, _('L&oan Types'),               'hrm/manage/loan_types.php?',                          'SA_LOANTYPE',          MENU_SETTINGS, MENU_PROFILE_STANDARD);
-		$this->add_rapp_function(2, _('Import/Export &Employees'),  'hrm/manage/import_employees.php?',                    'SA_IMPORTEMP',         MENU_SETTINGS, MENU_PROFILE_ADVANCED);
-		$this->add_rapp_function(2, _('Import/Export Atte&ndance'), 'hrm/manage/import_attendance.php?',                   'SA_IMPORTATT',         MENU_SETTINGS, MENU_PROFILE_ADVANCED);
-		$this->add_rapp_function(2, _('HR Data &Check'),     'hrm/manage/migration_validation.php?',                'SA_HRSETTINGS',        MENU_SETTINGS, MENU_PROFILE_ADVANCED);
-		$this->add_rapp_function(2, _('Appraisa&ls'),               'hrm/manage/appraisals.php?',                          'SA_EMPLOYEE',          MENU_SETTINGS, MENU_PROFILE_ADVANCED);
-		$this->add_rapp_function(2, _('Asset Allo&cation'),         'hrm/manage/asset_allocation.php?',                    'SA_EMPLOYEE',          MENU_SETTINGS, MENU_PROFILE_ADVANCED);
+		$this->add_rapp_function(2, _('Import/Export &Employees'),  'hrm/manage/import_employees.php?',                    'SA_IMPORTEMP',         MENU_UPDATE, MENU_PROFILE_ADVANCED);
+		$this->add_rapp_function(2, _('Import/Export Atte&ndance'), 'hrm/manage/import_attendance.php?',                   'SA_IMPORTATT',         MENU_UPDATE, MENU_PROFILE_ADVANCED);
+		$this->add_rapp_function(2, _('HR Data &Check'),     'hrm/manage/migration_validation.php?',                'SA_HRSETTINGS',        MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
+		$this->add_rapp_function(2, _('Appraisa&ls'),               'hrm/manage/appraisals.php?',                          'SA_EMPLOYEE',          MENU_ENTRY, MENU_PROFILE_ADVANCED);
+		$this->add_rapp_function(2, _('Asset Allo&cation'),         'hrm/manage/asset_allocation.php?',                    'SA_EMPLOYEE',          MENU_ENTRY, MENU_PROFILE_ADVANCED);
 		$this->add_rapp_function(2, _('HR Settin&gs'),              'hrm/manage/hr_settings.php?',                         'SA_HRSETTINGS',        MENU_SETTINGS);
-		$this->add_rapp_function(2, _('Employee Record &Sync'), 'hrm/manage/employee_compatibility.php?', 'SA_HRSETTINGS', MENU_SETTINGS, MENU_PROFILE_ADVANCED);
+		$this->add_rapp_function(2, _('Employee Record &Sync'), 'hrm/manage/employee_compatibility.php?', 'SA_HRSETTINGS', MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
 
 		$this->add_extensions();
 	}

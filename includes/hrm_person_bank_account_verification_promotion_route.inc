@@ -1,5 +1,6 @@
 <?php
 /** HRM-FND-004 evidence-bound Person bank-account promotion browser boundary policy. */
+require_once(__DIR__.'/../includes/value_helpers.inc');
 require_once(__DIR__.'/hrm_step_up_route.inc');
 if (!defined('HRM_BANK_ACCOUNT_VERIFICATION_PROMOTION_ROUTE_DB_VERSION')) define('HRM_BANK_ACCOUNT_VERIFICATION_PROMOTION_ROUTE_DB_VERSION','1.0.309');
 if (!defined('HRM_BANK_ACCOUNT_VERIFICATION_PROMOTION_ROUTE_INTENT_TTL')) define('HRM_BANK_ACCOUNT_VERIFICATION_PROMOTION_ROUTE_INTENT_TTL',300);

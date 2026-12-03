@@ -15,6 +15,7 @@ class SetupApp extends application {
 
 		$this->add_module(_('Company Setup'));
 		$this->add_lapp_function(0, _('&Company Setup'), 'admin/company_preferences.php?', 'SA_SETUPCOMPANY', MENU_SETTINGS);
+		$this->add_lapp_function(0, _('All Se&ttings'), 'admin/settings_overview.php?', 'SA_OPEN', MENU_SETTINGS);
 		$this->add_lapp_function(0, _('&User Accounts Setup'), 'admin/users.php?', 'SA_USERS', MENU_SETTINGS);
 		$this->add_lapp_function(0, _('Authenticated &Sessions'), 'admin/user_sessions.php?', 'SA_USERS', MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
 		$this->add_lapp_function(0, _('Federated Identity &Links'), 'admin/federation_first_link.php?', 'SA_USERS', MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
@@ -50,15 +51,8 @@ class SetupApp extends application {
 
 		$this->add_rapp_function(3, _('&Backup and Restore'), 'admin/backups.php?', 'SA_BACKUP', MENU_SYSTEM);
 		$this->add_rapp_function(3, _('Create/Update &Companies'), 'admin/create_coy.php?', 'SA_CREATECOMPANY', MENU_UPDATE, MENU_PROFILE_STANDARD);
-		$this->add_rapp_function(3, _('Notrinos App &Store'), 'admin/notrinos_store.php?sel_app=store', 'SA_CREATEMODULES', MENU_UPDATE, MENU_PROFILE_STANDARD);
-		$this->add_rapp_function(3, _('Install/Update &Languages'), 'admin/inst_lang.php?', 'SA_CREATELANGUAGE', MENU_UPDATE, MENU_PROFILE_ADVANCED);
-		$this->add_rapp_function(3, _('Install/Activate &Extensions'), 'admin/inst_module.php?', 'SA_CREATEMODULES', MENU_UPDATE, MENU_PROFILE_ADVANCED);
-		$this->add_rapp_function(3, _('Install/Activate &Themes'), 'admin/inst_theme.php?', 'SA_CREATEMODULES', MENU_UPDATE, MENU_PROFILE_ADVANCED);
-		$this->add_rapp_function(3, _('Install/Activate &Chart of Accounts'), 'admin/inst_chart.php?', 'SA_CREATEMODULES', MENU_UPDATE, MENU_PROFILE_ADVANCED);
-		$this->add_module(_('Country Packs'));
-		$this->add_lapp_function(4, _('Country Pack &Verification'), 'admin/pay_ctry_packs.php?', 'SA_PAY_CTRY_INSTALL', MENU_UPDATE, MENU_PROFILE_ADVANCED);
-		$this->add_rapp_function(4, _('Country Pack &Trust'), 'admin/pay_ctry_trust.php?', 'SA_PAY_CTRY_TRUST', MENU_UPDATE, MENU_PROFILE_ADVANCED);
 		$this->add_rapp_function(3, _('Software &Upgrade'), 'admin/inst_upgrade.php?', 'SA_SOFTWAREUPGRADE', MENU_UPDATE, MENU_PROFILE_STANDARD);
+		// Packages, languages, themes, charts of accounts and country packs are installed from the App Store application.
 
 		$this->add_extensions();
 	}

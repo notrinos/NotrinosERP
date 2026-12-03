@@ -10,33 +10,37 @@
 	See the License here <http://www.gnu.org/licenses/gpl-3.0.html>.
 ***********************************************************************/
 
-function add_attachment($filterType, $trans_no, $description, $filename, $unique_name, $filesize, $filetype) {
+/**
+ * Change the record of a general attachment: its document type, entity or transaction, description and date.
+ * The stored file is replaced only through replace_attachment_file() in includes/attachment_service.inc.
+ *
+ * @param int    $selected_id  Attachment id.
+ * @param int    $type_no      Document type (ST_* constant) the attachment belongs to.
+ * @param int    $trans_no     Transaction or entity number the attachment belongs to.
+ * @param string $description  Document title.
+ * @param string $tran_date    Document date in SQL format; empty means today.
+ * @return mixed False when the shared-record fence refuses the target record.
+ */
+function update_attachment($selected_id, $type_no, $trans_no, $description, $tran_date = '') {
 	require_once dirname(dirname(__DIR__)).'/tracking/includes/tracking_shared_record_authority.inc';
-	return dimension_shared_record_bound_write($filterType, $trans_no, function() use ($filterType, $trans_no, $description, $filename, $unique_name, $filesize, $filetype) {
-	$sql = "INSERT INTO ".TB_PREF."attachments (type_no, trans_no, description, filename, unique_name, filesize, filetype, tran_date) VALUES (".db_escape($filterType).", ".db_escape($trans_no).",".db_escape($description).", ".db_escape($filename).", ".db_escape($unique_name).", ".db_escape($filesize).", ".db_escape($filetype).", '".date2sql(Today())."')";
-	db_query($sql, 'Attachment could not be inserted');
-	});
-}
-
-function update_attachment($selected_id, $filterType, $trans_no, $description, $filename, $unique_name, $filesize, $filetype) {
-	require_once dirname(dirname(__DIR__)).'/tracking/includes/tracking_shared_record_authority.inc';
-	return dimension_shared_record_bound_write($filterType, $trans_no, function() use ($selected_id, $filterType, $trans_no, $description, $filename, $unique_name, $filesize, $filetype) {
-
+	if ($tran_date === '')
+		$tran_date = date2sql(Today());
+	return dimension_shared_record_bound_write($type_no, $trans_no, function() use ($selected_id, $type_no, $trans_no, $description, $tran_date) {
 	$sql = "UPDATE ".TB_PREF."attachments SET
-		type_no=".db_escape($filterType).",
+		type_no=".db_escape($type_no).",
 		trans_no=".db_escape($trans_no).",
-		description=".db_escape($description).", ";
-	if ($filename != "") {
-		$sql .= "filename=".db_escape($filename).",
-		unique_name=".db_escape($unique_name).",
-		filesize=".db_escape($filesize).",
-		filetype=".db_escape($filetype).",";
-	}	
-	$sql .= "tran_date='".date2sql(Today())."' WHERE id=".db_escape($selected_id);
-	db_query($sql, 'Attachment could not be updated');
+		description=".db_escape($description).",
+		tran_date=".db_escape($tran_date)." WHERE id=".db_escape($selected_id);
+	return db_query($sql, 'Attachment could not be updated');
 	});
 }
 
+/**
+ * Delete the record of one attachment. Callers remove the stored file first through
+ * delete_attachment_with_file() in includes/attachment_service.inc, which decides retained evidence.
+ *
+ * @param int $id Attachment id.
+ */
 function delete_attachment($id) {
 	$sql = "DELETE FROM ".TB_PREF."attachments WHERE id = ".db_escape($id);
 	db_query($sql, 'Could not delete attachment');
