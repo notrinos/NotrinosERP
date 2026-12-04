@@ -192,7 +192,7 @@ function hrm_employee_projection_store($stored, $expected)
     if (!$fields) return true;
     $sets = array();
     foreach ($fields as $field) {
-        if (!preg_match('/^[a-z_]+$/D', $field) || in_array($field, array('employee_number','employee_id'), true)) return false;
+        if (!preg_match('/^[a-z_][a-z0-9_]*$/D', $field) || in_array($field, array('employee_number','employee_id'), true)) return false;
         $sets[] = $field.'='.($expected[$field] === null ? 'NULL' : db_escape($expected[$field]));
     }
     // B04: the projected Cost Center/Dimension is a copy of locked Assignment state; lock the masters first.
