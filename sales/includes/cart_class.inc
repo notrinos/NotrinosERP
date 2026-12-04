@@ -979,7 +979,7 @@ class line_details {
 		$this->discount_percent = $disc_percent;
 		$this->qty_done = $qty_done;
 		$this->standard_cost = $standard_cost;
-		$this->classification_token = 'line_'.hash('sha256', uniqid('', true).mt_rand());
+		$this->classification_token = dimension_source_revision_random_token('line');
 		$this->classification_lineage_state = 'new';
 		$this->valid = true;
 	}

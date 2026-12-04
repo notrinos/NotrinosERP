@@ -213,7 +213,7 @@ function ensure_domain_audit_private_storage($company = null) {
  * Load the per-company audit signing/HMAC key and create it only when explicitly allowed.
  *
  * Normal audit writes and verification must never generate a replacement key after
- * key loss. Initial key creation is reserved for the controlled migration path.
+ * key loss. Initial key creation is reserved for controlled installation and migration.
  *
  * @param int|null $company
  * @param bool $allow_create
@@ -602,7 +602,7 @@ function domain_audit_checkpoint_key_time_valid($entry, $created_at) {
 /**
  * Load the active signing key while failing closed during interrupted rotation.
  *
- * Initial creation remains reserved for the controlled migration.
+ * Initial creation is reserved for controlled installation and migration.
  *
  * @param int|null $company
  * @param bool $allow_create

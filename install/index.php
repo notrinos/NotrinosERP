@@ -166,6 +166,11 @@ function do_install() {
 			display_error(_('Cannot set up employee record sync for this new company.'));
 			return false;
 		}
+		include_once($path_to_root.'/includes/db/domain_audit_db.inc');
+		if (domain_audit_signing_key(0, true) === false) {
+			display_error(_('Cannot initialize protected audit signing for this new company.'));
+			return false;
+		}
 		$admin = get_user_by_login('admin');
 		update_user_prefs($admin['id'], array(
 			'language' => $con['lang'], 

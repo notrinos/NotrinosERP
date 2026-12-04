@@ -24,9 +24,12 @@ if ($SysPrefs->use_popup_windows && $SysPrefs->use_popup_search)
 if (user_use_date_picker())
 	$js .= get_js_date_picker();
 
-add_js_file('reports.js');
+$show_catalog = isset($_GET['Catalog']) && $_GET['Catalog'] === '1';
+if (!$show_catalog)
+	add_js_file('reports.js');
 
-page(_($help_context = 'Reports and Analysis'), false, false, '', $js);
+$help_context = 'Reports and Analysis';
+page($show_catalog ? _('Report Catalog') : _($help_context), false, false, '', $js);
 
 $reports = new BoxReports;
 
@@ -799,6 +802,12 @@ $reports->addReport(RC_APPROVAL, 950, _('Approval &Summary Report'),
 			_('Destination') => 'DESTINATION'));
 // ── End Approval Workflow ────────────────────────────────────────────────────
 
-echo $reports->getDisplay();
+if ($show_catalog) {
+	include_once($path_to_root.'/reporting/includes/report_catalog.inc');
+	display_report_catalog($reports, $_SESSION['App']->applications ?? array());
+} else {
+	hyperlink_no_params('reports_main.php?Catalog=1', _('Report Catalog'), false);
+	echo $reports->getDisplay();
+}
 
 end_page();

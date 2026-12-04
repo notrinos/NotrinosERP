@@ -46,6 +46,13 @@ class BoxReports {
 		$this->ar_reports[$class][$id] = new Report($id, $rep_name, $params);
 	}
 
+	/** Return the reports in one class that the current user may open. */
+	function accessibleReports($class_id) {
+		return array_filter($this->ar_reports[$class_id] ?? array(), function ($report) {
+			return report_access_can_open_report($report->id);
+		});
+	}
+
 	/**
 	 * Render the reports page with class tabs, report list, and parameter form.
 	 *
@@ -72,18 +79,8 @@ class BoxReports {
 		$cur_class = isset($_REQUEST['Class']) ? $_REQUEST['Class'] : null;
 
 		foreach($this->ar_classes as $class_id => $name) {
-			if (!isset($this->ar_reports[$class_id]))
-				continue; // e.g. no dimensions
-
-			// DIM-APR-002: the report center is not an authorization boundary.
-			// A report link and its parameter form appear only when the current
-			// principal currently holds that report's declared area.
-			$accessible_reports = array();
-			foreach($this->ar_reports[$class_id] as $rep_id => $report) {
-				if (report_access_can_open_report($report->id))
-					$accessible_reports[$rep_id] = $report;
-			}
-			if (count($accessible_reports) === 0)
+			$accessible_reports = $this->accessibleReports($class_id);
+			if (!$accessible_reports)
 				continue;
 
 			$acc = access_string($name);

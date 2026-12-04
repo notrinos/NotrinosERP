@@ -530,6 +530,10 @@ function sales_classification_ensure_draft_identity($cart)
 		if (!isset($line->classification_token) || !is_string($line->classification_token)
 			|| $line->classification_token === '')
 			$line->classification_token = dimension_source_revision_random_token('line');
+		// Upgrade old open carts whose line token exceeded the draft-key length limit.
+		elseif (empty($line->draft_line_key) && empty($line->classification_draft_revision_id)
+			&& preg_match('/^(line_[a-f0-9]{48})[a-f0-9]{16}$/D', $line->classification_token, $legacy_token))
+			$line->classification_token = $legacy_token[1];
 	}
 	return $key;
 }

@@ -1091,6 +1091,12 @@ html[dir='rtl'] .modern-app-icon {
 }
 
 /* ── Reports page ── */
+.modern-app-shell .report-catalog-groups {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+	gap: var(--modern-space-4);
+	margin-bottom: var(--modern-space-4);
+}
 .modern-app-shell .reports-layout {
 	display: flex;
 	flex-direction: column;

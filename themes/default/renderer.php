@@ -525,6 +525,9 @@ class renderer {
 			echo "<div class='modern-topbar-right'>";
 			echo "<div id='modern-ajax-status' class='modern-ajax-status' data-kind='' aria-live='polite' aria-hidden='true'><img id='ajaxmark' class='modern-ajax-indicator' src='".$indicator."' style='visibility:hidden;' alt='ajaxmark'></div>";
 			echo "<button id='modern-search-toggle' class='modern-search-toggle' type='button' aria-label='"._('Search')."'>".$this->icon_svg('search', 'modern-icon modern-search-toggle-icon')."</button>";
+			$report_catalog_label = _('Report Catalog');
+			echo "<a class='modern-topbar-link' href='".$path_to_root."/reporting/reports_main.php?Catalog=1' aria-label='"
+				.html_specials_encode($report_catalog_label)."'>".$this->icon_label('file', html_specials_encode($report_catalog_label))."</a>";
 			$this->render_notification_button();
 			$this->render_user_dropdown($selected_application_id);
 			echo "</div>";
