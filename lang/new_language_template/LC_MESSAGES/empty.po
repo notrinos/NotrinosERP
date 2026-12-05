@@ -3830,10 +3830,13 @@ msgstr ""
 msgid "&Expected Revenue"
 msgstr ""
 
-msgid "&Forecast Report"
+msgid "Pipeline Revenue &Forecast"
 msgstr ""
 
 msgid "Lead &Source Report"
+msgstr ""
+
+msgid "Earlier CRM Co&ntracts"
 msgstr ""
 
 msgid "&Team Performance"
@@ -5396,13 +5399,19 @@ msgstr ""
 msgid "New Campaign"
 msgstr ""
 
-msgid "CRM Contracts"
+msgid "Earlier CRM Contracts"
 msgstr ""
 
-msgid "Contract removal requires a confirmed form submission."
+msgid "Customer contracts are recorded as Sales Agreements of type Contract. These earlier CRM contracts can be read but not changed."
 msgstr ""
 
-msgid "Contract has been deleted."
+msgid "Open the contracts"
+msgstr ""
+
+msgid "New Contract"
+msgstr ""
+
+msgid "These earlier CRM contracts can be read but not changed. Customer contracts are recorded as Sales Agreements of type Contract."
 msgstr ""
 
 #, php-format
@@ -5412,10 +5421,7 @@ msgstr ""
 msgid "-- No Filter --"
 msgstr ""
 
-msgid "Are you sure delete the selected contract ?"
-msgstr ""
-
-msgid "New Contract"
+msgid "Signed By"
 msgstr ""
 
 msgid "CRM Settings"
@@ -5431,9 +5437,6 @@ msgid "Lead Ref Prefix:"
 msgstr ""
 
 msgid "Opportunity Ref Prefix:"
-msgstr ""
-
-msgid "Contract Ref Prefix:"
 msgstr ""
 
 msgid "Default Probability (%):"
@@ -5767,7 +5770,7 @@ msgstr ""
 msgid "Revenue"
 msgstr ""
 
-msgid "CRM Revenue Forecast"
+msgid "Pipeline Revenue Forecast"
 msgstr ""
 
 msgid "Historical Benchmarks (Last 12 Months)"
@@ -6230,85 +6233,6 @@ msgstr ""
 msgid "Add to Schedule"
 msgstr ""
 
-msgid "Contract not found."
-msgstr ""
-
-msgid "Back to Contracts"
-msgstr ""
-
-#, php-format
-msgid "Edit Contract #%s"
-msgstr ""
-
-msgid "CRM Contract Entry"
-msgstr ""
-
-msgid "Contract name is required."
-msgstr ""
-
-msgid "Customer is required."
-msgstr ""
-
-msgid "Start date is required."
-msgstr ""
-
-msgid "End date is required."
-msgstr ""
-
-msgid "End date must be after start date."
-msgstr ""
-
-msgid "Contract has been created."
-msgstr ""
-
-msgid "Contract has been updated."
-msgstr ""
-
-msgid "Valid renewal dates are required."
-msgstr ""
-
-msgid "Contract has been renewed."
-msgstr ""
-
-msgid "Contract Details"
-msgstr ""
-
-msgid "Contract Name:"
-msgstr ""
-
-msgid "-- Select Customer --"
-msgstr ""
-
-msgid "Customer:"
-msgstr ""
-
-msgid "Contract Value:"
-msgstr ""
-
-msgid "Signed By:"
-msgstr ""
-
-msgid "Signed Date:"
-msgstr ""
-
-msgid "Create Contract"
-msgstr ""
-
-msgid "Update Contract"
-msgstr ""
-
-msgid "Renew Contract"
-msgstr ""
-
-msgid "New Start Date:"
-msgstr ""
-
-msgid "New End Date:"
-msgstr ""
-
-msgid "New Value (blank = same):"
-msgstr ""
-
 msgid "Convert Lead"
 msgstr ""
 
@@ -6354,6 +6278,9 @@ msgid "Sales type / price list is required."
 msgstr ""
 
 msgid "Payment terms are required."
+msgstr ""
+
+msgid "Select an active Sales Person for the new customer."
 msgstr ""
 
 #, php-format
@@ -6409,6 +6336,9 @@ msgstr ""
 msgid "Payment Terms:"
 msgstr ""
 
+msgid "Sales Person:"
+msgstr ""
+
 msgid "Choose a category"
 msgstr ""
 
@@ -6422,6 +6352,9 @@ msgid "* The company requires this category. An unassigned required category is 
 msgstr ""
 
 msgid "Or link to an existing customer"
+msgstr ""
+
+msgid "-- Select Customer --"
 msgstr ""
 
 msgid "Existing Customer:"
@@ -6583,6 +6516,9 @@ msgid "Update Opportunity"
 msgstr ""
 
 msgid "Mark as Won"
+msgstr ""
+
+msgid "Customer:"
 msgstr ""
 
 msgid "Mark as Lost"
@@ -9742,25 +9678,25 @@ msgstr ""
 msgid "City"
 msgstr ""
 
-msgid "Emergency contact name"
-msgstr ""
-
-msgid "Emergency contact phone"
-msgstr ""
-
-msgid "Emergency contact relation"
+msgid "State/Province"
 msgstr ""
 
 msgid "Mobile"
 msgstr ""
 
+msgid "Work email"
+msgstr ""
+
 msgid "Personal email"
 msgstr ""
 
-msgid "State/Province"
+msgid "Emergency contact name"
 msgstr ""
 
-msgid "Work email"
+msgid "Emergency contact relation"
+msgstr ""
+
+msgid "Emergency contact phone"
 msgstr ""
 
 msgid "Confirm reauthenticated request"
@@ -10835,6 +10771,475 @@ msgstr ""
 msgid "Records %d-%d of %d"
 msgstr ""
 
+msgid "Identity"
+msgstr ""
+
+msgid "Employee ID:"
+msgstr ""
+
+msgid "Photo (.jpg/.png/.gif):"
+msgstr ""
+
+msgid "Personal Information"
+msgstr ""
+
+msgid "First Name:"
+msgstr ""
+
+msgid "Middle Name:"
+msgstr ""
+
+msgid "Last Name:"
+msgstr ""
+
+msgid "Gender:"
+msgstr ""
+
+msgid "Date of Birth:"
+msgstr ""
+
+msgid "Nationality:"
+msgstr ""
+
+msgid "Marital Status:"
+msgstr ""
+
+msgid "Number of Dependents:"
+msgstr ""
+
+msgid "Identification"
+msgstr ""
+
+msgid "National ID:"
+msgstr ""
+
+msgid "Passport No:"
+msgstr ""
+
+msgid "Tax ID:"
+msgstr ""
+
+msgid "Social Security No:"
+msgstr ""
+
+msgid "Not provided"
+msgstr ""
+
+msgid "Identity / Tax Details:"
+msgstr ""
+
+msgid "Restricted"
+msgstr ""
+
+msgid "Identity / Tax Changes:"
+msgstr ""
+
+msgid "Change identifier"
+msgstr ""
+
+msgid "Submit identifier verification request"
+msgstr ""
+
+msgid "Register verification evidence"
+msgstr ""
+
+msgid "Promote verified identifier"
+msgstr ""
+
+msgid "Contact Information"
+msgstr ""
+
+msgid "Work Email:"
+msgstr ""
+
+msgid "Personal Email:"
+msgstr ""
+
+msgid "Banking"
+msgstr ""
+
+msgid "Account Number:"
+msgstr ""
+
+msgid "Routing/IBAN:"
+msgstr ""
+
+msgid "Payment Method:"
+msgstr ""
+
+msgid "Bank Details:"
+msgstr ""
+
+msgid "Bank Detail Changes:"
+msgstr ""
+
+msgid "Change bank details"
+msgstr ""
+
+msgid "Submit bank verification request"
+msgstr ""
+
+msgid "Promote verified bank account"
+msgstr ""
+
+msgid "Payment Election:"
+msgstr ""
+
+msgid "Manage bank payment election"
+msgstr ""
+
+msgid "Emergency Contact"
+msgstr ""
+
+msgid "Contact Name:"
+msgstr ""
+
+msgid "Relation:"
+msgstr ""
+
+msgid "Employment Details"
+msgstr ""
+
+msgid "Hire Date:"
+msgstr ""
+
+msgid "Not set"
+msgstr ""
+
+msgid "Confirmation Date:"
+msgstr ""
+
+msgid "Set after employee creation through approval"
+msgstr ""
+
+msgid "Another lifecycle request is pending"
+msgstr ""
+
+msgid "Not submitted"
+msgstr ""
+
+msgid "Pending approval"
+msgstr ""
+
+msgid "Latest request cancelled"
+msgstr ""
+
+msgid "Latest request rejected"
+msgstr ""
+
+msgid "Blocked: inconsistent approval custody"
+msgstr ""
+
+msgid "Completed; refresh employee state"
+msgstr ""
+
+msgid "Blocked"
+msgstr ""
+
+msgid "Confirmation Status:"
+msgstr ""
+
+msgid "Confirmation Effective Date:"
+msgstr ""
+
+msgid "Confirmation Reason:"
+msgstr ""
+
+msgid "Submit Confirmation for Approval"
+msgstr ""
+
+msgid "Awaiting independent approval"
+msgstr ""
+
+msgid "Confirmation Action:"
+msgstr ""
+
+msgid "Probation End Date:"
+msgstr ""
+
+msgid "Not scheduled"
+msgstr ""
+
+msgid "Probation Outcomes:"
+msgstr ""
+
+msgid "Use Confirmation for a successful review, Probation Schedule for an extension, or Employee Separation for a failed review. Each outcome requires approval."
+msgstr ""
+
+msgid "Probation Schedule Status:"
+msgstr ""
+
+msgid "Unavailable after confirmation"
+msgstr ""
+
+msgid "Past schedule cannot be rewritten"
+msgstr ""
+
+msgid "Extended Probation End Date:"
+msgstr ""
+
+msgid "Probation End Date Request:"
+msgstr ""
+
+msgid "Probation Schedule Reason:"
+msgstr ""
+
+msgid "Submit Probation Schedule for Approval"
+msgstr ""
+
+msgid "Probation Schedule Action:"
+msgstr ""
+
+msgid "Employment Type:"
+msgstr ""
+
+msgid "Department:"
+msgstr ""
+
+msgid "Select department"
+msgstr ""
+
+msgid "Job Position:"
+msgstr ""
+
+msgid "Select position"
+msgstr ""
+
+msgid "Not assigned"
+msgstr ""
+
+msgid "Job Class:"
+msgstr ""
+
+msgid "Basic"
+msgstr ""
+
+msgid "Pay Grade:"
+msgstr ""
+
+msgid "Work Shift:"
+msgstr ""
+
+msgid "Reports To:"
+msgstr ""
+
+msgid "Select user"
+msgstr ""
+
+msgid "System Login:"
+msgstr ""
+
+msgid "Cost Center:"
+msgstr ""
+
+#, php-format
+msgid "Unknown tracking value #%d"
+msgstr ""
+
+msgid "Salary & Status"
+msgstr ""
+
+msgid "Personal Salary Structure:"
+msgstr ""
+
+msgid "Personal (Individual Override)"
+msgstr ""
+
+msgid "Position-based (Salary Structure)"
+msgstr ""
+
+msgid "Release Date:"
+msgstr ""
+
+msgid "Active (default)"
+msgstr ""
+
+msgid "Employee Status:"
+msgstr ""
+
+msgid "Inactive"
+msgstr ""
+
+msgid "Please save the employee first before configuring salary."
+msgstr ""
+
+msgid "Salary element removal requires a confirmed form submission."
+msgstr ""
+
+msgid "Salary element"
+msgstr ""
+
+#, php-format
+msgid "Employee salary element removed (salary ID %d, element ID %d)."
+msgstr ""
+
+msgid "Salary element removed."
+msgstr ""
+
+msgid "Could not remove salary element with complete audit evidence."
+msgstr ""
+
+msgid "Please select a pay element."
+msgstr ""
+
+msgid "Please enter an amount or formula."
+msgstr ""
+
+msgid "Effective from date is required."
+msgstr ""
+
+msgid "Effective from date is invalid."
+msgstr ""
+
+msgid "Effective to date is invalid."
+msgstr ""
+
+msgid "Effective to date cannot be earlier than effective from date."
+msgstr ""
+
+#, php-format
+msgid "Employee salary element updated (salary ID %d, element ID %d)."
+msgstr ""
+
+msgid "Salary element updated."
+msgstr ""
+
+msgid "Could not update salary element with complete audit evidence."
+msgstr ""
+
+#, php-format
+msgid "Employee salary element added (salary ID %d, element ID %d)."
+msgstr ""
+
+msgid "Salary element added."
+msgstr ""
+
+msgid "Could not add salary element with complete audit evidence. Check effective dates, duplicates, and audit-key storage."
+msgstr ""
+
+msgid "Employee:"
+msgstr ""
+
+msgid "Position:"
+msgstr ""
+
+msgid "Grade:"
+msgstr ""
+
+msgid "Salary Mode:"
+msgstr ""
+
+msgid "Add / Edit Salary Element"
+msgstr ""
+
+msgid "Pay Element:"
+msgstr ""
+
+msgid "Formula:"
+msgstr ""
+
+msgid "Open Formula Designer"
+msgstr ""
+
+msgid "Effective From:"
+msgstr ""
+
+msgid "Effective To:"
+msgstr ""
+
+msgid "Add / Update Element"
+msgstr ""
+
+msgid "Please save the employee first before managing documents."
+msgstr ""
+
+msgid "Document deleted."
+msgstr ""
+
+msgid "Document deletion was blocked by retention or storage validation."
+msgstr ""
+
+msgid "Please select a document type."
+msgstr ""
+
+msgid "Please enter a document name."
+msgstr ""
+
+msgid "Cannot resolve employee record."
+msgstr ""
+
+msgid "Document updated."
+msgstr ""
+
+msgid "Document update was blocked. Add a new document for replacement content, or review retention and scan status."
+msgstr ""
+
+msgid "Document added."
+msgstr ""
+
+msgid "Failed to save document."
+msgstr ""
+
+msgid "Add / Edit Document"
+msgstr ""
+
+msgid "Document Type:"
+msgstr ""
+
+msgid "Document Name:"
+msgstr ""
+
+msgid "Attachment:"
+msgstr ""
+
+msgid "Issue Date:"
+msgstr ""
+
+msgid "Expiry Date:"
+msgstr ""
+
+msgid "Save Document"
+msgstr ""
+
+msgid "Please save the employee first."
+msgstr ""
+
+msgid "Please save the employee first before managing dependents."
+msgstr ""
+
+msgid "Dependent removal requires a confirmed form submission."
+msgstr ""
+
+msgid "Dependent"
+msgstr ""
+
+msgid "Dependent deleted."
+msgstr ""
+
+msgid "Please enter the dependent's name."
+msgstr ""
+
+msgid "Please select a relationship."
+msgstr ""
+
+msgid "Dependent updated."
+msgstr ""
+
+msgid "Dependent added."
+msgstr ""
+
+msgid "Add / Edit Dependent"
+msgstr ""
+
+msgid "Relationship:"
+msgstr ""
+
+msgid "Beneficiary:"
+msgstr ""
+
+msgid "Save Dependent"
+msgstr ""
+
 msgid "Select employee"
 msgstr ""
 
@@ -10920,12 +11325,6 @@ msgstr ""
 msgid "Relationship"
 msgstr ""
 
-msgid "Not provided"
-msgstr ""
-
-msgid "Restricted"
-msgstr ""
-
 msgid "No dependents found."
 msgstr ""
 
@@ -10936,12 +11335,6 @@ msgid "Change Type"
 msgstr ""
 
 msgid "Dept:"
-msgstr ""
-
-msgid "Position:"
-msgstr ""
-
-msgid "Grade:"
 msgstr ""
 
 msgid "Salary:"
@@ -11002,24 +11395,6 @@ msgid "Start Date"
 msgstr ""
 
 msgid "No active loans."
-msgstr ""
-
-msgid "Employee ID:"
-msgstr ""
-
-msgid "Department:"
-msgstr ""
-
-msgid "Hire Date:"
-msgstr ""
-
-msgid "Employment Type:"
-msgstr ""
-
-msgid "Release Date:"
-msgstr ""
-
-msgid "Inactive"
 msgstr ""
 
 msgid "-- Keep current Assignment Job --"
@@ -11202,9 +11577,6 @@ msgstr ""
 msgid "Payroll Workspace"
 msgstr ""
 
-msgid "Employee:"
-msgstr ""
-
 msgid "To Date:"
 msgstr ""
 
@@ -11221,9 +11593,6 @@ msgid "Basic salary is pinned first, followed by the remaining earnings and dedu
 msgstr ""
 
 msgid "Earnings"
-msgstr ""
-
-msgid "Basic"
 msgstr ""
 
 msgid "Earning"
@@ -12018,12 +12387,6 @@ msgstr ""
 msgid "Version Token:"
 msgstr ""
 
-msgid "Effective From:"
-msgstr ""
-
-msgid "Effective To:"
-msgstr ""
-
 msgid "Capability JSON:"
 msgstr ""
 
@@ -12674,9 +13037,6 @@ msgstr ""
 msgid "Manager Employee ID:"
 msgstr ""
 
-msgid "Cost Center:"
-msgstr ""
-
 msgid "Salary Expense Account:"
 msgstr ""
 
@@ -12693,9 +13053,6 @@ msgid "Document Types"
 msgstr ""
 
 msgid "Restricted HR"
-msgstr ""
-
-msgid "Identity"
 msgstr ""
 
 msgid "Work Authorization"
@@ -12800,427 +13157,6 @@ msgstr ""
 
 #, php-format
 msgid "%s record does not belong to the selected employee."
-msgstr ""
-
-msgid "Photo (.jpg/.png/.gif):"
-msgstr ""
-
-msgid "Personal Information"
-msgstr ""
-
-msgid "First Name:"
-msgstr ""
-
-msgid "Middle Name:"
-msgstr ""
-
-msgid "Last Name:"
-msgstr ""
-
-msgid "Gender:"
-msgstr ""
-
-msgid "Date of Birth:"
-msgstr ""
-
-msgid "Nationality:"
-msgstr ""
-
-msgid "Marital Status:"
-msgstr ""
-
-msgid "Number of Dependents:"
-msgstr ""
-
-msgid "Identification"
-msgstr ""
-
-msgid "National ID:"
-msgstr ""
-
-msgid "Passport No:"
-msgstr ""
-
-msgid "Tax ID:"
-msgstr ""
-
-msgid "Social Security No:"
-msgstr ""
-
-msgid "Identity / Tax Details:"
-msgstr ""
-
-msgid "Identity / Tax Changes:"
-msgstr ""
-
-msgid "Change identifier"
-msgstr ""
-
-msgid "Submit identifier verification request"
-msgstr ""
-
-msgid "Register verification evidence"
-msgstr ""
-
-msgid "Promote verified identifier"
-msgstr ""
-
-msgid "Contact Information"
-msgstr ""
-
-msgid "Work Email:"
-msgstr ""
-
-msgid "Personal Email:"
-msgstr ""
-
-msgid "Banking"
-msgstr ""
-
-msgid "Account Number:"
-msgstr ""
-
-msgid "Routing/IBAN:"
-msgstr ""
-
-msgid "Payment Method:"
-msgstr ""
-
-msgid "Bank Details:"
-msgstr ""
-
-msgid "Bank Detail Changes:"
-msgstr ""
-
-msgid "Change bank details"
-msgstr ""
-
-msgid "Submit bank verification request"
-msgstr ""
-
-msgid "Promote verified bank account"
-msgstr ""
-
-msgid "Payment Election:"
-msgstr ""
-
-msgid "Manage bank payment election"
-msgstr ""
-
-msgid "Emergency Contact"
-msgstr ""
-
-msgid "Contact Name:"
-msgstr ""
-
-msgid "Relation:"
-msgstr ""
-
-msgid "Employment Details"
-msgstr ""
-
-msgid "Not set"
-msgstr ""
-
-msgid "Confirmation Date:"
-msgstr ""
-
-msgid "Set after employee creation through approval"
-msgstr ""
-
-msgid "Another lifecycle request is pending"
-msgstr ""
-
-msgid "Not submitted"
-msgstr ""
-
-msgid "Pending approval"
-msgstr ""
-
-msgid "Latest request cancelled"
-msgstr ""
-
-msgid "Latest request rejected"
-msgstr ""
-
-msgid "Blocked: inconsistent approval custody"
-msgstr ""
-
-msgid "Completed; refresh employee state"
-msgstr ""
-
-msgid "Blocked"
-msgstr ""
-
-msgid "Confirmation Status:"
-msgstr ""
-
-msgid "Confirmation Effective Date:"
-msgstr ""
-
-msgid "Confirmation Reason:"
-msgstr ""
-
-msgid "Submit Confirmation for Approval"
-msgstr ""
-
-msgid "Awaiting independent approval"
-msgstr ""
-
-msgid "Confirmation Action:"
-msgstr ""
-
-msgid "Probation End Date:"
-msgstr ""
-
-msgid "Not scheduled"
-msgstr ""
-
-msgid "Probation Outcomes:"
-msgstr ""
-
-msgid "Use Confirmation for a successful review, Probation Schedule for an extension, or Employee Separation for a failed review. Each outcome requires approval."
-msgstr ""
-
-msgid "Probation Schedule Status:"
-msgstr ""
-
-msgid "Unavailable after confirmation"
-msgstr ""
-
-msgid "Past schedule cannot be rewritten"
-msgstr ""
-
-msgid "Extended Probation End Date:"
-msgstr ""
-
-msgid "Probation End Date Request:"
-msgstr ""
-
-msgid "Probation Schedule Reason:"
-msgstr ""
-
-msgid "Submit Probation Schedule for Approval"
-msgstr ""
-
-msgid "Probation Schedule Action:"
-msgstr ""
-
-msgid "Select department"
-msgstr ""
-
-msgid "Job Position:"
-msgstr ""
-
-msgid "Select position"
-msgstr ""
-
-msgid "Not assigned"
-msgstr ""
-
-msgid "Job Class:"
-msgstr ""
-
-msgid "Pay Grade:"
-msgstr ""
-
-msgid "Work Shift:"
-msgstr ""
-
-msgid "Reports To:"
-msgstr ""
-
-msgid "Select user"
-msgstr ""
-
-msgid "System Login:"
-msgstr ""
-
-#, php-format
-msgid "Unknown tracking value #%d"
-msgstr ""
-
-msgid "Salary & Status"
-msgstr ""
-
-msgid "Personal Salary Structure:"
-msgstr ""
-
-msgid "Personal (Individual Override)"
-msgstr ""
-
-msgid "Position-based (Salary Structure)"
-msgstr ""
-
-msgid "Active (default)"
-msgstr ""
-
-msgid "Employee Status:"
-msgstr ""
-
-msgid "Please save the employee first before configuring salary."
-msgstr ""
-
-msgid "Salary element removal requires a confirmed form submission."
-msgstr ""
-
-msgid "Salary element"
-msgstr ""
-
-#, php-format
-msgid "Employee salary element removed (salary ID %d, element ID %d)."
-msgstr ""
-
-msgid "Salary element removed."
-msgstr ""
-
-msgid "Could not remove salary element with complete audit evidence."
-msgstr ""
-
-msgid "Please select a pay element."
-msgstr ""
-
-msgid "Please enter an amount or formula."
-msgstr ""
-
-msgid "Effective from date is required."
-msgstr ""
-
-msgid "Effective from date is invalid."
-msgstr ""
-
-msgid "Effective to date is invalid."
-msgstr ""
-
-msgid "Effective to date cannot be earlier than effective from date."
-msgstr ""
-
-#, php-format
-msgid "Employee salary element updated (salary ID %d, element ID %d)."
-msgstr ""
-
-msgid "Salary element updated."
-msgstr ""
-
-msgid "Could not update salary element with complete audit evidence."
-msgstr ""
-
-#, php-format
-msgid "Employee salary element added (salary ID %d, element ID %d)."
-msgstr ""
-
-msgid "Salary element added."
-msgstr ""
-
-msgid "Could not add salary element with complete audit evidence. Check effective dates, duplicates, and audit-key storage."
-msgstr ""
-
-msgid "Salary Mode:"
-msgstr ""
-
-msgid "Add / Edit Salary Element"
-msgstr ""
-
-msgid "Pay Element:"
-msgstr ""
-
-msgid "Formula:"
-msgstr ""
-
-msgid "Open Formula Designer"
-msgstr ""
-
-msgid "Add / Update Element"
-msgstr ""
-
-msgid "Please save the employee first before managing documents."
-msgstr ""
-
-msgid "Document deleted."
-msgstr ""
-
-msgid "Document deletion was blocked by retention or storage validation."
-msgstr ""
-
-msgid "Please select a document type."
-msgstr ""
-
-msgid "Please enter a document name."
-msgstr ""
-
-msgid "Cannot resolve employee record."
-msgstr ""
-
-msgid "Document updated."
-msgstr ""
-
-msgid "Document update was blocked. Add a new document for replacement content, or review retention and scan status."
-msgstr ""
-
-msgid "Document added."
-msgstr ""
-
-msgid "Failed to save document."
-msgstr ""
-
-msgid "Add / Edit Document"
-msgstr ""
-
-msgid "Document Type:"
-msgstr ""
-
-msgid "Document Name:"
-msgstr ""
-
-msgid "Attachment:"
-msgstr ""
-
-msgid "Issue Date:"
-msgstr ""
-
-msgid "Expiry Date:"
-msgstr ""
-
-msgid "Save Document"
-msgstr ""
-
-msgid "Please save the employee first."
-msgstr ""
-
-msgid "Please save the employee first before managing dependents."
-msgstr ""
-
-msgid "Dependent removal requires a confirmed form submission."
-msgstr ""
-
-msgid "Dependent"
-msgstr ""
-
-msgid "Dependent deleted."
-msgstr ""
-
-msgid "Please enter the dependent's name."
-msgstr ""
-
-msgid "Please select a relationship."
-msgstr ""
-
-msgid "Dependent updated."
-msgstr ""
-
-msgid "Dependent added."
-msgstr ""
-
-msgid "Add / Edit Dependent"
-msgstr ""
-
-msgid "Relationship:"
-msgstr ""
-
-msgid "Beneficiary:"
-msgstr ""
-
-msgid "Save Dependent"
 msgstr ""
 
 msgid "A photo can be added only after Employee Hire approval completes. No pre-approval file was stored."
@@ -22523,6 +22459,9 @@ msgid "Cannot initialize the default HRM Legal Entity for this new company."
 msgstr ""
 
 msgid "Cannot set up employee record sync for this new company."
+msgstr ""
+
+msgid "Cannot initialize protected audit signing for this new company."
 msgstr ""
 
 msgid "Cannot save system configuration file 'config.php'."
@@ -35678,6 +35617,15 @@ msgstr ""
 msgid "Financial aggregates are not permitted for your role."
 msgstr ""
 
+msgid "Your role has no available reports."
+msgstr ""
+
+msgid "Printable Reports"
+msgstr ""
+
+msgid "Report and Analysis Pages"
+msgstr ""
+
 msgid "Reports For Class: "
 msgstr ""
 
@@ -36711,6 +36659,9 @@ msgid "This material/product has been inspected with partial compliance to quali
 msgstr ""
 
 msgid "Inspection pending."
+msgstr ""
+
+msgid "Report Catalog"
 msgstr ""
 
 msgid "Reports and Analysis"
@@ -38376,9 +38327,6 @@ msgid "Back to Plans"
 msgstr ""
 
 msgid "Commission Plan:"
-msgstr ""
-
-msgid "Sales Person:"
 msgstr ""
 
 msgid "Target Amount:"

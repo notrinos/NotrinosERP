@@ -40,7 +40,7 @@ page(_($help_context = 'Sales Agreements Inquiry'), false, false, '', $js);
 
 $filter_customer = get_post('filter_customer', 0);
 $filter_status   = get_post('filter_status', '');
-$filter_type     = get_post('filter_type', '');
+$filter_type     = get_post('filter_type', isset($_GET['type']) && array_key_exists($_GET['type'], get_sales_agreement_types()) ? $_GET['type'] : '');
 $filter_date_from = get_post('filter_date_from', '');
 $filter_date_to   = get_post('filter_date_to', '');
 

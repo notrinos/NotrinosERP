@@ -19,7 +19,7 @@
  * - Activity scheduling and chaining (suggest/trigger next)
  * - Sales team management with assignment rules
  * - Campaign management with ROI tracking
- * - Contract management with renewal alerts
+ * - Customer contracts, recorded as Sales Agreements of type Contract
  * - Appointment scheduling
  * - Communication logging and timeline
  * - Pipeline analytics and reporting
@@ -29,6 +29,9 @@
 class CrmApp extends application {
 
 	function __construct() {
+		global $SysPrefs;
+
+		$use_sales_agreements = !empty($SysPrefs->prefs['use_sales_agreements']);
 		parent::__construct('crm', _($this->help_context = '&CRM'));
 
 		// ═══════════════════════════════════════════════════════════
@@ -41,7 +44,8 @@ class CrmApp extends application {
 		$this->add_lapp_function(0, _('&Convert Lead'),                'crm/transactions/convert_lead.php?',                  'SA_CRM_LEAD',         MENU_TRANSACTION);
 
 		$this->add_rapp_function(0, _('New C&ampaign'),                'crm/transactions/campaign_entry.php?',                'SA_CRM_CAMPAIGN',     MENU_TRANSACTION, MENU_PROFILE_STANDARD);
-		$this->add_rapp_function(0, _('New Co&ntract'),                'crm/transactions/contract_entry.php?',                'SA_CRM_CONTRACT',     MENU_TRANSACTION, MENU_PROFILE_STANDARD);
+		if ($use_sales_agreements)
+			$this->add_rapp_function(0, _('New Co&ntract'),            'sales/sales_agreement_entry.php?New=1&type=contract', 'SA_SALESAGREEMENT',   MENU_TRANSACTION);
 		$this->add_rapp_function(0, _('New A&ppointment'),             'crm/transactions/appointment_entry.php?',             'SA_CRM_APPOINTMENT',  MENU_TRANSACTION, MENU_PROFILE_STANDARD);
 		$this->add_rapp_function(0, _('&Bulk Operations'),             'crm/transactions/bulk_operations.php?',               'SA_CRM_LEAD',         MENU_TRANSACTION, MENU_PROFILE_ADVANCED);
 
@@ -58,8 +62,9 @@ class CrmApp extends application {
 		$this->add_rapp_function(1, _('Pipe&line Analysis'),           'crm/reporting/pipeline_analysis.php?',                'SA_CRM_REPORT',       MENU_REPORT, MENU_PROFILE_STANDARD);
 		$this->add_rapp_function(1, _('&Win/Loss Report'),             'crm/reporting/win_loss_report.php?',                  'SA_CRM_REPORT',       MENU_REPORT, MENU_PROFILE_STANDARD);
 		$this->add_rapp_function(1, _('&Expected Revenue'),            'crm/reporting/expected_revenue.php?',                 'SA_CRM_REPORT',       MENU_REPORT, MENU_PROFILE_STANDARD);
-		$this->add_rapp_function(1, _('&Forecast Report'),             'crm/reporting/forecast_report.php?',                  'SA_CRM_REPORT',       MENU_REPORT, MENU_PROFILE_STANDARD);
+		$this->add_rapp_function(1, _('Pipeline Revenue &Forecast'),   'crm/reporting/forecast_report.php?',                  'SA_CRM_REPORT',       MENU_REPORT, MENU_PROFILE_STANDARD);
 		$this->add_rapp_function(1, _('Lead &Source Report'),          'crm/reporting/lead_source_report.php?',               'SA_CRM_REPORT',       MENU_REPORT, MENU_PROFILE_STANDARD);
+		$this->add_rapp_function(1, _('Earlier CRM Co&ntracts'),       'crm/manage/contracts.php?',                           'SA_CRM_CONTRACT',     MENU_INQUIRY, MENU_PROFILE_ADVANCED);
 		$this->add_rapp_function(1, _('&Team Performance'),            'crm/reporting/team_performance.php?',                 'SA_CRM_REPORT',       MENU_REPORT, MENU_PROFILE_ADVANCED);
 
 		// ═══════════════════════════════════════════════════════════
@@ -69,7 +74,8 @@ class CrmApp extends application {
 		$this->add_lapp_function(2, _('Manage &Leads'),                'crm/manage/leads.php?',                               'SA_CRM_LEAD',         MENU_ENTRY);
 		$this->add_lapp_function(2, _('Manage &Opportunities'),        'crm/manage/opportunities.php?',                       'SA_CRM_OPPORTUNITY',  MENU_ENTRY);
 		$this->add_lapp_function(2, _('Manage C&ampaigns'),            'crm/manage/campaigns.php?',                           'SA_CRM_CAMPAIGN',     MENU_ENTRY, MENU_PROFILE_STANDARD);
-		$this->add_lapp_function(2, _('Manage Co&ntracts'),            'crm/manage/contracts.php?',                           'SA_CRM_CONTRACT',     MENU_ENTRY, MENU_PROFILE_STANDARD);
+		if ($use_sales_agreements)
+			$this->add_lapp_function(2, _('Manage Co&ntracts'),        'sales/inquiry/sales_agreements_view.php?type=contract', 'SA_SALESAGREEMENT', MENU_ENTRY);
 		$this->add_lapp_function(2, _('Manage A&ppointments'),         'crm/manage/appointments.php?',                        'SA_CRM_APPOINTMENT',  MENU_ENTRY, MENU_PROFILE_STANDARD);
 		$this->add_lapp_function(2, _('Sa&les Teams'),                 'crm/manage/sales_teams.php?',                         'SA_CRM_TEAM',         MENU_MAINTENANCE, MENU_PROFILE_STANDARD);
 

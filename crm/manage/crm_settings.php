@@ -35,7 +35,6 @@ if (isset($_POST['Save'])) {
         'auto_close_days',
         'lead_ref_prefix',
         'opportunity_ref_prefix',
-        'contract_ref_prefix',
         'default_probability',
         'enable_lead_scoring',
         'assignment_mode',
@@ -86,9 +85,6 @@ text_row(_('Lead Ref Prefix:'), 'lead_ref_prefix',
 
 text_row(_('Opportunity Ref Prefix:'), 'opportunity_ref_prefix',
     _setting_val('opportunity_ref_prefix', 'OP'), 10, 10);
-
-text_row(_('Contract Ref Prefix:'), 'contract_ref_prefix',
-    _setting_val('contract_ref_prefix', 'CT'), 10, 10);
 
 text_row(_('Default Probability (%):'), 'default_probability',
     _setting_val('default_probability', '10'), 10, 3);

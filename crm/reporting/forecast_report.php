@@ -10,7 +10,8 @@ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 See the License here <http://www.gnu.org/licenses/gpl-3.0.html>.
 ***********************************************************************/
 /**
- * CRM Revenue Forecast Report
+ * Pipeline Revenue Forecast: expected revenue from open opportunities, weighted by their probability.
+ * It is not a financial plan; budgets and forecasts by Tracking category live in the Tracking forecast versions.
  *
  * Projects revenue based on weighted pipeline, historical conversion rates,
  * and expected close dates.
@@ -29,7 +30,7 @@ include_once($path_to_root . '/crm/includes/db/crm_settings_db.inc');
 include_once($path_to_root . '/crm/includes/db/crm_leads_entity.inc');
 include_once($path_to_root . '/crm/includes/ui/crm_ui.inc');
 
-page(_($help_context = 'CRM Revenue Forecast'));
+page(_($help_context = 'Pipeline Revenue Forecast'));
 
 //--------------------------------------------------------------------------
 // Historical Win Rate for comparison

@@ -12,8 +12,8 @@ See the License here <http://www.gnu.org/licenses/gpl-3.0.html>.
 /**
  * CRM Contracts Database Layer
  *
- * JOIN-based query helpers and renewal logic for customer contracts.
- * Simple single-table CRUD is handled by crm_contracts_entity.
+ * Read-only list of the earlier CRM contracts. Customer contracts are recorded as
+ * Sales Agreements of type Contract; nothing writes crm_contracts any more.
  *
  * @package NotrinosERP
  * @subpackage CRM
@@ -62,59 +62,4 @@ function get_crm_contracts($filters = array(), $limit = 0, $offset = 0)
     }
 
     return db_query($sql, "Could not get CRM contracts");
-}
-
-/**
- * Get contracts expiring within N days (for renewal alerts).
- *
- * @param int $days  Default 30.
- * @return resource
- */
-function get_expiring_contracts($days = null)
-{
-    if ($days === null) {
-        $days = 30;
-    }
-    return get_crm_contracts(array('expiring_within_days' => $days));
-}
-
-/**
- * Renew a contract by cloning it with new dates and marking old as renewed.
- *
- * @param int    $id
- * @param string $new_start_date
- * @param string $new_end_date
- * @param float  $new_value  Optional new value, defaults to original.
- * @return int|false  New contract ID.
- */
-function renew_crm_contract($id, $new_start_date, $new_end_date, $new_value = null)
-{
-    $old = crm_contracts_entity::find($id);
-    if (!$old) {
-        return false;
-    }
-
-    begin_transaction();
-
-    // Mark old contract as renewed
-    crm_contracts_entity::modify($id, array('status' => CRM_CONTRACT_RENEWED));
-
-    // Create new contract
-    crm_contracts_entity::create(array(
-        'contract_ref' => crm_next_contract_ref(),
-        'customer_id' => $old['customer_id'],
-        'lead_id' => $old['lead_id'],
-        'title' => $old['title'] . ' (Renewal)',
-        'description' => $old['description'],
-        'contract_value' => ($new_value !== null) ? $new_value : $old['contract_value'],
-        'start_date' => $new_start_date,
-        'end_date' => $new_end_date,
-        'renewal_alert_days' => $old['renewal_alert_days'],
-        'status' => CRM_CONTRACT_DRAFT,
-        'created_by' => $old['created_by'],
-    ));
-    $new_id = db_insert_id();
-
-    commit_transaction();
-    return $new_id;
 }

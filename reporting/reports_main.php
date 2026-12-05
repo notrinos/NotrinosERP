@@ -29,7 +29,7 @@ if (!$show_catalog)
 	add_js_file('reports.js');
 
 $help_context = 'Reports and Analysis';
-page($show_catalog ? _('Report Catalog') : _($help_context), false, false, '', $js);
+page($show_catalog ? _('Report Catalog') : _('Reports and Analysis'), false, false, '', $js);
 
 $reports = new BoxReports;
 

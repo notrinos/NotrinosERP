@@ -10,7 +10,8 @@ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 See the License here <http://www.gnu.org/licenses/gpl-3.0.html>.
 ***********************************************************************/
 /**
- * CRM Contracts Management (list view)
+ * Earlier CRM contracts, read only. Customer contracts are recorded as Sales Agreements of type Contract;
+ * the 1.2.0 upgrade copies these rows into agreements.
  *
  * @package NotrinosERP
  * @subpackage CRM
@@ -25,21 +26,17 @@ include_once($path_to_root . '/crm/includes/ui/crm_ui.inc');
 
 include_crm_files();
 
-page(_($help_context = 'CRM Contracts'));
+page(_($help_context = 'Earlier CRM Contracts'));
 
 //--------------------------------------------------------------------------
 
-// Deletion is state-changing and must never execute from a bookmarked or
-// crafted GET request. Keep the old parameter as an explicit denial;
-// deletion runs only from the CSRF-checked form submission below.
-if (isset($_GET['delete']))
-    display_error(_('Contract removal requires a confirmed form submission.'));
-
-$delete_id = find_submit('crm_delete');
-if ($delete_id > 0) {
-    crm_contracts_entity::remove($delete_id);
-    display_notification(_('Contract has been deleted.'));
+if (!empty($SysPrefs->prefs['use_sales_agreements']) && user_check_access('SA_SALESAGREEMENT')) {
+    display_note(_('Customer contracts are recorded as Sales Agreements of type Contract. These earlier CRM contracts can be read but not changed.'), 0, 1);
+    echo "<center><a href='" . $path_to_root . "/sales/inquiry/sales_agreements_view.php?type=contract'>" . _('Open the contracts') . "</a>"
+        . " &nbsp; <a href='" . $path_to_root . "/sales/sales_agreement_entry.php?New=1&amp;type=contract'>" . _('New Contract') . "</a></center><br>";
 }
+else
+    display_note(_('These earlier CRM contracts can be read but not changed. Customer contracts are recorded as Sales Agreements of type Contract.'), 0, 1);
 
 //--------------------------------------------------------------------------
 
@@ -86,7 +83,7 @@ start_table(TABLESTYLE_DATA, 'class="extra-height-data-table"');
 
 $th = array(
     _('Ref'), _('Title'), _('Customer'), _('Value'), _('Start'), _('End'),
-    _('Status'), '', ''
+    _('Status'), _('Signed By'), _('Signed')
 );
 table_header($th);
 
@@ -94,25 +91,19 @@ $k = 0;
 while ($myrow = db_fetch($result)) {
     alt_table_row_color($k);
     label_cell($myrow['contract_ref'] ?: '#' . $myrow['id']);
-    label_cell("<a href='" . $path_to_root . "/crm/transactions/contract_entry.php?ContractID="
-        . $myrow['id'] . crm_sel_app_param() . "'>" . htmlspecialchars($myrow['title']) . "</a>");
-    label_cell($myrow['customer_name'] ?: '-');
+    label_cell(htmlspecialchars($myrow['title'], ENT_QUOTES, 'UTF-8', false));
+    label_cell($myrow['customer_name'] ? htmlspecialchars($myrow['customer_name'], ENT_QUOTES, 'UTF-8', false) : '-');
     amount_cell($myrow['contract_value']);
     label_cell($myrow['start_date'] ? sql2date($myrow['start_date']) : '-');
     label_cell($myrow['end_date'] ? sql2date($myrow['end_date']) : '-');
     label_cell(crm_status_badge($myrow['status']));
-    hyperlink_params_td($path_to_root . '/crm/transactions/contract_entry.php', _('Edit'), "ContractID=" . $myrow['id'] . crm_sel_app_param(), ICON_EDIT2);
-    // Delete button posts through the enclosing form so the CSRF token is checked.
-    echo "<td><button type='submit' class='editbutton' style='color:#dc2626;' name='crm_delete" . (int)$myrow['id'] . "' value='1'"
-        . " onclick=\"return confirm('" . htmlspecialchars(_('Are you sure delete the selected contract ?'), ENT_QUOTES, 'UTF-8') . "');\">"
-        . set_icon(ICON_CLOSED, _('Delete')) . "</button></td>";
+    label_cell($myrow['signed_by'] ? htmlspecialchars($myrow['signed_by'], ENT_QUOTES, 'UTF-8', false) : '-');
+    label_cell($myrow['signed_date'] ? sql2date($myrow['signed_date']) : '-');
 
     end_row();
 }
 
 end_outer_table(1);
-
-echo "<center><a href='" . $path_to_root . "/crm/transactions/contract_entry.php?sel_app=crm' class='inputsubmit'>" . _('New Contract') . "</a></center>";
 
 div_end();
 

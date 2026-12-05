@@ -446,7 +446,9 @@ if ($agreement) {
 	$_POST['dimension2_id']         = $agreement['dimension2_id'];
 	$_POST['reference']             = $agreement['reference'];
 } else {
-	if (!isset($_POST['agreement_type']))    $_POST['agreement_type']        = 'blanket_order';
+	if (!isset($_POST['agreement_type']))
+		$_POST['agreement_type'] = isset($_GET['type']) && array_key_exists($_GET['type'], get_sales_agreement_types())
+			? $_GET['type'] : 'blanket_order';
 	if (!isset($_POST['date_start']))        $_POST['date_start']            = Today();
 	if (!isset($_POST['currency']))          $_POST['currency']              = get_company_pref('curr_default');
 	if (!isset($_POST['payment_terms']))     $_POST['payment_terms']         = 0;

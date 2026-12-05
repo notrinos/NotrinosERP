@@ -93,6 +93,7 @@ if (isset($_POST['ConvertToOpportunity'])) {
  */
 function crm_convert_lead_companions($customer_id, $lead) {
     $lead = crm_leads_entity::find_joined((int)$lead['id']);
+    $salesman = (int)get_post('salesman', 0);
     $address = $lead['address'];
     $branch_ref = $lead['lead_ref'];
     $branch_sql = "INSERT INTO " . TB_PREF . "cust_branch (
@@ -107,7 +108,7 @@ function crm_convert_lead_companions($customer_id, $lead) {
         . db_escape($branch_ref) . ", "
         . db_escape($address) . ", "
         . db_escape($address) . ", "
-        . "0, 1, 1, "
+        . db_escape($salesman) . ", 1, 1, "
         . db_escape(get_company_pref('default_sales_act')) . ", "
         . db_escape(get_company_pref('debtors_act')) . ", "
         . db_escape(get_company_pref('pyt_discount_act')) . ", "
@@ -145,6 +146,21 @@ function crm_convert_lead_companions($customer_id, $lead) {
         copy_lead_communications_to_customer((int)$lead['id'], $customer_id);
     }
     return (int)$person_id;
+}
+
+/**
+ * Whether a Sales Person may be given to the customer that a conversion creates.
+ *
+ * @param int $salesman Sales Person code from the form
+ * @return bool True for an existing, active Sales Person
+ */
+function crm_convert_lead_salesman_valid($salesman) {
+    if ((int)$salesman <= 0)
+        return false;
+    $result = db_query("SELECT COUNT(*) FROM " . TB_PREF . "salesman WHERE salesman_code=" . (int)$salesman
+        . " AND inactive=0", 'could not check the sales person');
+    $row = $result ? db_fetch_row($result) : false;
+    return $row && (int)$row[0] === 1;
 }
 
 /**
@@ -215,6 +231,13 @@ if (isset($_POST['ConvertToCustomer'])) {
     if ($payment_terms <= 0) {
         display_error(_('Payment terms are required.'));
         set_focus('payment_terms');
+        $input_error = 1;
+    }
+
+    $salesman = (int)get_post('salesman', 0);
+    if (!crm_convert_lead_salesman_valid($salesman)) {
+        display_error(_('Select an active Sales Person for the new customer.'));
+        set_focus('salesman');
         $input_error = 1;
     }
 
@@ -344,6 +367,9 @@ while ($pt = db_fetch($pt_res)) {
     $pt_options[$pt['terms_indicator']] = $pt['terms'];
 }
 array_selector_row(_('Payment Terms:'), 'payment_terms', null, $pt_options);
+
+// The customer's branch gets this Sales Person, who earns its commission (CRM teams stay a separate grouping of users).
+sales_persons_list_row(_('Sales Person:'), 'salesman', null);
 
 // DIM-CRM-001: the finance classification of the new customer is an explicit decision, never a guess.
 if (crm_conversion_ready()) {

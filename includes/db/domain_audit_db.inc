@@ -8,13 +8,14 @@
 require_once dirname(__DIR__).'/attachment_service.inc';
 
 /**
- * Append-only HR/payroll domain-audit foundation.
+ * Append-only domain audit: the one evidence store for every module.
  *
  * Business writers append an event, an export outbox record and a signed
  * checkpoint in the same database transaction. Event/checkpoint/outbox rows
- * are protected from UPDATE and DELETE by database triggers installed by the
- * PAY-AUD-001 migration. Mutable chain_state is only a serialization cursor;
- * it is never treated as audit evidence.
+ * are protected from UPDATE and DELETE by database triggers in the install
+ * schema. Mutable chain_state is only a serialization cursor; it is never
+ * treated as audit evidence. New work records process evidence here instead
+ * of adding its own evidence tables (tests/php/test_evidence_store.php).
  */
 
 /**

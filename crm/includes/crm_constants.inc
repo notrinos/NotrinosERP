@@ -305,22 +305,3 @@ function crm_next_opportunity_ref($prefix = null)
     return $prefix . '-' . str_pad($next, 6, '0', STR_PAD_LEFT);
 }
 
-/**
- * Generates the next contract reference number.
- *
- * @param string $prefix
- * @return string  e.g. "CT-000001"
- */
-function crm_next_contract_ref($prefix = null)
-{
-    if ($prefix === null) {
-        $prefix = get_crm_setting('contract_ref_prefix', 'CT');
-    }
-    $sql = "SELECT MAX(CAST(SUBSTRING(contract_ref, LENGTH(" . db_escape($prefix . '-') . ")+1) AS UNSIGNED)) as maxnum
-            FROM " . TB_PREF . "crm_contracts
-            WHERE contract_ref LIKE " . db_escape($prefix . '-%');
-    $result = db_query($sql, "Could not get max contract ref");
-    $row = db_fetch($result);
-    $next = ($row && $row['maxnum']) ? $row['maxnum'] + 1 : 1;
-    return $prefix . '-' . str_pad($next, 6, '0', STR_PAD_LEFT);
-}
