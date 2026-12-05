@@ -40,7 +40,7 @@ page(_($help_context = 'Sales Agreements Inquiry'), false, false, '', $js);
 
 $filter_customer = get_post('filter_customer', 0);
 $filter_status   = get_post('filter_status', '');
-$filter_type     = get_post('filter_type', isset($_GET['type']) && array_key_exists($_GET['type'], get_sales_agreement_types()) ? $_GET['type'] : '');
+$filter_type     = get_post('filter_type', isset($_GET['type']) && array_key_exists($_GET['type'], get_agreement_types()) ? $_GET['type'] : '');
 $filter_date_from = get_post('filter_date_from', '');
 $filter_date_to   = get_post('filter_date_to', '');
 
@@ -55,8 +55,8 @@ $agreements = get_sales_agreements(
 // Collect rows and status summary
 $rows           = array();
 $status_summary = array();
-$statuses       = array('' => _('All Statuses')) + get_sales_agreement_statuses();
-$types          = array('' => _('All Types'))    + get_sales_agreement_types();
+$statuses       = array('' => _('All Statuses')) + get_agreement_statuses();
+$types          = array('' => _('All Types'))    + get_agreement_types();
 
 while ($row = db_fetch($agreements)) {
 	// Manual type filter (agreement_type column)
@@ -166,7 +166,7 @@ foreach ($rows as $row) {
 	label_cell(sql2date($row['date_start']));
 	label_cell($row['date_end'] ? sql2date($row['date_end']) : '-');
 	label_cell($row['currency']);
-	label_cell(sales_agreement_status_badge($row['status']));
+	label_cell(agreement_status_badge($row['status']));
 	amount_cell($row['total_committed']);
 	amount_cell($row['total_ordered']);
 	hyperlink_params_td($path_to_root."/sales/sales_agreement_entry.php", _('Edit'), "agreement_id=" . $row['id'], ICON_EDIT2);

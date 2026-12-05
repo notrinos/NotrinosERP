@@ -58,8 +58,8 @@ while ($row = db_fetch($agreements)) {
 	$status_summary[$row['status']]['total_received'] += (float)$row['total_received'];
 }
 
-$statuses = array('' => _('All Statuses')) + get_purch_agreement_statuses();
-$types = array('' => _('All Types')) + get_purch_agreement_types();
+$statuses = array('' => _('All Statuses')) + get_agreement_statuses();
+$types = array('' => _('All Types')) + get_agreement_types();
 
 start_form();
 
@@ -114,7 +114,7 @@ foreach ($rows as $row) {
 	alt_table_row_color($k);
 	label_cell('<a href="' . $path_to_root . '/purchasing/purch_agreement_entry.php?agreement_id=' . (int)$row['id'] . '&amp;sel_app=AP">' . htmlspecialchars($row['reference']) . '</a>');
 	label_cell($types[$row['agreement_type']]);
-	label_cell(purch_agreement_status_badge($row['status']));
+	label_cell(agreement_status_badge($row['status']));
 	label_cell($row['supp_name']);
 	label_cell(sql2date($row['date_start']));
 	label_cell($row['date_end'] ? sql2date($row['date_end']) : '-');

@@ -1,7 +1,7 @@
 <?php
 /**
  * Result, text and number helpers shared by the Tracking authorities (allocation, allocation drivers, budget versions,
- * commitments and forecasts, hierarchy, budget alerts) and their pages.
+ * commitments and forecasts, hierarchy, budget alerts and budget availability) and their pages.
  *
  * Every mutating or answering call of those authorities returns the same result shape:
  * `array('ok' => bool, 'errors' => string[], 'codes' => string[]) + extra keys`. It starts ok, and every refusal goes
@@ -78,6 +78,30 @@ function dimension_parse_uint($value, $max)
 	if (!is_int($value) || $value < 0 || $value > $max)
 		return false;
 	return $value;
+}
+
+/**
+ * HTML-escape one text for a Tracking panel or page.
+ *
+ * @param mixed $text Text
+ * @return string Escaped text
+ */
+function dimension_html_text($text)
+{
+	return htmlspecialchars((string)$text, ENT_QUOTES, 'UTF-8');
+}
+
+/**
+ * One amount in the user's price format, or plain decimals when the format helper is not loaded; '-' when there is none.
+ *
+ * @param mixed $amount Amount or null
+ * @return string Amount text
+ */
+function dimension_money_text($amount)
+{
+	if ($amount === null)
+		return '-';
+	return function_exists('price_format') ? price_format($amount) : number_format((float)$amount, 2, '.', ',');
 }
 
 /**

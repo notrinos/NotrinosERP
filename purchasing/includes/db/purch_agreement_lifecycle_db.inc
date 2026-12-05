@@ -164,7 +164,7 @@ function purch_agreement_lifecycle_transition($identity, $status, $reason = '', 
         if ($status === 'confirmed') {
             $permit = purch_agreement_core_permit('peek');
             if (!$core || !$permit || $permit['action'] !== 'approve' || !empty($permit['executed'])
-                || !purch_agreement_review_valid($source)) return false;
+                || !agreement_review_valid($source)) return false;
         }
         if ($status === 'active' && ($header['date_start'] > date2sql(Today())
             || ($header['date_end'] && $header['date_end'] !== '0000-00-00' && $header['date_end'] < date2sql(Today())))) return false;
@@ -180,20 +180,6 @@ function purch_agreement_lifecycle_transition($identity, $status, $reason = '', 
         }
         return array('changes'=>$changes,'result'=>true);
     },$core);
-}
-
-/** Validate the actual native agreement terms and authoritative committed total. */
-function purch_agreement_review_valid($source)
-{
-    if (!$source || $source['header']['status'] !== 'draft' || !$source['lines'] || $source['effects']) return false;
-    $total = 0;
-    foreach ($source['lines'] as $line) {
-        if (!agreement_line_data_is_valid($line['committed_qty'],$line['unit_price'],$line['discount_percent'],
-            $line['min_qty_per_order'],$line['price_valid_until']) || trim($line['stock_id']) === '') return false;
-        $total += (float)$line['committed_qty'] * (float)$line['unit_price'] * (1-(float)$line['discount_percent']/100);
-    }
-    return is_finite($total) && is_numeric($source['header']['total_committed'])
-        && abs($total-(float)$source['header']['total_committed']) < 0.00000001;
 }
 
 /** Immutable raw source and review fields, with stable scalar types across PHP versions. */
@@ -235,7 +221,7 @@ function submit_purchase_agreement_lifecycle($identity)
     if (!class_exists('ApprovalWorkflow') || !ApprovalWorkflow::isRegistered(ST_PURCHAGREEMENT)
         || !function_exists('get_approval_workflow_service')) return false;
     return purch_agreement_lifecycle_write($identity,function($source,$history) {
-        if (!purch_agreement_review_valid($source)) return false;
+        if (!agreement_review_valid($source)) return false;
         foreach ($history as $draft) if (!in_array((int)$draft['status'],array(APPROVAL_STATUS_REJECTED,APPROVAL_STATUS_CANCELLED),true)) return false;
         $data = purch_agreement_review_data($source);
         if (!is_array($data)) return false;
@@ -271,13 +257,13 @@ function validate_purchase_agreement_core_action($action,$data,$draft,$actor,$co
     if (!$new && !in_array($action,array('reject','cancel'),true)) return false;
     $permit = purch_agreement_core_permit('peek');
     if ($action === 'submit') return $new && $permit && $permit['action'] === 'submit'
-        && $permit['context'] === $context && $permit['data'] === $data && purch_agreement_review_valid($source);
+        && $permit['context'] === $context && $permit['data'] === $data && agreement_review_valid($source);
     if (!in_array($action,array('approve','auto_approve','reject','cancel','delegate'),true)) return false;
     $pending = array();
     foreach ($history as $row) if ((int)$row['status'] === APPROVAL_STATUS_PENDING) $pending[] = $row;
     if (count($pending) !== 1 || ($draft !== null && (int)$pending[0]['id'] !== (int)$draft['id'])) return false;
     if ($action === 'delegate') return $new;
-    if (($action === 'approve' || $action === 'auto_approve') && !purch_agreement_review_valid($source)) return false;
+    if (($action === 'approve' || $action === 'auto_approve') && !agreement_review_valid($source)) return false;
     if (!register_transaction_resource_release('purchase-agreement-core','release_purchase_agreement_core_permit')) return false;
     return purch_agreement_core_permit('set',array('id'=>$id,'draft_id'=>(int)$pending[0]['id'],'draft'=>$pending[0],
         'action'=>$action === 'auto_approve' ? 'approve' : $action,'context'=>$context,'data'=>$data,

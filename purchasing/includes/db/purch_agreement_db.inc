@@ -23,52 +23,6 @@ require_once __DIR__.'/purch_agreement_lifecycle_db.inc';
 require_once __DIR__ . '/purchasing_custom_data.inc';
 
 /**
- * Get available purchase agreement types.
- *
- * @return array
- */
-function get_purch_agreement_types()
-{
-	return array(
-		'blanket_order' => _('Blanket Order'),
-		'framework_agreement' => _('Framework Agreement'),
-		'contract' => _('Contract'),
-	);
-}
-
-/**
- * Get available purchase agreement statuses.
- *
- * @return array
- */
-function get_purch_agreement_statuses()
-{
-	return array(
-		'draft' => _('Draft'),
-		'confirmed' => _('Confirmed'),
-		'active' => _('Active'),
-		'expired' => _('Expired'),
-		'cancelled' => _('Cancelled'),
-	);
-}
-
-/**
- * Render an agreement status badge.
- *
- * @param string $status
- * @return string
- */
-function purch_agreement_status_badge($status)
-{
-	$statuses = get_purch_agreement_statuses();
-	$label = isset($statuses[$status]) ? $statuses[$status] : $status;
-	$color = agreement_status_color($status);
-
-	return '<span style="display:inline-block;padding:2px 8px;border-radius:3px;font-size:11px;'
-		. 'font-weight:bold;color:#fff;background:' . $color . ';">' . $label . '</span>';
-}
-
-/**
  * Format a purchase agreement reference.
  *
  * @param int $agreement_id

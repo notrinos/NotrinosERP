@@ -500,40 +500,14 @@ function dimension_alert_evaluate($fiscal_year_id = 0)
 	}
 	usort($rows, 'dimension_alert_compare_rows');
 	$result = dimension_alert_result('available', array('year' => $year, 'thresholds' => $thresholds, 'rows' => $rows, 'counts' => $counts, 'budget_total' => $found['total'],
-		'truncated' => $found['truncated'], 'incomplete' => $incomplete, 'registered_at' => dimension_alert_register_time()));
+		'truncated' => $found['truncated'], 'incomplete' => $incomplete, 'registered_at' => dimension_commit_register_time()));
 	$store[$cache_key] = $result;
 	return $result;
-}
-
-/**
- * When the commitment register last observed an order (what the alerts' commitments are as of).
- *
- * @return string|null
- */
-function dimension_alert_register_time()
-{
-	$rows = db_query('SELECT MAX(observed_at) FROM '.TB_PREF.'dimension_commitment_lines');
-	$row = $rows ? db_fetch_row($rows) : false;
-	return $row && $row[0] !== null ? (string)$row[0] : null;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // Presentation (pure: no output, no database beyond the name lookups)
 // ---------------------------------------------------------------------------------------------------------------------------------
-
-/** HTML-escape one text. */
-function dimension_alert_h($text)
-{
-	return htmlspecialchars((string)$text, ENT_QUOTES, 'UTF-8');
-}
-
-/** One amount in the user's price format. */
-function dimension_alert_money($amount)
-{
-	if ($amount === null)
-		return '-';
-	return function_exists('price_format') ? price_format($amount) : number_format((float)$amount, 2, '.', ',');
-}
 
 /** One percentage with its sign of absence. */
 function dimension_alert_percent_text($percent)
@@ -555,7 +529,7 @@ function dimension_alert_state_text($row)
 	if ($row['state'] === 'limit') {
 		if ($row['reason'] === 'zero_budget')
 			return _('Limit: spending against a zero budget');
-		return $row['free'] !== null && $row['free'] < -0.000001 ? sprintf(_('Over budget by %s'), dimension_alert_money(-$row['free'])) : _('Limit reached');
+		return $row['free'] !== null && $row['free'] < -0.000001 ? sprintf(_('Over budget by %s'), dimension_money_text(-$row['free'])) : _('Limit reached');
 	}
 	if ($row['state'] === 'warning')
 		return _('Warning');
@@ -581,7 +555,7 @@ function dimension_alert_rows_html($rows, $limit = 0)
 		return '';
 	$html = '<table class="tablestyle" style="margin:0 auto;"><tr>';
 	foreach (array(_('Account'), dimension_axis_label_html(1), dimension_axis_label_html(2), _('Budget'), _('Actual'), _('Commitments'), _('Reserved'), _('Used'), _('Free'), _('Status')) as $heading)
-		$html .= '<th>'.dimension_alert_h($heading).'</th>';
+		$html .= '<th>'.dimension_html_text($heading).'</th>';
 	$html .= '</tr>';
 	$printed = 0;
 	foreach ($rows as $row) {
@@ -590,13 +564,13 @@ function dimension_alert_rows_html($rows, $limit = 0)
 		$printed++;
 		$account = $row['account'].(function_exists('get_gl_account_name') ? ' '.get_gl_account_name($row['account']) : '');
 		$style = $row['state'] === 'limit' ? ' style="color:#b00020;font-weight:bold;"' : ($row['state'] === 'warning' ? ' style="color:#9a5b00;font-weight:bold;"' : '');
-		$html .= '<tr><td>'.dimension_alert_h($account).'</td><td>'.dimension_alert_h(dimension_alert_dimension_text($row['coordinate_1'])).'</td><td>'
-			.dimension_alert_h(dimension_alert_dimension_text($row['coordinate_2'])).'</td>';
+		$html .= '<tr><td>'.dimension_html_text($account).'</td><td>'.dimension_html_text(dimension_alert_dimension_text($row['coordinate_1'])).'</td><td>'
+			.dimension_html_text(dimension_alert_dimension_text($row['coordinate_2'])).'</td>';
 		foreach (array('budget', 'actual', 'commitments', 'reservations') as $field)
-			$html .= '<td style="text-align:right;">'.dimension_alert_h(dimension_alert_money($row[$field])).'</td>';
-		$html .= '<td style="text-align:right;">'.dimension_alert_h($row['reason'] === 'zero_budget' ? '-' : dimension_alert_percent_text($row['percent'])).'</td>';
-		$html .= '<td style="text-align:right;">'.dimension_alert_h(dimension_alert_money($row['free'])).'</td>';
-		$html .= '<td'.$style.'>'.dimension_alert_h(dimension_alert_state_text($row)).'</td></tr>';
+			$html .= '<td style="text-align:right;">'.dimension_html_text(dimension_money_text($row[$field])).'</td>';
+		$html .= '<td style="text-align:right;">'.dimension_html_text($row['reason'] === 'zero_budget' ? '-' : dimension_alert_percent_text($row['percent'])).'</td>';
+		$html .= '<td style="text-align:right;">'.dimension_html_text(dimension_money_text($row['free'])).'</td>';
+		$html .= '<td'.$style.'>'.dimension_html_text(dimension_alert_state_text($row)).'</td></tr>';
 	}
 	return $html.'</table>';
 }

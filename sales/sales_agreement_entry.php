@@ -28,6 +28,7 @@ include_once($path_to_root . '/includes/data_checks.inc');
 include_once($path_to_root . '/includes/ui.inc');
 include_once($path_to_root . '/includes/ui/ui_lists.inc');
 include_once($path_to_root . '/sales/includes/db/sales_agreement_db.inc');
+include_once($path_to_root . '/includes/agreement_rules.inc');
 
 $js = '';
 if ($SysPrefs->use_popup_windows && $SysPrefs->use_popup_search)
@@ -447,7 +448,7 @@ if ($agreement) {
 	$_POST['reference']             = $agreement['reference'];
 } else {
 	if (!isset($_POST['agreement_type']))
-		$_POST['agreement_type'] = isset($_GET['type']) && array_key_exists($_GET['type'], get_sales_agreement_types())
+		$_POST['agreement_type'] = isset($_GET['type']) && array_key_exists($_GET['type'], get_agreement_types())
 			? $_GET['type'] : 'blanket_order';
 	if (!isset($_POST['date_start']))        $_POST['date_start']            = Today();
 	if (!isset($_POST['currency']))          $_POST['currency']              = get_company_pref('curr_default');
@@ -457,7 +458,7 @@ if ($agreement) {
 	if (!isset($_POST['dimension2_id']))     $_POST['dimension2_id']         = 0;
 }
 
-$agreement_types = get_sales_agreement_types();
+$agreement_types = get_agreement_types();
 
 // ============================================================================
 // PAGE RENDERING
@@ -475,7 +476,7 @@ echo $agreement
 	: _('New Sales Agreement');
 echo '</h2>';
 if ($agreement) {
-	echo '<div style="margin-top:6px;">' . sales_agreement_status_badge($agreement['status']) . '</div>';
+	echo '<div style="margin-top:6px;">' . agreement_status_badge($agreement['status']) . '</div>';
 }
 echo '</div>';
 echo '<div>';

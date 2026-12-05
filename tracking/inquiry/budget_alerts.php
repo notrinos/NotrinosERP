@@ -95,8 +95,8 @@ else {
 		display_warning(sprintf(_('Only the first %d of %d budgets were evaluated.'), dimension_alert_max_keys(), $alerts['budget_total']));
 	if ($alerts['incomplete'] > 0)
 		display_warning(sprintf(_('%d budget(s) have commitment rows that failed their integrity check; those rows are not counted.'), $alerts['incomplete']));
-	echo '<p style="font-size:90%;">'.dimension_alert_h(dimension_alert_basis_text($alerts)).'</p>';
-	echo '<p style="font-size:90%;">'.dimension_alert_h($alerts['label']).'</p>';
+	echo '<p style="font-size:90%;">'.dimension_html_text(dimension_alert_basis_text($alerts)).'</p>';
+	echo '<p style="font-size:90%;">'.dimension_html_text($alerts['label']).'</p>';
 }
 echo '</div>';
 
@@ -118,12 +118,12 @@ if ($can_change) {
 		table_header(array(_('When'), _('User'), _('Warning'), _('Limit'), _('Previous'), _('Reason')));
 		foreach ($history as $entry) {
 			start_row();
-			label_cell(dimension_alert_h($entry['at']));
+			label_cell(dimension_html_text($entry['at']));
 			label_cell((int)$entry['actor']);
 			label_cell(dimension_alert_percent_text($entry['warning']), 'align=right');
 			label_cell(dimension_alert_percent_text($entry['limit']), 'align=right');
 			label_cell(dimension_alert_percent_text($entry['previous_warning']).' / '.dimension_alert_percent_text($entry['previous_limit']), 'align=right');
-			label_cell(dimension_alert_h($entry['reason']));
+			label_cell(dimension_html_text($entry['reason']));
 			end_row();
 		}
 		end_table();

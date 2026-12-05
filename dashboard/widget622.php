@@ -13,7 +13,7 @@ if ($widget->checkSecurity('SA_DIMTRANSVIEW')) {
 	if ($alerts['state'] === 'available')
 		render_dashboard_small_stat_card(_('Budgets at the warning level'), (int)$alerts['counts']['warning'], 'activity', 'warning');
 	else
-		echo '<p>'.dimension_alert_h(dimension_alert_state_note($alerts)).'</p>';
+		echo '<p>'.dimension_html_text(dimension_alert_state_note($alerts)).'</p>';
 }
 
 $widget->End();

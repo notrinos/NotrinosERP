@@ -457,6 +457,18 @@ function dimension_commit_describe($row)
 }
 
 /**
+ * When the commitment register last observed an order: what the budget alerts and availability panels count as of.
+ *
+ * @return string|null Datetime text, or null when the register never observed an order
+ */
+function dimension_commit_register_time()
+{
+	$rows = db_query('SELECT MAX(observed_at) FROM '.TB_PREF.'dimension_commitment_lines');
+	$row = $rows ? db_fetch_row($rows) : false;
+	return $row && $row[0] !== null ? (string)$row[0] : null;
+}
+
+/**
  * The commitment register of one order (or every order).
  *
  * @param int $order_no One order, or 0 for all

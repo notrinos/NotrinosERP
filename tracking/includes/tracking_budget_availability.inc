@@ -1,5 +1,6 @@
 <?php
 require_once(__DIR__.'/../../includes/value_helpers.inc');
+require_once(__DIR__.'/tracking_result.inc');
 // DIM-NAM-003: the company name of each tracking category (also when this file is loaded without a page).
 include_once(dirname(__FILE__).'/tracking_axis_label.inc');
 
@@ -101,14 +102,6 @@ function dimension_availability_own_remaining($order_no, $account, $scope1, $sco
 		$total = round($total + $stages['remaining'], 6);
 	}
 	return $total;
-}
-
-/** When the commitment register last observed an order (a datetime text), or null when it never did. */
-function dimension_availability_register_time()
-{
-	$rows = db_query('SELECT MAX(observed_at) FROM '.TB_PREF.'dimension_commitment_lines');
-	$row = $rows ? db_fetch_row($rows) : false;
-	return $row && $row[0] !== null ? (string)$row[0] : null;
 }
 
 /**
@@ -264,7 +257,7 @@ function dimension_availability_evaluate($lines, $date, $exclude_order_no = 0)
 	}
 	if (!$out && !$unresolved)
 		return dimension_availability_result('empty');
-	return dimension_availability_result('available', array('groups' => $out, 'unresolved' => $unresolved, 'over' => $over, 'registered_at' => dimension_availability_register_time()));
+	return dimension_availability_result('available', array('groups' => $out, 'unresolved' => $unresolved, 'over' => $over, 'registered_at' => dimension_commit_register_time()));
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
@@ -462,20 +455,6 @@ function dimension_availability_from_draft($trans_type, $data)
 // Presentation
 // ---------------------------------------------------------------------------------------------------------------------------------
 
-/** HTML-escape one text. */
-function dimension_availability_h($text)
-{
-	return htmlspecialchars((string)$text, ENT_QUOTES, 'UTF-8');
-}
-
-/** One amount in the user's price format (plain decimals when the format helper is not loaded). */
-function dimension_availability_money($amount)
-{
-	if ($amount === null)
-		return '-';
-	return function_exists('price_format') ? price_format($amount) : number_format((float)$amount, 2, '.', ',');
-}
-
 /** The name of a Dimension coordinate for the panel. */
 function dimension_availability_dimension_text($coordinate)
 {
@@ -495,23 +474,23 @@ function dimension_availability_panel_html($result)
 	$state = $result['state'];
 	if ($state === 'not_applicable' || $state === 'empty')
 		return '';
-	$title = '<h3 style="margin:14px 0 6px 0;">'.dimension_availability_h(_('Budget availability (advisory)')).'</h3>';
+	$title = '<h3 style="margin:14px 0 6px 0;">'.dimension_html_text(_('Budget availability (advisory)')).'</h3>';
 	$notes = array(
 		'denied' => _('Budget availability for this document is shown to users who may view budgets or GL analytics.'),
 		'unready' => _('Budget availability is not available: the commitment register is not installed.'),
 		'bad_date' => _('Budget availability is not shown: the document date is not valid.'),
 		'too_many' => _('Budget availability is not shown: the document has more lines than the register evaluates at once.'));
 	if (isset($notes[$state]))
-		return '<div class="dimension-availability">'.$title.'<p>'.dimension_availability_h($notes[$state]).'</p></div>';
+		return '<div class="dimension-availability">'.$title.'<p>'.dimension_html_text($notes[$state]).'</p></div>';
 	$html = '<div class="dimension-availability">'.$title;
 	if ($result['over'] > 0)
-		$html .= '<p style="color:#b00020;font-weight:bold;">'.dimension_availability_h(sprintf(_('This document would take %d budget scope(s) over their free budget. It can still be saved.'),
+		$html .= '<p style="color:#b00020;font-weight:bold;">'.dimension_html_text(sprintf(_('This document would take %d budget scope(s) over their free budget. It can still be saved.'),
 			$result['over'])).'</p>';
 	if ($result['groups']) {
 		$html .= '<table class="tablestyle" style="margin:0 auto;"><tr>';
 		foreach (array(_('Account'), dimension_axis_label_html(1), dimension_axis_label_html(2), _('Period'), _('Budget'), _('Actual'), _('Commitments'), _('Reserved'), _('Free now'),
 			_('This document'), _('Free after'), _('Result')) as $heading)
-			$html .= '<th>'.dimension_availability_h($heading).'</th>';
+			$html .= '<th>'.dimension_html_text($heading).'</th>';
 		$html .= '</tr>';
 		foreach ($result['groups'] as $group) {
 			$account = $group['account'].(function_exists('get_gl_account_name') ? ' '.get_gl_account_name($group['account']) : '');
@@ -524,30 +503,30 @@ function dimension_availability_panel_html($result)
 					$verdict .= ' - '._('warning threshold reached');
 			}
 			elseif ($group['status'] === 'exceeds')
-				$verdict = sprintf(_('Over by %s'), dimension_availability_money(-$group['free_after']));
+				$verdict = sprintf(_('Over by %s'), dimension_money_text(-$group['free_after']));
 			else {
 				$reason = function_exists('dimension_budget_reason_text') ? dimension_budget_reason_text($group['budget_reason']) : '';
 				$verdict = _('No comparable budget').($reason !== '' ? ': '.$reason : '');
 			}
 			$style = $group['status'] === 'exceeds' || (!empty($group['alert']) && $group['alert']['state'] === 'limit') ? ' style="color:#b00020;font-weight:bold;"'
 				: (!empty($group['alert']) && $group['alert']['state'] === 'warning' ? ' style="color:#9a5b00;font-weight:bold;"' : '');
-			$html .= '<tr><td>'.dimension_availability_h($account).'</td><td>'.dimension_availability_h(dimension_availability_dimension_text($group['coordinate_1'])).'</td><td>'
-				.dimension_availability_h(dimension_availability_dimension_text($group['coordinate_2'])).'</td><td>'.dimension_availability_h($period).'</td>';
+			$html .= '<tr><td>'.dimension_html_text($account).'</td><td>'.dimension_html_text(dimension_availability_dimension_text($group['coordinate_1'])).'</td><td>'
+				.dimension_html_text(dimension_availability_dimension_text($group['coordinate_2'])).'</td><td>'.dimension_html_text($period).'</td>';
 			foreach (array('budget', 'actual', 'commitments', 'reservations', 'free_now', 'amount', 'free_after') as $field)
-				$html .= '<td style="text-align:right;">'.dimension_availability_h(dimension_availability_money($group[$field])).'</td>';
-			$html .= '<td'.$style.'>'.dimension_availability_h($verdict).'</td></tr>';
+				$html .= '<td style="text-align:right;">'.dimension_html_text(dimension_money_text($group[$field])).'</td>';
+			$html .= '<td'.$style.'>'.dimension_html_text($verdict).'</td></tr>';
 		}
 		$html .= '</table>';
 	}
 	if ($result['unresolved']) {
-		$html .= '<p>'.dimension_availability_h(_('Not evaluated:')).'</p><ul>';
+		$html .= '<p>'.dimension_html_text(_('Not evaluated:')).'</p><ul>';
 		foreach ($result['unresolved'] as $item)
-			$html .= '<li>'.dimension_availability_h($item['label'].': '.$item['text']).'</li>';
+			$html .= '<li>'.dimension_html_text($item['label'].': '.$item['text']).'</li>';
 		$html .= '</ul>';
 	}
 	$observed = $result['registered_at'] === null ? _('The commitment register has not observed any order yet.')
 		: sprintf(_('The commitment register last observed an order at %s; orders saved since then are not counted.'), $result['registered_at']);
-	$html .= '<p style="font-size:90%;">'.dimension_availability_h($result['label'].' '.$observed).'</p></div>';
+	$html .= '<p style="font-size:90%;">'.dimension_html_text($result['label'].' '.$observed).'</p></div>';
 	return $html;
 }
 

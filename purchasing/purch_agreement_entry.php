@@ -19,6 +19,7 @@ include_once($path_to_root . '/includes/data_checks.inc');
 include_once($path_to_root . '/includes/ui.inc');
 include_once($path_to_root . '/includes/ui/ui_lists.inc');
 include_once($path_to_root . '/purchasing/includes/purchasing_db.inc');
+include_once($path_to_root . '/includes/agreement_rules.inc');
 
 $js = '';
 if ($SysPrefs->use_popup_windows && $SysPrefs->use_popup_search)
@@ -543,7 +544,7 @@ if ($agreement) {
 		$_POST['buyer_id'] = isset($_SESSION['wa_current_user']->loginname) ? $_SESSION['wa_current_user']->loginname : '';
 }
 
-$agreement_types = get_purch_agreement_types();
+$agreement_types = get_agreement_types();
 
 start_form();
 echo '<input type="hidden" name="selected_id" value="' . (int)$selected_id . '">';
@@ -552,7 +553,7 @@ echo '<div style="display:flex;justify-content:space-between;align-items:center;
 echo '<div>';
 echo '<h2 style="margin:0;">' . ($agreement ? htmlspecialchars($agreement['reference']) : _('New Purchase Agreement')) . '</h2>';
 if ($agreement) {
-	echo '<div style="margin-top:6px;">' . purch_agreement_status_badge($agreement['status']) . '</div>';
+	echo '<div style="margin-top:6px;">' . agreement_status_badge($agreement['status']) . '</div>';
 	if ((int)$agreement['rfq_id'] > 0)
 		echo '<div style="margin-top:8px;color:#666;">' . _('Linked RFQ: ') . htmlspecialchars($agreement['rfq_reference']) . '</div>';
 }

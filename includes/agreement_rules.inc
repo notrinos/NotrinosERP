@@ -3,12 +3,44 @@
 	Shared agreement rules.
 
 	One copy of the rules that sales agreements and purchase agreements
-	both follow: what makes an agreement line valid, the badge color of an
-	agreement status, the committed total of an agreement approval draft
-	and how lifecycle commands add metadata to an agreement's custom data.
+	both follow: the agreement types and statuses, what makes an agreement
+	line valid, the badge color and badge of an agreement status, when a draft
+	agreement may go to review, the committed total of an agreement approval
+	draft and how lifecycle commands add metadata to an agreement's custom
+	data.
 	Load this file with require_once from every file that calls one of
 	these functions.
 ***********************************************************************/
+
+/**
+ * Return the agreement types that sales and purchase agreements offer.
+ *
+ * @return array Type code => translated label
+ */
+function get_agreement_types()
+{
+	return array(
+		'blanket_order' => _('Blanket Order'),
+		'framework_agreement' => _('Framework Agreement'),
+		'contract' => _('Contract'),
+	);
+}
+
+/**
+ * Return the agreement statuses that sales and purchase agreements pass through.
+ *
+ * @return array Status code => translated label
+ */
+function get_agreement_statuses()
+{
+	return array(
+		'draft' => _('Draft'),
+		'confirmed' => _('Confirmed'),
+		'active' => _('Active'),
+		'expired' => _('Expired'),
+		'cancelled' => _('Cancelled'),
+	);
+}
 
 /**
  * Validate one agreement line at the service layer.
@@ -68,6 +100,47 @@ function agreement_status_color($status)
 	);
 
 	return isset($colors[$status]) ? $colors[$status] : '#6c757d';
+}
+
+/**
+ * Return the HTML status badge of an agreement: its status label on the status color.
+ *
+ * @param string $status
+ * @return string HTML
+ */
+function agreement_status_badge($status)
+{
+	$statuses = get_agreement_statuses();
+	$label = isset($statuses[$status]) ? $statuses[$status] : $status;
+	$color = agreement_status_color($status);
+
+	return '<span style="display:inline-block;padding:2px 8px;border-radius:3px;font-size:11px;'
+		. 'font-weight:bold;color:#fff;background:' . $color . ';">' . $label . '</span>';
+}
+
+/**
+ * Decide whether a draft agreement may go to review: it is a draft with lines and
+ * no effects yet, every line is valid and names an item, and the stored committed
+ * total equals the total of its lines.
+ *
+ * @param array|false $source Agreement source with 'header', 'lines' and 'effects'
+ * @return bool
+ */
+function agreement_review_valid($source)
+{
+	if (!$source || $source['header']['status'] !== 'draft' || !$source['lines'] || $source['effects'])
+		return false;
+
+	$total = 0;
+	foreach ($source['lines'] as $line) {
+		if (!agreement_line_data_is_valid($line['committed_qty'], $line['unit_price'], $line['discount_percent'],
+			$line['min_qty_per_order'], $line['price_valid_until']) || trim($line['stock_id']) === '')
+			return false;
+		$total += (float)$line['committed_qty'] * (float)$line['unit_price'] * (1 - (float)$line['discount_percent'] / 100);
+	}
+
+	return is_finite($total) && is_numeric($source['header']['total_committed'])
+		&& abs($total - (float)$source['header']['total_committed']) < 0.00000001;
 }
 
 /**

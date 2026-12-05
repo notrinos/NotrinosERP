@@ -21,36 +21,6 @@ require_once __DIR__.'/sales_classification_db.inc';
 // ============================================================================
 
 /**
- * Return the available sales agreement types.
- *
- * @return array
- */
-function get_sales_agreement_types()
-{
-	return array(
-		'blanket_order'       => _('Blanket Order'),
-		'framework_agreement' => _('Framework Agreement'),
-		'contract'            => _('Contract'),
-	);
-}
-
-/**
- * Return the available sales agreement statuses.
- *
- * @return array
- */
-function get_sales_agreement_statuses()
-{
-	return array(
-		'draft'     => _('Draft'),
-		'confirmed' => _('Confirmed'),
-		'active'    => _('Active'),
-		'expired'   => _('Expired'),
-		'cancelled' => _('Cancelled'),
-	);
-}
-
-/**
  * Return statuses that allow header/line editing.
  *
  * @return array
@@ -129,22 +99,6 @@ function get_sales_agreement_id_for_sales_order($order_no)
 	$row = db_fetch($result);
 
 	return $row ? (int)$row['agreement_id'] : 0;
-}
-
-/**
- * Render an HTML status badge for an agreement.
- *
- * @param string $status
- * @return string  HTML string.
- */
-function sales_agreement_status_badge($status)
-{
-	$statuses = get_sales_agreement_statuses();
-	$label    = isset($statuses[$status]) ? $statuses[$status] : $status;
-	$color    = agreement_status_color($status);
-
-	return '<span style="display:inline-block;padding:2px 8px;border-radius:3px;font-size:11px;'
-		. 'font-weight:bold;color:#fff;background:' . $color . ';">' . $label . '</span>';
 }
 
 /**
