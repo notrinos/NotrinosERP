@@ -26,6 +26,7 @@
  * PHP 5.6 compatible syntax. Dates are SQL `Y-m-d`.
  */
 require_once(__DIR__.'/../../includes/value_helpers.inc');
+require_once(__DIR__.'/tracking_result.inc');
 
 /** Largest number of lines one version may hold. */
 function dimension_budget_version_max_lines()
@@ -43,28 +44,6 @@ function dimension_budget_version_max_changes()
 function dimension_budget_version_max_amount()
 {
 	return 1.0E+11;
-}
-
-/** Quote free text for the evidence tables without the page-oriented HTML encoding of `db_escape()`. */
-function dimension_budget_version_quote($value)
-{
-	return "'".db_escape_function((string)$value)."'";
-}
-
-/** Record one stable reason code and its readable text on a result. */
-function dimension_budget_version_fail(&$result, $code, $text)
-{
-	$result['ok'] = false;
-	if (!in_array($code, $result['codes'], true))
-		$result['codes'][] = $code;
-	$result['errors'][] = $text;
-	return $result;
-}
-
-/** A fresh result skeleton for a mutating or answering call (it starts ok; every refusal goes through dimension_budget_version_fail). */
-function dimension_budget_version_result($extra = array())
-{
-	return array_merge(array('ok' => true, 'errors' => array(), 'codes' => array()), $extra);
 }
 
 /**
@@ -158,23 +137,6 @@ function dimension_budget_version_parse_amount($value)
 	return $number == 0 ? 0.0 : $number;
 }
 
-/** Canonical text of an amount, used by every digest. */
-function dimension_budget_version_amount_text($amount)
-{
-	$amount = round((float)$amount, 6);
-	return sprintf('%.6F', $amount == 0 ? 0.0 : $amount);
-}
-
-/** Parse a non-negative integer (an integer or a canonical digit string). */
-function dimension_budget_version_parse_uint($value, $max)
-{
-	if (is_string($value) && preg_match('/^(0|[1-9][0-9]{0,15})$/D', $value))
-		$value = (int)$value;
-	if (!is_int($value) || $value < 0 || $value > $max)
-		return false;
-	return $value;
-}
-
 /** Identity key of one budget line (account, both coordinates and the exact date). */
 function dimension_budget_version_line_key($line)
 {
@@ -203,8 +165,8 @@ function dimension_budget_version_normalize_change($change, $period_from, $perio
 	$account = isset($change['account']) && is_string($change['account']) ? $change['account'] : '';
 	if (!preg_match('/^[\x21-\x7e]{1,15}$/D', $account))
 		return $bad('invalid_account', _('Each change needs a ledger account code of 1 to 15 plain characters.'));
-	$coordinate_1 = dimension_budget_version_parse_uint(isset($change['coordinate_1']) ? $change['coordinate_1'] : 0, 2147483647);
-	$coordinate_2 = dimension_budget_version_parse_uint(isset($change['coordinate_2']) ? $change['coordinate_2'] : 0, 2147483647);
+	$coordinate_1 = dimension_parse_uint(isset($change['coordinate_1']) ? $change['coordinate_1'] : 0, 2147483647);
+	$coordinate_2 = dimension_parse_uint(isset($change['coordinate_2']) ? $change['coordinate_2'] : 0, 2147483647);
 	if ($coordinate_1 === false || $coordinate_2 === false)
 		return $bad('invalid_coordinate', _('Each tracking value coordinate must be 0 (unassigned) or a tracking value number.'));
 	$date = isset($change['period_start']) ? $change['period_start'] : '';
@@ -231,7 +193,7 @@ function dimension_budget_version_content_sha256($version)
 	$lines = array();
 	foreach ($version['lines'] as $line)
 		$lines[] = array((string)$line['account_code'], (int)$line['coordinate_1'], (int)$line['coordinate_2'], (string)$line['period_start'],
-			dimension_budget_version_amount_text($line['amount']), (int)$line['source_rows']);
+			dimension_amount_text($line['amount']), (int)$line['source_rows']);
 	return hash('sha256', json_encode(array('bud2-version', (int)$version['fiscal_year'], (string)$version['version_kind'],
 		$version['basis_sha256'] === null ? null : (string)$version['basis_sha256'], (string)$version['period_from'], (string)$version['period_to'], $lines)));
 }
@@ -357,10 +319,10 @@ function dimension_budget_version_store($fiscal_year, $kind, $basis, $year, $lin
 		$total += $line['amount'];
 	if (!db_query('INSERT INTO '.TB_PREF.'dimension_budget_versions (fiscal_year, version_no, version_kind, basis_version_id, basis_sha256, status,'
 		.' period_from, period_to, line_count, total_amount, content_sha256, commentary, maker_id, created_at) VALUES ('.(int)$fiscal_year.','.$next.','
-		.dimension_budget_version_quote($kind).','.($basis === null ? 'NULL' : (int)$basis['version_id']).','
-		.($basis_sha === null ? 'NULL' : dimension_budget_version_quote($basis_sha)).",'pending',".dimension_budget_version_quote($year['period_from']).','
-		.dimension_budget_version_quote($year['period_to']).','.count($lines).','.dimension_budget_version_amount_text($total).','
-		.dimension_budget_version_quote($sha).','.dimension_budget_version_quote($commentary).','.(int)$actor.',NOW())'))
+		.dimension_sql_literal($kind).','.($basis === null ? 'NULL' : (int)$basis['version_id']).','
+		.($basis_sha === null ? 'NULL' : dimension_sql_literal($basis_sha)).",'pending',".dimension_sql_literal($year['period_from']).','
+		.dimension_sql_literal($year['period_to']).','.count($lines).','.dimension_amount_text($total).','
+		.dimension_sql_literal($sha).','.dimension_sql_literal($commentary).','.(int)$actor.',NOW())'))
 		return false;
 	$version_id = (int)db_insert_id();
 	if ($version_id <= 0)
@@ -368,8 +330,8 @@ function dimension_budget_version_store($fiscal_year, $kind, $basis, $year, $lin
 	foreach (array_chunk($lines, 400) as $chunk) {
 		$values = array();
 		foreach ($chunk as $line)
-			$values[] = '('.$version_id.','.dimension_budget_version_quote($line['account_code']).','.(int)$line['coordinate_1'].','.(int)$line['coordinate_2'].','
-				.dimension_budget_version_quote($line['period_start']).','.dimension_budget_version_amount_text($line['amount']).','.(int)$line['source_rows'].')';
+			$values[] = '('.$version_id.','.dimension_sql_literal($line['account_code']).','.(int)$line['coordinate_1'].','.(int)$line['coordinate_2'].','
+				.dimension_sql_literal($line['period_start']).','.dimension_amount_text($line['amount']).','.(int)$line['source_rows'].')';
 		if (count($values) && !db_query('INSERT INTO '.TB_PREF.'dimension_budget_version_lines (version_id, account_code, coordinate_1, coordinate_2,'
 			.' period_start, amount, source_rows) VALUES '.implode(',', $values)))
 			return false;
@@ -382,9 +344,9 @@ function dimension_budget_version_check_commentary($text, $required, &$result)
 {
 	$text = is_string($text) ? trim($text) : '';
 	if ($required && $text === '')
-		dimension_budget_version_fail($result, 'commentary_required', _('Explain why the budget changes; commentary is required.'));
+		dimension_fail($result, 'commentary_required', _('Explain why the budget changes; commentary is required.'));
 	elseif (strlen($text) > 500)
-		dimension_budget_version_fail($result, 'commentary_too_long', _('The commentary may not be longer than 500 characters.'));
+		dimension_fail($result, 'commentary_too_long', _('The commentary may not be longer than 500 characters.'));
 	return $text;
 }
 
@@ -400,61 +362,61 @@ function dimension_budget_version_check_commentary($text, $required, &$result)
  */
 function dimension_budget_version_capture_baseline($fiscal_year, $commentary = '')
 {
-	$result = dimension_budget_version_result(array('version_id' => 0, 'version_no' => 0, 'line_count' => 0));
+	$result = dimension_result(array('version_id' => 0, 'version_no' => 0, 'line_count' => 0));
 	if (!current_user_has_access('SA_BUDGETENTRY'))
-		return dimension_budget_version_fail($result, 'permission_denied', _('You are not allowed to capture budget baselines.'));
+		return dimension_fail($result, 'permission_denied', _('You are not allowed to capture budget baselines.'));
 	$actor = current_user_id_or_zero();
 	if ($actor <= 0)
-		return dimension_budget_version_fail($result, 'permission_denied', _('The proposing user could not be identified.'));
+		return dimension_fail($result, 'permission_denied', _('The proposing user could not be identified.'));
 	$commentary = dimension_budget_version_check_commentary($commentary, false, $result);
 	if (!$result['ok'])
 		return $result;
 	if (dimension_budget_version_schema_ready() !== true)
-		return dimension_budget_version_fail($result, 'schema_missing', _('The budget version tables are not installed. Upgrade the company database first.'));
+		return dimension_fail($result, 'schema_missing', _('The budget version tables are not installed. Upgrade the company database first.'));
 	if (!begin_transaction())
-		return dimension_budget_version_fail($result, 'unavailable', _('The baseline could not start a transaction.'));
+		return dimension_fail($result, 'unavailable', _('The baseline could not start a transaction.'));
 	$year = dimension_budget_version_year($fiscal_year, true);
 	if (!$year) {
 		cancel_transaction();
-		return dimension_budget_version_fail($result, 'fiscal_year_missing', _('The fiscal year does not exist.'));
+		return dimension_fail($result, 'fiscal_year_missing', _('The fiscal year does not exist.'));
 	}
 	$rows = db_query('SELECT version_id, version_kind, status FROM '.TB_PREF.'dimension_budget_versions WHERE fiscal_year='.(int)$fiscal_year
 		." AND version_kind='baseline' AND status IN ('pending','approved') FOR UPDATE");
 	if ($rows === false || db_num_rows($rows) > 0) {
 		cancel_transaction();
-		return dimension_budget_version_fail($result, $rows === false ? 'unavailable' : 'baseline_exists',
+		return dimension_fail($result, $rows === false ? 'unavailable' : 'baseline_exists',
 			$rows === false ? _('The existing versions could not be read.') : _('This fiscal year already has an open or approved baseline.'));
 	}
 	$source = db_query('SELECT account, COALESCE(dimension_id,0) AS c1, COALESCE(dimension2_id,0) AS c2, tran_date, SUM(amount) AS amount, COUNT(*) AS source_rows FROM '
-		.TB_PREF.'budget_trans WHERE tran_date>='.dimension_budget_version_quote($year['period_from']).' AND tran_date<='.dimension_budget_version_quote($year['period_to'])
+		.TB_PREF.'budget_trans WHERE tran_date>='.dimension_sql_literal($year['period_from']).' AND tran_date<='.dimension_sql_literal($year['period_to'])
 		.' GROUP BY account, c1, c2, tran_date ORDER BY account, c1, c2, tran_date');
 	if ($source === false) {
 		cancel_transaction();
-		return dimension_budget_version_fail($result, 'unavailable', _('The live budget could not be read.'));
+		return dimension_fail($result, 'unavailable', _('The live budget could not be read.'));
 	}
 	$lines = array();
 	while ($row = db_fetch_assoc($source)) {
 		$amount = dimension_budget_version_parse_amount((float)$row['amount']);
 		if (!preg_match('/^[\x21-\x7e]{1,15}$/D', (string)$row['account']) || $amount === false || !is_iso_calendar_date((string)$row['tran_date'])) {
 			cancel_transaction();
-			return dimension_budget_version_fail($result, 'unsupported_budget_row', sprintf(_('The live budget row of account "%s" cannot be versioned; correct it first.'),
+			return dimension_fail($result, 'unsupported_budget_row', sprintf(_('The live budget row of account "%s" cannot be versioned; correct it first.'),
 				preg_replace('/[^\x20-\x7e]/', '?', (string)$row['account'])));
 		}
 		$lines[] = array('account_code' => (string)$row['account'], 'coordinate_1' => (int)$row['c1'], 'coordinate_2' => (int)$row['c2'],
 			'period_start' => (string)$row['tran_date'], 'amount' => $amount, 'source_rows' => (int)$row['source_rows']);
 		if (count($lines) > dimension_budget_version_max_lines()) {
 			cancel_transaction();
-			return dimension_budget_version_fail($result, 'too_many_lines', _('The fiscal year has more budget lines than one version may hold.'));
+			return dimension_fail($result, 'too_many_lines', _('The fiscal year has more budget lines than one version may hold.'));
 		}
 	}
 	if (!count($lines)) {
 		cancel_transaction();
-		return dimension_budget_version_fail($result, 'no_budget', _('The live budget of this fiscal year has no rows to capture.'));
+		return dimension_fail($result, 'no_budget', _('The live budget of this fiscal year has no rows to capture.'));
 	}
 	$version_id = dimension_budget_version_store($fiscal_year, 'baseline', null, $year, $lines, $commentary, $actor);
 	if ($version_id === false || !commit_transaction()) {
 		cancel_transaction();
-		return dimension_budget_version_fail($result, 'unavailable', _('The baseline could not be recorded.'));
+		return dimension_fail($result, 'unavailable', _('The baseline could not be recorded.'));
 	}
 	$loaded = dimension_budget_version_load($version_id, false, false);
 	$result['ok'] = true;
@@ -473,19 +435,19 @@ function dimension_budget_version_capture_baseline($fiscal_year, $commentary = '
  */
 function dimension_budget_version_apply_changes($basis_lines, $changes)
 {
-	$result = dimension_budget_version_result(array('ok' => true, 'lines' => array(), 'changed' => 0, 'added_keys' => array()));
+	$result = dimension_result(array('ok' => true, 'lines' => array(), 'changed' => 0, 'added_keys' => array()));
 	$lines = $basis_lines;
 	$touched = array();
 	foreach ($changes as $change) {
 		$key = dimension_budget_version_line_key($change);
 		if (isset($touched[$key])) {
-			dimension_budget_version_fail($result, 'duplicate_change', sprintf(_('The line of account %s dated %s is changed more than once.'), $change['account_code'], $change['period_start']));
+			dimension_fail($result, 'duplicate_change', sprintf(_('The line of account %s dated %s is changed more than once.'), $change['account_code'], $change['period_start']));
 			continue;
 		}
 		$touched[$key] = true;
 		if ($change['amount'] === null) {
 			if (!isset($lines[$key])) {
-				dimension_budget_version_fail($result, 'remove_absent', sprintf(_('The line of account %s dated %s does not exist, so it cannot be removed.'), $change['account_code'], $change['period_start']));
+				dimension_fail($result, 'remove_absent', sprintf(_('The line of account %s dated %s does not exist, so it cannot be removed.'), $change['account_code'], $change['period_start']));
 				continue;
 			}
 			unset($lines[$key]);
@@ -494,7 +456,7 @@ function dimension_budget_version_apply_changes($basis_lines, $changes)
 		}
 		if (!isset($lines[$key]))
 			$result['added_keys'][] = $key;
-		elseif (dimension_budget_version_amount_text($lines[$key]['amount']) === dimension_budget_version_amount_text($change['amount']))
+		elseif (dimension_amount_text($lines[$key]['amount']) === dimension_amount_text($change['amount']))
 			continue;
 		$lines[$key] = array('account_code' => $change['account_code'], 'coordinate_1' => $change['coordinate_1'], 'coordinate_2' => $change['coordinate_2'],
 			'period_start' => $change['period_start'], 'amount' => $change['amount'], 'source_rows' => isset($lines[$key]) ? $lines[$key]['source_rows'] : 1);
@@ -527,14 +489,14 @@ function dimension_budget_version_check_references($changes, &$result)
 	if (count($accounts)) {
 		$list = array();
 		foreach (array_keys($accounts) as $account)
-			$list[] = dimension_budget_version_quote($account);
+			$list[] = dimension_sql_literal($account);
 		$rows = db_query('SELECT account_code FROM '.TB_PREF.'chart_master WHERE account_code IN ('.implode(',', $list).')');
 		$found = array();
 		while ($rows && ($row = db_fetch_row($rows)))
 			$found[strtolower((string)$row[0])] = true;
 		foreach (array_keys($accounts) as $account)
 			if (!isset($found[strtolower($account)]))
-				dimension_budget_version_fail($result, 'account_missing', sprintf(_('The ledger account %s does not exist.'), $account));
+				dimension_fail($result, 'account_missing', sprintf(_('The ledger account %s does not exist.'), $account));
 	}
 	if (count($dimensions)) {
 		$rows = db_query('SELECT id, type_ FROM '.TB_PREF.'dimensions WHERE id IN ('.implode(',', array_map('intval', array_keys($dimensions))).')');
@@ -545,9 +507,9 @@ function dimension_budget_version_check_references($changes, &$result)
 			foreach (array(1 => 'coordinate_1', 2 => 'coordinate_2') as $axis => $field)
 				if ($change[$field] > 0) {
 					if (!isset($types[$change[$field]]))
-						dimension_budget_version_fail($result, 'dimension_missing', sprintf(_('Tracking value #%d does not exist.'), $change[$field]));
+						dimension_fail($result, 'dimension_missing', sprintf(_('Tracking value #%d does not exist.'), $change[$field]));
 					elseif ($types[$change[$field]] !== $axis)
-						dimension_budget_version_fail($result, 'dimension_axis', sprintf(_('Tracking value #%d does not belong to tracking category %d.'), $change[$field], $axis));
+						dimension_fail($result, 'dimension_axis', sprintf(_('Tracking value #%d does not belong to tracking category %d.'), $change[$field], $axis));
 				}
 	}
 }
@@ -563,47 +525,47 @@ function dimension_budget_version_check_references($changes, &$result)
  */
 function dimension_budget_version_propose_revision($fiscal_year, $basis_version_id, $changes, $commentary)
 {
-	$result = dimension_budget_version_result(array('duplicate' => false, 'version_id' => 0, 'version_no' => 0, 'changed' => 0));
+	$result = dimension_result(array('duplicate' => false, 'version_id' => 0, 'version_no' => 0, 'changed' => 0));
 	if (!current_user_has_access('SA_BUDGETENTRY'))
-		return dimension_budget_version_fail($result, 'permission_denied', _('You are not allowed to propose budget revisions.'));
+		return dimension_fail($result, 'permission_denied', _('You are not allowed to propose budget revisions.'));
 	$actor = current_user_id_or_zero();
 	if ($actor <= 0)
-		return dimension_budget_version_fail($result, 'permission_denied', _('The proposing user could not be identified.'));
+		return dimension_fail($result, 'permission_denied', _('The proposing user could not be identified.'));
 	$commentary = dimension_budget_version_check_commentary($commentary, true, $result);
 	if (!is_array($changes) || !count($changes))
-		dimension_budget_version_fail($result, 'no_changes', _('A revision needs at least one change.'));
+		dimension_fail($result, 'no_changes', _('A revision needs at least one change.'));
 	elseif (count($changes) > dimension_budget_version_max_changes())
-		dimension_budget_version_fail($result, 'too_many_changes', sprintf(_('A revision may carry at most %d changes.'), dimension_budget_version_max_changes()));
+		dimension_fail($result, 'too_many_changes', sprintf(_('A revision may carry at most %d changes.'), dimension_budget_version_max_changes()));
 	if (!$result['ok'])
 		return $result;
 	if (dimension_budget_version_schema_ready() !== true)
-		return dimension_budget_version_fail($result, 'schema_missing', _('The budget version tables are not installed. Upgrade the company database first.'));
+		return dimension_fail($result, 'schema_missing', _('The budget version tables are not installed. Upgrade the company database first.'));
 	if (!begin_transaction())
-		return dimension_budget_version_fail($result, 'unavailable', _('The revision could not start a transaction.'));
+		return dimension_fail($result, 'unavailable', _('The revision could not start a transaction.'));
 	$year = dimension_budget_version_year($fiscal_year, true);
 	if (!$year) {
 		cancel_transaction();
-		return dimension_budget_version_fail($result, 'fiscal_year_missing', _('The fiscal year does not exist.'));
+		return dimension_fail($result, 'fiscal_year_missing', _('The fiscal year does not exist.'));
 	}
 	$basis = dimension_budget_version_load($basis_version_id, true);
 	$latest = dimension_budget_version_latest_approved($fiscal_year);
 	if (!$basis || (int)$basis['fiscal_year'] !== (int)$fiscal_year || $basis['status'] !== 'approved') {
 		cancel_transaction();
-		return dimension_budget_version_fail($result, 'basis_invalid', _('A revision must build on an approved version of the same fiscal year.'));
+		return dimension_fail($result, 'basis_invalid', _('A revision must build on an approved version of the same fiscal year.'));
 	}
 	if (!$latest || (int)$latest['version_id'] !== (int)$basis['version_id']) {
 		cancel_transaction();
-		return dimension_budget_version_fail($result, 'stale_basis', _('A newer version has been approved since; build the revision on the latest approved version.'));
+		return dimension_fail($result, 'stale_basis', _('A newer version has been approved since; build the revision on the latest approved version.'));
 	}
 	if (!dimension_budget_version_intact($basis)) {
 		cancel_transaction();
-		return dimension_budget_version_fail($result, 'version_tampered', _('The stored basis version no longer matches its digest and cannot be revised.'));
+		return dimension_fail($result, 'version_tampered', _('The stored basis version no longer matches its digest and cannot be revised.'));
 	}
 	$normal = array();
 	foreach ($changes as $change) {
 		$checked = dimension_budget_version_normalize_change($change, $basis['period_from'], $basis['period_to']);
 		if (!$checked['ok']) {
-			dimension_budget_version_fail($result, $checked['code'], $checked['text']);
+			dimension_fail($result, $checked['code'], $checked['text']);
 			continue;
 		}
 		$normal[] = $checked['line'];
@@ -629,17 +591,17 @@ function dimension_budget_version_propose_revision($fiscal_year, $basis_version_
 	}
 	if ($applied['changed'] === 0) {
 		cancel_transaction();
-		return dimension_budget_version_fail($result, 'no_change', _('The proposal does not change any line of its basis.'));
+		return dimension_fail($result, 'no_change', _('The proposal does not change any line of its basis.'));
 	}
 	if (count($applied['lines']) > dimension_budget_version_max_lines()) {
 		cancel_transaction();
-		return dimension_budget_version_fail($result, 'too_many_lines', _('The revision would hold more budget lines than one version may.'));
+		return dimension_fail($result, 'too_many_lines', _('The revision would hold more budget lines than one version may.'));
 	}
 	$sorted = dimension_budget_version_sort_lines($applied['lines']);
 	$sha = dimension_budget_version_content_sha256(array('fiscal_year' => $fiscal_year, 'version_kind' => 'revision', 'basis_sha256' => $basis['content_sha256'],
 		'period_from' => $year['period_from'], 'period_to' => $year['period_to'], 'lines' => $sorted));
 	$existing = db_query('SELECT version_id, version_no FROM '.TB_PREF.'dimension_budget_versions WHERE fiscal_year='.(int)$fiscal_year.' AND content_sha256='
-		.dimension_budget_version_quote($sha)." AND status IN ('pending','approved') LIMIT 1 FOR UPDATE");
+		.dimension_sql_literal($sha)." AND status IN ('pending','approved') LIMIT 1 FOR UPDATE");
 	$found = $existing ? db_fetch_assoc($existing) : false;
 	if ($found) {
 		cancel_transaction();
@@ -652,7 +614,7 @@ function dimension_budget_version_propose_revision($fiscal_year, $basis_version_
 	$version_id = dimension_budget_version_store($fiscal_year, 'revision', $basis, $year, $sorted, $commentary, $actor);
 	if ($version_id === false || !commit_transaction()) {
 		cancel_transaction();
-		return dimension_budget_version_fail($result, 'unavailable', _('The revision could not be recorded.'));
+		return dimension_fail($result, 'unavailable', _('The revision could not be recorded.'));
 	}
 	$loaded = dimension_budget_version_load($version_id, false, false);
 	$result['ok'] = true;
@@ -674,61 +636,61 @@ function dimension_budget_version_propose_revision($fiscal_year, $basis_version_
  */
 function dimension_budget_version_decide($version_id, $decision, $note = '')
 {
-	$result = dimension_budget_version_result(array('status' => ''));
+	$result = dimension_result(array('status' => ''));
 	if (!current_user_has_access('SA_BUDGETENTRY'))
-		return dimension_budget_version_fail($result, 'permission_denied', _('You are not allowed to decide budget versions.'));
+		return dimension_fail($result, 'permission_denied', _('You are not allowed to decide budget versions.'));
 	if (!in_array($decision, array('approve', 'reject'), true))
-		return dimension_budget_version_fail($result, 'invalid_decision', _('The decision must be approve or reject.'));
+		return dimension_fail($result, 'invalid_decision', _('The decision must be approve or reject.'));
 	$actor = current_user_id_or_zero();
 	if ($actor <= 0)
-		return dimension_budget_version_fail($result, 'permission_denied', _('The deciding user could not be identified.'));
+		return dimension_fail($result, 'permission_denied', _('The deciding user could not be identified.'));
 	$note = is_string($note) ? trim($note) : '';
 	if (strlen($note) > 200)
-		return dimension_budget_version_fail($result, 'note_too_long', _('The decision note may not be longer than 200 characters.'));
+		return dimension_fail($result, 'note_too_long', _('The decision note may not be longer than 200 characters.'));
 	if (dimension_budget_version_schema_ready() !== true)
-		return dimension_budget_version_fail($result, 'schema_missing', _('The budget version tables are not installed. Upgrade the company database first.'));
+		return dimension_fail($result, 'schema_missing', _('The budget version tables are not installed. Upgrade the company database first.'));
 	if (!begin_transaction())
-		return dimension_budget_version_fail($result, 'unavailable', _('The decision could not start a transaction.'));
+		return dimension_fail($result, 'unavailable', _('The decision could not start a transaction.'));
 	$peek = dimension_budget_version_load($version_id, false, false);
 	if (!$peek || !dimension_budget_version_year($peek['fiscal_year'], true)) {
 		cancel_transaction();
-		return dimension_budget_version_fail($result, 'not_pending', _('Only a proposed budget version can be decided.'));
+		return dimension_fail($result, 'not_pending', _('Only a proposed budget version can be decided.'));
 	}
 	$version = dimension_budget_version_load($version_id, true);
 	if (!$version || $version['status'] !== 'pending') {
 		cancel_transaction();
-		return dimension_budget_version_fail($result, 'not_pending', _('Only a proposed budget version can be decided.'));
+		return dimension_fail($result, 'not_pending', _('Only a proposed budget version can be decided.'));
 	}
 	if ((int)$version['maker_id'] === $actor) {
 		cancel_transaction();
-		return dimension_budget_version_fail($result, 'maker_checker', _('The proposing user cannot decide the same budget version; ask an independent checker.'));
+		return dimension_fail($result, 'maker_checker', _('The proposing user cannot decide the same budget version; ask an independent checker.'));
 	}
 	$status = $decision === 'approve' ? 'approved' : 'rejected';
 	if ($decision === 'approve') {
 		if (!dimension_budget_version_intact($version)) {
 			cancel_transaction();
-			return dimension_budget_version_fail($result, 'version_tampered', _('The stored version no longer matches its digest and cannot be approved.'));
+			return dimension_fail($result, 'version_tampered', _('The stored version no longer matches its digest and cannot be approved.'));
 		}
 		if ($version['version_kind'] === 'revision') {
 			$latest = dimension_budget_version_latest_approved($version['fiscal_year'], true);
 			$basis = dimension_budget_version_load($version['basis_version_id'], true);
 			if (!$latest || !$basis || (int)$latest['version_id'] !== (int)$version['basis_version_id'] || $basis['status'] !== 'approved') {
 				cancel_transaction();
-				return dimension_budget_version_fail($result, 'stale_basis', _('A newer version has been approved since this revision was proposed; propose it again on the latest approved version.'));
+				return dimension_fail($result, 'stale_basis', _('A newer version has been approved since this revision was proposed; propose it again on the latest approved version.'));
 			}
 			if ($basis['content_sha256'] !== $version['basis_sha256'] || !dimension_budget_version_intact($basis)) {
 				cancel_transaction();
-				return dimension_budget_version_fail($result, 'version_tampered', _('The basis of this revision no longer matches its digest and the revision cannot be approved.'));
+				return dimension_fail($result, 'version_tampered', _('The basis of this revision no longer matches its digest and the revision cannot be approved.'));
 			}
 		} elseif (dimension_budget_version_latest_approved($version['fiscal_year'], true)) {
 			cancel_transaction();
-			return dimension_budget_version_fail($result, 'baseline_exists', _('This fiscal year already has an approved version; a baseline cannot follow it.'));
+			return dimension_fail($result, 'baseline_exists', _('This fiscal year already has an approved version; a baseline cannot follow it.'));
 		}
 	}
-	if (db_query('UPDATE '.TB_PREF.'dimension_budget_versions SET status='.dimension_budget_version_quote($status).', checker_id='.$actor.', decision_note='
-		.dimension_budget_version_quote($note).', decided_at=NOW() WHERE version_id='.(int)$version_id." AND status='pending'") === false || !commit_transaction()) {
+	if (db_query('UPDATE '.TB_PREF.'dimension_budget_versions SET status='.dimension_sql_literal($status).', checker_id='.$actor.', decision_note='
+		.dimension_sql_literal($note).', decided_at=NOW() WHERE version_id='.(int)$version_id." AND status='pending'") === false || !commit_transaction()) {
 		cancel_transaction();
-		return dimension_budget_version_fail($result, 'unavailable', _('The decision could not be recorded.'));
+		return dimension_fail($result, 'unavailable', _('The decision could not be recorded.'));
 	}
 	dimension_budget_version_verified(0, null);
 	$result['ok'] = true;
@@ -763,41 +725,41 @@ function dimension_budget_version_active($fiscal_year, $lock = false)
  */
 function dimension_budget_version_activate($fiscal_year, $version_id, $reason)
 {
-	$result = dimension_budget_version_result(array('duplicate' => false, 'version_id' => 0));
+	$result = dimension_result(array('duplicate' => false, 'version_id' => 0));
 	if (!current_user_has_access('SA_BUDGETENTRY'))
-		return dimension_budget_version_fail($result, 'permission_denied', _('You are not allowed to change the active budget comparison.'));
+		return dimension_fail($result, 'permission_denied', _('You are not allowed to change the active budget comparison.'));
 	$actor = current_user_id_or_zero();
 	if ($actor <= 0)
-		return dimension_budget_version_fail($result, 'permission_denied', _('The acting user could not be identified.'));
+		return dimension_fail($result, 'permission_denied', _('The acting user could not be identified.'));
 	$reason = is_string($reason) ? trim($reason) : '';
 	if ($reason === '' || strlen($reason) > 200)
-		return dimension_budget_version_fail($result, 'reason_required', _('Give a reason of 1 to 200 characters for the active comparison.'));
-	$version_id = $version_id === null || $version_id === '' ? 0 : dimension_budget_version_parse_uint($version_id, 9007199254740991);
+		return dimension_fail($result, 'reason_required', _('Give a reason of 1 to 200 characters for the active comparison.'));
+	$version_id = $version_id === null || $version_id === '' ? 0 : dimension_parse_uint($version_id, 9007199254740991);
 	if ($version_id === false)
-		return dimension_budget_version_fail($result, 'invalid_version', _('The version could not be read.'));
+		return dimension_fail($result, 'invalid_version', _('The version could not be read.'));
 	if (dimension_budget_version_schema_ready() !== true)
-		return dimension_budget_version_fail($result, 'schema_missing', _('The budget version tables are not installed. Upgrade the company database first.'));
+		return dimension_fail($result, 'schema_missing', _('The budget version tables are not installed. Upgrade the company database first.'));
 	if (!begin_transaction())
-		return dimension_budget_version_fail($result, 'unavailable', _('The activation could not start a transaction.'));
+		return dimension_fail($result, 'unavailable', _('The activation could not start a transaction.'));
 	if (!dimension_budget_version_year($fiscal_year, true)) {
 		cancel_transaction();
-		return dimension_budget_version_fail($result, 'fiscal_year_missing', _('The fiscal year does not exist.'));
+		return dimension_fail($result, 'fiscal_year_missing', _('The fiscal year does not exist.'));
 	}
 	if ($version_id > 0) {
 		$version = dimension_budget_version_load($version_id, true);
 		if (!$version || (int)$version['fiscal_year'] !== (int)$fiscal_year || $version['status'] !== 'approved') {
 			cancel_transaction();
-			return dimension_budget_version_fail($result, 'version_not_approved', _('Only an approved version of this fiscal year can become the active comparison.'));
+			return dimension_fail($result, 'version_not_approved', _('Only an approved version of this fiscal year can become the active comparison.'));
 		}
 		if (!dimension_budget_version_intact($version)) {
 			cancel_transaction();
-			return dimension_budget_version_fail($result, 'version_tampered', _('The stored version no longer matches its digest and cannot become the active comparison.'));
+			return dimension_fail($result, 'version_tampered', _('The stored version no longer matches its digest and cannot become the active comparison.'));
 		}
 	}
 	$current = dimension_budget_version_active($fiscal_year, true);
 	if ($current === false) {
 		cancel_transaction();
-		return dimension_budget_version_fail($result, 'unavailable', _('The current activation could not be read.'));
+		return dimension_fail($result, 'unavailable', _('The current activation could not be read.'));
 	}
 	if ((int)$current === $version_id) {
 		cancel_transaction();
@@ -807,9 +769,9 @@ function dimension_budget_version_activate($fiscal_year, $version_id, $reason)
 		return $result;
 	}
 	if (!db_query('INSERT INTO '.TB_PREF.'dimension_budget_activations (fiscal_year, version_id, reason, actor_id, created_at) VALUES ('.(int)$fiscal_year.','
-		.($version_id > 0 ? $version_id : 'NULL').','.dimension_budget_version_quote($reason).','.$actor.',NOW())') || !commit_transaction()) {
+		.($version_id > 0 ? $version_id : 'NULL').','.dimension_sql_literal($reason).','.$actor.',NOW())') || !commit_transaction()) {
 		cancel_transaction();
-		return dimension_budget_version_fail($result, 'unavailable', _('The activation could not be recorded.'));
+		return dimension_fail($result, 'unavailable', _('The activation could not be recorded.'));
 	}
 	dimension_budget_version_verified(0, null);
 	$result['ok'] = true;
@@ -872,26 +834,26 @@ function dimension_budget_version_activations($fiscal_year = 0, $limit = 50)
  */
 function dimension_budget_version_compare($left_id, $right_id, $limit = 500)
 {
-	$result = dimension_budget_version_result(array('counts' => array('same' => 0, 'changed' => 0, 'added' => 0, 'removed' => 0, 'zero_vs_absent' => 0),
+	$result = dimension_result(array('counts' => array('same' => 0, 'changed' => 0, 'added' => 0, 'removed' => 0, 'zero_vs_absent' => 0),
 		'rows' => array(), 'truncated' => false));
 	if (!current_user_has_access('SA_BUDGETENTRY'))
-		return dimension_budget_version_fail($result, 'permission_denied', _('You are not allowed to compare budget versions.'));
+		return dimension_fail($result, 'permission_denied', _('You are not allowed to compare budget versions.'));
 	if (dimension_budget_version_schema_ready() !== true)
-		return dimension_budget_version_fail($result, 'schema_missing', _('The budget version tables are not installed. Upgrade the company database first.'));
+		return dimension_fail($result, 'schema_missing', _('The budget version tables are not installed. Upgrade the company database first.'));
 	$left = dimension_budget_version_load($left_id);
 	if (!$left || !dimension_budget_version_intact($left))
-		return dimension_budget_version_fail($result, 'version_unavailable', _('The first version does not exist or no longer matches its digest.'));
+		return dimension_fail($result, 'version_unavailable', _('The first version does not exist or no longer matches its digest.'));
 	if ((int)$right_id > 0) {
 		$right = dimension_budget_version_load($right_id);
 		if (!$right || (int)$right['fiscal_year'] !== (int)$left['fiscal_year'] || !dimension_budget_version_intact($right))
-			return dimension_budget_version_fail($result, 'version_unavailable', _('The second version does not exist, belongs to another fiscal year or no longer matches its digest.'));
+			return dimension_fail($result, 'version_unavailable', _('The second version does not exist, belongs to another fiscal year or no longer matches its digest.'));
 		$right_lines = $right['lines'];
 	} else {
 		$source = db_query('SELECT account, COALESCE(dimension_id,0) AS c1, COALESCE(dimension2_id,0) AS c2, tran_date, SUM(amount) AS amount, COUNT(*) AS source_rows FROM '
-			.TB_PREF.'budget_trans WHERE tran_date>='.dimension_budget_version_quote($left['period_from']).' AND tran_date<='.dimension_budget_version_quote($left['period_to'])
+			.TB_PREF.'budget_trans WHERE tran_date>='.dimension_sql_literal($left['period_from']).' AND tran_date<='.dimension_sql_literal($left['period_to'])
 			.' GROUP BY account, c1, c2, tran_date');
 		if ($source === false)
-			return dimension_budget_version_fail($result, 'unavailable', _('The live budget could not be read.'));
+			return dimension_fail($result, 'unavailable', _('The live budget could not be read.'));
 		$right_lines = array();
 		while ($row = db_fetch_assoc($source))
 			$right_lines[] = array('account_code' => (string)$row['account'], 'coordinate_1' => (int)$row['c1'], 'coordinate_2' => (int)$row['c2'],
@@ -905,7 +867,7 @@ function dimension_budget_version_compare($left_id, $right_id, $limit = 500)
 		$a = isset($left_index[$key]) ? $left_index[$key] : null;
 		$b = isset($right_index[$key]) ? $right_index[$key] : null;
 		if ($a !== null && $b !== null) {
-			if (dimension_budget_version_amount_text($a['amount']) === dimension_budget_version_amount_text($b['amount'])) {
+			if (dimension_amount_text($a['amount']) === dimension_amount_text($b['amount'])) {
 				$result['counts']['same']++;
 				continue;
 			}
@@ -945,8 +907,8 @@ function dimension_budget_version_active_in_range($first, $last)
 		return $remembered;
 	$rows = db_query('SELECT a.fiscal_year, a.version_id, f.`begin` AS period_from, f.`end` AS period_to FROM '.TB_PREF.'dimension_budget_activations a INNER JOIN '
 		.TB_PREF.'fiscal_year f ON f.id=a.fiscal_year WHERE a.version_id IS NOT NULL AND a.activation_id=(SELECT MAX(x.activation_id) FROM '
-		.TB_PREF.'dimension_budget_activations x WHERE x.fiscal_year=a.fiscal_year) AND f.`begin`<='.dimension_budget_version_quote($last)
-		.' AND f.`end`>='.dimension_budget_version_quote($first).' ORDER BY a.fiscal_year');
+		.TB_PREF.'dimension_budget_activations x WHERE x.fiscal_year=a.fiscal_year) AND f.`begin`<='.dimension_sql_literal($last)
+		.' AND f.`end`>='.dimension_sql_literal($first).' ORDER BY a.fiscal_year');
 	if ($rows === false)
 		return false;
 	$active = array();
@@ -1011,8 +973,8 @@ function dimension_budget_version_overlay($rows, $account, $scope1, $scope2, $fi
 		$low = strcmp($first, $year['period_from']) > 0 ? $first : $year['period_from'];
 		$high = strcmp($last, $year['period_to']) < 0 ? $last : $year['period_to'];
 		$sql = 'SELECT period_start, coordinate_1, coordinate_2, amount FROM '.TB_PREF.'dimension_budget_version_lines WHERE version_id='.(int)$year['version_id']
-			.' AND account_code='.dimension_budget_version_quote($account).' AND period_start>='.dimension_budget_version_quote($low)
-			.' AND period_start<='.dimension_budget_version_quote($high);
+			.' AND account_code='.dimension_sql_literal($account).' AND period_start>='.dimension_sql_literal($low)
+			.' AND period_start<='.dimension_sql_literal($high);
 		if ((int)$scope1 !== 0)
 			$sql .= ' AND coordinate_1='.((int)$scope1 < 0 ? 0 : (int)$scope1);
 		if ((int)$scope2 !== 0)

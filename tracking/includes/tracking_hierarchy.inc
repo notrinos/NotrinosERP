@@ -22,6 +22,7 @@
  * PHP 5.6 compatible syntax. Dates are SQL `Y-m-d`.
  */
 require_once(__DIR__.'/../../includes/value_helpers.inc');
+require_once(__DIR__.'/tracking_result.inc');
 
 /** Largest number of members one hierarchy version may hold. */
 function dimension_hier_max_members()
@@ -44,28 +45,6 @@ function dimension_hier_has_access($areas)
 		if (!user_check_access($area))
 			return false;
 	return true;
-}
-
-/** Quote free text for the evidence tables. */
-function dimension_hier_quote($value)
-{
-	return "'".db_escape_function((string)$value)."'";
-}
-
-/** A fresh result skeleton (it starts ok; every refusal goes through dimension_hier_fail). */
-function dimension_hier_result($extra = array())
-{
-	return array_merge(array('ok' => true, 'errors' => array(), 'codes' => array()), $extra);
-}
-
-/** Record one stable reason code and its readable text on a result. */
-function dimension_hier_fail(&$result, $code, $text)
-{
-	$result['ok'] = false;
-	if (!in_array($code, $result['codes'], true))
-		$result['codes'][] = $code;
-	$result['errors'][] = $text;
-	return $result;
 }
 
 /** Today as a SQL date (the application's own clock). */
@@ -255,16 +234,16 @@ function dimension_hier_normalize_changes($changes, &$result)
 {
 	$out = array();
 	if (!is_array($changes) || !count($changes)) {
-		dimension_hier_fail($result, 'no_changes', _('Propose at least one hierarchy change.'));
+		dimension_fail($result, 'no_changes', _('Propose at least one hierarchy change.'));
 		return $out;
 	}
 	if (count($changes) > dimension_hier_max_members()) {
-		dimension_hier_fail($result, 'too_many_members', _('The proposal carries more members than one hierarchy may hold.'));
+		dimension_fail($result, 'too_many_members', _('The proposal carries more members than one hierarchy may hold.'));
 		return $out;
 	}
 	foreach ($changes as $change) {
 		if (!is_array($change) || array_diff(array_keys($change), array('member', 'parent')) || !array_key_exists('member', $change)) {
-			dimension_hier_fail($result, 'invalid_change', _('A hierarchy change holds an unknown or missing field.'));
+			dimension_fail($result, 'invalid_change', _('A hierarchy change holds an unknown or missing field.'));
 			return array();
 		}
 		$member = $change['member'];
@@ -274,11 +253,11 @@ function dimension_hier_normalize_changes($changes, &$result)
 		if (is_string($parent) && preg_match('/^(0|[1-9][0-9]{0,9})$/D', $parent))
 			$parent = (int)$parent;
 		if (!is_int($member) || $member < 1 || ($parent !== null && $parent !== '' && (!is_int($parent) || $parent < 0))) {
-			dimension_hier_fail($result, 'invalid_change', _('A hierarchy change needs a tracking value identity and a parent identity (0 for none) or null to remove the member.'));
+			dimension_fail($result, 'invalid_change', _('A hierarchy change needs a tracking value identity and a parent identity (0 for none) or null to remove the member.'));
 			return array();
 		}
 		if (isset($out[$member])) {
-			dimension_hier_fail($result, 'duplicate_change', _('A tracking value is proposed twice.'));
+			dimension_fail($result, 'duplicate_change', _('A tracking value is proposed twice.'));
 			return array();
 		}
 		$out[$member] = ($parent === null || $parent === '') ? null : $parent;
@@ -299,41 +278,41 @@ function dimension_hier_normalize_changes($changes, &$result)
  */
 function dimension_hier_propose($axis, $changes, $effective_from, $parent_policy, $commentary, $retroactive = false)
 {
-	$result = dimension_hier_result(array('version_id' => 0, 'version_no' => 0, 'member_count' => 0));
+	$result = dimension_result(array('version_id' => 0, 'version_no' => 0, 'member_count' => 0));
 	if (!dimension_hier_has_access(array('SA_DIMENSION')))
-		return dimension_hier_fail($result, 'permission_denied', _('You are not allowed to propose tracking hierarchies.'));
+		return dimension_fail($result, 'permission_denied', _('You are not allowed to propose tracking hierarchies.'));
 	$actor = current_user_id_or_zero();
 	if ($actor <= 0)
-		return dimension_hier_fail($result, 'permission_denied', _('The proposing user could not be identified.'));
+		return dimension_fail($result, 'permission_denied', _('The proposing user could not be identified.'));
 	if ($axis !== 1 && $axis !== 2)
-		return dimension_hier_fail($result, 'invalid_axis', _('The axis must be category 1 or 2.'));
+		return dimension_fail($result, 'invalid_axis', _('The axis must be category 1 or 2.'));
 	$commentary = is_string($commentary) ? trim($commentary) : '';
 	if ($commentary === '' || strlen($commentary) > 500)
-		dimension_hier_fail($result, 'commentary_required', _('Commentary of 1 to 500 characters is required.'));
+		dimension_fail($result, 'commentary_required', _('Commentary of 1 to 500 characters is required.'));
 	if (!in_array($parent_policy, dimension_hier_policies(), true))
-		dimension_hier_fail($result, 'invalid_policy', _('The parent posting policy must be allowed or leaf_only.'));
+		dimension_fail($result, 'invalid_policy', _('The parent posting policy must be allowed or leaf_only.'));
 	if (!is_iso_calendar_date((string)$effective_from))
-		dimension_hier_fail($result, 'invalid_date', _('The effective date is not valid.'));
+		dimension_fail($result, 'invalid_date', _('The effective date is not valid.'));
 	$normalized = dimension_hier_normalize_changes($changes, $result);
 	if (!$result['ok'])
 		return $result;
 	if ($effective_from < dimension_hier_today() && $retroactive !== true)
-		return dimension_hier_fail($result, 'retroactive_requires_flag', _('The effective date is before today; a retroactive structure must be marked retroactive on purpose.'));
+		return dimension_fail($result, 'retroactive_requires_flag', _('The effective date is before today; a retroactive structure must be marked retroactive on purpose.'));
 	if (dimension_hier_schema_ready() !== true)
-		return dimension_hier_fail($result, 'schema_missing', _('The hierarchy tables are not installed. Upgrade the company database first.'));
+		return dimension_fail($result, 'schema_missing', _('The hierarchy tables are not installed. Upgrade the company database first.'));
 	if (!begin_transaction())
-		return dimension_hier_fail($result, 'unavailable', _('The proposal could not start a transaction.'));
+		return dimension_fail($result, 'unavailable', _('The proposal could not start a transaction.'));
 	$basis = dimension_hier_latest_approved($axis, true);
 	$members = array();
 	if ($basis) {
 		$loaded = dimension_hier_load($basis['version_id'], true);
 		if (!$loaded || !dimension_hier_intact($loaded)) {
 			cancel_transaction();
-			return dimension_hier_fail($result, 'version_tampered', _('The basis hierarchy no longer matches its digest.'));
+			return dimension_fail($result, 'version_tampered', _('The basis hierarchy no longer matches its digest.'));
 		}
 		if ($effective_from <= $basis['effective_from']) {
 			cancel_transaction();
-			return dimension_hier_fail($result, 'effective_not_after_basis', _('A new structure must take effect after its basis; history is never rewritten by an earlier date.'));
+			return dimension_fail($result, 'effective_not_after_basis', _('A new structure must take effect after its basis; history is never rewritten by an earlier date.'));
 		}
 		$members = $loaded['members'];
 	}
@@ -342,7 +321,7 @@ function dimension_hier_propose($axis, $changes, $effective_from, $parent_policy
 		if ($parent === null) {
 			if (!isset($members[$member])) {
 				cancel_transaction();
-				return dimension_hier_fail($result, 'remove_absent', _('A tracking value that is not in the basis cannot be removed.'));
+				return dimension_fail($result, 'remove_absent', _('A tracking value that is not in the basis cannot be removed.'));
 			}
 			unset($members[$member]);
 			$changed++;
@@ -352,7 +331,7 @@ function dimension_hier_propose($axis, $changes, $effective_from, $parent_policy
 		$row = $rows ? db_fetch_row($rows) : false;
 		if (!$row || (int)$row[0] !== $axis) {
 			cancel_transaction();
-			return dimension_hier_fail($result, $row ? 'wrong_axis' : 'dimension_missing', $row
+			return dimension_fail($result, $row ? 'wrong_axis' : 'dimension_missing', $row
 				? sprintf(_('Tracking value %d is not a category %d tracking value; a hierarchy never mixes categories.'), $member, $axis) : sprintf(_('Tracking value %d does not exist.'), $member));
 		}
 		if (!isset($members[$member]) || $members[$member] !== $parent) {
@@ -363,20 +342,20 @@ function dimension_hier_propose($axis, $changes, $effective_from, $parent_policy
 	$check = dimension_hier_validate_structure($members);
 	if (!$check['ok']) {
 		cancel_transaction();
-		return dimension_hier_fail($result, $check['code'], $check['text']);
+		return dimension_fail($result, $check['code'], $check['text']);
 	}
 	if (!count($members) || count($members) > dimension_hier_max_members()) {
 		cancel_transaction();
-		return dimension_hier_fail($result, 'member_count', _('A hierarchy needs at least one and at most 5000 members.'));
+		return dimension_fail($result, 'member_count', _('A hierarchy needs at least one and at most 5000 members.'));
 	}
 	if (!$changed && !($basis && $basis['parent_policy'] !== $parent_policy)) {
 		cancel_transaction();
-		return dimension_hier_fail($result, 'no_change', _('The proposal changes nothing.'));
+		return dimension_fail($result, 'no_change', _('The proposal changes nothing.'));
 	}
 	$version_id = dimension_hier_store($axis, $basis, $members, $effective_from, $parent_policy, $retroactive === true, $commentary, $actor);
 	if ($version_id === false || !commit_transaction()) {
 		cancel_transaction();
-		return dimension_hier_fail($result, 'unavailable', _('The hierarchy could not be recorded.'));
+		return dimension_fail($result, 'unavailable', _('The hierarchy could not be recorded.'));
 	}
 	$loaded = dimension_hier_load($version_id, false, false);
 	$result['version_id'] = $version_id;
@@ -399,8 +378,8 @@ function dimension_hier_store($axis, $basis, $members, $effective_from, $parent_
 		'parent_policy' => $parent_policy, 'members' => $members));
 	if (!db_query('INSERT INTO '.TB_PREF.'dimension_hierarchy_versions (axis, version_no, basis_version_id, basis_sha256, status, effective_from, retroactive, parent_policy,'
 		.' member_count, content_sha256, commentary, maker_id, created_at) VALUES ('.(int)$axis.','.$next.','.($basis ? (int)$basis['version_id'] : 'NULL').','
-		.($basis_sha === null ? 'NULL' : dimension_hier_quote($basis_sha)).",'pending',".dimension_hier_quote($effective_from).','.($retroactive ? 1 : 0).','
-		.dimension_hier_quote($parent_policy).','.count($members).','.dimension_hier_quote($sha).','.dimension_hier_quote($commentary).','.(int)$actor.',NOW())'))
+		.($basis_sha === null ? 'NULL' : dimension_sql_literal($basis_sha)).",'pending',".dimension_sql_literal($effective_from).','.($retroactive ? 1 : 0).','
+		.dimension_sql_literal($parent_policy).','.count($members).','.dimension_sql_literal($sha).','.dimension_sql_literal($commentary).','.(int)$actor.',NOW())'))
 		return false;
 	$version_id = (int)db_insert_id();
 	if ($version_id <= 0)
@@ -425,68 +404,68 @@ function dimension_hier_store($axis, $basis, $members, $effective_from, $parent_
  */
 function dimension_hier_decide($version_id, $decision, $note = '')
 {
-	$result = dimension_hier_result(array('status' => ''));
+	$result = dimension_result(array('status' => ''));
 	if (!dimension_hier_has_access(array('SA_DIMENSION')))
-		return dimension_hier_fail($result, 'permission_denied', _('You are not allowed to decide tracking hierarchies.'));
+		return dimension_fail($result, 'permission_denied', _('You are not allowed to decide tracking hierarchies.'));
 	if (!in_array($decision, array('approve', 'reject'), true))
-		return dimension_hier_fail($result, 'invalid_decision', _('The decision must be approve or reject.'));
+		return dimension_fail($result, 'invalid_decision', _('The decision must be approve or reject.'));
 	$actor = current_user_id_or_zero();
 	if ($actor <= 0)
-		return dimension_hier_fail($result, 'permission_denied', _('The deciding user could not be identified.'));
+		return dimension_fail($result, 'permission_denied', _('The deciding user could not be identified.'));
 	$note = is_string($note) ? trim($note) : '';
 	if (strlen($note) > 200)
-		return dimension_hier_fail($result, 'note_too_long', _('The decision note may not be longer than 200 characters.'));
+		return dimension_fail($result, 'note_too_long', _('The decision note may not be longer than 200 characters.'));
 	if (dimension_hier_schema_ready() !== true)
-		return dimension_hier_fail($result, 'schema_missing', _('The hierarchy tables are not installed. Upgrade the company database first.'));
+		return dimension_fail($result, 'schema_missing', _('The hierarchy tables are not installed. Upgrade the company database first.'));
 	if (!begin_transaction())
-		return dimension_hier_fail($result, 'unavailable', _('The decision could not start a transaction.'));
+		return dimension_fail($result, 'unavailable', _('The decision could not start a transaction.'));
 	$peek = dimension_hier_load($version_id, false, false);
 	if (!$peek) {
 		cancel_transaction();
-		return dimension_hier_fail($result, 'not_pending', _('Only a proposed hierarchy can be decided.'));
+		return dimension_fail($result, 'not_pending', _('Only a proposed hierarchy can be decided.'));
 	}
 	// Serialize every decision of the axis on its latest approved row (or the version itself when none exists yet).
 	dimension_hier_latest_approved($peek['axis'], true);
 	$version = dimension_hier_load($version_id, true);
 	if (!$version || $version['status'] !== 'pending') {
 		cancel_transaction();
-		return dimension_hier_fail($result, 'not_pending', _('Only a proposed hierarchy can be decided.'));
+		return dimension_fail($result, 'not_pending', _('Only a proposed hierarchy can be decided.'));
 	}
 	if ((int)$version['maker_id'] === $actor) {
 		cancel_transaction();
-		return dimension_hier_fail($result, 'maker_checker', _('The proposing user cannot decide the same hierarchy; ask an independent checker.'));
+		return dimension_fail($result, 'maker_checker', _('The proposing user cannot decide the same hierarchy; ask an independent checker.'));
 	}
 	$status = $decision === 'approve' ? 'approved' : 'rejected';
 	if ($decision === 'approve') {
 		if (!dimension_hier_intact($version)) {
 			cancel_transaction();
-			return dimension_hier_fail($result, 'version_tampered', _('The stored hierarchy no longer matches its digest and cannot be approved.'));
+			return dimension_fail($result, 'version_tampered', _('The stored hierarchy no longer matches its digest and cannot be approved.'));
 		}
 		$latest = dimension_hier_latest_approved($version['axis'], true);
 		if ($version['basis_version_id'] !== null) {
 			$basis = dimension_hier_load($version['basis_version_id'], true);
 			if (!$latest || !$basis || (int)$latest['version_id'] !== (int)$version['basis_version_id'] || $basis['status'] !== 'approved') {
 				cancel_transaction();
-				return dimension_hier_fail($result, 'stale_basis', _('A newer hierarchy has been approved since this one was proposed; propose it again on the latest approved hierarchy.'));
+				return dimension_fail($result, 'stale_basis', _('A newer hierarchy has been approved since this one was proposed; propose it again on the latest approved hierarchy.'));
 			}
 			if ($basis['content_sha256'] !== $version['basis_sha256'] || !dimension_hier_intact($basis)) {
 				cancel_transaction();
-				return dimension_hier_fail($result, 'version_tampered', _('The basis of this hierarchy no longer matches its digest.'));
+				return dimension_fail($result, 'version_tampered', _('The basis of this hierarchy no longer matches its digest.'));
 			}
 		} elseif ($latest) {
 			cancel_transaction();
-			return dimension_hier_fail($result, 'hierarchy_exists', _('This axis already has an approved hierarchy; an initial hierarchy cannot follow it.'));
+			return dimension_fail($result, 'hierarchy_exists', _('This axis already has an approved hierarchy; an initial hierarchy cannot follow it.'));
 		}
 		$check = dimension_hier_validate_structure($version['members']);
 		if (!$check['ok']) {
 			cancel_transaction();
-			return dimension_hier_fail($result, $check['code'], $check['text']);
+			return dimension_fail($result, $check['code'], $check['text']);
 		}
 	}
-	if (db_query('UPDATE '.TB_PREF.'dimension_hierarchy_versions SET status='.dimension_hier_quote($status).', checker_id='.$actor.', decision_note='.dimension_hier_quote($note)
+	if (db_query('UPDATE '.TB_PREF.'dimension_hierarchy_versions SET status='.dimension_sql_literal($status).', checker_id='.$actor.', decision_note='.dimension_sql_literal($note)
 		.', decided_at=NOW() WHERE version_id='.(int)$version_id." AND status='pending'") === false || !commit_transaction()) {
 		cancel_transaction();
-		return dimension_hier_fail($result, 'unavailable', _('The decision could not be recorded.'));
+		return dimension_fail($result, 'unavailable', _('The decision could not be recorded.'));
 	}
 	$result['status'] = $status;
 	return $result;

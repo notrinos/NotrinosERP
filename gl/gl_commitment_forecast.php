@@ -48,17 +48,6 @@ function dimension_commit_page_changes($text)
 	return $changes;
 }
 
-/** Show the errors of a refused call or its success note. */
-function dimension_commit_page_show_result($result, $success_text)
-{
-	if (!$result['ok']) {
-		foreach ($result['errors'] as $error)
-			display_error($error);
-		return;
-	}
-	display_notification($success_text);
-}
-
 //-----------------------------------------------------------------------------------------------
 
 if (dimension_commit_schema_ready() !== true) {
@@ -80,29 +69,29 @@ if (!isset($_POST['TransToDate']))
 
 if (isset($_POST['Observe']) && check_csrf_token()) {
 	$observed = dimension_commit_observe(0);
-	dimension_commit_page_show_result($observed, sprintf(_('Observed: %d registered, %d updated, %d unchanged, %d released.'),
+	dimension_page_show_result($observed, sprintf(_('Observed: %d registered, %d updated, %d unchanged, %d released.'),
 		$observed['registered'], $observed['updated'], $observed['unchanged'], $observed['released']));
 	foreach ($observed['unresolved'] as $entry)
 		display_warning(sprintf(_('Order line %d is not valued: %s'), $entry['po_detail_item'], $entry['text']));
 }
 if (isset($_POST['SetMode']) && check_csrf_token())
-	dimension_commit_page_show_result(dimension_commit_set_mode(get_post('mode', ''), get_post('mode_reason', '')), _('The reservation mode was recorded.'));
+	dimension_page_show_result(dimension_commit_set_mode(get_post('mode', ''), get_post('mode_reason', '')), _('The reservation mode was recorded.'));
 $release_id = find_submit('ReleaseReservation');
 if ($release_id != -1 && check_csrf_token())
-	dimension_commit_page_show_result(dimension_commit_release($release_id), _('The open amount of the reservation was released.'));
+	dimension_page_show_result(dimension_commit_release($release_id), _('The open amount of the reservation was released.'));
 if ($fiscal_year) {
 	if (isset($_POST['ProposeForecast']) && check_csrf_token()) {
 		$latest_forecast = dimension_forecast_latest_approved($fiscal_year);
-		dimension_commit_page_show_result(dimension_forecast_propose($fiscal_year, $latest_forecast ? (int)$latest_forecast['version_id'] : 0,
+		dimension_page_show_result(dimension_forecast_propose($fiscal_year, $latest_forecast ? (int)$latest_forecast['version_id'] : 0,
 			dimension_commit_page_changes(get_post('forecast_changes', '')), get_post('forecast_note', ''), date2sql(get_post('forecast_as_of', Today()))),
 			_('The forecast was proposed and waits for an independent checker.'));
 	}
 	$approve_id = find_submit('ApproveForecast');
 	if ($approve_id != -1 && check_csrf_token())
-		dimension_commit_page_show_result(dimension_forecast_decide($approve_id, 'approve', get_post('decision_note', '')), _('The forecast is approved.'));
+		dimension_page_show_result(dimension_forecast_decide($approve_id, 'approve', get_post('decision_note', '')), _('The forecast is approved.'));
 	$reject_id = find_submit('RejectForecast');
 	if ($reject_id != -1 && check_csrf_token())
-		dimension_commit_page_show_result(dimension_forecast_decide($reject_id, 'reject', get_post('decision_note', '')), _('The forecast is rejected.'));
+		dimension_page_show_result(dimension_forecast_decide($reject_id, 'reject', get_post('decision_note', '')), _('The forecast is rejected.'));
 }
 
 //-----------------------------------------------------------------------------------------------

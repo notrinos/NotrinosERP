@@ -25,6 +25,7 @@
  * No posted ledger row, budget, approval or HRM row is ever updated. PHP 5.6 compatible.
  */
 require_once(__DIR__.'/../../includes/value_helpers.inc');
+require_once(__DIR__.'/tracking_result.inc');
 
 /** Largest measured unit count a driver may carry (keeps every weight product exact in 64-bit integers). */
 function dimension_driver_max_units()
@@ -57,22 +58,6 @@ function dimension_driver_residual_policies()
 }
 
 /**
- * Parse a non-negative integer (an integer or a canonical digit string).
- *
- * @param mixed $value Candidate
- * @param int $max Largest accepted value
- * @return int|false
- */
-function dimension_driver_parse_uint($value, $max)
-{
-	if (is_string($value) && preg_match('/^(0|[1-9][0-9]{0,15})$/D', $value))
-		$value = (int)$value;
-	if (!is_int($value) || $value < 0 || $value > $max)
-		return false;
-	return $value;
-}
-
-/**
  * Normalize and validate one driver version proposal without touching the database.
  *
  * Only aggregate measures are accepted: any field outside the contract (an employee, person, name, salary or
@@ -86,94 +71,94 @@ function dimension_driver_normalize_spec($spec)
 {
 	$result = array('ok' => true, 'errors' => array(), 'codes' => array(), 'spec' => null);
 	if (!is_array($spec))
-		return dimension_allocation_fail($result, 'invalid_request', _('The driver proposal could not be read.'));
+		return dimension_fail($result, 'invalid_request', _('The driver proposal could not be read.'));
 	$allowed = array('driver_key', 'axis', 'source_kind', 'unit_label', 'period_from', 'period_to', 'population_units',
 		'aggregate_source_sha256', 'note', 'values');
 	foreach (array_keys($spec) as $field)
 		if (!in_array($field, $allowed, true))
-			dimension_allocation_fail($result, 'privacy_field', sprintf(_('The field "%s" is not part of the driver contract; a driver carries aggregate measures only.'),
+			dimension_fail($result, 'privacy_field', sprintf(_('The field "%s" is not part of the driver contract; a driver carries aggregate measures only.'),
 				preg_replace('/[^A-Za-z0-9_]/', '', (string)$field)));
 	$key = isset($spec['driver_key']) && is_string($spec['driver_key']) ? $spec['driver_key'] : '';
 	if (!preg_match('/^[a-z0-9][a-z0-9_-]{0,63}$/D', $key))
-		dimension_allocation_fail($result, 'invalid_key', _('The driver key must be 1-64 lowercase letters, digits, hyphens or underscores.'));
+		dimension_fail($result, 'invalid_key', _('The driver key must be 1-64 lowercase letters, digits, hyphens or underscores.'));
 	$axis = isset($spec['axis']) ? $spec['axis'] : 0;
 	if (!in_array((string)$axis, array('1', '2'), true))
-		dimension_allocation_fail($result, 'invalid_axis', _('Choose the tracking category the driver measures.'));
+		dimension_fail($result, 'invalid_axis', _('Choose the tracking category the driver measures.'));
 	$kind = isset($spec['source_kind']) ? $spec['source_kind'] : '';
 	if (!in_array($kind, dimension_driver_source_kinds(), true))
-		dimension_allocation_fail($result, 'invalid_source_kind', _('Choose measured data or a payroll aggregate as the driver source.'));
+		dimension_fail($result, 'invalid_source_kind', _('Choose measured data or a payroll aggregate as the driver source.'));
 	$unit = isset($spec['unit_label']) && is_string($spec['unit_label']) ? trim($spec['unit_label']) : '';
 	if ($unit === '' || strlen($unit) > 40 || !preg_match('/^[A-Za-z0-9][A-Za-z0-9 ._%\/-]*$/D', $unit))
-		dimension_allocation_fail($result, 'invalid_unit', _('The unit label must be 1-40 plain characters (for example m2, hours or headcount).'));
+		dimension_fail($result, 'invalid_unit', _('The unit label must be 1-40 plain characters (for example m2, hours or headcount).'));
 	elseif ($kind === 'payroll_aggregate' && !in_array(strtolower($unit), dimension_driver_payroll_units(), true))
-		dimension_allocation_fail($result, 'payroll_unit', _('A payroll aggregate driver may only use the units headcount, fte or hours.'));
+		dimension_fail($result, 'payroll_unit', _('A payroll aggregate driver may only use the units headcount, fte or hours.'));
 	$from = isset($spec['period_from']) ? $spec['period_from'] : '';
 	$to = isset($spec['period_to']) ? $spec['period_to'] : '';
 	if (!is_iso_calendar_date($from) || !is_iso_calendar_date($to) || strcmp($from, $to) > 0)
-		dimension_allocation_fail($result, 'invalid_period', _('The effective period needs a valid start date that is not after its end date.'));
+		dimension_fail($result, 'invalid_period', _('The effective period needs a valid start date that is not after its end date.'));
 	$note = isset($spec['note']) && is_string($spec['note']) ? trim($spec['note']) : '';
 	if (strlen($note) > 200)
-		dimension_allocation_fail($result, 'note_too_long', _('The note may not be longer than 200 characters.'));
+		dimension_fail($result, 'note_too_long', _('The note may not be longer than 200 characters.'));
 	$source_sha = null;
 	if ($kind === 'payroll_aggregate') {
 		$source_sha = isset($spec['aggregate_source_sha256']) && is_string($spec['aggregate_source_sha256']) ? $spec['aggregate_source_sha256'] : '';
 		if (!preg_match('/^[a-f0-9]{64}$/D', $source_sha))
-			dimension_allocation_fail($result, 'payroll_source', _('A payroll aggregate driver must cite the approved payroll result-set digest it summarizes.'));
+			dimension_fail($result, 'payroll_source', _('A payroll aggregate driver must cite the approved payroll result-set digest it summarizes.'));
 	} elseif (isset($spec['aggregate_source_sha256']) && $spec['aggregate_source_sha256'] !== '' && $spec['aggregate_source_sha256'] !== null)
-		dimension_allocation_fail($result, 'payroll_source', _('Only a payroll aggregate driver may cite a payroll result-set digest.'));
+		dimension_fail($result, 'payroll_source', _('Only a payroll aggregate driver may cite a payroll result-set digest.'));
 
 	$values = array();
 	$sum = 0;
 	$raw_values = isset($spec['values']) && is_array($spec['values']) ? $spec['values'] : array();
 	foreach ($raw_values as $row) {
 		if (!is_array($row)) {
-			dimension_allocation_fail($result, 'invalid_value', _('A driver value could not be read.'));
+			dimension_fail($result, 'invalid_value', _('A driver value could not be read.'));
 			continue;
 		}
 		foreach (array_keys($row) as $field)
 			if (!in_array($field, array('dimension_id', 'units', 'member_count'), true)) {
-				dimension_allocation_fail($result, 'privacy_field', sprintf(_('The field "%s" is not part of the driver contract; a driver carries aggregate measures only.'),
+				dimension_fail($result, 'privacy_field', sprintf(_('The field "%s" is not part of the driver contract; a driver carries aggregate measures only.'),
 					preg_replace('/[^A-Za-z0-9_]/', '', (string)$field)));
 				continue 2;
 			}
-		$dimension = dimension_driver_parse_uint(isset($row['dimension_id']) ? $row['dimension_id'] : null, 2147483647);
+		$dimension = dimension_parse_uint(isset($row['dimension_id']) ? $row['dimension_id'] : null, 2147483647);
 		if ($dimension === false || $dimension <= 0) {
-			dimension_allocation_fail($result, 'invalid_value', _('Each driver value must name an existing tracking value.'));
+			dimension_fail($result, 'invalid_value', _('Each driver value must name an existing tracking value.'));
 			continue;
 		}
 		if (isset($values[$dimension])) {
-			dimension_allocation_fail($result, 'duplicate_value', sprintf(_('Tracking value #%d is listed more than once.'), $dimension));
+			dimension_fail($result, 'duplicate_value', sprintf(_('Tracking value #%d is listed more than once.'), $dimension));
 			continue;
 		}
-		$units = dimension_driver_parse_uint(isset($row['units']) ? $row['units'] : null, dimension_driver_max_units());
+		$units = dimension_parse_uint(isset($row['units']) ? $row['units'] : null, dimension_driver_max_units());
 		if ($units === false) {
-			dimension_allocation_fail($result, 'invalid_units', sprintf(_('The units of tracking value #%d must be a whole number from 0 to %d.'), $dimension, dimension_driver_max_units()));
+			dimension_fail($result, 'invalid_units', sprintf(_('The units of tracking value #%d must be a whole number from 0 to %d.'), $dimension, dimension_driver_max_units()));
 			continue;
 		}
 		$members = null;
 		if ($kind === 'payroll_aggregate') {
-			$members = dimension_driver_parse_uint(isset($row['member_count']) ? $row['member_count'] : null, 100000000);
+			$members = dimension_parse_uint(isset($row['member_count']) ? $row['member_count'] : null, 100000000);
 			if ($members === false || ($units > 0 && $members < dimension_driver_minimum_cohort())) {
-				dimension_allocation_fail($result, 'cohort_too_small', sprintf(_('The payroll aggregate of tracking value #%d must describe at least %d persons so no person can be identified.'),
+				dimension_fail($result, 'cohort_too_small', sprintf(_('The payroll aggregate of tracking value #%d must describe at least %d persons so no person can be identified.'),
 					$dimension, dimension_driver_minimum_cohort()));
 				continue;
 			}
 		} elseif (isset($row['member_count']) && $row['member_count'] !== null && $row['member_count'] !== '') {
-			dimension_allocation_fail($result, 'privacy_field', _('A member count belongs only to a payroll aggregate driver.'));
+			dimension_fail($result, 'privacy_field', _('A member count belongs only to a payroll aggregate driver.'));
 			continue;
 		}
 		$values[$dimension] = array('dimension_id' => $dimension, 'units' => $units, 'member_count' => $members);
 		$sum += $units;
 	}
 	if (!count($values))
-		dimension_allocation_fail($result, 'no_values', _('Add the measured units of at least one tracking value.'));
+		dimension_fail($result, 'no_values', _('Add the measured units of at least one tracking value.'));
 	elseif (count($values) > 200)
-		dimension_allocation_fail($result, 'too_many_values', _('A driver may measure at most 200 tracking values.'));
+		dimension_fail($result, 'too_many_values', _('A driver may measure at most 200 tracking values.'));
 	$population = $sum;
 	if (isset($spec['population_units']) && $spec['population_units'] !== '' && $spec['population_units'] !== null) {
-		$population = dimension_driver_parse_uint($spec['population_units'], dimension_driver_max_units());
+		$population = dimension_parse_uint($spec['population_units'], dimension_driver_max_units());
 		if ($population === false || $population < $sum)
-			dimension_allocation_fail($result, 'invalid_population', _('The measured population must be a whole number that is not less than the listed units.'));
+			dimension_fail($result, 'invalid_population', _('The measured population must be a whole number that is not less than the listed units.'));
 	}
 	if (!$result['ok'])
 		return $result;
@@ -232,15 +217,15 @@ function dimension_driver_check_dimensions($ids, $axis)
 		$list[] = (int)$id;
 	$rows = db_query('SELECT id, type_ FROM '.TB_PREF.'dimensions WHERE id IN ('.implode(',', $list).')');
 	if ($rows === false)
-		return dimension_allocation_fail($result, 'unavailable', _('The tracking values could not be read.'));
+		return dimension_fail($result, 'unavailable', _('The tracking values could not be read.'));
 	$found = array();
 	while ($row = db_fetch_assoc($rows))
 		$found[(int)$row['id']] = (int)$row['type_'];
 	foreach ($list as $id) {
 		if (!isset($found[$id]))
-			dimension_allocation_fail($result, 'dimension_missing', sprintf(_('Tracking value #%d does not exist.'), $id));
+			dimension_fail($result, 'dimension_missing', sprintf(_('Tracking value #%d does not exist.'), $id));
 		elseif ($found[$id] !== (int)$axis)
-			dimension_allocation_fail($result, 'dimension_axis', sprintf(_('Tracking value #%d does not belong to the chosen tracking category.'), $id));
+			dimension_fail($result, 'dimension_axis', sprintf(_('Tracking value #%d does not belong to the chosen tracking category.'), $id));
 	}
 	return $result;
 }
@@ -307,16 +292,16 @@ function dimension_driver_submit($spec)
 {
 	$result = array('ok' => false, 'duplicate' => false, 'driver_id' => 0, 'version_no' => 0, 'errors' => array(), 'codes' => array());
 	if (!current_user_has_access('SA_DIMENSION'))
-		return dimension_allocation_fail($result, 'permission_denied', _('You are not allowed to propose allocation drivers.'));
+		return dimension_fail($result, 'permission_denied', _('You are not allowed to propose allocation drivers.'));
 	$normal = dimension_driver_normalize_spec($spec);
 	if (!$normal['ok'])
 		return array_merge($result, array('errors' => $normal['errors'], 'codes' => $normal['codes']));
 	$spec = $normal['spec'];
 	if ($spec['source_kind'] === 'payroll_aggregate' && !current_user_has_access('SA_HRM_VIEW_PAY_GL'))
-		return dimension_allocation_fail($result, 'permission_denied', _('Payroll aggregates need the payroll evidence permission.'));
+		return dimension_fail($result, 'permission_denied', _('Payroll aggregates need the payroll evidence permission.'));
 	$actor = current_user_id_or_zero();
 	if ($actor <= 0)
-		return dimension_allocation_fail($result, 'permission_denied', _('The proposing user could not be identified.'));
+		return dimension_fail($result, 'permission_denied', _('The proposing user could not be identified.'));
 	$ids = array();
 	foreach ($spec['values'] as $row)
 		$ids[] = $row['dimension_id'];
@@ -324,15 +309,15 @@ function dimension_driver_submit($spec)
 	if (!$dimensions['ok'])
 		return array_merge($result, array('errors' => $dimensions['errors'], 'codes' => $dimensions['codes']));
 	if ($spec['source_kind'] === 'payroll_aggregate' && !dimension_driver_payroll_source_verified($spec['aggregate_source_sha256']))
-		return dimension_allocation_fail($result, 'payroll_source_unverified', _('The cited payroll result-set digest is not an approved payroll approval of this company.'));
+		return dimension_fail($result, 'payroll_source_unverified', _('The cited payroll result-set digest is not an approved payroll approval of this company.'));
 	$sha = dimension_driver_content_sha256($spec);
 	if (!begin_transaction())
-		return dimension_allocation_fail($result, 'unavailable', _('The driver could not start a transaction.'));
+		return dimension_fail($result, 'unavailable', _('The driver could not start a transaction.'));
 	$rows = db_query('SELECT driver_id, version_no, status, content_sha256 FROM '.TB_PREF.'dimension_allocation_drivers WHERE driver_key='
 		.db_escape($spec['driver_key']).' ORDER BY version_no FOR UPDATE');
 	if ($rows === false) {
 		cancel_transaction();
-		return dimension_allocation_fail($result, 'unavailable', _('The driver versions could not be read.'));
+		return dimension_fail($result, 'unavailable', _('The driver versions could not be read.'));
 	}
 	$next = 1;
 	while ($row = db_fetch_assoc($rows)) {
@@ -352,7 +337,7 @@ function dimension_driver_submit($spec)
 		.db_escape($spec['unit_label']).','.db_escape($spec['period_from']).','.db_escape($spec['period_to']).','
 		.(int)$spec['population_units'].','.(int)$spec['units_total'].','
 		.($spec['aggregate_source_sha256'] === null ? 'NULL' : db_escape($spec['aggregate_source_sha256'])).",'pending',"
-		.db_escape($sha).','.dimension_allocation_quote($spec['note']).','.$actor.',NOW())');
+		.db_escape($sha).','.dimension_sql_literal($spec['note']).','.$actor.',NOW())');
 	$driver_id = $inserted ? (int)db_insert_id() : 0;
 	$stored = $driver_id > 0;
 	if ($stored)
@@ -362,7 +347,7 @@ function dimension_driver_submit($spec)
 				$stored = false;
 	if (!$stored || !commit_transaction()) {
 		cancel_transaction();
-		return dimension_allocation_fail($result, 'unavailable', _('The driver could not be recorded.'));
+		return dimension_fail($result, 'unavailable', _('The driver could not be recorded.'));
 	}
 	$result['ok'] = true;
 	$result['driver_id'] = $driver_id;
@@ -384,49 +369,49 @@ function dimension_driver_decide($driver_id, $decision)
 {
 	$result = array('ok' => false, 'status' => '', 'errors' => array(), 'codes' => array());
 	if (!current_user_has_access('SA_DIMENSION'))
-		return dimension_allocation_fail($result, 'permission_denied', _('You are not allowed to decide allocation drivers.'));
+		return dimension_fail($result, 'permission_denied', _('You are not allowed to decide allocation drivers.'));
 	if (!in_array($decision, array('approve', 'reject'), true))
-		return dimension_allocation_fail($result, 'invalid_decision', _('The decision must be approve or reject.'));
+		return dimension_fail($result, 'invalid_decision', _('The decision must be approve or reject.'));
 	$actor = current_user_id_or_zero();
 	if ($actor <= 0)
-		return dimension_allocation_fail($result, 'permission_denied', _('The deciding user could not be identified.'));
+		return dimension_fail($result, 'permission_denied', _('The deciding user could not be identified.'));
 	if (!begin_transaction())
-		return dimension_allocation_fail($result, 'unavailable', _('The decision could not start a transaction.'));
+		return dimension_fail($result, 'unavailable', _('The decision could not start a transaction.'));
 	$driver = dimension_driver_load($driver_id, true);
 	if (!$driver || $driver['status'] !== 'pending') {
 		cancel_transaction();
-		return dimension_allocation_fail($result, 'not_pending', _('Only a proposed driver version can be decided.'));
+		return dimension_fail($result, 'not_pending', _('Only a proposed driver version can be decided.'));
 	}
 	if ($driver['source_kind'] === 'payroll_aggregate' && !current_user_has_access('SA_HRM_VIEW_PAY_GL')) {
 		cancel_transaction();
-		return dimension_allocation_fail($result, 'permission_denied', _('Payroll aggregates need the payroll evidence permission.'));
+		return dimension_fail($result, 'permission_denied', _('Payroll aggregates need the payroll evidence permission.'));
 	}
 	if ((int)$driver['maker_id'] === $actor) {
 		cancel_transaction();
-		return dimension_allocation_fail($result, 'maker_checker', _('The proposing user cannot decide the same driver version; ask an independent checker.'));
+		return dimension_fail($result, 'maker_checker', _('The proposing user cannot decide the same driver version; ask an independent checker.'));
 	}
 	$status = $decision === 'approve' ? 'approved' : 'rejected';
 	if ($decision === 'approve') {
 		if (!dimension_driver_intact($driver)) {
 			cancel_transaction();
-			return dimension_allocation_fail($result, 'driver_tampered', _('The stored driver no longer matches its digest and cannot be approved.'));
+			return dimension_fail($result, 'driver_tampered', _('The stored driver no longer matches its digest and cannot be approved.'));
 		}
 		if ($driver['source_kind'] === 'payroll_aggregate' && !dimension_driver_payroll_source_verified($driver['aggregate_source_sha256'])) {
 			cancel_transaction();
-			return dimension_allocation_fail($result, 'payroll_source_unverified', _('The cited payroll result-set digest is not an approved payroll approval of this company.'));
+			return dimension_fail($result, 'payroll_source_unverified', _('The cited payroll result-set digest is not an approved payroll approval of this company.'));
 		}
 		$rows = db_query('SELECT driver_id, period_from, period_to FROM '.TB_PREF.'dimension_allocation_drivers WHERE driver_key='
 			.db_escape($driver['driver_key']).' AND status='."'approved'".' AND period_from<='.db_escape($driver['period_to'])
 			.' AND period_to>='.db_escape($driver['period_from']).' FOR UPDATE');
 		if ($rows === false) {
 			cancel_transaction();
-			return dimension_allocation_fail($result, 'unavailable', _('The earlier driver versions could not be read.'));
+			return dimension_fail($result, 'unavailable', _('The earlier driver versions could not be read.'));
 		}
 		$superseded = array();
 		while ($row = db_fetch_assoc($rows)) {
 			if (strcmp($driver['period_from'], $row['period_from']) > 0 || strcmp($driver['period_to'], $row['period_to']) < 0) {
 				cancel_transaction();
-				return dimension_allocation_fail($result, 'driver_overlap', sprintf(_('The effective period overlaps the approved version #%d only in part; end the earlier version or choose a period that covers it.'),
+				return dimension_fail($result, 'driver_overlap', sprintf(_('The effective period overlaps the approved version #%d only in part; end the earlier version or choose a period that covers it.'),
 					(int)$row['driver_id']));
 			}
 			$superseded[] = (int)$row['driver_id'];
@@ -434,13 +419,13 @@ function dimension_driver_decide($driver_id, $decision)
 		foreach ($superseded as $old)
 			if (db_query('UPDATE '.TB_PREF."dimension_allocation_drivers SET status='superseded', superseded_by=".(int)$driver_id.' WHERE driver_id='.$old." AND status='approved'") === false) {
 				cancel_transaction();
-				return dimension_allocation_fail($result, 'unavailable', _('The earlier version could not be superseded.'));
+				return dimension_fail($result, 'unavailable', _('The earlier version could not be superseded.'));
 			}
 	}
 	if (db_query('UPDATE '.TB_PREF.'dimension_allocation_drivers SET status='.db_escape($status).', checker_id='.$actor
 		.', decided_at=NOW() WHERE driver_id='.(int)$driver_id." AND status='pending'") === false || !commit_transaction()) {
 		cancel_transaction();
-		return dimension_allocation_fail($result, 'unavailable', _('The decision could not be recorded.'));
+		return dimension_fail($result, 'unavailable', _('The decision could not be recorded.'));
 	}
 	$result['ok'] = true;
 	$result['status'] = $status;
@@ -495,7 +480,7 @@ function dimension_driver_weights($driver, $policy, $residual_dimension, $cover)
 		'units_total' => (int)$driver['units_total'], 'residual_units' => 0, 'residual_ppm' => 0, 'residual_dimension_id' => null,
 		'gaps' => array(), 'fully_allocated' => false);
 	if (!in_array($policy, dimension_driver_residual_policies(), true))
-		return dimension_allocation_fail($result, 'invalid_policy', _('Choose to block the run or to name an explicit residual tracking value.'));
+		return dimension_fail($result, 'invalid_policy', _('Choose to block the run or to name an explicit residual tracking value.'));
 	$units = array();
 	$known = array();
 	foreach ($driver['values'] as $row) {
@@ -513,20 +498,20 @@ function dimension_driver_weights($driver, $policy, $residual_dimension, $cover)
 	$unexplained = $population - $sum;
 	if (!$sum) {
 		if ($policy === 'block')
-			return dimension_allocation_fail($result, 'driver_zero', _('The driver measures nothing for this period; nothing can be allocated. Name an explicit residual tracking value or correct the driver.'));
+			return dimension_fail($result, 'driver_zero', _('The driver measures nothing for this period; nothing can be allocated. Name an explicit residual tracking value or correct the driver.'));
 		$unexplained = max($population, 1);
 	}
 	if (count($result['gaps']) && $policy === 'block')
-		return dimension_allocation_fail($result, 'driver_gap', sprintf(_('The driver has no measure for tracking value #%s; add it, remove it from the coverage or name an explicit residual tracking value.'),
+		return dimension_fail($result, 'driver_gap', sprintf(_('The driver has no measure for tracking value #%s; add it, remove it from the coverage or name an explicit residual tracking value.'),
 			implode(', #', $result['gaps'])));
 	if ($unexplained > 0) {
 		if ($policy === 'block')
-			return dimension_allocation_fail($result, 'driver_incomplete', sprintf(_('The driver measures %d of %d units; the unmeasured remainder needs an explicit residual tracking value.'), $sum, $population));
+			return dimension_fail($result, 'driver_incomplete', sprintf(_('The driver measures %d of %d units; the unmeasured remainder needs an explicit residual tracking value.'), $sum, $population));
 		$residual_dimension = (int)$residual_dimension;
 		if ($residual_dimension <= 0)
-			return dimension_allocation_fail($result, 'residual_missing', _('Name the tracking value that receives the unmeasured residual.'));
+			return dimension_fail($result, 'residual_missing', _('Name the tracking value that receives the unmeasured residual.'));
 		if (isset($known[$residual_dimension]))
-			return dimension_allocation_fail($result, 'residual_overlap', _('The residual tracking value must not be one of the measured tracking values.'));
+			return dimension_fail($result, 'residual_overlap', _('The residual tracking value must not be one of the measured tracking values.'));
 		$check = dimension_driver_check_dimensions(array($residual_dimension), (int)$driver['axis']);
 		if (!$check['ok']) {
 			$result['ok'] = false;
@@ -544,7 +529,7 @@ function dimension_driver_weights($driver, $policy, $residual_dimension, $cover)
 	$total = 0;
 	foreach ($units as $dimension => $count) {
 		if ($ppm[$dimension] <= 0)
-			return dimension_allocation_fail($result, 'driver_resolution', sprintf(_('The share of tracking value #%d is below the 0.0001%% resolution of an allocation; correct the driver.'), $dimension));
+			return dimension_fail($result, 'driver_resolution', sprintf(_('The share of tracking value #%d is below the 0.0001%% resolution of an allocation; correct the driver.'), $dimension));
 		$role = $dimension === $result['residual_dimension_id'] ? 'residual' : 'driver';
 		$result['targets'][] = array('dimension_id' => (int)$dimension, 'units' => (int)$count, 'ppm' => (int)$ppm[$dimension], 'role' => $role);
 		$total += $ppm[$dimension];
@@ -552,7 +537,7 @@ function dimension_driver_weights($driver, $policy, $residual_dimension, $cover)
 			$result['residual_ppm'] = (int)$ppm[$dimension];
 	}
 	if ($total !== 1000000)
-		return dimension_allocation_fail($result, 'driver_weights', _('The driver weights do not total 100%; nothing was prepared.'));
+		return dimension_fail($result, 'driver_weights', _('The driver weights do not total 100%; nothing was prepared.'));
 	$result['fully_allocated'] = $result['residual_units'] === 0 && !count($result['gaps']);
 	return $result;
 }
@@ -575,25 +560,25 @@ function dimension_driver_normalize_run($request)
 {
 	$result = array('ok' => true, 'errors' => array(), 'codes' => array(), 'run' => null);
 	if (!is_array($request))
-		return dimension_allocation_fail($result, 'invalid_request', _('The allocation request could not be read.'));
-	$driver_id = dimension_driver_parse_uint(isset($request['driver_id']) ? $request['driver_id'] : null, 2147483647);
+		return dimension_fail($result, 'invalid_request', _('The allocation request could not be read.'));
+	$driver_id = dimension_parse_uint(isset($request['driver_id']) ? $request['driver_id'] : null, 2147483647);
 	if (!$driver_id)
-		dimension_allocation_fail($result, 'invalid_driver', _('Choose an approved driver version.'));
+		dimension_fail($result, 'invalid_driver', _('Choose an approved driver version.'));
 	$policy = isset($request['residual_policy']) ? $request['residual_policy'] : 'block';
 	if (!in_array($policy, dimension_driver_residual_policies(), true))
-		dimension_allocation_fail($result, 'invalid_policy', _('Choose to block the run or to name an explicit residual tracking value.'));
+		dimension_fail($result, 'invalid_policy', _('Choose to block the run or to name an explicit residual tracking value.'));
 	$residual = 0;
 	if ($policy === 'dimension') {
-		$residual = dimension_driver_parse_uint(isset($request['residual_dimension_id']) ? $request['residual_dimension_id'] : null, 2147483647);
+		$residual = dimension_parse_uint(isset($request['residual_dimension_id']) ? $request['residual_dimension_id'] : null, 2147483647);
 		if (!$residual)
 			$residual = 0;
 	}
 	$cover = array();
 	$raw_cover = isset($request['cover']) && is_array($request['cover']) ? $request['cover'] : array();
 	foreach ($raw_cover as $dimension) {
-		$id = dimension_driver_parse_uint($dimension, 2147483647);
+		$id = dimension_parse_uint($dimension, 2147483647);
 		if (!$id) {
-			dimension_allocation_fail($result, 'invalid_cover', _('A required tracking value is invalid.'));
+			dimension_fail($result, 'invalid_cover', _('A required tracking value is invalid.'));
 			continue;
 		}
 		$cover[$id] = $id;
@@ -608,7 +593,7 @@ function dimension_driver_normalize_run($request)
 	// The shared engine validated the date, memo and source pool; the placeholder targets cannot fail.
 	if (!$shared['ok'])
 		foreach ($shared['errors'] as $index => $text)
-			dimension_allocation_fail($result, isset($shared['codes'][$index]) ? $shared['codes'][$index] : 'invalid_request', $text);
+			dimension_fail($result, isset($shared['codes'][$index]) ? $shared['codes'][$index] : 'invalid_request', $text);
 	if (!$result['ok'])
 		return $result;
 	$result['run'] = array('driver_id' => (int)$driver_id, 'sources' => $shared['request']['sources'], 'date' => $shared['request']['date'],
@@ -649,7 +634,7 @@ function dimension_driver_prepare($run)
 	$driver = dimension_driver_load($run['driver_id']);
 	$usable = dimension_driver_usable($driver, $run['date']);
 	if (!$usable['ok'])
-		return dimension_allocation_fail($result, $usable['code'], $usable['text']);
+		return dimension_fail($result, $usable['code'], $usable['text']);
 	$weights = dimension_driver_weights($driver, $run['residual_policy'], $run['residual_dimension_id'], $run['cover']);
 	if (!$weights['ok'])
 		return array_merge($result, array('errors' => $weights['errors'], 'codes' => $weights['codes']));
@@ -679,7 +664,7 @@ function dimension_driver_preview($request)
 {
 	$result = array('ok' => false, 'errors' => array(), 'codes' => array(), 'weights' => null, 'driver' => null, 'preview' => null);
 	if (!current_user_has_access('SA_JOURNALENTRY'))
-		return dimension_allocation_fail($result, 'permission_denied', _('You are not allowed to preview allocation runs.'));
+		return dimension_fail($result, 'permission_denied', _('You are not allowed to preview allocation runs.'));
 	$normal = dimension_driver_normalize_run($request);
 	if (!$normal['ok'])
 		return array_merge($result, array('errors' => $normal['errors'], 'codes' => $normal['codes']));
@@ -689,7 +674,7 @@ function dimension_driver_preview($request)
 	$rows = dimension_allocation_load_sources($prepared['request']['sources']);
 	$reserved = $rows === false ? false : dimension_allocation_reservations($prepared['request']['sources']);
 	if ($rows === false || $reserved === false)
-		return dimension_allocation_fail($result, 'unavailable', _('The source ledger rows could not be read.'));
+		return dimension_fail($result, 'unavailable', _('The source ledger rows could not be read.'));
 	$check = dimension_allocation_check_sources($prepared['request'], $rows, $reserved);
 	if (!$check['ok'])
 		return array_merge($result, array('errors' => $check['errors'], 'codes' => $check['codes']));
@@ -714,7 +699,7 @@ function dimension_driver_submit_run($request)
 	$result = array('ok' => false, 'state' => 'refused', 'duplicate' => false, 'run_id' => 0, 'trans_no' => 0, 'fully_allocated' => false,
 		'errors' => array(), 'codes' => array());
 	if (!current_user_has_access('SA_JOURNALENTRY'))
-		return dimension_allocation_fail($result, 'permission_denied', _('You are not allowed to run allocations.'));
+		return dimension_fail($result, 'permission_denied', _('You are not allowed to run allocations.'));
 	$normal = dimension_driver_normalize_run($request);
 	if (!$normal['ok'])
 		return array_merge($result, array('errors' => $normal['errors'], 'codes' => $normal['codes']));
@@ -731,7 +716,7 @@ function dimension_driver_submit_run($request)
 			.' residual_target_id, residual_ppm, fully_allocated, weights_payload, created_at) VALUES ('.(int)$run_id.','
 			.(int)$driver['driver_id'].','.db_escape($driver['content_sha256']).','.db_escape($run['residual_policy']).','
 			.($weights['residual_dimension_id'] === null ? 'NULL' : (int)$weights['residual_dimension_id']).','.(int)$weights['residual_ppm'].','
-			.($weights['fully_allocated'] ? 1 : 0).','.dimension_allocation_quote(json_encode($extra['driver'])).',NOW())') !== false;
+			.($weights['fully_allocated'] ? 1 : 0).','.dimension_sql_literal(json_encode($extra['driver'])).',NOW())') !== false;
 	};
 	// The shared engine normalizes its own input, so it receives the raw (not the normalized) request.
 	$submitted = dimension_allocation_submit($prepared['raw_request'], $link, $extra);

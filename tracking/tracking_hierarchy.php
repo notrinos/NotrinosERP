@@ -58,17 +58,6 @@ function dimension_hier_page_selector_cell($label, $name, $selected, $items, $op
 ";
 }
 
-/** Show the errors of a refused call or its success note. */
-function dimension_hier_page_show_result($result, $success_text)
-{
-	if (!$result['ok']) {
-		foreach ($result['errors'] as $error)
-			display_error($error);
-		return;
-	}
-	display_notification($success_text);
-}
-
 //-----------------------------------------------------------------------------------------------
 
 if (dimension_hier_schema_ready() !== true) {
@@ -84,14 +73,14 @@ if (!isset($_POST['TransToDate']))
 	$_POST['TransToDate'] = Today();
 
 if (isset($_POST['ProposeHierarchy']) && check_csrf_token())
-	dimension_hier_page_show_result(dimension_hier_propose($axis, dimension_hier_page_changes(get_post('hier_changes', '')), is_date(get_post('hier_effective', '')) ? date2sql($_POST['hier_effective']) : '',
+	dimension_page_show_result(dimension_hier_propose($axis, dimension_hier_page_changes(get_post('hier_changes', '')), is_date(get_post('hier_effective', '')) ? date2sql($_POST['hier_effective']) : '',
 		get_post('hier_policy', 'allowed'), get_post('hier_note', ''), check_value('hier_retroactive')), _('The structure was proposed and waits for an independent checker.'));
 $approve_id = find_submit('ApproveHierarchy');
 if ($approve_id != -1 && check_csrf_token())
-	dimension_hier_page_show_result(dimension_hier_decide($approve_id, 'approve', get_post('decision_note', '')), _('The structure is approved and applies from its effective date.'));
+	dimension_page_show_result(dimension_hier_decide($approve_id, 'approve', get_post('decision_note', '')), _('The structure is approved and applies from its effective date.'));
 $reject_id = find_submit('RejectHierarchy');
 if ($reject_id != -1 && check_csrf_token())
-	dimension_hier_page_show_result(dimension_hier_decide($reject_id, 'reject', get_post('decision_note', '')), _('The structure is rejected.'));
+	dimension_page_show_result(dimension_hier_decide($reject_id, 'reject', get_post('decision_note', '')), _('The structure is rejected.'));
 
 //-----------------------------------------------------------------------------------------------
 

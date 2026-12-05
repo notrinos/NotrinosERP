@@ -1,5 +1,6 @@
 <?php
 require_once(__DIR__.'/../../includes/value_helpers.inc');
+require_once(__DIR__.'/tracking_result.inc');
 // DIM-NAM-003: the company name of each tracking category (also when this file is loaded without a page).
 include_once(dirname(__FILE__).'/tracking_axis_label.inc');
 
@@ -112,7 +113,7 @@ function dimension_alert_schema_ready()
  */
 function dimension_alert_read_pref($name)
 {
-	$rows = db_query('SELECT value FROM '.TB_PREF.'sys_prefs WHERE name='.dimension_commit_quote($name));
+	$rows = db_query('SELECT value FROM '.TB_PREF.'sys_prefs WHERE name='.dimension_sql_literal($name));
 	if ($rows === false)
 		return false;
 	$row = db_fetch_row($rows);
@@ -203,8 +204,8 @@ function dimension_alert_history()
  */
 function dimension_alert_write_pref($name, $type, $value)
 {
-	return db_query('REPLACE '.TB_PREF.'sys_prefs (name, category, type, length, value) VALUES ('.dimension_commit_quote($name).",'dimension.budget_alert',"
-		.dimension_commit_quote($type).',0,'.dimension_commit_quote($value).')') !== false;
+	return db_query('REPLACE '.TB_PREF.'sys_prefs (name, category, type, length, value) VALUES ('.dimension_sql_literal($name).",'dimension.budget_alert',"
+		.dimension_sql_literal($type).',0,'.dimension_sql_literal($value).')') !== false;
 }
 
 /**
@@ -217,24 +218,24 @@ function dimension_alert_write_pref($name, $type, $value)
  */
 function dimension_alert_set_thresholds($warning, $limit, $reason)
 {
-	$result = dimension_commit_result(array('changed' => false, 'warning' => null, 'limit' => null));
+	$result = dimension_result(array('changed' => false, 'warning' => null, 'limit' => null));
 	if (!dimension_commit_has_access(array('SA_SETUPCOMPANY')))
-		return dimension_commit_fail($result, 'permission_denied', _('You are not allowed to change the budget alert thresholds.'));
+		return dimension_fail($result, 'permission_denied', _('You are not allowed to change the budget alert thresholds.'));
 	$actor = current_user_id_or_zero();
 	if ($actor <= 0)
-		return dimension_commit_fail($result, 'permission_denied', _('The deciding user could not be identified.'));
+		return dimension_fail($result, 'permission_denied', _('The deciding user could not be identified.'));
 	$warning_value = dimension_alert_parse_percent($warning);
 	$limit_value = dimension_alert_parse_percent($limit);
 	if ($warning_value === false || $limit_value === false)
-		return dimension_commit_fail($result, 'invalid_threshold', sprintf(_('Each threshold must be a percentage above 0 and not above %s, with at most one decimal.'),
+		return dimension_fail($result, 'invalid_threshold', sprintf(_('Each threshold must be a percentage above 0 and not above %s, with at most one decimal.'),
 			rtrim(rtrim(number_format(dimension_alert_max_percent(), 1, '.', ''), '0'), '.')));
 	if ($warning_value >= $limit_value)
-		return dimension_commit_fail($result, 'invalid_order', _('The warning threshold must be below the limit threshold.'));
+		return dimension_fail($result, 'invalid_order', _('The warning threshold must be below the limit threshold.'));
 	$reason = is_string($reason) ? trim($reason) : '';
 	if ($reason === '' || strlen($reason) > 200)
-		return dimension_commit_fail($result, 'reason_required', _('A reason of 1 to 200 characters is required.'));
+		return dimension_fail($result, 'reason_required', _('A reason of 1 to 200 characters is required.'));
 	if (!dimension_commit_lock('dimension_alert_thresholds'))
-		return dimension_commit_fail($result, 'busy', _('Another threshold change is running; try again.'));
+		return dimension_fail($result, 'busy', _('Another threshold change is running; try again.'));
 	$current = dimension_alert_thresholds();
 	$result['warning'] = $current['warning'];
 	$result['limit'] = $current['limit'];
@@ -259,7 +260,7 @@ function dimension_alert_set_thresholds($warning, $limit, $reason)
 		cancel_transaction();
 	dimension_commit_unlock('dimension_alert_thresholds');
 	if (!$done)
-		return dimension_commit_fail($result, 'unavailable', _('The thresholds could not be recorded.'));
+		return dimension_fail($result, 'unavailable', _('The thresholds could not be recorded.'));
 	dimension_alert_cache_reset();
 	$result['changed'] = true;
 	$result['warning'] = $warning_value;
@@ -327,8 +328,8 @@ function dimension_alert_budgeted_accounts($first, $last)
 		.TB_PREF.'chart_class c ON c.cid=t.class_id';
 	$class_where = ' AND c.ctype IN ('.(int)CL_COGS.','.(int)CL_EXPENSE.')';
 	$accounts = array();
-	$rows = db_query('SELECT DISTINCT b.account FROM '.TB_PREF.'budget_trans b'.sprintf($class_join, 'b.account').' WHERE b.tran_date>='.dimension_commit_quote($first)
-		.' AND b.tran_date<='.dimension_commit_quote($last).$class_where);
+	$rows = db_query('SELECT DISTINCT b.account FROM '.TB_PREF.'budget_trans b'.sprintf($class_join, 'b.account').' WHERE b.tran_date>='.dimension_sql_literal($first)
+		.' AND b.tran_date<='.dimension_sql_literal($last).$class_where);
 	if ($rows === false)
 		return false;
 	while ($row = db_fetch_row($rows))
@@ -341,7 +342,7 @@ function dimension_alert_budgeted_accounts($first, $last)
 			$low = strcmp($first, $year['period_from']) > 0 ? $first : $year['period_from'];
 			$high = strcmp($last, $year['period_to']) < 0 ? $last : $year['period_to'];
 			$rows = db_query('SELECT DISTINCT l.account_code FROM '.TB_PREF.'dimension_budget_version_lines l'.sprintf($class_join, 'l.account_code').' WHERE l.version_id='
-				.(int)$year['version_id'].' AND l.period_start>='.dimension_commit_quote($low).' AND l.period_start<='.dimension_commit_quote($high).$class_where);
+				.(int)$year['version_id'].' AND l.period_start>='.dimension_sql_literal($low).' AND l.period_start<='.dimension_sql_literal($high).$class_where);
 			if ($rows === false)
 				return false;
 			while ($row = db_fetch_row($rows))

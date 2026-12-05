@@ -57,7 +57,7 @@ function dimension_availability_year($date)
 {
 	if (!is_iso_calendar_date($date))
 		return false;
-	$rows = db_query('SELECT `begin`, `end` FROM '.TB_PREF.'fiscal_year WHERE `begin`<='.dimension_commit_quote($date).' AND `end`>='.dimension_commit_quote($date).' ORDER BY `begin` LIMIT 1');
+	$rows = db_query('SELECT `begin`, `end` FROM '.TB_PREF.'fiscal_year WHERE `begin`<='.dimension_sql_literal($date).' AND `end`>='.dimension_sql_literal($date).' ORDER BY `begin` LIMIT 1');
 	$row = $rows ? db_fetch_row($rows) : false;
 	return $row ? array('from' => (string)$row[0], 'to' => (string)$row[1]) : false;
 }
@@ -89,8 +89,8 @@ function dimension_availability_own_remaining($order_no, $account, $scope1, $sco
 {
 	if ((int)$order_no <= 0)
 		return 0.0;
-	$rows = db_query('SELECT * FROM '.TB_PREF.'dimension_commitment_lines WHERE order_no='.(int)$order_no.' AND account_code='.dimension_commit_quote($account)
-		.' AND commit_date>='.dimension_commit_quote($from).' AND commit_date<='.dimension_commit_quote($to));
+	$rows = db_query('SELECT * FROM '.TB_PREF.'dimension_commitment_lines WHERE order_no='.(int)$order_no.' AND account_code='.dimension_sql_literal($account)
+		.' AND commit_date>='.dimension_sql_literal($from).' AND commit_date<='.dimension_sql_literal($to));
 	$total = 0.0;
 	while ($rows && ($line = db_fetch_assoc($rows))) {
 		if (!dimension_budget_scope_matches($scope1, $line['coordinate_1']) || !dimension_budget_scope_matches($scope2, $line['coordinate_2']))
@@ -160,7 +160,7 @@ function dimension_availability_stored_coordinates($trans_type, $document_no, $l
  */
 function dimension_availability_line($label, $stock_id, $quantity, $price, $billed, $date, $tax_included, $currency, $tax_group, $coordinate_1, $coordinate_2)
 {
-	$rows = db_query('SELECT mb_flag, cogs_account, inventory_account FROM '.TB_PREF.'stock_master WHERE stock_id='.dimension_commit_quote($stock_id));
+	$rows = db_query('SELECT mb_flag, cogs_account, inventory_account FROM '.TB_PREF.'stock_master WHERE stock_id='.dimension_sql_literal($stock_id));
 	$item = $rows ? db_fetch_assoc($rows) : false;
 	if (!is_array($item))
 		$item = array('mb_flag' => '', 'cogs_account' => '', 'inventory_account' => '');

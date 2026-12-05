@@ -96,17 +96,6 @@ function dimension_driver_page_run_request()
 		'residual_policy' => get_post('run_policy', 'block'), 'residual_dimension_id' => get_post('run_residual', ''), 'cover' => $cover);
 }
 
-/** Show the errors of a refused call or its success note. */
-function dimension_driver_page_show_result($result, $success_text)
-{
-	if (!$result['ok']) {
-		foreach ($result['errors'] as $error)
-			display_error($error);
-		return;
-	}
-	display_notification($success_text);
-}
-
 /** Show the outcome of a run. */
 function dimension_driver_page_show_outcome($outcome)
 {
@@ -165,13 +154,13 @@ if (dimension_allocation_schema_ready() !== true || dimension_driver_schema_read
 
 $prepared_state = null;
 if (isset($_POST['ProposeDriver']) && check_csrf_token())
-	dimension_driver_page_show_result(dimension_driver_submit(dimension_driver_page_spec()), _('The driver version was proposed and waits for an independent checker.'));
+	dimension_page_show_result(dimension_driver_submit(dimension_driver_page_spec()), _('The driver version was proposed and waits for an independent checker.'));
 $approve_id = find_submit('ApproveDriver');
 if ($approve_id != -1 && check_csrf_token())
-	dimension_driver_page_show_result(dimension_driver_decide($approve_id, 'approve'), _('The driver version is approved and effective for its period.'));
+	dimension_page_show_result(dimension_driver_decide($approve_id, 'approve'), _('The driver version is approved and effective for its period.'));
 $reject_id = find_submit('RejectDriver');
 if ($reject_id != -1 && check_csrf_token())
-	dimension_driver_page_show_result(dimension_driver_decide($reject_id, 'reject'), _('The driver version is rejected.'));
+	dimension_page_show_result(dimension_driver_decide($reject_id, 'reject'), _('The driver version is rejected.'));
 if ((isset($_POST['PreviewDriverRun']) || isset($_POST['RunDriverAllocation'])) && check_csrf_token()) {
 	$request = dimension_driver_page_run_request();
 	if (isset($_POST['PreviewDriverRun'])) {

@@ -23,6 +23,7 @@
  * PHP 5.6 compatible.
  */
 require_once(__DIR__.'/../../includes/value_helpers.inc');
+require_once(__DIR__.'/tracking_result.inc');
 
 /** Kinds of guided run. */
 function dimension_allocation_kinds()
@@ -53,30 +54,6 @@ function dimension_allocation_scale()
 function dimension_allocation_format_minor($minor)
 {
 	return number_format($minor / dimension_allocation_scale(), dimension_allocation_decimals(), '.', '');
-}
-
-/**
- * Quote one text value exactly as stored.
- *
- * The generic `db_escape()` helper HTML-encodes quotes and ampersands for page safety, which would corrupt a JSON
- * payload; the evidence tables store the exact bytes.
- *
- * @param mixed $value Text to store
- * @return string Quoted SQL literal
- */
-function dimension_allocation_quote($value)
-{
-	return "'".db_escape_function((string)$value)."'";
-}
-
-/** Record one stable reason code and its readable text on a result. */
-function dimension_allocation_fail(&$result, $code, $text)
-{
-	$result['ok'] = false;
-	if (!in_array($code, $result['codes'], true))
-		$result['codes'][] = $code;
-	$result['errors'][] = $text;
-	return $result;
 }
 
 /**
@@ -112,23 +89,23 @@ function dimension_allocation_normalize_request($request)
 {
 	$result = array('ok' => true, 'errors' => array(), 'codes' => array(), 'request' => null);
 	if (!is_array($request))
-		return dimension_allocation_fail($result, 'invalid_request', _('The allocation request could not be read.'));
+		return dimension_fail($result, 'invalid_request', _('The allocation request could not be read.'));
 	$kind = isset($request['kind']) ? $request['kind'] : '';
 	$mode = isset($request['mode']) ? $request['mode'] : '';
 	$axis = isset($request['axis']) ? $request['axis'] : 0;
 	if (!in_array($kind, dimension_allocation_kinds(), true))
-		dimension_allocation_fail($result, 'invalid_kind', _('Choose whether this run splits the cost (allocation) or moves it entirely (reclassification).'));
+		dimension_fail($result, 'invalid_kind', _('Choose whether this run splits the cost (allocation) or moves it entirely (reclassification).'));
 	if (!in_array($mode, dimension_allocation_modes(), true))
-		dimension_allocation_fail($result, 'invalid_mode', _('Choose a fixed percentage or a fixed amount rule.'));
+		dimension_fail($result, 'invalid_mode', _('Choose a fixed percentage or a fixed amount rule.'));
 	if (!in_array((string)$axis, array('1', '2'), true))
-		dimension_allocation_fail($result, 'invalid_axis', _('Choose the tracking category to allocate across.'));
+		dimension_fail($result, 'invalid_axis', _('Choose the tracking category to allocate across.'));
 	$date = isset($request['date']) ? $request['date'] : '';
 	if (!is_string($date) || !preg_match('/^([0-9]{4})-([0-9]{2})-([0-9]{2})$/D', $date, $match)
 		|| !checkdate((int)$match[2], (int)$match[3], (int)$match[1]))
-		dimension_allocation_fail($result, 'invalid_date', _('The allocation date is invalid.'));
+		dimension_fail($result, 'invalid_date', _('The allocation date is invalid.'));
 	$memo = isset($request['memo']) && is_string($request['memo']) ? trim($request['memo']) : '';
 	if (strlen($memo) > 200)
-		dimension_allocation_fail($result, 'memo_too_long', _('The memo may not be longer than 200 characters.'));
+		dimension_fail($result, 'memo_too_long', _('The memo may not be longer than 200 characters.'));
 
 	$sources = array();
 	$raw_sources = isset($request['sources']) && is_array($request['sources']) ? $request['sources'] : array();
@@ -136,7 +113,7 @@ function dimension_allocation_normalize_request($request)
 		if (is_string($counter) && ctype_digit($counter))
 			$counter = (int)$counter;
 		if (!is_int($counter) || $counter <= 0 || $counter > 2147483647) {
-			dimension_allocation_fail($result, 'invalid_source', _('A source ledger row identity is invalid.'));
+			dimension_fail($result, 'invalid_source', _('A source ledger row identity is invalid.'));
 			continue;
 		}
 		$sources[$counter] = $counter;
@@ -144,9 +121,9 @@ function dimension_allocation_normalize_request($request)
 	$sources = array_values($sources);
 	sort($sources);
 	if (!count($sources))
-		dimension_allocation_fail($result, 'no_source', _('Select at least one posted ledger row to allocate.'));
+		dimension_fail($result, 'no_source', _('Select at least one posted ledger row to allocate.'));
 	elseif (count($sources) > 200)
-		dimension_allocation_fail($result, 'too_many_sources', _('A run may allocate at most 200 ledger rows.'));
+		dimension_fail($result, 'too_many_sources', _('A run may allocate at most 200 ledger rows.'));
 
 	$targets = array();
 	$raw_targets = isset($request['targets']) && is_array($request['targets']) ? $request['targets'] : array();
@@ -157,28 +134,28 @@ function dimension_allocation_normalize_request($request)
 		if (is_string($identity) && ctype_digit($identity))
 			$identity = (int)$identity;
 		if (!is_int($identity) || $identity <= 0 || $identity > 2147483647) {
-			dimension_allocation_fail($result, 'invalid_target', _('Each target must be an existing tracking value.'));
+			dimension_fail($result, 'invalid_target', _('Each target must be an existing tracking value.'));
 			continue;
 		}
 		if (isset($targets[$identity])) {
-			dimension_allocation_fail($result, 'duplicate_target', sprintf(_('Tracking value #%d is listed more than once.'), $identity));
+			dimension_fail($result, 'duplicate_target', sprintf(_('Tracking value #%d is listed more than once.'), $identity));
 			continue;
 		}
 		$value = is_array($target) && isset($target['value']) ? $target['value'] : null;
 		if (!is_numeric($value) || (float)$value <= 0) {
-			dimension_allocation_fail($result, 'invalid_value', sprintf(_('The value for tracking value #%d must be greater than zero.'), $identity));
+			dimension_fail($result, 'invalid_value', sprintf(_('The value for tracking value #%d must be greater than zero.'), $identity));
 			continue;
 		}
 		$multiplier = $mode === 'percent' ? 10000 : $scale;
 		$stored = (int)round((float)$value * $multiplier);
 		if (abs((float)$value * $multiplier - $stored) > 0.000001) {
-			dimension_allocation_fail($result, 'precision', sprintf($mode === 'percent'
+			dimension_fail($result, 'precision', sprintf($mode === 'percent'
 				? _('The percentage for tracking value #%d has more than four decimals.')
 				: _('The amount for tracking value #%d has more decimals than the company precision.'), $identity));
 			continue;
 		}
 		if ($mode === 'percent' && $stored > 1000000) {
-			dimension_allocation_fail($result, 'percent_range', sprintf(_('The percentage for tracking value #%d is above 100.'), $identity));
+			dimension_fail($result, 'percent_range', sprintf(_('The percentage for tracking value #%d is above 100.'), $identity));
 			continue;
 		}
 		$targets[$identity] = $stored;
@@ -186,14 +163,14 @@ function dimension_allocation_normalize_request($request)
 	}
 	ksort($targets);
 	if (!count($targets))
-		dimension_allocation_fail($result, 'no_target', _('Add at least one target tracking value.'));
+		dimension_fail($result, 'no_target', _('Add at least one target tracking value.'));
 	elseif ($kind === 'reclassification' && count($targets) !== 1)
-		dimension_allocation_fail($result, 'reclassification_targets', _('A reclassification moves the whole amount to exactly one target.'));
+		dimension_fail($result, 'reclassification_targets', _('A reclassification moves the whole amount to exactly one target.'));
 	elseif ($kind === 'allocation' && count($targets) < 2)
-		dimension_allocation_fail($result, 'allocation_targets', _('An allocation needs at least two targets; use a reclassification for a single one.'));
+		dimension_fail($result, 'allocation_targets', _('An allocation needs at least two targets; use a reclassification for a single one.'));
 	if ($mode === 'percent' && count($targets) && !in_array('percent_range', $result['codes'], true)
 		&& !in_array('invalid_value', $result['codes'], true) && $sum !== 1000000)
-		dimension_allocation_fail($result, 'percent_sum', sprintf(_('The percentages must total exactly 100 (currently %s).'),
+		dimension_fail($result, 'percent_sum', sprintf(_('The percentages must total exactly 100 (currently %s).'),
 			rtrim(rtrim(number_format($sum / 10000, 4, '.', ''), '0'), '.')));
 	if (!$result['ok'])
 		return $result;
@@ -297,27 +274,27 @@ function dimension_allocation_check_sources($request, $rows, $reserved)
 	$sign = 0;
 	foreach ($request['sources'] as $counter) {
 		if (!isset($rows[$counter])) {
-			dimension_allocation_fail($result, 'source_missing', sprintf(_('Ledger row #%d does not exist.'), $counter));
+			dimension_fail($result, 'source_missing', sprintf(_('Ledger row #%d does not exist.'), $counter));
 			continue;
 		}
 		$row = $rows[$counter];
 		if ((int)$row['voided'] === 1 || (float)$row['amount'] == 0) {
-			dimension_allocation_fail($result, 'source_void', sprintf(_('Ledger row #%d is voided or has no amount.'), $counter));
+			dimension_fail($result, 'source_void', sprintf(_('Ledger row #%d is voided or has no amount.'), $counter));
 			continue;
 		}
 		$has_person = $row['person_type_id'] !== null && (string)$row['person_id'] !== '';
 		if ($has_person || is_subledger_account($row['account']) || is_bank_account($row['account'])
 			|| is_tax_account($row['account'])) {
-			dimension_allocation_fail($result, 'source_control', sprintf(_('Ledger row #%d belongs to a customer, supplier, bank or tax control account and cannot be allocated.'), $counter));
+			dimension_fail($result, 'source_control', sprintf(_('Ledger row #%d belongs to a customer, supplier, bank or tax control account and cannot be allocated.'), $counter));
 			continue;
 		}
 		if (isset($reserved[$counter])) {
-			dimension_allocation_fail($result, 'source_reserved', sprintf(_('Ledger row #%d is already part of allocation run #%d.'), $counter, $reserved[$counter]));
+			dimension_fail($result, 'source_reserved', sprintf(_('Ledger row #%d is already part of allocation run #%d.'), $counter, $reserved[$counter]));
 			continue;
 		}
 		$row_sign = (float)$row['amount'] > 0 ? 1 : -1;
 		if ($sign !== 0 && $sign !== $row_sign)
-			dimension_allocation_fail($result, 'mixed_sign', _('The source pool mixes debit and credit rows; allocate them in separate runs.'));
+			dimension_fail($result, 'mixed_sign', _('The source pool mixes debit and credit rows; allocate them in separate runs.'));
 		$sign = $row_sign;
 	}
 	return $result;
@@ -342,7 +319,7 @@ function dimension_allocation_build_preview($request, $rows)
 	$sign = 0;
 	foreach ($request['sources'] as $counter) {
 		if (!isset($rows[$counter])) {
-			dimension_allocation_fail($result, 'source_missing', sprintf(_('Ledger row #%d does not exist.'), $counter));
+			dimension_fail($result, 'source_missing', sprintf(_('Ledger row #%d does not exist.'), $counter));
 			return $result;
 		}
 		$pool += (int)round(abs((float)$rows[$counter]['amount']) * $scale);
@@ -353,7 +330,7 @@ function dimension_allocation_build_preview($request, $rows)
 		foreach ($targets as $target)
 			$sum += $target['value'];
 		if ($sum !== $pool)
-			return dimension_allocation_fail($result, 'amount_total', sprintf(_('The fixed amounts total %s but the source pool is %s; they must be equal.'),
+			return dimension_fail($result, 'amount_total', sprintf(_('The fixed amounts total %s but the source pool is %s; they must be equal.'),
 				dimension_allocation_format_minor($sum), dimension_allocation_format_minor($pool)));
 	}
 	$remaining = array();
@@ -413,7 +390,7 @@ function dimension_allocation_build_preview($request, $rows)
 			$target1 = $axis === 1 ? $target['dimension_id'] : $source1;
 			$target2 = $axis === 2 ? $target['dimension_id'] : $source2;
 			if ($target1 === $source1 && $target2 === $source2)
-				return dimension_allocation_fail($result, 'target_is_source', sprintf(_('Tracking value #%d is already the classification of ledger row #%d; choose another target.'),
+				return dimension_fail($result, 'target_is_source', sprintf(_('Tracking value #%d is already the classification of ledger row #%d; choose another target.'),
 					$target['dimension_id'], $counter));
 			$entry['shares'][] = array('dimension_id' => $target['dimension_id'], 'minor' => $shares[$index]);
 			if ($shares[$index] > 0)
@@ -433,12 +410,12 @@ function dimension_allocation_build_preview($request, $rows)
 			'minor' => $line['minor'], 'memo' => $memo);
 	}
 	if ($check !== 0 || !count($lines))
-		return dimension_allocation_fail($result, 'unbalanced', _('The allocation does not balance; nothing was prepared.'));
+		return dimension_fail($result, 'unbalanced', _('The allocation does not balance; nothing was prepared.'));
 	// DIM-FND-004 / FND-007: every line must be a valid new-event classification for its own account.
 	$classification = dimension_validation_gl_cart($lines, 'new_event');
 	if (!$classification['ok']) {
 		foreach ($classification['errors'] as $error)
-			dimension_allocation_fail($result, 'classification', $error);
+			dimension_fail($result, 'classification', $error);
 		return $result;
 	}
 	$result['lines'] = $lines;
@@ -533,16 +510,16 @@ function dimension_allocation_create_run($request, $link = null, $extra = null)
 {
 	$result = array('ok' => false, 'duplicate' => false, 'run_id' => 0, 'preview' => null, 'errors' => array(), 'codes' => array());
 	if (!dimension_allocation_date_open($request['date'])) {
-		dimension_allocation_fail($result, 'period_closed', _('The allocation date is out of the fiscal year or in a closed period.'));
+		dimension_fail($result, 'period_closed', _('The allocation date is out of the fiscal year or in a closed period.'));
 		return $result;
 	}
 	if (dimension_allocation_reconcile_pending() === false) {
-		dimension_allocation_fail($result, 'unavailable', _('The allocation state could not be read.'));
+		dimension_fail($result, 'unavailable', _('The allocation state could not be read.'));
 		return $result;
 	}
 	$key = dimension_allocation_run_key($request);
 	if (!begin_transaction()) {
-		dimension_allocation_fail($result, 'unavailable', _('The allocation could not start a transaction.'));
+		dimension_fail($result, 'unavailable', _('The allocation could not start a transaction.'));
 		return $result;
 	}
 	$existing = db_query('SELECT run_id FROM '.TB_PREF.'dimension_allocation_runs WHERE active_key='.db_escape($key).' FOR UPDATE');
@@ -558,7 +535,7 @@ function dimension_allocation_create_run($request, $link = null, $extra = null)
 	$reserved = $rows === false ? false : dimension_allocation_reservations($request['sources'], true);
 	if ($rows === false || $reserved === false) {
 		cancel_transaction();
-		dimension_allocation_fail($result, 'unavailable', _('The source ledger rows could not be read.'));
+		dimension_fail($result, 'unavailable', _('The source ledger rows could not be read.'));
 		return $result;
 	}
 	$sources = dimension_allocation_check_sources($request, $rows, $reserved);
@@ -581,7 +558,7 @@ function dimension_allocation_create_run($request, $link = null, $extra = null)
 		.' status, source_total, request_payload, journal_sha256, actor_id, created_at) VALUES ('.db_escape($key).','.db_escape($key).','
 		.db_escape($request['kind']).','.(int)$request['axis'].','.db_escape($request['mode']).','.db_escape($request['date']).",'pending',"
 		.db_escape(round(abs($preview['totals']['source_pool_minor']) / dimension_allocation_scale(), dimension_allocation_decimals())).','
-		.dimension_allocation_quote($payload).','.db_escape($preview['journal_sha256']).','.current_user_id_or_zero().',NOW())');
+		.dimension_sql_literal($payload).','.db_escape($preview['journal_sha256']).','.current_user_id_or_zero().',NOW())');
 	$run_id = $inserted ? (int)db_insert_id() : 0;
 	$linked = $run_id > 0;
 	if ($linked)
@@ -594,7 +571,7 @@ function dimension_allocation_create_run($request, $link = null, $extra = null)
 		$linked = false;
 	if (!$linked || !commit_transaction()) {
 		cancel_transaction();
-		dimension_allocation_fail($result, 'unavailable', _('The allocation run could not be recorded; nothing was posted.'));
+		dimension_fail($result, 'unavailable', _('The allocation run could not be recorded; nothing was posted.'));
 		return $result;
 	}
 	$result['ok'] = true;
@@ -779,17 +756,17 @@ function dimension_allocation_submit_inverse($run_id, $date, $memo = '')
 		'codes' => array());
 	if (!is_string($date) || !preg_match('/^([0-9]{4})-([0-9]{2})-([0-9]{2})$/D', $date, $match)
 		|| !checkdate((int)$match[2], (int)$match[3], (int)$match[1]))
-		return dimension_allocation_fail($result, 'invalid_date', _('The inverse date is invalid.'));
+		return dimension_fail($result, 'invalid_date', _('The inverse date is invalid.'));
 	if (!dimension_allocation_date_open($date))
-		return dimension_allocation_fail($result, 'period_closed', _('The inverse date is out of the fiscal year or in a closed period.'));
+		return dimension_fail($result, 'period_closed', _('The inverse date is out of the fiscal year or in a closed period.'));
 	if (dimension_allocation_reconcile_pending() === false)
-		return dimension_allocation_fail($result, 'unavailable', _('The allocation state could not be read.'));
+		return dimension_fail($result, 'unavailable', _('The allocation state could not be read.'));
 	if (!begin_transaction())
-		return dimension_allocation_fail($result, 'unavailable', _('The inverse could not start a transaction.'));
+		return dimension_fail($result, 'unavailable', _('The inverse could not start a transaction.'));
 	$original = dimension_allocation_get_run($run_id, true);
 	if (!$original || $original['status'] !== 'posted' || $original['run_kind'] === 'inverse' || !(int)$original['journal_trans_no']) {
 		cancel_transaction();
-		return dimension_allocation_fail($result, 'not_posted', _('Only a posted allocation run can be reversed.'));
+		return dimension_fail($result, 'not_posted', _('Only a posted allocation run can be reversed.'));
 	}
 	$live = db_query('SELECT run_id FROM '.TB_PREF.'dimension_allocation_runs WHERE active_inverse_of='.(int)$run_id.' FOR UPDATE');
 	$live = $live ? db_fetch_assoc($live) : false;
@@ -823,7 +800,7 @@ function dimension_allocation_submit_inverse($run_id, $date, $memo = '')
 	}
 	if (!$intact || !count($lines) || $check !== 0) {
 		cancel_transaction();
-		return dimension_allocation_fail($result, 'journal_changed', _('The posted allocation journal was voided or changed, so an exact inverse is not possible.'));
+		return dimension_fail($result, 'journal_changed', _('The posted allocation journal was voided or changed, so an exact inverse is not possible.'));
 	}
 	$classification = dimension_validation_gl_cart($lines, 'new_event');
 	if (!$classification['ok']) {
@@ -838,12 +815,12 @@ function dimension_allocation_submit_inverse($run_id, $date, $memo = '')
 	$inserted = db_query('INSERT INTO '.TB_PREF.'dimension_allocation_runs (run_key, active_key, run_kind, axis, rule_mode, tran_date, status,'
 		.' inverse_of_run_id, active_inverse_of, source_total, request_payload, journal_sha256, actor_id, created_at) VALUES ('
 		.db_escape($key).','.db_escape($key).",'inverse',0,'inverse',".db_escape($date).",'pending',".(int)$run_id.','.(int)$run_id.','
-		.db_escape($original['source_total']).','.dimension_allocation_quote($payload).','.db_escape(dimension_allocation_lines_digest($lines)).','
+		.db_escape($original['source_total']).','.dimension_sql_literal($payload).','.db_escape(dimension_allocation_lines_digest($lines)).','
 		.current_user_id_or_zero().',NOW())');
 	$new_id = $inserted ? (int)db_insert_id() : 0;
 	if (!$new_id || !commit_transaction()) {
 		cancel_transaction();
-		return dimension_allocation_fail($result, 'unavailable', _('The inverse run could not be recorded; nothing was posted.'));
+		return dimension_fail($result, 'unavailable', _('The inverse run could not be recorded; nothing was posted.'));
 	}
 	$result['run_id'] = $new_id;
 	$outcome = dimension_allocation_dispatch($new_id);
