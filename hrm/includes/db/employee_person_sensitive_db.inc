@@ -6,6 +6,7 @@
  * replacements use explicit lineage; this file maintains encrypted, effective-dated
  * custody plus masked, permissioned projections and fails closed on legacy mutation.
  */
+require_once(__DIR__.'/private_key_file.inc');
 
 if (!function_exists('append_domain_audit_event'))
 	include_once($path_to_root.'/includes/db/domain_audit_db.inc');
@@ -157,27 +158,6 @@ function remove_hrm_person_sensitive_request_created_keyring($company = null)
 	return true;
 }
 
-/**
- * Validate a protected 32-byte key file and its non-secret identifier.
- *
- * @param string $path
- * @param string $key_id
- * @return string|false
- */
-function hrm_person_sensitive_load_key_file($path, $key_id)
-{
-	if (!is_file($path) || is_link($path)
-		|| preg_match('/^[a-f0-9]{16}$/D', (string)$key_id) !== 1)
-		return false;
-	@chmod($path, 0600);
-	$permissions = @fileperms($path);
-	if (DIRECTORY_SEPARATOR === '/'
-		&& ($permissions === false || ($permissions & 0077) !== 0))
-		return false;
-	$key = base64_decode(trim((string)@file_get_contents($path)), true);
-	return is_string($key) && strlen($key) === 32
-		&& substr(hash('sha256', $key), 0, 16) === $key_id ? $key : false;
-}
 
 /**
  * Validate and load the per-company encryption keyring.
@@ -277,7 +257,7 @@ function hrm_person_sensitive_keyring($company = null, $allow_create = false)
 			|| ($index === count($manifest['keys']) - 1 && $entry['retired_at'] !== '')
 			|| ($previous_retired_at !== null
 				&& $previous_retired_at !== (string)$entry['activated_at'])
-			|| hrm_person_sensitive_load_key_file(
+			|| hrm_load_private_key_file(
 				$paths['keys'].DIRECTORY_SEPARATOR.$entry['filename'], $entry['key_id']
 			) === false)
 			return false;
@@ -305,7 +285,7 @@ function hrm_person_sensitive_key($key_id, $company = null)
 		return false;
 	foreach ($manifest['keys'] as $entry) {
 		if ($entry['key_id'] === (string)$key_id)
-			return hrm_person_sensitive_load_key_file(
+			return hrm_load_private_key_file(
 				$paths['keys'].DIRECTORY_SEPARATOR.$entry['filename'], $entry['key_id']
 			);
 	}

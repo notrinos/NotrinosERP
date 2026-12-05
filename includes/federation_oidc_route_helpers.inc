@@ -177,3 +177,26 @@ function federation_oidc_route_security_headers($content_security_policy)
 	header('X-Content-Type-Options: nosniff');
 	return true;
 }
+
+/**
+ * Build a bounded step-up result: the status, the reason, whether a retry is safe, the authorization fields and
+ * only the listed record fields of $extra. Never carries plaintext, OAuth tokens or proof material.
+ *
+ * @param string $status authorization_required, assured, retry_later or denied
+ * @param string $reason
+ * @param array  $extra  values to copy
+ * @param array  $fields record field names the route may return, in output order
+ * @return array|false false for an unknown status, an empty reason or $extra that is not an array
+ */
+function federation_oidc_step_up_result($status, $reason, $extra, $fields)
+{
+    if (!in_array($status, array('authorization_required','assured','retry_later','denied'), true)
+        || !is_string($reason) || $reason === '' || !is_array($extra))
+        return false;
+    $result = array('status'=>$status,'reason'=>$reason,'retry_safe'=>$status === 'retry_later');
+    foreach (array_merge(array('authorization_url','expires_at_epoch','retry_after_epoch','assurance_event_id','session_id',
+        'action_class','action_hash'), $fields) as $key)
+        if (array_key_exists($key, $extra))
+            $result[$key] = $extra[$key];
+    return $result;
+}

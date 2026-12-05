@@ -1,5 +1,6 @@
 <?php
 /** PAY-ECO-001 deterministic dependency-integrity scan writer. */
+require_once(__DIR__.'/../../../includes/value_helpers.inc');
 require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 include_once($path_to_root.'/includes/payroll_pack_marketplace_contract.inc');
 include_once(dirname(__FILE__).'/payroll_pack_marketplace_sandbox_db.inc');
@@ -20,12 +21,12 @@ function pay_eco_001_dependency_lock_inventory($pack_version_id,&$error)
         if(!pay_eco_001_token((string)$r['dependency_pack_code'],64)||!pay_eco_001_token((string)$r['required_version'],64)||!pay_eco_001_positive_id($r['resolved_pack_version_id'])||!pay_eco_001_sha((string)$r['member_sha256']))return pay_eco_001_fail($error,'dependency_scan_member_invalid');
         if((string)$r['dependency_pack_code']!==(string)$r['resolved_pack_code']||(string)$r['required_version']!==(string)$r['resolved_version'])return pay_eco_001_fail($error,'dependency_scan_resolution_mismatch');
         $payload=array('pack_id'=>(string)$r['dependency_pack_code'],'version'=>(string)$r['required_version'],'resolved_pack_version_id'=>(int)$r['resolved_pack_version_id']);
-        if(!hash_equals(pay_eco_001_hash($payload),(string)$r['member_sha256']))return pay_eco_001_fail($error,'dependency_scan_member_digest_mismatch');
+        if(!hash_equals(payroll_pack_canonical_hash($payload),(string)$r['member_sha256']))return pay_eco_001_fail($error,'dependency_scan_member_digest_mismatch');
         $lockPayload[]=$payload;$members[]=array('ordinal_no'=>$ord,'pack_code'=>(string)$r['dependency_pack_code'],'version'=>(string)$r['required_version'],'resolved_pack_version_id'=>(int)$r['resolved_pack_version_id'],'publisher_code'=>(string)$r['publisher_code'],'member_sha256'=>(string)$r['member_sha256']);
     }
-    $expected=pay_eco_001_hash(array('lock_version'=>'dependency-lock-v1','pack_version_id'=>(int)$pack_version_id,'members'=>$lockPayload));
+    $expected=payroll_pack_canonical_hash(array('lock_version'=>'dependency-lock-v1','pack_version_id'=>(int)$pack_version_id,'members'=>$lockPayload));
     if(!hash_equals($expected,(string)$lock['lock_sha256']))return pay_eco_001_fail($error,'dependency_scan_lock_integrity_invalid');
-    return array('dependency_lock_id'=>(int)$lock['dependency_lock_id'],'lock_sha256'=>(string)$lock['lock_sha256'],'members'=>$members,'inventory_sha256'=>pay_eco_001_hash($members));
+    return array('dependency_lock_id'=>(int)$lock['dependency_lock_id'],'lock_sha256'=>(string)$lock['lock_sha256'],'members'=>$members,'inventory_sha256'=>payroll_pack_canonical_hash($members));
 }
 
 function pay_eco_001_dependency_member_findings($inventory,$now_sql,&$error)
@@ -108,14 +109,14 @@ function pay_eco_001_write_dependency_scan($request,&$error,$now_epoch=null)
         }
         $inventory=pay_eco_001_dependency_lock_inventory((int)$candidate['pack_version_id'],$error);if($inventory===false)break;
         $now=gmdate('Y-m-d H:i:s',$now_epoch);$findings=pay_eco_001_dependency_member_findings($inventory,$now,$error);if($findings===false)break;
-        $trustSnapshot=pay_eco_001_hash(array('candidate_verification_report_id'=>(int)$verification['verification_report_id'],'candidate_verification_report_sha256'=>(string)$verification['report_sha256'],'sandbox_evaluation_id'=>(int)$sandbox['sandbox_evaluation_id'],'sandbox_evaluation_sha256'=>(string)$sandbox['evaluation_sha256'],'dependency_members'=>$findings['trust_members']));
-        $iso=pay_eco_001_onboarding_now_iso($now_epoch);$overall=$findings['dependency_result']==='failed'?'failed':'incomplete';
+        $trustSnapshot=payroll_pack_canonical_hash(array('candidate_verification_report_id'=>(int)$verification['verification_report_id'],'candidate_verification_report_sha256'=>(string)$verification['report_sha256'],'sandbox_evaluation_id'=>(int)$sandbox['sandbox_evaluation_id'],'sandbox_evaluation_sha256'=>(string)$sandbox['evaluation_sha256'],'dependency_members'=>$findings['trust_members']));
+        $iso=utc_iso8601_from_epoch($now_epoch);$overall=$findings['dependency_result']==='failed'?'failed':'incomplete';
         $scan=array('catalog_candidate_id'=>(int)$candidate['catalog_candidate_id'],'sandbox_evaluation_id'=>(int)$sandbox['sandbox_evaluation_id'],
           'dependency_lock_id'=>(int)$inventory['dependency_lock_id'],'scan_profile_sha256'=>pay_eco_001_dependency_scan_profile_sha256(),
           'scan_suite_sha256'=>pay_eco_001_dependency_scan_suite_sha256(),'dependency_lock_sha256'=>(string)$inventory['lock_sha256'],
           'dependency_inventory_sha256'=>(string)$inventory['inventory_sha256'],'dependency_trust_snapshot_sha256'=>$trustSnapshot,
           'publisher_vulnerability_evidence_sha256'=>(string)$candidate['vulnerability_sha256'],'dependency_result'=>(string)$findings['dependency_result'],
-          'vulnerability_result'=>'incomplete','result'=>$overall,'findings_sha256'=>pay_eco_001_hash($findings),'scanned_by'=>$actor,
+          'vulnerability_result'=>'incomplete','result'=>$overall,'findings_sha256'=>payroll_pack_canonical_hash($findings),'scanned_by'=>$actor,
           'scanned_at'=>$iso,'scan_sha256'=>'');
         $scan['scan_sha256']=pay_eco_001_dependency_scan_sha256($scan);if(!pay_eco_001_validate_dependency_scan($scan,$error))break;
         $existing=pay_eco_001_onboarding_exact_row('SELECT * FROM '.TB_PREF.'pay_eco_001_dependency_scans WHERE catalog_candidate_id='

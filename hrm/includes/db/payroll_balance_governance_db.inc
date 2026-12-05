@@ -9,8 +9,6 @@ require_once(__DIR__.'/../../../includes/value_helpers.inc');
 include_once(dirname(dirname(__FILE__)).'/payroll/payroll_balance_contract.inc');
 include_once(dirname(__FILE__).'/payroll_balance_schema_db.inc');
 
-function hrm_pay_core_006_sql_nullable_id($v){return $v===null?'NULL':(string)(int)$v;}
-function hrm_pay_core_006_sql_nullable_token($v){return $v===null?'NULL':db_escape($v);}
 function hrm_pay_core_006_sql_null_match($column,$value){return $value===null?$column.' IS NULL':$column.'='.(int)$value;}
 function hrm_pay_core_006_sql_null_token_match($column,$value){return $value===null?$column.' IS NULL':$column.'='.db_escape($value);}
 
@@ -41,11 +39,11 @@ function hrm_pay_core_006_create_definition(array $input,&$error=null)
 {
     $error=null;if(!current_user_has_access('SA_HRM_MANAGE_PAY_CORE_BALANCE')){$error='access_denied';return false;}$d=hrm_pay_core_006_definition($input,$error);if($d===false)return false;$actor=current_user_id_or_zero();if($actor<=0){$error='actor_invalid';return false;}
     $sql='INSERT INTO '.TB_PREF.'hrm_pay_balance_definitions (balance_code,version_no,unit_code,currency_code,dimension_mask,accumulator_mask,reset_policy,reset_month,reset_day,expiry_policy,expiry_date,expiry_days,carry_forward_allowed,effective_from,effective_to,definition_sha256,status,created_by) VALUES ('
-      .db_escape($d['balance_code']).','.(int)$d['version_no'].','.db_escape($d['unit_code']).','.hrm_pay_core_006_sql_nullable_token($d['currency_code'])
+      .db_escape($d['balance_code']).','.(int)$d['version_no'].','.db_escape($d['unit_code']).','.db_escape_or_null($d['currency_code'])
       .','.db_escape(implode(',',$d['dimensions'])).','.db_escape(implode(',',$d['accumulators'])).','.db_escape($d['reset_policy'])
-      .','.hrm_pay_core_006_sql_nullable_id($d['reset_month']).','.hrm_pay_core_006_sql_nullable_id($d['reset_day']).','.db_escape($d['expiry_policy'])
-      .','.hrm_pay_core_006_sql_nullable_token($d['expiry_date']).','.hrm_pay_core_006_sql_nullable_id($d['expiry_days'])
-      .','.(!empty($d['carry_forward_allowed'])?1:0).','.db_escape($d['effective_from']).','.hrm_pay_core_006_sql_nullable_token($d['effective_to'])
+      .','.db_int_or_null($d['reset_month']).','.db_int_or_null($d['reset_day']).','.db_escape($d['expiry_policy'])
+      .','.db_escape_or_null($d['expiry_date']).','.db_int_or_null($d['expiry_days'])
+      .','.(!empty($d['carry_forward_allowed'])?1:0).','.db_escape($d['effective_from']).','.db_escape_or_null($d['effective_to'])
       .','.db_escape($d['definition_sha256']).',\'active\','.$actor.')';
     if(!db_query($sql)){$same=db_query_single_row('SELECT balance_definition_id FROM '.TB_PREF.'hrm_pay_balance_definitions WHERE definition_sha256='.db_escape($d['definition_sha256']).' LIMIT 2');if($same)return (int)$same['balance_definition_id'];$error='definition_insert_failed';return false;}return (int)db_insert_id();
 }
@@ -74,7 +72,7 @@ function hrm_pay_core_006_append_movement($balance_definition_id,array $input,&$
         return false;
       }
       $pred=(int)$p['movement_id'];
-      if($m['movement_kind']==='reversal'&&hrm_pay_core_006_compare($m['amount'],hrm_pay_core_006_negate((string)$p['amount']))!==0){
+      if($m['movement_kind']==='reversal'&&hrm_pay_core_005_decimal_compare($m['amount'],hrm_pay_core_006_negate((string)$p['amount']))!==0){
         if($manage)cancel_transaction();
         $error='reversal_amount_mismatch';
         return false;
@@ -86,13 +84,13 @@ function hrm_pay_core_006_append_movement($balance_definition_id,array $input,&$
       .'source_type,source_event_key,source_event_sha256,movement_kind,effective_date,recognition_date,'
       .'currency_code,unit_code,amount,definition_sha256,predecessor_movement_id,lineage_sha256,'
       .'movement_sha256,created_by) VALUES ('
-      .$id.','.(int)$s['legal_entity_id'].','.(int)$s['payroll_relationship_id'].','.hrm_pay_core_006_sql_nullable_id($s['person_id'])
-      .','.hrm_pay_core_006_sql_nullable_id($s['worker_id']).','.hrm_pay_core_006_sql_nullable_id($s['assignment_id']).','
-      .hrm_pay_core_006_sql_nullable_id($s['calendar_period_id']).','.hrm_pay_core_006_sql_nullable_token($s['jurisdiction_code'])
-      .','.hrm_pay_core_006_sql_nullable_id($s['leave_type_id']).','.hrm_pay_core_006_sql_nullable_id($s['loan_id']).','.db_escape($m['source_system'])
+      .$id.','.(int)$s['legal_entity_id'].','.(int)$s['payroll_relationship_id'].','.db_int_or_null($s['person_id'])
+      .','.db_int_or_null($s['worker_id']).','.db_int_or_null($s['assignment_id']).','
+      .db_int_or_null($s['calendar_period_id']).','.db_escape_or_null($s['jurisdiction_code'])
+      .','.db_int_or_null($s['leave_type_id']).','.db_int_or_null($s['loan_id']).','.db_escape($m['source_system'])
       .','.db_escape($m['source_type']).','.db_escape($m['source_event_key']).','.db_escape($m['source_event_sha256']).','
-      .db_escape($m['movement_kind']).','.db_escape($m['effective_date']).','.db_escape($m['recognition_date']).','.hrm_pay_core_006_sql_nullable_token($m['currency_code'])
-      .','.db_escape($m['unit_code']).','.db_escape($m['amount']).','.db_escape($m['definition_sha256']).','.$pred.','.hrm_pay_core_006_sql_nullable_token($lineage)
+      .db_escape($m['movement_kind']).','.db_escape($m['effective_date']).','.db_escape($m['recognition_date']).','.db_escape_or_null($m['currency_code'])
+      .','.db_escape($m['unit_code']).','.db_escape($m['amount']).','.db_escape($m['definition_sha256']).','.$pred.','.db_escape_or_null($lineage)
       .','.db_escape($m['movement_sha256']).','.$actor.')';
     if(!db_query($sql)){if($manage)cancel_transaction();$error='movement_insert_failed';return false;}$new=(int)db_insert_id();if($manage)commit_transaction();return $new;
 }
@@ -101,16 +99,16 @@ function hrm_pay_core_006_record_opening_inventory($balance_definition_id,array 
 {
     $error=null;$reviewer=current_user_id_or_zero();if($reviewer<=0||!current_user_has_access('SA_HRM_REVIEW_PAY_CORE_BALANCE')){$error='access_denied';return false;}$inventoried_by=(int)($input['inventoried_by']??0);if($inventoried_by<=0||$inventoried_by===$reviewer){$error='maker_checker_separation_required';return false;}
     $id=(int)$balance_definition_id;$scope=hrm_pay_core_006_assert_object_scope($input['scope']??array(),$se);if($id<=0||$scope===false){$error=$id<=0?'definition_identity_invalid':$se;return false;}
-    $source_type=hrm_pay_core_006_token($input['legacy_source_type']??'',32);
-    $source_id=hrm_pay_core_006_token($input['legacy_source_id']??'',128);
+    $source_type=hrm_pay_core_005_token($input['legacy_source_type']??'',32);
+    $source_id=hrm_pay_core_005_token($input['legacy_source_id']??'',128);
     $source_sha=$input['legacy_source_sha256']??'';
     $evidence_sha=$input['evidence_sha256']??'';
-    $as=hrm_pay_core_006_date((string)($input['as_of_date']??''));
+    $as=payroll_contract_date((string)($input['as_of_date']??''));
     $state=(string)($input['provenance_state']??'');
     $unit=(string)($input['unit_code']??'');
     $currency=array_key_exists('currency_code',$input)&&$input['currency_code']!==null?strtoupper((string)$input['currency_code']):null;
     if(!$source_type||!$source_id||!is_sha256_hex($source_sha)||!is_sha256_hex($evidence_sha)||!$as||!in_array($state,array('exact','aggregate_only','provenance_gap'),true)||!in_array($unit,hrm_pay_core_006_allowed_units(),true)){$error='opening_inventory_invalid';return false;}
-    try{$amount=hrm_pay_core_006_decimal($input['amount']??'');}catch(Throwable $e){$error='opening_amount_invalid';return false;}
+    try{$amount=hrm_pay_core_005_decimal_string($input['amount']??'');}catch(Throwable $e){$error='opening_amount_invalid';return false;}
     $manage=!db_transaction_is_open();
     if($manage)begin_transaction();
     $def=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_balance_definitions WHERE balance_definition_id='.$id.' LIMIT 2 FOR UPDATE');
@@ -141,11 +139,11 @@ function hrm_pay_core_006_record_opening_inventory($balance_definition_id,array 
       .'person_id,worker_id,assignment_id,calendar_period_id,jurisdiction_code,leave_type_id,loan_id,'
       .'legacy_source_type,legacy_source_id,legacy_source_sha256,as_of_date,currency_code,unit_code,amount,'
       .'provenance_state,evidence_sha256,inventory_sha256,inventoried_by,reviewed_by) VALUES ('
-      .$id.','.(int)$scope['legal_entity_id'].','.(int)$scope['payroll_relationship_id'].','.hrm_pay_core_006_sql_nullable_id($scope['person_id'])
-      .','.hrm_pay_core_006_sql_nullable_id($scope['worker_id']).','.hrm_pay_core_006_sql_nullable_id($scope['assignment_id'])
-      .','.hrm_pay_core_006_sql_nullable_id($scope['calendar_period_id']).','.hrm_pay_core_006_sql_nullable_token($scope['jurisdiction_code'])
-      .','.hrm_pay_core_006_sql_nullable_id($scope['leave_type_id']).','.hrm_pay_core_006_sql_nullable_id($scope['loan_id'])
-      .','.db_escape($source_type).','.db_escape($source_id).','.db_escape($source_sha).','.db_escape($as).','.hrm_pay_core_006_sql_nullable_token($currency)
+      .$id.','.(int)$scope['legal_entity_id'].','.(int)$scope['payroll_relationship_id'].','.db_int_or_null($scope['person_id'])
+      .','.db_int_or_null($scope['worker_id']).','.db_int_or_null($scope['assignment_id'])
+      .','.db_int_or_null($scope['calendar_period_id']).','.db_escape_or_null($scope['jurisdiction_code'])
+      .','.db_int_or_null($scope['leave_type_id']).','.db_int_or_null($scope['loan_id'])
+      .','.db_escape($source_type).','.db_escape($source_id).','.db_escape($source_sha).','.db_escape($as).','.db_escape_or_null($currency)
       .','.db_escape($unit).','.db_escape($amount).','.db_escape($state).','.db_escape($evidence_sha).','.db_escape($sha)
       .','.$inventoried_by.','.$reviewer.')';
     if(!db_query($sql)){if($manage)cancel_transaction();$error='opening_inventory_insert_failed';return false;}$new=(int)db_insert_id();if($manage)commit_transaction();return $new;
@@ -195,7 +193,7 @@ function hrm_pay_core_006_scope_where(array $scope)
 
 function hrm_pay_core_006_read_scope_movements($balance_definition_id,array $scope,$as_of_date,&$error=null)
 {
-    $error=null;if(!current_user_has_access('SA_HRM_VIEW_PAY_CORE_BALANCE')){$error='access_denied';return false;}$id=(int)$balance_definition_id;$s=hrm_pay_core_006_assert_object_scope($scope,$se);$as=hrm_pay_core_006_date($as_of_date);if($id<=0||$s===false||!$as){$error=$id<=0||!$as?'object_scope_invalid':$se;return false;}
+    $error=null;if(!current_user_has_access('SA_HRM_VIEW_PAY_CORE_BALANCE')){$error='access_denied';return false;}$id=(int)$balance_definition_id;$s=hrm_pay_core_006_assert_object_scope($scope,$se);$as=payroll_contract_date($as_of_date);if($id<=0||$s===false||!$as){$error=$id<=0||!$as?'object_scope_invalid':$se;return false;}
     $q=db_query('SELECT m.*,p.movement_sha256 predecessor_movement_sha256 FROM '.TB_PREF.'hrm_pay_balance_movements m LEFT JOIN '
       .TB_PREF.'hrm_pay_balance_movements p ON p.movement_id=m.predecessor_movement_id WHERE m.balance_definition_id='.$id
       .' AND '.str_replace(array('legal_entity_id','payroll_relationship_id','person_id','worker_id','assignment_id','calendar_period_id',
@@ -231,7 +229,7 @@ function hrm_pay_core_006_build_snapshot($balance_definition_id,array $scope,$as
       $error=$id<=0?'definition_identity_invalid':$se;
       return false;
     }
-    $as=hrm_pay_core_006_date($as_of_date);
+    $as=payroll_contract_date($as_of_date);
     $bounds=$as?hrm_pay_core_006_period_boundaries($as,$period,$pe):false;
     if(!$as||$bounds===false){
       $error=$pe?:'snapshot_period_invalid';
@@ -273,10 +271,10 @@ function hrm_pay_core_006_build_snapshot($balance_definition_id,array $scope,$as
     }
     $b=$replay['balances'];
     $sql='INSERT INTO '.TB_PREF.'hrm_pay_balance_snapshots (balance_definition_id,legal_entity_id,payroll_relationship_id,person_id,worker_id,assignment_id,calendar_period_id,jurisdiction_code,leave_type_id,loan_id,as_of_date,period_start,period_end,ptd_amount,mtd_amount,qtd_amount,ytd_amount,lifetime_amount,movement_set_sha256,scope_sha256,definition_sha256,snapshot_sha256,built_by) VALUES ('
-      .$id.','.(int)$s['legal_entity_id'].','.(int)$s['payroll_relationship_id'].','.hrm_pay_core_006_sql_nullable_id($s['person_id'])
-      .','.hrm_pay_core_006_sql_nullable_id($s['worker_id']).','.hrm_pay_core_006_sql_nullable_id($s['assignment_id']).','
-      .hrm_pay_core_006_sql_nullable_id($s['calendar_period_id']).','.hrm_pay_core_006_sql_nullable_token($s['jurisdiction_code'])
-      .','.hrm_pay_core_006_sql_nullable_id($s['leave_type_id']).','.hrm_pay_core_006_sql_nullable_id($s['loan_id']).','.db_escape($as)
+      .$id.','.(int)$s['legal_entity_id'].','.(int)$s['payroll_relationship_id'].','.db_int_or_null($s['person_id'])
+      .','.db_int_or_null($s['worker_id']).','.db_int_or_null($s['assignment_id']).','
+      .db_int_or_null($s['calendar_period_id']).','.db_escape_or_null($s['jurisdiction_code'])
+      .','.db_int_or_null($s['leave_type_id']).','.db_int_or_null($s['loan_id']).','.db_escape($as)
       .','.db_escape($period['period_start']).','.db_escape($period['period_end']).','.db_escape($b['ptd']).','.db_escape($b['mtd'])
       .','.db_escape($b['qtd']).','.db_escape($b['ytd']).','.db_escape($b['lifetime']).','.db_escape($replay['movement_set_sha256'])
       .','.db_escape($s['scope_sha256']).','.db_escape($d['definition_sha256']).','.db_escape($sha).','.$builder.')';
@@ -296,14 +294,14 @@ function hrm_pay_core_006_record_reconciliation($balance_snapshot_id,$accumulato
     $reviewer=current_user_id_or_zero();
     $sid=(int)$balance_snapshot_id;
     $kind=(string)$accumulator_kind;
-    $source=hrm_pay_core_006_token($source_type,32);
+    $source=hrm_pay_core_005_token($source_type,32);
     if($reviewer<=0||!current_user_has_access('SA_HRM_REVIEW_PAY_CORE_BALANCE')||$sid<=0||!in_array($kind,hrm_pay_core_006_accumulator_kinds(),
       true)||!$source||!is_sha256_hex($source_sha256)||!is_sha256_hex($evidence_sha256)){
       $error='reconciliation_input_invalid';
       return false;
     }
     try{
-      $expected=hrm_pay_core_006_decimal($expected_amount);
+      $expected=hrm_pay_core_005_decimal_string($expected_amount);
     }catch(Throwable $e){
       $error='reconciliation_amount_invalid';
       return false;
@@ -322,9 +320,9 @@ function hrm_pay_core_006_record_reconciliation($balance_snapshot_id,$accumulato
       $error='builder_reviewer_separation_required';
       return false;
     }
-    $actual=hrm_pay_core_006_decimal($snap['actual_amount']);
-    $difference=hrm_pay_core_006_sub($actual,$expected);
-    $state=hrm_pay_core_006_compare($difference,'0')===0?'reconciled':'mismatch';
+    $actual=hrm_pay_core_005_decimal_string($snap['actual_amount']);
+    $difference=hrm_pay_core_005_decimal_sub($actual,$expected);
+    $state=hrm_pay_core_005_decimal_compare($difference,'0')===0?'reconciled':'mismatch';
     $material=array('balance_snapshot_id'=>$sid,'snapshot_sha256'=>$snap['snapshot_sha256'],'accumulator_kind'=>$kind,'source_type'=>$source,
       'source_sha256'=>$source_sha256,'expected_amount'=>$expected,'actual_amount'=>$actual,'difference_amount'=>$difference,
       'reconciliation_state'=>$state,'evidence_sha256'=>$evidence_sha256,'reviewed_by'=>$reviewer);
@@ -352,7 +350,7 @@ function hrm_pay_core_006_record_reconciliation($balance_snapshot_id,$accumulato
 
 function hrm_pay_core_006_record_recovery($reconciliation_id,$action_token,$source_sha256,$evidence_sha256,&$error=null)
 {
-    $error=null;$executor=current_user_id_or_zero();$rid=(int)$reconciliation_id;$action=hrm_pay_core_006_token($action_token,64);if($executor<=0||!current_user_has_access('SA_HRM_EXECUTE_PAY_CORE_BALANCE')||$rid<=0||!$action||!is_sha256_hex($source_sha256)||!is_sha256_hex($evidence_sha256)){$error='recovery_input_invalid';return false;}
+    $error=null;$executor=current_user_id_or_zero();$rid=(int)$reconciliation_id;$action=hrm_pay_core_005_token($action_token,64);if($executor<=0||!current_user_has_access('SA_HRM_EXECUTE_PAY_CORE_BALANCE')||$rid<=0||!$action||!is_sha256_hex($source_sha256)||!is_sha256_hex($evidence_sha256)){$error='recovery_input_invalid';return false;}
     $manage=!db_transaction_is_open();
     if($manage)begin_transaction();
     $recon=db_query_single_row('SELECT reconciliation_state,reconciliation_sha256,reviewed_by FROM '.TB_PREF.'hrm_pay_balance_reconciliations WHERE reconciliation_id='

@@ -8,6 +8,7 @@
  * decrypted only while the terminal approval transaction owns the command,
  * payload, employee-code uniqueness lock and aggregate creation boundary.
  */
+require_once(__DIR__.'/private_key_file.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
 
 include_once($path_to_root.'/hrm/includes/db/lifecycle_hire_payload_db.inc');
@@ -376,7 +377,7 @@ function hrm_hire_payload_rotation_raw_manifest($company)
         if(!is_array($entry)||!isset($entry['key_id'],$entry['generation'],$entry['filename'],$entry['activated_at'],$entry['retired_at'])
             ||(int)$entry['generation']!==++$generation||preg_match('/^[a-f0-9]{16}$/D',(string)$entry['key_id'])!==1
             ||(string)$entry['filename']!=='hire-payload-v1-'.$entry['key_id'].'.key'
-            ||hrm_hire_payload_load_key_file($paths['keys'].DIRECTORY_SEPARATOR.$entry['filename'],$entry['key_id'])===false) return false;
+            ||hrm_load_private_key_file($paths['keys'].DIRECTORY_SEPARATOR.$entry['filename'],$entry['key_id'])===false) return false;
         $last=$entry;
     }
     return $last && (string)$last['key_id']===(string)$manifest['active_key_id'] && (int)$last['generation']===(int)$manifest['generation'] ? $manifest : false;
@@ -498,7 +499,7 @@ function recover_hrm_hire_payload_key_rotation($company)
         }
         if((int)$manifest['generation']!==(int)$pending['generation']
             ||(string)$manifest['active_key_id']!==(string)$pending['new_key_id']
-            ||hrm_hire_payload_load_key_file($new_key_path,$pending['new_key_id'])===false)break;
+            ||hrm_load_private_key_file($new_key_path,$pending['new_key_id'])===false)break;
         if(!hrm_hire_payload_append_rotation_audit($pending)||!@unlink($paths['pending']))break;
         $result=array('ok'=>true,'recovery'=>'finalized_activated','generation'=>(int)$manifest['generation'],
             'active_key_id'=>(string)$manifest['active_key_id']);

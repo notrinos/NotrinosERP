@@ -113,6 +113,17 @@ function pay_ctry_001_canonical_value($value)
     return $value;
 }
 
+/**
+ * SHA-256 of the canonical JSON of a country pack, marketplace or regulatory update value.
+ *
+ * @param mixed $value
+ * @return string 64 lowercase hex characters
+ */
+function payroll_pack_canonical_hash($value)
+{
+    return hash('sha256', pay_ctry_001_canonical_json($value));
+}
+
 function pay_ctry_001_canonical_json($value)
 {
     $v=pay_ctry_001_canonical_value($value);

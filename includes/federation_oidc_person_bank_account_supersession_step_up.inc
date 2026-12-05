@@ -70,13 +70,7 @@ function federation_oidc_bank_account_supersession_step_up_dependencies()
 /** Return a bounded result with no protected bank plaintext, OAuth token or proof material. */
 function federation_oidc_bank_account_supersession_step_up_result($status, $reason, $extra = array())
 {
-    if (!in_array($status, array('authorization_required','assured','retry_later','denied'), true)
-        || !is_string($reason) || $reason === '' || !is_array($extra)) return false;
-    $result = array('status'=>$status,'reason'=>$reason,'retry_safe'=>$status === 'retry_later');
-    foreach (array('authorization_url','expires_at_epoch','retry_after_epoch','assurance_event_id','session_id',
-        'action_class','action_hash','employee_ref','person_bank_account_id','bank_account_row_version','verifier_transaction_id') as $key)
-        if (array_key_exists($key, $extra)) $result[$key] = $extra[$key];
-    return $result;
+    return federation_oidc_step_up_result($status, $reason, $extra, array('employee_ref','person_bank_account_id','bank_account_row_version','verifier_transaction_id'));
 }
 
 /** Reuse the existing restricted-financial bank-detail supersession permission; add no new grant. */

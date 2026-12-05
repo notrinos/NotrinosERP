@@ -5,6 +5,7 @@
  * Returns masked/governance metadata only. Bank ciphertext, lookup tokens, key
  * material and raw external evidence are never selected by this helper.
  */
+require_once(__DIR__.'/person_verification_values.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
 
 $hrm_bank_account_verification_evidence_browser_repo_root = dirname(dirname(dirname(__DIR__)));
@@ -19,20 +20,6 @@ if (!function_exists('hrm_bank_account_verification_evidence_action_hash')) {
 }
 unset($hrm_bank_account_verification_evidence_browser_repo_root, $candidate);
 
-/** Validate one UTC timestamp entered by the final checker as YYYY-MM-DD HH:MM:SS. */
-function hrm_bank_account_verification_evidence_browser_verified_at_epoch($value)
-{
-    if (!is_string($value) || preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/D', $value) !== 1)
-        return false;
-    $zone = new DateTimeZone('UTC');
-    $dt = DateTime::createFromFormat('!Y-m-d H:i:s', $value, $zone);
-    $errors = DateTime::getLastErrors();
-    if (!$dt || ($errors !== false && ((int)$errors['warning_count'] !== 0 || (int)$errors['error_count'] !== 0))
-        || $dt->format('Y-m-d H:i:s') !== $value)
-        return false;
-    $epoch = $dt->getTimestamp();
-    return is_int($epoch) && $epoch > 0 ? $epoch : false;
-}
 
 /**
  * Return exact current approved request/draft/final-checker custody for one employee.
@@ -142,12 +129,12 @@ function hrm_bank_account_verification_evidence_prepare_browser_action(
         $employee_ref, $request_id, $request_row_version, $approval_draft_id
     );
     $now = $now_epoch === null ? time() : $now_epoch;
-    $source = function_exists('hrm_bank_account_verification_evidence_source')
-        ? hrm_bank_account_verification_evidence_source($evidence_source) : false;
-    $reference_hash = function_exists('hrm_bank_account_verification_evidence_hex64')
-        ? hrm_bank_account_verification_evidence_hex64($evidence_reference_hash) : false;
-    $payload_hash = function_exists('hrm_bank_account_verification_evidence_hex64')
-        ? hrm_bank_account_verification_evidence_hex64($evidence_payload_hash) : false;
+    $source = function_exists('person_verification_source')
+        ? person_verification_source($evidence_source) : false;
+    $reference_hash = function_exists('person_verification_hex64')
+        ? person_verification_hex64($evidence_reference_hash) : false;
+    $payload_hash = function_exists('person_verification_hex64')
+        ? person_verification_hex64($evidence_payload_hash) : false;
     if (!is_array($candidate) || $source === false || $reference_hash === false || $payload_hash === false
         || !is_int($verified_at_epoch) || $verified_at_epoch <= 0 || !is_int($now) || $now <= 0 || $verified_at_epoch > $now)
         return false;

@@ -1,5 +1,6 @@
 <?php
 /** PAY-ECO-001 catalog decision governance writer. */
+require_once(__DIR__.'/../../../includes/value_helpers.inc');
 require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 include_once($path_to_root.'/includes/payroll_pack_marketplace_contract.inc');
 include_once(dirname(__FILE__).'/payroll_pack_marketplace_onboarding_db.inc');
@@ -59,7 +60,7 @@ function pay_eco_001_write_catalog_decision($request,&$error,$now_epoch=null)
           break;
         }
         $keyRevocation=pay_eco_001_onboarding_exact_row('SELECT key_revocation_id FROM '.TB_PREF.'pay_ctry_trust_key_revocations WHERE trust_key_id='.(int)$signing['trust_key_id'].' LIMIT 2 FOR UPDATE',$error,true);if($keyRevocation===false)break;if(is_array($keyRevocation)){$error='catalog_decision_signing_key_revoked';break;}
-        $currentTrustSnapshot=pay_eco_001_hash(array('publisher_id'=>(int)$candidate['publisher_id'],'publisher_identity_sha256'=>(string)$candidate['publisher_identity_sha256'],
+        $currentTrustSnapshot=payroll_pack_canonical_hash(array('publisher_id'=>(int)$candidate['publisher_id'],'publisher_identity_sha256'=>(string)$candidate['publisher_identity_sha256'],
           'publisher_valid_from'=>(string)$candidate['valid_from'],'publisher_valid_to'=>$candidate['valid_to']===null?null:(string)$candidate['valid_to'],
           'publisher_effective'=>true,'publisher_revoked'=>false,'trust_key_id'=>(int)$signing['trust_key_id'],'key_sha256'=>(string)$signing['key_sha256'],
           'key_revoked'=>false));
@@ -93,7 +94,7 @@ function pay_eco_001_write_catalog_decision($request,&$error,$now_epoch=null)
             }
             $ok=true;$out=array('catalog_decision_id'=>(int)$existing['catalog_decision_id'],'decision_sha256'=>(string)$existing['decision_sha256'],'replayed'=>true);break;
         }
-        $iso=pay_eco_001_onboarding_now_iso($now_epoch);
+        $iso=utc_iso8601_from_epoch($now_epoch);
         $decision=array('catalog_candidate_id'=>(int)$candidate['catalog_candidate_id'],'decision'=>(string)$request['decision'],
           'trust_snapshot_sha256'=>(string)$admission['trust_snapshot_sha256'],'certification_snapshot_sha256'=>(string)$candidate['certification_sha256'],
           'compatibility_snapshot_sha256'=>(string)$candidate['compatibility_sha256'],'vulnerability_snapshot_sha256'=>(string)$admission['snapshot_sha256'],

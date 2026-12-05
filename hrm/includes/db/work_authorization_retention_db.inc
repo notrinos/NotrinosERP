@@ -13,22 +13,8 @@ if (!function_exists('hrm_work_authorization_user_can_view_masked'))
 if (!function_exists('domain_audit_governance_state'))
     include_once($path_to_root.'/includes/db/domain_audit_governance.inc');
 
-function hrm_work_authorization_retention_policy_statuses()
-{
-    return array('draft','approved','retired');
-}
 
-function hrm_work_authorization_retention_policy_validate_code($value)
-{
-    return is_string($value)
-        && preg_match('/^[a-z0-9][a-z0-9._-]{2,63}$/D', $value) === 1;
-}
 
-function hrm_work_authorization_retention_policy_validate_ref($value)
-{
-    return is_string($value)
-        && preg_match('/^[A-Za-z0-9][A-Za-z0-9._:\/-]{2,127}$/D', $value) === 1;
-}
 
 /** Validate one immutable retention-policy version. */
 function hrm_work_authorization_retention_policy_validate_metadata($row)
@@ -49,19 +35,19 @@ function hrm_work_authorization_retention_policy_validate_metadata($row)
         ? (int)$row['approved_by'] : null;
     $review_ref = isset($row['qualified_review_ref']) ? (string)$row['qualified_review_ref'] : '';
 
-    if (!hrm_work_authorization_retention_policy_validate_code(isset($row['policy_code']) ? $row['policy_code'] : null)
+    if (!hrm_work_authorization_policy_validate_code(isset($row['policy_code']) ? $row['policy_code'] : null)
         || $version_no <= 0 || ($predecessor_id !== null && $predecessor_id <= 0)
         || !hrm_work_authorization_validate_jurisdiction(isset($row['issuing_jurisdiction']) ? $row['issuing_jurisdiction'] : null)
         || $days < 1 || $days > 36500
         || (isset($row['anchor_event']) ? (string)$row['anchor_event'] : '') !== 'authorization_valid_to'
-        || !in_array($status, hrm_work_authorization_retention_policy_statuses(), true)
+        || !in_array($status, hrm_work_authorization_policy_statuses(), true)
         || !hrm_work_authorization_validate_date(isset($row['effective_from']) ? $row['effective_from'] : null, false)
         || !hrm_work_authorization_validate_date(isset($row['effective_to']) ? $row['effective_to'] : null, true)
         || (!empty($row['effective_to']) && $row['effective_to'] < $row['effective_from']))
         return false;
 
     if ($status === 'approved') {
-        if (!hrm_work_authorization_retention_policy_validate_ref($review_ref)
+        if (!hrm_work_authorization_policy_validate_ref($review_ref)
             || !is_string($approved_at)
             || preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/D', $approved_at) !== 1
             || (($dt = DateTime::createFromFormat('!Y-m-d H:i:s', $approved_at)) === false)

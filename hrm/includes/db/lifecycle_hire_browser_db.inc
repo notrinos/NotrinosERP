@@ -21,12 +21,6 @@ function hrm_lifecycle_hire_browser_actor_id()
     return current_user_id_or_zero();
 }
 
-/** @return string|false */
-function hrm_lifecycle_hire_browser_employee_code($employee_id)
-{
-    $employee_id = trim((string)$employee_id);
-    return preg_match('/^[A-Za-z0-9_-]{1,20}$/D', $employee_id) === 1 ? $employee_id : false;
-}
 
 /** @return array */
 function &hrm_lifecycle_hire_browser_session_store()
@@ -61,7 +55,7 @@ function hrm_lifecycle_hire_browser_command_state($command_id)
  */
 function hrm_lifecycle_hire_browser_idempotency_key($employee_id)
 {
-    $employee_id = hrm_lifecycle_hire_browser_employee_code($employee_id);
+    $employee_id = parse_employee_code($employee_id);
     $actor = hrm_lifecycle_hire_browser_actor_id();
     if ($employee_id === false || $actor <= 0 || !current_user_has_access('SA_EMPLOYEE'))
         return false;
@@ -96,7 +90,7 @@ function hrm_lifecycle_hire_browser_idempotency_key($employee_id)
 /** @return bool */
 function hrm_lifecycle_hire_browser_bind_command($employee_id, $idempotency_key, $command_id)
 {
-    $employee_id = hrm_lifecycle_hire_browser_employee_code($employee_id);
+    $employee_id = parse_employee_code($employee_id);
     $command_id = parse_positive_integer($command_id);
     if ($employee_id === false || $command_id === false
         || idempotency_key_hash($idempotency_key) === false)

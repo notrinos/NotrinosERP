@@ -49,10 +49,6 @@ function hrm_bank_payment_election_nonnegative_int($value)
     return $integer >= 0 && (string)$integer === $value ? $integer : false;
 }
 
-function hrm_bank_payment_election_currency($value)
-{
-    return is_string($value) && preg_match('/^[A-Z]{3}$/D', $value) === 1 ? $value : false;
-}
 
 function hrm_bank_payment_election_datetime($value)
 {
@@ -149,7 +145,7 @@ function hrm_bank_payment_election_submit_action_hash($company, $person_id, $cur
     $predecessor_election_id, $predecessor_row_version, $effective_from, $allocation_hash)
 {
     $person_id = parse_positive_integer_strict($person_id);
-    $currency_code = hrm_bank_payment_election_currency($currency_code);
+    $currency_code = parse_currency_code_strict($currency_code);
     $predecessor_election_id = hrm_bank_payment_election_nonnegative_int($predecessor_election_id);
     $predecessor_row_version = hrm_bank_payment_election_nonnegative_int($predecessor_row_version);
     $effective = hrm_bank_payment_election_datetime($effective_from);
@@ -173,7 +169,7 @@ function hrm_bank_payment_election_approval_action_hash($company, $payment_elect
     $payment_election_id = parse_positive_integer_strict($payment_election_id);
     $election_row_version = parse_positive_integer_strict($election_row_version);
     $approval_draft_id = parse_positive_integer_strict($approval_draft_id);
-    $currency_code = hrm_bank_payment_election_currency($currency_code);
+    $currency_code = parse_currency_code_strict($currency_code);
     $effective = hrm_bank_payment_election_datetime($effective_from);
     if ((int)$company < 0 || $payment_election_id === false || $election_row_version === false
         || $approval_draft_id === false || $currency_code === false || $effective === false
@@ -551,7 +547,7 @@ function submit_hrm_person_bank_payment_election($person_id, $currency_code, $pr
     $predecessor_row_version, $effective_from, $allocations, $now_epoch = null)
 {
     $person_id = parse_positive_integer_strict($person_id);
-    $currency_code = hrm_bank_payment_election_currency($currency_code);
+    $currency_code = parse_currency_code_strict($currency_code);
     $predecessor_election_id = hrm_bank_payment_election_nonnegative_int($predecessor_election_id);
     $predecessor_row_version = hrm_bank_payment_election_nonnegative_int($predecessor_row_version);
     $effective = hrm_bank_payment_election_datetime($effective_from);

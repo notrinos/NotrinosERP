@@ -127,15 +127,6 @@ function get_hrm_legacy_current_contract($employee_number, $for_update = false)
     return $result ? db_fetch_assoc($result) : false;
 }
 
-/** @param mixed $a @param mixed $b @return bool */
-function hrm_contract_nullable_equal($a, $b)
-{
-    if ($a === null || $a === '')
-        $a = null;
-    if ($b === null || $b === '')
-        $b = null;
-    return $a === $b;
-}
 
 /**
  * Append restricted-value-free Contract shadow evidence.
@@ -242,7 +233,7 @@ function synchronize_hrm_contract_from_employee($employee)
 
     $changed = array();
     foreach (array('effective_from', 'effective_to') as $field) {
-        if (!hrm_contract_nullable_equal($current[$field], $projection[$field]))
+        if (!nullable_values_equal($current[$field], $projection[$field]))
             $changed[] = $field;
     }
     foreach (array('legacy_employment_type', 'contract_type_code', 'type_quality', 'interval_quality') as $field) {

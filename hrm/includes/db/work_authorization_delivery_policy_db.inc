@@ -9,21 +9,12 @@
 if (!function_exists('hrm_work_authorization_validate_jurisdiction'))
     include_once($path_to_root.'/hrm/includes/db/work_authorization_db.inc');
 
-function hrm_work_authorization_delivery_policy_statuses()
-{
-    return array('draft','approved','retired');
-}
 
 function hrm_work_authorization_delivery_requirements()
 {
     return array('stateless_only','durable_notice_required','durable_acknowledgement_required');
 }
 
-function hrm_work_authorization_delivery_policy_validate_code($value)
-{
-    return is_string($value)
-        && preg_match('/^[a-z0-9][a-z0-9._-]{2,63}$/D', $value) === 1;
-}
 
 function hrm_work_authorization_delivery_policy_validate_ref($value, $nullable = false)
 {
@@ -48,11 +39,11 @@ function hrm_work_authorization_delivery_policy_validate_metadata($row)
     $review=isset($row['qualified_review_ref'])?(string)$row['qualified_review_ref']:'';
     $approved_at=isset($row['approved_at'])?$row['approved_at']:null;
     $approved_by=isset($row['approved_by'])&&$row['approved_by']!==null?(int)$row['approved_by']:null;
-    if(!hrm_work_authorization_delivery_policy_validate_code(isset($row['policy_code'])?$row['policy_code']:null)
+    if(!hrm_work_authorization_policy_validate_code(isset($row['policy_code'])?$row['policy_code']:null)
         ||$version_no<=0||($predecessor_id!==null&&$predecessor_id<=0)
         ||!hrm_work_authorization_validate_jurisdiction(isset($row['issuing_jurisdiction'])?$row['issuing_jurisdiction']:null)
         ||!in_array($requirement,hrm_work_authorization_delivery_requirements(),true)
-        ||!in_array($status,hrm_work_authorization_delivery_policy_statuses(),true)
+        ||!in_array($status,hrm_work_authorization_policy_statuses(),true)
         ||!hrm_work_authorization_validate_date(isset($row['effective_from'])?$row['effective_from']:null,false)
         ||!hrm_work_authorization_validate_date(isset($row['effective_to'])?$row['effective_to']:null,true)
         ||(!empty($row['effective_to'])&&$row['effective_to']<$row['effective_from']))return false;

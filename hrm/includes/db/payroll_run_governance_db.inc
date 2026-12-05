@@ -13,7 +13,6 @@ include_once(dirname(__FILE__).'/payroll_country_activation_runtime_db.inc');
 
 function hrm_pay_core_009_utc_sql($unix=null){if($unix===null)$unix=time();return gmdate('Y-m-d H:i:s',(int)$unix);}
 function hrm_pay_core_009_utc_iso($unix=null){if($unix===null)$unix=time();return gmdate('Y-m-d\TH:i:s\Z',(int)$unix);}
-function hrm_pay_core_009_nullable_sql_id($v){return $v===null?'NULL':(string)(int)$v;}
 
 /** Resolve legacy employee -> normalized Person/Worker/Employment/Assignment/Relationship authority. */
 function hrm_pay_core_009_resolve_employee_scope($employee_id,$from_date,$to_date,$for_update=false,&$error=null)
@@ -85,7 +84,7 @@ function hrm_pay_core_009_start_run($period_name,$from_date,$to_date,$department
     $calendar=null;foreach($items as $i){$c=$i['scope']['calendar_period_id'];if($c===null){$calendar=null;break;}if($calendar===null)$calendar=$c;elseif($calendar!==$c){$calendar=null;break;}}
     $state=hrm_pay_core_009_state_descriptor($request['run_key'],'queued',1,$request['request_sha256'],0,null,$se);if($state===false){if($manage)cancel_transaction();$error=$se;return false;}
     $sql='INSERT INTO '.TB_PREF.'hrm_pay_core_009_runs (run_key,run_type,payroll_period_id,legal_entity_id,calendar_period_id,period_name,from_date,to_date,chunk_size,request_sha256,state,state_version,state_sha256,checkpoint_no,created_by) VALUES ('
-        .db_escape($request['run_key']).','.db_escape($request['run_type']).','.(int)$period_id.','.(int)$request['legal_entity_id'].','.hrm_pay_core_009_nullable_sql_id($calendar).','.db_escape(trim((string)$period_name)).','.db_escape($from).','.db_escape($to).','.(int)$chunk_size.','.db_escape($request['request_sha256']).',\'queued\',1,'.db_escape($state['state_sha256']).',0,'.$actor.')';
+        .db_escape($request['run_key']).','.db_escape($request['run_type']).','.(int)$period_id.','.(int)$request['legal_entity_id'].','.db_int_or_null($calendar).','.db_escape(trim((string)$period_name)).','.db_escape($from).','.db_escape($to).','.(int)$chunk_size.','.db_escape($request['request_sha256']).',\'queued\',1,'.db_escape($state['state_sha256']).',0,'.$actor.')';
     if(!db_query($sql,'could not create PAY-CORE-009 run')){if($manage)cancel_transaction();$error='run_insert_failed';return false;}$run_id=(int)db_insert_id();if($run_id<=0){if($manage)cancel_transaction();$error='run_identity_missing';return false;}
     $run_company=function_exists('user_company')?(int)user_company():-1;$run_legal=isset($request['legal_entity_id'])&&$request['legal_entity_id']? (int)$request['legal_entity_id'] : null;$guard=pay_ctry_002_capture_run_binding($run_id,$run_company,$run_legal,$from,$to,$actor,$ge);if($guard===false){if($manage)cancel_transaction();$error=$ge?:'run_binding_capture_failed';return false;}
     $ordinal=0;
@@ -102,7 +101,7 @@ function hrm_pay_core_009_start_run($period_name,$from_date,$to_date,$department
       }
       $sql='INSERT INTO '.TB_PREF.'hrm_pay_core_009_items (run_id,ordinal_no,employee_id,employee_id_sha256,legal_entity_id,payroll_relationship_id,worker_id,person_id,assignment_id,calendar_period_id,object_scope_sha256,input_sha256,item_state,state_version,item_state_sha256,attempt_no) VALUES ('
         .$run_id.','.$ordinal.','.db_escape($i['employee_id']).','.db_escape(hash('sha256',$i['employee_id'])).','.$s['legal_entity_id']
-          .','.$s['payroll_relationship_id'].','.$s['worker_id'].','.$s['person_id'].','.$s['assignment_id'].','.hrm_pay_core_009_nullable_sql_id($s['calendar_period_id'])
+          .','.$s['payroll_relationship_id'].','.$s['worker_id'].','.$s['person_id'].','.$s['assignment_id'].','.db_int_or_null($s['calendar_period_id'])
           .','.db_escape(hrm_pay_core_009_hash(array_intersect_key($s,array_flip(array('legal_entity_id','payroll_relationship_id',
           'worker_id','person_id','assignment_id','calendar_period_id'))))).','.db_escape($input).',\'pending\',1,'.db_escape($desc['item_state_sha256'])
           .',0)';

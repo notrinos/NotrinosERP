@@ -17,7 +17,7 @@ function hrm_ben_001_append_adapter_version($kind,array $x,&$error=null){
 	$from=hrm_ben_001_date($x['effective_from']);
 	$to=empty($x['effective_to'])?null:hrm_ben_001_date($x['effective_to']);
 	$cap=json_decode((string)$x['capability_json'],true);
-	if($actor<=0||!current_user_has_access($perm)||hrm_ben_001_token($x['adapter_code'],64)===false||hrm_ben_001_token($x['version_token'],
+	if($actor<=0||!current_user_has_access($perm)||parse_reference_token($x['adapter_code'],64)===false||parse_reference_token($x['version_token'],
 		64)===false||$from===false||($to!==null&&($to===false||$to<$from))||!is_array($cap)||hrm_ben_001_sha256($x['data_contract_sha256'])===false||
 		hrm_ben_001_sha256($x['mapping_sha256'])===false){
 		$error='adapter_invalid_or_unauthorized';
@@ -68,7 +68,7 @@ function hrm_ben_001_append_adapter_version($kind,array $x,&$error=null){
 function hrm_ben_001_create_plan($legal_entity_id,$plan_code,&$error=null){
 	$error=null;
 	$a=current_user_id_or_zero();
-	$c=hrm_ben_001_token($plan_code,64);
+	$c=parse_reference_token($plan_code,64);
 	if($a<=0||!current_user_has_access('SA_HRM_MANAGE_BENEFITS')||(int)$legal_entity_id<=0||$c===false){
 		$error='plan_invalid_or_unauthorized';
 		return false;
@@ -94,9 +94,9 @@ function hrm_ben_001_append_plan_version(array $x,&$error=null){
 	}
 	$from=hrm_ben_001_date($x['effective_from']);
 	$to=empty($x['effective_to'])?null:hrm_ben_001_date($x['effective_to']);
-	if($a<=0||!current_user_has_access('SA_HRM_MANAGE_BENEFITS')||(int)$x['plan_id']<=0||hrm_ben_001_token($x['version_token'],64)===false||
+	if($a<=0||!current_user_has_access('SA_HRM_MANAGE_BENEFITS')||(int)$x['plan_id']<=0||parse_reference_token($x['version_token'],64)===false||
 		$from===false||($to!==null&&($to===false||$to<$from))||!in_array($x['status_token'],array('draft','active','closed'),true)||
-		hrm_ben_001_token($x['coverage_basis_code'],64)===false||hrm_ben_001_token($x['contribution_basis_code'],64)===false||hrm_ben_001_sha256($x['source_evidence_sha256'])===false){
+		parse_reference_token($x['coverage_basis_code'],64)===false||parse_reference_token($x['contribution_basis_code'],64)===false||hrm_ben_001_sha256($x['source_evidence_sha256'])===false){
 		$error='plan_version_invalid_or_unauthorized';
 		return false;
 	}
@@ -252,8 +252,8 @@ function hrm_ben_001_append_window(array $x,&$error=null){
 	}
 	$s=hrm_ben_001_date($x['window_start']);
 	$e=hrm_ben_001_date($x['window_end']);
-	if($a<=0||!current_user_has_access('SA_HRM_MANAGE_BENEFITS')||(int)$x['plan_version_id']<=0||hrm_ben_001_token($x['window_code'],
-		64)===false||$s===false||$e===false||$e<$s||hrm_ben_001_token($x['qualifying_basis_code'],64)===false||hrm_ben_001_sha256($x['evidence_sha256'])===false){
+	if($a<=0||!current_user_has_access('SA_HRM_MANAGE_BENEFITS')||(int)$x['plan_version_id']<=0||parse_reference_token($x['window_code'],
+		64)===false||$s===false||$e===false||$e<$s||parse_reference_token($x['qualifying_basis_code'],64)===false||hrm_ben_001_sha256($x['evidence_sha256'])===false){
 		$error='window_invalid_or_unauthorized';
 		return false;
 	}

@@ -8,8 +8,6 @@ require_once(__DIR__.'/../../../includes/value_helpers.inc');
 include_once(dirname(dirname(__FILE__)).'/payroll/payroll_retro_contract.inc');
 include_once(dirname(__FILE__).'/payroll_retro_schema_db.inc');
 include_once(dirname(__FILE__).'/payroll_execution_governance_db.inc');
-function hrm_pay_core_007_sql_id($v){return $v===null?'NULL':(string)(int)$v;}
-function hrm_pay_core_007_sql_token($v){return $v===null?'NULL':db_escape($v);}
 
 /** Object-level scope/BOLA: relationship -> legal entity/worker/person/assignment must agree. */
 function hrm_pay_core_007_assert_object_scope(array $scope,&$error=null)
@@ -44,10 +42,10 @@ function hrm_pay_core_007_append_event(array $input,&$error=null)
       .' AND source_key='.db_escape($e['source_key']).' LIMIT 2 FOR UPDATE');
     if($existing){if(!hash_equals((string)$existing['event_sha256'],$e['event_sha256'])||!hash_equals((string)$existing['source_sha256'],$e['source_sha256'])){if($manage)cancel_transaction();$error='retro_source_conflict';return false;}$id=(int)$existing['retro_event_id'];if($manage)commit_transaction();return $id;}
     $sql='INSERT INTO '.TB_PREF.'hrm_pay_retro_events (legal_entity_id,payroll_relationship_id,worker_id,person_id,assignment_id,source_family,source_system,source_type,source_key,source_sha256,effective_from,effective_to,evidence_sha256,event_sha256,recorded_by) VALUES ('
-      .$s['legal_entity_id'].','.$s['payroll_relationship_id'].','.hrm_pay_core_007_sql_id($s['worker_id']).','.hrm_pay_core_007_sql_id($s['person_id'])
-      .','.hrm_pay_core_007_sql_id($s['assignment_id']).','.db_escape($e['source_family']).','.db_escape($e['source_system'])
+      .$s['legal_entity_id'].','.$s['payroll_relationship_id'].','.db_int_or_null($s['worker_id']).','.db_int_or_null($s['person_id'])
+      .','.db_int_or_null($s['assignment_id']).','.db_escape($e['source_family']).','.db_escape($e['source_system'])
       .','.db_escape($e['source_type']).','.db_escape($e['source_key']).','.db_escape($e['source_sha256']).','.db_escape($e['effective_from'])
-      .','.hrm_pay_core_007_sql_token($e['effective_to']).','.db_escape($e['evidence_sha256']).','.db_escape($e['event_sha256'])
+      .','.db_escape_or_null($e['effective_to']).','.db_escape($e['evidence_sha256']).','.db_escape($e['event_sha256'])
       .','.$actor.')';
     if(!db_query($sql)){
       if($manage)cancel_transaction();
@@ -151,7 +149,7 @@ function hrm_pay_core_007_record_historical_context($affected_result_id,array $c
       .$affected_result_id.','.$c['original_result_id'].','.db_escape($c['original_result_sha256']).','.db_escape($c['original_snapshot_sha256'])
       .','.db_escape($c['approved_inputs_sha256']).','.db_escape($c['element_versions_sha256']).','.db_escape($c['eligibility_sha256'])
       .','.db_escape($c['rule_artifacts_sha256']).','.db_escape($c['jurisdiction_resolution_sha256']).','.db_escape($c['source_events_sha256'])
-      .','.db_escape($c['configuration_sha256']).','.hrm_pay_core_007_sql_token($recompute).','.hrm_pay_core_004_json_sql_literal($payload)
+      .','.db_escape($c['configuration_sha256']).','.db_escape_or_null($recompute).','.hrm_pay_core_004_json_sql_literal($payload)
       .','.db_escape($c['provenance_state']).','.hrm_pay_core_004_json_sql_literal($gaps).','.db_escape($c['context_sha256'])
       .','.$actor.')';
     if(!db_query($sql)){
@@ -328,8 +326,8 @@ function hrm_pay_core_007_propose_plan(array $input,&$error=null)
     $sql='INSERT INTO '.TB_PREF.'hrm_pay_retro_plans (affected_result_id,context_id,plan_type,idempotency_key,reason_code,reason_evidence_sha256,historical_plan_sha256,delta_set_sha256,bring_forward_date,target_calendar_period_id,predecessor_result_sha256,plan_sha256,maker_id) VALUES ('
       .$p['affected_result_id'].','.$p['context_id'].','.db_escape($p['plan_type']).','.db_escape($p['idempotency_key']).','
       .db_escape($p['reason_code']).','.db_escape($p['reason_evidence_sha256']).','.db_escape($p['historical_plan_sha256'])
-      .','.db_escape($p['delta_set_sha256']).','.hrm_pay_core_007_sql_token($p['bring_forward_date']).','.hrm_pay_core_007_sql_id($p['target_calendar_period_id'])
-      .','.hrm_pay_core_007_sql_token($p['predecessor_result_sha256']).','.db_escape($p['plan_sha256']).','.$maker.')';
+      .','.db_escape($p['delta_set_sha256']).','.db_escape_or_null($p['bring_forward_date']).','.db_int_or_null($p['target_calendar_period_id'])
+      .','.db_escape_or_null($p['predecessor_result_sha256']).','.db_escape($p['plan_sha256']).','.$maker.')';
     $q=db_query('SELECT retro_plan_id,plan_sha256 FROM '.TB_PREF.'hrm_pay_retro_plans WHERE affected_result_id='
       .$p['affected_result_id'].' AND idempotency_key='.db_escape($p['idempotency_key']).' LIMIT 2 FOR UPDATE');
     $same=$q&&db_num_rows($q)===1?db_fetch_assoc($q):false;
@@ -553,7 +551,7 @@ function hrm_pay_core_007_record_execution($retro_plan_id,$successor_result_id,$
     $sql='INSERT INTO '.TB_PREF.'hrm_pay_retro_executions (retro_plan_id,approval_id,original_result_id,successor_snapshot_id,successor_result_id,execution_kind,successor_result_sha256,delta_set_sha256,balance_movement_set_sha256,core004_lineage_id,execution_sha256,executor_id) VALUES ('
       .(int)$retro_plan_id.','.(int)$p['approval_id'].','.(int)$p['original_result_id'].','.(int)$p['successor_snapshot_id']
       .','.(int)$successor_result_id.','.db_escape($d['execution_kind']).','.db_escape($d['successor_result_sha256']).','
-      .db_escape($d['delta_set_sha256']).','.hrm_pay_core_007_sql_token($d['balance_movement_set_sha256']).','.(int)$p['lineage_id']
+      .db_escape($d['delta_set_sha256']).','.db_escape_or_null($d['balance_movement_set_sha256']).','.(int)$p['lineage_id']
       .','.db_escape($d['execution_sha256']).','.$executor.')';
     if(!db_query($sql)){
       $same=db_query_single_row('SELECT execution_id,execution_sha256 FROM '.TB_PREF.'hrm_pay_retro_executions WHERE retro_plan_id='

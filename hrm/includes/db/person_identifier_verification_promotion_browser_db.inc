@@ -8,6 +8,7 @@
  * to presentation code. Identifier ciphertext, lookup tokens and key material
  * are never selected.
  */
+require_once(__DIR__.'/person_verification_values.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
 
 $hrm_identifier_verification_promotion_browser_repo_root = dirname(dirname(dirname(__DIR__)));
@@ -22,13 +23,6 @@ if (!function_exists('promote_hrm_person_identifier_verification')) {
 }
 unset($hrm_identifier_verification_promotion_browser_repo_root, $candidate);
 
-/** Compare the stored assurance hash without widening the session API surface. */
-function hrm_identifier_verification_promotion_browser_hash_equals($known, $actual)
-{
-    if (function_exists('session_registry_hash_equals'))
-        return session_registry_hash_equals((string)$known, (string)$actual);
-    return is_string($known) && is_string($actual) && hash_equals($known, $actual);
-}
 
 /**
  * Return exact evidence/request/draft/final-checker/consumed-assurance custody.
@@ -129,7 +123,7 @@ function hrm_identifier_verification_promotion_browser_rows(
             (string)$row['evidence_reference_hash'], (string)$row['evidence_payload_hash'], $verified_at_epoch
         );
         if (!is_string($expected_hash)
-            || !hrm_identifier_verification_promotion_browser_hash_equals((string)$row['action_hash'], $expected_hash))
+            || !person_verification_hash_equals((string)$row['action_hash'], $expected_hash))
             continue;
 
         $row['promotion_state'] = (int)$row['identifier_current_row_version'] === (int)$row['identifier_row_version'] + 1

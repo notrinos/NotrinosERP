@@ -1,5 +1,6 @@
 <?php
 /** PAY-ECO-001 fail-closed catalog suspension/revocation propagation. */
+require_once(__DIR__.'/../../../includes/value_helpers.inc');
 require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 include_once($path_to_root.'/includes/payroll_pack_marketplace_contract.inc');
 include_once($path_to_root.'/includes/payroll_country_certification_contract.inc');
@@ -9,11 +10,10 @@ function pay_eco_001_catalog_lifecycle_iso($sql_value,&$error)
 {
     $epoch=strtotime((string)$sql_value.' UTC');if($epoch===false)return pay_eco_001_fail($error,'catalog_lifecycle_time_state_invalid');return gmdate('Y-m-d\TH:i:s\Z',$epoch);
 }
-function pay_eco_001_catalog_lifecycle_exact_row($sql,&$error,$allow_none=false){return pay_eco_001_onboarding_exact_row($sql,$error,$allow_none);}
 function pay_eco_001_catalog_lifecycle_lineage($catalog_publication_id,&$error,$locked=false)
 {
     $suffix=$locked?' FOR UPDATE':'';
-    return pay_eco_001_catalog_lifecycle_exact_row('SELECT cp.catalog_publication_id,cp.catalog_candidate_id,cp.certification_publication_id,cp.catalog_release_id,cp.publication_sha256,pb.certification_event_id,pb.certification_claim_id,cr.publisher_id,cr.trust_key_id FROM '
+    return pay_eco_001_onboarding_exact_row('SELECT cp.catalog_publication_id,cp.catalog_candidate_id,cp.certification_publication_id,cp.catalog_release_id,cp.publication_sha256,pb.certification_event_id,pb.certification_claim_id,cr.publisher_id,cr.trust_key_id FROM '
       .TB_PREF.'pay_eco_001_catalog_publications cp INNER JOIN '.TB_PREF.'pay_ctry_publication_records pb ON pb.publication_id=cp.certification_publication_id INNER JOIN '
       .TB_PREF.'pay_ctry_catalog_releases cr ON cr.catalog_release_id=cp.catalog_release_id WHERE cp.catalog_publication_id='
       .(int)$catalog_publication_id.' LIMIT 2'.$suffix,$error,false);
@@ -47,7 +47,7 @@ function pay_eco_001_catalog_lifecycle_authoritative_events(array $lineage,$now_
         if(!in_array($payload['action_type'],array('suspend','revoke'),true)||$payload['actor_role']!=='emergency_authority'||$payload['follow_up_required']!==1||!hash_equals(pay_ctry_004_emergency_action_sha256($payload),(string)$r['action_sha256']))return pay_eco_001_fail($error,'catalog_lifecycle_certification_source_integrity_invalid');
         $events[]=array('source_type'=>'certification_emergency_action','certification_emergency_action_id'=>(int)$r['emergency_action_id'],'publisher_revocation_id'=>null,'trust_key_revocation_id'=>null,'action_type'=>$payload['action_type'],'effective_at'=>$effective,'reason_code'=>$payload['reason_code'],'reason_sha256'=>$payload['reason_sha256'],'source_sha256'=>(string)$r['action_sha256']);
     }
-    $pub=pay_eco_001_catalog_lifecycle_exact_row('SELECT r.*,p.publisher_code FROM '.TB_PREF.'pay_ctry_publisher_revocations r INNER JOIN '.TB_PREF.'pay_ctry_publishers p ON p.publisher_id=r.publisher_id WHERE r.publisher_id='.(int)$lineage['publisher_id'].' AND r.effective_at<='.pay_ctry_001_sql_hex($nowSql).' LIMIT 2'.$suffix,$error,true);if($pub===false)return false;
+    $pub=pay_eco_001_onboarding_exact_row('SELECT r.*,p.publisher_code FROM '.TB_PREF.'pay_ctry_publisher_revocations r INNER JOIN '.TB_PREF.'pay_ctry_publishers p ON p.publisher_id=r.publisher_id WHERE r.publisher_id='.(int)$lineage['publisher_id'].' AND r.effective_at<='.pay_ctry_001_sql_hex($nowSql).' LIMIT 2'.$suffix,$error,true);if($pub===false)return false;
     if(is_array($pub)){
         $effective=pay_eco_001_catalog_lifecycle_iso($pub['effective_at'],$error);
         if($effective===false)return false;
@@ -57,7 +57,7 @@ function pay_eco_001_catalog_lifecycle_authoritative_events(array $lineage,$now_
         if(!hash_equals($sha,(string)$pub['revocation_sha256']))return pay_eco_001_fail($error,'catalog_lifecycle_publisher_source_integrity_invalid');
         $events[]=array('source_type'=>'publisher_revocation','certification_emergency_action_id'=>null,'publisher_revocation_id'=>(int)$pub['publisher_revocation_id'],'trust_key_revocation_id'=>null,'action_type'=>'revoke','effective_at'=>$effective,'reason_code'=>(string)$pub['reason_code'],'reason_sha256'=>(string)$pub['reason_sha256'],'source_sha256'=>(string)$pub['revocation_sha256']);
     }
-    $key=pay_eco_001_catalog_lifecycle_exact_row('SELECT r.*,k.key_id FROM '.TB_PREF.'pay_ctry_trust_key_revocations r INNER JOIN '.TB_PREF.'pay_ctry_trust_keys k ON k.trust_key_id=r.trust_key_id WHERE r.trust_key_id='.(int)$lineage['trust_key_id'].' AND r.effective_at<='.pay_ctry_001_sql_hex($nowSql).' LIMIT 2'.$suffix,$error,true);if($key===false)return false;
+    $key=pay_eco_001_onboarding_exact_row('SELECT r.*,k.key_id FROM '.TB_PREF.'pay_ctry_trust_key_revocations r INNER JOIN '.TB_PREF.'pay_ctry_trust_keys k ON k.trust_key_id=r.trust_key_id WHERE r.trust_key_id='.(int)$lineage['trust_key_id'].' AND r.effective_at<='.pay_ctry_001_sql_hex($nowSql).' LIMIT 2'.$suffix,$error,true);if($key===false)return false;
     if(is_array($key)){
         $effective=pay_eco_001_catalog_lifecycle_iso($key['effective_at'],$error);
         if($effective===false)return false;
@@ -113,7 +113,7 @@ function pay_eco_001_propagate_catalog_lifecycle($request,&$error,$now_epoch=nul
         $ids=array();
         $appended=0;
         $replayed=0;
-        $propagatedAt=pay_eco_001_onboarding_now_iso($now_epoch);
+        $propagatedAt=utc_iso8601_from_epoch($now_epoch);
         $nowSql=gmdate('Y-m-d H:i:s',$now_epoch);
         foreach($events as $source){
           $column=pay_eco_001_catalog_lifecycle_source_column($source['source_type']);
@@ -122,7 +122,7 @@ function pay_eco_001_propagate_catalog_lifecycle($request,&$error,$now_epoch=nul
             $error='catalog_lifecycle_source_mapping_invalid';
             break 2;
           }
-          $existing=pay_eco_001_catalog_lifecycle_exact_row('SELECT * FROM '.TB_PREF.'pay_eco_001_catalog_lifecycle_events WHERE catalog_publication_id='
+          $existing=pay_eco_001_onboarding_exact_row('SELECT * FROM '.TB_PREF.'pay_eco_001_catalog_lifecycle_events WHERE catalog_publication_id='
             .(int)$lineage['catalog_publication_id'].' AND '.$column.'='.$sourceId.' LIMIT 2 FOR UPDATE',$error,true);
           if($existing===false)break 2;
             if(is_array($existing)){

@@ -8,6 +8,7 @@
  * state; bank-account verification/approval state remains untouched for the
  * later promotion slice. No bank value is decrypted or copied here.
  */
+require_once(__DIR__.'/person_verification_values.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
 
 $hrm_bank_account_verification_request_repo_root = dirname(dirname(dirname(__DIR__)));
@@ -39,18 +40,13 @@ if (!defined('HRM_BANK_ACCOUNT_VERIFICATION_REQUEST_HASH_CONTRACT'))
 if (!defined('HRM_BANK_ACCOUNT_VERIFICATION_REQUEST_HASH_VERSION'))
     define('HRM_BANK_ACCOUNT_VERIFICATION_REQUEST_HASH_VERSION', '1');
 
-function hrm_bank_account_verification_request_method($value)
-{
-    return is_string($value) && strlen($value) >= 1 && strlen($value) <= 32
-        && preg_match('/^[a-z][a-z0-9_]{0,31}$/D', $value) === 1 ? $value : false;
-}
 
 function hrm_bank_account_verification_request_action_hash($company, $person_bank_account_id, $bank_account_row_version, $verification_method)
 {
     $company = (int)$company;
     $person_bank_account_id = parse_positive_integer_strict($person_bank_account_id);
     $bank_account_row_version = parse_positive_integer_strict($bank_account_row_version);
-    $verification_method = hrm_bank_account_verification_request_method($verification_method);
+    $verification_method = person_verification_method($verification_method);
     if ($company < 0 || $person_bank_account_id === false || $bank_account_row_version === false
         || $verification_method === false)
         return false;
@@ -239,7 +235,7 @@ function submit_hrm_person_bank_account_verification_request($person_bank_accoun
     global $transaction_level;
     $person_bank_account_id = parse_positive_integer_strict($person_bank_account_id);
     $bank_account_row_version = parse_positive_integer_strict($bank_account_row_version);
-    $verification_method = hrm_bank_account_verification_request_method($verification_method);
+    $verification_method = person_verification_method($verification_method);
     $now = $now_epoch === null ? time() : $now_epoch;
     $actor = current_user_id_or_zero();
     $company = function_exists('user_company') ? (int)user_company() : 0;
@@ -339,7 +335,7 @@ function hrm_bank_account_verification_request_from_draft($draft_data, $for_upda
     $request_id = parse_positive_integer_strict($draft_data['verification_request_id']);
     $person_bank_account_id = parse_positive_integer_strict($draft_data['person_bank_account_id']);
     $row_version = parse_positive_integer_strict($draft_data['bank_account_row_version']);
-    $method = hrm_bank_account_verification_request_method($draft_data['verification_method']);
+    $method = person_verification_method($draft_data['verification_method']);
     if ($request_id === false || $person_bank_account_id === false || $row_version === false || $method === false)
         return false;
     $sql = "SELECT verification_request_id,person_bank_account_id,bank_account_row_version,verification_method,request_status,"

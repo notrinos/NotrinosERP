@@ -8,6 +8,7 @@
  * promoted, and the accepted effective-dated Assignment writer remains the
  * only business mutation authority.
  */
+require_once(__DIR__.'/lifecycle_command_values.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
 require_once(__DIR__.'/lifecycle_other_pending_db.inc');
 $hrm_lifecycle_promotion_root = isset($path_to_root)
@@ -84,20 +85,6 @@ function hrm_lifecycle_promotion_employee_for_update($employee_number, $employee
     return $result ? db_fetch_assoc($result) : false;
 }
 
-/** @param mixed $manager_employee_id @param int $subject_employee_number @return int|false */
-function hrm_lifecycle_promotion_manager_number($manager_employee_id, $subject_employee_number)
-{
-    $manager_employee_id = trim((string)$manager_employee_id);
-    if ($manager_employee_id === '')
-        return 0;
-    if (strlen($manager_employee_id) > 20 || !function_exists('get_hrm_person_worker_binding'))
-        return false;
-    $binding = get_hrm_person_worker_binding($manager_employee_id, true);
-    if (!$binding || !empty($binding['retired_at']) || (int)$binding['employee_number'] <= 0
-        || (int)$binding['employee_number'] === (int)$subject_employee_number)
-        return false;
-    return (int)$binding['employee_number'];
-}
 
 /** @return string|false */
 function hrm_lifecycle_promotion_request_hash($company, $worker_id, $employment_id, $assignment_id,
@@ -282,7 +269,7 @@ function submit_hrm_lifecycle_employee_promotion($employee_id, $effective_date, 
             || (int)$binding['worker_id'] <= 0)
             break;
         $employee_number = (int)$binding['employee_number'];
-        $manager_employee_number = hrm_lifecycle_promotion_manager_number(
+        $manager_employee_number = hrm_lifecycle_manager_number(
             $new_manager_employee_id, $employee_number);
         if ($manager_employee_number === false)
             break;

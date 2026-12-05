@@ -82,7 +82,7 @@ function hrm_work_authorization_evaluate_candidate($policy, $authorization, $det
         return $deny('deny_invalid_custody');
 
     if (!isset($policy['policy_status']) || (string)$policy['policy_status'] !== 'approved'
-        || !hrm_work_authorization_policy_validate_review_ref(
+        || !hrm_work_authorization_policy_validate_ref(
             isset($policy['qualified_review_ref']) ? $policy['qualified_review_ref'] : null)
         || empty($policy['approved_at']) || empty($policy['approved_by']))
         return $deny('deny_approved_policy_provenance_unavailable');

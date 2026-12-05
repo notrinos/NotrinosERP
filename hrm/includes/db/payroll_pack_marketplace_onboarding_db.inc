@@ -17,7 +17,7 @@ function pay_eco_001_onboarding_access($permission)
     return function_exists('pay_ctry_001_access') && pay_ctry_001_access($permission);
 }
 /** Read at most one locked row and fail closed on query or ambiguity errors. */
-function pay_eco_001_onboarding_exact_row($sql,&$error,$allow_none)
+function pay_eco_001_onboarding_exact_row($sql,&$error,$allow_none=false)
 {
     $q=db_query($sql);
     if(!$q)return pay_eco_001_fail($error,'onboarding_query_failed');
@@ -25,11 +25,6 @@ function pay_eco_001_onboarding_exact_row($sql,&$error,$allow_none)
     if($n>1)return pay_eco_001_fail($error,'onboarding_state_ambiguous');
     if($n===0)return $allow_none?null:pay_eco_001_fail($error,'onboarding_state_missing');
     return db_fetch_assoc($q);
-}
-/** Format a server timestamp as a UTC ISO-8601 value. */
-function pay_eco_001_onboarding_now_iso($epoch)
-{
-    return gmdate('Y-m-d\TH:i:s\Z',(int)$epoch);
 }
 /** Require writer ownership of a new transaction before custody writes. */
 function pay_eco_001_onboarding_owned_transaction(&$error)
@@ -71,7 +66,7 @@ function pay_eco_001_write_publisher_profile($request,&$error,$now_epoch=null)
 {
     $error=null;$actor=pay_eco_001_onboarding_actor_id();$now_epoch=$now_epoch===null?time():(int)$now_epoch;
     if($actor<=0||$now_epoch<=0||!pay_eco_001_onboarding_access(PAY_ECO_001_PUBLISHER_PROFILE_PERMISSION))return pay_eco_001_fail($error,'publisher_profile_authority_denied');
-    $iso=pay_eco_001_onboarding_now_iso($now_epoch);$profile=pay_eco_001_build_publisher_profile($request,$actor,$iso,$error);if($profile===false)return false;
+    $iso=utc_iso8601_from_epoch($now_epoch);$profile=pay_eco_001_build_publisher_profile($request,$actor,$iso,$error);if($profile===false)return false;
     if(!pay_eco_001_onboarding_owned_transaction($error))return false;$ok=false;$out=false;
     do{
         $publisher=pay_eco_001_onboarding_exact_row('SELECT publisher_id,publisher_code,valid_from,valid_to FROM '.TB_PREF.'pay_ctry_publishers WHERE publisher_id='.(int)$profile['publisher_id'].' LIMIT 2 FOR UPDATE',$error,false);if($publisher===false)break;
@@ -112,7 +107,7 @@ function pay_eco_001_write_pack_candidate($request,&$error,$now_epoch=null)
 {
     $error=null;$actor=pay_eco_001_onboarding_actor_id();$now_epoch=$now_epoch===null?time():(int)$now_epoch;
     if($actor<=0||$now_epoch<=0||!pay_eco_001_onboarding_access(PAY_ECO_001_PACK_CANDIDATE_PERMISSION))return pay_eco_001_fail($error,'pack_candidate_authority_denied');
-    $iso=pay_eco_001_onboarding_now_iso($now_epoch);$candidate=pay_eco_001_build_pack_candidate($request,$actor,$iso,$error);if($candidate===false)return false;
+    $iso=utc_iso8601_from_epoch($now_epoch);$candidate=pay_eco_001_build_pack_candidate($request,$actor,$iso,$error);if($candidate===false)return false;
     if(!pay_eco_001_onboarding_owned_transaction($error))return false;$ok=false;$out=false;
     do{
         $profile=pay_eco_001_onboarding_exact_row('SELECT ep.publisher_profile_id,ep.publisher_id,ep.profile_sha256,p.publisher_code,p.valid_from,p.valid_to FROM '

@@ -7,6 +7,7 @@
  * lifecycle command/task identifiers are resolved server-side from the current
  * actor's accepted completed Separation custody.
  */
+require_once(__DIR__.'/lifecycle_command_values.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
 $hrm_lifecycle_separation_task_document_browser_root = isset($path_to_root)
     ? $path_to_root : dirname(dirname(dirname(__DIR__)));
@@ -135,10 +136,10 @@ function get_hrm_lifecycle_employee_separation_task_document_browser_status($emp
  */
 function link_hrm_lifecycle_employee_separation_task_document_from_browser($employee_id, $document_access_key)
 {
-    if (!function_exists('hrm_lifecycle_separation_task_document_access_key')
+    if (!function_exists('hrm_lifecycle_document_access_key')
         || !function_exists('link_hrm_lifecycle_employee_separation_task_document'))
         return false;
-    $document_access_key = hrm_lifecycle_separation_task_document_access_key($document_access_key);
+    $document_access_key = hrm_lifecycle_document_access_key($document_access_key);
     if ($document_access_key === false)
         return false;
     $ctx = hrm_lifecycle_separation_task_document_browser_context($employee_id);

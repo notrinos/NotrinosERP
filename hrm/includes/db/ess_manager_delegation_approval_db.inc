@@ -30,7 +30,7 @@ function hrm_ess_manager_delegation_final_matches_request($delegation_id, $reque
         && (string)$row['effective_to'] === (string)$request['effective_to']
         && hash_equals((string)$row['evidence_digest'], (string)$request['evidence_digest'])
         && hash_equals((string)$row['approval_digest'], (string)$approval_digest)
-        && hrm_ess_manager_delegation_command_digest_is_valid(strtolower((string)$row['delegation_digest']))
+        && is_sha256_hex(strtolower((string)$row['delegation_digest']))
         && (int)$row['requested_by'] === (int)$request['requested_by']
         && (int)$row['approved_by'] === (int)$request['approved_by'];
 }
@@ -42,15 +42,15 @@ function approve_hrm_ess_manager_delegation($request_id, $approval_digest)
     $approval_digest = strtolower(trim((string)$approval_digest));
     $actor = current_user_id_or_zero();
     if (!hrm_ess_manager_delegation_user_can_approve() || !hrm_ess_manager_delegation_command_tables_ready()
-        || $actor <= 0 || $request_id <= 0 || !hrm_ess_manager_delegation_command_digest_is_valid($approval_digest))
+        || $actor <= 0 || $request_id <= 0 || !is_sha256_hex($approval_digest))
         return false;
 
     begin_transaction();
     $request = get_hrm_ess_manager_delegation_request($request_id, true);
     if (!is_array($request) || (int)$request['requested_by'] <= 0 || (int)$request['requested_by'] === $actor
         || (string)$request['scope_code'] !== 'direct_team'
-        || !hrm_ess_manager_delegation_command_digest_is_valid(strtolower((string)$request['evidence_digest']))
-        || !hrm_ess_manager_delegation_command_digest_is_valid(strtolower((string)$request['request_digest']))) {
+        || !is_sha256_hex(strtolower((string)$request['evidence_digest']))
+        || !is_sha256_hex(strtolower((string)$request['request_digest']))) {
         cancel_transaction();
         return false;
     }

@@ -11,6 +11,7 @@
  * retention-unlock, task-level approval, e-signature, payroll or accounting
  * authority.
  */
+require_once(__DIR__.'/lifecycle_command_values.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
 $hrm_lifecycle_separation_task_document_root = isset($path_to_root)
     ? $path_to_root : dirname(dirname(dirname(__DIR__)));
@@ -42,11 +43,6 @@ function hrm_lifecycle_separation_task_document_permission()
         && user_check_access('SA_EMPLOYEE');
 }
 
-function hrm_lifecycle_separation_task_document_access_key($value)
-{
-    $value = trim((string)$value);
-    return preg_match('/^[a-f0-9]{64}$/D', $value) === 1 ? $value : false;
-}
 
 /** Lock the active legacy employee/Worker compatibility row for the command Worker. */
 function hrm_lifecycle_separation_task_document_mapping_for_update($worker_id)
@@ -70,7 +66,7 @@ function hrm_lifecycle_separation_task_document_mapping_for_update($worker_id)
  */
 function hrm_lifecycle_separation_task_document_document_for_update($access_key)
 {
-    $access_key = hrm_lifecycle_separation_task_document_access_key($access_key);
+    $access_key = hrm_lifecycle_document_access_key($access_key);
     if ($access_key === false || !defined('ST_EMPLOYEE'))
         return false;
     $sql = "SELECT d.doc_id,d.employee_id,d.attachment_id,d.access_key,d.content_state,"
@@ -221,7 +217,7 @@ function link_hrm_lifecycle_employee_separation_task_document($command_id, $docu
         return false;
     $actor = current_user_id_or_zero();
     $command_id = parse_positive_integer($command_id);
-    $document_access_key = hrm_lifecycle_separation_task_document_access_key($document_access_key);
+    $document_access_key = hrm_lifecycle_document_access_key($document_access_key);
     if ($actor <= 0 || $command_id === false || $document_access_key === false)
         return false;
 

@@ -26,10 +26,6 @@ function hrm_ess_identity_link_user_can_approve()
         && current_user_has_access('SA_HRM_APPROVE_ESS_IDENTITY_LINK');
 }
 
-function hrm_ess_identity_link_digest_is_valid($digest)
-{
-    return is_string($digest) && preg_match('/^[a-f0-9]{64}$/D', $digest) === 1;
-}
 
 function hrm_ess_identity_link_tables_ready()
 {
@@ -131,7 +127,7 @@ function request_hrm_ess_identity_link($user_id, $worker_id, $evidence_digest, $
     $actor = current_user_id_or_zero();
     if (!hrm_ess_identity_link_user_can_request() || !hrm_ess_identity_link_tables_ready()
         || $actor <= 0 || $actor === $user_id || $user_id <= 0 || $worker_id <= 0
-        || !hrm_ess_identity_link_digest_is_valid($evidence_digest) || strlen($request_nonce) < 16)
+        || !is_sha256_hex($evidence_digest) || strlen($request_nonce) < 16)
         return false;
 
     $nonce_hash = hash('sha256', $request_nonce);
@@ -204,15 +200,15 @@ function approve_hrm_ess_identity_link($request_id, $approval_digest)
     $approval_digest = strtolower(trim((string)$approval_digest));
     $actor = current_user_id_or_zero();
     if (!hrm_ess_identity_link_user_can_approve() || !hrm_ess_identity_link_tables_ready()
-        || $actor <= 0 || $request_id <= 0 || !hrm_ess_identity_link_digest_is_valid($approval_digest))
+        || $actor <= 0 || $request_id <= 0 || !is_sha256_hex($approval_digest))
         return false;
 
     begin_transaction();
     $request = get_hrm_ess_identity_link_request($request_id, true);
     if (!is_array($request) || (int)$request['requested_by'] <= 0
         || (int)$request['requested_by'] === $actor || (int)$request['user_id'] === $actor
-        || !hrm_ess_identity_link_digest_is_valid((string)$request['evidence_digest'])
-        || !hrm_ess_identity_link_digest_is_valid((string)$request['request_digest'])) {
+        || !is_sha256_hex((string)$request['evidence_digest'])
+        || !is_sha256_hex((string)$request['request_digest'])) {
         cancel_transaction();
         return false;
     }

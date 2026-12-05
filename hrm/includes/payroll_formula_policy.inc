@@ -5,6 +5,7 @@
     as published by the Free Software Foundation, either version 3
     of the License, or (at your option) any later version.
 ***********************************************************************/
+require_once(__DIR__.'/../../includes/value_helpers.inc');
 
 if (!defined('HRM_LEGACY_FORMULA_POLICY_ID'))
     define('HRM_LEGACY_FORMULA_POLICY_ID', 'notrinoserp.hrm.payroll.legacy_formula_policy');
@@ -526,17 +527,6 @@ function hrm_legacy_formula_change_decision($source, $old_formula, $new_formula)
     return $decision;
 }
 
-/**
- * Return a numeric actor id for minimized operational evidence.
- *
- * @return int
- */
-function hrm_legacy_formula_actor_id() {
-    if (!isset($_SESSION['wa_current_user']) || !is_object($_SESSION['wa_current_user']))
-        return 0;
-    $user = $_SESSION['wa_current_user'];
-    return isset($user->user) && is_numeric($user->user) ? (int)$user->user : 0;
-}
 
 /**
  * Return the current numeric company id where available.
@@ -577,7 +567,7 @@ function hrm_legacy_formula_guard_change($source, $record_identity, $old_formula
         'version' => HRM_LEGACY_FORMULA_POLICY_VERSION,
         'action' => 'legacy_formula_change_denied',
         'company' => hrm_legacy_formula_company_id(),
-        'actor' => hrm_legacy_formula_actor_id(),
+        'actor' => current_user_id_or_zero(),
         'source' => isset(hrm_legacy_formula_source_catalog()[$source]) ? $source : 'unknown',
         'record' => $safe_identity,
         'reason' => $decision['reason'],

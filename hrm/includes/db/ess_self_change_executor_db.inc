@@ -23,11 +23,6 @@ function hrm_ess_self_change_user_can_execute()
         && user_check_access('SA_HRM_EXECUTE_ESS_SELF_PROFILE_CHANGE');
 }
 
-function hrm_ess_self_change_execution_nonce_is_valid($nonce)
-{
-    return is_string($nonce) && strlen($nonce) >= 16 && strlen($nonce) <= 128
-        && preg_match('/^[A-Za-z0-9][A-Za-z0-9_.:-]{15,127}$/D', $nonce) === 1;
-}
 
 function hrm_ess_self_change_execution_digest($request, $nonce_hash, $executor_id)
 {
@@ -113,7 +108,7 @@ function execute_hrm_ess_self_profile_change($request_id, $execution_nonce)
     $actor = current_user_id_or_zero();
     $nonce = (string)$execution_nonce;
     if ($actor <= 0 || $request_id <= 0 || !hrm_ess_self_change_user_can_execute()
-        || !hrm_ess_self_change_execution_nonce_is_valid($nonce)
+        || !parse_request_nonce($nonce)
         || !hrm_ess_self_change_execution_tables_ready())
         return false;
     $nonce_hash = hash('sha256', $nonce);

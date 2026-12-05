@@ -37,11 +37,6 @@ function hrm_establishment_writer_authorized()
         && $_SESSION['wa_current_user']->can_access('SA_ESTABLISHMENT');
 }
 
-/** @param string $value @return int */
-function hrm_establishment_text_length($value)
-{
-    return function_exists('mb_strlen') ? (int)mb_strlen((string)$value, 'UTF-8') : strlen((string)$value);
-}
 
 /**
  * Validate and normalize only structural Establishment identity fields.
@@ -54,8 +49,8 @@ function normalize_hrm_establishment_identity($code, $name, $status = 'active')
     $code = trim((string)$code);
     $name = trim((string)$name);
     $status = trim((string)$status);
-    if ($code === '' || $name === '' || hrm_establishment_text_length($code) > 32
-        || hrm_establishment_text_length($name) > 120
+    if ($code === '' || $name === '' || utf8_text_length($code) > 32
+        || utf8_text_length($name) > 120
         || preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]*$/D', $code) !== 1
         || !in_array($status, array('active','inactive'), true))
         return false;

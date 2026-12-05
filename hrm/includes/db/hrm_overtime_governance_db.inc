@@ -1,12 +1,12 @@
 <?php
 /** Governed HRM-TIM-002 overtime policy, request receipt and import writers. All TIM-002 evidence is append-only. */
+require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
 include_once(dirname(dirname(__FILE__)).'/time/hrm_overtime_contract.inc');
 include_once(dirname(__FILE__).'/hrm_time_governance_db.inc');
 include_once(dirname(__FILE__).'/payroll_element_governance_db.inc');
 function hrm_tim_002_actor(){return current_user_id_or_zero();}
 function hrm_tim_002_insert_idempotent($table,$id,$hashcol,$hash,$sql,&$error){return hrm_tim_001_insert_idempotent($table,$id,$hashcol,$hash,$sql,$error);}
-function hrm_tim_002_sql_nullable($v){return $v===null?'NULL':db_escape($v);}
 function hrm_tim_002_resolve_legacy_employee_assignment($employee_id,$date,$for_update=false,&$error=null)
 {
     $error=null;$date=hrm_tim_002_date($date);$employee_id=trim((string)$employee_id);if($date===false||$employee_id===''){$error='legacy_employee_scope_invalid';return false;}$d=db_escape($date);
@@ -50,8 +50,8 @@ function hrm_tim_002_create_overtime_policy(array $x,array $rules,&$error=null)
     $sql='INSERT INTO '.TB_PREF.'hrm_time_overtime_policies (legal_entity_id,policy_code,policy_version,source_kind,source_ref,source_evidence_sha256,effective_from,effective_to,priority_rank,week_start_day,weekly_scope,weekend_days,predecessor_policy_id,policy_sha256,created_by) VALUES ('
       .(int)$desc['legal_entity_id'].','.db_escape($desc['policy_code']).','.db_escape($desc['policy_version']).','.db_escape($desc['source_kind'])
       .','.db_escape($desc['source_ref']).','.db_escape($desc['source_evidence_sha256']).','.db_escape($desc['effective_from'])
-      .','.hrm_tim_002_sql_nullable($desc['effective_to']).','.(int)$desc['priority_rank'].','.($desc['week_start_day']===null?'NULL':(int)$desc['week_start_day'])
-      .','.hrm_tim_002_sql_nullable($desc['weekly_scope']).','.($desc['weekend_days']?db_escape(implode(',',$desc['weekend_days'])):'NULL')
+      .','.db_escape_or_null($desc['effective_to']).','.(int)$desc['priority_rank'].','.($desc['week_start_day']===null?'NULL':(int)$desc['week_start_day'])
+      .','.db_escape_or_null($desc['weekly_scope']).','.($desc['weekend_days']?db_escape(implode(',',$desc['weekend_days'])):'NULL')
       .','.($pred===null?'NULL':(int)$pred).','.db_escape($desc['policy_sha256']).','.$actor.')';
     if(!db_query($sql,'could not append HRM-TIM-002 overtime policy')){
       cancel_transaction();
@@ -196,7 +196,7 @@ function hrm_tim_002_create_import_connector(array $x,&$error=null)
     }
     $sql='INSERT INTO '.TB_PREF.'hrm_time_import_connectors (connector_key,connector_version,legal_entity_id,source_system,channel_kind,auth_mode,max_bytes,max_items,allowed_mime,effective_from,effective_to,predecessor_connector_id,connector_sha256,created_by) VALUES ('
       .db_escape($key).','.db_escape($ver).','.$le.','.db_escape($src).','.db_escape($channel).','.db_escape($auth).','.$mb
-      .','.$mi.','.db_escape($mime).','.db_escape($from).','.hrm_tim_002_sql_nullable($to).','.($pred===null?'NULL':$pred)
+      .','.$mi.','.db_escape($mime).','.db_escape($from).','.db_escape_or_null($to).','.($pred===null?'NULL':$pred)
       .','.db_escape($sha).','.$actor.')';
     if(!db_query($sql)){
       cancel_transaction();

@@ -117,3 +117,37 @@ function hrm_work_authorization_seal_details($worker_id, $version_no, $predecess
         return false;
     return hrm_person_sensitive_encrypt($json, $context, $master_key);
 }
+
+/**
+ * Statuses of a Work Authorization policy, delivery policy or retention policy.
+ *
+ * @return array
+ */
+function hrm_work_authorization_policy_statuses()
+{
+    return array('draft','approved','retired');
+}
+
+/**
+ * Validate a stable policy code: 3 to 64 characters from a-z, 0-9 and "_ . -", starting with a letter or digit.
+ *
+ * @param mixed $value
+ * @return bool
+ */
+function hrm_work_authorization_policy_validate_code($value)
+{
+    return is_string($value)
+        && preg_match('/^[a-z0-9][a-z0-9._-]{2,63}$/D', $value) === 1;
+}
+
+/**
+ * Validate a qualified-review or rule reference without accepting free-form prose.
+ *
+ * @param mixed $value
+ * @return bool
+ */
+function hrm_work_authorization_policy_validate_ref($value)
+{
+    return is_string($value)
+        && preg_match('/^[A-Za-z0-9][A-Za-z0-9._:\/-]{2,127}$/D', $value) === 1;
+}

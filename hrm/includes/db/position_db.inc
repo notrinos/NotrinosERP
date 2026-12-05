@@ -32,8 +32,13 @@ function hrm_position_job_column_ready()
     return db_column_exists('hrm_positions', 'job_id');
 }
 
-/** @return bool */
-function hrm_position_job_writer_authorized()
+/**
+ * Tell whether the signed-in user may write positions (SA_POSITION): position jobs, hierarchy and headcount.
+ * False without a signed-in user.
+ *
+ * @return bool
+ */
+function hrm_position_writer_authorized()
 {
     return isset($_SESSION['wa_current_user'])
         && is_object($_SESSION['wa_current_user'])
@@ -194,14 +199,6 @@ function hrm_position_hierarchy_table_ready()
     return db_table_exists('hrm_position_hierarchy');
 }
 
-/** @return bool */
-function hrm_position_hierarchy_writer_authorized()
-{
-    return isset($_SESSION['wa_current_user'])
-        && is_object($_SESSION['wa_current_user'])
-        && method_exists($_SESSION['wa_current_user'], 'can_access')
-        && $_SESSION['wa_current_user']->can_access('SA_POSITION');
-}
 
 /** Normalize an explicit hierarchy effective date without locale inference. */
 function hrm_position_hierarchy_normalize_date($value)
@@ -440,7 +437,7 @@ function append_hrm_position_hierarchy_audit($position_id, $legacy_position_id, 
  */
 function set_hrm_position_hierarchy($legacy_position_id, $reports_to_position_id, $effective_from)
 {
-    if (!hrm_position_hierarchy_writer_authorized() || !hrm_position_hierarchy_table_ready()
+    if (!hrm_position_writer_authorized() || !hrm_position_hierarchy_table_ready()
         || (int)$legacy_position_id <= 0)
         return false;
     $target_parent_id = normalize_hrm_position_hierarchy_target($reports_to_position_id);
@@ -534,14 +531,6 @@ function hrm_position_headcount_table_ready()
     return db_table_exists('hrm_position_headcount_budgets');
 }
 
-/** @return bool */
-function hrm_position_headcount_writer_authorized()
-{
-    return isset($_SESSION['wa_current_user'])
-        && is_object($_SESSION['wa_current_user'])
-        && method_exists($_SESSION['wa_current_user'], 'can_access')
-        && $_SESSION['wa_current_user']->can_access('SA_POSITION');
-}
 
 /** Normalize an explicit headcount effective date without locale inference. */
 function hrm_position_headcount_normalize_date($value)
@@ -773,7 +762,7 @@ function append_hrm_position_headcount_audit($position_id, $legacy_position_id, 
  */
 function set_hrm_position_headcount_budget($legacy_position_id, $budgeted_headcount, $effective_from)
 {
-    if (!hrm_position_headcount_writer_authorized() || !hrm_position_headcount_table_ready()
+    if (!hrm_position_writer_authorized() || !hrm_position_headcount_table_ready()
         || (int)$legacy_position_id <= 0)
         return false;
     $target = normalize_hrm_position_headcount_target($budgeted_headcount);
@@ -911,7 +900,7 @@ function append_hrm_position_job_binding_audit($position_id, $legacy_position_id
 function set_hrm_position_job_binding($legacy_position_id, $job_id)
 {
     global $path_to_root;
-    if (!hrm_position_job_writer_authorized() || !hrm_position_job_column_ready()
+    if (!hrm_position_writer_authorized() || !hrm_position_job_column_ready()
         || (int)$legacy_position_id <= 0)
         return false;
     $target_job_id = normalize_hrm_position_job_target($job_id);

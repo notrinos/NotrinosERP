@@ -19,10 +19,6 @@ if (!defined('HRM_BANK_PAYMENT_INSTRUCTION_BINDING_VERSION'))
 if (!defined('HRM_BANK_PAYMENT_INSTRUCTION_BINDING_MAX_ALLOCATIONS'))
     define('HRM_BANK_PAYMENT_INSTRUCTION_BINDING_MAX_ALLOCATIONS', 16);
 
-function hrm_bank_payment_instruction_binding_currency($value)
-{
-    return is_string($value) && preg_match('/^[A-Z]{3}$/D', $value) === 1 ? $value : false;
-}
 
 function hrm_bank_payment_instruction_binding_datetime($value)
 {
@@ -55,7 +51,7 @@ function hrm_bank_payment_instruction_binding_percentage($value)
 function get_hrm_bank_payment_instruction_binding_election_sql($person_id, $currency_code, $value_at_utc)
 {
     $person_id = parse_positive_integer_strict($person_id);
-    $currency_code = hrm_bank_payment_instruction_binding_currency($currency_code);
+    $currency_code = parse_currency_code_strict($currency_code);
     $value_at_utc = hrm_bank_payment_instruction_binding_datetime($value_at_utc);
     if ($person_id === false || $currency_code === false || $value_at_utc === false || !defined('TB_PREF'))
         return false;
@@ -116,7 +112,7 @@ function hrm_bank_payment_instruction_binding_expected_approval_status()
 function get_hrm_person_bank_payment_instruction_binding($person_id, $currency_code, $value_at_utc)
 {
     $person_id = parse_positive_integer_strict($person_id);
-    $currency_code = hrm_bank_payment_instruction_binding_currency($currency_code);
+    $currency_code = parse_currency_code_strict($currency_code);
     $value_at_utc = hrm_bank_payment_instruction_binding_datetime($value_at_utc);
     if ($person_id === false || $currency_code === false || $value_at_utc === false
         || !function_exists('db_query') || !function_exists('db_fetch_assoc') || !function_exists('db_num_rows'))

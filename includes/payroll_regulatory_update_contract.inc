@@ -11,11 +11,9 @@ if (!defined('PAY_CTRY_007_CLOCK_SKEW_SECONDS')) define('PAY_CTRY_007_CLOCK_SKEW
 if (!defined('PAY_CTRY_007_MAX_SIGNATURE_AGE_SECONDS')) define('PAY_CTRY_007_MAX_SIGNATURE_AGE_SECONDS',7776000);
 
 function pay_ctry_007_fail(&$error,$code){$error=$code;return false;}
-function pay_ctry_007_canonical_json($value){return pay_ctry_001_canonical_json($value);}
 function pay_ctry_007_sha($v){return is_sha256_hex($v);}
 function pay_ctry_007_semver($v){return pay_ctry_001_semver($v);}
 function pay_ctry_007_time($v){return pay_ctry_001_iso_utc_epoch($v);}
-function pay_ctry_007_hash($value){return hash('sha256',pay_ctry_007_canonical_json($value));}
 function pay_ctry_007_token($v,$max=96){return is_string($v)&&strlen($v)>0&&strlen($v)<=$max&&preg_match('/^[A-Za-z0-9][A-Za-z0-9._:-]*$/D',$v)===1;}
 function pay_ctry_007_closed_object($v,$required,$optional,&$error,$prefix){return pay_ctry_001_closed_object($v,$required,$optional,$error,$prefix);}
 function pay_ctry_007_severities(){return array('advisory','important','urgent','critical');}
@@ -50,7 +48,7 @@ function pay_ctry_007_catalog_release_payload_fields(array $release)
         'signature_algorithm'=>(string)$release['signature_algorithm']
     );
 }
-function pay_ctry_007_catalog_release_payload(array $release){return pay_ctry_007_canonical_json(pay_ctry_007_catalog_release_payload_fields($release));}
+function pay_ctry_007_catalog_release_payload(array $release){return pay_ctry_001_canonical_json(pay_ctry_007_catalog_release_payload_fields($release));}
 function pay_ctry_007_catalog_release_sha256(array $release){return hash('sha256',pay_ctry_007_catalog_release_payload($release));}
 
 function pay_ctry_007_validate_catalog_release(array $release,$predecessor,&$error)
@@ -106,7 +104,7 @@ function pay_ctry_007_verify_catalog_signature(array $release,array $context,$pr
       $sa=pay_ctry_007_time((string)$sup['effective_at']);
       $sp=array('predecessor_key_id'=>(int)$sup['predecessor_key_id'],'successor_key_id'=>(int)$sup['successor_key_id'],'effective_at'=>(string)$sup['effective_at']);
       if($sa===false||(int)$sup['predecessor_key_id']!==(int)$key['trust_key_id']||(int)$sup['successor_key_id']<=0||!hash_equals((string)$sup['supersession_sha256'],
-        pay_ctry_007_hash($sp)))return pay_ctry_007_fail($error,'catalog_key_supersession_state_invalid');
+        payroll_pack_canonical_hash($sp)))return pay_ctry_007_fail($error,'catalog_key_supersession_state_invalid');
       if($now>=$sa)return pay_ctry_007_fail($error,'catalog_key_superseded');
     }
     $pem=isset($key['public_key_pem'])?(string)$key['public_key_pem']:'';
@@ -122,7 +120,7 @@ function pay_ctry_007_verify_catalog_signature(array $release,array $context,$pr
     $kp=array('signer_id'=>(int)$key['signer_id'],'key_id'=>(string)$key['key_id'],'algorithm'=>(string)$key['algorithm'],
       'public_key_sha256'=>(string)$key['public_key_sha256'],'valid_from'=>(string)$key['valid_from'],'valid_to'=>empty($key['valid_to'])?null:(string)$key['valid_to'],
       'trusted_at'=>(string)$key['trusted_at']);
-    if(!hash_equals((string)$key['key_sha256'],pay_ctry_007_hash($kp)))return pay_ctry_007_fail($error,'catalog_trust_key_record_hash_mismatch');
+    if(!hash_equals((string)$key['key_sha256'],payroll_pack_canonical_hash($kp)))return pay_ctry_007_fail($error,'catalog_trust_key_record_hash_mismatch');
     $sig=base64_decode($release['signature_base64'],true);if(@openssl_verify(pay_ctry_007_catalog_release_payload($release),$sig,$pk,OPENSSL_ALGO_SHA256)!==1)return pay_ctry_007_fail($error,'catalog_signature_invalid');return true;
 }
 
@@ -131,7 +129,7 @@ function pay_ctry_007_catalog_admission_fields(array $a){
 		'trust_snapshot_sha256'=>(string)$a['trust_snapshot_sha256'],'evidence_sha256'=>(string)$a['evidence_sha256'],'maker_id'=>(int)$a['maker_id'],
 		'checker_id'=>(int)$a['checker_id'],'decided_at'=>(string)$a['decided_at']);
 }
-function pay_ctry_007_catalog_admission_sha256(array $a){return pay_ctry_007_hash(pay_ctry_007_catalog_admission_fields($a));}
+function pay_ctry_007_catalog_admission_sha256(array $a){return payroll_pack_canonical_hash(pay_ctry_007_catalog_admission_fields($a));}
 function pay_ctry_007_validate_catalog_admission(array $a,&$error){
 	$error=null;
 	$req=array('catalog_release_sha256','decision','signature_verified','trust_snapshot_sha256','evidence_sha256','maker_id',
@@ -156,7 +154,7 @@ function pay_ctry_007_applicability_fields(array $a){
 		'run_snapshot_sha256'=>(string)$a['run_snapshot_sha256'],'affected_open_run_count'=>(int)$a['affected_open_run_count'],
 		'affected_future_run_count'=>(int)$a['affected_future_run_count'],'impact_sha256'=>(string)$a['impact_sha256']);
 }
-function pay_ctry_007_applicability_sha256(array $a){return pay_ctry_007_hash(pay_ctry_007_applicability_fields($a));}
+function pay_ctry_007_applicability_sha256(array $a){return payroll_pack_canonical_hash(pay_ctry_007_applicability_fields($a));}
 function pay_ctry_007_validate_applicability(array $a,&$error){
 	$error=null;
 	$req=array('company_id','scope_type','legal_entity_id','payroll_scope_key','current_binding_sha256','run_snapshot_sha256',
@@ -183,9 +181,9 @@ function pay_ctry_007_notice_dedupe_fields(array $n){
 		'successor_evidence_root'=>(string)$n['successor_evidence_root'],'severity'=>(string)$n['severity'],'deadline_at'=>(string)$n['deadline_at'],
 		'required_action'=>(string)$n['required_action'],'applicability_sha256'=>(string)$n['applicability_sha256'],'impact_sha256'=>(string)$n['impact_sha256']);
 }
-function pay_ctry_007_notice_dedupe_key(array $n){return pay_ctry_007_hash(pay_ctry_007_notice_dedupe_fields($n));}
+function pay_ctry_007_notice_dedupe_key(array $n){return payroll_pack_canonical_hash(pay_ctry_007_notice_dedupe_fields($n));}
 function pay_ctry_007_notice_fields(array $n){$f=pay_ctry_007_notice_dedupe_fields($n);$f['notice_key']=(string)$n['notice_key'];$f['dedupe_key']=(string)$n['dedupe_key'];$f['issued_at']=(string)$n['issued_at'];return $f;}
-function pay_ctry_007_notice_sha256(array $n){return pay_ctry_007_hash(pay_ctry_007_notice_fields($n));}
+function pay_ctry_007_notice_sha256(array $n){return payroll_pack_canonical_hash(pay_ctry_007_notice_fields($n));}
 function pay_ctry_007_validate_notice(array $n,&$error){
 	$error=null;
 	$req=array('notice_key','catalog_release_sha256','pack_code','current_pack_version','current_semantic_root','current_evidence_root',
@@ -218,7 +216,7 @@ function pay_ctry_007_audience_fields(array $a){
 		'audience_type'=>(string)$a['audience_type'],'audience_scope_sha256'=>(string)$a['audience_scope_sha256'],'recipient_set_sha256'=>(string)$a['recipient_set_sha256'],
 		'selected_by'=>(int)$a['selected_by'],'selected_at'=>(string)$a['selected_at']);
 }
-function pay_ctry_007_audience_sha256(array $a){return pay_ctry_007_hash(pay_ctry_007_audience_fields($a));}
+function pay_ctry_007_audience_sha256(array $a){return payroll_pack_canonical_hash(pay_ctry_007_audience_fields($a));}
 function pay_ctry_007_validate_audience(array $a,&$error){
 	$error=null;
 	$req=array('audience_key','update_notice_sha256','applicability_sha256','audience_type','audience_scope_sha256','recipient_set_sha256',
@@ -238,7 +236,7 @@ function pay_ctry_007_recipient_event_fields(array $e){
 		'event_type'=>(string)$e['event_type'],'reason_code'=>(string)$e['reason_code'],'occurred_at'=>(string)$e['occurred_at'],
 		'actor_id'=>(int)$e['actor_id']);
 }
-function pay_ctry_007_recipient_event_sha256(array $e){return pay_ctry_007_hash(pay_ctry_007_recipient_event_fields($e));}
+function pay_ctry_007_recipient_event_sha256(array $e){return payroll_pack_canonical_hash(pay_ctry_007_recipient_event_fields($e));}
 function pay_ctry_007_validate_recipient_event(array $e,&$error){
 	$error=null;
 	$req=array('recipient_event_key','audience_sha256','update_notice_sha256','applicability_sha256','recipient_user_id','event_no',
@@ -260,7 +258,7 @@ function pay_ctry_007_ack_fields(array $a){
 		'applicability_sha256'=>(string)$a['applicability_sha256'],'recipient_user_id'=>(int)$a['recipient_user_id'],'acknowledgement_type'=>(string)$a['acknowledgement_type'],
 		'acknowledged_at'=>(string)$a['acknowledged_at'],'actor_id'=>(int)$a['actor_id']);
 }
-function pay_ctry_007_ack_sha256(array $a){return pay_ctry_007_hash(pay_ctry_007_ack_fields($a));}
+function pay_ctry_007_ack_sha256(array $a){return payroll_pack_canonical_hash(pay_ctry_007_ack_fields($a));}
 function pay_ctry_007_validate_acknowledgement(array $a,&$error){
 	$error=null;
 	$req=array('recipient_event_sha256','update_notice_sha256','applicability_sha256','recipient_user_id','acknowledgement_type',
@@ -281,7 +279,7 @@ function pay_ctry_007_lifecycle_fields(array $e){
 		'event_type'=>(string)$e['event_type'],'due_at'=>$e['due_at']===null?null:(string)$e['due_at'],'reason_code'=>(string)$e['reason_code'],
 		'evidence_sha256'=>(string)$e['evidence_sha256'],'actor_id'=>(int)$e['actor_id'],'occurred_at'=>(string)$e['occurred_at']);
 }
-function pay_ctry_007_lifecycle_sha256(array $e){return pay_ctry_007_hash(pay_ctry_007_lifecycle_fields($e));}
+function pay_ctry_007_lifecycle_sha256(array $e){return payroll_pack_canonical_hash(pay_ctry_007_lifecycle_fields($e));}
 function pay_ctry_007_validate_lifecycle_event(array $e,&$error){
 	$error=null;
 	$req=array('lifecycle_event_key','update_notice_sha256','applicability_sha256','recipient_event_sha256','event_type','due_at',
@@ -309,7 +307,7 @@ function pay_ctry_007_outbox_fields(array $o){
 		'applicability_sha256'=>(string)$o['applicability_sha256'],'recipient_user_id'=>(int)$o['recipient_user_id'],'channel'=>(string)$o['channel'],
 		'payload_sha256'=>(string)$o['payload_sha256'],'queued_by'=>(int)$o['queued_by'],'queued_at'=>(string)$o['queued_at']);
 }
-function pay_ctry_007_outbox_sha256(array $o){return pay_ctry_007_hash(pay_ctry_007_outbox_fields($o));}
+function pay_ctry_007_outbox_sha256(array $o){return payroll_pack_canonical_hash(pay_ctry_007_outbox_fields($o));}
 function pay_ctry_007_validate_delivery_outbox(array $o,&$error){
 	$error=null;
 	$req=array('outbox_key','recipient_event_sha256','update_notice_sha256','applicability_sha256','recipient_user_id','channel',
@@ -327,7 +325,7 @@ function pay_ctry_007_delivery_attempt_fields(array $a){
 		'delivery_status'=>(string)$a['delivery_status'],'result_sha256'=>(string)$a['result_sha256'],'error_code'=>$a['error_code']===null?null:(string)$a['error_code'],
 		'attempted_by'=>(int)$a['attempted_by'],'attempted_at'=>(string)$a['attempted_at']);
 }
-function pay_ctry_007_delivery_attempt_sha256(array $a){return pay_ctry_007_hash(pay_ctry_007_delivery_attempt_fields($a));}
+function pay_ctry_007_delivery_attempt_sha256(array $a){return payroll_pack_canonical_hash(pay_ctry_007_delivery_attempt_fields($a));}
 function pay_ctry_007_validate_delivery_attempt(array $a,&$error){
 	$error=null;
 	$req=array('outbox_sha256','attempt_no','provider_code','delivery_status','result_sha256','error_code','attempted_by','attempted_at',

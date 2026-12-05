@@ -7,6 +7,7 @@
  * command metadata plus confidential staged payload custody. Final Hire
  * execution remains a separate reviewed dependency.
  */
+require_once(__DIR__.'/private_key_file.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
 
 if (!function_exists('append_domain_audit_event'))
@@ -106,20 +107,6 @@ function hrm_hire_payload_created_key_id($company = null)
         ? (string)$GLOBALS['hrm_hire_payload_created_keyrings'][(int)$company] : '';
 }
 
-/** @param string $path @param string $key_id @return string|false */
-function hrm_hire_payload_load_key_file($path, $key_id)
-{
-    if (!is_file($path) || is_link($path)
-        || preg_match('/^[a-f0-9]{16}$/D', (string)$key_id) !== 1)
-        return false;
-    @chmod($path, 0600);
-    $permissions = @fileperms($path);
-    if (DIRECTORY_SEPARATOR === '/' && ($permissions === false || ($permissions & 0077) !== 0))
-        return false;
-    $key = base64_decode(trim((string)@file_get_contents($path)), true);
-    return is_string($key) && strlen($key) === 32
-        && substr(hash('sha256', $key), 0, 16) === $key_id ? $key : false;
-}
 
 /**
  * Load or, only when explicitly requested, provision the dedicated Hire keyring.
@@ -202,7 +189,7 @@ function hrm_hire_payload_keyring($company = null, $allow_create = false)
             || ($index < count($manifest['keys']) - 1
                 && preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/D', (string)$entry['retired_at']) !== 1)
             || ($index === count($manifest['keys']) - 1 && (string)$entry['retired_at'] !== '')
-            || hrm_hire_payload_load_key_file($paths['keys'].DIRECTORY_SEPARATOR.$entry['filename'], $entry['key_id']) === false)
+            || hrm_load_private_key_file($paths['keys'].DIRECTORY_SEPARATOR.$entry['filename'], $entry['key_id']) === false)
             return false;
         $seen[$entry['key_id']] = true;
         $previous_generation = (int)$entry['generation'];
@@ -235,7 +222,7 @@ function hrm_hire_payload_key($key_id, $company = null, $expected_generation = n
         if ((string)$entry['key_id'] === (string)$key_id
             && ($expected_generation === null
                 || (int)$entry['generation'] === (int)$expected_generation))
-            return hrm_hire_payload_load_key_file($paths['keys'].DIRECTORY_SEPARATOR.$entry['filename'], $key_id);
+            return hrm_load_private_key_file($paths['keys'].DIRECTORY_SEPARATOR.$entry['filename'], $key_id);
     return false;
 }
 

@@ -18,14 +18,7 @@ if (!defined('HRM_PAY_CORE_007_ACCOUNTING_AUTHORITY_ALLOWED')) define('HRM_PAY_C
 if (!defined('HRM_PAY_CORE_007_STATUTORY_AUTHORITY_ALLOWED')) define('HRM_PAY_CORE_007_STATUTORY_AUTHORITY_ALLOWED', false);
 
 function hrm_pay_core_007_hash($v){return hrm_pay_core_005_hash($v);}
-function hrm_pay_core_007_token($v,$max=128){return hrm_pay_core_005_token($v,$max);}
-function hrm_pay_core_007_date($v){return is_string($v)&&preg_match('/^\d{4}-\d{2}-\d{2}$/D',$v)&&date('Y-m-d',strtotime($v))===$v?$v:false;}
-function hrm_pay_core_007_decimal($v){return hrm_pay_core_005_decimal_string($v);}
-function hrm_pay_core_007_add($a,$b){return hrm_pay_core_005_decimal_add($a,$b);}
-function hrm_pay_core_007_sub($a,$b){return hrm_pay_core_005_decimal_sub($a,$b);}
 function hrm_pay_core_007_abs($a){return hrm_pay_core_005_decimal_abs($a);}
-function hrm_pay_core_007_compare($a,$b){return hrm_pay_core_005_decimal_compare($a,$b);}
-function hrm_pay_core_007_nullable_id($v){if($v===null||$v==='')return null;$v=(int)$v;return $v>0?$v:false;}
 function hrm_pay_core_007_source_families(){return array('employment_assignment_effective_change','approved_payroll_input_correction','element_version_correction','rule_jurisdiction_retroactive_change','leave_time_overtime_correction','prior_payroll_correction_reversal');}
 function hrm_pay_core_007_plan_types(){return array('correction','reversal');}
 function hrm_pay_core_007_downstream_domains(){return array('payment','accounting','statutory');}
@@ -34,9 +27,9 @@ function hrm_pay_core_007_provenance_states(){return array('complete','gap');}
 function hrm_pay_core_007_scope(array $x,&$error=null)
 {
     $error=null;foreach(array('legal_entity_id','payroll_relationship_id') as $k)if(empty($x[$k])||(int)$x[$k]<=0){$error='scope_'.$k.'_invalid';return false;}
-    $a=hrm_pay_core_007_nullable_id($x['assignment_id']??null);if($a===false){$error='scope_assignment_id_invalid';return false;}
-    $w=hrm_pay_core_007_nullable_id($x['worker_id']??null);if($w===false){$error='scope_worker_id_invalid';return false;}
-    $p=hrm_pay_core_007_nullable_id($x['person_id']??null);if($p===false){$error='scope_person_id_invalid';return false;}
+    $a=payroll_contract_nullable_id($x['assignment_id']??null);if($a===false){$error='scope_assignment_id_invalid';return false;}
+    $w=payroll_contract_nullable_id($x['worker_id']??null);if($w===false){$error='scope_worker_id_invalid';return false;}
+    $p=payroll_contract_nullable_id($x['person_id']??null);if($p===false){$error='scope_person_id_invalid';return false;}
     $out=array('legal_entity_id'=>(int)$x['legal_entity_id'],'payroll_relationship_id'=>(int)$x['payroll_relationship_id'],'assignment_id'=>$a,'worker_id'=>$w,'person_id'=>$p);
     $out['scope_sha256']=hrm_pay_core_007_hash($out);return $out;
 }
@@ -45,8 +38,8 @@ function hrm_pay_core_007_scope(array $x,&$error=null)
 function hrm_pay_core_007_event(array $x,&$error=null)
 {
     $error=null;$scope=hrm_pay_core_007_scope($x,$error);if($scope===false)return false;
-    $family=(string)($x['source_family']??'');$system=hrm_pay_core_007_token($x['source_system']??'',64);$type=hrm_pay_core_007_token($x['source_type']??'',64);$key=hrm_pay_core_007_token($x['source_key']??'',160);
-    $from=hrm_pay_core_007_date((string)($x['effective_from']??''));$to=array_key_exists('effective_to',$x)&&$x['effective_to']!==null?hrm_pay_core_007_date((string)$x['effective_to']):null;
+    $family=(string)($x['source_family']??'');$system=hrm_pay_core_005_token($x['source_system']??'',64);$type=hrm_pay_core_005_token($x['source_type']??'',64);$key=hrm_pay_core_005_token($x['source_key']??'',160);
+    $from=payroll_contract_date((string)($x['effective_from']??''));$to=array_key_exists('effective_to',$x)&&$x['effective_to']!==null?payroll_contract_date((string)$x['effective_to']):null;
     $source_sha=(string)($x['source_sha256']??'');$evidence_sha=(string)($x['evidence_sha256']??'');
     if(!in_array($family,hrm_pay_core_007_source_families(),true)||!$system||!$type||!$key||!$from||($to!==null&&!$to)||($to!==null&&$to<$from)||!is_sha256_hex($source_sha)||!is_sha256_hex($evidence_sha)){$error='retro_event_invalid';return false;}
     $out=array('scope'=>$scope,'source_family'=>$family,'source_system'=>$system,'source_type'=>$type,'source_key'=>$key,'source_sha256'=>$source_sha,'effective_from'=>$from,'effective_to'=>$to,'evidence_sha256'=>$evidence_sha);
@@ -59,7 +52,7 @@ function hrm_pay_core_007_discover_affected_results(array $event,array $candidat
     $error=null;$e=hrm_pay_core_007_event($event,$error);if($e===false)return false;$out=array();$seen=array();
     foreach($candidates as $r){
         foreach(array('result_id','calendar_period_id','legal_entity_id','payroll_relationship_id','period_start','period_end','result_sha256','snapshot_sha256') as $k)if(!array_key_exists($k,$r)){$error='affected_result_descriptor_incomplete';return false;}
-        $rid=(int)$r['result_id'];$pid=(int)$r['calendar_period_id'];$ps=hrm_pay_core_007_date((string)$r['period_start']);$pe=hrm_pay_core_007_date((string)$r['period_end']);$a=hrm_pay_core_007_nullable_id($r['assignment_id']??null);
+        $rid=(int)$r['result_id'];$pid=(int)$r['calendar_period_id'];$ps=payroll_contract_date((string)$r['period_start']);$pe=payroll_contract_date((string)$r['period_end']);$a=payroll_contract_nullable_id($r['assignment_id']??null);
         if($rid<=0||$pid<=0||!$ps||!$pe||$pe<$ps||!is_sha256_hex($r['result_sha256'])||!is_sha256_hex($r['snapshot_sha256'])||$a===false){$error='affected_result_descriptor_invalid';return false;}
         if(isset($seen[$rid])){$error='duplicate_candidate_result';return false;}$seen[$rid]=true;
         if((int)$r['legal_entity_id']!==$e['scope']['legal_entity_id']||(int)$r['payroll_relationship_id']!==$e['scope']['payroll_relationship_id'])continue;
@@ -77,7 +70,7 @@ function hrm_pay_core_007_historical_context(array $x,&$error=null)
     $error=null;foreach(array('affected_result_id','original_result_id') as $k)if(empty($x[$k])||(int)$x[$k]<=0){$error='historical_context_identity_invalid';return false;}
     foreach(array('original_result_sha256','original_snapshot_sha256','approved_inputs_sha256','element_versions_sha256','eligibility_sha256','rule_artifacts_sha256','jurisdiction_resolution_sha256','source_events_sha256','configuration_sha256') as $k)if(!is_sha256_hex($x[$k]??'')){$error='historical_context_hash_invalid';return false;}
     $state=(string)($x['provenance_state']??'');$gaps=$x['gap_codes']??array();if(!in_array($state,hrm_pay_core_007_provenance_states(),true)||!is_array($gaps)){$error='historical_context_provenance_invalid';return false;}
-    $norm=array();foreach($gaps as $g){$t=hrm_pay_core_007_token($g,64);if(!$t){$error='historical_context_gap_invalid';return false;}$norm[$t]=true;}$norm=array_keys($norm);sort($norm,SORT_STRING);
+    $norm=array();foreach($gaps as $g){$t=hrm_pay_core_005_token($g,64);if(!$t){$error='historical_context_gap_invalid';return false;}$norm[$t]=true;}$norm=array_keys($norm);sort($norm,SORT_STRING);
     if(($state==='complete'&&$norm)||($state==='gap'&&!$norm)){$error='historical_context_gap_state_invalid';return false;}
     $material=$x['recompute_snapshot_material']??null;if($state==='complete'){if(!is_array($material)||!hrm_pay_core_005_validate_snapshot_material($material,$me)){$error='historical_recompute_snapshot_invalid'.(isset($me)?':'.$me:'');return false;}}elseif($material!==null){$error='gap_context_cannot_claim_recompute_snapshot';return false;}
     $out=array('affected_result_id'=>(int)$x['affected_result_id'],'original_result_id'=>(int)$x['original_result_id'],'original_result_sha256'=>(string)$x['original_result_sha256'],
@@ -106,20 +99,20 @@ function hrm_pay_core_007_line_map(array $lines,&$error=null)
         return false;
       }
       $id=(int)$line['element_version_id'];
-      $kind=hrm_pay_core_007_token($line['line_kind'],32);
+      $kind=hrm_pay_core_005_token($line['line_kind'],32);
       $cur=strtoupper((string)$line['currency']);
       if($id<=0||!$kind||!preg_match('/^[A-Z]{3}$/D',$cur)){
         $error='delta_line_identity_invalid';
         return false;
       }
       try{
-        $amount=hrm_pay_core_007_decimal($line['amount']);
+        $amount=hrm_pay_core_005_decimal_string($line['amount']);
       }catch(Throwable $t){
         $error='delta_line_amount_invalid';
         return false;
       }
       $k=sprintf('%020d|%s|%s',$id,$kind,$cur);
-      $m[$k]=isset($m[$k])?hrm_pay_core_007_add($m[$k],$amount):$amount;
+      $m[$k]=isset($m[$k])?hrm_pay_core_005_decimal_add($m[$k],$amount):$amount;
     }
     ksort($m,SORT_STRING);
     return $m;
@@ -133,32 +126,32 @@ function hrm_pay_core_007_compute_deltas(array $original_lines,array $recomputed
       list($id,$kind,$cur)=explode('|',$k,3);
       $oa=$a[$k]??'0.000000';
       $ra=$b[$k]??'0.000000';
-      $raw=hrm_pay_core_007_sub($ra,$oa);
-      $d=$kind==='deduction'?hrm_pay_core_007_sub('0',$raw):$raw;
-      if(hrm_pay_core_007_compare($d,'0')>0)$pos=hrm_pay_core_007_add($pos,$d);
-      elseif(hrm_pay_core_007_compare($d,'0')<0)$neg=hrm_pay_core_007_add($neg,$d);
+      $raw=hrm_pay_core_005_decimal_sub($ra,$oa);
+      $d=$kind==='deduction'?hrm_pay_core_005_decimal_sub('0',$raw):$raw;
+      if(hrm_pay_core_005_decimal_compare($d,'0')>0)$pos=hrm_pay_core_005_decimal_add($pos,$d);
+      elseif(hrm_pay_core_005_decimal_compare($d,'0')<0)$neg=hrm_pay_core_005_decimal_add($neg,$d);
       $r=array('delta_key'=>$k,'element_version_id'=>(int)$id,'line_kind'=>$kind,'currency'=>$cur,'original_amount'=>$oa,
         'recomputed_amount'=>$ra,'delta_amount'=>$d);
       $r['delta_sha256']=hrm_pay_core_007_hash($r);
       $rows[]=$r;
     }
-    $set=hrm_pay_core_007_hash(array_map(function($r){return $r['delta_sha256'];},$rows));return array('rows'=>$rows,'positive_total'=>$pos,'negative_total'=>$neg,'net_delta'=>hrm_pay_core_007_add($pos,$neg),'delta_set_sha256'=>$set);
+    $set=hrm_pay_core_007_hash(array_map(function($r){return $r['delta_sha256'];},$rows));return array('rows'=>$rows,'positive_total'=>$pos,'negative_total'=>$neg,'net_delta'=>hrm_pay_core_005_decimal_add($pos,$neg),'delta_set_sha256'=>$set);
 }
 
 function hrm_pay_core_007_arrears_obligation(array $x,&$error=null)
 {
     $error=null;foreach(array('legal_entity_id','payroll_relationship_id') as $k)if(empty($x[$k])||(int)$x[$k]<=0){$error='arrears_scope_invalid';return false;}$cur=strtoupper((string)($x['currency']??''));if(!preg_match('/^[A-Z]{3}$/D',$cur)||!is_sha256_hex($x['originating_delta_set_sha256']??'')||!is_sha256_hex($x['policy_evidence_sha256']??'')){$error='arrears_evidence_invalid';return false;}
     try{
-      $amt=hrm_pay_core_007_decimal($x['amount']??'');
+      $amt=hrm_pay_core_005_decimal_string($x['amount']??'');
     }catch(Throwable $t){
       $error='arrears_amount_invalid';
       return false;
     }
-    if(hrm_pay_core_007_compare($amt,'0')===0){
+    if(hrm_pay_core_005_decimal_compare($amt,'0')===0){
       $error='arrears_zero_invalid';
       return false;
     }
-    $direction=hrm_pay_core_007_compare($amt,'0')>0?'payable_to_worker':'recoverable_from_worker';
+    $direction=hrm_pay_core_005_decimal_compare($amt,'0')>0?'payable_to_worker':'recoverable_from_worker';
     $out=array('legal_entity_id'=>(int)$x['legal_entity_id'],'payroll_relationship_id'=>(int)$x['payroll_relationship_id'],
       'currency'=>$cur,'direction'=>$direction,'originating_delta_set_sha256'=>(string)$x['originating_delta_set_sha256'],
       'policy_evidence_sha256'=>(string)$x['policy_evidence_sha256'],'initial_amount'=>hrm_pay_core_007_abs($amt));
@@ -174,17 +167,17 @@ function hrm_pay_core_007_arrears_movement(array $arrears,$kind,$amount,$prior_r
       return false;
     }
     try{
-      $a=hrm_pay_core_007_decimal($amount);
-      $prior=hrm_pay_core_007_decimal($prior_remaining);
+      $a=hrm_pay_core_005_decimal_string($amount);
+      $prior=hrm_pay_core_005_decimal_string($prior_remaining);
     }catch(Throwable $t){
       $error='arrears_movement_amount_invalid';
       return false;
     }
-    if(hrm_pay_core_007_compare($a,'0')<0||hrm_pay_core_007_compare($a,$prior)>0){
+    if(hrm_pay_core_005_decimal_compare($a,'0')<0||hrm_pay_core_005_decimal_compare($a,$prior)>0){
       $error='arrears_movement_out_of_bounds';
       return false;
     }
-    $remaining=hrm_pay_core_007_sub($prior,$a);
+    $remaining=hrm_pay_core_005_decimal_sub($prior,$a);
     $out=array('arrears_sha256'=>(string)($arrears['arrears_sha256']??''),'movement_kind'=>$kind,'amount'=>$a,'remaining_amount'=>$remaining,
       'source_sha256'=>$source_sha256,'policy_evidence_sha256'=>$policy_evidence_sha256);
     if(!is_sha256_hex($out['arrears_sha256'])){
@@ -197,7 +190,7 @@ function hrm_pay_core_007_arrears_movement(array $arrears,$kind,$amount,$prior_r
 
 function hrm_pay_core_007_plan(array $x,&$error=null)
 {
-    $error=null;$type=(string)($x['plan_type']??'');$idem=hrm_pay_core_007_token($x['idempotency_key']??'',128);$reason=hrm_pay_core_007_token($x['reason_code']??'',64);$target=hrm_pay_core_007_nullable_id($x['target_calendar_period_id']??null);$bring=array_key_exists('bring_forward_date',$x)&&$x['bring_forward_date']!==null?hrm_pay_core_007_date((string)$x['bring_forward_date']):null;
+    $error=null;$type=(string)($x['plan_type']??'');$idem=hrm_pay_core_005_token($x['idempotency_key']??'',128);$reason=hrm_pay_core_005_token($x['reason_code']??'',64);$target=payroll_contract_nullable_id($x['target_calendar_period_id']??null);$bring=array_key_exists('bring_forward_date',$x)&&$x['bring_forward_date']!==null?payroll_contract_date((string)$x['bring_forward_date']):null;
     if(empty($x['affected_result_id'])||empty($x['context_id'])||!in_array($type,hrm_pay_core_007_plan_types(),true)||!$idem||!$reason||$target===false||($bring!==null&&!$bring)){$error='retro_plan_identity_invalid';return false;}
     foreach(array('reason_evidence_sha256','historical_plan_sha256','delta_set_sha256') as $k)if(!is_sha256_hex($x[$k]??'')){$error='retro_plan_evidence_invalid';return false;}
     if($type==='reversal'&&(!isset($x['predecessor_result_sha256'])||!is_sha256_hex($x['predecessor_result_sha256']))){$error='reversal_predecessor_required';return false;}
@@ -273,15 +266,15 @@ function hrm_pay_core_007_reconciliation($execution_sha256,$source_sha256,$expec
       return false;
     }
     try{
-      $e=hrm_pay_core_007_decimal($expected);
-      $a=hrm_pay_core_007_decimal($actual);
+      $e=hrm_pay_core_005_decimal_string($expected);
+      $a=hrm_pay_core_005_decimal_string($actual);
     }catch(Throwable $t){
       $error='reconciliation_amount_invalid';
       return false;
     }
-    $d=hrm_pay_core_007_sub($a,$e);
+    $d=hrm_pay_core_005_decimal_sub($a,$e);
     $out=array('execution_sha256'=>$execution_sha256,'source_sha256'=>$source_sha256,'expected_delta_amount'=>$e,'actual_delta_amount'=>$a,
-      'difference_amount'=>$d,'reconciliation_state'=>hrm_pay_core_007_compare($d,'0')===0?'matched':'mismatch','evidence_sha256'=>$evidence_sha256);
+      'difference_amount'=>$d,'reconciliation_state'=>hrm_pay_core_005_decimal_compare($d,'0')===0?'matched':'mismatch','evidence_sha256'=>$evidence_sha256);
     $out['reconciliation_sha256']=hrm_pay_core_007_hash($out);
     return $out;
 }
@@ -289,7 +282,7 @@ function hrm_pay_core_007_reconciliation($execution_sha256,$source_sha256,$expec
 function hrm_pay_core_007_recovery($reconciliation_sha256,$action_token,$source_sha256,$evidence_sha256,&$error=null)
 {
     $error=null;
-    $action=hrm_pay_core_007_token($action_token,64);
+    $action=hrm_pay_core_005_token($action_token,64);
     if(!is_sha256_hex($reconciliation_sha256)||!$action||!in_array($action,array('retry','forward_correction','reconcile_only',
       'escalate_policy_gap'),true)||!is_sha256_hex($source_sha256)||!is_sha256_hex($evidence_sha256)){
       $error='recovery_evidence_invalid';

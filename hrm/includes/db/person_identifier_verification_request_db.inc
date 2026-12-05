@@ -8,6 +8,7 @@
  * state; identifier verification/approval state remains untouched for the
  * later promotion slice. No identifier value is decrypted or copied here.
  */
+require_once(__DIR__.'/person_verification_values.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
 
 $hrm_identifier_verification_request_repo_root = dirname(dirname(dirname(__DIR__)));
@@ -39,18 +40,13 @@ if (!defined('HRM_IDENTIFIER_VERIFICATION_REQUEST_HASH_CONTRACT'))
 if (!defined('HRM_IDENTIFIER_VERIFICATION_REQUEST_HASH_VERSION'))
     define('HRM_IDENTIFIER_VERIFICATION_REQUEST_HASH_VERSION', '1');
 
-function hrm_identifier_verification_request_method($value)
-{
-    return is_string($value) && strlen($value) >= 1 && strlen($value) <= 32
-        && preg_match('/^[a-z][a-z0-9_]{0,31}$/D', $value) === 1 ? $value : false;
-}
 
 function hrm_identifier_verification_request_action_hash($company, $identifier_id, $identifier_row_version, $verification_method)
 {
     $company = (int)$company;
     $identifier_id = parse_positive_integer_strict($identifier_id);
     $identifier_row_version = parse_positive_integer_strict($identifier_row_version);
-    $verification_method = hrm_identifier_verification_request_method($verification_method);
+    $verification_method = person_verification_method($verification_method);
     if ($company < 0 || $identifier_id === false || $identifier_row_version === false
         || $verification_method === false)
         return false;
@@ -239,7 +235,7 @@ function submit_hrm_person_identifier_verification_request($identifier_id, $iden
     global $transaction_level;
     $identifier_id = parse_positive_integer_strict($identifier_id);
     $identifier_row_version = parse_positive_integer_strict($identifier_row_version);
-    $verification_method = hrm_identifier_verification_request_method($verification_method);
+    $verification_method = person_verification_method($verification_method);
     $now = $now_epoch === null ? time() : $now_epoch;
     $actor = current_user_id_or_zero();
     $company = function_exists('user_company') ? (int)user_company() : 0;
@@ -332,7 +328,7 @@ function hrm_identifier_verification_request_from_draft($draft_data, $for_update
     $request_id = parse_positive_integer_strict($draft_data['verification_request_id']);
     $identifier_id = parse_positive_integer_strict($draft_data['identifier_id']);
     $row_version = parse_positive_integer_strict($draft_data['identifier_row_version']);
-    $method = hrm_identifier_verification_request_method($draft_data['verification_method']);
+    $method = person_verification_method($draft_data['verification_method']);
     if ($request_id === false || $identifier_id === false || $row_version === false || $method === false)
         return false;
     $sql = "SELECT verification_request_id,identifier_id,identifier_row_version,verification_method,request_status,"

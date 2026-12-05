@@ -6,6 +6,7 @@
  * pack may claim. It does not execute a pack, register a hook, write a core
  * payroll table, or grant ERP authority.
  */
+require_once(__DIR__.'/../includes/value_helpers.inc');
 if (!defined('PAY_CTRY_003_CONTRACT_VERSION'))
     define('PAY_CTRY_003_CONTRACT_VERSION', '1.0.0');
 if (!defined('PAY_CTRY_003_REGISTRY_VERSION'))
@@ -104,11 +105,6 @@ function pay_ctry_003_capability_codes()
     return array_keys(pay_ctry_003_capability_definitions());
 }
 
-/** Validate a bounded lower-case SHA-256 digest. */
-function pay_ctry_003_sha256($value)
-{
-    return is_string($value) && preg_match('/^[a-f0-9]{64}$/D', $value) === 1 ? strtolower($value) : false;
-}
 
 /** Validate a closed capability descriptor and return its definition. */
 function pay_ctry_003_capability_definition($code, &$error = null)
@@ -217,7 +213,7 @@ function pay_ctry_003_validate_artifact_contract(array $contract, &$error = null
             return false;
         }
     }
-    if (pay_ctry_003_sha256($contract['payload_sha256']) === false || pay_ctry_003_sha256($contract['contract_sha256']) === false) {
+    if (parse_sha256_hex($contract['payload_sha256']) === false || parse_sha256_hex($contract['contract_sha256']) === false) {
         $error = 'artifact_digest_invalid';
         return false;
     }

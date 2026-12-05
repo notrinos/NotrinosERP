@@ -19,18 +19,7 @@ function hrm_ess_manager_delegation_user_can_request()
         && user_check_access('SA_HRM_MANAGE_ESS_MANAGER_DELEGATION');
 }
 
-/** Validate one redacted SHA-256 custody digest. */
-function hrm_ess_manager_delegation_command_digest_is_valid($digest)
-{
-    return is_string($digest) && preg_match('/^[a-f0-9]{64}$/D', $digest) === 1;
-}
 
-/** Validate a request nonce without retaining plaintext. */
-function hrm_ess_manager_delegation_request_nonce_is_valid($nonce)
-{
-    return is_string($nonce) && strlen($nonce) >= 16 && strlen($nonce) <= 128
-        && preg_match('/^[A-Za-z0-9][A-Za-z0-9_.:-]{15,127}$/D', $nonce) === 1;
-}
 
 /** Prove all command custody tables exist before any write. */
 function hrm_ess_manager_delegation_command_tables_ready()
@@ -139,8 +128,8 @@ function request_hrm_ess_manager_delegation($delegator_worker_id, $delegate_work
     if (!hrm_ess_manager_delegation_user_can_request() || !hrm_ess_manager_delegation_command_tables_ready()
         || $actor <= 0 || $delegator_worker_id <= 0 || $delegate_worker_id <= 0
         || $delegator_worker_id === $delegate_worker_id || $effective_from === false || $effective_to === false
-        || strcmp($effective_from, $effective_to) > 0 || !hrm_ess_manager_delegation_command_digest_is_valid($evidence_digest)
-        || !hrm_ess_manager_delegation_request_nonce_is_valid($request_nonce))
+        || strcmp($effective_from, $effective_to) > 0 || !is_sha256_hex($evidence_digest)
+        || !parse_request_nonce($request_nonce))
         return false;
 
     $nonce_hash = hash('sha256', 'hrm-ess-manager-delegation-nonce-v1|'.$request_nonce);

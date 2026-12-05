@@ -1,5 +1,6 @@
 <?php
 /** HRM-FND-004 Person bank-account verification-request browser continuation read helpers. */
+require_once(__DIR__.'/person_verification_values.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
 $hrm_bank_request_browser_root = isset($path_to_root) ? $path_to_root : dirname(dirname(dirname(__DIR__)));
 $hrm_bank_request_browser_command = $hrm_bank_request_browser_root.'/hrm/includes/db/person_bank_account_verification_request_db.inc';
@@ -92,8 +93,8 @@ function get_hrm_bank_account_verification_request_browser_candidates_masked($em
 function hrm_bank_account_verification_request_prepare_browser_action($employee_ref, $person_bank_account_id, $row_version, $verification_method)
 {
     $successor = hrm_bank_account_verification_request_browser_successor($employee_ref, $person_bank_account_id, $row_version);
-    $verification_method = function_exists('hrm_bank_account_verification_request_method')
-        ? hrm_bank_account_verification_request_method($verification_method) : false;
+    $verification_method = function_exists('person_verification_method')
+        ? person_verification_method($verification_method) : false;
     if (!is_array($successor) || $verification_method === false
         || !function_exists('hrm_bank_account_verification_request_action_hash')) return false;
     $company = function_exists('user_company') ? (int)user_company() : 0;

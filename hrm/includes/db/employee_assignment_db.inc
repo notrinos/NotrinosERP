@@ -517,12 +517,6 @@ function get_hrm_legacy_current_assignment($employee_number, $for_update = false
     return $result ? db_fetch_assoc($result) : false;
 }
 
-function hrm_assignment_nullable_equal($a, $b)
-{
-    if ($a === null || $a === '') $a = null;
-    if ($b === null || $b === '') $b = null;
-    return $a === $b;
-}
 
 function hrm_assignment_nullable_int_equal($a, $b)
 {
@@ -663,7 +657,7 @@ function hrm_assignment_projection_matches_row($row, $projection, $include_inter
     }
     foreach (array('assignment_type_code','legacy_reporting_to','reference_quality') as $field) {
         if (!array_key_exists($field, $row) || !array_key_exists($field, $projection)
-            || !hrm_assignment_nullable_equal($row[$field], $projection[$field]))
+            || !nullable_values_equal($row[$field], $projection[$field]))
             return false;
     }
     if ((int)$row['primary_flag'] !== (int)$projection['primary_flag'])
@@ -671,7 +665,7 @@ function hrm_assignment_projection_matches_row($row, $projection, $include_inter
     if ($include_interval) {
         foreach (array('effective_from','effective_to','interval_quality') as $field) {
             if (!array_key_exists($field, $row) || !array_key_exists($field, $projection)
-                || !hrm_assignment_nullable_equal($row[$field], $projection[$field]))
+                || !nullable_values_equal($row[$field], $projection[$field]))
                 return false;
         }
     }
@@ -746,7 +740,7 @@ function execute_hrm_assignment_effective_change($employee, $effective_date, $ch
     $projection['effective_to'] = $end;
 
     $source = 'runtime_'.$change_type;
-    if (hrm_assignment_nullable_equal($current['effective_from'], $effective_date)) {
+    if (nullable_values_equal($current['effective_from'], $effective_date)) {
         return (string)$current['source'] === $source
             && hrm_assignment_projection_matches_row($current, $projection, true);
     }
@@ -771,7 +765,7 @@ function execute_hrm_assignment_effective_change($employee, $effective_date, $ch
         $equal = in_array($field, array('legacy_department_id','organization_unit_id','legacy_position_id','position_id','job_id','work_location_id','manager_assignment_id','legacy_grade_id','grade_id',
             'legacy_shift_id','legacy_cost_center_id','legacy_dimension2_id'), true)
             ? hrm_assignment_nullable_int_equal($current[$field], $projection[$field])
-            : hrm_assignment_nullable_equal($current[$field], $projection[$field]);
+            : nullable_values_equal($current[$field], $projection[$field]);
         if (!$equal)
             $changed[] = $label;
     }
@@ -864,7 +858,7 @@ function execute_hrm_assignment_termination($employee, $effective_date)
         || (int)$current['legacy_current'] !== 1 || (int)$current['assignment_sequence'] < 1
         || (string)$current['assignment_type_code'] !== 'legacy_primary' || (int)$current['primary_flag'] !== 1
         || (string)$employment['employment_status'] !== 'terminated'
-        || !hrm_assignment_nullable_equal($employment['end_date'], $effective_date))
+        || !nullable_values_equal($employment['end_date'], $effective_date))
         return false;
     if (!hrm_assignment_employment_interval_policy_allows((int)$employment['employment_id']))
         return false;
@@ -903,11 +897,11 @@ function execute_hrm_assignment_termination($employee, $effective_date)
             return false;
     }
     foreach (array('legacy_reporting_to','reference_quality') as $field) {
-        if (!hrm_assignment_nullable_equal($current[$field], $projection[$field]))
+        if (!nullable_values_equal($current[$field], $projection[$field]))
             return false;
     }
 
-    if (hrm_assignment_nullable_equal($current['effective_to'], $effective_date))
+    if (nullable_values_equal($current['effective_to'], $effective_date))
         return true;
     if ($current['effective_to'] !== null && $current['effective_to'] !== '')
         return false;
@@ -1111,7 +1105,7 @@ function synchronize_hrm_assignment_from_employee($employee)
     foreach ($map as $field => $label) {
         $equal = in_array($field, $integer_fields, true)
             ? hrm_assignment_nullable_int_equal($current[$field], $projection[$field])
-            : hrm_assignment_nullable_equal($current[$field], $projection[$field]);
+            : nullable_values_equal($current[$field], $projection[$field]);
         if (!$equal)
             $changed[] = $label;
     }

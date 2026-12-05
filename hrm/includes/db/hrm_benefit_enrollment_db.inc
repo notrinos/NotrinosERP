@@ -13,7 +13,7 @@ function hrm_ben_001_record_consent(array $x,&$error=null){
 	$d=empty($x['dependent_id'])?null:(int)$x['dependent_id'];
 	$from=hrm_ben_001_date($x['effective_from']);
 	$to=empty($x['effective_to'])?null:hrm_ben_001_date($x['effective_to']);
-	if($a<=0||!current_user_has_access('SA_HRM_MANAGE_BENEFIT_PRIVATE')||$scope===false||hrm_ben_001_token($x['purpose_code'],64)===false||!in_array($x['decision_token'],
+	if($a<=0||!current_user_has_access('SA_HRM_MANAGE_BENEFIT_PRIVATE')||$scope===false||parse_reference_token($x['purpose_code'],64)===false||!in_array($x['decision_token'],
 		array('granted','withdrawn'),true)||$from===false||($to!==null&&($to===false||$to<$from))||hrm_ben_001_sha256($x['evidence_sha256'])===false){
 		$error=$error?:'consent_invalid_or_unauthorized';
 		return false;
@@ -55,9 +55,9 @@ function hrm_ben_001_enroll(array $x,&$error=null){
 	}
 	$d=hrm_ben_001_date($x['effective_from']);
 	$to=empty($x['effective_to'])?null:hrm_ben_001_date($x['effective_to']);
-	$idem=hrm_ben_001_token($x['idempotency_key'],160);
+	$idem=parse_reference_token($x['idempotency_key'],160);
 	if($a<=0||!current_user_has_access('SA_HRM_ENROLL_BENEFITS')||$d===false||($to!==null&&($to===false||$to<$d))||$idem===false||!in_array($x['enrollment_state'],
-		array('enrolled','waived','terminated'),true)||hrm_ben_001_token($x['qualifying_basis_code'],64)===false||hrm_ben_001_sha256($x['election_evidence_sha256'])===false){
+		array('enrolled','waived','terminated'),true)||parse_reference_token($x['qualifying_basis_code'],64)===false||hrm_ben_001_sha256($x['election_evidence_sha256'])===false){
 		$error='enrollment_invalid_or_unauthorized';
 		return false;
 	}
@@ -147,7 +147,7 @@ function hrm_ben_001_bind_dependent(array $x,&$error=null){
 	}
 	$from=hrm_ben_001_date($x['effective_from']);
 	$to=empty($x['effective_to'])?null:hrm_ben_001_date($x['effective_to']);
-	if($a<=0||!current_user_has_access('SA_HRM_MANAGE_BENEFIT_PRIVATE')||$from===false||($to!==null&&($to===false||$to<$from))||hrm_ben_001_token($x['coverage_relation_code'],
+	if($a<=0||!current_user_has_access('SA_HRM_MANAGE_BENEFIT_PRIVATE')||$from===false||($to!==null&&($to===false||$to<$from))||parse_reference_token($x['coverage_relation_code'],
 		64)===false||!in_array($x['privacy_classification'],array('restricted','sensitive'),true)||hrm_ben_001_sha256($x['relationship_evidence_sha256'])===false){
 		$error='dependent_binding_invalid_or_unauthorized';
 		return false;
@@ -200,7 +200,7 @@ function hrm_ben_001_append_life_event_type(array $x,&$error=null){
 	}
 	$from=hrm_ben_001_date($x['effective_from']);
 	$to=empty($x['effective_to'])?null:hrm_ben_001_date($x['effective_to']);
-	if($a<=0||!current_user_has_access('SA_HRM_MANAGE_BENEFITS')||hrm_ben_001_token($x['event_type_code'],64)===false||$from===false||($to!==null&&($to===false||$to<$from))||!in_array((int)$x['approval_required'],
+	if($a<=0||!current_user_has_access('SA_HRM_MANAGE_BENEFITS')||parse_reference_token($x['event_type_code'],64)===false||$from===false||($to!==null&&($to===false||$to<$from))||!in_array((int)$x['approval_required'],
 		array(0,1),true)||hrm_ben_001_sha256($x['configuration_sha256'])===false){
 		$error='life_event_type_invalid_or_unauthorized';
 		return false;
@@ -233,7 +233,7 @@ function hrm_ben_001_request_life_event(array $x,&$error=null){
 	}
 	$occ=hrm_ben_001_date($x['occurrence_date']);
 	$eff=hrm_ben_001_date($x['effective_date']);
-	$idem=hrm_ben_001_token($x['idempotency_key'],160);
+	$idem=parse_reference_token($x['idempotency_key'],160);
 	if($a<=0||!current_user_has_access('SA_HRM_ENROLL_BENEFITS')||$occ===false||$eff===false||$idem===false||hrm_ben_001_sha256($x['event_evidence_sha256'])===false){
 		$error='life_event_invalid_or_unauthorized';
 		return false;

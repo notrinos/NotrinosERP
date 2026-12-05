@@ -10,6 +10,7 @@
  * ERP posting, accounting, employee, bank, tax, security, or unrestricted SQL
  * authority through this contract.
  */
+require_once(__DIR__.'/../includes/value_helpers.inc');
 if (!defined('PAY_CTRY_002_CONTRACT_VERSION')) define('PAY_CTRY_002_CONTRACT_VERSION', '1.2.0');
 if (!defined('PAY_CTRY_002_BATCH_DB_VERSION')) define('PAY_CTRY_002_BATCH_DB_VERSION', '1.0.789');
 if (!defined('PAY_CTRY_002_SOURCE_CUSTODY_VERSION')) define('PAY_CTRY_002_SOURCE_CUSTODY_VERSION', '1.0.458');
@@ -105,11 +106,6 @@ function pay_ctry_002_hash($value)
     return hash('sha256',json_encode(pay_ctry_002_canonical($value),JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE));
 }
 
-/** Validate a lower-case hexadecimal SHA-256 digest. */
-function pay_ctry_002_sha256($value)
-{
-    return is_string($value)&&preg_match('/^[a-f0-9]{64}$/D',$value)===1?strtolower($value):false;
-}
 
 /** Validate a bounded canonical identifier token. */
 function pay_ctry_002_token($value,$max=96)
@@ -164,7 +160,7 @@ function pay_ctry_002_validate_impact_descriptor(array $v,&$error=null)
         if (!array_key_exists($k,$v)) {$error='missing_'.$k;return false;}
     if (pay_ctry_002_token($v['impact_key'],64)===false||pay_ctry_002_uint($v['site_installation_id'],false)===false||pay_ctry_002_uint($v['simulated_by'],false)===false) {$error='impact_identity_invalid';return false;}
     if (!pay_ctry_002_validate_scope($v,$error)||!in_array((string)$v['action_type'],pay_ctry_002_activation_actions(),true)||!pay_ctry_002_validate_interval($v['effective_from'],isset($v['effective_to'])?$v['effective_to']:null,$error)) {if($error===null)$error='impact_scope_or_action_invalid';return false;}
-    foreach (array('dependency_lock_sha256','binding_snapshot_sha256','impact_payload_sha256','impact_sha256') as $k) if (pay_ctry_002_sha256($v[$k])===false) {$error=$k.'_invalid';return false;}
+    foreach (array('dependency_lock_sha256','binding_snapshot_sha256','impact_payload_sha256','impact_sha256') as $k) if (parse_sha256_hex($v[$k])===false) {$error=$k.'_invalid';return false;}
     foreach (array('open_run_count','open_approval_count','downstream_intent_count','blocking_finding_count') as $k) if (pay_ctry_002_uint($v[$k],true)===false) {$error=$k.'_invalid';return false;}
     return true;
 }
@@ -176,7 +172,7 @@ function pay_ctry_002_validate_proposal_descriptor(array $v,&$error=null)
         if (!array_key_exists($k,$v)) {$error='missing_'.$k;return false;}
     if (pay_ctry_002_token($v['proposal_key'],96)===false||pay_ctry_002_uint($v['site_installation_id'],false)===false||pay_ctry_002_uint($v['impact_simulation_id'],false)===false||pay_ctry_002_uint($v['maker_id'],false)===false) {$error='proposal_identity_invalid';return false;}
     if (!pay_ctry_002_validate_scope($v,$error)||!in_array((string)$v['action_type'],pay_ctry_002_activation_actions(),true)||!pay_ctry_002_validate_interval($v['effective_from'],isset($v['effective_to'])?$v['effective_to']:null,$error)) {if($error===null)$error='proposal_scope_or_action_invalid';return false;}
-    foreach (array('dependency_lock_sha256','binding_snapshot_sha256','impact_sha256','proposal_sha256') as $k) if (pay_ctry_002_sha256($v[$k])===false) {$error=$k.'_invalid';return false;}
+    foreach (array('dependency_lock_sha256','binding_snapshot_sha256','impact_sha256','proposal_sha256') as $k) if (parse_sha256_hex($v[$k])===false) {$error=$k.'_invalid';return false;}
     return true;
 }
 /** Require the approval checker to be a distinct positive user identity. */
@@ -212,7 +208,7 @@ function pay_ctry_002_validate_lifecycle_descriptor(array $v,&$error=null)
     if(!pay_ctry_002_validate_scope($v,$error)||!in_array((string)$v['action_type'],pay_ctry_002_lifecycle_actions(),true)){if($error===null)$error='lifecycle_scope_or_action_invalid';return false;}
     if(!is_string($v['effective_at'])||preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/D',(string)$v['effective_at'])!==1){$error='lifecycle_time_invalid';return false;}
     if(pay_ctry_002_token($v['reason_code'],96)===false){$error='lifecycle_reason_invalid';return false;}
-    foreach(array('reason_sha256','action_sha256','lifecycle_sha256') as $k)if(pay_ctry_002_sha256($v[$k])===false){$error=$k.'_invalid';return false;}
+    foreach(array('reason_sha256','action_sha256','lifecycle_sha256') as $k)if(parse_sha256_hex($v[$k])===false){$error=$k.'_invalid';return false;}
     return true;
 }
 
@@ -224,11 +220,11 @@ function pay_ctry_002_validate_runtime_snapshot(array $v,&$error=null)
         if(!array_key_exists($k,$v)){$error='missing_'.$k;return false;}
     if(pay_ctry_002_uint($v['run_id'],false)===false||pay_ctry_002_uint($v['captured_by'],false)===false||!pay_ctry_002_validate_scope($v,
       $error)||!pay_ctry_002_validate_interval($v['from_date'],$v['to_date'],$error)||!in_array((string)$v['resolution_state'],
-      pay_ctry_002_runtime_resolution_states(),true)||pay_ctry_002_sha256($v['snapshot_sha256'])===false){
+      pay_ctry_002_runtime_resolution_states(),true)||parse_sha256_hex($v['snapshot_sha256'])===false){
       if($error===null)$error='runtime_snapshot_invalid';
       return false;
     }
-    if((string)$v['resolution_state']==='governed'&&(!isset($v['binding_id'])||pay_ctry_002_uint($v['binding_id'],false)===false||!isset($v['binding_sha256'])||pay_ctry_002_sha256($v['binding_sha256'])===false)){$error='governed_snapshot_binding_missing';return false;}
+    if((string)$v['resolution_state']==='governed'&&(!isset($v['binding_id'])||pay_ctry_002_uint($v['binding_id'],false)===false||!isset($v['binding_sha256'])||parse_sha256_hex($v['binding_sha256'])===false)){$error='governed_snapshot_binding_missing';return false;}
     return true;
 }
 /** Validate an approved activation execution receipt descriptor. */
@@ -239,7 +235,7 @@ function pay_ctry_002_validate_execution_descriptor(array $v,$maker_id,$checker_
         if(!array_key_exists($k,$v)){$error='missing_'.$k;return false;}
     if(pay_ctry_002_token($v['activation_key'],96)===false||pay_ctry_002_uint($v['activation_proposal_id'],false)===false||pay_ctry_002_uint($v['activation_approval_id'],false)===false||pay_ctry_002_uint($v['site_installation_id'],false)===false||pay_ctry_002_uint($v['assurance_event_id'],false)===false){$error='execution_identity_invalid';return false;}
     if(!pay_ctry_002_validate_scope($v,$error)||!in_array((string)$v['action_type'],pay_ctry_002_executable_binding_actions(),true)||!pay_ctry_002_validate_interval($v['effective_from'],isset($v['effective_to'])?$v['effective_to']:null,$error)){if($error===null)$error='execution_scope_or_action_invalid';return false;}
-    foreach(array('dependency_lock_sha256','binding_snapshot_sha256','proposal_sha256','approval_sha256','execution_action_sha256','activation_sha256') as $k)if(pay_ctry_002_sha256($v[$k])===false){$error=$k.'_invalid';return false;}
+    foreach(array('dependency_lock_sha256','binding_snapshot_sha256','proposal_sha256','approval_sha256','execution_action_sha256','activation_sha256') as $k)if(parse_sha256_hex($v[$k])===false){$error=$k.'_invalid';return false;}
     if(!pay_ctry_002_distinct_maker_checker_executor($maker_id,$checker_id,$v['executor_id'])){$error='three_party_separation_required';return false;}
     return true;
 }
@@ -252,7 +248,7 @@ function pay_ctry_002_validate_binding_descriptor(array $v,$predecessor_action,&
     if(pay_ctry_002_uint($v['activation_id'],false)===false||pay_ctry_002_uint($v['site_installation_id'],false)===false||pay_ctry_002_uint($v['bound_by'],false)===false){$error='binding_identity_invalid';return false;}
     if(isset($v['predecessor_binding_id'])&&$v['predecessor_binding_id']!==null&&pay_ctry_002_uint($v['predecessor_binding_id'],false)===false){$error='binding_predecessor_invalid';return false;}
     if(!pay_ctry_002_validate_scope($v,$error)||!pay_ctry_002_binding_transition_allowed($v['action_type'],$predecessor_action)||!pay_ctry_002_validate_interval($v['effective_from'],isset($v['effective_to'])?$v['effective_to']:null,$error)){if($error===null)$error='binding_transition_invalid';return false;}
-    foreach(array('activation_sha256','binding_sha256') as $k)if(pay_ctry_002_sha256($v[$k])===false){$error=$k.'_invalid';return false;}
+    foreach(array('activation_sha256','binding_sha256') as $k)if(parse_sha256_hex($v[$k])===false){$error=$k.'_invalid';return false;}
     return true;
 }
 
@@ -261,7 +257,7 @@ function pay_ctry_002_validate_approval_descriptor(array $v,$maker_id,&$error=nu
     $error=null;
     foreach (array('activation_proposal_id','proposal_sha256','decision_token','evidence_sha256','approval_sha256','checker_id') as $k)
         if (!array_key_exists($k,$v)) {$error='missing_'.$k;return false;}
-    if (pay_ctry_002_uint($v['activation_proposal_id'],false)===false||pay_ctry_002_sha256($v['proposal_sha256'])===false||pay_ctry_002_sha256($v['evidence_sha256'])===false||pay_ctry_002_sha256($v['approval_sha256'])===false||!in_array((string)$v['decision_token'],pay_ctry_002_approval_decisions(),true)) {$error='approval_descriptor_invalid';return false;}
+    if (pay_ctry_002_uint($v['activation_proposal_id'],false)===false||parse_sha256_hex($v['proposal_sha256'])===false||parse_sha256_hex($v['evidence_sha256'])===false||parse_sha256_hex($v['approval_sha256'])===false||!in_array((string)$v['decision_token'],pay_ctry_002_approval_decisions(),true)) {$error='approval_descriptor_invalid';return false;}
     if (!pay_ctry_002_distinct_maker_checker($maker_id,$v['checker_id'])) {$error='distinct_checker_required';return false;}
     return true;
 }

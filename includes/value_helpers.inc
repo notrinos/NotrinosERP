@@ -297,3 +297,147 @@ function decode_url_component($value, $plus_as_space)
 	if ($plus_as_space) $value = str_replace('+', ' ', $value);
 	return rawurldecode($value);
 }
+
+/**
+ * Parse a reference token: trimmed text that starts with a letter or digit and holds only letters, digits and
+ * "_ . : / -", at most $max characters.
+ *
+ * @param mixed $value
+ * @param int $max
+ * @return string|false the trimmed token, or false
+ */
+function parse_reference_token($value, $max = 96)
+{
+	$value = trim((string)$value);
+	return $value !== '' && strlen($value) <= $max && preg_match('/^[A-Za-z0-9][A-Za-z0-9_.:\/-]*$/D', $value) ? $value : false;
+}
+
+/**
+ * Parse a three-letter currency code, trimmed and in capitals.
+ *
+ * @param mixed $value
+ * @return string|false the code such as USD, or false
+ */
+function parse_currency_code($value)
+{
+	$value = strtoupper(trim((string)$value));
+	return preg_match('/^[A-Z]{3}$/D', $value) ? $value : false;
+}
+
+/**
+ * Check a three-letter currency code exactly as given (a string of three capitals, no trimming).
+ *
+ * @param mixed $value
+ * @return string|false the code, or false
+ */
+function parse_currency_code_strict($value)
+{
+	return is_string($value) && preg_match('/^[A-Z]{3}$/D', $value) === 1 ? $value : false;
+}
+
+/**
+ * Check a SHA-256 digest written as 64 lowercase hex characters.
+ *
+ * @param mixed $value
+ * @return string|false the digest, or false
+ */
+function parse_sha256_hex($value)
+{
+	return is_string($value) && preg_match('/^[a-f0-9]{64}$/D', $value) === 1 ? strtolower($value) : false;
+}
+
+/**
+ * Return the company of the signed-in user through user_company(), or -1 when that reader is not loaded.
+ *
+ * @return int
+ */
+function user_company_id_or_minus_one()
+{
+	return function_exists('user_company') ? (int)user_company() : -1;
+}
+
+/**
+ * Write a Unix time as UTC in ISO 8601 form, for example 2026-12-05T10:00:00Z.
+ *
+ * @param int $epoch
+ * @return string
+ */
+function utc_iso8601_from_epoch($epoch)
+{
+	return gmdate('Y-m-d\TH:i:s\Z', (int)$epoch);
+}
+
+/**
+ * Write a Unix time as a UTC SQL date and time, for example 2026-12-05 10:00:00.
+ *
+ * @param int $epoch
+ * @return string
+ */
+function utc_sql_datetime_from_epoch($epoch)
+{
+	return gmdate('Y-m-d H:i:s', (int)$epoch);
+}
+
+/**
+ * Parse a request nonce: 16 to 128 characters from A-Z, a-z, 0-9 and "_ . : -", starting with a letter or digit.
+ *
+ * @param mixed $value
+ * @return string|false
+ */
+function parse_request_nonce($value)
+{
+	if (!is_string($value) || strlen($value) < 16 || strlen($value) > 128)
+		return false;
+	return preg_match('/^[A-Za-z0-9][A-Za-z0-9_.:-]{15,127}$/D', $value) === 1 ? $value : false;
+}
+
+/**
+ * Count the characters of a text: UTF-8 characters when mbstring is loaded, otherwise bytes.
+ *
+ * @param mixed $value
+ * @return int
+ */
+function utf8_text_length($value)
+{
+	return function_exists('mb_strlen') ? (int)mb_strlen((string)$value, 'UTF-8') : strlen((string)$value);
+}
+
+/**
+ * Compare two optional values, treating an empty string as no value.
+ *
+ * @param mixed $a
+ * @param mixed $b
+ * @return bool
+ */
+function nullable_values_equal($a, $b)
+{
+	if ($a === null || $a === '')
+		$a = null;
+	if ($b === null || $b === '')
+		$b = null;
+	return $a === $b;
+}
+
+/**
+ * Parse an employee code (trimmed): 1 to 20 characters from A-Z, a-z, 0-9, "_" and "-".
+ *
+ * @param mixed $employee_id
+ * @return string|false
+ */
+function parse_employee_code($employee_id)
+{
+	$employee_id = trim((string)$employee_id);
+	return preg_match('/^[A-Za-z0-9_-]{1,20}$/D', $employee_id) === 1 ? $employee_id : false;
+}
+
+/**
+ * Parse a reason entered as text: tags removed, trimmed, 1 to 500 bytes.
+ *
+ * @param mixed $value
+ * @return string|false
+ */
+function parse_reason_text($value)
+{
+	$value = trim(strip_tags((string)$value));
+	return $value !== '' && strlen($value) <= 500 ? $value : false;
+}

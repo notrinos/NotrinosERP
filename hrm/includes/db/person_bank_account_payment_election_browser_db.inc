@@ -57,7 +57,7 @@ function get_hrm_bank_payment_election_browser_bank_candidates_masked($employee_
 function hrm_bank_payment_election_browser_current($person_id, $currency_code)
 {
     $person_id = parse_positive_integer_strict($person_id);
-    $currency_code = function_exists('hrm_bank_payment_election_currency') ? hrm_bank_payment_election_currency($currency_code) : false;
+    $currency_code = parse_currency_code_strict($currency_code);
     if ($person_id === false || $currency_code === false || !defined('TB_PREF')) return false;
     $result = db_query("SELECT payment_election_id,row_version,effective_from FROM ".TB_PREF."hrm_person_bank_payment_elections "
         ."WHERE person_id=".$person_id." AND currency_code=".db_escape($currency_code)
@@ -75,7 +75,7 @@ function hrm_bank_payment_election_browser_current($person_id, $currency_code)
 function hrm_bank_payment_election_browser_prepare_submit($employee_ref, $currency_code, $effective_from, $bank_id, $bank_row_version)
 {
     $person_id = hrm_bank_payment_election_browser_person($employee_ref);
-    $currency_code = function_exists('hrm_bank_payment_election_currency') ? hrm_bank_payment_election_currency($currency_code) : false;
+    $currency_code = parse_currency_code_strict($currency_code);
     $effective = function_exists('hrm_bank_payment_election_datetime') ? hrm_bank_payment_election_datetime($effective_from) : false;
     $bank_id = parse_positive_integer_strict($bank_id);
     $bank_row_version = parse_positive_integer_strict($bank_row_version);
@@ -138,7 +138,7 @@ function hrm_bank_payment_election_browser_retry_probe($prepared)
     foreach (array('person_id','currency_code','effective_from','predecessor_payment_election_id','predecessor_row_version',
         'allocation_hash','action_hash') as $key) if (!array_key_exists($key,$prepared)) return false;
     $person_id=parse_positive_integer_strict($prepared['person_id']);
-    $currency_code=hrm_bank_payment_election_currency($prepared['currency_code']);
+    $currency_code=parse_currency_code_strict($prepared['currency_code']);
     $actor=function_exists('current_user_id_or_zero')?current_user_id_or_zero():0;
     if($person_id===false||$currency_code===false||$actor<=0||!is_string($prepared['allocation_hash'])
         ||preg_match('/^[a-f0-9]{64}$/D',(string)$prepared['allocation_hash'])!==1

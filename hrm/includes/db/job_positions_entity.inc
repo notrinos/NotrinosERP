@@ -13,13 +13,6 @@ if (!function_exists('append_domain_audit_event'))
 include_once($path_to_root . '/hrm/includes/db/legal_entity_db.inc');
 include_once($path_to_root . '/hrm/includes/db/position_db.inc');
 
-function hrm_job_position_writer_authorized()
-{
-    return isset($_SESSION['wa_current_user'])
-        && is_object($_SESSION['wa_current_user'])
-        && method_exists($_SESSION['wa_current_user'], 'can_access')
-        && $_SESSION['wa_current_user']->can_access('SA_POSITION');
-}
 
 class job_positions_entity extends Entity {
     function __construct() {
@@ -93,7 +86,7 @@ class job_positions_entity extends Entity {
 
     public static function create($data, $job_id = null, $job_explicit = false, $reports_to_position_id = null, $hierarchy_effective_from = null, $hierarchy_explicit = false, $budgeted_headcount = null, $headcount_effective_from = null, $headcount_explicit = false)
     {
-        if (!hrm_job_position_writer_authorized())
+        if (!hrm_position_writer_authorized())
             return false;
         if ($job_explicit && !hrm_position_job_column_ready())
             return false;
@@ -135,7 +128,7 @@ class job_positions_entity extends Entity {
 
     public static function modify($key, $data, $job_id = null, $job_explicit = false, $reports_to_position_id = null, $hierarchy_effective_from = null, $hierarchy_explicit = false, $budgeted_headcount = null, $headcount_effective_from = null, $headcount_explicit = false)
     {
-        if (!hrm_job_position_writer_authorized() || (int)$key <= 0)
+        if (!hrm_position_writer_authorized() || (int)$key <= 0)
             return false;
         if ($job_explicit && !hrm_position_job_column_ready())
             return false;
@@ -176,7 +169,7 @@ class job_positions_entity extends Entity {
 
     public static function set_inactive($position_id, $inactive)
     {
-        if (!hrm_job_position_writer_authorized() || (int)$position_id <= 0)
+        if (!hrm_position_writer_authorized() || (int)$position_id <= 0)
             return false;
         begin_transaction();
         $rows = static::lock_projection_state(true);
@@ -200,7 +193,7 @@ class job_positions_entity extends Entity {
 
     public static function remove($key)
     {
-        if (!hrm_job_position_writer_authorized())
+        if (!hrm_position_writer_authorized())
             return false;
         if (hrm_position_table_ready())
             return false;

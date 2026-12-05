@@ -94,10 +94,6 @@ function hrm_ess_direct_team_scope_for_worker($manager_worker_id, $as_of)
     return $rows;
 }
 
-function hrm_ess_manager_delegation_digest_is_valid($digest)
-{
-    return is_string($digest) && preg_match('/^[a-f0-9]{64}$/D', $digest) === 1;
-}
 
 /** Resolve active delegation principals for the authenticated Worker's session. */
 function hrm_ess_active_delegated_manager_workers($delegate_worker_id, $as_of)
@@ -121,9 +117,9 @@ function hrm_ess_active_delegated_manager_workers($delegate_worker_id, $as_of)
             || (int)$row['requested_by'] <= 0 || (int)$row['approved_by'] <= 0
             || (int)$row['requested_by'] === (int)$row['approved_by']
             || (string)$row['scope_code'] !== 'direct_team'
-            || !hrm_ess_manager_delegation_digest_is_valid(strtolower((string)$row['evidence_digest']))
-            || !hrm_ess_manager_delegation_digest_is_valid(strtolower((string)$row['approval_digest']))
-            || !hrm_ess_manager_delegation_digest_is_valid(strtolower((string)$row['delegation_digest'])))
+            || !is_sha256_hex(strtolower((string)$row['evidence_digest']))
+            || !is_sha256_hex(strtolower((string)$row['approval_digest']))
+            || !is_sha256_hex(strtolower((string)$row['delegation_digest'])))
             return false;
         $rows[] = array('delegation_id'=>(int)$row['delegation_id'],'manager_worker_id'=>$delegator);
     }

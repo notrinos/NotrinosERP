@@ -323,15 +323,6 @@ function get_hrm_legacy_current_employment($employee_number, $for_update = false
     return $result ? db_fetch_assoc($result) : false;
 }
 
-/** @param mixed $a @param mixed $b @return bool */
-function hrm_employment_nullable_equal($a, $b)
-{
-    if ($a === null || $a === '')
-        $a = null;
-    if ($b === null || $b === '')
-        $b = null;
-    return $a === $b;
-}
 
 /**
  * Append one PII-free/restricted-value-free Employment shadow event.
@@ -480,8 +471,8 @@ function synchronize_hrm_employment_from_employee($employee)
         $legacy_projection = hrm_employment_projection_from_employee($employee, true);
         if (!$legacy_projection || $legacy_projection['interval_quality'] !== 'legacy_invalid_order')
             return false;
-        if (!hrm_employment_nullable_equal($current['start_date'], $legacy_projection['start_date'])
-            || !hrm_employment_nullable_equal($current['end_date'], $legacy_projection['end_date'])
+        if (!nullable_values_equal($current['start_date'], $legacy_projection['start_date'])
+            || !nullable_values_equal($current['end_date'], $legacy_projection['end_date'])
             || (string)$current['interval_quality'] !== 'legacy_invalid_order')
             return false;
         $projection = $legacy_projection;
@@ -500,7 +491,7 @@ function synchronize_hrm_employment_from_employee($employee)
 
     $changed = array();
     foreach (array('start_date', 'end_date', 'termination_reason_code') as $field) {
-        if (!hrm_employment_nullable_equal($current[$field], $projection[$field]))
+        if (!nullable_values_equal($current[$field], $projection[$field]))
             $changed[] = $field;
     }
     foreach (array('employment_status', 'interval_quality') as $field) {
@@ -658,8 +649,8 @@ function execute_hrm_employment_termination($employee, $effective_date)
     $projection = hrm_lifecycle_rehire_employee_episode_projection($employee, $current);
     if (!$projection || empty($employee['inactive'])
         || (string)$projection['employment_status'] !== 'terminated'
-        || !hrm_employment_nullable_equal($projection['end_date'], $effective_date)
-        || !hrm_employment_nullable_equal($projection['start_date'], $current['start_date']))
+        || !nullable_values_equal($projection['end_date'], $effective_date)
+        || !nullable_values_equal($projection['start_date'], $current['start_date']))
         return false;
     $start = hrm_employment_normalize_date($current['start_date']);
     if ($start === false || ($start !== null && strcmp($effective_date, $start) < 0))
@@ -669,16 +660,16 @@ function execute_hrm_employment_termination($employee, $effective_date)
         && !hrm_employment_rehire_projection_change_allowed((int)$current['employment_id'], $projection))
         return false;
 
-    $same = hrm_employment_nullable_equal($current['start_date'], $projection['start_date'])
-        && hrm_employment_nullable_equal($current['end_date'], $projection['end_date'])
-        && hrm_employment_nullable_equal($current['termination_reason_code'], $projection['termination_reason_code'])
+    $same = nullable_values_equal($current['start_date'], $projection['start_date'])
+        && nullable_values_equal($current['end_date'], $projection['end_date'])
+        && nullable_values_equal($current['termination_reason_code'], $projection['termination_reason_code'])
         && (string)$current['employment_status'] === (string)$projection['employment_status']
         && (string)$current['interval_quality'] === (string)$projection['interval_quality'];
     if ($same)
         return true;
 
     if ($current['end_date'] !== null && $current['end_date'] !== ''
-        && !hrm_employment_nullable_equal($current['end_date'], $effective_date))
+        && !nullable_values_equal($current['end_date'], $effective_date))
         return false;
     if ((int)$current['worker_id'] !== (int)$binding['worker_id']
         || !hrm_employment_person_interval_policy_allows(

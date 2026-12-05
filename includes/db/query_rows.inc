@@ -67,3 +67,25 @@ function db_insert_id_or_zero()
 {
 	return function_exists('db_insert_id') ? (int)db_insert_id() : 0;
 }
+
+/**
+ * Escape a text value for SQL, or give NULL for a null value.
+ *
+ * @param string|null $value
+ * @return string the quoted text, or NULL
+ */
+function db_escape_or_null($value)
+{
+	return $value === null ? 'NULL' : db_escape($value);
+}
+
+/**
+ * Write a whole number for SQL, or NULL for a null value.
+ *
+ * @param mixed $value
+ * @return string the number as text, or NULL
+ */
+function db_int_or_null($value)
+{
+	return $value === null ? 'NULL' : (string)(int)$value;
+}

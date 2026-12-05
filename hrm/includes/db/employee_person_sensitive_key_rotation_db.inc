@@ -7,6 +7,7 @@
  * masks, effective dates, verification state and legacy employee data remain
  * unchanged. The ceremony is CLI-only and fail-closed while recovery is pending.
  */
+require_once(__DIR__.'/private_key_file.inc');
 
 if (!function_exists('hrm_person_sensitive_active_key'))
 	include_once($path_to_root.'/hrm/includes/db/employee_person_sensitive_db.inc');
@@ -611,7 +612,7 @@ function recover_hrm_person_sensitive_key_rotation($company)
 		return $removed_pending
 			? array('ok' => true, 'recovery' => 'aborted_uncommitted') : false;
 	}
-	$new_key = hrm_person_sensitive_load_key_file($new_key_path, $pending['new_key_id']);
+	$new_key = hrm_load_private_key_file($new_key_path, $pending['new_key_id']);
 	if ($new_key === false
 		|| !hrm_person_sensitive_rotation_rows_match($pending, $committed, $new_key)) {
 		hrm_person_sensitive_key_rotation_release_lock($company);

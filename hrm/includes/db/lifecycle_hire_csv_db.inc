@@ -27,12 +27,6 @@ function &hrm_lifecycle_hire_csv_session_store()
     return $_SESSION[HRM_LIFECYCLE_HIRE_CSV_SESSION_NAMESPACE];
 }
 
-/** @return string|false */
-function hrm_lifecycle_hire_csv_employee_code($employee_id)
-{
-    $employee_id = trim((string)$employee_id);
-    return preg_match('/^[A-Za-z0-9_-]{1,20}$/D', $employee_id) === 1 ? $employee_id : false;
-}
 
 /** @return string */
 function hrm_lifecycle_hire_csv_slot($employee_id)
@@ -57,7 +51,7 @@ function hrm_lifecycle_hire_csv_command_state($command_id)
 /** @return string|false */
 function hrm_lifecycle_hire_csv_retry_key($employee_id)
 {
-    $employee_id = hrm_lifecycle_hire_csv_employee_code($employee_id);
+    $employee_id = parse_employee_code($employee_id);
     if ($employee_id === false || current_user_id_or_zero() <= 0
         || !current_user_has_access('SA_EMPLOYEE'))
         return false;
@@ -96,7 +90,7 @@ function hrm_lifecycle_hire_csv_retry_key($employee_id)
 /** @return bool */
 function hrm_lifecycle_hire_csv_bind_command($employee_id, $idempotency_key, $command_id)
 {
-    $employee_id = hrm_lifecycle_hire_csv_employee_code($employee_id);
+    $employee_id = parse_employee_code($employee_id);
     $command_id = parse_positive_integer($command_id);
     if ($employee_id === false || $command_id === false
         || idempotency_key_hash($idempotency_key) === false)
@@ -127,7 +121,7 @@ function hrm_lifecycle_hire_csv_batch_plan($rows)
         $canonical = hrm_lifecycle_hire_payload_canonicalize($payload);
         if ($canonical === false)
             return false;
-        $employee_id = hrm_lifecycle_hire_csv_employee_code($canonical['employee_id']);
+        $employee_id = parse_employee_code($canonical['employee_id']);
         $effective_date = parse_iso_calendar_date($canonical['hire_date']);
         $dedupe = $employee_id === false ? '' : strtolower($employee_id);
         if ($employee_id === false || $effective_date === false || isset($seen[$dedupe]))

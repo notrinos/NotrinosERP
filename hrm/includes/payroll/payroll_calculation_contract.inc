@@ -23,6 +23,32 @@ function hrm_pay_core_005_token($value, $max=128)
         && preg_match('/^[A-Za-z0-9][A-Za-z0-9_.:-]*$/D', $value) === 1 ? $value : false;
 }
 
+/**
+ * Check a payroll contract date written as YYYY-MM-DD.
+ *
+ * @param mixed $value
+ * @return string|false the date when it is a string that names a real day, else false
+ */
+function payroll_contract_date($value)
+{
+    return is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}$/D', $value)
+        && date('Y-m-d', strtotime($value)) === $value ? $value : false;
+}
+
+/**
+ * Read an optional record id of a payroll contract.
+ *
+ * @param mixed $value
+ * @return int|null|false null for null or '', the id when it is above 0, else false
+ */
+function payroll_contract_nullable_id($value)
+{
+    if ($value === null || $value === '')
+        return null;
+    $value = (int)$value;
+    return $value > 0 ? $value : false;
+}
+
 function hrm_pay_core_005_canonicalize($value)
 {
     if (!is_array($value))

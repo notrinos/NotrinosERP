@@ -5,11 +5,12 @@
  * Custody-only: records externally verified opaque provenance after the exact
  * central approval has completed. It deliberately does not promote bank verification/approval state or expose protected bank material.
  */
+require_once(__DIR__.'/person_verification_values.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
 
 
 $hrm_bank_account_verification_evidence_repo_root = dirname(dirname(dirname(__DIR__)));
-if (!function_exists('hrm_bank_account_verification_request_method')) {
+if (!function_exists('person_verification_method')) {
     $candidate = isset($path_to_root)
         ? $path_to_root.'/hrm/includes/db/person_bank_account_verification_request_db.inc'
         : '';
@@ -27,25 +28,7 @@ if (!defined('HRM_BANK_ACCOUNT_VERIFICATION_EVIDENCE_REGISTRATION_HASH_CONTRACT'
 if (!defined('HRM_BANK_ACCOUNT_VERIFICATION_EVIDENCE_REGISTRATION_HASH_VERSION'))
     define('HRM_BANK_ACCOUNT_VERIFICATION_EVIDENCE_REGISTRATION_HASH_VERSION', 1);
 
-/** Validate and normalize the bounded external evidence-source token.
- * @param mixed $value
- * @return string|false
- */
-function hrm_bank_account_verification_evidence_source($value)
-{
-    $value = is_string($value) ? trim($value) : '';
-    return preg_match('/^[a-z][a-z0-9_]{0,31}$/D', $value) ? $value : false;
-}
 
-/** Validate one canonical lowercase SHA-256 hex digest.
- * @param mixed $value
- * @return string|false
- */
-function hrm_bank_account_verification_evidence_hex64($value)
-{
-    $value = is_string($value) ? trim($value) : '';
-    return preg_match('/^[0-9a-f]{64}$/D', $value) ? $value : false;
-}
 
 /** Build the deterministic action hash bound to one exact evidence-registration attempt.
  * @return string|false
@@ -60,10 +43,10 @@ function hrm_bank_account_verification_evidence_action_hash(
     $person_bank_account_id = parse_positive_integer_strict($person_bank_account_id);
     $bank_account_row_version = parse_positive_integer_strict($bank_account_row_version);
     $approval_draft_id = parse_positive_integer_strict($approval_draft_id);
-    $verification_method = hrm_bank_account_verification_request_method($verification_method);
-    $evidence_source = hrm_bank_account_verification_evidence_source($evidence_source);
-    $evidence_reference_hash = hrm_bank_account_verification_evidence_hex64($evidence_reference_hash);
-    $evidence_payload_hash = hrm_bank_account_verification_evidence_hex64($evidence_payload_hash);
+    $verification_method = person_verification_method($verification_method);
+    $evidence_source = person_verification_source($evidence_source);
+    $evidence_reference_hash = person_verification_hex64($evidence_reference_hash);
+    $evidence_payload_hash = person_verification_hex64($evidence_payload_hash);
     if ((int)$company < 0 || $request_id === false || $request_row_version === false
         || $person_bank_account_id === false || $bank_account_row_version === false || $approval_draft_id === false
         || $verification_method === false || $evidence_source === false
@@ -158,7 +141,7 @@ function hrm_bank_account_verification_evidence_existing_for_update($request_id)
  */
 function hrm_bank_account_verification_evidence_assurance_event_for_update($session_id, $action_hash)
 {
-    if ((int)$session_id <= 0 || !hrm_bank_account_verification_evidence_hex64($action_hash))
+    if ((int)$session_id <= 0 || !person_verification_hex64($action_hash))
         return false;
     $result = db_query("SELECT assurance_event_id,session_id,assurance_level,assurance_method,action_class,"
         ."action_hash,issued_at,expires_at,consumed_at FROM ".TB_PREF."user_session_assurance_events "
@@ -241,20 +224,6 @@ function hrm_bank_account_verification_evidence_consume_assurance($company, $act
     return array('assurance_event_id'=>(int)$event['assurance_event_id'],'consumed_at'=>$consumed_at);
 }
 
-/** Compare an existing evidence row to the immutable exact-retry payload.
- * @param array $row
- * @param array $expected
- * @return bool
- */
-function hrm_bank_account_verification_evidence_exact_retry($row, $expected)
-{
-    if (!is_array($row)) return false;
-    foreach ($expected as $key=>$value) {
-        if (!array_key_exists($key, $row) || (string)$row[$key] !== (string)$value)
-            return false;
-    }
-    return true;
-}
 
 /** Register one opaque external verification-evidence record without promoting bank state.
  * @return array|false
@@ -267,10 +236,10 @@ function register_hrm_person_bank_account_verification_evidence(
     $verification_request_id = parse_positive_integer_strict($verification_request_id);
     $request_row_version = parse_positive_integer_strict($request_row_version);
     $approval_draft_id = parse_positive_integer_strict($approval_draft_id);
-    $verification_method = hrm_bank_account_verification_request_method($verification_method);
-    $evidence_source = hrm_bank_account_verification_evidence_source($evidence_source);
-    $evidence_reference_hash = hrm_bank_account_verification_evidence_hex64($evidence_reference_hash);
-    $evidence_payload_hash = hrm_bank_account_verification_evidence_hex64($evidence_payload_hash);
+    $verification_method = person_verification_method($verification_method);
+    $evidence_source = person_verification_source($evidence_source);
+    $evidence_reference_hash = person_verification_hex64($evidence_reference_hash);
+    $evidence_payload_hash = person_verification_hex64($evidence_payload_hash);
     $now = $now_epoch === null ? time() : $now_epoch;
     $actor = current_user_id_or_zero();
     $company = function_exists('user_company') ? (int)user_company() : 0;
@@ -343,7 +312,7 @@ function register_hrm_person_bank_account_verification_evidence(
         $existing = hrm_bank_account_verification_evidence_existing_for_update($verification_request_id);
         if ($existing === false) break;
         if (is_array($existing)) {
-            if (!hrm_bank_account_verification_evidence_exact_retry($existing, $expected))
+            if (!person_verification_row_matches($existing, $expected))
                 break;
             $ok=true;
             $result_value=array('verification_evidence_id'=>(int)$existing['verification_evidence_id'],

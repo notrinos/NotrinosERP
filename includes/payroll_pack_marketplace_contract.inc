@@ -20,9 +20,7 @@ if (!defined('PAY_ECO_001_MARKETPLACE_INSTALL_PERMISSION')) define('PAY_ECO_001_
 if (!defined('PAY_ECO_001_MARKETPLACE_ACTIVATION_PERMISSION')) define('PAY_ECO_001_MARKETPLACE_ACTIVATION_PERMISSION','SA_HRM_EXECUTE_PAY_CTRY_ACTIVATION');
 
 function pay_eco_001_fail(&$error,$code){$error=$code;return false;}
-function pay_eco_001_canonical_json($value){return pay_ctry_001_canonical_json($value);}
 function pay_eco_001_sha($value){return is_sha256_hex($value);}
-function pay_eco_001_hash($value){return hash('sha256',pay_eco_001_canonical_json($value));}
 /** Return the publisher validity state at a server-derived scan time. */
 function pay_eco_001_dependency_publisher_validity_state($valid_from,$valid_to,$now_epoch){
  if(!is_string($valid_from)||$valid_from===''||($valid_to!==null&&!is_string($valid_to))||!is_numeric($now_epoch)||(int)$now_epoch<=0)return 'invalid';
@@ -120,7 +118,7 @@ function pay_eco_001_publisher_profile_payload(array $profile){return array(
  'requested_by'=>(int)$profile['requested_by'],
  'requested_at'=>(string)$profile['requested_at']
 );}
-function pay_eco_001_publisher_profile_sha256(array $profile){return pay_eco_001_hash(pay_eco_001_publisher_profile_payload($profile));}
+function pay_eco_001_publisher_profile_sha256(array $profile){return payroll_pack_canonical_hash(pay_eco_001_publisher_profile_payload($profile));}
 function pay_eco_001_validate_publisher_profile($profile,&$error){
 	$error=null;
 	$fields=array('publisher_id','profile_code','identity_evidence_sha256','support_policy_sha256','security_contact_sha256',
@@ -149,7 +147,7 @@ function pay_eco_001_pack_candidate_payload(array $candidate){return array(
  'submitted_by'=>(int)$candidate['submitted_by'],
  'submitted_at'=>(string)$candidate['submitted_at']
 );}
-function pay_eco_001_pack_candidate_sha256(array $candidate){return pay_eco_001_hash(pay_eco_001_pack_candidate_payload($candidate));}
+function pay_eco_001_pack_candidate_sha256(array $candidate){return payroll_pack_canonical_hash(pay_eco_001_pack_candidate_payload($candidate));}
 function pay_eco_001_validate_pack_candidate($candidate,&$error){
 	$error=null;
 	$fields=array('publisher_profile_id','pack_version_id','candidate_code','compatibility_sha256','certification_sha256','support_sha256',
@@ -179,7 +177,7 @@ function pay_eco_001_catalog_decision_payload(array $decision){return array(
  'checker_id'=>(int)$decision['checker_id'],
  'decided_at'=>(string)$decision['decided_at']
 );}
-function pay_eco_001_catalog_decision_sha256(array $decision){return pay_eco_001_hash(pay_eco_001_catalog_decision_payload($decision));}
+function pay_eco_001_catalog_decision_sha256(array $decision){return payroll_pack_canonical_hash(pay_eco_001_catalog_decision_payload($decision));}
 function pay_eco_001_validate_catalog_decision($decision,&$error){
 	$error=null;
 	$fields=array('catalog_candidate_id','decision','trust_snapshot_sha256','certification_snapshot_sha256','compatibility_snapshot_sha256',
@@ -248,14 +246,14 @@ function pay_eco_001_sandbox_profile(){return array(
  'production_data_access'=>false,
  'external_delivery'=>false
 );}
-function pay_eco_001_sandbox_profile_sha256(){return pay_eco_001_hash(pay_eco_001_sandbox_profile());}
+function pay_eco_001_sandbox_profile_sha256(){return payroll_pack_canonical_hash(pay_eco_001_sandbox_profile());}
 /** Stable source-owned conformance suite descriptor for the first bounded evaluation profile. */
 function pay_eco_001_sandbox_suite_descriptor(){return array(
  'suite_code'=>'pay-eco-sandbox-conformance-v1',
  'profile_sha256'=>pay_eco_001_sandbox_profile_sha256(),
  'checks'=>array('accepted_verification_report','candidate_digest_integrity','candidate_profile_binding','artifact_inventory_integrity','artifact_count_ceiling','artifact_total_size_ceiling','artifact_ordinal_integrity','artifact_path_uniqueness','artifact_evidence_classification','artifact_type_media_allowlist','normalized_safe_paths','member_size_ceiling','declarative_only_boundary')
 );}
-function pay_eco_001_sandbox_suite_sha256(){return pay_eco_001_hash(pay_eco_001_sandbox_suite_descriptor());}
+function pay_eco_001_sandbox_suite_sha256(){return payroll_pack_canonical_hash(pay_eco_001_sandbox_suite_descriptor());}
 function pay_eco_001_sandbox_results(){return array('passed','failed');}
 /** Build the immutable server-owned evaluation digest payload. */
 function pay_eco_001_sandbox_evaluation_payload(array $evaluation){return array(
@@ -271,7 +269,7 @@ function pay_eco_001_sandbox_evaluation_payload(array $evaluation){return array(
  'evaluated_by'=>(int)$evaluation['evaluated_by'],
  'evaluated_at'=>(string)$evaluation['evaluated_at']
 );}
-function pay_eco_001_sandbox_evaluation_sha256(array $evaluation){return pay_eco_001_hash(pay_eco_001_sandbox_evaluation_payload($evaluation));}
+function pay_eco_001_sandbox_evaluation_sha256(array $evaluation){return payroll_pack_canonical_hash(pay_eco_001_sandbox_evaluation_payload($evaluation));}
 function pay_eco_001_validate_sandbox_evaluation($evaluation,&$error){
  $error=null;$fields=array('catalog_candidate_id','sandbox_profile_sha256','conformance_suite_sha256','manifest_sha256','semantic_root','evidence_root','artifact_inventory_sha256','result','findings_sha256','evaluated_by','evaluated_at','evaluation_sha256');
  if(!pay_eco_001_exact_fields($evaluation,$fields))return pay_eco_001_fail($error,'sandbox_evaluation_fields_invalid');
@@ -304,13 +302,13 @@ function pay_eco_001_dependency_scan_profile(){return array(
  'vulnerability_intelligence_configured'=>false,
  'artifact_admission_authority'=>false
 );}
-function pay_eco_001_dependency_scan_profile_sha256(){return pay_eco_001_hash(pay_eco_001_dependency_scan_profile());}
+function pay_eco_001_dependency_scan_profile_sha256(){return payroll_pack_canonical_hash(pay_eco_001_dependency_scan_profile());}
 function pay_eco_001_dependency_scan_suite_descriptor(){return array(
  'suite_code'=>'pay-eco-dependency-integrity-v1',
  'profile_sha256'=>pay_eco_001_dependency_scan_profile_sha256(),
  'checks'=>array('accepted_candidate_integrity','accepted_verification_report','passed_sandbox_evaluation','dependency_lock_integrity','dependency_member_ordinal_integrity','resolved_pack_identity','resolved_pack_accepted_verification','resolved_publisher_effective','resolved_publisher_not_revoked','publisher_vulnerability_evidence_bound','vulnerability_intelligence_unconfigured_fail_closed')
 );}
-function pay_eco_001_dependency_scan_suite_sha256(){return pay_eco_001_hash(pay_eco_001_dependency_scan_suite_descriptor());}
+function pay_eco_001_dependency_scan_suite_sha256(){return payroll_pack_canonical_hash(pay_eco_001_dependency_scan_suite_descriptor());}
 function pay_eco_001_dependency_results(){return array('passed','failed');}
 function pay_eco_001_vulnerability_results(){return array('incomplete');}
 function pay_eco_001_dependency_scan_results(){return array('incomplete','failed');}
@@ -331,7 +329,7 @@ function pay_eco_001_dependency_scan_payload(array $scan){return array(
  'scanned_by'=>(int)$scan['scanned_by'],
  'scanned_at'=>(string)$scan['scanned_at']
 );}
-function pay_eco_001_dependency_scan_sha256(array $scan){return pay_eco_001_hash(pay_eco_001_dependency_scan_payload($scan));}
+function pay_eco_001_dependency_scan_sha256(array $scan){return payroll_pack_canonical_hash(pay_eco_001_dependency_scan_payload($scan));}
 function pay_eco_001_validate_dependency_scan($scan,&$error){
  $error=null;$fields=array('catalog_candidate_id','sandbox_evaluation_id','dependency_lock_id','scan_profile_sha256','scan_suite_sha256','dependency_lock_sha256','dependency_inventory_sha256','dependency_trust_snapshot_sha256','publisher_vulnerability_evidence_sha256','dependency_result','vulnerability_result','result','findings_sha256','scanned_by','scanned_at','scan_sha256');
  if(!pay_eco_001_exact_fields($scan,$fields))return pay_eco_001_fail($error,'dependency_scan_fields_invalid');
@@ -350,7 +348,7 @@ function pay_eco_001_validate_dependency_scan_request($request,&$error){$error=n
 function pay_eco_001_vulnerability_intelligence_profile(){return array(
  'profile_code'=>'pay-eco-vulnerability-intelligence-v1',
  'trusted_operator_permission'=>PAY_ECO_001_VULNERABILITY_INTELLIGENCE_PERMISSION,
- 'accepted_source_authority_sha256'=>pay_eco_001_hash(array('authority_code'=>'pay-eco-vulnerability-authority-v1','custody'=>'operator-validated-offline-snapshot')),
+ 'accepted_source_authority_sha256'=>payroll_pack_canonical_hash(array('authority_code'=>'pay-eco-vulnerability-authority-v1','custody'=>'operator-validated-offline-snapshot')),
  'offline_snapshot_ingestion'=>true,
  'network_advisory_lookup'=>false,
  'publisher_claim_authoritative'=>false,
@@ -361,13 +359,13 @@ function pay_eco_001_vulnerability_intelligence_profile(){return array(
  'publication_authority'=>false,
  'installation_authority'=>false
 );}
-function pay_eco_001_vulnerability_intelligence_profile_sha256(){return pay_eco_001_hash(pay_eco_001_vulnerability_intelligence_profile());}
+function pay_eco_001_vulnerability_intelligence_profile_sha256(){return payroll_pack_canonical_hash(pay_eco_001_vulnerability_intelligence_profile());}
 function pay_eco_001_vulnerability_severities(){return array('low','medium','high','critical');}
 function pay_eco_001_vulnerability_advisory_payload(array $a){return array(
  'advisory_code'=>(string)$a['advisory_code'],'package_code'=>(string)$a['package_code'],'affected_version'=>(string)$a['affected_version'],
  'severity'=>(string)$a['severity'],'advisory_evidence_sha256'=>(string)$a['advisory_evidence_sha256']
 );}
-function pay_eco_001_vulnerability_advisory_sha256(array $a){return pay_eco_001_hash(pay_eco_001_vulnerability_advisory_payload($a));}
+function pay_eco_001_vulnerability_advisory_sha256(array $a){return payroll_pack_canonical_hash(pay_eco_001_vulnerability_advisory_payload($a));}
 function pay_eco_001_validate_vulnerability_advisory($a,&$error){
  $error=null;$fields=array('advisory_code','package_code','affected_version','severity','advisory_evidence_sha256','advisory_sha256');
  if(!pay_eco_001_exact_fields($a,$fields))return pay_eco_001_fail($error,'vulnerability_advisory_fields_invalid');
@@ -381,7 +379,7 @@ function pay_eco_001_vulnerability_snapshot_payload(array $s){return array(
  'profile_sha256'=>(string)$s['profile_sha256'],'issued_at'=>(string)$s['issued_at'],'expires_at'=>(string)$s['expires_at'],
  'advisory_count'=>(int)$s['advisory_count'],'advisories_root'=>(string)$s['advisories_root']
 );}
-function pay_eco_001_vulnerability_snapshot_sha256(array $s){return pay_eco_001_hash(pay_eco_001_vulnerability_snapshot_payload($s));}
+function pay_eco_001_vulnerability_snapshot_sha256(array $s){return payroll_pack_canonical_hash(pay_eco_001_vulnerability_snapshot_payload($s));}
 function pay_eco_001_validate_vulnerability_snapshot($s,&$error){
  $error=null;$fields=array('source_code','snapshot_code','source_authority_sha256','profile_sha256','issued_at','expires_at','advisory_count','advisories_root','snapshot_sha256','ingested_by','ingested_at');
  if(!pay_eco_001_exact_fields($s,$fields))return pay_eco_001_fail($error,'vulnerability_snapshot_fields_invalid');
@@ -406,7 +404,7 @@ function pay_eco_001_vulnerability_correlation_payload(array $c){return array(
  'matched_advisories_sha256'=>(string)$c['matched_advisories_sha256'],'result'=>(string)$c['result'],'max_severity'=>(string)$c['max_severity'],'findings_sha256'=>(string)$c['findings_sha256'],
  'correlated_by'=>(int)$c['correlated_by'],'correlated_at'=>(string)$c['correlated_at']
 );}
-function pay_eco_001_vulnerability_correlation_sha256(array $c){return pay_eco_001_hash(pay_eco_001_vulnerability_correlation_payload($c));}
+function pay_eco_001_vulnerability_correlation_sha256(array $c){return payroll_pack_canonical_hash(pay_eco_001_vulnerability_correlation_payload($c));}
 function pay_eco_001_validate_vulnerability_correlation($c,&$error){
 	$error=null;
 	$fields=array('dependency_scan_id','vulnerability_snapshot_id','subject_inventory_sha256','matched_advisories_sha256','result',
@@ -454,7 +452,7 @@ function pay_eco_001_artifact_admission_profile(){return array(
  'company_activation_authority'=>false,
  'network_authority'=>false
 );}
-function pay_eco_001_artifact_admission_profile_sha256(){return pay_eco_001_hash(pay_eco_001_artifact_admission_profile());}
+function pay_eco_001_artifact_admission_profile_sha256(){return payroll_pack_canonical_hash(pay_eco_001_artifact_admission_profile());}
 function pay_eco_001_artifact_admission_results(){return array('admitted');}
 function pay_eco_001_artifact_admission_payload(array $a){return array(
  'catalog_candidate_id'=>(int)$a['catalog_candidate_id'],
@@ -475,7 +473,7 @@ function pay_eco_001_artifact_admission_payload(array $a){return array(
  'admitted_by'=>(int)$a['admitted_by'],
  'admitted_at'=>(string)$a['admitted_at']
 );}
-function pay_eco_001_artifact_admission_sha256(array $a){return pay_eco_001_hash(pay_eco_001_artifact_admission_payload($a));}
+function pay_eco_001_artifact_admission_sha256(array $a){return payroll_pack_canonical_hash(pay_eco_001_artifact_admission_payload($a));}
 function pay_eco_001_validate_artifact_admission($a,&$error){
  $error=null;
  $fields=array('catalog_candidate_id','verification_report_id','sandbox_evaluation_id','dependency_scan_id','vulnerability_correlation_id',
@@ -519,7 +517,7 @@ function pay_eco_001_catalog_decision_profile(){return array(
  'company_activation_authority'=>false,
  'network_authority'=>false
 );}
-function pay_eco_001_catalog_decision_profile_sha256(){return pay_eco_001_hash(pay_eco_001_catalog_decision_profile());}
+function pay_eco_001_catalog_decision_profile_sha256(){return payroll_pack_canonical_hash(pay_eco_001_catalog_decision_profile());}
 function pay_eco_001_validate_catalog_decision_request($request,&$error){
  $error=null;$fields=array('catalog_candidate_id','decision','decision_reason_sha256');
  if(!pay_eco_001_exact_fields($request,$fields))return pay_eco_001_fail($error,'catalog_decision_request_fields_invalid');
@@ -555,7 +553,7 @@ function pay_eco_001_catalog_publication_profile(){return array(
  'payroll_authority'=>false,
  'historical_rewrite_authority'=>false
 );}
-function pay_eco_001_catalog_publication_profile_sha256(){return pay_eco_001_hash(pay_eco_001_catalog_publication_profile());}
+function pay_eco_001_catalog_publication_profile_sha256(){return payroll_pack_canonical_hash(pay_eco_001_catalog_publication_profile());}
 function pay_eco_001_validate_catalog_publication_request($request,&$error){
  $error=null;$fields=array('catalog_candidate_id','certification_publication_id','catalog_release_id','catalog_admission_id');
  if(!pay_eco_001_exact_fields($request,$fields))return pay_eco_001_fail($error,'catalog_publication_request_fields_invalid');
@@ -576,7 +574,7 @@ function pay_eco_001_catalog_publication_entry_payload(array $p){return array(
  'vulnerability_snapshot_sha256'=>(string)$p['vulnerability_snapshot_sha256'],
  'trust_snapshot_sha256'=>(string)$p['trust_snapshot_sha256']
 );}
-function pay_eco_001_catalog_publication_entry_sha256(array $p){return pay_eco_001_hash(pay_eco_001_catalog_publication_entry_payload($p));}
+function pay_eco_001_catalog_publication_entry_sha256(array $p){return payroll_pack_canonical_hash(pay_eco_001_catalog_publication_entry_payload($p));}
 function pay_eco_001_catalog_publication_payload(array $p){return array(
  'catalog_candidate_id'=>(int)$p['catalog_candidate_id'],
  'catalog_decision_id'=>(int)$p['catalog_decision_id'],
@@ -595,7 +593,7 @@ function pay_eco_001_catalog_publication_payload(array $p){return array(
  'published_by'=>(int)$p['published_by'],
  'published_at'=>(string)$p['published_at']
 );}
-function pay_eco_001_catalog_publication_sha256(array $p){return pay_eco_001_hash(pay_eco_001_catalog_publication_payload($p));}
+function pay_eco_001_catalog_publication_sha256(array $p){return payroll_pack_canonical_hash(pay_eco_001_catalog_publication_payload($p));}
 function pay_eco_001_validate_catalog_publication($p,&$error){
  $error=null;$fields=array('catalog_candidate_id','catalog_decision_id','artifact_admission_id','certification_publication_id','catalog_release_id','catalog_admission_id','publication_profile_sha256','catalog_root_sha256','manifest_sha256','semantic_root','evidence_root','support_sha256','vulnerability_snapshot_sha256','trust_snapshot_sha256','published_by','published_at','publication_sha256');
  if(!pay_eco_001_exact_fields($p,$fields))return pay_eco_001_fail($error,'catalog_publication_fields_invalid');
@@ -627,7 +625,7 @@ function pay_eco_001_catalog_lifecycle_profile(){return array(
  'payroll_authority'=>false,
  'historical_rewrite_authority'=>false
 );}
-function pay_eco_001_catalog_lifecycle_profile_sha256(){return pay_eco_001_hash(pay_eco_001_catalog_lifecycle_profile());}
+function pay_eco_001_catalog_lifecycle_profile_sha256(){return payroll_pack_canonical_hash(pay_eco_001_catalog_lifecycle_profile());}
 function pay_eco_001_validate_catalog_lifecycle_request($request,&$error){
  $error=null;$fields=array('catalog_publication_id');if(!pay_eco_001_exact_fields($request,$fields))return pay_eco_001_fail($error,'catalog_lifecycle_request_fields_invalid');
  if(!pay_eco_001_positive_id($request['catalog_publication_id']))return pay_eco_001_fail($error,'catalog_lifecycle_request_identity_invalid');return true;
@@ -637,7 +635,7 @@ function pay_eco_001_catalog_lifecycle_payload(array $e){return array(
  'action_type'=>(string)$e['action_type'],'effective_at'=>(string)$e['effective_at'],'reason_code'=>(string)$e['reason_code'],
  'reason_sha256'=>(string)$e['reason_sha256'],'source_sha256'=>(string)$e['source_sha256'],'propagated_by'=>(int)$e['propagated_by'],
  'propagated_at'=>(string)$e['propagated_at']);}
-function pay_eco_001_catalog_lifecycle_sha256(array $e){return pay_eco_001_hash(pay_eco_001_catalog_lifecycle_payload($e));}
+function pay_eco_001_catalog_lifecycle_sha256(array $e){return payroll_pack_canonical_hash(pay_eco_001_catalog_lifecycle_payload($e));}
 function pay_eco_001_validate_catalog_lifecycle_event($e,&$error){
  $error=null;$fields=array('catalog_publication_id','source_type','source_id','action_type','effective_at','reason_code','reason_sha256','source_sha256','propagated_by','propagated_at','lifecycle_sha256');
  if(!pay_eco_001_exact_fields($e,$fields))return pay_eco_001_fail($error,'catalog_lifecycle_fields_invalid');
@@ -673,7 +671,7 @@ function pay_eco_001_marketplace_profile(){return array(
  'payroll_authority'=>false,
  'historical_rewrite_authority'=>false
 );}
-function pay_eco_001_marketplace_profile_sha256(){return pay_eco_001_hash(pay_eco_001_marketplace_profile());}
+function pay_eco_001_marketplace_profile_sha256(){return payroll_pack_canonical_hash(pay_eco_001_marketplace_profile());}
 function pay_eco_001_validate_marketplace_installation_request($request,&$error){
 	$error=null;
 	$fields=array('catalog_publication_id','site_installation_id');
@@ -687,7 +685,7 @@ function pay_eco_001_marketplace_installation_payload(array $e){
 		'pack_version_id'=>(int)$e['pack_version_id'],'publication_sha256'=>(string)$e['publication_sha256'],'receipt_sha256'=>(string)$e['receipt_sha256'],
 		'recorded_by'=>(int)$e['recorded_by'],'recorded_at'=>(string)$e['recorded_at']);
 }
-function pay_eco_001_marketplace_installation_sha256(array $e){return pay_eco_001_hash(pay_eco_001_marketplace_installation_payload($e));}
+function pay_eco_001_marketplace_installation_sha256(array $e){return payroll_pack_canonical_hash(pay_eco_001_marketplace_installation_payload($e));}
 function pay_eco_001_validate_marketplace_installation_evidence($e,&$error){
 	$error=null;
 	$fields=array('catalog_publication_id','site_installation_id','pack_version_id','publication_sha256','receipt_sha256','recorded_by',
@@ -714,7 +712,7 @@ function pay_eco_001_marketplace_activation_payload(array $e){
 		'binding_id'=>(int)$e['binding_id'],'company_id'=>(int)$e['company_id'],'scope_type'=>(string)$e['scope_type'],'activation_sha256'=>(string)$e['activation_sha256'],
 		'binding_sha256'=>(string)$e['binding_sha256'],'recorded_by'=>(int)$e['recorded_by'],'recorded_at'=>(string)$e['recorded_at']);
 }
-function pay_eco_001_marketplace_activation_sha256(array $e){return pay_eco_001_hash(pay_eco_001_marketplace_activation_payload($e));}
+function pay_eco_001_marketplace_activation_sha256(array $e){return payroll_pack_canonical_hash(pay_eco_001_marketplace_activation_payload($e));}
 function pay_eco_001_validate_marketplace_activation_evidence($e,&$error){
 	$error=null;
 	$fields=array('marketplace_installation_id','activation_id','binding_id','company_id','scope_type','activation_sha256','binding_sha256',

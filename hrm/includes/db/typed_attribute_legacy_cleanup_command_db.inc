@@ -5,6 +5,7 @@
  * This boundary records intent only. It requires completed bulk reconciliation,
  * binds exact conversion/recovery evidence, and never rewrites employees.custom_data.
  */
+require_once(__DIR__.'/../../../includes/value_helpers.inc');
 if (!function_exists('get_hrm_typed_attribute_legacy_bulk_reconciliation'))
     include_once($path_to_root.'/hrm/includes/db/typed_attribute_legacy_bulk_reconciliation_db.inc');
 if (!function_exists('append_domain_audit_event'))
@@ -28,11 +29,6 @@ function hrm_typed_attribute_legacy_cleanup_user_can_manage()
         && user_check_access('SA_HRM_MANAGE_TYPED_ATTRIBUTE_LEGACY_CLEANUP');
 }
 
-function hrm_typed_attribute_legacy_cleanup_nonce($value)
-{
-    if (!is_string($value) || strlen($value) < 16 || strlen($value) > 128) return false;
-    return preg_match('/^[A-Za-z0-9][A-Za-z0-9_.:-]{15,127}$/D', $value) === 1 ? $value : false;
-}
 
 function hrm_typed_attribute_legacy_cleanup_recovery_digest($batch, $items)
 {
@@ -102,7 +98,7 @@ function hrm_typed_attribute_legacy_cleanup_canonical_command($input)
     if (!is_array($input) || array_diff(array_keys($input),array('batch_id','request_nonce'))
         || !array_key_exists('batch_id',$input) || !array_key_exists('request_nonce',$input)) return false;
     $batch=hrm_typed_attribute_legacy_cleanup_positive_id($input['batch_id']);
-    $nonce=hrm_typed_attribute_legacy_cleanup_nonce($input['request_nonce']);
+    $nonce=parse_request_nonce($input['request_nonce']);
     if ($batch === false || $nonce === false) return false;
     return array('batch_id'=>$batch,'request_nonce_hash'=>hash('sha256','hrm-fnd-007-legacy-cleanup-nonce-v1|'.$nonce));
 }

@@ -1,5 +1,6 @@
 <?php
 /** HRM-FND-004 final-checker opaque identifier verification-evidence browser continuation. */
+require_once(__DIR__.'/../includes/db/person_verification_values.inc');
 require_once(__DIR__.'/../../includes/federation_oidc_route_helpers.inc');
 require_once(__DIR__.'/../../includes/value_helpers.inc');
 $identifier_verification_evidence_raw_method=isset($_SERVER['REQUEST_METHOD'])?(string)$_SERVER['REQUEST_METHOD']:'';
@@ -68,7 +69,7 @@ if($identifier_verification_evidence_raw_method==='POST'&&$action==='start_step_
         $request_id=count($parts)===3?parse_positive_integer_strict($parts[0]):false;
         $request_row_version=count($parts)===3?parse_positive_integer_strict($parts[1]):false;
         $approval_draft_id=count($parts)===3?parse_positive_integer_strict($parts[2]):false;
-        $verified_at_epoch=hrm_identifier_verification_evidence_browser_verified_at_epoch(isset($_POST['verified_at_utc'])?(string)$_POST['verified_at_utc']:'');
+        $verified_at_epoch=person_verification_utc_epoch(isset($_POST['verified_at_utc'])?(string)$_POST['verified_at_utc']:'');
         $prepared=($request_id===false||$request_row_version===false||$approval_draft_id===false||$verified_at_epoch===false)?false:
             hrm_identifier_verification_evidence_prepare_browser_action(
                 $employee_ref,$request_id,$request_row_version,$approval_draft_id,
@@ -97,7 +98,7 @@ if($identifier_verification_evidence_raw_method==='POST'&&$action==='confirm_evi
         ||!hrm_identifier_verification_evidence_route_consume_confirm_csrf($assured,isset($_POST['confirm_csrf'])?(string)$_POST['confirm_csrf']:'',$now)){
         $generic_error=_('The evidence registration confirmation was rejected.');
     }else{
-        $verified_at_epoch=hrm_identifier_verification_evidence_browser_verified_at_epoch(isset($_POST['verified_at_utc'])?(string)$_POST['verified_at_utc']:'');
+        $verified_at_epoch=person_verification_utc_epoch(isset($_POST['verified_at_utc'])?(string)$_POST['verified_at_utc']:'');
         $prepared=$verified_at_epoch===false?false:hrm_identifier_verification_evidence_prepare_browser_action(
             $employee_ref,(int)$assured['verification_request_id'],(int)$assured['request_row_version'],(int)$assured['approval_draft_id'],
             isset($_POST['evidence_source'])?(string)$_POST['evidence_source']:'',

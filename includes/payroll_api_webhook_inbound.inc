@@ -16,11 +16,14 @@ function pay_api_001_webhook_inbound_source_key($value)
 {
     return pay_api_001_provisioning_token($value,96,'/^[a-z0-9][a-z0-9._-]{0,95}$/D');
 }
-function pay_api_001_webhook_inbound_event_type($value)
-{
-    return pay_api_001_provisioning_token($value,128,'/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/D');
-}
-function pay_api_001_webhook_inbound_delivery_key($value)
+/**
+ * Check an inbound webhook event type or delivery key: a letter or digit, then letters, digits and ". _ : -",
+ * at most 128 characters.
+ *
+ * @param mixed $value
+ * @return string|false
+ */
+function payroll_webhook_inbound_key($value)
 {
     return pay_api_001_provisioning_token($value,128,'/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/D');
 }
@@ -62,7 +65,7 @@ function pay_api_001_webhook_inbound_verify(array $source,array $headers,$body,$
 {
     $error=null;$required=array('webhook_inbound_source_id','company_id','source_key','event_type','canonicalization_code','signature_algorithm','signature_header_name','timestamp_header_name','max_clock_skew_seconds','replay_ttl_seconds','source_sha256');
     foreach($required as $k)if(!array_key_exists($k,$source)){$error='inbound_source_invalid';return false;}
-    $sid=pay_api_001_positive_id($source['webhook_inbound_source_id']);$company=pay_api_001_uint_value($source['company_id'],true,4294967295);$source_key=pay_api_001_webhook_inbound_source_key($source['source_key']);$event=pay_api_001_webhook_inbound_event_type($source['event_type']);
+    $sid=pay_api_001_positive_id($source['webhook_inbound_source_id']);$company=pay_api_001_uint_value($source['company_id'],true,4294967295);$source_key=pay_api_001_webhook_inbound_source_key($source['source_key']);$event=payroll_webhook_inbound_key($source['event_type']);
     $skew=pay_api_001_uint_value($source['max_clock_skew_seconds'],false,900);$ttl=pay_api_001_uint_value($source['replay_ttl_seconds'],false,86400);
     if($sid===false||$company===false||$source_key===false||$event===false||$skew===false||$skew<30||$ttl===false||$ttl<$skew||
       !is_sha256_hex($source['source_sha256'])||$source['canonicalization_code']!==PAY_API_001_WEBHOOK_INBOUND_CANONICALIZATION||
@@ -71,7 +74,7 @@ function pay_api_001_webhook_inbound_verify(array $source,array $headers,$body,$
       return false;
     }
     if(array_keys($headers)!==array('event','delivery','timestamp','signature')){$error='inbound_headers_invalid';return false;}
-    $got_event=pay_api_001_webhook_inbound_event_type($headers['event']);$delivery=pay_api_001_webhook_inbound_delivery_key($headers['delivery']);$stamp=(string)$headers['timestamp'];$signature=pay_api_001_webhook_inbound_signature($headers['signature']);$stamp_unix=pay_api_001_webhook_inbound_timestamp($stamp);
+    $got_event=payroll_webhook_inbound_key($headers['event']);$delivery=payroll_webhook_inbound_key($headers['delivery']);$stamp=(string)$headers['timestamp'];$signature=pay_api_001_webhook_inbound_signature($headers['signature']);$stamp_unix=pay_api_001_webhook_inbound_timestamp($stamp);
     $now=$unix_time===null?time():pay_api_001_uint_value($unix_time,true,PHP_INT_MAX);
     if($got_event===false||$delivery===false||$signature===false||$stamp_unix===false||$now===false){$error='inbound_headers_invalid';return false;}
     if(!hash_equals($event,$got_event)){$error='inbound_event_denied';return false;}

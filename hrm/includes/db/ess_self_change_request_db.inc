@@ -24,12 +24,6 @@ function hrm_ess_self_change_allowed_fields()
     return array('address','city','state','country','phone','mobile','email','personal_email','emergency_name','emergency_relation','emergency_phone');
 }
 
-/** Validate the raw retry nonce before retaining only its SHA-256 hash. */
-function hrm_ess_self_change_request_nonce_is_valid($nonce)
-{
-    return is_string($nonce) && strlen($nonce) >= 16 && strlen($nonce) <= 128
-        && preg_match('/^[A-Za-z0-9][A-Za-z0-9_.:-]{15,127}$/D', $nonce) === 1;
-}
 
 /** Build authenticated encryption context for one request payload. */
 function hrm_ess_self_change_payload_context($company, $user_id, $worker_id, $nonce_hash)
@@ -187,7 +181,7 @@ function request_hrm_ess_self_profile_change($changes, $request_nonce)
     $actor = current_user_id_or_zero();
     $nonce = (string)$request_nonce;
     if ($actor <= 0 || !current_user_has_access('SA_HRM_ESS_REQUEST_SELF_PROFILE_CHANGE') || !hrm_ess_self_change_tables_ready()
-        || !hrm_ess_self_change_request_nonce_is_valid($nonce))
+        || !parse_request_nonce($nonce))
         return false;
 
     $scope = get_hrm_ess_current_self_scope();

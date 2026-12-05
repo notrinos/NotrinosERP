@@ -115,7 +115,7 @@ function pay_ctry_002_runtime_action_hash(array $binding,$action,$reason)
 function pay_ctry_002_append_outbox_intent(array $event,&$error=null)
 {
     $error=null;foreach(array('outbox_key','event_type','source_type','source_id','company_id','scope_type','effective_at','payload_sha256','created_by') as $k)if(!array_key_exists($k,$event)){$error='outbox_missing_'.$k;return false;}
-    if(!pay_ctry_002_token($event['outbox_key'],96)||!pay_ctry_002_token($event['event_type'],32)||!pay_ctry_002_token($event['source_type'],32)||pay_ctry_002_uint($event['source_id'],false)===false||pay_ctry_002_sha256($event['payload_sha256'])===false){$error='outbox_descriptor_invalid';return false;}
+    if(!pay_ctry_002_token($event['outbox_key'],96)||!pay_ctry_002_token($event['event_type'],32)||!pay_ctry_002_token($event['source_type'],32)||pay_ctry_002_uint($event['source_id'],false)===false||parse_sha256_hex($event['payload_sha256'])===false){$error='outbox_descriptor_invalid';return false;}
     $hash=pay_ctry_002_hash($event);$existing=db_query_single_row('SELECT outbox_id,outbox_sha256 FROM '.TB_PREF.'pay_ctry_activation_outbox WHERE outbox_key='.db_escape($event['outbox_key']).' LIMIT 2 FOR UPDATE');
     if($existing!==false){if(!pay_ctry_002_activation_hash_equals((string)$existing['outbox_sha256'],$hash)){$error='outbox_replay_mismatch';return false;}return (int)$existing['outbox_id'];}
     $sql='INSERT INTO '.TB_PREF.'pay_ctry_activation_outbox (outbox_key,event_type,source_type,source_id,activation_id,suspension_id,company_id,scope_type,legal_entity_id,payroll_scope_key,effective_at,payload_sha256,outbox_sha256,created_by,created_at) VALUES ('
@@ -159,8 +159,8 @@ function pay_ctry_002_deliver_outbox_event($outbox_id,$target_code='runtime_guar
 /** Append suspend/resume/hard-revoke custody plus its outbox intent atomically. */
 function pay_ctry_002_append_lifecycle_event($binding_id,$action,$reason,$action_hash,$now_epoch=null,&$error=null)
 {
-    $error=null;$actor=current_user_id_or_zero();$company=pay_ctry_002_activation_company_id();$now_epoch=$now_epoch===null?time():(int)$now_epoch;$action=(string)$action;$reason=(string)$reason;
-    if($actor<=0||$company<0||!function_exists('user_check_access')||!user_check_access(PAY_CTRY_002_RECOVERY_PERMISSION)||!in_array($action,pay_ctry_002_lifecycle_actions(),true)||pay_ctry_002_token($reason,96)===false||pay_ctry_002_sha256($action_hash)===false){$error='lifecycle_unauthorized_or_invalid';return false;}
+    $error=null;$actor=current_user_id_or_zero();$company=user_company_id_or_minus_one();$now_epoch=$now_epoch===null?time():(int)$now_epoch;$action=(string)$action;$reason=(string)$reason;
+    if($actor<=0||$company<0||!function_exists('user_check_access')||!user_check_access(PAY_CTRY_002_RECOVERY_PERMISSION)||!in_array($action,pay_ctry_002_lifecycle_actions(),true)||pay_ctry_002_token($reason,96)===false||parse_sha256_hex($action_hash)===false){$error='lifecycle_unauthorized_or_invalid';return false;}
     if(!pay_ctry_002_runtime_tables_ready()){$error='lifecycle_schema_not_ready';return false;}if(!empty($GLOBALS['transaction_level'])){$error='lifecycle_requires_owned_transaction';return false;}
     begin_transaction();$ok=false;$out=false;
     do{

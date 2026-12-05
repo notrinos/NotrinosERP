@@ -9,6 +9,7 @@
 	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 	See the License here <http://www.gnu.org/licenses/gpl-3.0.html>.
 ***********************************************************************/
+require_once(__DIR__.'/../../../includes/value_helpers.inc');
 
 /**
  * Build one migration validation result row.
@@ -292,18 +293,6 @@ function hrm_migration_profile_user_authorized() {
 	return method_exists($user, 'can_access') && $user->can_access('SA_HRSETTINGS');
 }
 
-/**
- * Return the current numeric user id without exposing a login name.
- *
- * @return int
- */
-function hrm_migration_profile_actor_id() {
-	if (!isset($_SESSION['wa_current_user']) || !is_object($_SESSION['wa_current_user']))
-		return 0;
-
-	$user = $_SESSION['wa_current_user'];
-	return isset($user->user) && is_numeric($user->user) ? (int)$user->user : 0;
-}
 
 /**
  * Return the concrete prefix for the current company connection.
@@ -1032,7 +1021,7 @@ function hrm_run_migration_profile($require_authorization=true) {
 		),
 		'run' => array(
 			'generated_at_utc' => gmdate('Y-m-d\TH:i:s\Z'),
-			'actor_user_id' => hrm_migration_profile_actor_id(),
+			'actor_user_id' => current_user_id_or_zero(),
 			'rollback_completed' => true
 		),
 		'data_policy' => array(

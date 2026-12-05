@@ -22,10 +22,6 @@ foreach ($pay_ctry_002_activation_dependencies as $dependency) {
 }
 unset($pay_ctry_002_activation_root, $pay_ctry_002_activation_dependencies, $dependency, $candidate);
 
-function pay_ctry_002_activation_company_id()
-{
-    return function_exists('user_company') ? (int)user_company() : -1;
-}
 function pay_ctry_002_activation_hash_equals($a,$b)
 {
     return is_string($a)&&is_string($b)&&function_exists('hash_equals')?hash_equals($a,$b):((string)$a===(string)$b);
@@ -64,7 +60,7 @@ function pay_ctry_002_execution_action_hash(array $row)
 }
 function pay_ctry_002_execution_assurance_event_for_update($session_id,$action_hash)
 {
-    if((int)$session_id<=0||pay_ctry_002_sha256($action_hash)===false)return false;
+    if((int)$session_id<=0||parse_sha256_hex($action_hash)===false)return false;
     $q=db_query("SELECT assurance_event_id,session_id,assurance_level,assurance_method,action_class,action_hash,issued_at,expires_at,consumed_at FROM "
       .TB_PREF."user_session_assurance_events WHERE session_id=".(int)$session_id." AND action_class=".db_escape(PAY_CTRY_002_EXECUTION_ACTION_CLASS)
       ." AND action_hash=".db_escape($action_hash)." ORDER BY assurance_event_id DESC LIMIT 2 FOR UPDATE",'could not lock PAY-CTRY-002 execution assurance event');
@@ -94,7 +90,7 @@ function pay_ctry_002_consume_execution_assurance($company,$action_hash,$now_epo
 /** Consume a separate single-use step-up class for suspension/revocation. */
 function pay_ctry_002_lifecycle_assurance_event_for_update($session_id,$action_hash)
 {
-    if((int)$session_id<=0||pay_ctry_002_sha256($action_hash)===false)return false;
+    if((int)$session_id<=0||parse_sha256_hex($action_hash)===false)return false;
     $q=db_query("SELECT assurance_event_id,session_id,assurance_level,assurance_method,action_class,action_hash,issued_at,expires_at,consumed_at FROM "
       .TB_PREF."user_session_assurance_events WHERE session_id=".(int)$session_id." AND action_class=".db_escape(PAY_CTRY_002_LIFECYCLE_ACTION_CLASS)
       ." AND action_hash=".db_escape($action_hash)." ORDER BY assurance_event_id DESC LIMIT 2 FOR UPDATE",'could not lock PAY-CTRY-002 lifecycle assurance event');
@@ -215,7 +211,7 @@ function pay_ctry_002_activation_row_is_exact(array $r,$executor,&$error)
     $error=null;
     if((string)$r['decision_token']!=='approved'){$error='proposal_not_approved';return false;}
     if(!pay_ctry_002_distinct_maker_checker_executor($r['maker_id'],$r['checker_id'],$executor)){$error='three_party_separation_required';return false;}
-    if((int)$r['company_id']!==pay_ctry_002_activation_company_id()){$error='company_scope_mismatch';return false;}
+    if((int)$r['company_id']!==user_company_id_or_minus_one()){$error='company_scope_mismatch';return false;}
     foreach(array('site_installation_id'=>'impact_site_installation_id','company_id'=>'impact_company_id','scope_type'=>'impact_scope_type',
       'action_type'=>'impact_action_type','effective_from'=>'impact_effective_from','dependency_lock_sha256'=>'impact_dependency_lock_sha256',
       'binding_snapshot_sha256'=>'impact_binding_snapshot_sha256') as $a=>$b)if((string)$r[$a]!== (string)$r[$b]){
@@ -251,7 +247,7 @@ function pay_ctry_002_existing_execution_for_update($proposal_id)
  */
 function pay_ctry_002_execute_approved_activation($proposal_id,$now_epoch=null,&$error=null)
 {
-    $error=null;$proposal_id=pay_ctry_002_uint($proposal_id,false);$actor=current_user_id_or_zero();$company=pay_ctry_002_activation_company_id();$now_epoch=$now_epoch===null?time():(int)$now_epoch;
+    $error=null;$proposal_id=pay_ctry_002_uint($proposal_id,false);$actor=current_user_id_or_zero();$company=user_company_id_or_minus_one();$now_epoch=$now_epoch===null?time():(int)$now_epoch;
     if($proposal_id===false||$actor<=0||$company<0||$now_epoch<=0||!current_user_has_access(PAY_CTRY_002_EXECUTOR_PERMISSION)){$error='execution_unauthorized_or_invalid';return false;}
     if(!empty($GLOBALS['transaction_level'])){$error='execution_requires_owned_transaction';return false;}
     begin_transaction();$ok=false;$out=false;

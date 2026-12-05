@@ -1,5 +1,6 @@
 <?php
 /** PAY-ECO-001 declarative-only sandbox/conformance evaluation writer. */
+require_once(__DIR__.'/../../../includes/value_helpers.inc');
 require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 include_once($path_to_root.'/includes/payroll_pack_marketplace_contract.inc');
 include_once(dirname(__FILE__).'/payroll_pack_marketplace_onboarding_db.inc');
@@ -26,7 +27,7 @@ function pay_eco_001_sandbox_artifact_inventory($pack_version_id,&$error)
         $rows[]=array('ordinal_no'=>(int)$r['ordinal_no'],'path'=>$path,'type'=>$type,'media_type'=>$media,'bytes'=>$bytes,'sha256'=>(string)$r['sha256'],'is_evidence'=>$is_evidence);
     }
     if($ord<1)return pay_eco_001_fail($error,'sandbox_artifact_inventory_missing');
-    return array('count'=>$ord,'bytes'=>$total,'sha256'=>pay_eco_001_hash($rows));
+    return array('count'=>$ord,'bytes'=>$total,'sha256'=>payroll_pack_canonical_hash($rows));
 }
 
 /** Build deterministic minimized findings for the core-owned declarative sandbox profile. */
@@ -87,7 +88,7 @@ function pay_eco_001_write_sandbox_evaluation($request,&$error,$now_epoch=null)
           break;
         }
         $inventory=pay_eco_001_sandbox_artifact_inventory((int)$candidate['pack_version_id'],$error);if($inventory===false)break;
-        $findings=pay_eco_001_sandbox_findings($candidate,$inventory);$iso=pay_eco_001_onboarding_now_iso($now_epoch);
+        $findings=pay_eco_001_sandbox_findings($candidate,$inventory);$iso=utc_iso8601_from_epoch($now_epoch);
         $evaluation=array(
             'catalog_candidate_id'=>(int)$candidate['catalog_candidate_id'],
             'sandbox_profile_sha256'=>pay_eco_001_sandbox_profile_sha256(),
@@ -97,7 +98,7 @@ function pay_eco_001_write_sandbox_evaluation($request,&$error,$now_epoch=null)
             'evidence_root'=>(string)$candidate['evidence_root'],
             'artifact_inventory_sha256'=>(string)$inventory['sha256'],
             'result'=>(string)$findings['result'],
-            'findings_sha256'=>pay_eco_001_hash($findings),
+            'findings_sha256'=>payroll_pack_canonical_hash($findings),
             'evaluated_by'=>$actor,
             'evaluated_at'=>$iso,
             'evaluation_sha256'=>''

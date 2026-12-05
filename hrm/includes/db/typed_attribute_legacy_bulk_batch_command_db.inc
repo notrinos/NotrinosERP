@@ -22,11 +22,6 @@ function hrm_typed_attribute_legacy_bulk_batch_user_can_manage()
         && user_check_access('SA_HRM_MANAGE_TYPED_ATTRIBUTE_LEGACY_BATCH');
 }
 
-function hrm_typed_attribute_legacy_bulk_batch_nonce($value)
-{
-    if (!is_string($value) || strlen($value) < 16 || strlen($value) > 128) return false;
-    return preg_match('/^[A-Za-z0-9][A-Za-z0-9_.:-]{15,127}$/D', $value) === 1 ? $value : false;
-}
 
 function hrm_typed_attribute_legacy_bulk_batch_digest($mapping_version_id, $candidate_as_of, $candidates)
 {
@@ -51,7 +46,7 @@ function hrm_typed_attribute_legacy_bulk_batch_canonical_command($input)
         if (!array_key_exists($field,$input)) return false;
     $mapping=parse_positive_integer_strict($input['mapping_version_id'],false);
     $as_of=is_string($input['candidate_as_of'])?hrm_typed_attribute_legacy_mapping_date($input['candidate_as_of'],false):false;
-    $nonce=hrm_typed_attribute_legacy_bulk_batch_nonce($input['request_nonce']);
+    $nonce=parse_request_nonce($input['request_nonce']);
     if ($mapping===false || $as_of===false || $nonce===false || !is_array($input['candidates'])
         || count($input['candidates'])<1 || count($input['candidates'])>25) return false;
     $rows=array();$employees=array();$workers=array();$digests=array();

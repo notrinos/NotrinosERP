@@ -42,12 +42,6 @@ if (!defined('HRM_LIFECYCLE_PROBATION_SCHEDULE_HASH_CONTRACT'))
 if (!defined('HRM_LIFECYCLE_PROBATION_SCHEDULE_REASON'))
     define('HRM_LIFECYCLE_PROBATION_SCHEDULE_REASON', 'hrm_fnd_005_employee_probation_schedule_command');
 
-/** @param mixed $value @return string|false */
-function hrm_lifecycle_probation_schedule_reason_value($value)
-{
-    $value = trim(strip_tags((string)$value));
-    return $value !== '' && strlen($value) <= 500 ? $value : false;
-}
 
 /** @return bool */
 function hrm_lifecycle_probation_schedule_workflow_is_maker_checker()
@@ -180,7 +174,7 @@ function hrm_lifecycle_probation_schedule_draft_matches($draft_data, $command, $
         return false;
     $draft_version = parse_positive_integer($draft_data['command_row_version']);
     $terminal = $allow_terminal_version && (int)$command['row_version'] === 2 && $draft_version === 1;
-    $reason = hrm_lifecycle_probation_schedule_reason_value($draft_data['reason']);
+    $reason = parse_reason_text($draft_data['reason']);
     if ($draft_version === false || ($draft_version !== (int)$command['row_version'] && !$terminal)
         || $reason === false || hash('sha256', $reason) !== (string)$draft_data['reason_hash']
         || (int)$draft_data['lifecycle_command_id'] !== (int)$command['lifecycle_command_id']
@@ -239,7 +233,7 @@ function submit_hrm_lifecycle_employee_probation_schedule($employee_id, $effecti
 {
     $employee_id = trim((string)$employee_id);
     $effective_date = parse_iso_calendar_date($effective_date);
-    $reason = hrm_lifecycle_probation_schedule_reason_value($reason);
+    $reason = parse_reason_text($reason);
     $idempotency_hash = idempotency_key_hash($idempotency_key);
     $actor = current_user_id_or_zero();
     if ($employee_id === '' || strlen($employee_id) > 20

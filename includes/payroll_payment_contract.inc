@@ -23,18 +23,16 @@ function pay_pmt_001_canonicalize($v){if(!is_array($v))return $v;$keys=array_key
 function pay_pmt_001_hash($v){$j=json_encode(pay_pmt_001_canonicalize($v),JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_PRESERVE_ZERO_FRACTION);return is_string($j)?hash('sha256',$j):false;}
 function pay_pmt_001_posint($v){$s=(string)$v;return preg_match('/^[1-9][0-9]*$/D',$s)&&strlen($s)<=18?(int)$s:false;}
 function pay_pmt_001_uint($v){$s=(string)$v;return preg_match('/^(?:0|[1-9][0-9]*)$/D',$s)&&strlen($s)<=18?(int)$s:false;}
-function pay_pmt_001_currency($v){$v=strtoupper(trim((string)$v));return preg_match('/^[A-Z]{3}$/D',$v)?$v:false;}
-function pay_pmt_001_token($v,$max=96){$v=trim((string)$v);return $v!==''&&strlen($v)<=$max&&preg_match('/^[A-Za-z0-9][A-Za-z0-9_.:\/-]*$/D',$v)?$v:false;}
 function pay_pmt_001_fail(&$e,$m){$e=$m;return false;}
 function pay_pmt_001_validate_item(array $x,&$e=null){
 	$e=null;
 	foreach(array('beneficiary_subject_sha256','source_result_sha256','source_line_key','currency_code','amount_minor','payment_election_id',
 		'payment_election_row_version','bank_allocation_sha256') as $k)if(!array_key_exists($k,$x))return pay_pmt_001_fail($e,'payment_item_field_missing');
-	if(!is_sha256_hex($x['beneficiary_subject_sha256'])||!is_sha256_hex($x['source_result_sha256'])||pay_pmt_001_token($x['source_line_key'],
-		96)===false||pay_pmt_001_currency($x['currency_code'])===false||pay_pmt_001_posint($x['amount_minor'])===false||pay_pmt_001_posint($x['payment_election_id'])===false||pay_pmt_001_posint($x['payment_election_row_version'])===false||!is_sha256_hex($x['bank_allocation_sha256']))return pay_pmt_001_fail($e,
+	if(!is_sha256_hex($x['beneficiary_subject_sha256'])||!is_sha256_hex($x['source_result_sha256'])||parse_reference_token($x['source_line_key'],
+		96)===false||parse_currency_code($x['currency_code'])===false||pay_pmt_001_posint($x['amount_minor'])===false||pay_pmt_001_posint($x['payment_election_id'])===false||pay_pmt_001_posint($x['payment_election_row_version'])===false||!is_sha256_hex($x['bank_allocation_sha256']))return pay_pmt_001_fail($e,
 		'payment_item_invalid');
 	$p=$x;
-	$p['currency_code']=pay_pmt_001_currency($x['currency_code']);
+	$p['currency_code']=parse_currency_code($x['currency_code']);
 	$p['amount_minor']=pay_pmt_001_posint($x['amount_minor']);
 	$p['payment_election_id']=pay_pmt_001_posint($x['payment_election_id']);
 	$p['payment_election_row_version']=pay_pmt_001_posint($x['payment_election_row_version']);

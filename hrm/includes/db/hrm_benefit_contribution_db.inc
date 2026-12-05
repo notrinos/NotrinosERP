@@ -62,7 +62,7 @@ function hrm_ben_001_create_contribution_receipt($enrollment_id,$start,$end,$eff
 	$s=hrm_ben_001_date($start);
 	$e=hrm_ben_001_date($end);
 	$d=hrm_ben_001_date($effective_date);
-	$idem=hrm_ben_001_token($idempotency_key,160);
+	$idem=parse_reference_token($idempotency_key,160);
 	if($a<=0||!current_user_has_access('SA_HRM_EXECUTE_BENEFIT_COSTING')||(int)$enrollment_id<=0||$s===false||$e===false||$e<$s||$d===false||$idem===false){
 		$error='contribution_receipt_invalid_or_unauthorized';
 		return false;
@@ -121,7 +121,7 @@ function hrm_ben_001_create_contribution_receipt($enrollment_id,$start,$end,$eff
 function hrm_ben_001_open_arrears($receipt_id,$portion_code,$reason_code,$source_obligation_sha256,&$error=null){
 	$error=null;
 	$a=current_user_id_or_zero();
-	if($a<=0||!current_user_has_access('SA_HRM_EXECUTE_BENEFIT_COSTING')||!in_array($portion_code,array('employee','employer'),true)||hrm_ben_001_token($reason_code,
+	if($a<=0||!current_user_has_access('SA_HRM_EXECUTE_BENEFIT_COSTING')||!in_array($portion_code,array('employee','employer'),true)||parse_reference_token($reason_code,
 		64)===false||hrm_ben_001_sha256($source_obligation_sha256)===false){
 		$error='arrears_invalid_or_unauthorized';
 		return false;

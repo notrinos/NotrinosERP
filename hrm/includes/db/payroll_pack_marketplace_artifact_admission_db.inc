@@ -1,5 +1,6 @@
 <?php
 /** PAY-ECO-001 signed/reproducible artifact-admission writer. */
+require_once(__DIR__.'/../../../includes/value_helpers.inc');
 require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 include_once($path_to_root.'/includes/payroll_pack_marketplace_contract.inc');
 include_once(dirname(__FILE__).'/payroll_pack_marketplace_sandbox_db.inc');
@@ -137,16 +138,16 @@ function pay_eco_001_write_artifact_admission($request,&$error,$now_epoch=null)
         if((int)$currentSnapshot['vulnerability_snapshot_id']!==(int)$correlation['vulnerability_snapshot_id']||!hash_equals((string)$currentSnapshot['snapshot_sha256'],(string)$correlation['snapshot_sha256'])){$error='artifact_admission_stale_vulnerability_correlation';break;}
         $expires=strtotime((string)$correlation['snapshot_expires_at'].' UTC');if($expires===false||$expires<$now_epoch){$error='artifact_admission_vulnerability_snapshot_expired';break;}
 
-        $signatureAttestation=pay_eco_001_hash(array('verification_report_id'=>(int)$verification['verification_report_id'],
+        $signatureAttestation=payroll_pack_canonical_hash(array('verification_report_id'=>(int)$verification['verification_report_id'],
           'report_sha256'=>(string)$verification['report_sha256'],'pack_version_id'=>(int)$candidate['pack_version_id'],'manifest_sha256'=>(string)$candidate['manifest_sha256'],
           'publisher_code'=>(string)$candidate['publisher_code'],'signer_code'=>(string)$candidate['signer_code'],'key_id'=>(string)$candidate['key_id'],
           'signed_at'=>(string)$candidate['signed_at'],'signer_identity_sha256'=>(string)$signing['signer_identity_sha256'],
           'public_key_sha256'=>(string)$signing['public_key_sha256'],'key_sha256'=>(string)$signing['key_sha256']));
-        $trustSnapshot=pay_eco_001_hash(array('publisher_id'=>(int)$candidate['publisher_id'],'publisher_identity_sha256'=>(string)$candidate['publisher_identity_sha256'],
+        $trustSnapshot=payroll_pack_canonical_hash(array('publisher_id'=>(int)$candidate['publisher_id'],'publisher_identity_sha256'=>(string)$candidate['publisher_identity_sha256'],
           'publisher_valid_from'=>(string)$candidate['publisher_valid_from'],'publisher_valid_to'=>$candidate['publisher_valid_to']===null?null:(string)$candidate['publisher_valid_to'],
           'publisher_effective'=>true,'publisher_revoked'=>false,'trust_key_id'=>(int)$signing['trust_key_id'],'key_sha256'=>(string)$signing['key_sha256'],
           'key_revoked'=>false));
-        $reproducibility=pay_eco_001_hash(array('candidate_sha256'=>(string)$candidate['candidate_sha256'],'verification_report_sha256'=>(string)$verification['report_sha256'],
+        $reproducibility=payroll_pack_canonical_hash(array('candidate_sha256'=>(string)$candidate['candidate_sha256'],'verification_report_sha256'=>(string)$verification['report_sha256'],
           'sandbox_evaluation_sha256'=>(string)$sandbox['evaluation_sha256'],'dependency_scan_sha256'=>(string)$scan['scan_sha256'],
           'vulnerability_correlation_sha256'=>(string)$correlation['correlation_sha256'],'manifest_sha256'=>(string)$candidate['manifest_sha256'],
           'semantic_root'=>(string)$candidate['semantic_root'],'evidence_root'=>(string)$candidate['evidence_root'],'artifact_inventory_sha256'=>(string)$inventory['sha256']));
@@ -159,8 +160,8 @@ function pay_eco_001_write_artifact_admission($request,&$error,$now_epoch=null)
           'vulnerability_correlation_id'=>(int)$correlation['vulnerability_correlation_id'],'admission_profile_sha256'=>pay_eco_001_artifact_admission_profile_sha256(),
           'manifest_sha256'=>(string)$candidate['manifest_sha256'],'semantic_root'=>(string)$candidate['semantic_root'],'evidence_root'=>(string)$candidate['evidence_root'],
           'artifact_inventory_sha256'=>(string)$inventory['sha256'],'reproducibility_sha256'=>$reproducibility,'signature_attestation_sha256'=>$signatureAttestation,
-          'trust_snapshot_sha256'=>$trustSnapshot,'result'=>'admitted','admission_findings_sha256'=>pay_eco_001_hash($findings),
-          'admitted_by'=>$actor,'admitted_at'=>pay_eco_001_onboarding_now_iso($now_epoch),'admission_sha256'=>'');
+          'trust_snapshot_sha256'=>$trustSnapshot,'result'=>'admitted','admission_findings_sha256'=>payroll_pack_canonical_hash($findings),
+          'admitted_by'=>$actor,'admitted_at'=>utc_iso8601_from_epoch($now_epoch),'admission_sha256'=>'');
         $admission['admission_sha256']=pay_eco_001_artifact_admission_sha256($admission);
         if(!pay_eco_001_validate_artifact_admission($admission,$error))break;
         $existing=pay_eco_001_onboarding_exact_row('SELECT * FROM '.TB_PREF.'pay_eco_001_artifact_admissions WHERE catalog_candidate_id='.(int)$admission['catalog_candidate_id'].' AND verification_report_id='.(int)$admission['verification_report_id'].' AND vulnerability_correlation_id='.(int)$admission['vulnerability_correlation_id'].' LIMIT 2 FOR UPDATE',$error,true);if($existing===false)break;

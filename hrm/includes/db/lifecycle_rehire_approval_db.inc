@@ -299,7 +299,7 @@ function execute_approved_hrm_lifecycle_rehire($data, $reserved_trans_no, $draft
     if (!$employee || (int)$employee['employment_type'] !== (int)$contract['legacy_employment_type'])
         return false;
     foreach (array('department_id','position_id','grade_id','shift_id','reporting_to','cost_center_id','dimension2_id') as $field)
-        if (!hrm_assignment_nullable_equal($employee[$field], $assignment['legacy_'.$field]))
+        if (!nullable_values_equal($employee[$field], $assignment['legacy_'.$field]))
             return false;
     // Reuse target validators for a new interval. Existing expired authorities
     // are not silently revived merely because they were valid before Separation.

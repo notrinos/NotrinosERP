@@ -33,11 +33,6 @@ function hrm_anl_001_runtime_catalog_writer_ready(&$error)
     return true;
 }
 
-/** @return string */
-function hrm_anl_001_catalog_sql_nullable($value)
-{
-    return $value === null ? 'NULL' : db_escape($value);
-}
 
 /** @return array */
 function hrm_anl_001_catalog_review_payload($valid_from, $expires_at)
