@@ -1,5 +1,6 @@
 <?php
 /** PAY-ECO-001 fail-closed catalog suspension/revocation propagation. */
+require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 include_once($path_to_root.'/includes/payroll_pack_marketplace_contract.inc');
 include_once($path_to_root.'/includes/payroll_country_certification_contract.inc');
 include_once(dirname(__FILE__).'/payroll_pack_marketplace_onboarding_db.inc');
@@ -153,7 +154,7 @@ function pay_eco_001_propagate_catalog_lifecycle($request,&$error,$now_epoch=nul
               $error='catalog_lifecycle_insert_failed';
               break 2;
             }
-            $id=pay_ctry_001_insert_id();
+            $id=db_insert_id_or_zero();
             if($id<=0){
               $error='catalog_lifecycle_identity_missing';
               break 2;

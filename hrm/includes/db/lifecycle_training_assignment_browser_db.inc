@@ -103,7 +103,7 @@ function get_hrm_lifecycle_employee_training_assignment_browser_status($employee
     $employee_id = hrm_lifecycle_training_assignment_browser_employee_id($employee_id);
     $actor = function_exists('current_user_id_or_zero')
         ? current_user_id_or_zero() : 0;
-    if ($employee_id === false || $actor <= 0 || !hrm_lifecycle_training_assignment_permission()
+    if ($employee_id === false || $actor <= 0 || !current_user_has_access('SA_HRSETTINGS')
         || !function_exists('get_hrm_person_worker_binding'))
         return array('status'=>'inconsistent','own'=>false);
     $binding = get_hrm_person_worker_binding($employee_id, false);

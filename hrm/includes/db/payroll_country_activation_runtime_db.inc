@@ -111,8 +111,6 @@ function pay_ctry_002_runtime_action_hash(array $binding,$action,$reason)
       'action_type'=>(string)$action,'reason_code'=>(string)$reason,'binding_sha256'=>(string)$binding['binding_sha256']));
 }
 
-function pay_ctry_002_runtime_insert_id(){return function_exists('db_insert_id')?(int)db_insert_id():0;}
-
 /** Append one durable local runtime-delivery intent; duplicate replay is exact. */
 function pay_ctry_002_append_outbox_intent(array $event,&$error=null)
 {
@@ -127,7 +125,7 @@ function pay_ctry_002_append_outbox_intent(array $event,&$error=null)
       .','.(isset($event['payroll_scope_key'])&&$event['payroll_scope_key']!==null&&$event['payroll_scope_key']!==''?db_escape($event['payroll_scope_key']):'NULL')
       .','.db_escape($event['effective_at']).','.db_escape($event['payload_sha256']).','.db_escape($hash).','.(int)$event['created_by']
       .','.db_escape(isset($event['created_at'])?$event['created_at']:gmdate('Y-m-d H:i:s')).')';
-    if(!db_query($sql,'could not append PAY-CTRY-002 runtime outbox intent')){$error='outbox_insert_failed';return false;}return pay_ctry_002_runtime_insert_id();
+    if(!db_query($sql,'could not append PAY-CTRY-002 runtime outbox intent')){$error='outbox_insert_failed';return false;}return db_insert_id_or_zero();
 }
 
 /** Append an immutable local delivery attempt; no outbox row is ever updated. */
@@ -193,7 +191,7 @@ function pay_ctry_002_append_lifecycle_event($binding_id,$action,$reason,$action
           .','.db_escape($action).','.db_escape($now).','.db_escape($reason).','.db_escape($descriptor['reason_sha256']).','
           .(int)$assurance.','.db_escape($action_hash).','.db_escape($descriptor['lifecycle_sha256']).','.$actor.','.db_escape($now)
           .')';
-        if(!db_query($sql,'could not append PAY-CTRY-002 lifecycle event')){$error='lifecycle_insert_failed';break;}$source_id=pay_ctry_002_runtime_insert_id();if($source_id<=0){$error='lifecycle_identity_missing';break;}
+        if(!db_query($sql,'could not append PAY-CTRY-002 lifecycle event')){$error='lifecycle_insert_failed';break;}$source_id=db_insert_id_or_zero();if($source_id<=0){$error='lifecycle_identity_missing';break;}
         $event=array('outbox_key'=>'ctry2.outbox.'.substr($descriptor['lifecycle_key'],16),'event_type'=>$action,'source_type'=>$action==='hard_revoke'?'revocation':'suspension',
           'source_id'=>$source_id,'activation_id'=>(int)$binding['activation_id'],'suspension_id'=>$action==='hard_revoke'?null:$source_id,
           'company_id'=>$company,'scope_type'=>(string)$binding['scope_type'],'legal_entity_id'=>empty($binding['legal_entity_id'])?null:(int)$binding['legal_entity_id'],
@@ -255,7 +253,7 @@ function pay_ctry_002_capture_run_binding($run_id,$company,$legal_entity_id,$fro
       $error='run_binding_insert_failed';
       return false;
     }
-    return array('run_binding_id'=>pay_ctry_002_runtime_insert_id(),'resolution_state'=>$state,'snapshot_sha256'=>$snapshot,
+    return array('run_binding_id'=>db_insert_id_or_zero(),'resolution_state'=>$state,'snapshot_sha256'=>$snapshot,
       'binding_id'=>$binding_id);
 }
 

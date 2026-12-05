@@ -42,12 +42,6 @@ if (!defined('HRM_LIFECYCLE_PROBATION_SCHEDULE_HASH_CONTRACT'))
 if (!defined('HRM_LIFECYCLE_PROBATION_SCHEDULE_REASON'))
     define('HRM_LIFECYCLE_PROBATION_SCHEDULE_REASON', 'hrm_fnd_005_employee_probation_schedule_command');
 
-/** @return bool */
-function hrm_lifecycle_probation_schedule_permission()
-{
-    return function_exists('user_check_access') && user_check_access('SA_EMPLOYEE');
-}
-
 /** @param mixed $value @return string|false */
 function hrm_lifecycle_probation_schedule_reason_value($value)
 {
@@ -252,7 +246,7 @@ function submit_hrm_lifecycle_employee_probation_schedule($employee_id, $effecti
         || preg_match('/^[A-Za-z0-9_-]+$/D', $employee_id) !== 1
         || $effective_date === false || $reason === false || $idempotency_hash === false || $actor <= 0
         || strcmp($effective_date, gmdate('Y-m-d')) <= 0
-        || !hrm_lifecycle_probation_schedule_permission()
+        || !current_user_has_access('SA_EMPLOYEE')
         || !hrm_lifecycle_probation_schedule_workflow_is_maker_checker()
         || !function_exists('get_hrm_person_worker_binding')
         || !function_exists('get_hrm_legacy_current_employment')
@@ -392,7 +386,7 @@ function hrm_lifecycle_probation_schedule_bound_draft($draft_data, $draft_id, $a
 /** @return int|false */
 function execute_approved_hrm_lifecycle_probation_schedule($draft_data, $reserved_trans_no, $draft_id)
 {
-    if (!hrm_lifecycle_probation_schedule_permission())
+    if (!current_user_has_access('SA_EMPLOYEE'))
         return false;
     $actor = current_user_id_or_zero();
     $command = hrm_lifecycle_probation_schedule_bound_draft($draft_data, $draft_id, true);
@@ -480,7 +474,7 @@ function execute_approved_hrm_lifecycle_probation_schedule($draft_data, $reserve
 /** @return int|false */
 function hrm_lifecycle_probation_schedule_terminalize($draft_data, $draft_id, $status, $maker_only)
 {
-    if (!hrm_lifecycle_probation_schedule_permission()
+    if (!current_user_has_access('SA_EMPLOYEE')
         || !in_array($status, array('rejected','cancelled'), true))
         return false;
     $actor = current_user_id_or_zero();

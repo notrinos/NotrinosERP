@@ -1,5 +1,6 @@
 <?php
 /** PAY-ECO-001 explicit catalog publication writer and read-only runtime metadata. */
+require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 include_once($path_to_root.'/includes/payroll_pack_marketplace_contract.inc');
 include_once($path_to_root.'/includes/payroll_country_certification_contract.inc');
 include_once($path_to_root.'/includes/payroll_regulatory_update_contract.inc');
@@ -240,7 +241,7 @@ function pay_eco_001_write_catalog_publication($request,&$error,$now_epoch=null)
           $error='catalog_publication_insert_failed';
           break;
         }
-        $id=pay_ctry_001_insert_id();
+        $id=db_insert_id_or_zero();
         if($id<=0){
           $error='catalog_publication_identity_missing';
           break;

@@ -13,7 +13,7 @@ function hrm_ben_001_create_payroll_mapping(array $x,&$error=null){
 	$f=hrm_ben_001_date($x['effective_from']);
 	$t=empty($x['effective_to'])?null:hrm_ben_001_date($x['effective_to']);
 	$u=hrm_ben_001_token($x['unit_code'],32);
-	if($a<=0||!hrm_ben_001_access('SA_HRM_MAP_BENEFIT_PAYROLL')||!in_array($x['portion_code'],array('employee','employer'),true)||(int)$x['legal_entity_id']<=0||(int)$x['plan_version_id']<=0||$f===false||($t!==null&&($t===false||$t<$f))||(int)$x['element_version_id']<=0||(int)$x['input_definition_id']<=0||$u===false){
+	if($a<=0||!current_user_has_access('SA_HRM_MAP_BENEFIT_PAYROLL')||!in_array($x['portion_code'],array('employee','employer'),true)||(int)$x['legal_entity_id']<=0||(int)$x['plan_version_id']<=0||$f===false||($t!==null&&($t===false||$t<$f))||(int)$x['element_version_id']<=0||(int)$x['input_definition_id']<=0||$u===false){
 		$error='payroll_mapping_invalid_or_unauthorized';
 		return false;
 	}
@@ -47,7 +47,7 @@ function hrm_ben_001_send_contribution_to_payroll($receipt_id,$portion_code,$pay
 	$error=null;
 	$a=current_user_id_or_zero();
 	$cmd=hrm_ben_001_token($command_key,160);
-	if($a<=0||!hrm_ben_001_access('SA_HRM_EXECUTE_BENEFIT_PAYROLL')||!in_array($portion_code,array('employee','employer'),true)||$cmd===false){
+	if($a<=0||!current_user_has_access('SA_HRM_EXECUTE_BENEFIT_PAYROLL')||!in_array($portion_code,array('employee','employer'),true)||$cmd===false){
 		$error='payroll_handoff_invalid_or_unauthorized';
 		return false;
 	}
@@ -121,7 +121,7 @@ function hrm_ben_001_create_balance_mapping(array $x,&$error=null){
 	}
 	$f=hrm_ben_001_date($x['effective_from']);
 	$t=empty($x['effective_to'])?null:hrm_ben_001_date($x['effective_to']);
-	if($a<=0||!hrm_ben_001_access('SA_HRM_MAP_BENEFIT_PAYROLL')||!in_array($x['portion_code'],array('employee','employer'),true)||(int)$x['legal_entity_id']<=0||(int)$x['plan_version_id']<=0||(int)$x['balance_definition_id']<=0||$f===false||($t!==null&&($t===false||$t<$f))){
+	if($a<=0||!current_user_has_access('SA_HRM_MAP_BENEFIT_PAYROLL')||!in_array($x['portion_code'],array('employee','employer'),true)||(int)$x['legal_entity_id']<=0||(int)$x['plan_version_id']<=0||(int)$x['balance_definition_id']<=0||$f===false||($t!==null&&($t===false||$t<$f))){
 		$error='balance_mapping_invalid_or_unauthorized';
 		return false;
 	}
@@ -153,7 +153,7 @@ function hrm_ben_001_record_pay_core_006_handoff($arrears_id,$mapping_id,$moveme
 	$error=null;
 	$a=current_user_id_or_zero();
 	$cmd=hrm_ben_001_token($command_key,160);
-	if($a<=0||!hrm_ben_001_access('SA_HRM_EXECUTE_BENEFIT_PAYROLL')||(int)$movement_id<=0||hrm_ben_001_sha256($movement_sha256)===false||$cmd===false){
+	if($a<=0||!current_user_has_access('SA_HRM_EXECUTE_BENEFIT_PAYROLL')||(int)$movement_id<=0||hrm_ben_001_sha256($movement_sha256)===false||$cmd===false){
 		$error='balance_handoff_invalid_or_unauthorized';
 		return false;
 	}
@@ -200,7 +200,7 @@ function hrm_ben_001_record_provider_attempt(array $x,&$error=null){
 		$error='provider_operation_field_missing';
 		return false;
 	}
-	if($a<=0||!hrm_ben_001_access('SA_HRM_EXECUTE_BENEFIT_PROVIDER')){
+	if($a<=0||!current_user_has_access('SA_HRM_EXECUTE_BENEFIT_PROVIDER')){
 		$error='access_denied';
 		return false;
 	}
@@ -275,7 +275,7 @@ function hrm_ben_001_reconcile_provider(array $x,&$error=null){
 	}
 	$exp=hrm_ben_001_sha256($x['expected_sha256']);
 	$obs=empty($x['observed_sha256'])?null:hrm_ben_001_sha256($x['observed_sha256']);
-	if($a<=0||!hrm_ben_001_access('SA_HRM_RECONCILE_BENEFIT_PROVIDER')||$exp===false||hrm_ben_001_sha256($x['evidence_sha256'])===false||!in_array($x['status_token'],
+	if($a<=0||!current_user_has_access('SA_HRM_RECONCILE_BENEFIT_PROVIDER')||$exp===false||hrm_ben_001_sha256($x['evidence_sha256'])===false||!in_array($x['status_token'],
 		array('matched','mismatch','unknown','quarantined','recovered'),true)||$obs===false||($x['status_token']!=='unknown'&&$obs===null)){
 		$error='provider_reconciliation_invalid_or_unauthorized';
 		return false;

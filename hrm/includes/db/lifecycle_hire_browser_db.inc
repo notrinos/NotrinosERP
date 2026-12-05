@@ -63,7 +63,7 @@ function hrm_lifecycle_hire_browser_idempotency_key($employee_id)
 {
     $employee_id = hrm_lifecycle_hire_browser_employee_code($employee_id);
     $actor = hrm_lifecycle_hire_browser_actor_id();
-    if ($employee_id === false || $actor <= 0 || !hrm_lifecycle_hire_payload_permission())
+    if ($employee_id === false || $actor <= 0 || !current_user_has_access('SA_EMPLOYEE'))
         return false;
     $store =& hrm_lifecycle_hire_browser_session_store();
     $slot = hash('sha256', $employee_id);

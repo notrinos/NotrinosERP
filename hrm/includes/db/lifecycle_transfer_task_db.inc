@@ -28,11 +28,6 @@ if (!defined('HRM_LIFECYCLE_TRANSFER_TASK_CODE'))
 if (!defined('HRM_LIFECYCLE_TRANSFER_TASK_REASON'))
     define('HRM_LIFECYCLE_TRANSFER_TASK_REASON', 'hrm_fnd_005_employee_transfer_task_writer');
 
-function hrm_lifecycle_transfer_task_permission()
-{
-    return function_exists('user_check_access') && user_check_access('SA_EMPTRANSFER');
-}
-
 /**
  * Lock and validate one accepted Employee Transfer lifecycle command plus its
  * command-owned central approval draft. Only a completed row-version 2 command
@@ -80,7 +75,7 @@ function hrm_lifecycle_transfer_task_row_for_update($command_id)
 function get_hrm_lifecycle_employee_transfer_task($command_id)
 {
     $command_id = parse_positive_integer($command_id);
-    if ($command_id === false || !hrm_lifecycle_transfer_task_permission())
+    if ($command_id === false || !current_user_has_access('SA_EMPTRANSFER'))
         return false;
     $result = db_query("SELECT lifecycle_task_id,lifecycle_command_id,task_code,task_status,"
         ."confidentiality_class,retention_locked,row_version,created_at,created_by,completed_at,completed_by "
@@ -162,7 +157,7 @@ function hrm_lifecycle_transfer_task_audit($action, $task, $command)
  */
 function create_hrm_lifecycle_employee_transfer_task($command_id)
 {
-    if (!hrm_lifecycle_transfer_task_permission())
+    if (!current_user_has_access('SA_EMPTRANSFER'))
         return false;
     $actor = current_user_id_or_zero();
     $command_id = parse_positive_integer($command_id);
@@ -210,7 +205,7 @@ function create_hrm_lifecycle_employee_transfer_task($command_id)
  */
 function complete_hrm_lifecycle_employee_transfer_task($command_id)
 {
-    if (!hrm_lifecycle_transfer_task_permission())
+    if (!current_user_has_access('SA_EMPTRANSFER'))
         return false;
     $actor = current_user_id_or_zero();
     $command_id = parse_positive_integer($command_id);

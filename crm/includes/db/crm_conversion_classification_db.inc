@@ -35,6 +35,7 @@
  */
 require_once __DIR__.'/../../../tracking/includes/tracking_source_revision.inc';
 require_once __DIR__.'/../../../tracking/includes/tracking_category_policy.inc';
+require_once(__DIR__.'/../../../includes/value_helpers.inc');
 
 if (!defined('CRM_CONVERSION_ANCHOR'))
 	define('CRM_CONVERSION_ANCHOR', 9058);
@@ -57,16 +58,6 @@ if (!defined('CRM_CONVERSION_CUSTOMER_AREA'))
 function crm_conversion_ready()
 {
 	return dimension_source_revision_schema_ready() === true;
-}
-
-/**
- * May the active user create or link a customer (the authoritative customer-master writer area)?
- *
- * @return bool
- */
-function crm_conversion_can_manage_customer()
-{
-	return function_exists('user_check_access') && user_check_access(CRM_CONVERSION_CUSTOMER_AREA);
 }
 
 /**
@@ -365,7 +356,7 @@ function crm_conversion_read_customer($customer_id)
  */
 function crm_convert_lead_to_customer($lead_id, $input, $decision, $companions = null)
 {
-	if (!crm_conversion_can_manage_customer())
+	if (!current_user_has_access(CRM_CONVERSION_CUSTOMER_AREA))
 		throw new DimensionFinancialReferenceWriteException(_('You are not authorized to create customers.'));
 	if (!is_array($input) || !isset($input['customer_name']) || trim($input['customer_name']) === ''
 		|| (int)$input['sales_type'] < 1 || (int)$input['payment_terms'] < 1)
@@ -432,7 +423,7 @@ function crm_convert_lead_to_customer($lead_id, $input, $decision, $companions =
  */
 function crm_convert_lead_link_customer($lead_id, $customer_id)
 {
-	if (!crm_conversion_can_manage_customer())
+	if (!current_user_has_access(CRM_CONVERSION_CUSTOMER_AREA))
 		throw new DimensionFinancialReferenceWriteException(_('You are not authorized to link customers.'));
 	if (!begin_transaction())
 		throw new DimensionFinancialReferenceWriteException(_('The lead link could not start a transaction.'));
@@ -626,7 +617,7 @@ function crm_conversion_follow_up_queue($limit = CRM_CONVERSION_QUEUE_LIMIT)
 	$rows = db_query('SELECT DISTINCT document_key FROM '.TB_PREF.'dimension_source_revisions WHERE source_family='
 		.db_escape(CRM_CONVERSION_FAMILY).' AND trans_type='.(int)CRM_CONVERSION_ANCHOR
 		." AND line_kind='header' ORDER BY CAST(document_key AS UNSIGNED) DESC LIMIT ".$limit);
-	$can_name = crm_conversion_can_manage_customer();
+	$can_name = current_user_has_access(CRM_CONVERSION_CUSTOMER_AREA);
 	while ($rows && ($row = db_fetch_assoc($rows))) {
 		try {
 			$history = crm_conversion_history($row['document_key'], CRM_CONVERSION_ANCHOR);

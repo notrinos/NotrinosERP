@@ -5,6 +5,7 @@
  * Values are never returned. Unknown/nested JSON remains opaque compatibility
  * custody and no Typed Attribute row is created by this boundary.
  */
+require_once(__DIR__.'/../../../includes/value_helpers.inc');
 if (!function_exists('hrm_compatibility_profile_current'))
     include_once($path_to_root.'/hrm/includes/db/employee_compatibility_profile_db.inc');
 if (!function_exists('get_hrm_typed_attribute_legacy_mapping_as_of'))
@@ -39,7 +40,7 @@ function hrm_typed_attribute_legacy_custom_data_inventory_decode($raw)
 /** Inventory exactly one current legacy Employee/Worker pair without exposing values. */
 function get_hrm_typed_attribute_legacy_custom_data_inventory($employee_number, $as_of)
 {
-    if (!hrm_typed_attribute_legacy_mapping_user_can_view() || (int)$employee_number <= 0)
+    if (!current_user_has_access('SA_HRM_VIEW_TYPED_ATTRIBUTE_LEGACY_MAPPING') || (int)$employee_number <= 0)
         return false;
     $as_of = hrm_typed_attribute_legacy_mapping_date($as_of, false);
     if ($as_of === false) return false;

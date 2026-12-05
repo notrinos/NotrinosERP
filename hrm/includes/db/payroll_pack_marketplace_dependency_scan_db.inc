@@ -1,5 +1,6 @@
 <?php
 /** PAY-ECO-001 deterministic dependency-integrity scan writer. */
+require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 include_once($path_to_root.'/includes/payroll_pack_marketplace_contract.inc');
 include_once(dirname(__FILE__).'/payroll_pack_marketplace_sandbox_db.inc');
 
@@ -145,7 +146,7 @@ function pay_eco_001_write_dependency_scan($request,&$error,$now_epoch=null)
           .','.pay_ctry_001_sql_hex($scan['dependency_result']).','.pay_ctry_001_sql_hex($scan['vulnerability_result']).','
           .pay_ctry_001_sql_hex($scan['result']).','.pay_ctry_001_sql_hex($scan['findings_sha256']).','.$actor.','.pay_ctry_001_sql_hex($now)
           .','.pay_ctry_001_sql_hex($scan['scan_sha256']).','.pay_ctry_001_sql_hex($now).')';
-        if(!db_query($sql)){$error='dependency_scan_insert_failed';break;}$id=pay_ctry_001_insert_id();if($id<=0){$error='dependency_scan_identity_missing';break;}
+        if(!db_query($sql)){$error='dependency_scan_insert_failed';break;}$id=db_insert_id_or_zero();if($id<=0){$error='dependency_scan_identity_missing';break;}
         if(!pay_eco_001_onboarding_audit('pay_eco_dependency_scan',array('dependency_scan_id'=>$id),'pay.eco.dependency_scan.appended',
           'dependency_integrity_scanned',array('catalog_candidate_id'=>(int)$scan['catalog_candidate_id'],'result'=>$scan['result'],
           'dependency_result'=>$scan['dependency_result'],'vulnerability_result'=>'incomplete','vulnerability_intelligence_unconfigured'=>true,

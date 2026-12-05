@@ -34,41 +34,17 @@ function pay_ai_001_runtime_optional_one($sql)
     return db_fetch_assoc($result);
 }
 
-/** @return int */
-function pay_ai_001_runtime_company_id()
-{
-    return function_exists('hrm_anl_001_runtime_company_id') ? hrm_anl_001_runtime_company_id() : -1;
-}
-
-/** @return int */
-function pay_ai_001_runtime_actor_id()
-{
-    return function_exists('current_user_id_or_zero') ? current_user_id_or_zero() : 0;
-}
-
-/** @return string|false */
-function pay_ai_001_runtime_database_version()
-{
-    return function_exists('hrm_anl_001_runtime_database_version') ? hrm_anl_001_runtime_database_version() : false;
-}
-
-/** @return bool */
-function pay_ai_001_runtime_has_access()
-{
-    return function_exists('user_check_access') && user_check_access('SA_HRMREPORTS');
-}
-
 /** @return bool */
 function pay_ai_001_runtime_custody_ready(&$error)
 {
-    $version = pay_ai_001_runtime_database_version();
+    $version = current_database_version();
     if (!is_string($version) || !pay_ai_001_review_workflow_required_for_database_version($version))
         return pay_ai_001_runtime_fail($error, 'ai_review_workflow_not_active');
     if (!pay_ai_001_operational_runtime_allowed_for_database_version($version))
         return pay_ai_001_runtime_fail($error, pay_ai_001_company_opted_out() ? 'ai_company_opted_out' : 'ai_runtime_globally_disabled');
-    if (!pay_ai_001_runtime_has_access())
+    if (!current_user_has_access('SA_HRMREPORTS'))
         return pay_ai_001_runtime_fail($error, 'permission_denied');
-    if (pay_ai_001_runtime_company_id() < 0 || pay_ai_001_runtime_actor_id() <= 0)
+    if (current_company_id_or_minus_one() < 0 || current_user_id_or_zero() <= 0)
         return pay_ai_001_runtime_fail($error, 'authenticated_scope_required');
     if (pay_ai_001_external_provider_execution_allowed())
         return pay_ai_001_runtime_fail($error, 'external_provider_boundary_invalid');
@@ -101,8 +77,8 @@ function pay_ai_001_record_deterministic_output($capability, array $fact, array 
         || !preg_match('/^[a-f0-9]{64}$/D', (string)$result['baseline_sha256']))
         return pay_ai_001_runtime_fail($error, 'ai_output_evidence_invalid');
 
-    $company = pay_ai_001_runtime_company_id();
-    $actor = pay_ai_001_runtime_actor_id();
+    $company = current_company_id_or_minus_one();
+    $actor = current_user_id_or_zero();
     $metric_key = isset($fact['metric_key']) ? (string)$fact['metric_key'] : '';
     $object_scope_sha256 = pay_ai_001_runtime_hash(array('company_id'=>$company,'metric_key'=>$metric_key));
     $field_scope_sha256 = pay_ai_001_runtime_hash(array('fields'=>array('metric_key','current_value','baseline_value','status_code')));
@@ -208,7 +184,7 @@ function pay_ai_001_run_headcount_assistance($capability, $current_as_of_utc, $b
         'authorized'=>true,
         'opted_out'=>false,
     );
-    $version = pay_ai_001_runtime_database_version();
+    $version = current_database_version();
     $result = pay_ai_001_execute_deterministic_assistance($version, $capability, array($fact), $error);
     if ($result === false) return false;
     $custody = pay_ai_001_record_deterministic_output($capability, $fact, $result, $error);
@@ -244,8 +220,8 @@ function pay_ai_001_record_output_review($ai_output_id, $disposition_code, $reas
         || !in_array((string)$reason_code, pay_ai_001_review_reason_codes(), true))
         return pay_ai_001_runtime_fail($error, 'ai_review_input_invalid');
 
-    $company = pay_ai_001_runtime_company_id();
-    $actor = pay_ai_001_runtime_actor_id();
+    $company = current_company_id_or_minus_one();
+    $actor = current_user_id_or_zero();
     global $transaction_level;
     if (!empty($transaction_level)) return pay_ai_001_runtime_fail($error, 'ai_review_owned_transaction_required');
     begin_transaction();

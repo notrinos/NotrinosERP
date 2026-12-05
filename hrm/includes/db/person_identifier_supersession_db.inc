@@ -1,5 +1,6 @@
 <?php
 /** HRM-FND-004 governed identifier supersession command. */
+require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
 $hrm_identifier_supersession_root = isset($path_to_root) ? $path_to_root : dirname(dirname(dirname(__DIR__)));
 foreach (array(
@@ -177,7 +178,7 @@ function supersede_hrm_person_identifier($predecessor_id, $predecessor_row_versi
             .($normalized_valid_to===null?'NULL':db_escape($normalized_valid_to)).','.db_escape($now).",NULL,'governed_supersession','unverified','', 'unapproved',1,"
             .$predecessor_id.','.$actor.")";
         if (!db_query($sql,'could not create governed identifier successor')) break;
-        $successor_id = function_exists('db_insert_id') ? (int)db_insert_id() : 0;
+        $successor_id = db_insert_id_or_zero();
         if ($successor_id <= 0) break;
         if (append_domain_audit_event(array(
             'company_id'=>$company,'legal_entity_id'=>0,'entity_type'=>'hrm_person_identifier_supersession',

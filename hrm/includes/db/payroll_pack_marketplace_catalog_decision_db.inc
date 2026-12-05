@@ -1,5 +1,6 @@
 <?php
 /** PAY-ECO-001 catalog decision governance writer. */
+require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 include_once($path_to_root.'/includes/payroll_pack_marketplace_contract.inc');
 include_once(dirname(__FILE__).'/payroll_pack_marketplace_onboarding_db.inc');
 
@@ -107,7 +108,7 @@ function pay_eco_001_write_catalog_decision($request,&$error,$now_epoch=null)
           .','.pay_ctry_001_sql_hex($decision['vulnerability_snapshot_sha256']).','.pay_ctry_001_sql_hex($decision['decision_reason_sha256'])
           .','.$maker.','.$checker.','.pay_ctry_001_sql_hex($now).','.pay_ctry_001_sql_hex($decision['decision_sha256']).','
           .pay_ctry_001_sql_hex($now).')';
-        if(!db_query($sql)){$error='catalog_decision_insert_failed';break;}$id=pay_ctry_001_insert_id();if($id<=0){$error='catalog_decision_identity_missing';break;}
+        if(!db_query($sql)){$error='catalog_decision_insert_failed';break;}$id=db_insert_id_or_zero();if($id<=0){$error='catalog_decision_identity_missing';break;}
         if(!pay_eco_001_onboarding_audit('pay_eco_catalog_decision',array('catalog_decision_id'=>$id),'pay.eco.catalog_decision.appended',
           'catalog_review_decision_recorded',array('catalog_candidate_id'=>(int)$decision['catalog_candidate_id'],'artifact_admission_id'=>(int)$admission['artifact_admission_id'],
           'decision'=>(string)$decision['decision'],'maker_id'=>$maker,'checker_id'=>$checker,'decision_sha256'=>(string)$decision['decision_sha256'],

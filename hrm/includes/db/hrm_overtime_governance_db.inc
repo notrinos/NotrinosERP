@@ -5,7 +5,6 @@ include_once(dirname(dirname(__FILE__)).'/time/hrm_overtime_contract.inc');
 include_once(dirname(__FILE__).'/hrm_time_governance_db.inc');
 include_once(dirname(__FILE__).'/payroll_element_governance_db.inc');
 function hrm_tim_002_actor(){return current_user_id_or_zero();}
-function hrm_tim_002_access($a){return function_exists('user_check_access')&&user_check_access($a);}
 function hrm_tim_002_insert_idempotent($table,$id,$hashcol,$hash,$sql,&$error){return hrm_tim_001_insert_idempotent($table,$id,$hashcol,$hash,$sql,$error);}
 function hrm_tim_002_sql_nullable($v){return $v===null?'NULL':db_escape($v);}
 function hrm_tim_002_resolve_legacy_employee_assignment($employee_id,$date,$for_update=false,&$error=null)
@@ -20,7 +19,7 @@ function hrm_tim_002_resolve_legacy_employee_assignment($employee_id,$date,$for_
 }
 function hrm_tim_002_create_overtime_policy(array $x,array $rules,&$error=null)
 {
-    $error=null;$actor=hrm_tim_002_actor();if($actor<=0||!hrm_tim_002_access('SA_HRM_MANAGE_OVERTIME_POLICY')){$error='access_denied';return false;}$desc=hrm_tim_002_policy_descriptor($x+array('created_by'=>$actor),$error);if($desc===false||!$rules){$error=$error?:'policy_rules_missing';return false;}
+    $error=null;$actor=hrm_tim_002_actor();if($actor<=0||!current_user_has_access('SA_HRM_MANAGE_OVERTIME_POLICY')){$error='access_denied';return false;}$desc=hrm_tim_002_policy_descriptor($x+array('created_by'=>$actor),$error);if($desc===false||!$rules){$error=$error?:'policy_rules_missing';return false;}
     begin_transaction();
     $q=db_query('SELECT policy_id FROM '.TB_PREF.'hrm_time_overtime_policies WHERE policy_sha256='.db_escape($desc['policy_sha256'])
       .' LIMIT 2 FOR UPDATE');
@@ -151,7 +150,7 @@ function hrm_tim_002_create_import_connector(array $x,&$error=null)
 {
     $error=null;
     $actor=hrm_tim_002_actor();
-    if($actor<=0||!hrm_tim_002_access('SA_HRM_MANAGE_TIME_CONNECTOR')){
+    if($actor<=0||!current_user_has_access('SA_HRM_MANAGE_TIME_CONNECTOR')){
       $error='access_denied';
       return false;
     }
@@ -237,7 +236,7 @@ function hrm_tim_002_import_batch_summary($batch_id)
 function hrm_tim_002_process_csv_import($tmp_path,$original_name,$connector_key,$source_batch_key,$command_key,&$error=null,$retry_of_batch_id=null)
 {
     $error=null;$actor=hrm_tim_002_actor();
-    if($actor<=0||!hrm_tim_002_access('SA_HRM_INGEST_TIME_IMPORT')||!hrm_tim_002_access('SA_HRM_INGEST_TIME')){$error='access_denied';return false;}
+    if($actor<=0||!current_user_has_access('SA_HRM_INGEST_TIME_IMPORT')||!current_user_has_access('SA_HRM_INGEST_TIME')){$error='access_denied';return false;}
     $ck=hrm_tim_002_source_key($connector_key,64);$bk=hrm_tim_002_source_key($source_batch_key,128);$cmd=hrm_tim_002_source_key($command_key,128);
     $retry=$retry_of_batch_id===null||$retry_of_batch_id===''?null:(int)$retry_of_batch_id;
     if($ck===false||$bk===false||$cmd===false||($retry!==null&&$retry<=0)||!is_file($tmp_path)||is_link($tmp_path)){$error='import_identity_or_file_invalid';return false;}

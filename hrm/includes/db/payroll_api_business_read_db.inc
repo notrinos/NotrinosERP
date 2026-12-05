@@ -1,5 +1,6 @@
 <?php
 /** PAY-API-001 governed payroll-period summary dispatcher and response-audit runtime. */
+require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
 include_once($path_to_root.'/includes/payroll_api_business_read.inc');
 include_once(dirname(__FILE__).'/payroll_api_runtime_db.inc');
@@ -17,7 +18,7 @@ function pay_api_001_record_read_response_audit(array $event,&$error=null)
     if(($outcome==='returned'&&$rows!==1)||($outcome==='not_found'&&$rows!==0)){$error='read_response_audit_outcome_cardinality_invalid';return false;}
     $now=isset($event['occurred_at'])&&is_string($event['occurred_at'])?pay_api_001_provisioning_datetime($event['occurred_at']):pay_api_001_runtime_now();if($now===false){$error='read_response_audit_time_invalid';return false;}
     $sha=pay_api_001_provisioning_hash(array('api_read_request_id'=>$request,'company_id'=>$company,'resource_key_sha256'=>$event['resource_key_sha256'],'object_scope_sha256'=>$event['object_scope_sha256'],'outcome_code'=>$outcome,'payload_sha256'=>$payload,'row_count'=>$rows));
-    $manage=pay_api_001_runtime_manage_transaction();if($manage)begin_transaction();
+    $manage=!db_transaction_is_open();if($manage)begin_transaction();
     $parent=db_query('SELECT api_read_request_id FROM '.TB_PREF.'hrm_pay_api_001_read_requests WHERE api_read_request_id='
       .$request.' AND company_id='.$company.' AND method=\'GET\' AND resource_key_sha256='.db_escape($event['resource_key_sha256'])
       .' AND outcome_code=\'readonly_preroute_allowed\' AND api_authn_decision_id IS NOT NULL AND api_principal_id IS NOT NULL AND api_resource_id IS NOT NULL AND api_rate_limit_decision_id IS NOT NULL LIMIT 2 FOR UPDATE');

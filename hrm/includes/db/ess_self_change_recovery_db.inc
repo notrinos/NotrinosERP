@@ -66,7 +66,7 @@ function reject_hrm_ess_self_profile_change($request_id, $reason_code)
 function cancel_hrm_ess_self_profile_change($request_id, $reason_code)
 {
     $actor=current_user_id_or_zero(); $request_id=(int)$request_id; $reason_code=(string)$reason_code;
-    if ($actor<=0 || $request_id<=0 || !hrm_ess_self_change_user_can_request()
+    if ($actor<=0 || $request_id<=0 || !current_user_has_access('SA_HRM_ESS_REQUEST_SELF_PROFILE_CHANGE')
         || !hrm_ess_self_change_terminal_reason_is_valid($reason_code)) return false;
     begin_transaction();
     $request=get_hrm_ess_self_change_request($request_id,true);

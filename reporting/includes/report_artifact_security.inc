@@ -11,6 +11,7 @@
  * permission revocation, role change or company switch invalidates outstanding
  * grants before the file is served.
  */
+require_once(__DIR__.'/../../includes/value_helpers.inc');
 require_once dirname(__FILE__).'/report_access_scope.inc';
 
 define('REPORT_ARTIFACT_TTL_SECONDS', 180);
@@ -36,8 +37,7 @@ function report_artifact_company_id() {
 	$principal = report_access_principal();
 	if ($principal['company_id'] >= 0)
 		return $principal['company_id'];
-	return isset($_SESSION['wa_current_user']->company)
-		? (int)$_SESSION['wa_current_user']->company : -1;
+	return current_company_id_or_minus_one();
 }
 
 /**

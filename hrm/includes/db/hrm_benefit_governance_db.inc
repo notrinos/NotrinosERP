@@ -4,7 +4,6 @@ include_once(dirname(__FILE__).'/../benefits/hrm_benefit_contract.inc');
 include_once(dirname(__FILE__).'/hrm_benefit_legacy_guard_db.inc');
 include_once(dirname(__FILE__).'/hrm_time_governance_db.inc');
 include_once(dirname(__FILE__).'/payroll_element_governance_db.inc');
-function hrm_ben_001_access($a){return function_exists('user_check_access')&&user_check_access($a);}
 function hrm_ben_001_insert_idempotent($table,$id,$sha_col,$sha,$sql,&$error){
 	$q=db_query('SELECT '.$id.','.$sha_col.' FROM '.TB_PREF.$table.' WHERE '.$sha_col.'='.db_escape($sha).' LIMIT 2 FOR UPDATE');
 	if(!$q||db_num_rows($q)>1){

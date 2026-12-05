@@ -7,6 +7,7 @@
  * pre-designated target's normal local password, creates one bounded level-one
  * durable session, and never grants a role/security area or payroll authority.
  */
+require_once(__DIR__.'/../includes/db/query_rows.inc');
 
 if (!defined('BREAK_GLASS_ACTIVATION_SCOPE'))
     define('BREAK_GLASS_ACTIVATION_SCOPE', 'security_recovery');
@@ -286,7 +287,7 @@ function break_glass_activate_designated_user($company, $user_id, $password, $re
             .(int)$designation['break_glass_designation_id'].",".$user_id.",".db_escape(BREAK_GLASS_ACTIVATION_SCOPE).",".db_escape(BREAK_GLASS_ACTIVATION_AUTH_METHOD).",".db_escape($reason).",".db_escape($ticket_hash).",".db_escape($activated_at).",".db_escape($expires_at).",NULL,1,NULL,NULL,NULL,1)";
         if (!db_query($insert,'could not reserve PAY-SEC-004 break-glass activation lease'))
             break;
-        $lease_id=function_exists('db_insert_id')?(int)db_insert_id():0;
+        $lease_id=db_insert_id_or_zero();
         if ($lease_id<=0)
             break;
         $idle_epoch=min($now+$requested_seconds,$now+session_registry_idle_lifetime(SESSION_REGISTRY_IDLE_LIFETIME));

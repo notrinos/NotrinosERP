@@ -11,12 +11,12 @@ include_once($path_to_root.'/hrm/includes/db/hrm_talent_performance_db.inc');
 /** @return bool */
 function hrm_tal_001_performance_workflow_ready($minimum_version, &$error)
 {
-    $version = hrm_tal_001_runtime_database_version();
+    $version = current_database_version();
     if (!is_string($version) || version_compare($version, (string)$minimum_version, '<'))
         return hrm_tal_001_catalog_fail($error, 'performance_workflow_not_active');
     if (!function_exists('user_check_access') || !user_check_access('SA_HRSETTINGS'))
         return hrm_tal_001_catalog_fail($error, 'permission_denied');
-    if (hrm_tal_001_runtime_company_id() < 0 || current_user_id_or_zero() <= 0)
+    if (current_company_id_or_minus_one() < 0 || current_user_id_or_zero() <= 0)
         return hrm_tal_001_catalog_fail($error, 'authenticated_scope_required');
     return true;
 }
@@ -24,7 +24,7 @@ function hrm_tal_001_performance_workflow_ready($minimum_version, &$error)
 /** @return array|false */
 function hrm_tal_001_performance_subject_locked($subject_id, &$error)
 {
-    $company = hrm_tal_001_runtime_company_id();
+    $company = current_company_id_or_minus_one();
     $result = db_query('SELECT * FROM '.TB_PREF.'hrm_tal_001_performance_review_subjects WHERE performance_review_subject_id='.(int)$subject_id.' AND company_id='.(int)$company.' LIMIT 2 FOR UPDATE');
     if (!$result || db_num_rows($result) !== 1)
         return hrm_tal_001_catalog_fail($error, 'performance_subject_missing_or_cross_company');
@@ -40,7 +40,7 @@ function hrm_tal_001_performance_allowed_workflow_transitions()
 /** @return string|false */
 function hrm_tal_001_performance_current_state_locked($subject_id, &$error)
 {
-    $company = hrm_tal_001_runtime_company_id();
+    $company = current_company_id_or_minus_one();
     $result = db_query('SELECT to_state_code FROM '.TB_PREF.'hrm_tal_001_performance_workflow_events WHERE company_id='.(int)$company.' AND performance_review_subject_id='.(int)$subject_id.' ORDER BY performance_workflow_event_id DESC LIMIT 1 FOR UPDATE');
     if (!$result || db_num_rows($result) > 1)
         return hrm_tal_001_catalog_fail($error, 'performance_workflow_state_lookup_failed');
@@ -53,7 +53,7 @@ function hrm_tal_001_performance_current_state_locked($subject_id, &$error)
 /** @return int|false */
 function hrm_tal_001_performance_assessment_count($subject_id, $role, &$error)
 {
-    $company = hrm_tal_001_runtime_company_id();
+    $company = current_company_id_or_minus_one();
     $where = $role === null ? '' : ' AND assessment_role_code='.db_escape($role);
     $result = db_query('SELECT COUNT(*) n FROM '.TB_PREF.'hrm_tal_001_performance_assessment_evidence WHERE company_id='.(int)$company.' AND performance_review_subject_id='.(int)$subject_id.$where);
     if (!$result || db_num_rows($result) !== 1) return hrm_tal_001_catalog_fail($error, 'performance_assessment_count_failed');
@@ -63,7 +63,7 @@ function hrm_tal_001_performance_assessment_count($subject_id, $role, &$error)
 /** @return array|false */
 function hrm_tal_001_append_performance_workflow_event($subject_id, $from, $to, $reason_sha, $aggregate, $basis_sha, &$error)
 {
-    $company = hrm_tal_001_runtime_company_id(); $actor = current_user_id_or_zero();
+    $company = current_company_id_or_minus_one(); $actor = current_user_id_or_zero();
     $occurred = gmdate('Y-m-d H:i:s');
     $payload = array('company_id'=>$company,'performance_review_subject_id'=>(int)$subject_id,'from_state_code'=>$from,'to_state_code'=>$to,
         'aggregate_rating_value'=>$aggregate,'rating_basis_sha256'=>$basis_sha,'reason_reference_sha256'=>$reason_sha,'actor_user_id'=>$actor,'occurred_at'=>$occurred);
@@ -85,7 +85,7 @@ function hrm_tal_001_append_performance_workflow_event($subject_id, $from, $to, 
 function hrm_tal_001_record_performance_workflow_transition($subject_id, $target_state, $reason_reference_sha256, &$error = null)
 {
     $error=null;
-    $version=hrm_tal_001_runtime_database_version();
+    $version=current_database_version();
     if(!is_string($version)||!hrm_tal_001_performance_workflow_writer_allowed_for_database_version($version)||!hrm_tal_001_performance_workflow_ready('1.0.964',$error)) return false;
     $subject_id=(int)$subject_id; $target=hrm_tal_001_token($target_state,24); $reason=hrm_tal_001_sha256($reason_reference_sha256);
     if($subject_id<=0||$target===false||!in_array($target,array('submitted','reviewed'),true)||$reason===false)
@@ -125,7 +125,7 @@ function hrm_tal_001_units_to_rating($units)
  */
 function hrm_tal_001_finalize_performance_review($subject_id, $reason_reference_sha256, &$error = null)
 {
-    $error=null;$version=hrm_tal_001_runtime_database_version();
+    $error=null;$version=current_database_version();
     if(!is_string($version)||!hrm_tal_001_performance_score_finalization_allowed_for_database_version($version)||!hrm_tal_001_performance_workflow_ready('1.0.965',$error)) return false;
     $subject_id=(int)$subject_id;$reason=hrm_tal_001_sha256($reason_reference_sha256);
     if($subject_id<=0||$reason===false)return hrm_tal_001_catalog_fail($error,'performance_finalization_invalid');
@@ -135,7 +135,7 @@ function hrm_tal_001_finalize_performance_review($subject_id, $reason_reference_
     if($from!=='reviewed'){cancel_transaction();return hrm_tal_001_catalog_fail($error,'performance_finalization_requires_reviewed_state');}
     $cycle=hrm_tal_001_performance_cycle_by_id((int)$subject['performance_cycle_definition_id'],$error);if($cycle===false){cancel_transaction();return false;}
     if((string)$cycle['rating_scale_code']==='none'){cancel_transaction();return hrm_tal_001_catalog_fail($error,'performance_finalization_requires_numeric_scale');}
-    $company=hrm_tal_001_runtime_company_id();
+    $company=current_company_id_or_minus_one();
     $q=db_query('SELECT performance_assessment_evidence_id,assessment_role_code,dimension_code,rating_value,evidence_sha256 FROM '
       .TB_PREF.'hrm_tal_001_performance_assessment_evidence WHERE company_id='.(int)$company.' AND performance_review_subject_id='
       .$subject_id." AND assessment_role_code IN ('manager','reviewer') AND rating_value IS NOT NULL ORDER BY performance_assessment_evidence_id ASC FOR UPDATE");

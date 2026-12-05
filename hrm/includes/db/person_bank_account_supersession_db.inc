@@ -6,6 +6,7 @@
  * only. It never changes legacy employee bank/payment authority, never reveals
  * a stored bank value, and never promotes verification or approval state.
  */
+require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
 $hrm_person_bank_supersession_root = isset($path_to_root)
     ? $path_to_root : dirname(dirname(dirname(__DIR__)));
@@ -268,7 +269,7 @@ function supersede_hrm_person_bank_account($predecessor_id, $predecessor_row_ver
             .",NULL,'governed_supersession',".$actor.")";
         if (!db_query($sql, 'could not create governed bank-account successor'))
             break;
-        $successor_id = function_exists('db_insert_id') ? (int)db_insert_id() : 0;
+        $successor_id = db_insert_id_or_zero();
         if ($successor_id <= 0)
             break;
         if (append_domain_audit_event(array(

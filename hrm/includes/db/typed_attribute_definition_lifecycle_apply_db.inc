@@ -22,7 +22,7 @@ function hrm_typed_attribute_definition_lifecycle_apply($pending_version_id)
 {
     $pending_version_id=parse_positive_integer_strict($pending_version_id,false);
     $checker_id=function_exists('hrm_person_worker_actor_id')?hrm_person_worker_actor_id():0;
-    if($pending_version_id===false||$checker_id<=0||!hrm_typed_attribute_definition_lifecycle_user_can_approve())return false;
+    if($pending_version_id===false||$checker_id<=0||!current_user_has_access('SA_HRM_APPROVE_TYPED_ATTRIBUTE_DEFINITION_LIFECYCLE'))return false;
     begin_transaction();$ok=true;$return_id=false;$definition_id=0;$rows=array();$successor=array();$leaf_ids=array();$max_version=0;
     $lookup=db_query('SELECT definition_id FROM '.TB_PREF.'hrm_attribute_definition_versions WHERE definition_version_id='.(int)$pending_version_id.' LIMIT 2','could not locate Typed Attribute lifecycle request');
     if(!$lookup||db_num_rows($lookup)!==1)$ok=false;else{$z=db_fetch_assoc($lookup);$definition_id=(int)$z['definition_id'];}

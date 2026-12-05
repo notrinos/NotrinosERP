@@ -59,7 +59,7 @@ function hrm_lifecycle_hire_csv_retry_key($employee_id)
 {
     $employee_id = hrm_lifecycle_hire_csv_employee_code($employee_id);
     if ($employee_id === false || current_user_id_or_zero() <= 0
-        || !hrm_lifecycle_hire_payload_permission())
+        || !current_user_has_access('SA_EMPLOYEE'))
         return false;
     $store =& hrm_lifecycle_hire_csv_session_store();
     $slot = hrm_lifecycle_hire_csv_slot($employee_id);
@@ -201,7 +201,7 @@ function hrm_lifecycle_hire_csv_submit_one($item)
 function submit_hrm_lifecycle_employee_hire_csv_batch($rows)
 {
     $plan = hrm_lifecycle_hire_csv_batch_plan($rows);
-    if ($plan === false || !hrm_lifecycle_hire_payload_permission()
+    if ($plan === false || !current_user_has_access('SA_EMPLOYEE')
         || !hrm_lifecycle_hire_approval_workflow_is_maker_checker())
         return false;
     $results = array();

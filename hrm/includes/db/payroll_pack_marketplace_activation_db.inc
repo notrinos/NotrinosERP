@@ -1,5 +1,6 @@
 <?php
 /** PAY-ECO-001 governed marketplace linkage to existing PAY-CTRY-002 installation/activation custody. */
+require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 include_once($path_to_root.'/includes/payroll_pack_marketplace_contract.inc');
 include_once($path_to_root.'/includes/payroll_country_activation_contract.inc');
 include_once(dirname(__FILE__).'/payroll_pack_marketplace_catalog_publication_db.inc');
@@ -61,7 +62,7 @@ function pay_eco_001_record_marketplace_installation($request,&$error,$now_epoch
           .(int)$e['catalog_publication_id'].','.(int)$e['site_installation_id'].','.(int)$e['pack_version_id'].','.pay_ctry_001_sql_hex($e['publication_sha256'])
           .','.pay_ctry_001_sql_hex($e['receipt_sha256']).','.$actor.','.pay_ctry_001_sql_hex($nowSql).','.pay_ctry_001_sql_hex($e['marketplace_installation_sha256'])
           .','.pay_ctry_001_sql_hex($nowSql).')';
-        if(!db_query($sql)){$error='marketplace_installation_insert_failed';break;}$id=pay_ctry_001_insert_id();if($id<=0){$error='marketplace_installation_identity_missing';break;}
+        if(!db_query($sql)){$error='marketplace_installation_insert_failed';break;}$id=db_insert_id_or_zero();if($id<=0){$error='marketplace_installation_identity_missing';break;}
         if(!pay_eco_001_marketplace_audit('pay_eco_marketplace_installation',$id,'pay.eco.marketplace_installation.linked',
           array('catalog_publication_id'=>(int)$e['catalog_publication_id'],'site_installation_id'=>(int)$e['site_installation_id'],
           'pack_version_id'=>(int)$e['pack_version_id'],'direct_installation_authority'=>false,'automatic_activation'=>false,
@@ -118,7 +119,7 @@ function pay_eco_001_record_marketplace_company_activation($request,&$error,$now
           .','.pay_ctry_001_sql_hex((string)$row['effective_from']).','.$to.','.pay_ctry_001_sql_hex($e['activation_sha256'])
           .','.pay_ctry_001_sql_hex($e['binding_sha256']).','.$actor.','.pay_ctry_001_sql_hex($nowSql).','.pay_ctry_001_sql_hex($e['marketplace_activation_sha256'])
           .','.pay_ctry_001_sql_hex($nowSql).')';
-        if(!db_query($sql)){$error='marketplace_activation_insert_failed';break;}$id=pay_ctry_001_insert_id();if($id<=0){$error='marketplace_activation_identity_missing';break;}
+        if(!db_query($sql)){$error='marketplace_activation_insert_failed';break;}$id=db_insert_id_or_zero();if($id<=0){$error='marketplace_activation_identity_missing';break;}
         if(!pay_eco_001_marketplace_audit('pay_eco_marketplace_activation',$id,'pay.eco.marketplace_activation.linked',array('marketplace_installation_id'=>(int)$mi['marketplace_installation_id'],
           'activation_id'=>(int)$row['activation_id'],'binding_id'=>(int)$row['binding_id'],'company_id'=>(int)$row['company_id'],
           'scope_type'=>(string)$row['scope_type'],'runtime_guarded'=>true,'direct_company_activation_authority'=>false,'payroll_authority'=>false,

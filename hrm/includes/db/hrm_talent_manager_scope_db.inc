@@ -13,12 +13,12 @@ include_once($path_to_root.'/hrm/includes/db/hrm_self_service_context_db.inc');
 function hrm_tal_001_manager_scope_subjects($as_of, &$error = null)
 {
     $error = null;
-    $version = hrm_tal_001_runtime_database_version();
+    $version = current_database_version();
     if (!is_string($version) || !hrm_tal_001_manager_scope_allowed_for_database_version($version))
         return hrm_tal_001_catalog_fail($error, 'manager_scope_not_active');
     if (!function_exists('user_check_access') || !user_check_access('SA_HRM_ESS_VIEW_TEAM'))
         return hrm_tal_001_catalog_fail($error, 'permission_denied');
-    if (hrm_tal_001_runtime_company_id() < 0 || current_user_id_or_zero() <= 0)
+    if (current_company_id_or_minus_one() < 0 || current_user_id_or_zero() <= 0)
         return hrm_tal_001_catalog_fail($error, 'authenticated_scope_required');
     if (!function_exists('hrm_ess_002_date') || !function_exists('hrm_ess_002_today')
         || !function_exists('get_hrm_ess_002_current_manager_scope'))

@@ -1,5 +1,6 @@
 <?php
 /** PAY-API-001 machine authentication, read authority and atomic read-rate runtime service. */
+require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
 include_once($path_to_root.'/includes/payroll_api_provisioning.inc');
 include_once($path_to_root.'/includes/payroll_api_rate_limit.inc');
@@ -7,12 +8,8 @@ include_once($path_to_root.'/includes/payroll_api_contract.inc');
 
 function pay_api_001_runtime_company(){return isset($_SESSION['wa_current_user']->company)?pay_api_001_uint_value($_SESSION['wa_current_user']->company,true,4294967295):false;}
 function pay_api_001_runtime_require_company($company,&$error){$current=pay_api_001_runtime_company();if($current===false||$current!==pay_api_001_uint_value($company,true,4294967295)){$error='company_scope_denied';return false;}return true;}
-function pay_api_001_runtime_access($token){return function_exists('user_check_access')&&user_check_access($token);}
-function pay_api_001_runtime_manage_transaction(){return empty($GLOBALS['transaction_level']);}
 function pay_api_001_runtime_one($sql,$message){$q=db_query($sql,$message);return $q&&db_num_rows($q)===1?db_fetch_assoc($q):false;}
 function pay_api_001_runtime_now(){return gmdate('Y-m-d H:i:s');}
-/** Return the configured company database version for runtime authority checks. */
-function pay_api_001_runtime_database_version(){if(!function_exists('get_company_pref'))return false;$v=get_company_pref('version_id',true);return is_string($v)?$v:false;}
 
 function pay_api_001_rate_limit_runtime_core($company_id,$api_principal_id,$api_resource_id,$api_rate_limit_policy_id,$correlation_sha256,$unix_time,$require_browser_company,$api_principal_scope_id,&$error)
 {
@@ -23,7 +20,7 @@ function pay_api_001_rate_limit_runtime_core($company_id,$api_principal_id,$api_
     $scope_id=$api_principal_scope_id===null?null:pay_api_001_positive_id($api_principal_scope_id);
     if($principal===false||$resource===false||$policy_id===false||($api_principal_scope_id!==null&&$scope_id===false)||!is_sha256_hex($correlation_sha256)){$error='rate_limit_input_invalid';return false;}
     $t=$unix_time===null?time():pay_api_001_uint_value($unix_time,true,PHP_INT_MAX);if($t===false){$error='rate_limit_clock_invalid';return false;}
-    $manage=pay_api_001_runtime_manage_transaction();if($manage)begin_transaction();
+    $manage=!db_transaction_is_open();if($manage)begin_transaction();
     $pr=pay_api_001_runtime_one('SELECT company_id,principal_status FROM '.TB_PREF.'hrm_pay_api_001_machine_principals WHERE api_principal_id='.$principal.' LIMIT 2 FOR UPDATE','could not lock PAY-API-001 principal for rate limit');
     $rs=pay_api_001_runtime_one('SELECT api_resource_id,read_capable,command_capable FROM '.TB_PREF.'hrm_pay_api_001_resources WHERE api_resource_id='.$resource.' LIMIT 2 FOR UPDATE','could not lock PAY-API-001 resource for rate limit');
     $pol=pay_api_001_runtime_one('SELECT * FROM '.TB_PREF.'hrm_pay_api_001_rate_limit_policies WHERE api_rate_limit_policy_id='.$policy_id.' AND api_resource_id='.$resource.' AND action_code=\'read\' LIMIT 2 FOR UPDATE','could not lock PAY-API-001 rate policy');
@@ -95,7 +92,7 @@ function pay_api_001_authenticate_machine_credential($company_id,$credential_key
     $key=pay_api_001_provisioning_token($credential_key,128,'/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/D');
     $t=$unix_time===null?time():pay_api_001_uint_value($unix_time,true,PHP_INT_MAX);
     if($company===false||$key===false||!is_string($presented_secret)||$presented_secret===''||strlen($presented_secret)>4096||!is_sha256_hex($correlation_sha256)||$t===false){$error='authentication_input_invalid';return false;}
-    $key_sha=hash('sha256',$key);$manage=pay_api_001_runtime_manage_transaction();if($manage)begin_transaction();
+    $key_sha=hash('sha256',$key);$manage=!db_transaction_is_open();if($manage)begin_transaction();
     $rq=db_query('SELECT * FROM '.TB_PREF.'hrm_pay_api_001_authn_decisions WHERE company_id='.$company.' AND correlation_sha256='.db_escape($correlation_sha256).' LIMIT 2 FOR UPDATE');
     if(!$rq||db_num_rows($rq)>1){if($manage)cancel_transaction();$error='authentication_replay_state_invalid';return false;}
     if(db_num_rows($rq)===1){

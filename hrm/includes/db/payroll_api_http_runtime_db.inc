@@ -1,5 +1,6 @@
 <?php
 /** PAY-API-001 governed machine-authenticated read pre-controller runtime. Public HTTP exposure remains disabled. */
+require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
 include_once(dirname(__FILE__).'/payroll_api_runtime_db.inc');
 include_once($path_to_root.'/includes/payroll_api_http_readonly.inc');
@@ -22,7 +23,7 @@ function pay_api_001_record_read_request_audit(array $event,&$error=null)
         'outcome_code'=>$outcome,'correlation_sha256'=>$event['correlation_sha256']));
     $now=isset($event['occurred_at'])&&is_string($event['occurred_at'])?pay_api_001_provisioning_datetime($event['occurred_at']):pay_api_001_runtime_now();
     if($now===false){$error='read_request_audit_time_invalid';return false;}
-    $manage=pay_api_001_runtime_manage_transaction();if($manage)begin_transaction();
+    $manage=!db_transaction_is_open();if($manage)begin_transaction();
     $q=db_query('SELECT api_read_request_id,request_sha256,outcome_code FROM '.TB_PREF.'hrm_pay_api_001_read_requests WHERE company_id='.$company.' AND correlation_sha256='.db_escape($event['correlation_sha256']).' LIMIT 2 FOR UPDATE');
     if(!$q||db_num_rows($q)>1){if($manage)cancel_transaction();$error='read_request_audit_replay_state_invalid';return false;}
     if(db_num_rows($q)===1){

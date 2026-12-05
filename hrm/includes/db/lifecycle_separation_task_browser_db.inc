@@ -26,8 +26,7 @@ function get_hrm_lifecycle_employee_separation_task_browser_status($employee_id)
 {
     $base = array('status'=>'unavailable','own'=>false,'lifecycle_command_id'=>0,'task_status'=>'');
     if (!function_exists('get_hrm_lifecycle_employee_separation_browser_status')
-        || !function_exists('hrm_lifecycle_separation_task_permission')
-        || !hrm_lifecycle_separation_task_permission())
+        || !current_user_has_access('SA_EMPSEPARATION'))
         return array_merge($base, array('status'=>'inconsistent'));
 
     $command = get_hrm_lifecycle_employee_separation_browser_status($employee_id);

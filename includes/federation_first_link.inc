@@ -7,6 +7,7 @@
     email, login id, display name or any other profile claim, and it never
     activates a browser/PHP session.
 ***********************************************************************/
+require_once(__DIR__.'/../includes/db/query_rows.inc');
 require_once(__DIR__.'/../includes/value_helpers.inc');
 
 /** Reuse the existing user-administration authority; no federation grant is added. */
@@ -167,7 +168,7 @@ function federation_create_first_external_subject_link($company, $verifier_decis
             .(int)$row['provider_id'].",".(int)$row['user_id'].",".db_escape((string)$row['external_subject_hash']).",".(int)$row['verifier_transaction_id'].",'active',UTC_TIMESTAMP(),NULL,NULL,NULL)";
         if (!db_query($sql,'could not create PAY-SEC-004 explicit first link'))
             break;
-        $link_id=function_exists('db_insert_id')?(int)db_insert_id():0;
+        $link_id=db_insert_id_or_zero();
         if ($link_id<=0 || !federation_first_link_audit($request['company'],$row,$link_id,current_user_id_or_zero()))
             break;
         commit_transaction();

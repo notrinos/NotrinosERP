@@ -18,12 +18,6 @@ if (!defined('HRM_LIFECYCLE_REHIRE_HASH_CONTRACT'))
 if (!defined('HRM_LIFECYCLE_REHIRE_HASH_VERSION'))
     define('HRM_LIFECYCLE_REHIRE_HASH_VERSION', '1');
 
-/** @return bool */
-function hrm_lifecycle_rehire_permission()
-{
-    return function_exists('user_check_access') && user_check_access('SA_EMPLOYEE');
-}
-
 /** @return array|false */
 function hrm_lifecycle_rehire_employee_for_update($employee_number)
 {
@@ -97,7 +91,7 @@ function hrm_lifecycle_rehire_request_hash($company, $worker_id, $predecessor_em
  */
 function get_hrm_lifecycle_employee_rehire_custody_for_update($employee_number, $effective_date)
 {
-    if (!hrm_lifecycle_rehire_permission()
+    if (!current_user_has_access('SA_EMPLOYEE')
         || !function_exists('get_hrm_person_worker_binding')
         || !function_exists('get_hrm_legacy_current_employment')
         || !function_exists('get_hrm_legacy_current_contract')

@@ -7,7 +7,6 @@
  * grant payroll/compensation/employment-decision authority.
  */
 require_once(__DIR__.'/../../../includes/db/query_rows.inc');
-require_once(__DIR__.'/../../../includes/value_helpers.inc');
 include_once($path_to_root.'/includes/hrm_talent_contract.inc');
 
 /** @return false */
@@ -17,36 +16,15 @@ function hrm_tal_001_catalog_fail(&$error, $code)
     return false;
 }
 
-/** @return string|false */
-function hrm_tal_001_runtime_database_version()
-{
-    if (!function_exists('get_company_pref')) return false;
-    $version = get_company_pref('version_id', true);
-    return is_string($version) ? $version : false;
-}
-
-/** @return int */
-function hrm_tal_001_runtime_company_id()
-{
-    return isset($_SESSION['wa_current_user']) && isset($_SESSION['wa_current_user']->company)
-        ? (int)$_SESSION['wa_current_user']->company : -1;
-}
-
-/** @return bool */
-function hrm_tal_001_runtime_has_admin_access()
-{
-    return function_exists('user_check_access') && user_check_access('SA_HRSETTINGS');
-}
-
 /** @return bool */
 function hrm_tal_001_catalog_writer_ready(&$error)
 {
-    $version = hrm_tal_001_runtime_database_version();
+    $version = current_database_version();
     if (!is_string($version) || !hrm_tal_001_catalog_writer_allowed_for_database_version($version))
         return hrm_tal_001_catalog_fail($error, 'catalog_writer_not_active');
-    if (!hrm_tal_001_runtime_has_admin_access())
+    if (!current_user_has_access('SA_HRSETTINGS'))
         return hrm_tal_001_catalog_fail($error, 'permission_denied');
-    if (hrm_tal_001_runtime_company_id() < 0 || current_user_id_or_zero() <= 0)
+    if (current_company_id_or_minus_one() < 0 || current_user_id_or_zero() <= 0)
         return hrm_tal_001_catalog_fail($error, 'authenticated_scope_required');
     return true;
 }
@@ -92,7 +70,7 @@ function hrm_tal_001_payload_sha256(array $payload)
 /** @return bool */
 function hrm_tal_001_catalog_window_available($table, $code_column, $code, $from, $to, &$error)
 {
-    $company = hrm_tal_001_runtime_company_id();
+    $company = current_company_id_or_minus_one();
     $end = $to === null ? '9999-12-31' : $to;
     $sql = 'SELECT COUNT(*) n FROM '.TB_PREF.$table.' WHERE company_id='.(int)$company
         .' AND '.$code_column.'='.db_escape($code)
@@ -150,7 +128,7 @@ function hrm_tal_001_register_skill_definition(array $x, &$error = null)
     if ($code === false || $category === false || $scale === false || !in_array($scale, array('none','level_1_5','percent_0_100'), true)
         || $name === '' || strlen($name) > 140 || strlen($description) > 2000 || $from === false || ($to !== null && ($to === false || $to < $from)))
         return hrm_tal_001_catalog_fail($error, 'skill_definition_invalid');
-    $company = hrm_tal_001_runtime_company_id();
+    $company = current_company_id_or_minus_one();
     $actor = current_user_id_or_zero();
     $payload = array('company_id'=>$company,'skill_code'=>$code,'skill_name'=>$name,'category_code'=>$category,'description'=>$description,
         'proficiency_scale_code'=>$scale,'effective_from'=>$from,'effective_to'=>$to);
@@ -199,7 +177,7 @@ function hrm_tal_001_register_certification_definition(array $x, &$error = null)
         || $name === '' || strlen($name) > 140 || $issuer === '' || strlen($issuer) > 140 || $from === false || ($to !== null && ($to === false || $to < $from))
         || ($policy === 'fixed_days' && ($days === null || $days < 1 || $days > 36500)) || ($policy !== 'fixed_days' && $days !== null))
         return hrm_tal_001_catalog_fail($error, 'certification_definition_invalid');
-    $company = hrm_tal_001_runtime_company_id();
+    $company = current_company_id_or_minus_one();
     $actor = current_user_id_or_zero();
     $payload = array('company_id'=>$company,'certification_code'=>$code,'certification_name'=>$name,'issuer_name'=>$issuer,'category_code'=>$category,
         'expiry_policy_code'=>$policy,'default_validity_days'=>$days,'effective_from'=>$from,'effective_to'=>$to);

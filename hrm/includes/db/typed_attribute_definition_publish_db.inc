@@ -4,12 +4,6 @@ require_once(__DIR__.'/../../../includes/value_helpers.inc');
 if (!function_exists('hrm_typed_attribute_definition_append_draft'))
     include_once($path_to_root.'/hrm/includes/db/typed_attribute_definition_writer_db.inc');
 
-function hrm_typed_attribute_definition_user_can_approve()
-{
-    return function_exists('user_check_access')
-        && user_check_access('SA_HRM_APPROVE_TYPED_ATTRIBUTE_DEFINITION');
-}
-
 function hrm_typed_attribute_definition_publish_target_is_canonical($definition, $target)
 {
     if (!is_array($definition) || !is_array($target)) return false;
@@ -47,7 +41,7 @@ function hrm_typed_attribute_definition_publish($definition_version_id)
 {
     $definition_version_id = parse_positive_integer_strict($definition_version_id, false);
     $checker_id = function_exists('hrm_person_worker_actor_id') ? hrm_person_worker_actor_id() : 0;
-    if ($definition_version_id === false || $checker_id <= 0 || !hrm_typed_attribute_definition_user_can_approve())
+    if ($definition_version_id === false || $checker_id <= 0 || !current_user_has_access('SA_HRM_APPROVE_TYPED_ATTRIBUTE_DEFINITION'))
         return false;
 
     begin_transaction();

@@ -6,16 +6,15 @@
  * never calculates payroll, posts GL, executes payment, reads bank secrets, or
  * files statutory returns.
  */
+require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
 include_once(dirname(dirname(__FILE__)).'/payroll/payroll_result_approval_contract.inc');
 include_once(dirname(__FILE__).'/payroll_result_approval_schema_db.inc');
 include_once(dirname(__FILE__).'/payroll_db.inc');
 include_once(dirname(__FILE__).'/payroll_element_governance_db.inc');
 
-function hrm_pay_core_010_access($token){return function_exists('user_check_access')&&user_check_access($token);}
 function hrm_pay_core_010_one($sql,$message='PAY-CORE-010 row lookup failed'){$q=db_query($sql,$message);if(!$q||db_num_rows($q)!==1)return false;return db_fetch_assoc($q);}
 function hrm_pay_core_010_table_ready(){return function_exists('hrm_migration_table_exists')&&hrm_migration_table_exists('hrm_pay_core_010_cutover_transitions');}
-function hrm_pay_core_010_manage_transaction(){return empty($GLOBALS['transaction_level']);}
 
 /** Resolve one legacy payroll period through the accepted PAY-CORE-002 mapping chain. */
 function hrm_pay_core_010_period_scope($period_id,$for_update=false,&$error=null)
@@ -240,7 +239,7 @@ function hrm_pay_core_010_project_period($period_id,array $contexts,$command_key
 {
     global $path_to_root;
     if(!function_exists('payroll_persist_legacy_payslip_result'))include_once($path_to_root.'/hrm/includes/payroll_engine.inc');
-    $error=null;$actor=current_user_id_or_zero();$cmd=hrm_pay_core_010_token($command_key,128);if($actor<=0||!hrm_pay_core_010_access('SA_HRM_EXECUTE_PAY_CORE_PROJECTION')||$cmd===false){$error='projection_access_or_command_invalid';return false;}$manage=hrm_pay_core_010_manage_transaction();if($manage)begin_transaction();
+    $error=null;$actor=current_user_id_or_zero();$cmd=hrm_pay_core_010_token($command_key,128);if($actor<=0||!current_user_has_access('SA_HRM_EXECUTE_PAY_CORE_PROJECTION')||$cmd===false){$error='projection_access_or_command_invalid';return false;}$manage=!db_transaction_is_open();if($manage)begin_transaction();
     $scope=hrm_pay_core_010_period_scope($period_id,true,$error);$state=$scope!==false?hrm_pay_core_010_state_for_scope(array('payroll_group_id'=>$scope['payroll_group_id'],'legal_entity_id'=>$scope['legal_entity_id']),true,$error):false;if($state===false||$state['state']!=='active_new'){if($manage)cancel_transaction();$error=$error?:'projection_authority_not_active';return false;}
     $period=get_payroll_period_for_update((int)$period_id);if(!$period){if($manage)cancel_transaction();$error='payroll_period_missing';return false;}
     if((int)$period['status']===1){
@@ -365,7 +364,7 @@ function hrm_pay_core_010_record_shadow_parity($period_id,array $contexts,$evide
 {
     $error=null;
     $reviewer=current_user_id_or_zero();
-    if($reviewer<=0||!hrm_pay_core_010_access('SA_HRM_REVIEW_PAY_CORE_PROJECTION')||!is_sha256_hex($evidence_sha256)){
+    if($reviewer<=0||!current_user_has_access('SA_HRM_REVIEW_PAY_CORE_PROJECTION')||!is_sha256_hex($evidence_sha256)){
       $error='parity_access_or_evidence_invalid';
       return false;
     }
@@ -444,8 +443,8 @@ function hrm_pay_core_010_transition_scope($payroll_group_id,$target,$expected_s
     $error=null;$actor=current_user_id_or_zero();$target=(string)$target;$expected_sequence_no=(int)$expected_sequence_no;$cmd=hrm_pay_core_010_token($command_key,128);
     if($actor<=0||$cmd===false||!in_array($target,hrm_pay_core_010_states(),true)){$error='transition_request_invalid';return false;}
     $access=array('shadow'=>'SA_HRM_MANAGE_PAY_CORE_PROJECTION','legacy'=>'SA_HRM_MANAGE_PAY_CORE_PROJECTION','cutover_ready'=>'SA_HRM_REVIEW_PAY_CORE_PROJECTION','active_new'=>'SA_HRM_ACTIVATE_PAY_CORE_PROJECTION','fallback'=>'SA_HRM_FALLBACK_PAY_CORE_PROJECTION');
-    if(!isset($access[$target])||!hrm_pay_core_010_access($access[$target])){$error='transition_access_denied';return false;}
-    $manage=hrm_pay_core_010_manage_transaction();if($manage)begin_transaction();
+    if(!isset($access[$target])||!current_user_has_access($access[$target])){$error='transition_access_denied';return false;}
+    $manage=!db_transaction_is_open();if($manage)begin_transaction();
     $g=hrm_pay_core_010_one('SELECT payroll_group_id,legal_entity_id FROM '.TB_PREF.'hrm_payroll_groups WHERE payroll_group_id='.(int)$payroll_group_id.' LIMIT 2 FOR UPDATE','could not lock PAY-CORE-010 payroll group');
     if(!$g){if($manage)cancel_transaction();$error='transition_group_missing';return false;}
     $scope=array('payroll_group_id'=>(int)$g['payroll_group_id'],'legal_entity_id'=>(int)$g['legal_entity_id']);
@@ -497,7 +496,7 @@ function hrm_pay_core_010_prepare_approval_intent($period_id,$command_key,&$erro
 {
     $error=null;
     $maker=current_user_id_or_zero();
-    if($maker<=0||!hrm_pay_core_010_access('SA_HRM_MANAGE_PAY_CORE_PROJECTION')){
+    if($maker<=0||!current_user_has_access('SA_HRM_MANAGE_PAY_CORE_PROJECTION')){
       $error='approval_intent_access_denied';
       return false;
     }
@@ -558,7 +557,7 @@ function hrm_pay_core_010_approval_draft_fields(array $intent){
 /** Verify active-new draft binding and append immutable approval evidence in the caller transaction. */
 function hrm_pay_core_010_verify_and_record_approval($period_id,array $draft_data,$draft_id,&$error=null)
 {
-    $error=null;$approver=current_user_id_or_zero();if($approver<=0||!hrm_pay_core_010_access('SA_HRM_APPROVE_PAY_CORE_RESULT')){$error='pay_core_010_approval_access_denied';return false;}$state=hrm_pay_core_010_state_for_period($period_id,true,$error);if($state===false)return false;if($state['state']!=='active_new')return array('applicable'=>false);
+    $error=null;$approver=current_user_id_or_zero();if($approver<=0||!current_user_has_access('SA_HRM_APPROVE_PAY_CORE_RESULT')){$error='pay_core_010_approval_access_denied';return false;}$state=hrm_pay_core_010_state_for_period($period_id,true,$error);if($state===false)return false;if($state['state']!=='active_new')return array('applicable'=>false);
     $required=array('pay_core_010_contract_version','pay_core_010_approval_intent_id','pay_core_010_intent_sha256','pay_core_010_result_set_sha256','pay_core_010_projection_set_sha256','pay_core_010_cutover_transition_sha256','pay_core_010_maker_id');foreach($required as $k)if(!isset($draft_data[$k])){$error='pay_core_010_approval_binding_missing';return false;}
     if($draft_data['pay_core_010_contract_version']!==HRM_PAY_CORE_010_CONTRACT_VERSION||(int)$draft_data['pay_core_010_maker_id']===$approver){$error=(int)$draft_data['pay_core_010_maker_id']===$approver?'pay_core_010_self_approval_denied':'pay_core_010_contract_mismatch';return false;}
     $intent=hrm_pay_core_010_one('SELECT * FROM '.TB_PREF.'hrm_pay_core_010_approval_intents WHERE approval_intent_id='.(int)$draft_data['pay_core_010_approval_intent_id'].' AND payroll_period_id='.(int)$period_id.' LIMIT 2 FOR UPDATE','could not lock PAY-CORE-010 approval intent');if(!$intent){$error='pay_core_010_approval_intent_missing';return false;}
@@ -628,7 +627,7 @@ function hrm_pay_core_010_record_usage_locked(array $scope,$consumer,$mode,$sour
 }
 function hrm_pay_core_010_record_usage($period_id,$consumer,$source,&$error=null){
 	$actor=current_user_id_or_zero();
-	if($actor<=0||!hrm_pay_core_010_access('SA_HRM_VIEW_PAY_CORE_PROJECTION')){
+	if($actor<=0||!current_user_has_access('SA_HRM_VIEW_PAY_CORE_PROJECTION')){
 		$error='usage_access_denied';
 		return false;
 	}
@@ -665,7 +664,7 @@ function hrm_pay_core_010_record_recovery($payroll_group_id,$period_id,$transiti
 	$error=null;
 	$reviewer=current_user_id_or_zero();
 	$action=hrm_pay_core_010_token($action,64);
-	if($reviewer<=0||!hrm_pay_core_010_access('SA_HRM_RECOVER_PAY_CORE_PROJECTION')||$action===false||!is_sha256_hex($evidence_sha256)){
+	if($reviewer<=0||!current_user_has_access('SA_HRM_RECOVER_PAY_CORE_PROJECTION')||$action===false||!is_sha256_hex($evidence_sha256)){
 		$error='recovery_access_or_evidence_invalid';
 		return false;
 	}

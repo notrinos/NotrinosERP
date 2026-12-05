@@ -1,5 +1,6 @@
 <?php
 /** PAY-API-001 claim-bound webhook delivery, bounded retry and immutable evidence writers. */
+require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
 include_once(dirname(__FILE__).'/payroll_api_webhook_runtime_db.inc');
 include_once($path_to_root.'/includes/payroll_api_webhook_transport.inc');
@@ -7,7 +8,7 @@ include_once($path_to_root.'/includes/payroll_api_webhook_transport.inc');
 /** Check one exact delivery-stage authority against the current company database version. */
 function pay_api_001_webhook_delivery_runtime_enabled($kind)
 {
-    $v=pay_api_001_runtime_database_version();if($v===false)return false;
+    $v=current_database_version();if($v===false)return false;
     if($kind==='attempt')return pay_api_001_webhook_delivery_attempt_writer_allowed_for_database_version($v);
     if($kind==='response')return pay_api_001_webhook_provider_response_writer_allowed_for_database_version($v);
     if($kind==='delivery')return pay_api_001_webhook_delivery_executor_allowed_for_database_version($v);
@@ -47,8 +48,8 @@ function pay_api_001_webhook_resolve_endpoint(array $target,$resolver,&$error=nu
 function pay_api_001_webhook_claimed_delivery_context($company_id,$webhook_outbox_id,$claim_token_sha256,&$error=null)
 {
     $error=null;$actor=current_user_id_or_zero();$company=pay_api_001_uint_value($company_id,true,4294967295);$outbox=pay_api_001_positive_id($webhook_outbox_id);$token=pay_api_001_webhook_claim_token($claim_token_sha256);
-    if($actor<=0||!pay_api_001_runtime_access('SA_HRM_EXECUTE_PAY_API')||$company===false||$outbox===false||$token===false||!pay_api_001_webhook_delivery_runtime_enabled('delivery')){$error='webhook_delivery_access_or_version_denied';return false;}
-    if(!pay_api_001_runtime_require_company($company,$error))return false;$now=pay_api_001_runtime_now();$manage=pay_api_001_runtime_manage_transaction();if($manage)begin_transaction();
+    if($actor<=0||!current_user_has_access('SA_HRM_EXECUTE_PAY_API')||$company===false||$outbox===false||$token===false||!pay_api_001_webhook_delivery_runtime_enabled('delivery')){$error='webhook_delivery_access_or_version_denied';return false;}
+    if(!pay_api_001_runtime_require_company($company,$error))return false;$now=pay_api_001_runtime_now();$manage=!db_transaction_is_open();if($manage)begin_transaction();
     $o=pay_api_001_runtime_one('SELECT o.*,e.company_id,e.event_type,e.payload_json,e.payload_sha256 event_payload_sha256,t.endpoint_config_ref_sha256,t.signing_key_ref_sha256,t.webhook_target_id target_id FROM '
       .TB_PREF.'hrm_pay_api_001_webhook_outbox o INNER JOIN '.TB_PREF.'hrm_pay_api_001_webhook_events e ON e.webhook_event_id=o.webhook_event_id INNER JOIN '
       .TB_PREF.'hrm_pay_api_001_webhook_targets t ON t.webhook_target_id=o.webhook_target_id WHERE o.webhook_outbox_id='.$outbox
@@ -78,13 +79,13 @@ function pay_api_001_webhook_reserve_initial_dispatch(array $context,array $requ
     $claim=pay_api_001_positive_id($context['claim']['webhook_claim_lease_id']??null);
     $token=pay_api_001_webhook_claim_token($context['claim_token_sha256']??null);
     $session_actor=current_user_id_or_zero();
-    if($company===false||$actor===false||$outbox===false||$claim===false||$token===false||$session_actor!==$actor||!pay_api_001_runtime_access('SA_HRM_EXECUTE_PAY_API')||!pay_api_001_webhook_delivery_runtime_enabled('delivery')||!pay_api_001_webhook_curl_request_valid($request)||$request['webhook_outbox_id']!==$outbox||!hash_equals((string)$context['outbox']['payload_sha256'],
+    if($company===false||$actor===false||$outbox===false||$claim===false||$token===false||$session_actor!==$actor||!current_user_has_access('SA_HRM_EXECUTE_PAY_API')||!pay_api_001_webhook_delivery_runtime_enabled('delivery')||!pay_api_001_webhook_curl_request_valid($request)||$request['webhook_outbox_id']!==$outbox||!hash_equals((string)$context['outbox']['payload_sha256'],
       (string)$request['payload_sha256'])||!hash_equals((string)$context['outbox']['queue_key_sha256'],(string)$request['queue_key_sha256'])||strtolower((string)($context['tls_policy']['destination_host']??''))!==$request['host']||(string)($context['tls_policy']['minimum_tls_version']??'')!==$request['minimum_tls_version']){
       $error='webhook_dispatch_reservation_input_invalid';
       return false;
     }
     if(!pay_api_001_runtime_require_company($company,$error))return false;
-    $now=pay_api_001_runtime_now();$manage=pay_api_001_runtime_manage_transaction();if($manage)begin_transaction();
+    $now=pay_api_001_runtime_now();$manage=!db_transaction_is_open();if($manage)begin_transaction();
     $c=pay_api_001_runtime_one('SELECT * FROM '.TB_PREF.'hrm_pay_api_001_webhook_claim_leases WHERE webhook_claim_lease_id='.$claim.' AND webhook_outbox_id='.$outbox.' AND claim_token_sha256='.db_escape($token).' LIMIT 2 FOR UPDATE','could not relock PAY-API-001 dispatch claim');
     if(!$c||(int)$c['claimed_by']!==$actor||strcmp((string)$c['expires_at'],$now)<=0){if($manage)cancel_transaction();$error='webhook_dispatch_claim_expired';return false;}
     $current_target=pay_api_001_webhook_active_target((int)($context['target']['webhook_target_id']??0),$company,$now,$error);$current_cfg=$current_target?pay_api_001_webhook_runtime_configuration((int)$current_target['webhook_target_id'],$company,$now,$error):false;
@@ -112,9 +113,9 @@ function pay_api_001_webhook_reserve_initial_dispatch(array $context,array $requ
 function pay_api_001_record_initial_webhook_delivery($company_id,$webhook_outbox_id,$replay_key_sha256,array $result,&$error=null)
 {
     $error=null;$actor=current_user_id_or_zero();$company=pay_api_001_uint_value($company_id,true,4294967295);$outbox=pay_api_001_positive_id($webhook_outbox_id);$evidence=pay_api_001_webhook_delivery_result_evidence($result,$error);
-    if($actor<=0||!pay_api_001_runtime_access('SA_HRM_EXECUTE_PAY_API')||$company===false||$outbox===false||!is_sha256_hex($replay_key_sha256)||$evidence===false||!pay_api_001_webhook_delivery_runtime_enabled('attempt')){$error=$error?:'webhook_delivery_attempt_access_or_version_denied';return false;}
+    if($actor<=0||!current_user_has_access('SA_HRM_EXECUTE_PAY_API')||$company===false||$outbox===false||!is_sha256_hex($replay_key_sha256)||$evidence===false||!pay_api_001_webhook_delivery_runtime_enabled('attempt')){$error=$error?:'webhook_delivery_attempt_access_or_version_denied';return false;}
     if($evidence['definite_provider_response']&&!pay_api_001_webhook_delivery_runtime_enabled('response')){$error='webhook_provider_response_writer_not_enabled';return false;}if(!pay_api_001_runtime_require_company($company,$error))return false;$now=pay_api_001_runtime_now();
-    $manage=pay_api_001_runtime_manage_transaction();
+    $manage=!db_transaction_is_open();
     if($manage)begin_transaction();
     $o=pay_api_001_runtime_one('SELECT o.webhook_outbox_id,e.company_id,o.payload_sha256 FROM '.TB_PREF.'hrm_pay_api_001_webhook_outbox o INNER JOIN '
       .TB_PREF.'hrm_pay_api_001_webhook_events e ON e.webhook_event_id=o.webhook_event_id WHERE o.webhook_outbox_id='.$outbox
@@ -166,7 +167,7 @@ function pay_api_001_record_initial_webhook_delivery($company_id,$webhook_outbox
 function pay_api_001_deliver_claimed_webhook_outbox($company_id,$webhook_outbox_id,$claim_token_sha256,$endpoint_resolver,$secret_resolver,&$error=null)
 {
     $error=null;if(!is_callable($endpoint_resolver)||!is_callable($secret_resolver)||!pay_api_001_webhook_delivery_runtime_enabled('delivery')){$error='webhook_delivery_executor_input_or_version_denied';return false;}
-    if(!pay_api_001_runtime_manage_transaction()){$error='webhook_delivery_outer_transaction_denied';return false;}$t=time();
+    if(db_transaction_is_open()){$error='webhook_delivery_outer_transaction_denied';return false;}$t=time();
     $context=pay_api_001_webhook_claimed_delivery_context($company_id,$webhook_outbox_id,$claim_token_sha256,$error);if($context===false)return false;
     $endpoint=pay_api_001_webhook_resolve_endpoint($context['target'],$endpoint_resolver,$error);if($endpoint===false)return false;
     $secret_ref=array('company_id'=>$context['company_id'],'ref_kind'=>(string)$context['signing_profile']['ref_kind'],'provider_key'=>(string)$context['signing_profile']['provider_key'],'provider_reference_sha256'=>(string)$context['signing_profile']['provider_reference_sha256'],'secret_ref_sha256'=>(string)$context['signing_profile']['secret_ref_sha256']);
@@ -209,8 +210,8 @@ function pay_api_001_webhook_retry_decision(array $attempt,array $policy,$unix_t
 function pay_api_001_finalize_webhook_retry_state($company_id,$webhook_outbox_id,$unix_time=null,&$error=null)
 {
     $error=null;$actor=current_user_id_or_zero();$company=pay_api_001_uint_value($company_id,true,4294967295);$outbox=pay_api_001_positive_id($webhook_outbox_id);$t=$unix_time===null?time():pay_api_001_uint_value($unix_time,true,PHP_INT_MAX);
-    if($actor<=0||!pay_api_001_runtime_access('SA_HRM_EXECUTE_PAY_API')||$company===false||$outbox===false||$t===false||!pay_api_001_webhook_delivery_runtime_enabled('retry_decision')){$error='webhook_retry_decision_access_or_version_denied';return false;}
-    if(!pay_api_001_runtime_require_company($company,$error))return false;$now=gmdate('Y-m-d H:i:s',$t);$manage=pay_api_001_runtime_manage_transaction();if($manage)begin_transaction();
+    if($actor<=0||!current_user_has_access('SA_HRM_EXECUTE_PAY_API')||$company===false||$outbox===false||$t===false||!pay_api_001_webhook_delivery_runtime_enabled('retry_decision')){$error='webhook_retry_decision_access_or_version_denied';return false;}
+    if(!pay_api_001_runtime_require_company($company,$error))return false;$now=gmdate('Y-m-d H:i:s',$t);$manage=!db_transaction_is_open();if($manage)begin_transaction();
     $o=pay_api_001_runtime_one('SELECT o.webhook_outbox_id,t.webhook_target_id target_id,e.company_id FROM '.TB_PREF.'hrm_pay_api_001_webhook_outbox o INNER JOIN '
       .TB_PREF.'hrm_pay_api_001_webhook_events e ON e.webhook_event_id=o.webhook_event_id INNER JOIN '.TB_PREF.'hrm_pay_api_001_webhook_targets t ON t.webhook_target_id=o.webhook_target_id WHERE o.webhook_outbox_id='
       .$outbox.' LIMIT 2 FOR UPDATE','could not lock PAY-API-001 retry outbox');
@@ -244,13 +245,13 @@ function pay_api_001_finalize_webhook_retry_state($company_id,$webhook_outbox_id
 function pay_api_001_webhook_claimed_retry_context($company_id,$webhook_outbox_id,$claim_token_sha256,$unix_time=null,&$error=null)
 {
     $error=null;$actor=current_user_id_or_zero();$company=pay_api_001_uint_value($company_id,true,4294967295);$outbox=pay_api_001_positive_id($webhook_outbox_id);$token=pay_api_001_webhook_claim_token($claim_token_sha256);$t=$unix_time===null?time():pay_api_001_uint_value($unix_time,true,PHP_INT_MAX);
-    if($actor<=0||!pay_api_001_runtime_access('SA_HRM_EXECUTE_PAY_API')||$company===false||$outbox===false||$token===false||$t===false||!pay_api_001_webhook_delivery_runtime_enabled('retry')){
+    if($actor<=0||!current_user_has_access('SA_HRM_EXECUTE_PAY_API')||$company===false||$outbox===false||$token===false||$t===false||!pay_api_001_webhook_delivery_runtime_enabled('retry')){
       $error='webhook_retry_access_or_version_denied';
       return false;
     }
     if(!pay_api_001_runtime_require_company($company,$error))return false;
     $now=gmdate('Y-m-d H:i:s',$t);
-    $manage=pay_api_001_runtime_manage_transaction();
+    $manage=!db_transaction_is_open();
     if($manage)begin_transaction();
     $o=pay_api_001_runtime_one('SELECT o.*,e.company_id,e.event_type,e.payload_json,e.payload_sha256 event_payload_sha256,t.endpoint_config_ref_sha256,t.signing_key_ref_sha256,t.webhook_target_id target_id FROM '
       .TB_PREF.'hrm_pay_api_001_webhook_outbox o INNER JOIN '.TB_PREF.'hrm_pay_api_001_webhook_events e ON e.webhook_event_id=o.webhook_event_id INNER JOIN '
@@ -329,7 +330,7 @@ function pay_api_001_webhook_reserve_retry_dispatch(array $context,array $reques
     $session_actor=current_user_id_or_zero();
     $t=time();
     if($company===false||$actor===false||$outbox===false||$claim_id===false||$prev_id===false||$attempt_no===false||$attempt_no<2||
-      $token===false||$t===false||$session_actor!==$actor||!pay_api_001_runtime_access('SA_HRM_EXECUTE_PAY_API')||!pay_api_001_webhook_delivery_runtime_enabled('retry')||
+      $token===false||$t===false||$session_actor!==$actor||!current_user_has_access('SA_HRM_EXECUTE_PAY_API')||!pay_api_001_webhook_delivery_runtime_enabled('retry')||
       !pay_api_001_webhook_curl_request_valid($request)||$request['webhook_outbox_id']!==$outbox||!hash_equals((string)($context['outbox']['payload_sha256']??''),
       (string)$request['payload_sha256'])||!hash_equals((string)($context['outbox']['queue_key_sha256']??''),(string)$request['queue_key_sha256'])||strtolower((string)($context['tls_policy']['destination_host']??''))!==$request['host']||(string)($context['tls_policy']['minimum_tls_version']??'')!==$request['minimum_tls_version']){
       $error='webhook_retry_reservation_input_invalid';
@@ -337,7 +338,7 @@ function pay_api_001_webhook_reserve_retry_dispatch(array $context,array $reques
     }
     if(!pay_api_001_runtime_require_company($company,$error))return false;
     $now=gmdate('Y-m-d H:i:s',$t);
-    $manage=pay_api_001_runtime_manage_transaction();
+    $manage=!db_transaction_is_open();
     if($manage)begin_transaction();
     $claim=pay_api_001_runtime_one('SELECT * FROM '.TB_PREF.'hrm_pay_api_001_webhook_claim_leases WHERE webhook_claim_lease_id='
       .$claim_id.' AND webhook_outbox_id='.$outbox.' AND claim_token_sha256='.db_escape($token).' LIMIT 2 FOR UPDATE','could not relock PAY-API-001 retry claim');
@@ -416,7 +417,7 @@ function pay_api_001_record_retry_webhook_delivery($company_id,$webhook_retry_di
     $actor=current_user_id_or_zero();
     $company=pay_api_001_uint_value($company_id,true,4294967295);
     $reservation_id=pay_api_001_positive_id($webhook_retry_dispatch_reservation_id);
-    if($actor<=0||!pay_api_001_runtime_access('SA_HRM_EXECUTE_PAY_API')||$company===false||$reservation_id===false||!pay_api_001_webhook_delivery_runtime_enabled('retry')){
+    if($actor<=0||!current_user_has_access('SA_HRM_EXECUTE_PAY_API')||$company===false||$reservation_id===false||!pay_api_001_webhook_delivery_runtime_enabled('retry')){
       $error='webhook_retry_record_access_or_version_denied';
       return false;
     }
@@ -424,7 +425,7 @@ function pay_api_001_record_retry_webhook_delivery($company_id,$webhook_retry_di
     if($evidence===false)return false;
     if(!pay_api_001_runtime_require_company($company,$error))return false;
     $now=pay_api_001_runtime_now();
-    $manage=pay_api_001_runtime_manage_transaction();
+    $manage=!db_transaction_is_open();
     if($manage)begin_transaction();
     $r=pay_api_001_runtime_one('SELECT r.*,e.company_id FROM '.TB_PREF.'hrm_pay_api_001_webhook_retry_dispatch_reservations r INNER JOIN '
       .TB_PREF.'hrm_pay_api_001_webhook_outbox o ON o.webhook_outbox_id=r.webhook_outbox_id INNER JOIN '.TB_PREF.'hrm_pay_api_001_webhook_events e ON e.webhook_event_id=o.webhook_event_id WHERE r.webhook_retry_dispatch_reservation_id='
@@ -486,7 +487,7 @@ function pay_api_001_retry_claimed_webhook_outbox($company_id,$webhook_outbox_id
       $error='webhook_retry_executor_input_or_version_denied';
       return false;
     }
-    if(!pay_api_001_runtime_manage_transaction()){
+    if(db_transaction_is_open()){
       $error='webhook_retry_outer_transaction_denied';
       return false;
     }

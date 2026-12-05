@@ -29,11 +29,6 @@ if (!defined('HRM_LIFECYCLE_TRAINING_ASSIGNMENT_TASK_CODE'))
 if (!defined('HRM_LIFECYCLE_TRAINING_ASSIGNMENT_TASK_REASON'))
     define('HRM_LIFECYCLE_TRAINING_ASSIGNMENT_TASK_REASON', 'hrm_fnd_005_training_assignment_task_writer');
 
-function hrm_lifecycle_training_assignment_task_permission()
-{
-    return function_exists('user_check_access') && user_check_access('SA_HRSETTINGS');
-}
-
 /**
  * Lock and validate one accepted completed Training Assignment command and its
  * command-owned independent approval draft. Pass false for a read-only lookup;
@@ -105,7 +100,7 @@ function get_hrm_lifecycle_employee_training_assignment_task($command_id)
 {
     $command_id = parse_positive_integer($command_id);
     $actor = current_user_id_or_zero();
-    if ($command_id === false || $actor <= 0 || !hrm_lifecycle_training_assignment_task_permission())
+    if ($command_id === false || $actor <= 0 || !current_user_has_access('SA_HRSETTINGS'))
         return false;
     if (!hrm_lifecycle_training_assignment_task_command_for_update($command_id, $actor, false))
         return false;
@@ -167,7 +162,7 @@ function hrm_lifecycle_training_assignment_task_audit($action, $task, $command)
 /** Exact retry is idempotent and emits no duplicate task/audit row. */
 function create_hrm_lifecycle_employee_training_assignment_task($command_id)
 {
-    if (!hrm_lifecycle_training_assignment_task_permission())
+    if (!current_user_has_access('SA_HRSETTINGS'))
         return false;
     $actor = current_user_id_or_zero();
     $command_id = parse_positive_integer($command_id);
@@ -211,7 +206,7 @@ function create_hrm_lifecycle_employee_training_assignment_task($command_id)
 /** Pending -> completed is the only runtime transition. */
 function complete_hrm_lifecycle_employee_training_assignment_task($command_id)
 {
-    if (!hrm_lifecycle_training_assignment_task_permission())
+    if (!current_user_has_access('SA_HRSETTINGS'))
         return false;
     $actor = current_user_id_or_zero();
     $command_id = parse_positive_integer($command_id);

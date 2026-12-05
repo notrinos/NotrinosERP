@@ -8,6 +8,7 @@
  * credential again. SA_USERS may revoke another user's recovery material but
  * cannot issue or reveal recovery secrets for that user.
  */
+require_once(__DIR__.'/../includes/db/query_rows.inc');
 require_once(__DIR__.'/../includes/value_helpers.inc');
 
 if (!defined('ACCOUNT_RECOVERY_MATERIAL_TYPE'))
@@ -372,7 +373,7 @@ function account_recovery_material_rotate_current_user($company, $current_passwo
                 $issued = false;
                 break;
             }
-            $material_id = function_exists('db_insert_id') ? (int)db_insert_id() : 0;
+            $material_id = db_insert_id_or_zero();
             if ($material_id <= 0) {
                 $issued = false;
                 break;

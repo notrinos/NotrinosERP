@@ -116,7 +116,7 @@ function hrm_lifecycle_rehire_retry_result($command, $employee_number, $date, $a
 /** Recover only the signed-in maker's latest persisted request for this Employee. */
 function get_hrm_lifecycle_rehire_maker_status($employee_number)
 {
-    if (!hrm_lifecycle_rehire_permission() || (int)$employee_number <= 0) return false;
+    if (!current_user_has_access('SA_EMPLOYEE') || (int)$employee_number <= 0) return false;
     begin_transaction();
     $actor = current_user_id_or_zero();
     $binding = get_hrm_person_worker_binding((int)$employee_number, true);
@@ -149,7 +149,7 @@ function submit_hrm_lifecycle_employee_rehire($employee_number, $effective_date,
     $key_hash = idempotency_key_hash($idempotency_key);
     $actor = current_user_id_or_zero();
     if (!$employee_number || !$date || !$key_hash || $actor <= 0
-        || $date > today_as_sql_date() || !hrm_lifecycle_rehire_permission()
+        || $date > today_as_sql_date() || !current_user_has_access('SA_EMPLOYEE')
         || !hrm_lifecycle_rehire_workflow_is_maker_checker()) return false;
     begin_transaction();
     $return = false;
@@ -205,7 +205,7 @@ function submit_hrm_lifecycle_employee_rehire($employee_number, $effective_date,
 function hrm_lifecycle_rehire_terminal_custody($data, $draft_id, $status)
 {
     global $transaction_level;
-    if (empty($transaction_level) || !hrm_lifecycle_rehire_permission() || !is_array($data)
+    if (empty($transaction_level) || !current_user_has_access('SA_EMPLOYEE') || !is_array($data)
         || empty($data['lifecycle_command_id']) || (int)$draft_id <= 0) return false;
     $actor = current_user_id_or_zero();
     $draft = get_approval_draft_for_update((int)$draft_id);

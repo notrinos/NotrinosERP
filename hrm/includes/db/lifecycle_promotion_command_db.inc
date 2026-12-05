@@ -49,12 +49,6 @@ if (!defined('HRM_LIFECYCLE_PROMOTION_REASON'))
     define('HRM_LIFECYCLE_PROMOTION_REASON', 'hrm_fnd_005_employee_promotion_command');
 
 /** @return bool */
-function hrm_lifecycle_promotion_permission()
-{
-    return function_exists('user_check_access') && user_check_access('SA_EMPTRANSFER');
-}
-
-/** @return bool */
 function hrm_lifecycle_promotion_workflow_is_maker_checker()
 {
     if (!defined('ST_HRM_LIFECYCLE_PROMOTION') || !class_exists('ApprovalWorkflow')
@@ -272,7 +266,7 @@ function submit_hrm_lifecycle_employee_promotion($employee_id, $effective_date, 
     if ($employee_id === '' || strlen($employee_id) > 20 || $effective_date === false
         || $new_department_id === false || $new_position_id === false || $new_grade_id === false
         || $new_job_id === false || $new_work_location_id === false || $idempotency_hash === false
-        || $actor <= 0 || $company < 0 || !hrm_lifecycle_promotion_permission()
+        || $actor <= 0 || $company < 0 || !current_user_has_access('SA_EMPTRANSFER')
         || !function_exists('get_hrm_person_worker_binding')
         || !function_exists('get_hrm_legacy_current_employment')
         || !function_exists('get_hrm_legacy_current_assignment')
@@ -427,7 +421,7 @@ function hrm_lifecycle_promotion_bound_draft($draft_data, $draft_id, $allow_term
  */
 function execute_approved_hrm_lifecycle_promotion($draft_data, $reserved_trans_no, $draft_id)
 {
-    if (!hrm_lifecycle_promotion_permission())
+    if (!current_user_has_access('SA_EMPTRANSFER'))
         return false;
     $actor = current_user_id_or_zero();
     $command = hrm_lifecycle_promotion_bound_draft($draft_data, $draft_id, true);
@@ -529,7 +523,7 @@ function execute_approved_hrm_lifecycle_promotion($draft_data, $reserved_trans_n
 /** @return int|false */
 function hrm_lifecycle_promotion_terminalize($draft_data, $draft_id, $status, $maker_only)
 {
-    if (!hrm_lifecycle_promotion_permission()
+    if (!current_user_has_access('SA_EMPTRANSFER')
         || !in_array($status, array('rejected','cancelled'), true))
         return false;
     $actor = current_user_id_or_zero();

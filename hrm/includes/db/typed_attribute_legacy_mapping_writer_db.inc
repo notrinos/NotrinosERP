@@ -1,5 +1,6 @@
 <?php
 /** HRM-FND-007 immutable maker draft for explicit legacy custom_data mapping change-control. */
+require_once(__DIR__.'/../../../includes/value_helpers.inc');
 if(!function_exists('hrm_typed_attribute_legacy_mapping_canonical_command'))
     include_once($path_to_root.'/hrm/includes/db/typed_attribute_legacy_mapping_command_db.inc');
 if(!function_exists('hrm_person_worker_actor_id'))
@@ -23,7 +24,7 @@ function hrm_typed_attribute_legacy_mapping_append_draft($input)
 {
     $command=hrm_typed_attribute_legacy_mapping_canonical_command($input);
     $actor_id=function_exists('hrm_person_worker_actor_id')?hrm_person_worker_actor_id():0;
-    if($command===false||$actor_id<=0||!hrm_typed_attribute_legacy_mapping_user_can_manage())return false;
+    if($command===false||$actor_id<=0||!current_user_has_access('SA_HRM_MANAGE_TYPED_ATTRIBUTE_LEGACY_MAPPING'))return false;
     begin_transaction();$ok=true;$return_id=false;$rows=array();$successor=array();$leaf_ids=array();$max_version=0;
     $definition=hrm_typed_attribute_definition_resolve_state($command['attribute_code'],$command['effective_from'].' 00:00:00',true);
     if(!is_array($definition)||$definition['definition_status']!=='active'||$definition['allowed_subject']!=='worker'

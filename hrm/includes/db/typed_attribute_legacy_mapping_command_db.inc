@@ -6,18 +6,6 @@ if (!function_exists('hrm_typed_attribute_legacy_mapping_key'))
 if (!function_exists('hrm_dimension_legacy_key_is_coordinate'))
     include_once(dirname(__FILE__).'/hrm_tracking_retained_evidence_db.inc');
 
-function hrm_typed_attribute_legacy_mapping_user_can_manage()
-{
-    return function_exists('user_check_access')
-        && user_check_access('SA_HRM_MANAGE_TYPED_ATTRIBUTE_LEGACY_MAPPING');
-}
-
-function hrm_typed_attribute_legacy_mapping_user_can_approve()
-{
-    return function_exists('user_check_access')
-        && user_check_access('SA_HRM_APPROVE_TYPED_ATTRIBUTE_LEGACY_MAPPING');
-}
-
 function hrm_typed_attribute_legacy_mapping_review_ref($value)
 {
     if (!is_string($value) || strlen($value) < 1 || strlen($value) > 128) return false;

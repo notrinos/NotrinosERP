@@ -3,13 +3,11 @@
  * Governed append-only PAY-CORE-007 writers/readers. Retro plans are approved in the shared approval workflow.
  * Not loaded by payroll_engine.inc. No GL/payment/bank/statutory execution is present.
  */
+require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
 include_once(dirname(dirname(__FILE__)).'/payroll/payroll_retro_contract.inc');
 include_once(dirname(__FILE__).'/payroll_retro_schema_db.inc');
 include_once(dirname(__FILE__).'/payroll_execution_governance_db.inc');
-function hrm_pay_core_007_access($p){return function_exists('user_check_access')&&user_check_access($p);}
-function hrm_pay_core_007_manage_transaction(){return empty($GLOBALS['transaction_level']);}
-function hrm_pay_core_007_one($sql){$r=db_query($sql);if(!$r)return false;$x=db_fetch_assoc($r);if(!$x)return false;if(db_fetch_assoc($r))return false;return $x;}
 function hrm_pay_core_007_sql_id($v){return $v===null?'NULL':(string)(int)$v;}
 function hrm_pay_core_007_sql_token($v){return $v===null?'NULL':db_escape($v);}
 
@@ -17,10 +15,10 @@ function hrm_pay_core_007_sql_token($v){return $v===null?'NULL':db_escape($v);}
 function hrm_pay_core_007_assert_object_scope(array $scope,&$error=null)
 {
     $error=null;$s=hrm_pay_core_007_scope($scope,$error);if($s===false)return false;
-    $rel=hrm_pay_core_007_one('SELECT worker_id,legal_entity_id FROM '.TB_PREF.'hrm_payroll_relationships WHERE payroll_relationship_id='.(int)$s['payroll_relationship_id'].' LIMIT 2');if(!$rel){$error='payroll_relationship_missing';return false;}
+    $rel=db_query_single_row('SELECT worker_id,legal_entity_id FROM '.TB_PREF.'hrm_payroll_relationships WHERE payroll_relationship_id='.(int)$s['payroll_relationship_id'].' LIMIT 2');if(!$rel){$error='payroll_relationship_missing';return false;}
     if((int)$rel['legal_entity_id']!==$s['legal_entity_id']){$error='legal_entity_scope_mismatch';return false;}$worker=(int)$rel['worker_id'];if($s['worker_id']!==null&&$worker!==$s['worker_id']){$error='worker_scope_mismatch';return false;}
-    if($s['person_id']!==null){$w=hrm_pay_core_007_one('SELECT person_id FROM '.TB_PREF.'hrm_workers WHERE worker_id='.$worker.' LIMIT 2');if(!$w||(int)$w['person_id']!==$s['person_id']){$error='person_scope_mismatch';return false;}}
-    if($s['assignment_id']!==null){$m=hrm_pay_core_007_one('SELECT relationship_member_id FROM '.TB_PREF.'hrm_payroll_relationship_members WHERE payroll_relationship_id='.$s['payroll_relationship_id'].' AND assignment_id='.$s['assignment_id'].' LIMIT 2');if(!$m){$error='assignment_scope_mismatch';return false;}}
+    if($s['person_id']!==null){$w=db_query_single_row('SELECT person_id FROM '.TB_PREF.'hrm_workers WHERE worker_id='.$worker.' LIMIT 2');if(!$w||(int)$w['person_id']!==$s['person_id']){$error='person_scope_mismatch';return false;}}
+    if($s['assignment_id']!==null){$m=db_query_single_row('SELECT relationship_member_id FROM '.TB_PREF.'hrm_payroll_relationship_members WHERE payroll_relationship_id='.$s['payroll_relationship_id'].' AND assignment_id='.$s['assignment_id'].' LIMIT 2');if(!$m){$error='assignment_scope_mismatch';return false;}}
     return $s;
 }
 function hrm_pay_core_007_event_scope_from_row(array $r){return array('legal_entity_id'=>(int)$r['legal_entity_id'],'payroll_relationship_id'=>(int)$r['payroll_relationship_id'],'worker_id'=>$r['worker_id']===null?null:(int)$r['worker_id'],'person_id'=>$r['person_id']===null?null:(int)$r['person_id'],'assignment_id'=>$r['assignment_id']===null?null:(int)$r['assignment_id']);}
@@ -38,10 +36,10 @@ function hrm_pay_core_007_event_from_row(array $r,&$error=null){
 
 function hrm_pay_core_007_append_event(array $input,&$error=null)
 {
-    $error=null;$actor=current_user_id_or_zero();if($actor<=0||!hrm_pay_core_007_access('SA_HRM_MANAGE_PAY_CORE_RETRO')){$error='access_denied';return false;}$e=hrm_pay_core_007_event($input,$error);if($e===false)return false;$s=hrm_pay_core_007_assert_object_scope($e['scope'],$error);if($s===false)return false;
-    $manage=hrm_pay_core_007_manage_transaction();
+    $error=null;$actor=current_user_id_or_zero();if($actor<=0||!current_user_has_access('SA_HRM_MANAGE_PAY_CORE_RETRO')){$error='access_denied';return false;}$e=hrm_pay_core_007_event($input,$error);if($e===false)return false;$s=hrm_pay_core_007_assert_object_scope($e['scope'],$error);if($s===false)return false;
+    $manage=!db_transaction_is_open();
     if($manage)begin_transaction();
-    $existing=hrm_pay_core_007_one('SELECT retro_event_id,event_sha256,source_sha256 FROM '.TB_PREF.'hrm_pay_retro_events WHERE payroll_relationship_id='
+    $existing=db_query_single_row('SELECT retro_event_id,event_sha256,source_sha256 FROM '.TB_PREF.'hrm_pay_retro_events WHERE payroll_relationship_id='
       .$s['payroll_relationship_id'].' AND source_family='.db_escape($e['source_family']).' AND source_system='.db_escape($e['source_system'])
       .' AND source_key='.db_escape($e['source_key']).' LIMIT 2 FOR UPDATE');
     if($existing){if(!hash_equals((string)$existing['event_sha256'],$e['event_sha256'])||!hash_equals((string)$existing['source_sha256'],$e['source_sha256'])){if($manage)cancel_transaction();$error='retro_source_conflict';return false;}$id=(int)$existing['retro_event_id'];if($manage)commit_transaction();return $id;}
@@ -67,11 +65,11 @@ function hrm_pay_core_007_discover_and_record_affected_results($retro_event_id,&
     $error=null;
     $actor=current_user_id_or_zero();
     $retro_event_id=(int)$retro_event_id;
-    if($actor<=0||!hrm_pay_core_007_access('SA_HRM_REVIEW_PAY_CORE_RETRO')||$retro_event_id<=0){
+    if($actor<=0||!current_user_has_access('SA_HRM_REVIEW_PAY_CORE_RETRO')||$retro_event_id<=0){
       $error='access_denied';
       return false;
     }
-    $row=hrm_pay_core_007_one('SELECT * FROM '.TB_PREF.'hrm_pay_retro_events WHERE retro_event_id='.$retro_event_id.' LIMIT 2');
+    $row=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_retro_events WHERE retro_event_id='.$retro_event_id.' LIMIT 2');
     if(!$row){
       $error='retro_event_missing';
       return false;
@@ -90,11 +88,11 @@ function hrm_pay_core_007_discover_and_record_affected_results($retro_event_id,&
     while($x=db_fetch_assoc($q))$c[]=$x;
     $found=hrm_pay_core_007_discover_affected_results(array_merge($e['scope'],$e),$c,$error);
     if($found===false)return false;
-    $manage=hrm_pay_core_007_manage_transaction();
+    $manage=!db_transaction_is_open();
     if($manage)begin_transaction();
     $ids=array();
     foreach($found as $d){
-      $existing=hrm_pay_core_007_one('SELECT affected_result_id,discovery_sha256 FROM '.TB_PREF.'hrm_pay_retro_affected_results WHERE retro_event_id='
+      $existing=db_query_single_row('SELECT affected_result_id,discovery_sha256 FROM '.TB_PREF.'hrm_pay_retro_affected_results WHERE retro_event_id='
         .$retro_event_id.' AND original_result_id='.(int)$d['result_id'].' LIMIT 2 FOR UPDATE');
       if($existing){
         if(!hash_equals((string)$existing['discovery_sha256'],$d['discovery_sha256'])){
@@ -125,11 +123,11 @@ function hrm_pay_core_007_record_historical_context($affected_result_id,array $c
     $error=null;
     $actor=current_user_id_or_zero();
     $affected_result_id=(int)$affected_result_id;
-    if($actor<=0||!hrm_pay_core_007_access('SA_HRM_REVIEW_PAY_CORE_RETRO')||$affected_result_id<=0){
+    if($actor<=0||!current_user_has_access('SA_HRM_REVIEW_PAY_CORE_RETRO')||$affected_result_id<=0){
       $error='access_denied';
       return false;
     }
-    $a=hrm_pay_core_007_one('SELECT a.*,e.legal_entity_id,e.payroll_relationship_id,e.worker_id,e.person_id,e.assignment_id FROM '
+    $a=db_query_single_row('SELECT a.*,e.legal_entity_id,e.payroll_relationship_id,e.worker_id,e.person_id,e.assignment_id FROM '
       .TB_PREF.'hrm_pay_retro_affected_results a INNER JOIN '.TB_PREF.'hrm_pay_retro_events e ON e.retro_event_id=a.retro_event_id WHERE a.affected_result_id='
       .$affected_result_id.' LIMIT 2');
     if(!$a){
@@ -137,7 +135,7 @@ function hrm_pay_core_007_record_historical_context($affected_result_id,array $c
       return false;
     }
     if(hrm_pay_core_007_assert_object_scope(hrm_pay_core_007_event_scope_from_row($a),$error)===false)return false;
-    $snap=hrm_pay_core_007_one('SELECT s.*,r.result_sha256 FROM '.TB_PREF.'hrm_pay_core_004_results r INNER JOIN '.TB_PREF.'hrm_pay_core_004_snapshots s ON s.snapshot_id=r.snapshot_id WHERE r.result_id='.(int)$a['original_result_id'].' LIMIT 2');if(!$snap){$error='original_result_missing';return false;}
+    $snap=db_query_single_row('SELECT s.*,r.result_sha256 FROM '.TB_PREF.'hrm_pay_core_004_results r INNER JOIN '.TB_PREF.'hrm_pay_core_004_snapshots s ON s.snapshot_id=r.snapshot_id WHERE r.result_id='.(int)$a['original_result_id'].' LIMIT 2');if(!$snap){$error='original_result_missing';return false;}
     $context['affected_result_id']=$affected_result_id;
     $context['original_result_id']=(int)$a['original_result_id'];
     $context['original_result_sha256']=$snap['result_sha256'];
@@ -157,7 +155,7 @@ function hrm_pay_core_007_record_historical_context($affected_result_id,array $c
       .','.db_escape($c['provenance_state']).','.hrm_pay_core_004_json_sql_literal($gaps).','.db_escape($c['context_sha256'])
       .','.$actor.')';
     if(!db_query($sql)){
-      $same=hrm_pay_core_007_one('SELECT context_id FROM '.TB_PREF.'hrm_pay_retro_contexts WHERE context_sha256='.db_escape($c['context_sha256'])
+      $same=db_query_single_row('SELECT context_id FROM '.TB_PREF.'hrm_pay_retro_contexts WHERE context_sha256='.db_escape($c['context_sha256'])
         .' LIMIT 2');
       if($same)return (int)$same['context_id'];
       $error='historical_context_insert_failed';
@@ -173,11 +171,11 @@ function hrm_pay_core_007_compute_and_record_deltas($context_id,array $historica
     $error=null;
     $actor=current_user_id_or_zero();
     $context_id=(int)$context_id;
-    if($actor<=0||!hrm_pay_core_007_access('SA_HRM_EXECUTE_PAY_CORE_RETRO')||!hrm_pay_core_007_access('SA_HRM_EXECUTE_PAY_CORE_CALC')||$context_id<=0){
+    if($actor<=0||!current_user_has_access('SA_HRM_EXECUTE_PAY_CORE_RETRO')||!current_user_has_access('SA_HRM_EXECUTE_PAY_CORE_CALC')||$context_id<=0){
       $error='access_denied';
       return false;
     }
-    $r=hrm_pay_core_007_one('SELECT * FROM '.TB_PREF.'hrm_pay_retro_contexts WHERE context_id='.$context_id.' LIMIT 2');
+    $r=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_retro_contexts WHERE context_id='.$context_id.' LIMIT 2');
     if(!$r){
       $error='context_missing';
       return false;
@@ -196,10 +194,10 @@ function hrm_pay_core_007_compute_and_record_deltas($context_id,array $historica
     while($x=db_fetch_assoc($q))$old[]=$x;
     $d=hrm_pay_core_007_compute_deltas($old,$bundle['lines'],$error);
     if($d===false)return false;
-    $manage=hrm_pay_core_007_manage_transaction();
+    $manage=!db_transaction_is_open();
     if($manage)begin_transaction();
     foreach($d['rows'] as $x){
-      $existing=hrm_pay_core_007_one('SELECT delta_sha256 FROM '.TB_PREF.'hrm_pay_retro_deltas WHERE context_id='.$context_id
+      $existing=db_query_single_row('SELECT delta_sha256 FROM '.TB_PREF.'hrm_pay_retro_deltas WHERE context_id='.$context_id
         .' AND delta_key='.db_escape($x['delta_key']).' LIMIT 2 FOR UPDATE');
       if($existing){
         if(!hash_equals((string)$existing['delta_sha256'],$x['delta_sha256'])){
@@ -227,11 +225,11 @@ function hrm_pay_core_007_open_arrears($affected_result_id,array $input,&$error=
 {
     $error=null;
     $actor=current_user_id_or_zero();
-    if($actor<=0||!hrm_pay_core_007_access('SA_HRM_EXECUTE_PAY_CORE_RETRO')){
+    if($actor<=0||!current_user_has_access('SA_HRM_EXECUTE_PAY_CORE_RETRO')){
       $error='access_denied';
       return false;
     }
-    $a=hrm_pay_core_007_one('SELECT a.affected_result_id,e.legal_entity_id,e.payroll_relationship_id,e.worker_id,e.person_id,e.assignment_id FROM '
+    $a=db_query_single_row('SELECT a.affected_result_id,e.legal_entity_id,e.payroll_relationship_id,e.worker_id,e.person_id,e.assignment_id FROM '
       .TB_PREF.'hrm_pay_retro_affected_results a INNER JOIN '.TB_PREF.'hrm_pay_retro_events e ON e.retro_event_id=a.retro_event_id WHERE a.affected_result_id='
       .(int)$affected_result_id.' LIMIT 2');
     if(!$a){
@@ -248,7 +246,7 @@ function hrm_pay_core_007_open_arrears($affected_result_id,array $input,&$error=
       .','.db_escape($o['direction']).','.db_escape($o['originating_delta_set_sha256']).','.db_escape($o['policy_evidence_sha256'])
       .','.db_escape($o['initial_amount']).','.db_escape($o['arrears_sha256']).','.$actor.')';
     if(!db_query($sql)){
-      $same=hrm_pay_core_007_one('SELECT arrears_id FROM '.TB_PREF.'hrm_pay_retro_arrears WHERE arrears_sha256='.db_escape($o['arrears_sha256'])
+      $same=db_query_single_row('SELECT arrears_id FROM '.TB_PREF.'hrm_pay_retro_arrears WHERE arrears_sha256='.db_escape($o['arrears_sha256'])
         .' LIMIT 2');
       if($same)return (int)$same['arrears_id'];
       $error='arrears_insert_failed';
@@ -262,19 +260,19 @@ function hrm_pay_core_007_append_arrears_movement($arrears_id,$kind,$amount,$sou
     $error=null;
     $actor=current_user_id_or_zero();
     $arrears_id=(int)$arrears_id;
-    if($actor<=0||!hrm_pay_core_007_access('SA_HRM_EXECUTE_PAY_CORE_RETRO')||$arrears_id<=0){
+    if($actor<=0||!current_user_has_access('SA_HRM_EXECUTE_PAY_CORE_RETRO')||$arrears_id<=0){
       $error='access_denied';
       return false;
     }
-    $manage=hrm_pay_core_007_manage_transaction();
+    $manage=!db_transaction_is_open();
     if($manage)begin_transaction();
-    $a=hrm_pay_core_007_one('SELECT * FROM '.TB_PREF.'hrm_pay_retro_arrears WHERE arrears_id='.$arrears_id.' LIMIT 2 FOR UPDATE');
+    $a=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_retro_arrears WHERE arrears_id='.$arrears_id.' LIMIT 2 FOR UPDATE');
     if(!$a){
       if($manage)cancel_transaction();
       $error='arrears_missing';
       return false;
     }
-    $last=hrm_pay_core_007_one('SELECT remaining_amount FROM '.TB_PREF.'hrm_pay_retro_arrears_movements WHERE arrears_id='
+    $last=db_query_single_row('SELECT remaining_amount FROM '.TB_PREF.'hrm_pay_retro_arrears_movements WHERE arrears_id='
       .$arrears_id.' ORDER BY arrears_movement_id DESC LIMIT 1 FOR UPDATE');
     $prior=$last?$last['remaining_amount']:$a['initial_amount'];
     $m=hrm_pay_core_007_arrears_movement($a,$kind,$amount,$prior,$source_sha256,$policy_evidence_sha256,$error);
@@ -282,7 +280,7 @@ function hrm_pay_core_007_append_arrears_movement($arrears_id,$kind,$amount,$sou
       if($manage)cancel_transaction();
       return false;
     }
-    $same=hrm_pay_core_007_one('SELECT arrears_movement_id FROM '.TB_PREF.'hrm_pay_retro_arrears_movements WHERE movement_sha256='
+    $same=db_query_single_row('SELECT arrears_movement_id FROM '.TB_PREF.'hrm_pay_retro_arrears_movements WHERE movement_sha256='
       .db_escape($m['movement_sha256']).' LIMIT 2 FOR UPDATE');
     if($same){
       $id=(int)$same['arrears_movement_id'];
@@ -307,7 +305,7 @@ function hrm_pay_core_007_propose_plan(array $input,&$error=null)
 {
     $error=null;
     $maker=current_user_id_or_zero();
-    if($maker<=0||!hrm_pay_core_007_access('SA_HRM_MANAGE_PAY_CORE_RETRO')){
+    if($maker<=0||!current_user_has_access('SA_HRM_MANAGE_PAY_CORE_RETRO')){
       $error='access_denied';
       return false;
     }
@@ -318,9 +316,9 @@ function hrm_pay_core_007_propose_plan(array $input,&$error=null)
       $error='retro_plan_workflow_missing';
       return false;
     }
-    $manage=hrm_pay_core_007_manage_transaction();
+    $manage=!db_transaction_is_open();
     if($manage)begin_transaction();
-    $ctx=hrm_pay_core_007_one('SELECT provenance_state FROM '.TB_PREF.'hrm_pay_retro_contexts WHERE context_id='.$p['context_id']
+    $ctx=db_query_single_row('SELECT provenance_state FROM '.TB_PREF.'hrm_pay_retro_contexts WHERE context_id='.$p['context_id']
       .' AND affected_result_id='.$p['affected_result_id'].' LIMIT 2');
     if(!$ctx||$ctx['provenance_state']!=='complete'){
       if($manage)cancel_transaction();
@@ -428,11 +426,11 @@ function payroll_retro_plan_submit($retro_plan_id,$plan_sha256,&$error=null)
 function payroll_retro_plan_record_approval($draft_data,$draft_id)
 {
     $checker=current_user_id_or_zero();
-    if($checker<=0||!hrm_pay_core_007_access('SA_HRM_REVIEW_PAY_CORE_RETRO')||!is_array($draft_data)||empty($draft_data['retro_plan_id'])
+    if($checker<=0||!current_user_has_access('SA_HRM_REVIEW_PAY_CORE_RETRO')||!is_array($draft_data)||empty($draft_data['retro_plan_id'])
       ||!isset($draft_data['plan_sha256']))
       return false;
     $retro_plan_id=(int)$draft_data['retro_plan_id'];
-    $p=hrm_pay_core_007_one('SELECT * FROM '.TB_PREF.'hrm_pay_retro_plans WHERE retro_plan_id='.$retro_plan_id.' LIMIT 2 FOR UPDATE');
+    $p=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_retro_plans WHERE retro_plan_id='.$retro_plan_id.' LIMIT 2 FOR UPDATE');
     if(!$p||!hash_equals((string)$p['plan_sha256'],(string)$draft_data['plan_sha256']))
       return false;
     $error=null;
@@ -455,8 +453,8 @@ function payroll_retro_plan_record_approval($draft_data,$draft_id)
 /** Executor materializes the exact approved deterministic plan; originals remain immutable. */
 function hrm_pay_core_007_materialize_successor($retro_plan_id,array $historical_plan,&$error=null)
 {
-    $error=null;$executor=current_user_id_or_zero();$retro_plan_id=(int)$retro_plan_id;if($executor<=0||!hrm_pay_core_007_access('SA_HRM_EXECUTE_PAY_CORE_RETRO')||!hrm_pay_core_007_access('SA_HRM_EXECUTE_PAY_CORE_CALC')||!hrm_pay_core_007_access('SA_HRM_SEAL_PAY_CORE_RESULT')||!hrm_pay_core_007_access('SA_HRM_WRITE_PAY_CORE_RESULT')){$error='access_denied';return false;}
-    $p=hrm_pay_core_007_one('SELECT p.*,a.approval_id,a.approval_sha256,a.approval_evidence_sha256,a.checker_id,c.context_payload_json FROM '
+    $error=null;$executor=current_user_id_or_zero();$retro_plan_id=(int)$retro_plan_id;if($executor<=0||!current_user_has_access('SA_HRM_EXECUTE_PAY_CORE_RETRO')||!current_user_has_access('SA_HRM_EXECUTE_PAY_CORE_CALC')||!current_user_has_access('SA_HRM_SEAL_PAY_CORE_RESULT')||!current_user_has_access('SA_HRM_WRITE_PAY_CORE_RESULT')){$error='access_denied';return false;}
+    $p=db_query_single_row('SELECT p.*,a.approval_id,a.approval_sha256,a.approval_evidence_sha256,a.checker_id,c.context_payload_json FROM '
       .TB_PREF.'hrm_pay_retro_plans p INNER JOIN '.TB_PREF.'hrm_pay_retro_approvals a ON a.retro_plan_id=p.retro_plan_id INNER JOIN '
       .TB_PREF.'hrm_pay_retro_contexts c ON c.context_id=p.context_id WHERE p.retro_plan_id='.$retro_plan_id.' LIMIT 2');
     if(!$p){
@@ -479,7 +477,7 @@ function hrm_pay_core_007_materialize_successor($retro_plan_id,array $historical
     }
     $bundle=hrm_pay_core_007_recalculate($ctx,$historical_plan,$error);
     if($bundle===false)return false;
-    $manage=hrm_pay_core_007_manage_transaction();if($manage)begin_transaction();
+    $manage=!db_transaction_is_open();if($manage)begin_transaction();
     $material=$historical_plan['snapshot_material'];
     $snapshot_id=hrm_pay_core_004_seal_snapshot($material['descriptor'],$material['identity_sets'],$error);
     if($snapshot_id===false){
@@ -492,7 +490,7 @@ function hrm_pay_core_007_materialize_successor($retro_plan_id,array $historical
       if($manage)cancel_transaction();
       return false;
     }
-    $row=hrm_pay_core_007_one('SELECT result_sha256 FROM '.TB_PREF.'hrm_pay_core_004_results WHERE result_id='.(int)$result_id
+    $row=db_query_single_row('SELECT result_sha256 FROM '.TB_PREF.'hrm_pay_core_004_results WHERE result_id='.(int)$result_id
       .' LIMIT 2');
     if(!$row||!hash_equals((string)$row['result_sha256'],$bundle['result']['result_sha256'])){
       if($manage)cancel_transaction();
@@ -508,11 +506,11 @@ function hrm_pay_core_007_finalize_lineage($retro_plan_id,$successor_result_id,&
 {
     $error=null;
     $checker=current_user_id_or_zero();
-    if($checker<=0||!hrm_pay_core_007_access('SA_HRM_REVIEW_PAY_CORE_RETRO')||!hrm_pay_core_007_access('SA_HRM_REVIEW_PAY_CORE')){
+    if($checker<=0||!current_user_has_access('SA_HRM_REVIEW_PAY_CORE_RETRO')||!current_user_has_access('SA_HRM_REVIEW_PAY_CORE')){
       $error='access_denied';
       return false;
     }
-    $p=hrm_pay_core_007_one('SELECT p.*,a.approval_evidence_sha256,a.checker_id,x.original_result_id FROM '.TB_PREF.'hrm_pay_retro_plans p INNER JOIN '
+    $p=db_query_single_row('SELECT p.*,a.approval_evidence_sha256,a.checker_id,x.original_result_id FROM '.TB_PREF.'hrm_pay_retro_plans p INNER JOIN '
       .TB_PREF.'hrm_pay_retro_approvals a ON a.retro_plan_id=p.retro_plan_id INNER JOIN '.TB_PREF.'hrm_pay_retro_affected_results x ON x.affected_result_id=p.affected_result_id WHERE p.retro_plan_id='
       .(int)$retro_plan_id.' LIMIT 2');
     if(!$p||$checker!==(int)$p['checker_id']){
@@ -529,11 +527,11 @@ function hrm_pay_core_007_record_execution($retro_plan_id,$successor_result_id,$
 {
     $error=null;
     $executor=current_user_id_or_zero();
-    if($executor<=0||!hrm_pay_core_007_access('SA_HRM_EXECUTE_PAY_CORE_RETRO')){
+    if($executor<=0||!current_user_has_access('SA_HRM_EXECUTE_PAY_CORE_RETRO')){
       $error='access_denied';
       return false;
     }
-    $p=hrm_pay_core_007_one('SELECT p.*,a.approval_id,a.approval_sha256,a.checker_id,x.original_result_id,r.snapshot_id successor_snapshot_id,r.result_sha256 successor_result_sha256,r.executor_id,l.lineage_id FROM '
+    $p=db_query_single_row('SELECT p.*,a.approval_id,a.approval_sha256,a.checker_id,x.original_result_id,r.snapshot_id successor_snapshot_id,r.result_sha256 successor_result_sha256,r.executor_id,l.lineage_id FROM '
       .TB_PREF.'hrm_pay_retro_plans p INNER JOIN '.TB_PREF.'hrm_pay_retro_approvals a ON a.retro_plan_id=p.retro_plan_id INNER JOIN '
       .TB_PREF.'hrm_pay_retro_affected_results x ON x.affected_result_id=p.affected_result_id INNER JOIN '.TB_PREF.'hrm_pay_core_004_results r ON r.result_id='
       .(int)$successor_result_id.' INNER JOIN '.TB_PREF.'hrm_pay_core_004_correction_lineage l ON l.predecessor_result_id=x.original_result_id AND l.successor_result_id=r.result_id WHERE p.retro_plan_id='
@@ -558,7 +556,7 @@ function hrm_pay_core_007_record_execution($retro_plan_id,$successor_result_id,$
       .db_escape($d['delta_set_sha256']).','.hrm_pay_core_007_sql_token($d['balance_movement_set_sha256']).','.(int)$p['lineage_id']
       .','.db_escape($d['execution_sha256']).','.$executor.')';
     if(!db_query($sql)){
-      $same=hrm_pay_core_007_one('SELECT execution_id,execution_sha256 FROM '.TB_PREF.'hrm_pay_retro_executions WHERE retro_plan_id='
+      $same=db_query_single_row('SELECT execution_id,execution_sha256 FROM '.TB_PREF.'hrm_pay_retro_executions WHERE retro_plan_id='
         .(int)$retro_plan_id.' LIMIT 2');
       if($same&&hash_equals((string)$same['execution_sha256'],$d['execution_sha256']))return (int)$same['execution_id'];
       $error='execution_conflict';
@@ -572,11 +570,11 @@ function hrm_pay_core_007_record_downstream_obligations($execution_id,array $sta
     $error=null;
     $actor=current_user_id_or_zero();
     $execution_id=(int)$execution_id;
-    if($actor<=0||!hrm_pay_core_007_access('SA_HRM_EXECUTE_PAY_CORE_RETRO')||!is_sha256_hex($evidence_sha256)){
+    if($actor<=0||!current_user_has_access('SA_HRM_EXECUTE_PAY_CORE_RETRO')||!is_sha256_hex($evidence_sha256)){
       $error='access_or_evidence_invalid';
       return false;
     }
-    $x=hrm_pay_core_007_one('SELECT execution_sha256 FROM '.TB_PREF.'hrm_pay_retro_executions WHERE execution_id='.$execution_id
+    $x=db_query_single_row('SELECT execution_sha256 FROM '.TB_PREF.'hrm_pay_retro_executions WHERE execution_id='.$execution_id
       .' LIMIT 2');
     if(!$x){
       $error='execution_missing';
@@ -584,7 +582,7 @@ function hrm_pay_core_007_record_downstream_obligations($execution_id,array $sta
     }
     $rows=hrm_pay_core_007_downstream_obligations($x['execution_sha256'],$states,$error);
     if($rows===false)return false;
-    $manage=hrm_pay_core_007_manage_transaction();
+    $manage=!db_transaction_is_open();
     if($manage)begin_transaction();
     $ids=array();
     foreach($rows as $r){
@@ -593,7 +591,7 @@ function hrm_pay_core_007_record_downstream_obligations($execution_id,array $sta
         .$execution_id.','.db_escape($r['domain']).','.db_escape($r['obligation_kind']).','.db_escape($r['original_evidence_sha256'])
         .',NULL,\'open\','.db_escape($evidence_sha256).','.db_escape($sha).','.$actor.')';
       if(!db_query($sql)){
-        $same=hrm_pay_core_007_one('SELECT obligation_id FROM '.TB_PREF.'hrm_pay_retro_downstream_obligations WHERE obligation_sha256='
+        $same=db_query_single_row('SELECT obligation_id FROM '.TB_PREF.'hrm_pay_retro_downstream_obligations WHERE obligation_sha256='
           .db_escape($sha).' LIMIT 2');
         if(!$same){
           if($manage)cancel_transaction();
@@ -611,11 +609,11 @@ function hrm_pay_core_007_record_reconciliation($execution_id,$source_sha256,$ex
 {
     $error=null;
     $reviewer=current_user_id_or_zero();
-    if($reviewer<=0||!hrm_pay_core_007_access('SA_HRM_REVIEW_PAY_CORE_RETRO')){
+    if($reviewer<=0||!current_user_has_access('SA_HRM_REVIEW_PAY_CORE_RETRO')){
       $error='access_denied';
       return false;
     }
-    $x=hrm_pay_core_007_one('SELECT execution_sha256,executor_id FROM '.TB_PREF.'hrm_pay_retro_executions WHERE execution_id='
+    $x=db_query_single_row('SELECT execution_sha256,executor_id FROM '.TB_PREF.'hrm_pay_retro_executions WHERE execution_id='
       .(int)$execution_id.' LIMIT 2');
     if(!$x){
       $error='execution_missing';
@@ -632,7 +630,7 @@ function hrm_pay_core_007_record_reconciliation($execution_id,$source_sha256,$ex
       .','.db_escape($r['difference_amount']).','.db_escape($r['reconciliation_state']).','.db_escape($r['evidence_sha256'])
       .','.db_escape($r['reconciliation_sha256']).','.$reviewer.')';
     if(!db_query($sql)){
-      $same=hrm_pay_core_007_one('SELECT reconciliation_id FROM '.TB_PREF.'hrm_pay_retro_reconciliations WHERE reconciliation_sha256='
+      $same=db_query_single_row('SELECT reconciliation_id FROM '.TB_PREF.'hrm_pay_retro_reconciliations WHERE reconciliation_sha256='
         .db_escape($r['reconciliation_sha256']).' LIMIT 2');
       if($same)return (int)$same['reconciliation_id'];
       $error='reconciliation_insert_failed';
@@ -644,11 +642,11 @@ function hrm_pay_core_007_record_recovery($reconciliation_id,$action_token,$sour
 {
     $error=null;
     $actor=current_user_id_or_zero();
-    if($actor<=0||!hrm_pay_core_007_access('SA_HRM_EXECUTE_PAY_CORE_RETRO')){
+    if($actor<=0||!current_user_has_access('SA_HRM_EXECUTE_PAY_CORE_RETRO')){
       $error='access_denied';
       return false;
     }
-    $r=hrm_pay_core_007_one('SELECT reconciliation_sha256 FROM '.TB_PREF.'hrm_pay_retro_reconciliations WHERE reconciliation_id='
+    $r=db_query_single_row('SELECT reconciliation_sha256 FROM '.TB_PREF.'hrm_pay_retro_reconciliations WHERE reconciliation_id='
       .(int)$reconciliation_id.' LIMIT 2');
     if(!$r){
       $error='reconciliation_missing';
@@ -660,7 +658,7 @@ function hrm_pay_core_007_record_recovery($reconciliation_id,$action_token,$sour
       .(int)$reconciliation_id.','.db_escape($x['action_token']).','.db_escape($x['source_sha256']).','.db_escape($x['evidence_sha256'])
       .','.db_escape($x['recovery_sha256']).','.$actor.')';
     if(!db_query($sql)){
-      $same=hrm_pay_core_007_one('SELECT recovery_evidence_id FROM '.TB_PREF.'hrm_pay_retro_recovery_evidence WHERE recovery_sha256='
+      $same=db_query_single_row('SELECT recovery_evidence_id FROM '.TB_PREF.'hrm_pay_retro_recovery_evidence WHERE recovery_sha256='
         .db_escape($x['recovery_sha256']).' LIMIT 2');
       if($same)return (int)$same['recovery_evidence_id'];
       $error='recovery_insert_failed';

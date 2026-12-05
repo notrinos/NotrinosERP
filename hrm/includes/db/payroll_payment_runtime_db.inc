@@ -19,10 +19,9 @@ include_once($path_to_root.'/includes/payroll_country_capability_contract.inc');
 include_once($path_to_root.'/includes/db/domain_audit_db.inc');
 
 function pay_pmt_001_runtime_fail(&$error,$code){$error=$code;return false;}
-function pay_pmt_001_current_company(){return isset($_SESSION['wa_current_user']->company)?(int)$_SESSION['wa_current_user']->company:-1;}
 function pay_pmt_001_require_access($permission,&$error){return current_user_has_access($permission)?true:pay_pmt_001_runtime_fail($error,'permission_denied');}
 function pay_pmt_001_now(){return gmdate('Y-m-d H:i:s');}
-function pay_pmt_001_assert_company($company,&$error){return (int)$company===pay_pmt_001_current_company()?true:pay_pmt_001_runtime_fail($error,'company_scope_denied');}
+function pay_pmt_001_assert_company($company,&$error){return (int)$company===current_company_id_or_minus_one()?true:pay_pmt_001_runtime_fail($error,'company_scope_denied');}
 function pay_pmt_001_begin_owned_transaction(&$error){global $transaction_level;if(!empty($transaction_level))return pay_pmt_001_runtime_fail($error,'owned_transaction_required');begin_transaction();return true;}
 function pay_pmt_001_sql_nullable($v){return $v===null?'NULL':db_escape($v);}
 
@@ -72,7 +71,7 @@ function pay_pmt_001_current_gl_journal(array $core,$currency,&$error=null){
  $rows=db_query_rows($sql);
  if($rows===false||count($rows)!==1)return pay_pmt_001_runtime_fail($error,'pay_gl_reconciliation_binding_missing_or_ambiguous');
  $j=$rows[0];
- if((int)$j['company_id']!==pay_pmt_001_current_company()||(int)$j['debit_minor']!==(int)$j['credit_minor']||!is_sha256_hex($j['journal_sha256']))return pay_pmt_001_runtime_fail($error,
+ if((int)$j['company_id']!==current_company_id_or_minus_one()||(int)$j['debit_minor']!==(int)$j['credit_minor']||!is_sha256_hex($j['journal_sha256']))return pay_pmt_001_runtime_fail($error,
    'pay_gl_reconciliation_binding_invalid');
  return $j;
 }
@@ -146,7 +145,7 @@ function pay_pmt_001_create_payment_intents_for_period($period_id,$value_at_utc,
  $actor=current_user_id_or_zero();
  if($actor<=0||pay_pmt_001_time($value_at_utc)===false)return pay_pmt_001_runtime_fail($error,'intent_input_invalid');
  $core=pay_pmt_001_current_approval($period_id,false,$error);
- if($core===false||!pay_pmt_001_assert_company(pay_pmt_001_current_company(),$error))return false;
+ if($core===false||!pay_pmt_001_assert_company(current_company_id_or_minus_one(),$error))return false;
  $scope=$core['scope'];
  $groups=array();
  foreach($core['results']['rows'] as $r){
@@ -184,7 +183,7 @@ function pay_pmt_001_create_payment_intents_for_period($period_id,$value_at_utc,
      foreach($items as $x)$itemHashes[]=$x['item']['item_sha256'];
      sort($itemHashes,SORT_STRING);
      sort($allAlloc,SORT_STRING);
-     $basis=array('company_id'=>pay_pmt_001_current_company(),'legal_entity_id'=>(int)$scope['legal_entity_id'],'payroll_group_id'=>(int)$scope['payroll_group_id'],
+     $basis=array('company_id'=>current_company_id_or_minus_one(),'legal_entity_id'=>(int)$scope['legal_entity_id'],'payroll_group_id'=>(int)$scope['payroll_group_id'],
        'payroll_period_id'=>(int)$period_id,'result_set_sha256'=>$core['results']['set']['result_set_sha256'],'approval_sha256'=>$core['approval']['approval_sha256'],
        'pay_gl_journal_sha256'=>$gl['journal_sha256'],'currency_code'=>$currency,'total_minor'=>$total,'item_set_sha256'=>pay_pmt_001_hash($itemHashes),
        'allocation_set_sha256'=>pay_pmt_001_hash($allAlloc));
@@ -761,7 +760,7 @@ function pay_pmt_001_prepare_cutover($legal_entity_id,$payroll_group_id,$effecti
  $error=null;
  if(!pay_pmt_001_require_access(PAY_PMT_001_RECOVER_PERMISSION,$error))return false;
  $actor=current_user_id_or_zero();
- $company=pay_pmt_001_current_company();
+ $company=current_company_id_or_minus_one();
  $date=pay_pmt_001_date($effective_from);
  if($actor<=0||$company<0||(int)$legal_entity_id<=0||(int)$payroll_group_id<=0||$date===false)return pay_pmt_001_runtime_fail($error,
    'cutover_scope_invalid');
@@ -779,7 +778,7 @@ function pay_pmt_001_approve_cutover($legal_entity_id,$payroll_group_id,$effecti
  $error=null;
  if(!pay_pmt_001_require_access(PAY_PMT_001_RELEASE_PERMISSION,$error))return false;
  $actor=current_user_id_or_zero();
- $company=pay_pmt_001_current_company();
+ $company=current_company_id_or_minus_one();
  $date=pay_pmt_001_date($effective_from);
  if($actor<=0||$date===false||!is_sha256_hex($proposal_sha256)||!is_sha256_hex($assurance_event_sha256))return pay_pmt_001_runtime_fail($error,
    'cutover_approval_input_invalid');
@@ -813,7 +812,7 @@ function pay_pmt_001_legacy_payment_allowed($period_id,&$error=null){
  $scope=hrm_pay_core_010_period_scope((int)$period_id,false,$error);
  if($scope===false)return false;
  if(!function_exists('hrm_migration_table_exists')||!hrm_migration_table_exists('hrm_pay_pmt_001_cutovers'))return true;
- $company=pay_pmt_001_current_company();
+ $company=current_company_id_or_minus_one();
  $sql='SELECT payment_cutover_id,effective_from FROM '.TB_PREF.'hrm_pay_pmt_001_cutovers WHERE company_id='.$company.' AND legal_entity_id='
    .(int)$scope['legal_entity_id'].' AND payroll_group_id='.(int)$scope['payroll_group_id'].' AND effective_from<='.db_escape($scope['to_date'])
    .' ORDER BY effective_from DESC,payment_cutover_id DESC LIMIT 1';

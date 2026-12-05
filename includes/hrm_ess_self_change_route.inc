@@ -16,7 +16,7 @@ function hrm_ess_self_change_route_authenticated()
 {
     return isset($_SESSION['wa_current_user']) && is_object($_SESSION['wa_current_user'])
         && method_exists($_SESSION['wa_current_user'],'logged_in') && $_SESSION['wa_current_user']->logged_in()
-        && function_exists('hrm_ess_self_change_user_can_request') && hrm_ess_self_change_user_can_request()
+        && current_user_has_access('SA_HRM_ESS_REQUEST_SELF_PROFILE_CHANGE')
         && function_exists('get_hrm_ess_current_self_scope') && is_array(get_hrm_ess_current_self_scope());
 }
 

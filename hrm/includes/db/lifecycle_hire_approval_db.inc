@@ -157,7 +157,7 @@ function submit_staged_hrm_lifecycle_employee_hire_for_approval($command_id)
 {
     $command_id = parse_positive_integer($command_id);
     $actor = current_user_id_or_zero();
-    if ($command_id === false || $actor <= 0 || !hrm_lifecycle_hire_payload_permission()
+    if ($command_id === false || $actor <= 0 || !current_user_has_access('SA_EMPLOYEE')
         || !hrm_lifecycle_hire_approval_workflow_is_maker_checker()
         || !function_exists('get_approval_workflow_service'))
         return false;
@@ -223,7 +223,7 @@ function submit_staged_hrm_lifecycle_employee_hire_for_approval($command_id)
 function execute_approved_hrm_lifecycle_hire($draft_data, $reserved_trans_no, $draft_id)
 {
     $actor = current_user_id_or_zero();
-    if ($actor <= 0 || !hrm_lifecycle_hire_payload_permission() || !is_array($draft_data)
+    if ($actor <= 0 || !current_user_has_access('SA_EMPLOYEE') || !is_array($draft_data)
         || !isset($draft_data['hire_command_id']))
         return false;
     $command_id = parse_positive_integer($draft_data['hire_command_id']);
@@ -299,7 +299,7 @@ function execute_approved_hrm_lifecycle_hire($draft_data, $reserved_trans_no, $d
 /** @return int|false */
 function hrm_lifecycle_hire_terminalize($draft_data, $draft_id, $status, $maker_only)
 {
-    if (!in_array($status, array('rejected','cancelled'), true) || !hrm_lifecycle_hire_payload_permission())
+    if (!in_array($status, array('rejected','cancelled'), true) || !current_user_has_access('SA_EMPLOYEE'))
         return false;
     $actor = current_user_id_or_zero();
     $command_id = is_array($draft_data) && isset($draft_data['hire_command_id'])
@@ -344,12 +344,6 @@ function reject_hrm_lifecycle_hire_draft($draft_data, $draft_id, $comments)
 function cancel_hrm_lifecycle_hire_draft($draft_data, $draft_id, $comments)
 {
     return hrm_lifecycle_hire_terminalize($draft_data, $draft_id, 'cancelled', true);
-}
-
-/** @return bool */
-function hrm_hire_payload_key_rotation_permission()
-{
-    return function_exists('user_check_access') && user_check_access('SA_SETUPCOMPANY');
 }
 
 /** @return bool */
@@ -452,7 +446,7 @@ function hrm_hire_payload_append_rotation_audit($pending)
 function rotate_hrm_hire_payload_key($company, $reason_code)
 {
     $company=(int)$company; $actor=current_user_id_or_zero();
-    if($company<0||$actor<=0||!hrm_hire_payload_key_rotation_permission()||!domain_audit_valid_token((string)$reason_code)
+    if($company<0||$actor<=0||!current_user_has_access('SA_SETUPCOMPANY')||!domain_audit_valid_token((string)$reason_code)
         ||!hrm_hire_payload_rotation_lock($company))return false;
     $result=false;
     do{
@@ -485,7 +479,7 @@ function rotate_hrm_hire_payload_key($company, $reason_code)
 function recover_hrm_hire_payload_key_rotation($company)
 {
     $company=(int)$company;
-    if($company<0||current_user_id_or_zero()<=0||!hrm_hire_payload_key_rotation_permission()
+    if($company<0||current_user_id_or_zero()<=0||!current_user_has_access('SA_SETUPCOMPANY')
         ||!hrm_hire_payload_rotation_lock($company))return false;
     $result=false;
     do{

@@ -23,7 +23,7 @@ function acknowledge_hrm_lifecycle_offboarding_task($employee_id, $task_code)
 {
     $labels = hrm_lifecycle_offboarding_task_labels();
     $actor = current_user_id_or_zero();
-    if (!hrm_lifecycle_separation_permission() || $actor <= 0
+    if (!current_user_has_access('SA_EMPSEPARATION') || $actor <= 0
         || !is_string($task_code) || !isset($labels[$task_code])) return false;
     begin_transaction();
     $id = false;

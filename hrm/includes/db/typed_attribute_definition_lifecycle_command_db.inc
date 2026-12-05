@@ -11,18 +11,6 @@ require_once(__DIR__.'/../../../includes/value_helpers.inc');
 if (!function_exists('hrm_typed_attribute_definition_canonical_command'))
     include_once($path_to_root.'/hrm/includes/db/typed_attribute_definition_command_db.inc');
 
-function hrm_typed_attribute_definition_lifecycle_user_can_manage()
-{
-    return function_exists('user_check_access')
-        && user_check_access('SA_HRM_MANAGE_TYPED_ATTRIBUTE_DEFINITION_LIFECYCLE');
-}
-
-function hrm_typed_attribute_definition_lifecycle_user_can_approve()
-{
-    return function_exists('user_check_access')
-        && user_check_access('SA_HRM_APPROVE_TYPED_ATTRIBUTE_DEFINITION_LIFECYCLE');
-}
-
 function hrm_typed_attribute_definition_lifecycle_actions()
 {
     return array('deprecate','retire','reactivate');

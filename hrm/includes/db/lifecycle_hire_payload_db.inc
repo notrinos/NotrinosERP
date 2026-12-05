@@ -21,12 +21,6 @@ if (!defined('HRM_LIFECYCLE_HIRE_PAYLOAD_RETENTION_DAYS'))
 if (!defined('HRM_LIFECYCLE_HIRE_PAYLOAD_HASH_CONTRACT'))
     define('HRM_LIFECYCLE_HIRE_PAYLOAD_HASH_CONTRACT', 'notrinoserp.hrm.lifecycle.hire-payload-request.v1');
 
-/** @return bool */
-function hrm_lifecycle_hire_payload_permission()
-{
-    return function_exists('user_check_access') && user_check_access('SA_EMPLOYEE');
-}
-
 /**
  * Return the private per-company root for Hire staging keys.
  *
@@ -524,7 +518,7 @@ function stage_hrm_lifecycle_employee_hire_payload($payload, $effective_date, $i
         : hrm_lifecycle_hire_payload_request_hash($company, $effective_date, $canonical_json);
     $key = hrm_hire_payload_active_key($company, false);
     if ($effective_date === false || $idempotency_hash === false || $canonical === false || $canonical_json === false
-        || $request_hash === false || $actor <= 0 || !hrm_lifecycle_hire_payload_permission() || !is_array($key)
+        || $request_hash === false || $actor <= 0 || !current_user_has_access('SA_EMPLOYEE') || !is_array($key)
         || !isset($key['key_id'],$key['generation'],$key['key']))
         return false;
 
@@ -657,7 +651,7 @@ function purge_hrm_lifecycle_employee_hire_payload($command_id, $reason_code)
     $command_id = parse_positive_integer($command_id);
     $reason_code = trim((string)$reason_code);
     $actor = current_user_id_or_zero();
-    if ($command_id === false || $actor <= 0 || !hrm_lifecycle_hire_payload_permission()
+    if ($command_id === false || $actor <= 0 || !current_user_has_access('SA_EMPLOYEE')
         || preg_match('/^[a-z][a-z0-9_.:-]{2,63}$/D', $reason_code) !== 1)
         return false;
     $ok = false; begin_transaction();

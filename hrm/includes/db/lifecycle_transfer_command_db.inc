@@ -51,11 +51,6 @@ if (!defined('HRM_LIFECYCLE_TRANSFER_HASH_VERSION'))
 if (!defined('HRM_LIFECYCLE_TRANSFER_REASON'))
     define('HRM_LIFECYCLE_TRANSFER_REASON', 'hrm_fnd_005_employee_transfer_command');
 
-function hrm_lifecycle_transfer_permission()
-{
-    return function_exists('user_check_access') && user_check_access('SA_EMPTRANSFER');
-}
-
 function hrm_lifecycle_transfer_workflow_is_maker_checker()
 {
     if (!defined('ST_HRM_LIFECYCLE_TRANSFER') || !class_exists('ApprovalWorkflow')
@@ -295,7 +290,7 @@ function submit_hrm_lifecycle_employee_transfer($employee_id, $effective_date, $
         || !function_exists('hrm_work_authorization_validate_jurisdiction')
         || !hrm_work_authorization_validate_jurisdiction($work_authorization_jurisdiction)
         || strcmp($effective_date, today_as_sql_date()) > 0 || $actor <= 0 || $company < 0
-        || !hrm_lifecycle_transfer_permission() || !hrm_lifecycle_transfer_workflow_is_maker_checker()
+        || !current_user_has_access('SA_EMPTRANSFER') || !hrm_lifecycle_transfer_workflow_is_maker_checker()
         || !function_exists('get_hrm_person_worker_binding') || !function_exists('get_hrm_legacy_current_employment')
         || !function_exists('get_hrm_legacy_current_assignment') || !function_exists('get_approval_workflow_service')
         || !function_exists('get_hrm_work_authorization_assignment_readiness_for_update')
@@ -444,7 +439,7 @@ function hrm_lifecycle_transfer_bound_draft($draft_data, $draft_id, $allow_termi
 
 function execute_approved_hrm_lifecycle_transfer($draft_data, $reserved_trans_no, $draft_id)
 {
-    if (!hrm_lifecycle_transfer_permission())
+    if (!current_user_has_access('SA_EMPTRANSFER'))
         return false;
     $actor = current_user_id_or_zero();
     $command = hrm_lifecycle_transfer_bound_draft($draft_data, $draft_id, true);
@@ -562,7 +557,7 @@ function execute_approved_hrm_lifecycle_transfer($draft_data, $reserved_trans_no
 
 function hrm_lifecycle_transfer_terminalize($draft_data, $draft_id, $status, $maker_only)
 {
-    if (!hrm_lifecycle_transfer_permission() || !in_array($status, array('rejected','cancelled'), true))
+    if (!current_user_has_access('SA_EMPTRANSFER') || !in_array($status, array('rejected','cancelled'), true))
         return false;
     $actor = current_user_id_or_zero();
     $command = hrm_lifecycle_transfer_bound_draft($draft_data, $draft_id, true);

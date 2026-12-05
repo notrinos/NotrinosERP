@@ -6,7 +6,7 @@ include_once($path_to_root.'/hrm/includes/db/hrm_talent_catalog_db.inc');
 /** @return bool */
 function hrm_tal_001_evidence_writer_ready(&$error)
 {
-    $version = hrm_tal_001_runtime_database_version();
+    $version = current_database_version();
     if (!is_string($version) || !hrm_tal_001_evidence_writer_allowed_for_database_version($version))
         return hrm_tal_001_catalog_fail($error, 'evidence_writer_not_active');
     return hrm_tal_001_catalog_writer_ready($error);
@@ -48,7 +48,7 @@ function hrm_tal_001_decimal_compare($a, $b)
 /** @return array|false */
 function hrm_tal_001_skill_definition_for_evidence($id, &$error)
 {
-    $company = hrm_tal_001_runtime_company_id();
+    $company = current_company_id_or_minus_one();
     $result = db_query('SELECT * FROM '.TB_PREF.'hrm_tal_001_skill_definitions WHERE skill_definition_id='.(int)$id.' AND company_id='.(int)$company.' LIMIT 2');
     if (!$result || db_num_rows($result) !== 1) return hrm_tal_001_catalog_fail($error, 'skill_definition_missing_or_cross_company');
     return db_fetch_assoc($result);
@@ -57,7 +57,7 @@ function hrm_tal_001_skill_definition_for_evidence($id, &$error)
 /** @return array|false */
 function hrm_tal_001_certification_definition_for_evidence($id, &$error)
 {
-    $company = hrm_tal_001_runtime_company_id();
+    $company = current_company_id_or_minus_one();
     $result = db_query('SELECT * FROM '.TB_PREF.'hrm_tal_001_certification_definitions WHERE certification_definition_id='.(int)$id.' AND company_id='.(int)$company.' LIMIT 2');
     if (!$result || db_num_rows($result) !== 1) return hrm_tal_001_catalog_fail($error, 'certification_definition_missing_or_cross_company');
     return db_fetch_assoc($result);
@@ -93,7 +93,7 @@ function hrm_tal_001_record_skill_evidence(array $x, &$error = null)
         || ($scale === 'level_1_5' && ($proficiency === null || hrm_tal_001_decimal_compare($proficiency, '1') < 0 || hrm_tal_001_decimal_compare($proficiency, '5') > 0))
         || ($scale === 'percent_0_100' && ($proficiency === null || hrm_tal_001_decimal_compare($proficiency, '0') < 0 || hrm_tal_001_decimal_compare($proficiency, '100') > 0)))
         return hrm_tal_001_catalog_fail($error, 'skill_proficiency_invalid_for_scale');
-    $company = hrm_tal_001_runtime_company_id(); $actor = current_user_id_or_zero();
+    $company = current_company_id_or_minus_one(); $actor = current_user_id_or_zero();
     $payload = array('company_id'=>$company,'skill_definition_id'=>$definition_id,'definition_sha256'=>(string)$definition['definition_sha256'],
         'employee_id'=>$employee,'evidence_type_code'=>$type,'source_reference_sha256'=>$source,'proficiency_value'=>$proficiency,
         'evidence_date'=>$date,'valid_from'=>$from,'valid_to'=>$to);
@@ -130,7 +130,7 @@ function hrm_tal_001_record_certification_evidence(array $x, &$error = null)
         $expected=date('Y-m-d',strtotime($issued.' +'.(int)$definition['default_validity_days'].' days'));
         if($expires!==$expected)return hrm_tal_001_catalog_fail($error,'certification_fixed_expiry_mismatch');
     }
-    $company=hrm_tal_001_runtime_company_id();$actor=current_user_id_or_zero();
+    $company=current_company_id_or_minus_one();$actor=current_user_id_or_zero();
     $payload=array('company_id'=>$company,'certification_definition_id'=>$definition_id,'definition_sha256'=>(string)$definition['definition_sha256'],
         'employee_id'=>$employee,'credential_reference_sha256'=>$credential,'issued_on'=>$issued,'expires_on'=>$expires,
         'verification_status_code'=>$status,'verification_evidence_sha256'=>$verification);

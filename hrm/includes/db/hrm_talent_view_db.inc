@@ -6,11 +6,11 @@ include_once($path_to_root.'/hrm/includes/db/hrm_talent_catalog_db.inc');
 /** @return bool */
 function hrm_tal_001_read_only_view_ready(&$error)
 {
-    $version = hrm_tal_001_runtime_database_version();
+    $version = current_database_version();
     if (!is_string($version) || !hrm_tal_001_read_only_view_allowed_for_database_version($version))
         return hrm_tal_001_catalog_fail($error, 'read_only_view_not_active');
     if (!function_exists('user_check_access') || !user_check_access('SA_HRSETTINGS')) return hrm_tal_001_catalog_fail($error, 'permission_denied');
-    if (hrm_tal_001_runtime_company_id() < 0 || current_user_id_or_zero() <= 0)
+    if (current_company_id_or_minus_one() < 0 || current_user_id_or_zero() <= 0)
         return hrm_tal_001_catalog_fail($error, 'authenticated_scope_required');
     return true;
 }
@@ -20,7 +20,7 @@ function hrm_tal_001_read_skill_evidence_for_employee($employee_id, &$error = nu
 {
     $error=null;if(!hrm_tal_001_read_only_view_ready($error))return false;
     $employee_id=trim((string)$employee_id);if($employee_id===''||strlen($employee_id)>20)return hrm_tal_001_catalog_fail($error,'employee_scope_invalid');
-    $company=hrm_tal_001_runtime_company_id();
+    $company=current_company_id_or_minus_one();
     $sql='SELECT e.employee_skill_evidence_id,e.employee_id,e.evidence_type_code,e.proficiency_value,e.evidence_date,e.valid_from,e.valid_to,e.evidence_sha256,'
         .'d.skill_definition_id,d.skill_code,d.skill_name,d.category_code,d.proficiency_scale_code,d.definition_sha256 '
         .'FROM '.TB_PREF.'hrm_tal_001_employee_skill_evidence e INNER JOIN '.TB_PREF.'hrm_tal_001_skill_definitions d '
@@ -34,7 +34,7 @@ function hrm_tal_001_read_certification_evidence_for_employee($employee_id, &$er
 {
     $error=null;if(!hrm_tal_001_read_only_view_ready($error))return false;
     $employee_id=trim((string)$employee_id);if($employee_id===''||strlen($employee_id)>20)return hrm_tal_001_catalog_fail($error,'employee_scope_invalid');
-    $company=hrm_tal_001_runtime_company_id();
+    $company=current_company_id_or_minus_one();
     $sql='SELECT e.employee_certification_evidence_id,e.employee_id,e.issued_on,e.expires_on,e.verification_status_code,e.evidence_sha256,'
         .'d.certification_definition_id,d.certification_code,d.certification_name,d.issuer_name,d.category_code,d.definition_sha256 '
         .'FROM '.TB_PREF.'hrm_tal_001_employee_certification_evidence e INNER JOIN '.TB_PREF.'hrm_tal_001_certification_definitions d '

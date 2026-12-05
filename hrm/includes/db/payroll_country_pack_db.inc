@@ -35,10 +35,6 @@ function pay_ctry_001_sql_to_utc($value)
     $t=strtotime($value.' UTC');
     return $t===false ? null : gmdate('Y-m-d\TH:i:s\Z',$t);
 }
-function pay_ctry_001_insert_id()
-{
-    return function_exists('db_insert_id') ? (int)db_insert_id() : 0;
-}
 function pay_ctry_001_require_install_authority(&$error)
 {
     $error=null;$actor=current_user_id_or_zero();
@@ -59,7 +55,7 @@ function pay_ctry_001_store_raw_blob($raw,$actor,&$error)
     $sha=hash('sha256',$raw);$row=db_query_single_row('SELECT raw_blob_id,raw_sha256,byte_length,content FROM '.TB_PREF.'pay_ctry_raw_blobs WHERE raw_sha256='.pay_ctry_001_sql_hex($sha).' LIMIT 2 FOR UPDATE');
     if($row!==false){if((int)$row['byte_length']!==strlen($raw)||!hash_equals($sha,hash('sha256',(string)$row['content'])))return pay_ctry_001_fail($error,'raw_blob_custody_mismatch');return array('raw_blob_id'=>(int)$row['raw_blob_id'],'raw_sha256'=>$sha,'existing'=>true);}
     $sql='INSERT INTO '.TB_PREF.'pay_ctry_raw_blobs (raw_sha256,byte_length,media_type,content,received_by,created_at) VALUES ('.pay_ctry_001_sql_hex($sha).','.strlen($raw).','.pay_ctry_001_sql_hex('application/vnd.notrinos.country-pack+zip').','.pay_ctry_001_sql_hex($raw).','.(int)$actor.','.pay_ctry_001_sql_hex(pay_ctry_001_now_sql(time())).')';
-    if(!db_query($sql))return pay_ctry_001_fail($error,'raw_blob_insert_failed');$id=pay_ctry_001_insert_id();if($id<=0)return pay_ctry_001_fail($error,'raw_blob_identity_missing');return array('raw_blob_id'=>$id,'raw_sha256'=>$sha,'existing'=>false);
+    if(!db_query($sql))return pay_ctry_001_fail($error,'raw_blob_insert_failed');$id=db_insert_id_or_zero();if($id<=0)return pay_ctry_001_fail($error,'raw_blob_identity_missing');return array('raw_blob_id'=>$id,'raw_sha256'=>$sha,'existing'=>false);
 }
 
 function pay_ctry_001_publisher_context($publisher_code)
@@ -161,7 +157,7 @@ function pay_ctry_001_find_or_create_pack($pack_code,$actor,&$error)
     $sql='INSERT INTO '.TB_PREF.'pay_ctry_packs (pack_code,created_by,created_at) VALUES ('.pay_ctry_001_sql_hex($pack_code)
       .','.(int)$actor.','.pay_ctry_001_sql_hex(pay_ctry_001_now_sql(time())).')';
     if(!db_query($sql))return pay_ctry_001_fail($error,'pack_identity_insert_failed');
-    $id=pay_ctry_001_insert_id();
+    $id=db_insert_id_or_zero();
     return $id>0?$id:pay_ctry_001_fail($error,'pack_identity_missing');
 }
 
@@ -190,7 +186,7 @@ function pay_ctry_001_insert_pack_version($pack_id,$raw_blob_id,$verified,$actor
       .','.pay_ctry_001_sql_nullable_hex(isset($m['host']['max_db_version'])?$m['host']['max_db_version']:null).','.(int)$actor
       .','.pay_ctry_001_sql_hex(pay_ctry_001_now_sql(time())).')';
     if(!db_query($sql))return pay_ctry_001_fail($error,'pack_version_insert_failed');
-    $id=pay_ctry_001_insert_id();
+    $id=db_insert_id_or_zero();
     if($id<=0)return pay_ctry_001_fail($error,'pack_version_identity_missing');
     $arts=$m['artifacts'];
     usort($arts,function($a,$b){return strcmp($a['path'],$b['path']);});
@@ -229,7 +225,7 @@ function pay_ctry_001_insert_dependency_lock($pack_version_id,$manifest,$install
     $sql='INSERT INTO '.TB_PREF.'pay_ctry_dependency_locks (pack_version_id,lock_sha256,created_at) VALUES ('.(int)$pack_version_id
       .','.pay_ctry_001_sql_hex($sha).','.pay_ctry_001_sql_hex(pay_ctry_001_now_sql(time())).')';
     if(!db_query($sql))return pay_ctry_001_fail($error,'dependency_lock_insert_failed');
-    $id=pay_ctry_001_insert_id();
+    $id=db_insert_id_or_zero();
     $ord=0;
     foreach($lock_payload as $member){
       $ord++;
@@ -291,7 +287,7 @@ function pay_ctry_001_insert_verification_report($raw_blob_id,$pack_version_id,$
       .','.pay_ctry_001_sql_hex($details_json).','.pay_ctry_001_sql_hex($sha).','.(int)$actor.','.pay_ctry_001_sql_hex(pay_ctry_001_now_sql(time()))
       .')';
     if(!db_query($sql))return pay_ctry_001_fail($error,'verification_report_insert_failed');
-    $id=pay_ctry_001_insert_id();
+    $id=db_insert_id_or_zero();
     return $id>0?$id:pay_ctry_001_fail($error,'verification_report_identity_missing');
 }
 
@@ -316,7 +312,7 @@ function pay_ctry_001_insert_install_receipt($idempotency_key,$raw_blob_id,$repo
       .pay_ctry_001_sql_hex($idem).','.(int)$raw_blob_id.','.(int)$report_id.','.(int)$pack_version_id.','.pay_ctry_001_sql_hex($sha)
       .','.(int)$actor.','.pay_ctry_001_sql_hex(pay_ctry_001_now_sql(time())).')';
     if(!db_query($sql))return pay_ctry_001_fail($error,'install_receipt_insert_failed');
-    return array('install_receipt_id'=>pay_ctry_001_insert_id(),'receipt_sha256'=>$sha,'existing'=>false);
+    return array('install_receipt_id'=>db_insert_id_or_zero(),'receipt_sha256'=>$sha,'existing'=>false);
 }
 
 /** Verify exact archive bytes and register only immutable site-level artifacts; never activates payroll use. */
@@ -441,7 +437,7 @@ function pay_ctry_001_create_publisher($publisher_code,$display_name,$valid_from
       .','.($vt===null?'NULL':pay_ctry_001_sql_hex($vt['sql'])).','.pay_ctry_001_sql_hex($sha).','.$actor.','.pay_ctry_001_sql_hex(pay_ctry_001_now_sql(time()))
       .')';
     if(!db_query($sql))return pay_ctry_001_fail($error,'publisher_insert_failed');
-    return array('publisher_id'=>pay_ctry_001_insert_id(),'identity_sha256'=>$sha);
+    return array('publisher_id'=>db_insert_id_or_zero(),'identity_sha256'=>$sha);
 }
 function pay_ctry_001_create_signer($publisher_id,$signer_code,$display_name,&$error)
 {
@@ -460,7 +456,7 @@ function pay_ctry_001_create_signer($publisher_id,$signer_code,$display_name,&$e
       .(int)$publisher_id.','.pay_ctry_001_sql_hex($signer_code).','.pay_ctry_001_sql_hex($display_name).','.pay_ctry_001_sql_hex($sha)
       .','.$actor.','.pay_ctry_001_sql_hex(pay_ctry_001_now_sql(time())).')';
     if(!db_query($sql))return pay_ctry_001_fail($error,'signer_insert_failed');
-    return array('signer_id'=>pay_ctry_001_insert_id(),'identity_sha256'=>$sha);
+    return array('signer_id'=>db_insert_id_or_zero(),'identity_sha256'=>$sha);
 }
 function pay_ctry_001_import_trust_key($signer_id,$key_id,$public_key_pem,$valid_from,$valid_to,$predecessor_key_id,&$error)
 {
@@ -493,7 +489,7 @@ function pay_ctry_001_import_trust_key($signer_id,$key_id,$public_key_pem,$valid
       cancel_transaction();
       return pay_ctry_001_fail($error,'trust_key_insert_failed');
     }
-    $new=pay_ctry_001_insert_id();
+    $new=db_insert_id_or_zero();
     if((int)$predecessor_key_id>0){
       $pred=db_query_single_row('SELECT trust_key_id,signer_id,key_id FROM '.TB_PREF.'pay_ctry_trust_keys WHERE trust_key_id='
         .(int)$predecessor_key_id.' LIMIT 2 FOR UPDATE');
@@ -534,7 +530,7 @@ function pay_ctry_001_revoke_trust_key($trust_key_id,$reason_code,$reason_text,$
       .(int)$trust_key_id.','.pay_ctry_001_sql_hex($sql_at).','.pay_ctry_001_sql_hex($reason_code).','.pay_ctry_001_sql_hex($reason_sha)
       .','.($compromised?1:0).','.pay_ctry_001_sql_hex($sha).','.$actor.','.pay_ctry_001_sql_hex($sql_at).')';
     if(!db_query($sql))return pay_ctry_001_fail($error,'trust_key_revocation_insert_failed');
-    return array('key_revocation_id'=>pay_ctry_001_insert_id(),'revocation_sha256'=>$sha);
+    return array('key_revocation_id'=>db_insert_id_or_zero(),'revocation_sha256'=>$sha);
 }
 function pay_ctry_001_revoke_publisher($publisher_id,$reason_code,$reason_text,&$error)
 {
@@ -557,6 +553,6 @@ function pay_ctry_001_revoke_publisher($publisher_id,$reason_code,$reason_text,&
       .(int)$publisher_id.','.pay_ctry_001_sql_hex($sql_at).','.pay_ctry_001_sql_hex($reason_code).','.pay_ctry_001_sql_hex($reason_sha)
       .','.pay_ctry_001_sql_hex($sha).','.$actor.','.pay_ctry_001_sql_hex($sql_at).')';
     if(!db_query($sql))return pay_ctry_001_fail($error,'publisher_revocation_insert_failed');
-    return array('publisher_revocation_id'=>pay_ctry_001_insert_id(),'revocation_sha256'=>$sha);
+    return array('publisher_revocation_id'=>db_insert_id_or_zero(),'revocation_sha256'=>$sha);
 }
 ?>

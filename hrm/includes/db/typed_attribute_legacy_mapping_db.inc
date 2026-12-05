@@ -5,15 +5,10 @@
  * This file is read-only. It does not parse legacy values into Typed Attribute
  * rows and it never grants authority from a key name, owner_scope or definition.
  */
+require_once(__DIR__.'/../../../includes/value_helpers.inc');
 
 if (!function_exists('hrm_typed_attribute_definition_resolve_state'))
     include_once($path_to_root.'/hrm/includes/db/typed_attribute_value_command_db.inc');
-
-function hrm_typed_attribute_legacy_mapping_user_can_view()
-{
-    return function_exists('user_check_access')
-        && user_check_access('SA_HRM_VIEW_TYPED_ATTRIBUTE_LEGACY_MAPPING');
-}
 
 function hrm_typed_attribute_legacy_mapping_key($value)
 {
@@ -60,7 +55,7 @@ function hrm_typed_attribute_legacy_mapping_validate_metadata($row)
 /** Resolve one explicit approved mapping. Ambiguous policy or definition state fails closed. */
 function get_hrm_typed_attribute_legacy_mapping_as_of($legacy_key, $as_of)
 {
-    if (!hrm_typed_attribute_legacy_mapping_user_can_view()) return false;
+    if (!current_user_has_access('SA_HRM_VIEW_TYPED_ATTRIBUTE_LEGACY_MAPPING')) return false;
     $legacy_key = hrm_typed_attribute_legacy_mapping_key($legacy_key);
     $as_of = hrm_typed_attribute_legacy_mapping_date($as_of, false);
     if ($legacy_key === false || $as_of === false) return false;

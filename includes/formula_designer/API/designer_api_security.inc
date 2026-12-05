@@ -1,4 +1,5 @@
 <?php
+require_once(__DIR__.'/../../../includes/value_helpers.inc');
 
 /**
  * Return the existing page-security areas allowed to use a designer module.
@@ -112,9 +113,7 @@ function formula_designer_api_log_access($module, $endpoint, $outcome, $method)
 	$actor_id = isset($_SESSION['wa_current_user']->user)
 		? (int)$_SESSION['wa_current_user']->user
 		: 0;
-	$company = isset($_SESSION['wa_current_user']->company)
-		? (int)$_SESSION['wa_current_user']->company
-		: -1;
+	$company = current_company_id_or_minus_one();
 	$normalize = function ($value) {
 		$value = strtolower((string)$value);
 		return preg_replace('/[^a-z0-9_-]/', '', $value);

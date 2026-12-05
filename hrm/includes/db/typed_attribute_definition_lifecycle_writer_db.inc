@@ -1,5 +1,6 @@
 <?php
 /** HRM-FND-007 immutable Typed Attribute definition lifecycle maker-request writer. */
+require_once(__DIR__.'/../../../includes/value_helpers.inc');
 if (!function_exists('hrm_typed_attribute_definition_lifecycle_canonical_command'))
     include_once($path_to_root.'/hrm/includes/db/typed_attribute_definition_lifecycle_command_db.inc');
 if (!function_exists('hrm_person_worker_actor_id'))
@@ -40,7 +41,7 @@ function hrm_typed_attribute_definition_lifecycle_request($input)
 {
     $command=hrm_typed_attribute_definition_lifecycle_canonical_command($input);
     $maker_id=function_exists('hrm_person_worker_actor_id')?hrm_person_worker_actor_id():0;
-    if($command===false||$maker_id<=0||!hrm_typed_attribute_definition_lifecycle_user_can_manage())return false;
+    if($command===false||$maker_id<=0||!current_user_has_access('SA_HRM_MANAGE_TYPED_ATTRIBUTE_DEFINITION_LIFECYCLE'))return false;
     $digest=hrm_typed_attribute_definition_lifecycle_command_digest($command);if($digest===false)return false;
 
     begin_transaction();$ok=true;$return_id=false;$definition_id=0;$rows=array();$successor=array();$leaf_ids=array();$max_version=0;

@@ -51,11 +51,6 @@ if (!defined('HRM_LIFECYCLE_SEPARATION_HASH_VERSION'))
 if (!defined('HRM_LIFECYCLE_SEPARATION_REASON'))
     define('HRM_LIFECYCLE_SEPARATION_REASON', 'hrm_fnd_005_employee_separation_command');
 
-function hrm_lifecycle_separation_permission()
-{
-    return function_exists('user_check_access') && user_check_access('SA_EMPSEPARATION');
-}
-
 function hrm_lifecycle_separation_workflow_is_maker_checker()
 {
     if (!defined('ST_HRM_LIFECYCLE_SEPARATION') || !class_exists('ApprovalWorkflow')
@@ -225,7 +220,7 @@ function submit_hrm_lifecycle_employee_separation($employee_id, $effective_date,
     if ($employee_id === '' || strlen($employee_id) > 20 || $effective_date === false
         || $is_resignation === false || !in_array($is_resignation, array(0,1), true)
         || $idempotency_hash === false || strcmp($effective_date, today_as_sql_date()) > 0
-        || $actor <= 0 || $company < 0 || !hrm_lifecycle_separation_permission()
+        || $actor <= 0 || $company < 0 || !current_user_has_access('SA_EMPSEPARATION')
         || !hrm_lifecycle_separation_workflow_is_maker_checker()
         || !function_exists('get_hrm_person_worker_binding') || !function_exists('get_hrm_legacy_current_employment')
         || !function_exists('get_hrm_legacy_current_assignment') || !function_exists('get_approval_workflow_service'))
@@ -363,7 +358,7 @@ function hrm_lifecycle_separation_service_years($hire_date, $effective_date)
 
 function execute_approved_hrm_lifecycle_separation($draft_data, $reserved_trans_no, $draft_id)
 {
-    if (!hrm_lifecycle_separation_permission())
+    if (!current_user_has_access('SA_EMPSEPARATION'))
         return false;
     $actor = current_user_id_or_zero();
     $command = hrm_lifecycle_separation_bound_draft($draft_data, $draft_id, true);
@@ -447,7 +442,7 @@ function execute_approved_hrm_lifecycle_separation($draft_data, $reserved_trans_
 
 function hrm_lifecycle_separation_terminalize($draft_data, $draft_id, $status, $maker_only)
 {
-    if (!hrm_lifecycle_separation_permission() || !in_array($status, array('rejected','cancelled'), true))
+    if (!current_user_has_access('SA_EMPSEPARATION') || !in_array($status, array('rejected','cancelled'), true))
         return false;
     $actor = current_user_id_or_zero();
     $command = hrm_lifecycle_separation_bound_draft($draft_data, $draft_id, true);

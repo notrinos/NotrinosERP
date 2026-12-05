@@ -1,5 +1,6 @@
 <?php
 /** PAY-ECO-001 signed/reproducible artifact-admission writer. */
+require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 include_once($path_to_root.'/includes/payroll_pack_marketplace_contract.inc');
 include_once(dirname(__FILE__).'/payroll_pack_marketplace_sandbox_db.inc');
 
@@ -192,7 +193,7 @@ function pay_eco_001_write_artifact_admission($request,&$error,$now_epoch=null)
           $error='artifact_admission_insert_failed';
           break;
         }
-        $id=pay_ctry_001_insert_id();
+        $id=db_insert_id_or_zero();
         if($id<=0){
           $error='artifact_admission_identity_missing';
           break;

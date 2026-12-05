@@ -123,8 +123,7 @@ function get_hrm_lifecycle_employee_confirmation_browser_status($employee_id)
     $none = array('status'=>'none','own'=>false,'lifecycle_command_id'=>0,'approval_draft_id'=>0);
     $employee_id = parse_employee_id_text($employee_id);
     $actor = function_exists('current_user_id_or_zero') ? current_user_id_or_zero() : 0;
-    if ($employee_id === false || $actor <= 0 || !function_exists('hrm_lifecycle_confirmation_permission')
-        || !hrm_lifecycle_confirmation_permission() || !function_exists('get_hrm_person_worker_binding'))
+    if ($employee_id === false || $actor <= 0 || !current_user_has_access('SA_EMPLOYEE') || !function_exists('get_hrm_person_worker_binding'))
         return array_merge($none, array('status'=>'inconsistent'));
 
     $binding = get_hrm_person_worker_binding($employee_id, false);

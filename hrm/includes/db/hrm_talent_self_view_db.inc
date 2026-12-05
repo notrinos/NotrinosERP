@@ -8,12 +8,12 @@ include_once($path_to_root.'/hrm/includes/db/ess_self_scope_db.inc');
 function hrm_tal_001_self_service_scope(&$error)
 {
     $error = null;
-    $version = hrm_tal_001_runtime_database_version();
+    $version = current_database_version();
     if (!is_string($version) || !hrm_tal_001_self_service_view_allowed_for_database_version($version))
         return hrm_tal_001_catalog_fail($error, 'self_service_view_not_active');
     if (!function_exists('user_check_access') || !user_check_access('SA_HRM_ESS_VIEW_SELF'))
         return hrm_tal_001_catalog_fail($error, 'permission_denied');
-    if (hrm_tal_001_runtime_company_id() < 0 || current_user_id_or_zero() <= 0)
+    if (current_company_id_or_minus_one() < 0 || current_user_id_or_zero() <= 0)
         return hrm_tal_001_catalog_fail($error, 'authenticated_scope_required');
     $scope = get_hrm_ess_current_self_scope();
     if (!is_array($scope) || empty($scope['employee_id']) || strlen((string)$scope['employee_id']) > 20)
@@ -25,7 +25,7 @@ function hrm_tal_001_self_service_scope(&$error)
 function hrm_tal_001_read_skill_evidence_for_self(&$error = null)
 {
     $scope = hrm_tal_001_self_service_scope($error); if ($scope === false) return false;
-    $company = hrm_tal_001_runtime_company_id(); $employee = (string)$scope['employee_id'];
+    $company = current_company_id_or_minus_one(); $employee = (string)$scope['employee_id'];
     $sql = 'SELECT e.evidence_type_code,e.proficiency_value,e.evidence_date,e.valid_from,e.valid_to,'
         .'d.skill_code,d.skill_name,d.category_code,d.proficiency_scale_code '
         .'FROM '.TB_PREF.'hrm_tal_001_employee_skill_evidence e INNER JOIN '.TB_PREF.'hrm_tal_001_skill_definitions d '
@@ -39,7 +39,7 @@ function hrm_tal_001_read_skill_evidence_for_self(&$error = null)
 function hrm_tal_001_read_certification_evidence_for_self(&$error = null)
 {
     $scope = hrm_tal_001_self_service_scope($error); if ($scope === false) return false;
-    $company = hrm_tal_001_runtime_company_id(); $employee = (string)$scope['employee_id'];
+    $company = current_company_id_or_minus_one(); $employee = (string)$scope['employee_id'];
     $sql = 'SELECT e.issued_on,e.expires_on,e.verification_status_code,'
         .'d.certification_code,d.certification_name,d.issuer_name,d.category_code '
         .'FROM '.TB_PREF.'hrm_tal_001_employee_certification_evidence e INNER JOIN '.TB_PREF.'hrm_tal_001_certification_definitions d '
@@ -53,12 +53,12 @@ function hrm_tal_001_read_certification_evidence_for_self(&$error = null)
 function hrm_tal_001_read_performance_for_self(&$error = null)
 {
     $error = null;
-    $version = hrm_tal_001_runtime_database_version();
+    $version = current_database_version();
     if (!is_string($version) || !hrm_tal_001_performance_self_service_view_allowed_for_database_version($version))
         return hrm_tal_001_catalog_fail($error, 'performance_self_service_not_active');
     $scope = hrm_tal_001_self_service_scope($error);
     if ($scope === false) return false;
-    $company = hrm_tal_001_runtime_company_id();
+    $company = current_company_id_or_minus_one();
     $employee = (string)$scope['employee_id'];
     $sql = 'SELECT s.review_type_code,s.review_window_start,s.review_window_end,'
         .'c.cycle_code,c.cycle_name,c.purpose_code,c.period_start,c.period_end,c.rating_scale_code,'

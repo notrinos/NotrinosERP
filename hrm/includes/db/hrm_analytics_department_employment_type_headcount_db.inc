@@ -15,12 +15,12 @@ include_once($path_to_root.'/includes/hrm_analytics_department_employment_type_h
 /** @return bool */
 function hrm_anl_001_department_employment_type_headcount_runtime_ready(&$error)
 {
-    $version = hrm_anl_001_runtime_database_version();
+    $version = current_database_version();
     if (!is_string($version) || !hrm_anl_001_bounded_department_employment_type_headcount_runtime_allowed_for_database_version($version))
         return hrm_anl_001_headcount_runtime_fail($error, 'bounded_department_employment_type_headcount_runtime_not_active');
-    if (!hrm_anl_001_runtime_has_report_access())
+    if (!current_user_has_access('SA_HRMREPORTS'))
         return hrm_anl_001_headcount_runtime_fail($error, 'permission_denied');
-    if (hrm_anl_001_runtime_company_id() < 0 || current_user_id_or_zero() <= 0)
+    if (current_company_id_or_minus_one() < 0 || current_user_id_or_zero() <= 0)
         return hrm_anl_001_headcount_runtime_fail($error, 'authenticated_scope_required');
     return true;
 }
@@ -63,7 +63,7 @@ function hrm_anl_001_execute_department_employment_type_headcount($as_of_utc, $p
     if (!empty($transaction_level))
         return hrm_anl_001_headcount_runtime_fail($error, 'department_employment_type_headcount_owned_transaction_required');
 
-    $company = hrm_anl_001_runtime_company_id();
+    $company = current_company_id_or_minus_one();
     $actor = current_user_id_or_zero();
     $scope = hrm_anl_001_department_employment_type_headcount_scope_hashes($company);
     if ($scope === false) return hrm_anl_001_headcount_runtime_fail($error, 'scope_hash_failed');

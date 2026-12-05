@@ -34,6 +34,31 @@ function current_security_session_id_or_zero()
 }
 
 /**
+ * Return the company number of the signed-in user, or -1 when no user is signed in.
+ *
+ * @return int
+ */
+function current_company_id_or_minus_one()
+{
+	return isset($_SESSION['wa_current_user']->company) ? (int)$_SESSION['wa_current_user']->company : -1;
+}
+
+/**
+ * Return the database version of the current company (the version_id company setting).
+ *
+ * False when the company settings reader is not loaded or the setting is not text.
+ *
+ * @return string|false
+ */
+function current_database_version()
+{
+	if (!function_exists('get_company_pref'))
+		return false;
+	$version = get_company_pref('version_id', true);
+	return is_string($version) ? $version : false;
+}
+
+/**
  * Parse a whole number greater than zero.
  *
  * Accepts an int, or a string of decimal digits without a leading zero and

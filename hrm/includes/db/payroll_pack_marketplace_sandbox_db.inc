@@ -1,5 +1,6 @@
 <?php
 /** PAY-ECO-001 declarative-only sandbox/conformance evaluation writer. */
+require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 include_once($path_to_root.'/includes/payroll_pack_marketplace_contract.inc');
 include_once(dirname(__FILE__).'/payroll_pack_marketplace_onboarding_db.inc');
 
@@ -116,7 +117,7 @@ function pay_eco_001_write_sandbox_evaluation($request,&$error,$now_epoch=null)
           .','.pay_ctry_001_sql_hex($evaluation['result']).','.pay_ctry_001_sql_hex($evaluation['findings_sha256']).','.$actor
           .','.pay_ctry_001_sql_hex($now).','.pay_ctry_001_sql_hex($evaluation['evaluation_sha256']).','.pay_ctry_001_sql_hex($now)
           .')';
-        if(!db_query($sql)){$error='sandbox_evaluation_insert_failed';break;}$id=pay_ctry_001_insert_id();if($id<=0){$error='sandbox_evaluation_identity_missing';break;}
+        if(!db_query($sql)){$error='sandbox_evaluation_insert_failed';break;}$id=db_insert_id_or_zero();if($id<=0){$error='sandbox_evaluation_identity_missing';break;}
         if(!pay_eco_001_onboarding_audit('pay_eco_sandbox_evaluation',array('sandbox_evaluation_id'=>$id),'pay.eco.sandbox_evaluation.appended',
           'declarative_conformance_evaluated',array('catalog_candidate_id'=>(int)$evaluation['catalog_candidate_id'],'verification_report_id'=>(int)$verification['verification_report_id'],
           'result'=>(string)$evaluation['result'],'sandbox_profile_sha256'=>(string)$evaluation['sandbox_profile_sha256'],

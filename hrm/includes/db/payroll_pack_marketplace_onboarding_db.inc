@@ -1,5 +1,6 @@
 <?php
 /** PAY-ECO-001 append-only partner onboarding writers. */
+require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
 include_once($path_to_root.'/includes/payroll_pack_marketplace_contract.inc');
 include_once(dirname(__FILE__).'/payroll_country_pack_db.inc');
@@ -94,7 +95,7 @@ function pay_eco_001_write_publisher_profile($request,&$error,$now_epoch=null)
           .','.pay_ctry_001_sql_hex($profile['terms_sha256']).','.$actor.','.pay_ctry_001_sql_hex(gmdate('Y-m-d H:i:s',$now_epoch))
           .','.pay_ctry_001_sql_hex($profile['profile_sha256']).','.pay_ctry_001_sql_hex(gmdate('Y-m-d H:i:s',$now_epoch))
           .')';
-        if(!db_query($sql)){$error='publisher_profile_insert_failed';break;}$id=pay_ctry_001_insert_id();if($id<=0){$error='publisher_profile_identity_missing';break;}
+        if(!db_query($sql)){$error='publisher_profile_insert_failed';break;}$id=db_insert_id_or_zero();if($id<=0){$error='publisher_profile_identity_missing';break;}
         if(!pay_eco_001_onboarding_audit('pay_eco_publisher_profile',array('publisher_profile_id'=>$id),'pay.eco.publisher_profile.appended','partner_onboarding_profile_submitted',array('publisher_id'=>(int)$profile['publisher_id'],'profile_code'=>(string)$profile['profile_code'],'profile_sha256'=>(string)$profile['profile_sha256']),$actor,$error))break;
         $ok=true;$out=array('publisher_profile_id'=>$id,'profile_sha256'=>$profile['profile_sha256'],'replayed'=>false);
     }while(false);
@@ -154,7 +155,7 @@ function pay_eco_001_write_pack_candidate($request,&$error,$now_epoch=null)
           .','.pay_ctry_001_sql_hex($candidate['revocation_state_sha256']).','.pay_ctry_001_sql_hex($candidate['sandbox_profile_sha256'])
           .','.$actor.','.pay_ctry_001_sql_hex($now).','.pay_ctry_001_sql_hex($candidate['candidate_sha256']).','.pay_ctry_001_sql_hex($now)
           .')';
-        if(!db_query($sql)){$error='pack_candidate_insert_failed';break;}$id=pay_ctry_001_insert_id();if($id<=0){$error='pack_candidate_identity_missing';break;}
+        if(!db_query($sql)){$error='pack_candidate_insert_failed';break;}$id=db_insert_id_or_zero();if($id<=0){$error='pack_candidate_identity_missing';break;}
         if(!pay_eco_001_onboarding_audit('pay_eco_pack_candidate',array('catalog_candidate_id'=>$id),'pay.eco.pack_candidate.appended',
           'verified_partner_pack_submitted',array('publisher_profile_id'=>(int)$candidate['publisher_profile_id'],'pack_version_id'=>(int)$candidate['pack_version_id'],
           'verification_report_id'=>(int)$verification['verification_report_id'],'candidate_code'=>(string)$candidate['candidate_code'],

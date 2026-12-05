@@ -18,7 +18,7 @@ function hrm_typed_attribute_legacy_mapping_approve($mapping_version_id)
 {
     $mapping_version_id=parse_positive_integer_strict($mapping_version_id,false);
     $checker_id=function_exists('hrm_person_worker_actor_id')?hrm_person_worker_actor_id():0;
-    if($mapping_version_id===false||$checker_id<=0||!hrm_typed_attribute_legacy_mapping_user_can_approve())return false;
+    if($mapping_version_id===false||$checker_id<=0||!current_user_has_access('SA_HRM_APPROVE_TYPED_ATTRIBUTE_LEGACY_MAPPING'))return false;
     begin_transaction();$ok=true;$return_id=false;$target=false;$rows=array();$successor=array();$leaf_ids=array();$max_version=0;
     $q=db_query('SELECT legacy_key FROM '.TB_PREF.'hrm_attribute_legacy_mapping_versions WHERE mapping_version_id='.(int)$mapping_version_id.' LIMIT 2','could not locate legacy mapping draft');
     if(!$q||db_num_rows($q)!==1)$ok=false;else{$z=db_fetch_assoc($q);$legacy_key=(string)$z['legacy_key'];}

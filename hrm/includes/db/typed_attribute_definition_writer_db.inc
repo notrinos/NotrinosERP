@@ -1,5 +1,6 @@
 <?php
 /** HRM-FND-007 immutable Typed Attribute definition draft writer. */
+require_once(__DIR__.'/../../../includes/value_helpers.inc');
 if (!function_exists('hrm_typed_attribute_definition_canonical_command'))
     include_once($path_to_root.'/hrm/includes/db/typed_attribute_definition_command_db.inc');
 if (!function_exists('hrm_person_worker_actor_id'))
@@ -26,7 +27,7 @@ function hrm_typed_attribute_definition_append_draft($input)
 {
     $command = hrm_typed_attribute_definition_canonical_command($input);
     $actor_id = function_exists('hrm_person_worker_actor_id') ? hrm_person_worker_actor_id() : 0;
-    if ($command === false || $actor_id <= 0 || !hrm_typed_attribute_definition_user_can_manage()) return false;
+    if ($command === false || $actor_id <= 0 || !current_user_has_access('SA_HRM_MANAGE_TYPED_ATTRIBUTE_DEFINITION')) return false;
     $digest = hrm_typed_attribute_definition_command_digest($command);
     if ($digest === false) return false;
 

@@ -33,6 +33,7 @@
  * PHP 5.6 compatible.
  */
 require_once __DIR__.'/../../../inventory/includes/db/inventory_event_classification_db.inc';
+require_once(__DIR__.'/../../../includes/value_helpers.inc');
 
 if (!defined('FIXED_ASSET_RESPONSIBILITY_SECURITY_AREA'))
 	define('FIXED_ASSET_RESPONSIBILITY_SECURITY_AREA', 'SA_DEPRECIATION');
@@ -47,16 +48,6 @@ if (!defined('FIXED_ASSET_RESPONSIBILITY_MAX_REVISIONS'))
 function fixed_asset_responsibility_ready()
 {
 	return inventory_classification_schema_ready();
-}
-
-/**
- * May the active user maintain asset responsibility?
- *
- * @return bool
- */
-function fixed_asset_responsibility_authorized()
-{
-	return function_exists('user_check_access') && user_check_access(FIXED_ASSET_RESPONSIBILITY_SECURITY_AREA);
 }
 
 /**
@@ -316,7 +307,7 @@ function fixed_asset_responsibility_preview($stock_id, $effective_date, $carrier
  */
 function fixed_asset_responsibility_record($stock_id, $effective_date, $carrier, $reason)
 {
-	if (!fixed_asset_responsibility_authorized())
+	if (!current_user_has_access(FIXED_ASSET_RESPONSIBILITY_SECURITY_AREA))
 		throw new DimensionFinancialReferenceWriteException(_('You are not authorized to change asset responsibility.'));
 	$reason = dimension_source_revision_clean_text($reason, 200);
 	if ($reason === null || $reason === '')

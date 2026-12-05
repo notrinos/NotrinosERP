@@ -71,7 +71,7 @@ function hrm_ess_self_change_reauth_current_auth_method()
 function hrm_ess_self_change_reauth_authorized($operation)
 {
     $op=hrm_ess_self_change_reauth_operation($operation); if($op===false)return false;
-    if($op==='request'||$op==='cancel')return function_exists('hrm_ess_self_change_user_can_request')&&hrm_ess_self_change_user_can_request();
+    if($op==='request'||$op==='cancel')return current_user_has_access('SA_HRM_ESS_REQUEST_SELF_PROFILE_CHANGE');
     if($op==='approve'||$op==='reject')return function_exists('hrm_ess_self_change_user_can_approve')&&hrm_ess_self_change_user_can_approve();
     return function_exists('hrm_ess_self_change_user_can_execute')&&hrm_ess_self_change_user_can_execute();
 }

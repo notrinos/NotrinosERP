@@ -20,36 +20,15 @@ function hrm_anl_001_catalog_fail(&$error, $code)
     return false;
 }
 
-/** @return string|false */
-function hrm_anl_001_runtime_database_version()
-{
-    if (!function_exists('get_company_pref')) return false;
-    $version = get_company_pref('version_id', true);
-    return is_string($version) ? $version : false;
-}
-
-/** @return int */
-function hrm_anl_001_runtime_company_id()
-{
-    return isset($_SESSION['wa_current_user']) && isset($_SESSION['wa_current_user']->company)
-        ? (int)$_SESSION['wa_current_user']->company : -1;
-}
-
-/** @return bool */
-function hrm_anl_001_runtime_has_report_access()
-{
-    return function_exists('user_check_access') && user_check_access('SA_HRMREPORTS');
-}
-
 /** @return bool */
 function hrm_anl_001_runtime_catalog_writer_ready(&$error)
 {
-    $version = hrm_anl_001_runtime_database_version();
+    $version = current_database_version();
     if (!is_string($version) || !hrm_anl_001_catalog_registration_writer_allowed_for_database_version($version))
         return hrm_anl_001_catalog_fail($error, 'catalog_registration_writer_not_active');
-    if (!hrm_anl_001_runtime_has_report_access())
+    if (!current_user_has_access('SA_HRMREPORTS'))
         return hrm_anl_001_catalog_fail($error, 'permission_denied');
-    if (hrm_anl_001_runtime_company_id() < 0 || current_user_id_or_zero() <= 0)
+    if (current_company_id_or_minus_one() < 0 || current_user_id_or_zero() <= 0)
         return hrm_anl_001_catalog_fail($error, 'authenticated_scope_required');
     return true;
 }
@@ -63,7 +42,7 @@ function hrm_anl_001_catalog_sql_nullable($value)
 /** @return array */
 function hrm_anl_001_catalog_review_payload($valid_from, $expires_at)
 {
-    $company = hrm_anl_001_runtime_company_id();
+    $company = current_company_id_or_minus_one();
     $definition = hrm_anl_001_headcount_metric_definition_for_company($company);
     $policy = hrm_anl_001_headcount_suppression_policy_for_company($company);
     return array(
@@ -97,7 +76,7 @@ function hrm_anl_001_review_headcount_catalog($valid_from, $expires_at, &$error 
         return hrm_anl_001_catalog_fail($error, 'catalog_review_owned_transaction_required');
     if (!hrm_anl_001_headcount_valid_window($valid_from, $expires_at))
         return hrm_anl_001_catalog_fail($error, 'catalog_validity_window_invalid');
-    $company = hrm_anl_001_runtime_company_id();
+    $company = current_company_id_or_minus_one();
     $definition = hrm_anl_001_headcount_metric_definition_for_company($company);
     $policy = hrm_anl_001_headcount_suppression_policy_for_company($company);
     if ($definition === false || $policy === false
@@ -131,7 +110,7 @@ function hrm_anl_001_review_headcount_catalog($valid_from, $expires_at, &$error 
 /** @return array|false */
 function hrm_anl_001_catalog_review_event($review_event_sha256, &$error = null)
 {
-    $company = hrm_anl_001_runtime_company_id();
+    $company = current_company_id_or_minus_one();
     if (!is_sha256_hex($review_event_sha256))
         return hrm_anl_001_catalog_fail($error, 'catalog_review_event_hash_invalid');
     $sql = 'SELECT event_id,actor_user_id,event_hash,restricted_diff FROM '.TB_PREF.'domain_audit_events'
@@ -198,7 +177,7 @@ function hrm_anl_001_approve_headcount_catalog($review_event_sha256, &$error = n
     if ($reviewer <= 0 || $approver <= 0 || $reviewer === $approver)
         return hrm_anl_001_catalog_fail($error, 'catalog_reviewer_approver_separation_required');
 
-    $company = hrm_anl_001_runtime_company_id();
+    $company = current_company_id_or_minus_one();
     $definition = hrm_anl_001_headcount_metric_definition_for_company($company);
     $policy = hrm_anl_001_headcount_suppression_policy_for_company($company);
     if ($definition === false || $policy === false) return hrm_anl_001_catalog_fail($error, 'catalog_blueprint_invalid');

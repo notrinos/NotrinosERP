@@ -96,8 +96,7 @@ function hrm_lifecycle_promotion_browser_forget_idempotency_key($employee_id)
 function get_hrm_lifecycle_employee_promotion_browser_snapshot($employee_id)
 {
     $employee_id = parse_employee_id_text($employee_id);
-    if ($employee_id === false || !function_exists('hrm_lifecycle_promotion_permission')
-        || !hrm_lifecycle_promotion_permission() || !function_exists('get_hrm_person_worker_binding')
+    if ($employee_id === false || !current_user_has_access('SA_EMPTRANSFER') || !function_exists('get_hrm_person_worker_binding')
         || !function_exists('get_hrm_legacy_current_employment')
         || !function_exists('get_hrm_legacy_current_assignment')
         || !function_exists('get_employee_assignment_context_projection'))
@@ -173,8 +172,7 @@ function get_hrm_lifecycle_employee_promotion_browser_status($employee_id)
     $none = array('status'=>'none','own'=>false,'lifecycle_command_id'=>0,'approval_draft_id'=>0);
     $employee_id = parse_employee_id_text($employee_id);
     $actor = function_exists('current_user_id_or_zero') ? current_user_id_or_zero() : 0;
-    if ($employee_id === false || $actor <= 0 || !function_exists('hrm_lifecycle_promotion_permission')
-        || !hrm_lifecycle_promotion_permission() || !function_exists('get_hrm_person_worker_binding'))
+    if ($employee_id === false || $actor <= 0 || !current_user_has_access('SA_EMPTRANSFER') || !function_exists('get_hrm_person_worker_binding'))
         return array_merge($none, array('status'=>'inconsistent'));
     $binding = get_hrm_person_worker_binding($employee_id, false);
     if (!$binding || !empty($binding['retired_at']) || (int)$binding['worker_id'] <= 0)

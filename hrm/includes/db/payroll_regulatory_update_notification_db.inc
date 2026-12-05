@@ -6,6 +6,7 @@
  * activate country packs, execute payroll, post accounting, submit filings or expose
  * employee facts in regulatory notice payloads.
  */
+require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
 $pay_ctry_007_runtime_root = isset($path_to_root) ? $path_to_root : dirname(dirname(dirname(__DIR__)));
 if (!function_exists('pay_ctry_007_validate_audience')) {
@@ -22,20 +23,6 @@ unset($pay_ctry_007_runtime_root);
 function pay_ctry_007_company_id()
 {
     return function_exists('user_company') ? (int)user_company() : -1;
-}
-
-function pay_ctry_007_insert_id()
-{
-    return function_exists('db_insert_id') ? (int)db_insert_id() : 0;
-}
-
-function pay_ctry_007_one($sql)
-{
-    $result = db_query($sql);
-    if (!$result || db_num_rows($result) !== 1) {
-        return false;
-    }
-    return db_fetch_assoc($result);
 }
 
 function pay_ctry_007_iso_now($epoch)
@@ -74,7 +61,7 @@ function pay_ctry_007_scope_for_update($notice_applicability_id)
     if ($company_id < 0) {
         return false;
     }
-    return pay_ctry_007_one(
+    return db_query_single_row(
         'SELECT a.*,n.notice_sha256,n.notice_key,n.severity,n.deadline_at'
         .' FROM '.TB_PREF.'pay_ctry_update_notice_applicability a'
         .' INNER JOIN '.TB_PREF.'pay_ctry_update_notices n ON n.update_notice_id=a.update_notice_id'
@@ -89,7 +76,7 @@ function pay_ctry_007_audience_for_update($notice_audience_id)
     if ($company_id < 0) {
         return false;
     }
-    return pay_ctry_007_one(
+    return db_query_single_row(
         'SELECT u.*,a.company_id,a.applicability_sha256,n.notice_sha256'
         .' FROM '.TB_PREF.'pay_ctry_update_notice_audiences u'
         .' INNER JOIN '.TB_PREF.'pay_ctry_update_notice_applicability a ON a.notice_applicability_id=u.notice_applicability_id'
@@ -101,7 +88,7 @@ function pay_ctry_007_audience_for_update($notice_audience_id)
 
 function pay_ctry_007_recipient_user_active($user_id)
 {
-    $row = pay_ctry_007_one('SELECT id,inactive FROM '.TB_PREF.'users WHERE id='.(int)$user_id.' LIMIT 2');
+    $row = db_query_single_row('SELECT id,inactive FROM '.TB_PREF.'users WHERE id='.(int)$user_id.' LIMIT 2');
     return is_array($row) && (int)$row['inactive'] === 0;
 }
 
@@ -186,7 +173,7 @@ function pay_ctry_007_create_notice_audience($notice_applicability_id, $audience
         )), 0, 48);
 
         /* Idempotency is resolved before timestamp-dependent custody is rebuilt. */
-        $existing = pay_ctry_007_one(
+        $existing = db_query_single_row(
             'SELECT notice_audience_id,audience_sha256 FROM '.TB_PREF.'pay_ctry_update_notice_audiences'
             .' WHERE audience_key='.db_escape($audience_key).' LIMIT 2 FOR UPDATE'
         );
@@ -229,7 +216,7 @@ function pay_ctry_007_create_notice_audience($notice_applicability_id, $audience
             $error = 'audience_insert_failed';
             break;
         }
-        $audience_id = pay_ctry_007_insert_id();
+        $audience_id = db_insert_id_or_zero();
         if ($audience_id <= 0) {
             $error = 'audience_identity_missing';
             break;
@@ -344,7 +331,7 @@ function pay_ctry_007_append_recipient_event($notice_audience_id, $recipient_use
             'user'=>$recipient_user_id,
             'command'=>$command_key
         )), 0, 48);
-        $existing = pay_ctry_007_one(
+        $existing = db_query_single_row(
             'SELECT recipient_event_id,notice_audience_id,recipient_user_id,event_type,reason_code,recipient_event_sha256'
             .' FROM '.TB_PREF.'pay_ctry_update_notice_recipient_events'
             .' WHERE recipient_event_key='.db_escape($event_key).' LIMIT 2 FOR UPDATE'
@@ -366,7 +353,7 @@ function pay_ctry_007_append_recipient_event($notice_audience_id, $recipient_use
             break;
         }
 
-        $latest = pay_ctry_007_one(
+        $latest = db_query_single_row(
             'SELECT recipient_event_id,event_no,event_type,recipient_event_sha256'
             .' FROM '.TB_PREF.'pay_ctry_update_notice_recipient_events'
             .' WHERE notice_audience_id='.(int)$notice_audience_id.' AND recipient_user_id='.$recipient_user_id
@@ -414,7 +401,7 @@ function pay_ctry_007_append_recipient_event($notice_audience_id, $recipient_use
             $error = 'recipient_event_insert_failed';
             break;
         }
-        $event_id = pay_ctry_007_insert_id();
+        $event_id = db_insert_id_or_zero();
 
         if (!pay_ctry_007_audit(array(
             'company_id'=>(int)$audience['company_id'],
@@ -470,7 +457,7 @@ function pay_ctry_007_acknowledge_notice($recipient_event_id, $now_epoch = null,
     $result = false;
     do {
         $company_id = pay_ctry_007_company_id();
-        $recipient = pay_ctry_007_one(
+        $recipient = db_query_single_row(
             'SELECT r.*,a.company_id,a.applicability_sha256,n.notice_sha256'
             .' FROM '.TB_PREF.'pay_ctry_update_notice_recipient_events r'
             .' INNER JOIN '.TB_PREF.'pay_ctry_update_notice_applicability a ON a.notice_applicability_id=r.notice_applicability_id'
@@ -484,7 +471,7 @@ function pay_ctry_007_acknowledge_notice($recipient_event_id, $now_epoch = null,
         }
 
         /* A committed self-ack remains an idempotent replay even if assignment later changes. */
-        $existing = pay_ctry_007_one(
+        $existing = db_query_single_row(
             'SELECT notice_acknowledgement_id,acknowledgement_sha256'
             .' FROM '.TB_PREF.'pay_ctry_update_notice_acknowledgements'
             .' WHERE recipient_event_id='.$recipient_event_id.' LIMIT 2 FOR UPDATE'
@@ -499,7 +486,7 @@ function pay_ctry_007_acknowledge_notice($recipient_event_id, $now_epoch = null,
             break;
         }
 
-        $latest = pay_ctry_007_one(
+        $latest = db_query_single_row(
             'SELECT recipient_event_id,event_type FROM '.TB_PREF.'pay_ctry_update_notice_recipient_events'
             .' WHERE notice_audience_id='.(int)$recipient['notice_audience_id'].' AND recipient_user_id='.$actor_id
             .' ORDER BY event_no DESC LIMIT 1 FOR UPDATE'
@@ -535,7 +522,7 @@ function pay_ctry_007_acknowledge_notice($recipient_event_id, $now_epoch = null,
             $error = 'acknowledgement_insert_failed';
             break;
         }
-        $ack_id = pay_ctry_007_insert_id();
+        $ack_id = db_insert_id_or_zero();
 
         if (!pay_ctry_007_audit(array(
             'company_id'=>(int)$recipient['company_id'],
@@ -611,7 +598,7 @@ function pay_ctry_007_append_notice_lifecycle_event($notice_applicability_id, $e
                 $error = 'reminder_escalation_scope_invalid';
                 break;
             }
-            $recipient = pay_ctry_007_one(
+            $recipient = db_query_single_row(
                 'SELECT * FROM '.TB_PREF.'pay_ctry_update_notice_recipient_events'
                 .' WHERE recipient_event_id='.$recipient_event_id
                 .' AND update_notice_id='.(int)$scope['update_notice_id']
@@ -635,7 +622,7 @@ function pay_ctry_007_append_notice_lifecycle_event($notice_applicability_id, $e
         )), 0, 48);
 
         /* Replay is checked before mutable current-assignment state and occurrence time. */
-        $existing = pay_ctry_007_one(
+        $existing = db_query_single_row(
             'SELECT notice_lifecycle_event_id,lifecycle_sha256'
             .' FROM '.TB_PREF.'pay_ctry_update_notice_lifecycle_events'
             .' WHERE lifecycle_event_key='.db_escape($lifecycle_key).' LIMIT 2 FOR UPDATE'
@@ -651,7 +638,7 @@ function pay_ctry_007_append_notice_lifecycle_event($notice_applicability_id, $e
         }
 
         if (is_array($recipient)) {
-            $latest = pay_ctry_007_one(
+            $latest = db_query_single_row(
                 'SELECT recipient_event_id,event_type FROM '.TB_PREF.'pay_ctry_update_notice_recipient_events'
                 .' WHERE notice_audience_id='.(int)$recipient['notice_audience_id']
                 .' AND recipient_user_id='.(int)$recipient['recipient_user_id']
@@ -695,7 +682,7 @@ function pay_ctry_007_append_notice_lifecycle_event($notice_applicability_id, $e
             $error = 'notice_lifecycle_insert_failed';
             break;
         }
-        $lifecycle_id = pay_ctry_007_insert_id();
+        $lifecycle_id = db_insert_id_or_zero();
 
         if (!pay_ctry_007_audit(array(
             'company_id'=>(int)$scope['company_id'],
@@ -746,7 +733,7 @@ function pay_ctry_007_delivery_recipient_for_update($recipient_event_id)
 {
     $company_id=pay_ctry_007_company_id();
     if($company_id<0)return false;
-    return pay_ctry_007_one(
+    return db_query_single_row(
         'SELECT r.*,a.company_id,a.scope_type,a.legal_entity_id,a.payroll_scope_key,a.applicability_sha256,'
         .'n.notice_sha256,n.pack_code,n.current_pack_version,n.successor_pack_version,n.severity,n.deadline_at,n.required_action'
         .' FROM '.TB_PREF.'pay_ctry_update_notice_recipient_events r'
@@ -758,13 +745,13 @@ function pay_ctry_007_delivery_recipient_for_update($recipient_event_id)
 
 function pay_ctry_007_delivery_recipient_is_current(array $row)
 {
-    $latest=pay_ctry_007_one('SELECT recipient_event_id,event_type FROM '.TB_PREF.'pay_ctry_update_notice_recipient_events'
+    $latest=db_query_single_row('SELECT recipient_event_id,event_type FROM '.TB_PREF.'pay_ctry_update_notice_recipient_events'
         .' WHERE notice_audience_id='.(int)$row['notice_audience_id'].' AND recipient_user_id='.(int)$row['recipient_user_id']
         .' ORDER BY event_no DESC LIMIT 1 FOR UPDATE');
     if(!is_array($latest)||(int)$latest['recipient_event_id']!==(int)$row['recipient_event_id']||(string)$latest['event_type']!=='assigned')return false;
-    $ack=pay_ctry_007_one('SELECT notice_acknowledgement_id FROM '.TB_PREF.'pay_ctry_update_notice_acknowledgements WHERE recipient_event_id='.(int)$row['recipient_event_id'].' LIMIT 2');
+    $ack=db_query_single_row('SELECT notice_acknowledgement_id FROM '.TB_PREF.'pay_ctry_update_notice_acknowledgements WHERE recipient_event_id='.(int)$row['recipient_event_id'].' LIMIT 2');
     if(is_array($ack))return false;
-    $resolved=pay_ctry_007_one('SELECT notice_lifecycle_event_id FROM '.TB_PREF.'pay_ctry_update_notice_lifecycle_events WHERE notice_applicability_id='.(int)$row['notice_applicability_id']." AND event_type='resolved' LIMIT 1");
+    $resolved=db_query_single_row('SELECT notice_lifecycle_event_id FROM '.TB_PREF.'pay_ctry_update_notice_lifecycle_events WHERE notice_applicability_id='.(int)$row['notice_applicability_id']." AND event_type='resolved' LIMIT 1");
     return !is_array($resolved);
 }
 
@@ -786,7 +773,7 @@ function pay_ctry_007_enqueue_notice_delivery($recipient_event_id,$channel='in_a
             'successor_pack_version'=>(string)$recipient['successor_pack_version'],'severity'=>(string)$recipient['severity'],
             'deadline_at'=>(string)$recipient['deadline_at'],'required_action'=>(string)$recipient['required_action'],'employee_fact_payload'=>false));
         $outbox_key='ctry7.outbox.'.substr(pay_ctry_007_hash(array('recipient'=>(string)$recipient['recipient_event_sha256'],'channel'=>$channel,'payload'=>$payload_sha256)),0,48);
-        $existing=pay_ctry_007_one('SELECT delivery_outbox_id,outbox_sha256,payload_sha256,recipient_event_id,recipient_user_id,channel FROM '.TB_PREF.'pay_ctry_update_notice_delivery_outbox WHERE outbox_key='.db_escape($outbox_key).' LIMIT 2 FOR UPDATE');
+        $existing=db_query_single_row('SELECT delivery_outbox_id,outbox_sha256,payload_sha256,recipient_event_id,recipient_user_id,channel FROM '.TB_PREF.'pay_ctry_update_notice_delivery_outbox WHERE outbox_key='.db_escape($outbox_key).' LIMIT 2 FOR UPDATE');
         if(is_array($existing)){
             if((int)$existing['recipient_event_id']!==(int)$recipient_event_id||(int)$existing['recipient_user_id']!==(int)$recipient['recipient_user_id']||(string)$existing['channel']!==$channel||!hash_equals((string)$existing['payload_sha256'],$payload_sha256)){$error='delivery_outbox_replay_mismatch';break;}
             $ok=true;$result=array('delivery_outbox_id'=>(int)$existing['delivery_outbox_id'],'outbox_sha256'=>(string)$existing['outbox_sha256'],'replayed'=>true);break;
@@ -800,7 +787,7 @@ function pay_ctry_007_enqueue_notice_delivery($recipient_event_id,$channel='in_a
             .(int)$recipient_event_id.','.(int)$recipient['update_notice_id'].','.(int)$recipient['notice_applicability_id'].','.(int)$recipient['recipient_user_id'].','
             .db_escape($outbox_key).','.db_escape($channel).','.db_escape($payload_sha256).','.db_escape($outbox['outbox_sha256']).','.$actor_id.','.db_escape($sql_at).','.db_escape($sql_at).')';
         if(!db_query($sql,'could not append PAY-CTRY-007 delivery outbox')){$error='delivery_outbox_insert_failed';break;}
-        $outbox_id=pay_ctry_007_insert_id();if($outbox_id<=0){$error='delivery_outbox_identity_missing';break;}
+        $outbox_id=db_insert_id_or_zero();if($outbox_id<=0){$error='delivery_outbox_identity_missing';break;}
         if(!pay_ctry_007_audit(array('company_id'=>(int)$recipient['company_id'],'legal_entity_id'=>$recipient['legal_entity_id']===null?0:(int)$recipient['legal_entity_id'],
           'entity_type'=>'pay_ctry_update_notice_delivery_outbox','entity_key'=>array('delivery_outbox_id'=>$outbox_id),'action'=>'pay.ctry.update.delivery.queued',
           'reason_code'=>'governed_in_app_delivery','before'=>array(),'after'=>array('outbox_sha256'=>$outbox['outbox_sha256'],
@@ -814,7 +801,7 @@ function pay_ctry_007_enqueue_notice_delivery($recipient_event_id,$channel='in_a
 function pay_ctry_007_delivery_outbox_for_update($delivery_outbox_id)
 {
     $company_id=pay_ctry_007_company_id();if($company_id<0)return false;
-    return pay_ctry_007_one('SELECT o.*,r.notice_audience_id,r.recipient_event_sha256,r.event_type,a.company_id,a.legal_entity_id,a.applicability_sha256,n.notice_sha256'
+    return db_query_single_row('SELECT o.*,r.notice_audience_id,r.recipient_event_sha256,r.event_type,a.company_id,a.legal_entity_id,a.applicability_sha256,n.notice_sha256'
         .' FROM '.TB_PREF.'pay_ctry_update_notice_delivery_outbox o'
         .' INNER JOIN '.TB_PREF.'pay_ctry_update_notice_recipient_events r ON r.recipient_event_id=o.recipient_event_id'
         .' INNER JOIN '.TB_PREF.'pay_ctry_update_notice_applicability a ON a.notice_applicability_id=o.notice_applicability_id'
@@ -848,7 +835,7 @@ function pay_ctry_007_append_delivery_attempt_locked(array $outbox,$status,$erro
     $sql_at=pay_ctry_007_sql_now($now_epoch);$sql='INSERT INTO '.TB_PREF.'pay_ctry_update_notice_delivery_attempts (delivery_outbox_id,attempt_no,provider_code,delivery_status,result_sha256,error_code,delivery_attempt_sha256,attempted_by,attempted_at,created_at) VALUES ('
         .(int)$outbox['delivery_outbox_id'].','.$attempt_no.','.db_escape($provider_code).','.db_escape($status).','.db_escape($result_sha256).','.($error_code===null?'NULL':db_escape($error_code)).','.db_escape($attempt['delivery_attempt_sha256']).','.$actor_id.','.db_escape($sql_at).','.db_escape($sql_at).')';
     if(!db_query($sql,'could not append PAY-CTRY-007 delivery attempt')){$error='delivery_attempt_insert_failed';return false;}
-    return array('delivery_attempt_id'=>pay_ctry_007_insert_id(),'attempt_no'=>$attempt_no,'delivery_status'=>$status,'delivery_attempt_sha256'=>$attempt['delivery_attempt_sha256'],'replayed'=>false);
+    return array('delivery_attempt_id'=>db_insert_id_or_zero(),'attempt_no'=>$attempt_no,'delivery_status'=>$status,'delivery_attempt_sha256'=>$attempt['delivery_attempt_sha256'],'replayed'=>false);
 }
 
 /** Dispatch an outbox intent to the in-app notification provider; no network transport is performed. */

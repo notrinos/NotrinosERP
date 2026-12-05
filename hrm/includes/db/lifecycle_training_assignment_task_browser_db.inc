@@ -25,8 +25,7 @@ function hrm_lifecycle_training_assignment_task_browser_context($employee_id)
 {
     $base = array('status'=>'unavailable','own'=>false,'lifecycle_command_id'=>0);
     if (!function_exists('hrm_lifecycle_training_assignment_browser_employee_id')
-        || !function_exists('hrm_lifecycle_training_assignment_task_permission')
-        || !hrm_lifecycle_training_assignment_task_permission()
+        || !current_user_has_access('SA_HRSETTINGS')
         || !function_exists('get_hrm_person_worker_binding'))
         return array_merge($base, array('status'=>'inconsistent'));
 

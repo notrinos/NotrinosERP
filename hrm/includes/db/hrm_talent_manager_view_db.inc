@@ -1,11 +1,12 @@
 <?php
 /** HRM-TAL-001 minimized read-only current manager/team talent view. */
+require_once(__DIR__.'/../../../includes/value_helpers.inc');
 include_once($path_to_root.'/hrm/includes/db/hrm_talent_manager_scope_db.inc');
 
 /** @return array|false */
 function hrm_tal_001_manager_team_view_subjects($as_of, &$error)
 {
-    $version = hrm_tal_001_runtime_database_version();
+    $version = current_database_version();
     if (!is_string($version) || !hrm_tal_001_manager_team_view_allowed_for_database_version($version))
         return hrm_tal_001_catalog_fail($error, 'manager_team_view_not_active');
     return hrm_tal_001_manager_scope_subjects($as_of, $error);
@@ -37,7 +38,7 @@ function hrm_tal_001_read_skill_evidence_for_manager_team($as_of, &$error = null
     if ($subjects === false) return false;
     if (!$subjects) return array();
     $subject_index = hrm_tal_001_manager_subject_index($subjects);
-    $company = hrm_tal_001_runtime_company_id();
+    $company = current_company_id_or_minus_one();
     $sql = 'SELECT e.employee_id,e.evidence_type_code,e.proficiency_value,e.evidence_date,e.valid_from,e.valid_to,'
         .'d.skill_code,d.skill_name,d.category_code,d.proficiency_scale_code '
         .'FROM '.TB_PREF.'hrm_tal_001_employee_skill_evidence e INNER JOIN '.TB_PREF.'hrm_tal_001_skill_definitions d '
@@ -65,7 +66,7 @@ function hrm_tal_001_read_certification_evidence_for_manager_team($as_of, &$erro
     if ($subjects === false) return false;
     if (!$subjects) return array();
     $subject_index = hrm_tal_001_manager_subject_index($subjects);
-    $company = hrm_tal_001_runtime_company_id();
+    $company = current_company_id_or_minus_one();
     $sql = 'SELECT e.employee_id,e.issued_on,e.expires_on,e.verification_status_code,'
         .'d.certification_code,d.certification_name,d.issuer_name,d.category_code '
         .'FROM '.TB_PREF.'hrm_tal_001_employee_certification_evidence e INNER JOIN '.TB_PREF.'hrm_tal_001_certification_definitions d '
@@ -89,14 +90,14 @@ function hrm_tal_001_read_certification_evidence_for_manager_team($as_of, &$erro
 function hrm_tal_001_read_performance_for_manager_team($as_of, &$error = null)
 {
     $error = null;
-    $version = hrm_tal_001_runtime_database_version();
+    $version = current_database_version();
     if (!is_string($version) || !hrm_tal_001_performance_manager_team_view_allowed_for_database_version($version))
         return hrm_tal_001_catalog_fail($error, 'performance_manager_team_not_active');
     $subjects = hrm_tal_001_manager_scope_subjects($as_of, $error);
     if ($subjects === false) return false;
     if (!$subjects) return array();
     $subject_index = hrm_tal_001_manager_subject_index($subjects);
-    $company = hrm_tal_001_runtime_company_id();
+    $company = current_company_id_or_minus_one();
     $sql = 'SELECT s.employee_id,s.review_type_code,s.review_window_start,s.review_window_end,'
         .'c.cycle_code,c.cycle_name,c.purpose_code,c.period_start,c.period_end,c.rating_scale_code,'
         .'a.assessment_role_code,a.dimension_code,a.rating_value,a.evidence_date '

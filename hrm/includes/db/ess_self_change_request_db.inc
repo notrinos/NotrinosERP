@@ -18,13 +18,6 @@ if (!function_exists('hrm_person_sensitive_active_key'))
 if (!function_exists('hrm_person_private_profile_text'))
     include_once($path_to_root.'/hrm/includes/db/employee_person_private_profile_db.inc');
 
-/** Require the dedicated self-change maker authority. */
-function hrm_ess_self_change_user_can_request()
-{
-    return function_exists('user_check_access')
-        && user_check_access('SA_HRM_ESS_REQUEST_SELF_PROFILE_CHANGE');
-}
-
 /** Return the immutable bounded contact/private-profile field allowlist. */
 function hrm_ess_self_change_allowed_fields()
 {
@@ -193,7 +186,7 @@ function request_hrm_ess_self_profile_change($changes, $request_nonce)
 {
     $actor = current_user_id_or_zero();
     $nonce = (string)$request_nonce;
-    if ($actor <= 0 || !hrm_ess_self_change_user_can_request() || !hrm_ess_self_change_tables_ready()
+    if ($actor <= 0 || !current_user_has_access('SA_HRM_ESS_REQUEST_SELF_PROFILE_CHANGE') || !hrm_ess_self_change_tables_ready()
         || !hrm_ess_self_change_request_nonce_is_valid($nonce))
         return false;
 

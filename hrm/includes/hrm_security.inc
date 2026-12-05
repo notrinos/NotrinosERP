@@ -13,6 +13,7 @@
  * parallel role framework. Record-level access remains the responsibility of
  * the calling HRM page or repository.
  */
+require_once(__DIR__.'/../../includes/value_helpers.inc');
 
 define('HRM_FIELD_RESTRICTED_COMPENSATION', 'restricted_compensation');
 define('HRM_FIELD_RESTRICTED_FINANCIAL', 'restricted_financial');
@@ -172,8 +173,7 @@ function hrm_sensitive_field_denial_audit_message($field_class, $action) {
 function hrm_sensitive_field_audit_message($field_class, $action, $outcome) {
 	$actor_id = isset($_SESSION['wa_current_user']->user)
 		? (int)$_SESSION['wa_current_user']->user : 0;
-	$company = isset($_SESSION['wa_current_user']->company)
-		? (int)$_SESSION['wa_current_user']->company : -1;
+	$company = current_company_id_or_minus_one();
 	$method = isset($_SERVER['REQUEST_METHOD'])
 		? strtoupper((string)$_SERVER['REQUEST_METHOD']) : 'UNKNOWN';
 

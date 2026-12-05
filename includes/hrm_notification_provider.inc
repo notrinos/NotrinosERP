@@ -9,6 +9,7 @@
 	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 	See the License here <http://www.gnu.org/licenses/gpl-3.0.html>.
 ***********************************************************************/
+require_once(__DIR__.'/../includes/value_helpers.inc');
 
 /**
  * Notification provider for HRM-focused alerts.
@@ -209,8 +210,7 @@ class HrmNotificationProvider implements NotificationProvider
 	 */
 	private function log_scope_decision($allowed)
 	{
-		$company = isset($_SESSION['wa_current_user']->company)
-			? (int)$_SESSION['wa_current_user']->company : -1;
+		$company = current_company_id_or_minus_one();
 		error_log(sprintf(
 			'[HRM_NOTIFICATION_SECURITY] actor_id=%d company=%d allowed_categories=%d outcome=filtered',
 			$this->user_id,

@@ -10,12 +10,6 @@ require_once(__DIR__.'/../../../includes/value_helpers.inc');
 if (!function_exists('hrm_typed_attribute_validate_definition_metadata'))
     include_once($path_to_root.'/hrm/includes/db/typed_attribute_db.inc');
 
-function hrm_typed_attribute_definition_user_can_manage()
-{
-    return function_exists('user_check_access')
-        && user_check_access('SA_HRM_MANAGE_TYPED_ATTRIBUTE_DEFINITION');
-}
-
 function hrm_typed_attribute_definition_date($value, $nullable = false)
 {
     if (($value === null || $value === '') && $nullable) return null;

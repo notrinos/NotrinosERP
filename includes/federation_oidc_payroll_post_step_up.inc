@@ -95,12 +95,6 @@ function federation_oidc_payroll_step_up_result($status, $reason, $extra = array
     return $result;
 }
 
-/** Require the existing payroll-post permission before any federation lookup. */
-function federation_oidc_payroll_step_up_authorized()
-{
-    return function_exists('user_check_access') && user_check_access('SA_PAYROLLPOST');
-}
-
 /**
  * Read the current federated session/configuration custody without mutation.
  *
@@ -191,7 +185,7 @@ function federation_oidc_payroll_step_up_issue_csrf($company, $period_id, $now_e
     $now = $now_epoch === null ? time() : $now_epoch;
     $session_id = current_security_session_id_or_zero();
     if ($company < 0 || $period_id <= 0 || !is_int($now) || $now <= 0 || $session_id <= 0
-        || !federation_oidc_payroll_step_up_authorized())
+        || !current_user_has_access('SA_PAYROLLPOST'))
         return false;
     $bytes = function_exists('federation_oidc_random_bytes') ? federation_oidc_random_bytes(32) : false;
     if ($bytes === false && function_exists('random_bytes')) {
@@ -315,7 +309,7 @@ function federation_oidc_start_payroll_post_step_up($company, $period_id, $csrf_
     global $path_to_root;
     $company = (int)$company; $period_id = (int)$period_id; $ttl_seconds = (int)$ttl_seconds;
     $now = $now_epoch === null ? time() : $now_epoch;
-    if ($company < 0 || $period_id <= 0 || !is_int($now) || $now <= 0 || !federation_oidc_payroll_step_up_authorized())
+    if ($company < 0 || $period_id <= 0 || !is_int($now) || $now <= 0 || !current_user_has_access('SA_PAYROLLPOST'))
         return federation_oidc_payroll_step_up_result('denied', 'unauthorized');
     if (!federation_oidc_payroll_step_up_dependencies())
         return federation_oidc_payroll_step_up_result('retry_later', 'runtime_dependency_unavailable');
@@ -377,7 +371,7 @@ function federation_oidc_complete_payroll_post_step_up($company, $state, $author
     global $path_to_root;
     $company = (int)$company; $lease_seconds = (int)$lease_seconds;
     $now = $now_epoch === null ? time() : $now_epoch;
-    if ($company < 0 || !is_int($now) || $now <= 0 || !federation_oidc_payroll_step_up_authorized())
+    if ($company < 0 || !is_int($now) || $now <= 0 || !current_user_has_access('SA_PAYROLLPOST'))
         return federation_oidc_payroll_step_up_result('denied', 'unauthorized');
     if (!federation_oidc_payroll_step_up_dependencies())
         return federation_oidc_payroll_step_up_result('retry_later', 'runtime_dependency_unavailable');

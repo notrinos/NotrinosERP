@@ -11,8 +11,6 @@ include_once(dirname(__FILE__).'/payroll_run_schema_db.inc');
 include_once(dirname(__FILE__).'/../payroll/payroll_run_contract.inc');
 include_once(dirname(__FILE__).'/payroll_country_activation_runtime_db.inc');
 
-function hrm_pay_core_009_access($p){return function_exists('user_check_access')&&user_check_access($p);}
-function hrm_pay_core_009_manage_transaction(){return empty($GLOBALS['transaction_level']);}
 function hrm_pay_core_009_utc_sql($unix=null){if($unix===null)$unix=time();return gmdate('Y-m-d H:i:s',(int)$unix);}
 function hrm_pay_core_009_utc_iso($unix=null){if($unix===null)$unix=time();return gmdate('Y-m-d\TH:i:s\Z',(int)$unix);}
 function hrm_pay_core_009_nullable_sql_id($v){return $v===null?'NULL':(string)(int)$v;}
@@ -73,10 +71,10 @@ function hrm_pay_core_009_item_input_sha($employee_id,array $scope,$from_date,$t
 function hrm_pay_core_009_start_run($period_name,$from_date,$to_date,$department_id,array $employees,$chunk_size=HRM_PAY_CORE_009_DEFAULT_CHUNK_SIZE,&$error=null)
 {
     $error=null;$actor=current_user_id_or_zero();
-    if($actor<=0||!hrm_pay_core_009_access('SA_HRM_MANAGE_PAY_CORE_RUN')){$error='access_denied';return false;}
+    if($actor<=0||!current_user_has_access('SA_HRM_MANAGE_PAY_CORE_RUN')){$error='access_denied';return false;}
     $from=function_exists('input_date_to_sql_date')?input_date_to_sql_date($from_date):(string)$from_date;$to=function_exists('input_date_to_sql_date')?input_date_to_sql_date($to_date):(string)$to_date;
     if(!hrm_pay_core_009_date($from)||!hrm_pay_core_009_date($to)||$from>$to||empty($employees)){$error='run_request_invalid';return false;}
-    $manage=hrm_pay_core_009_manage_transaction();if($manage)begin_transaction();
+    $manage=!db_transaction_is_open();if($manage)begin_transaction();
     $items=array();
     foreach($employees as $employee){$employee_id=is_array($employee)?trim((string)($employee['employee_id']??'')):'';$scope=hrm_pay_core_009_resolve_employee_scope($employee_id,$from,$to,true,$se);if($scope===false){if($manage)cancel_transaction();$error=$se;return false;}$items[]=array('employee_id'=>$employee_id,'scope'=>$scope);}
     $request=hrm_pay_core_009_run_request($period_name,$from,$to,$items,$chunk_size,$re);if($request===false){if($manage)cancel_transaction();$error=$re;return false;}
@@ -219,7 +217,7 @@ function hrm_pay_core_009_recover_expired_items_locked(array $run,$actor,&$error
 function hrm_pay_core_009_acquire_lease($run_id,$channel='browser',$seconds=HRM_PAY_CORE_009_DEFAULT_LEASE_SECONDS,&$error=null)
 {
     $error=null;$actor=current_user_id_or_zero();$worker=hrm_pay_core_009_worker_token($channel);$seconds=(int)$seconds;
-    if($actor<=0||!hrm_pay_core_009_access('SA_HRM_EXECUTE_PAY_CORE_RUN')||!$worker||$seconds<30||$seconds>900){$error='access_or_lease_invalid';return false;}
+    if($actor<=0||!current_user_has_access('SA_HRM_EXECUTE_PAY_CORE_RUN')||!$worker||$seconds<30||$seconds>900){$error='access_or_lease_invalid';return false;}
     begin_transaction();$run=hrm_pay_core_009_get_run($run_id,true);if(!$run){cancel_transaction();$error='run_missing';return false;}if(!hrm_pay_core_009_run_owned_by_actor($run,$actor)){cancel_transaction();$error='run_owner_mismatch';return false;}if(!in_array($run['state'],array('queued','running','finalizing'),true)){cancel_transaction();$error='run_not_resumable';return false;}
     $now=time();$takeover=false;if(!empty($run['lease_token_sha256'])&&!empty($run['lease_expires_at'])){$expiry=strtotime($run['lease_expires_at'].' UTC');if($expiry!==false&&$expiry>$now){cancel_transaction();$error='lease_busy';return false;}$takeover=true;}
     if($takeover){
@@ -273,7 +271,7 @@ function hrm_pay_core_009_assert_lease_locked(array $run,$token_sha,&$error=null
 function hrm_pay_core_009_heartbeat($run_id,$lease_token,$channel='browser',$seconds=HRM_PAY_CORE_009_DEFAULT_LEASE_SECONDS,&$error=null)
 {
     $error=null;$actor=current_user_id_or_zero();$worker=hrm_pay_core_009_worker_token($channel);$seconds=(int)$seconds;$sha=hash('sha256',(string)$lease_token);$worker_sha=$worker?hash('sha256',$worker):'';
-    if($actor<=0||!hrm_pay_core_009_access('SA_HRM_EXECUTE_PAY_CORE_RUN')||!$worker||$seconds<30||$seconds>900){$error='access_or_lease_invalid';return false;}
+    if($actor<=0||!current_user_has_access('SA_HRM_EXECUTE_PAY_CORE_RUN')||!$worker||$seconds<30||$seconds>900){$error='access_or_lease_invalid';return false;}
     begin_transaction();$run=hrm_pay_core_009_get_run($run_id,true);
     if(!$run||!hrm_pay_core_009_assert_lease_locked($run,$sha,$le)){cancel_transaction();$error=$run?$le:'run_missing';return false;}
     if(empty($run['lease_worker_sha256'])||!hash_equals((string)$run['lease_worker_sha256'],$worker_sha)){cancel_transaction();$error='lease_worker_mismatch';return false;}
@@ -342,7 +340,7 @@ function hrm_pay_core_009_claim_item($run_id,$lease_token,&$error=null)
     $error=null;
     $sha=hash('sha256',(string)$lease_token);
     $actor=current_user_id_or_zero();
-    if($actor<=0||!hrm_pay_core_009_access('SA_HRM_EXECUTE_PAY_CORE_RUN')){
+    if($actor<=0||!current_user_has_access('SA_HRM_EXECUTE_PAY_CORE_RUN')){
       $error='access_denied';
       return false;
     }
@@ -398,7 +396,7 @@ function hrm_pay_core_009_record_item_outcome($run_id,$run_item_id,$lease_token,
     $error=null;
     $actor=current_user_id_or_zero();
     $lease_sha=hash('sha256',(string)$lease_token);
-    if($actor<=0||!hrm_pay_core_009_access('SA_HRM_EXECUTE_PAY_CORE_RUN')){
+    if($actor<=0||!current_user_has_access('SA_HRM_EXECUTE_PAY_CORE_RUN')){
       $error='access_denied';
       return false;
     }
@@ -545,7 +543,7 @@ function hrm_pay_core_009_status($run_id,&$error=null)
 {
     $error=null;
     $actor=current_user_id_or_zero();
-    if($actor<=0||(!hrm_pay_core_009_access('SA_HRM_VIEW_PAY_CORE_RUN')&&!hrm_pay_core_009_access('SA_HRM_EXECUTE_PAY_CORE_RUN'))){
+    if($actor<=0||(!current_user_has_access('SA_HRM_VIEW_PAY_CORE_RUN')&&!current_user_has_access('SA_HRM_EXECUTE_PAY_CORE_RUN'))){
       $error='access_denied';
       return false;
     }
@@ -571,7 +569,7 @@ function hrm_pay_core_009_open_runs_for_actor(&$error=null)
 {
     $error=null;
     $actor=current_user_id_or_zero();
-    if($actor<=0||(!hrm_pay_core_009_access('SA_HRM_VIEW_PAY_CORE_RUN')&&!hrm_pay_core_009_access('SA_HRM_EXECUTE_PAY_CORE_RUN'))){
+    if($actor<=0||(!current_user_has_access('SA_HRM_VIEW_PAY_CORE_RUN')&&!current_user_has_access('SA_HRM_EXECUTE_PAY_CORE_RUN'))){
       $error='access_denied';
       return false;
     }
@@ -616,7 +614,7 @@ function hrm_pay_core_009_recover_run($run_id,$action,&$error=null)
 {
     $error=null;
     $actor=current_user_id_or_zero();
-    if($actor<=0||!hrm_pay_core_009_access('SA_HRM_RECOVER_PAY_CORE_RUN')){
+    if($actor<=0||!current_user_has_access('SA_HRM_RECOVER_PAY_CORE_RUN')){
       $error='access_denied';
       return false;
     }

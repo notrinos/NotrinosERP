@@ -7,6 +7,7 @@
  * live emergency authority: no route, login bypass, role grant, session lease,
  * recovery bypass, payroll-post, payment, GL or accounting authority is added.
  */
+require_once(__DIR__.'/../includes/db/query_rows.inc');
 
 if (!defined('BREAK_GLASS_DESIGNATION_SCOPE'))
     define('BREAK_GLASS_DESIGNATION_SCOPE', 'security_recovery');
@@ -208,7 +209,7 @@ function break_glass_designate_user($company, $user_id, $now_epoch=null)
                 .$user_id.",".db_escape(BREAK_GLASS_DESIGNATION_SCOPE).",".db_escape(BREAK_GLASS_DESIGNATION_AUTH_METHOD).",".(int)BREAK_GLASS_DESIGNATION_MAX_ACTIVATION_SECONDS.",".db_escape($designated_at).",".$actor_id.",NULL,NULL,NULL,1)";
             if (!db_query($sql,'could not create PAY-SEC-004 break-glass designation'))
                 break;
-            $id=function_exists('db_insert_id')?(int)db_insert_id():0;
+            $id=db_insert_id_or_zero();
             if ($id <= 0)
                 break;
         }

@@ -38,10 +38,6 @@ if (!defined('HRM_LIFECYCLE_REINSTATEMENT_HASH_CONTRACT')) define('HRM_LIFECYCLE
 if (!defined('HRM_LIFECYCLE_REINSTATEMENT_HASH_VERSION')) define('HRM_LIFECYCLE_REINSTATEMENT_HASH_VERSION', '1');
 if (!defined('HRM_LIFECYCLE_REINSTATEMENT_REASON')) define('HRM_LIFECYCLE_REINSTATEMENT_REASON', 'hrm_fnd_005_employee_reinstatement_command');
 
-function hrm_lifecycle_reinstatement_permission()
-{
-    return function_exists('user_check_access') && user_check_access('SA_EMPSEPARATION');
-}
 function hrm_lifecycle_reinstatement_workflow_is_maker_checker()
 {
     if (!defined('ST_HRM_LIFECYCLE_REINSTATEMENT') || !class_exists('ApprovalWorkflow')
@@ -209,7 +205,7 @@ function submit_hrm_lifecycle_employee_reinstatement($employee_id, $effective_da
     $company = function_exists('user_company') ? (int)user_company() : 0;
     if ($employee_id === '' || strlen($employee_id) > 20 || $effective_date === false || $idempotency_hash === false
         || $actor <= 0 || $company < 0
-        || !hrm_lifecycle_reinstatement_permission()
+        || !current_user_has_access('SA_EMPSEPARATION')
         || !function_exists('get_hrm_person_worker_binding') || !function_exists('get_hrm_legacy_current_employment')
         || !function_exists('get_hrm_legacy_current_assignment') || !function_exists('get_approval_workflow_service')) return false;
     $ok = false; $return_value = false; begin_transaction();
@@ -313,7 +309,7 @@ function hrm_lifecycle_reinstatement_bound_draft($draft_data, $draft_id, $allow_
 }
 function execute_approved_hrm_lifecycle_reinstatement($draft_data, $reserved_trans_no, $draft_id)
 {
-    if (!hrm_lifecycle_reinstatement_permission()) return false;
+    if (!current_user_has_access('SA_EMPSEPARATION')) return false;
     $actor = current_user_id_or_zero();
     $command = hrm_lifecycle_reinstatement_bound_draft($draft_data,$draft_id,true);
     if (!$command || $actor <= 0) return false;
@@ -374,7 +370,7 @@ function execute_approved_hrm_lifecycle_reinstatement($draft_data, $reserved_tra
 }
 function hrm_lifecycle_reinstatement_terminalize($draft_data, $draft_id, $status, $maker_only)
 {
-    if (!hrm_lifecycle_reinstatement_permission() || !in_array($status,array('rejected','cancelled'),true)) return false;
+    if (!current_user_has_access('SA_EMPSEPARATION') || !in_array($status,array('rejected','cancelled'),true)) return false;
     $actor = current_user_id_or_zero(); $command = hrm_lifecycle_reinstatement_bound_draft($draft_data,$draft_id,true);
     if (!$command || $actor <= 0) return false;
     if ((string)$command['command_status'] === $status && (int)$command['row_version'] === 2) return (int)$command['lifecycle_command_id'];

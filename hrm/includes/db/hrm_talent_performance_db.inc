@@ -13,12 +13,12 @@ include_once($path_to_root.'/hrm/includes/db/hrm_talent_evidence_db.inc');
 /** @return bool */
 function hrm_tal_001_performance_admin_ready($minimum_version, &$error)
 {
-    $version = hrm_tal_001_runtime_database_version();
+    $version = current_database_version();
     if (!is_string($version) || version_compare($version, (string)$minimum_version, '<'))
         return hrm_tal_001_catalog_fail($error, 'performance_service_not_active');
     if (!function_exists('user_check_access') || !user_check_access('SA_HRSETTINGS'))
         return hrm_tal_001_catalog_fail($error, 'permission_denied');
-    if (hrm_tal_001_runtime_company_id() < 0 || current_user_id_or_zero() <= 0)
+    if (current_company_id_or_minus_one() < 0 || current_user_id_or_zero() <= 0)
         return hrm_tal_001_catalog_fail($error, 'authenticated_scope_required');
     return true;
 }
@@ -26,7 +26,7 @@ function hrm_tal_001_performance_admin_ready($minimum_version, &$error)
 /** @return bool */
 function hrm_tal_001_performance_cycle_writer_ready(&$error)
 {
-    $version = hrm_tal_001_runtime_database_version();
+    $version = current_database_version();
     if (!is_string($version) || !hrm_tal_001_performance_cycle_writer_allowed_for_database_version($version))
         return hrm_tal_001_catalog_fail($error, 'performance_cycle_writer_not_active');
     return hrm_tal_001_performance_admin_ready('1.0.957', $error);
@@ -35,7 +35,7 @@ function hrm_tal_001_performance_cycle_writer_ready(&$error)
 /** @return bool */
 function hrm_tal_001_performance_evidence_writer_ready(&$error)
 {
-    $version = hrm_tal_001_runtime_database_version();
+    $version = current_database_version();
     if (!is_string($version) || !hrm_tal_001_performance_evidence_writer_allowed_for_database_version($version))
         return hrm_tal_001_catalog_fail($error, 'performance_evidence_writer_not_active');
     return hrm_tal_001_performance_admin_ready('1.0.958', $error);
@@ -44,7 +44,7 @@ function hrm_tal_001_performance_evidence_writer_ready(&$error)
 /** @return bool */
 function hrm_tal_001_performance_read_only_ready(&$error)
 {
-    $version = hrm_tal_001_runtime_database_version();
+    $version = current_database_version();
     if (!is_string($version) || !hrm_tal_001_performance_read_only_view_allowed_for_database_version($version))
         return hrm_tal_001_catalog_fail($error, 'performance_read_only_not_active');
     return hrm_tal_001_performance_admin_ready('1.0.959', $error);
@@ -53,7 +53,7 @@ function hrm_tal_001_performance_read_only_ready(&$error)
 /** @return array|false */
 function hrm_tal_001_performance_cycle_by_id($id, &$error)
 {
-    $company = hrm_tal_001_runtime_company_id();
+    $company = current_company_id_or_minus_one();
     $result = db_query('SELECT * FROM '.TB_PREF.'hrm_tal_001_performance_cycle_definitions WHERE performance_cycle_definition_id='.(int)$id.' AND company_id='.(int)$company.' LIMIT 2');
     if (!$result || db_num_rows($result) !== 1)
         return hrm_tal_001_catalog_fail($error, 'performance_cycle_missing_or_cross_company');
@@ -63,7 +63,7 @@ function hrm_tal_001_performance_cycle_by_id($id, &$error)
 /** @return array|false */
 function hrm_tal_001_performance_subject_by_id($id, &$error)
 {
-    $company = hrm_tal_001_runtime_company_id();
+    $company = current_company_id_or_minus_one();
     $result = db_query('SELECT * FROM '.TB_PREF.'hrm_tal_001_performance_review_subjects WHERE performance_review_subject_id='.(int)$id.' AND company_id='.(int)$company.' LIMIT 2');
     if (!$result || db_num_rows($result) !== 1)
         return hrm_tal_001_catalog_fail($error, 'performance_subject_missing_or_cross_company');
@@ -73,7 +73,7 @@ function hrm_tal_001_performance_subject_by_id($id, &$error)
 /** @return bool */
 function hrm_tal_001_performance_cycle_window_available($code, $from, $to, &$error)
 {
-    $company = hrm_tal_001_runtime_company_id();
+    $company = current_company_id_or_minus_one();
     $end = $to === null ? '9999-12-31' : $to;
     $result = db_query('SELECT COUNT(*) n FROM '.TB_PREF.'hrm_tal_001_performance_cycle_definitions WHERE company_id='.(int)$company
         .' AND cycle_code='.db_escape($code).' AND effective_from<='.db_escape($end)
@@ -110,7 +110,7 @@ function hrm_tal_001_register_performance_cycle_definition(array $x, &$error = n
         || $scale === false || !in_array($scale, array('none','level_1_5','percent_0_100'), true)
         || $from === false || ($to !== null && ($to === false || $to < $from)))
         return hrm_tal_001_catalog_fail($error, 'performance_cycle_invalid');
-    $company = hrm_tal_001_runtime_company_id(); $actor = current_user_id_or_zero();
+    $company = current_company_id_or_minus_one(); $actor = current_user_id_or_zero();
     $payload = array('company_id'=>$company,'cycle_code'=>$code,'cycle_name'=>$name,'purpose_code'=>$purpose,
         'period_start'=>$period_start,'period_end'=>$period_end,'rating_scale_code'=>$scale,'effective_from'=>$from,'effective_to'=>$to);
     $sha = hrm_tal_001_payload_sha256($payload);
@@ -151,7 +151,7 @@ function hrm_tal_001_register_performance_review_subject(array $x, &$error = nul
         return hrm_tal_001_catalog_fail($error,'performance_subject_invalid');
     $cycle=hrm_tal_001_performance_cycle_by_id($cycle_id,$error);if($cycle===false)return false;
     if($start<(string)$cycle['period_start']||$end>(string)$cycle['period_end'])return hrm_tal_001_catalog_fail($error,'performance_subject_outside_cycle_period');
-    $company=hrm_tal_001_runtime_company_id();$actor=current_user_id_or_zero();
+    $company=current_company_id_or_minus_one();$actor=current_user_id_or_zero();
     $payload=array('company_id'=>$company,'performance_cycle_definition_id'=>$cycle_id,'definition_sha256'=>(string)$cycle['definition_sha256'],
         'employee_id'=>$employee,'review_type_code'=>$type,'review_window_start'=>$start,'review_window_end'=>$end,'subject_reference_sha256'=>$reference);
     $sha=hrm_tal_001_payload_sha256($payload);
@@ -190,7 +190,7 @@ function hrm_tal_001_record_performance_assessment_evidence(array $x, &$error = 
     if(($scale==='none'&&$rating!==null)||($scale==='level_1_5'&&($rating===null||hrm_tal_001_decimal_compare($rating,'1')<0||hrm_tal_001_decimal_compare($rating,'5')>0))
         ||($scale==='percent_0_100'&&($rating===null||hrm_tal_001_decimal_compare($rating,'0')<0||hrm_tal_001_decimal_compare($rating,'100')>0)))
         return hrm_tal_001_catalog_fail($error,'performance_rating_invalid_for_scale');
-    $company=hrm_tal_001_runtime_company_id();$actor=current_user_id_or_zero();
+    $company=current_company_id_or_minus_one();$actor=current_user_id_or_zero();
     $payload=array('company_id'=>$company,'performance_review_subject_id'=>$subject_id,'subject_sha256'=>(string)$subject['subject_sha256'],
         'assessment_role_code'=>$role,'dimension_code'=>$dimension,'rating_value'=>$rating,'comment_reference_sha256'=>$comment,'evidence_date'=>$date);
     $sha=hrm_tal_001_payload_sha256($payload);
@@ -214,7 +214,7 @@ function hrm_tal_001_read_performance_for_employee($employee_id, &$error = null)
 {
     $error=null;if(!hrm_tal_001_performance_read_only_ready($error))return false;
     $employee_id=trim((string)$employee_id);if($employee_id===''||strlen($employee_id)>20)return hrm_tal_001_catalog_fail($error,'employee_scope_invalid');
-    $company=hrm_tal_001_runtime_company_id();
+    $company=current_company_id_or_minus_one();
     $sql='SELECT s.performance_review_subject_id,s.employee_id,s.review_type_code,s.review_window_start,s.review_window_end,s.subject_sha256,'
         .'c.performance_cycle_definition_id,c.cycle_code,c.cycle_name,c.purpose_code,c.period_start,c.period_end,c.rating_scale_code,c.definition_sha256,'
         .'a.performance_assessment_evidence_id,a.assessment_role_code,a.dimension_code,a.rating_value,a.evidence_date,a.evidence_sha256 '

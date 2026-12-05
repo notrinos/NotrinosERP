@@ -63,15 +63,15 @@ function pay_glb_001_native_replacement_predecessor($selection_id,$purpose,&$err
 function pay_glb_001_native_retro_context_source($context_id,array $plan,array $predecessor,$actor,&$error=null)
 {
     if(pay_glb_001_native_helper_id($context_id,$error)===false)return false;
-    $row=hrm_pay_core_007_one('SELECT * FROM '.TB_PREF.'hrm_pay_retro_contexts WHERE context_id='.(int)$context_id.' AND OCTET_LENGTH(context_payload_json)<=1048576 LIMIT 2 FOR UPDATE');
+    $row=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_retro_contexts WHERE context_id='.(int)$context_id.' AND OCTET_LENGTH(context_payload_json)<=1048576 LIMIT 2 FOR UPDATE');
     $context=$row?hrm_pay_core_007_context_from_row($row,$error):false;
     if($context===false || pay_glb_001_native_retro_context($context,$plan,$error)===false){$error='native_retro_actual_context_required';return false;}
     $original=null;foreach($predecessor['material']['members'] as $member)if($member['core004_result_id']===(string)$context['original_result_id'])$original=$member;
     if($original===null || $original['result_sha256']!==$context['original_result_sha256'] || $original['snapshot_sha256']!==$context['original_snapshot_sha256']){
         $error='native_retro_selected_original_required';return false;
     }
-    $affected=hrm_pay_core_007_one('SELECT * FROM '.TB_PREF.'hrm_pay_retro_affected_results WHERE affected_result_id='.(int)$context['affected_result_id'].' LIMIT 2 FOR UPDATE');
-    $event=$affected?hrm_pay_core_007_one('SELECT * FROM '.TB_PREF.'hrm_pay_retro_events WHERE retro_event_id='.(int)$affected['retro_event_id'].' LIMIT 2 FOR UPDATE'):false;
+    $affected=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_retro_affected_results WHERE affected_result_id='.(int)$context['affected_result_id'].' LIMIT 2 FOR UPDATE');
+    $event=$affected?db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_retro_events WHERE retro_event_id='.(int)$affected['retro_event_id'].' LIMIT 2 FOR UPDATE'):false;
     $parsed=$event?hrm_pay_core_007_event_from_row($event,$error):false;
     if(!$affected || $parsed===false || hrm_pay_core_007_assert_object_scope($parsed['scope'],$error)===false
         || (string)$affected['original_result_id']!==$original['core004_result_id'] || $affected['original_result_sha256']!==$original['result_sha256']
@@ -125,7 +125,7 @@ function pay_glb_001_native_retro_record_deltas($context_id,array $plan,$selecti
     $count=db_query_single_row('SELECT COUNT(*) n FROM '.TB_PREF.'hrm_pay_retro_deltas WHERE context_id='.(int)$context_id.' FOR UPDATE');
     if(!$count || ($owned===null && (int)$count['n']!==0) || ($owned!==null && (int)$count['n']!==count($d['rows']))){pay_glb_001_native_producer_finish(false,$error);$error='native_retro_unowned_or_incomplete_deltas_denied';return false;}
     foreach($d['rows'] as $line){
-        $existing=hrm_pay_core_007_one('SELECT * FROM '.TB_PREF.'hrm_pay_retro_deltas WHERE context_id='.(int)$context_id.' AND delta_key='.db_escape($line['delta_key']).' LIMIT 2 FOR UPDATE');
+        $existing=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_retro_deltas WHERE context_id='.(int)$context_id.' AND delta_key='.db_escape($line['delta_key']).' LIMIT 2 FOR UPDATE');
         if($existing){
             if($existing['delta_sha256']!==$line['delta_sha256'] || (int)$existing['computed_by']!==$actor){pay_glb_001_native_producer_finish(false,$error);$error='native_retro_delta_conflict';return false;}
             foreach(array('original_amount','recomputed_amount','delta_amount') as $field)if(pay_glb_001_native_retro_decimal_6($existing[$field],$error,true)!==$line[$field]){pay_glb_001_native_producer_finish(false,$error);return false;}
@@ -165,8 +165,8 @@ function pay_glb_001_native_replacement_insert($table,array $values,$purpose,&$e
 function pay_glb_001_native_replacement_approved_plan($plan_id,array $plan,array $predecessor,$executor,&$error=null)
 {
     if(pay_glb_001_native_helper_id($plan_id,$error)===false)return false;
-    $p=hrm_pay_core_007_one('SELECT * FROM '.TB_PREF.'hrm_pay_retro_plans WHERE retro_plan_id='.(int)$plan_id.' LIMIT 2 FOR UPDATE');
-    $a=$p?hrm_pay_core_007_one('SELECT * FROM '.TB_PREF.'hrm_pay_retro_approvals WHERE retro_plan_id='.(int)$plan_id.' LIMIT 2 FOR UPDATE'):false;
+    $p=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_retro_plans WHERE retro_plan_id='.(int)$plan_id.' LIMIT 2 FOR UPDATE');
+    $a=$p?db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_retro_approvals WHERE retro_plan_id='.(int)$plan_id.' LIMIT 2 FOR UPDATE'):false;
     if(!$p || !$a || (int)$p['maker_id']===$executor || (int)$a['checker_id']===$executor){$error='native_retro_approved_separated_plan_required';return false;}
     $descriptor=hrm_pay_core_007_plan_from_row($p);$verified=hrm_pay_core_007_plan($descriptor,$error);
     $approval=$verified===false?false:hrm_pay_core_007_approval($verified,(int)$p['maker_id'],(int)$a['checker_id'],$a['approval_evidence_sha256'],$error);
@@ -395,7 +395,7 @@ function pay_glb_001_native_replacement_complete($operation_id,$relationship,&$e
     $md=is_array($member)?pay_glb_001_native_producer_command_valid($member,$op['context']['request_sha256'],current_user_id_or_zero(),$error):false;
     $lineage=$md===false?false:pay_glb_001_native_replacement_lineage_proof($op,$source,$md['effect_id'],$error);
     $id=$lineage===false?false:hrm_pay_core_007_record_execution((int)$source['retro']['retro_plan_id'],(int)$md['effect_id'],null,$error);
-    $row=$id===false?false:hrm_pay_core_007_one('SELECT * FROM '.TB_PREF.'hrm_pay_retro_executions WHERE execution_id='.(int)$id.' LIMIT 2 FOR UPDATE');
+    $row=$id===false?false:db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_retro_executions WHERE execution_id='.(int)$id.' LIMIT 2 FOR UPDATE');
     if(!$row){pay_glb_001_native_producer_finish(false,$error);return false;}
     $key=pay_glb_001_native_producer_hash('retro-complete-key',array('member_command_sha256'=>$member['command_sha256'],'retro_plan_id'=>$source['retro']['retro_plan_id']));
     $old=pay_glb_001_native_producer_command('native.retro_complete',pay_glb_001_native_producer_scope_hash($op['context']),$key,$error);
@@ -415,8 +415,8 @@ function pay_glb_001_native_replacement_complete($operation_id,$relationship,&$e
 function pay_glb_001_native_replacement_execution_proof(array $op,array $source,$result,&$error=null)
 {
     $lineage=pay_glb_001_native_replacement_lineage_proof($op,$source,$result,$error);if($lineage===false)return false;
-    $retro=$source['retro'];$row=hrm_pay_core_007_one('SELECT * FROM '.TB_PREF.'hrm_pay_retro_executions WHERE retro_plan_id='.(int)$retro['retro_plan_id'].' LIMIT 2 FOR UPDATE');
-    $p=hrm_pay_core_007_one('SELECT * FROM '.TB_PREF.'hrm_pay_retro_plans WHERE retro_plan_id='.(int)$retro['retro_plan_id'].' LIMIT 2');
+    $retro=$source['retro'];$row=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_retro_executions WHERE retro_plan_id='.(int)$retro['retro_plan_id'].' LIMIT 2 FOR UPDATE');
+    $p=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_retro_plans WHERE retro_plan_id='.(int)$retro['retro_plan_id'].' LIMIT 2');
     $approval=array('plan_sha256'=>$retro['approved_plan_sha256'],'approval_sha256'=>$retro['approval_sha256'],'maker_id'=>(int)$retro['maker_id'],'checker_id'=>(int)$retro['checker_id']);
     $r=hrm_pay_core_004_recompute_integrity((int)$result,$error);
     $d=$row && $p && $r?hrm_pay_core_007_execution_descriptor(hrm_pay_core_007_plan_from_row($p),$approval,(int)$op['row']['actor_id'],

@@ -10,9 +10,9 @@
 	See the License here <http://www.gnu.org/licenses/gpl-3.0.html>.
 ***********************************************************************/
 /*
-	Query result readers. connect_db.inc loads this file after the database driver, and every file that calls a reader
-	loads it as well. It needs only db_query(), db_num_rows() and db_fetch_assoc(), so test database layers that define
-	their own db_query() can load it too.
+	Query result readers and small database helpers. connect_db.inc loads this file after the database driver, and every
+	file that calls one loads it as well. The readers need only db_query(), db_num_rows() and db_fetch_assoc(), so test
+	database layers that define their own db_query() can load it too.
 */
 
 /**
@@ -44,4 +44,26 @@ function db_query_single_row($sql)
 	if (!$result || db_num_rows($result) !== 1)
 		return false;
 	return db_fetch_assoc($result);
+}
+
+/**
+ * Tell whether a database transaction is open (begin_transaction() was called and not yet committed or cancelled).
+ *
+ * A command that finds none opens and commits its own; one that finds one runs inside it.
+ *
+ * @return bool
+ */
+function db_transaction_is_open()
+{
+	return !empty($GLOBALS['transaction_level']);
+}
+
+/**
+ * Return the id the last INSERT generated, or 0 when the database layer is not loaded.
+ *
+ * @return int
+ */
+function db_insert_id_or_zero()
+{
+	return function_exists('db_insert_id') ? (int)db_insert_id() : 0;
 }

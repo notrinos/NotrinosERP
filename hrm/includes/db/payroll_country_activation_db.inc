@@ -26,17 +26,9 @@ function pay_ctry_002_activation_company_id()
 {
     return function_exists('user_company') ? (int)user_company() : -1;
 }
-function pay_ctry_002_activation_access()
-{
-    return function_exists('user_check_access') && user_check_access(PAY_CTRY_002_EXECUTOR_PERMISSION);
-}
 function pay_ctry_002_activation_hash_equals($a,$b)
 {
     return is_string($a)&&is_string($b)&&function_exists('hash_equals')?hash_equals($a,$b):((string)$a===(string)$b);
-}
-function pay_ctry_002_activation_insert_id()
-{
-    return function_exists('db_insert_id')?(int)db_insert_id():0;
 }
 function pay_ctry_002_activation_nullable_uint_sql($value)
 {
@@ -260,7 +252,7 @@ function pay_ctry_002_existing_execution_for_update($proposal_id)
 function pay_ctry_002_execute_approved_activation($proposal_id,$now_epoch=null,&$error=null)
 {
     $error=null;$proposal_id=pay_ctry_002_uint($proposal_id,false);$actor=current_user_id_or_zero();$company=pay_ctry_002_activation_company_id();$now_epoch=$now_epoch===null?time():(int)$now_epoch;
-    if($proposal_id===false||$actor<=0||$company<0||$now_epoch<=0||!pay_ctry_002_activation_access()){$error='execution_unauthorized_or_invalid';return false;}
+    if($proposal_id===false||$actor<=0||$company<0||$now_epoch<=0||!current_user_has_access(PAY_CTRY_002_EXECUTOR_PERMISSION)){$error='execution_unauthorized_or_invalid';return false;}
     if(!empty($GLOBALS['transaction_level'])){$error='execution_requires_owned_transaction';return false;}
     begin_transaction();$ok=false;$out=false;
     do{
@@ -299,7 +291,7 @@ function pay_ctry_002_execute_approved_activation($proposal_id,$now_epoch=null,&
           .db_escape($descriptor['proposal_sha256']).','.db_escape($descriptor['approval_sha256']).','.$assurance_event_id
           .','.db_escape($descriptor['execution_action_sha256']).','.db_escape($descriptor['activation_sha256']).','.$actor
           .','.db_escape($now).')';
-        if(!db_query($sql,'could not append PAY-CTRY-002 activation execution')){$error='activation_insert_failed';break;}$activation_id=pay_ctry_002_activation_insert_id();if($activation_id<=0){$error='activation_identity_missing';break;}
+        if(!db_query($sql,'could not append PAY-CTRY-002 activation execution')){$error='activation_insert_failed';break;}$activation_id=db_insert_id_or_zero();if($activation_id<=0){$error='activation_identity_missing';break;}
         $binding=array('activation_id'=>$activation_id,'predecessor_binding_id'=>is_array($leaf)?(int)$leaf['binding_id']:null,
           'site_installation_id'=>(int)$row['site_installation_id'],'company_id'=>$company,'scope_type'=>(string)$row['scope_type'],
           'legal_entity_id'=>empty($row['legal_entity_id'])?null:(int)$row['legal_entity_id'],'payroll_scope_key'=>empty($row['payroll_scope_key'])?null:(string)$row['payroll_scope_key'],
@@ -313,7 +305,7 @@ function pay_ctry_002_execute_approved_activation($proposal_id,$now_epoch=null,&
           .','.db_escape($binding['effective_from']).','.pay_ctry_002_activation_nullable_text_sql($binding['effective_to'])
           .','.db_escape($binding['activation_sha256']).','.db_escape($binding['binding_sha256']).','.$actor.','.db_escape($now)
           .')';
-        if(!db_query($bsql,'could not append PAY-CTRY-002 activation binding')){$error='binding_insert_failed';break;}$binding_id=pay_ctry_002_activation_insert_id();if($binding_id<=0){$error='binding_identity_missing';break;}
+        if(!db_query($bsql,'could not append PAY-CTRY-002 activation binding')){$error='binding_insert_failed';break;}$binding_id=db_insert_id_or_zero();if($binding_id<=0){$error='binding_identity_missing';break;}
         if(!function_exists('append_domain_audit_event')||append_domain_audit_event(array('company_id'=>$company,'legal_entity_id'=>empty($row['legal_entity_id'])?0:(int)$row['legal_entity_id'],
           'entity_type'=>'pay_ctry_activation','entity_key'=>array('activation_id'=>$activation_id,'binding_id'=>$binding_id),
           'action'=>'pay.ctry.activation.executed','reason_code'=>'independently_approved_country_pack_activation','before'=>array('predecessor_binding_id'=>$binding['predecessor_binding_id']),

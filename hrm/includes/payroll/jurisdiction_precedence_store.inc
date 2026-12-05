@@ -6,10 +6,6 @@ if (!function_exists('hrm_pay_rule_005_validate_jurisdiction_version'))
 if (!function_exists('append_domain_audit_event'))
     include_once($path_to_root.'/includes/db/domain_audit_db.inc');
 
-function hrm_pay_rule_005_manage_allowed(){return function_exists('user_check_access')&&user_check_access('SA_HRM_MANAGE_PAY_RULE_JURISDICTION');}
-function hrm_pay_rule_005_resolve_allowed(){return function_exists('user_check_access')&&user_check_access('SA_HRM_RESOLVE_PAY_RULE_JURISDICTION');}
-function hrm_pay_rule_005_view_allowed(){return function_exists('user_check_access')&&user_check_access('SA_HRM_VIEW_PAY_RULE_RESOLUTION');}
-
 function hrm_pay_rule_005_active_jurisdiction_version($jurisdiction_id,$date,$for_update=false)
 {
     global $transaction_level;
@@ -63,7 +59,7 @@ function hrm_pay_rule_005_audit($entity_type,$entity_key,$action,$reason,$legal_
 /** Create stable identity plus one immutable effective hierarchy version. */
 function hrm_pay_rule_005_write_jurisdiction_version($input)
 {
-    $actor=current_user_id_or_zero();if($actor<=0||!hrm_pay_rule_005_manage_allowed()||!is_array($input))return false;
+    $actor=current_user_id_or_zero();if($actor<=0||!current_user_has_access('SA_HRM_MANAGE_PAY_RULE_JURISDICTION')||!is_array($input))return false;
     foreach(array('jurisdiction_key','jurisdiction_type','parent_jurisdiction_id','effective_from','effective_to','authority_source_ref') as $k)if(!array_key_exists($k,$input))return false;
     $manage=empty($GLOBALS['transaction_level']);if($manage)begin_transaction();$ok=true;$return=false;
     $key=hrm_pay_rule_005_ascii_token($input['jurisdiction_key'],96);$type=hrm_pay_rule_005_ascii_token($input['jurisdiction_type'],24);$parent=(int)$input['parent_jurisdiction_id'];
@@ -127,7 +123,7 @@ function hrm_pay_rule_005_write_jurisdiction_version($input)
 
 function hrm_pay_rule_005_bind_subject_jurisdiction($input)
 {
-    $actor=current_user_id_or_zero();if($actor<=0||!hrm_pay_rule_005_manage_allowed())return false;$v=hrm_pay_rule_005_validate_binding($input,$err);if($v===false)return false;
+    $actor=current_user_id_or_zero();if($actor<=0||!current_user_has_access('SA_HRM_MANAGE_PAY_RULE_JURISDICTION'))return false;$v=hrm_pay_rule_005_validate_binding($input,$err);if($v===false)return false;
     $manage=empty($GLOBALS['transaction_level']);if($manage)begin_transaction();$ok=true;$return=false;
     $scope=hrm_pay_rule_005_subject_scope($v['subject_type'],$v['subject_id'],true);if(!is_array($scope)||$scope['legal_entity_id']!==$v['subject_legal_entity_id'])$ok=false;
     if($ok&&!is_array(hrm_pay_rule_005_active_jurisdiction_version($v['jurisdiction_id'],$v['effective_from'],true)))$ok=false;
@@ -202,7 +198,7 @@ function hrm_pay_rule_005_build_fact_material($scope,$date,$for_update=false)
 
 function hrm_pay_rule_005_seal_fact_set($employment_id,$assignment_id,$date)
 {
-    $actor=current_user_id_or_zero();if($actor<=0||!hrm_pay_rule_005_resolve_allowed()||hrm_pay_rule_005_date($date)===false)return false;
+    $actor=current_user_id_or_zero();if($actor<=0||!current_user_has_access('SA_HRM_RESOLVE_PAY_RULE_JURISDICTION')||hrm_pay_rule_005_date($date)===false)return false;
     $manage=empty($GLOBALS['transaction_level']);if($manage)begin_transaction();$ok=true;$return=false;$created=false;$scope=hrm_pay_rule_005_resolution_scope($employment_id,$assignment_id,$date,true);if(!is_array($scope))$ok=false;
     $material=$ok?hrm_pay_rule_005_build_fact_material($scope,$date,true):false;if(!is_array($material))$ok=false;
     $payload=$ok?array('employment_id'=>(int)$scope['employment_id'],'assignment_id'=>(int)$scope['assignment_id'],'legal_entity_id'=>(int)$scope['legal_entity_id'],'work_location_id'=>(int)$scope['work_location_id'],'as_of_date'=>$date,'source_state_sha256'=>$material['source_state_sha256'],'items'=>array_map(function($x){return $x['item_sha256'];},$material['items'])):array();
@@ -235,7 +231,7 @@ function hrm_pay_rule_005_seal_fact_set($employment_id,$assignment_id,$date)
 
 function hrm_pay_rule_005_write_applicability($input)
 {
-    $actor=current_user_id_or_zero();if($actor<=0||!hrm_pay_rule_005_manage_allowed())return false;$v=hrm_pay_rule_005_validate_applicability($input,$err);if($v===false)return false;
+    $actor=current_user_id_or_zero();if($actor<=0||!current_user_has_access('SA_HRM_MANAGE_PAY_RULE_JURISDICTION'))return false;$v=hrm_pay_rule_005_validate_applicability($input,$err);if($v===false)return false;
     $manage=empty($GLOBALS['transaction_level']);if($manage)begin_transaction();$ok=true;$return=false;
     $r=db_query('SELECT rv.rule_version_id,rv.effective_from,rv.effective_to,p.publication_id FROM '.TB_PREF.'hrm_pay_rule_rule_versions rv INNER JOIN '
       .TB_PREF.'hrm_pay_rule_lifecycle_publications p ON p.rule_version_id=rv.rule_version_id LEFT JOIN '.TB_PREF.'hrm_pay_rule_lifecycle_events e ON e.publication_id=p.publication_id WHERE rv.rule_version_id='
@@ -270,7 +266,7 @@ function hrm_pay_rule_005_write_applicability($input)
 
 function hrm_pay_rule_005_load_fact_set($fact_set_id)
 {
-    $fact_set_id=(int)$fact_set_id;if($fact_set_id<=0||!hrm_pay_rule_005_resolve_allowed())return false;
+    $fact_set_id=(int)$fact_set_id;if($fact_set_id<=0||!current_user_has_access('SA_HRM_RESOLVE_PAY_RULE_JURISDICTION'))return false;
     $r=db_query('SELECT fact_set_id,employment_id,assignment_id,legal_entity_id,work_location_id,as_of_date,source_state_sha256,fact_set_sha256 FROM '.TB_PREF.'hrm_pay_rule_jurisdiction_fact_sets WHERE fact_set_id='.$fact_set_id.' LIMIT 2');if(!$r||db_num_rows($r)!==1)return false;$set=db_fetch_assoc($r);
     $r=db_query('SELECT i.binding_id,i.jurisdiction_version_id,i.fact_role,i.subject_type,i.subject_id,i.jurisdiction_id,i.item_sha256,v.hierarchy_depth FROM '
       .TB_PREF.'hrm_pay_rule_jurisdiction_fact_items i INNER JOIN '.TB_PREF.'hrm_pay_rule_jurisdiction_versions v ON v.jurisdiction_version_id=i.jurisdiction_version_id WHERE i.fact_set_id='

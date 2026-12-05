@@ -12,7 +12,6 @@ include_once(dirname(dirname(__FILE__)).'/payroll/payroll_execution_contract.inc
 include_once(dirname(__FILE__).'/payroll_execution_schema_db.inc');
 
 function hrm_pay_core_004_token($value,$max=64){$value=trim((string)$value);return $value!==''&&strlen($value)<=$max&&preg_match('/^[A-Za-z0-9_.:-]+$/D',$value)===1?$value:false;}
-function hrm_pay_core_004_manage_transaction(){return empty($GLOBALS['transaction_level']);}
 
 /** Preserve validated custody JSON bytes without the display-oriented db_escape encoding. */
 function hrm_pay_core_004_json_sql_literal($json)
@@ -66,7 +65,7 @@ function hrm_pay_core_004_seal_snapshot($scope,$identity_sets,&$error=null)
     if($actor<=0||!current_user_has_access('SA_HRM_SEAL_PAY_CORE_RESULT')){$error='access_denied';return false;}
     $material=hrm_pay_core_004_snapshot_material($scope,$identity_sets,$error);if($material===false)return false;
     $literal=hrm_pay_core_004_json_sql_literal($material['payload_json']);if($literal===false){$error='snapshot_json_storage_invalid';return false;}
-    $d=$material['descriptor'];$manage=hrm_pay_core_004_manage_transaction();if($manage)begin_transaction();
+    $d=$material['descriptor'];$manage=!db_transaction_is_open();if($manage)begin_transaction();
     $rel=db_query_single_row('SELECT payroll_relationship_id,legal_entity_id FROM '.TB_PREF.'hrm_payroll_relationships WHERE payroll_relationship_id='.(int)$d['payroll_relationship_id'].' LIMIT 2 FOR UPDATE');
     $per=db_query_single_row('SELECT calendar_period_id FROM '.TB_PREF.'hrm_payroll_calendar_periods WHERE calendar_period_id='.(int)$d['calendar_period_id'].' LIMIT 2');
     if(!$rel||!$per){if($manage)cancel_transaction();$error='snapshot_scope_missing';return false;}
@@ -102,7 +101,7 @@ function hrm_pay_core_004_append_result($snapshot_id,$totals,$lines,$traces,&$er
     $error=null;$executor=current_user_id_or_zero();$snapshot_id=(int)$snapshot_id;
     if($executor<=0||!current_user_has_access('SA_HRM_WRITE_PAY_CORE_RESULT')){$error='access_denied';return false;}
     $components=hrm_pay_core_004_result_component_hashes($lines,$traces,$error);if($components===false)return false;
-    $manage=hrm_pay_core_004_manage_transaction();if($manage)begin_transaction();
+    $manage=!db_transaction_is_open();if($manage)begin_transaction();
     $snapshot=db_query_single_row('SELECT snapshot_sha256,currency FROM '.TB_PREF.'hrm_pay_core_004_snapshots WHERE snapshot_id='.$snapshot_id.' LIMIT 2 FOR UPDATE');if(!$snapshot){if($manage)cancel_transaction();$error='snapshot_missing';return false;}
     $descriptor=array('snapshot_sha256'=>$snapshot['snapshot_sha256'],'currency'=>isset($totals['currency'])?(string)$totals['currency']:'',
       'gross_amount'=>isset($totals['gross_amount'])?$totals['gross_amount']:null,'deduction_amount'=>isset($totals['deduction_amount'])?$totals['deduction_amount']:null,
@@ -202,7 +201,7 @@ function hrm_pay_core_004_record_integrity($result_id,$verification_status,$evid
 {
     $error=null;$reviewer=current_user_id_or_zero();$result_id=(int)$result_id;
     if($reviewer<=0||!current_user_has_access('SA_HRM_VERIFY_PAY_CORE_RESULT')||!in_array($verification_status,array('verified','failed'),true)||!is_sha256_hex($evidence_sha256)){$error='access_or_evidence_invalid';return false;}
-    $manage=hrm_pay_core_004_manage_transaction();if($manage)begin_transaction();$integrity=hrm_pay_core_004_recompute_integrity($result_id,$error);if($integrity===false){if($manage)cancel_transaction();return false;}if($reviewer===$integrity['executor_id']){if($manage)cancel_transaction();$error='independent_verifier_required';return false;}
+    $manage=!db_transaction_is_open();if($manage)begin_transaction();$integrity=hrm_pay_core_004_recompute_integrity($result_id,$error);if($integrity===false){if($manage)cancel_transaction();return false;}if($reviewer===$integrity['executor_id']){if($manage)cancel_transaction();$error='independent_verifier_required';return false;}
     $q=db_query('SELECT COUNT(*) n FROM '.TB_PREF.'hrm_pay_core_004_results WHERE snapshot_id='.(int)$integrity['snapshot_id']
       .' AND result_id<'.$result_id);
     $row=$q?db_fetch_assoc($q):false;
@@ -240,7 +239,7 @@ function hrm_pay_core_004_record_lineage($predecessor_result_id,$successor_resul
 {
     $error=null;$checker=current_user_id_or_zero();$predecessor_result_id=(int)$predecessor_result_id;$successor_result_id=(int)$successor_result_id;$reason=hrm_pay_core_004_token($reason_code,64);
     if($checker<=0||!current_user_has_access('SA_HRM_REVIEW_PAY_CORE')||$predecessor_result_id<=0||$successor_result_id<=0||$predecessor_result_id===$successor_result_id||!in_array($lineage_kind,hrm_pay_core_004_lineage_kinds(),true)||$reason===false||!is_sha256_hex($approval_evidence_sha256)){$error='lineage_input_invalid';return false;}
-    $manage=hrm_pay_core_004_manage_transaction();if($manage)begin_transaction();
+    $manage=!db_transaction_is_open();if($manage)begin_transaction();
     $sql='SELECT r.result_id,r.executor_id,r.result_sha256,s.payroll_relationship_id,s.calendar_period_id,s.legal_entity_id,s.currency FROM '
       .TB_PREF.'hrm_pay_core_004_results r INNER JOIN '.TB_PREF.'hrm_pay_core_004_snapshots s ON s.snapshot_id=r.snapshot_id WHERE r.result_id IN ('
       .$predecessor_result_id.','.$successor_result_id.') ORDER BY r.result_id FOR UPDATE';
@@ -338,7 +337,7 @@ function hrm_pay_core_004_record_recovery($result_id,$integrity_evidence_id,$rec
 {
     $error=null;$reviewer=current_user_id_or_zero();$result_id=(int)$result_id;$integrity_evidence_id=(int)$integrity_evidence_id;$action=hrm_pay_core_004_token($action_token,64);
     if($reviewer<=0||!current_user_has_access('SA_HRM_RECOVER_PAY_CORE_RESULT')||!in_array($recovery_state,hrm_pay_core_004_recovery_states(),true)||$action===false||!is_sha256_hex($evidence_sha256)){$error='recovery_input_invalid';return false;}
-    $manage=hrm_pay_core_004_manage_transaction();if($manage)begin_transaction();$integrity=hrm_pay_core_004_verified_integrity($integrity_evidence_id,$result_id);if(!$integrity){if($manage)cancel_transaction();$error='verified_integrity_required';return false;}
+    $manage=!db_transaction_is_open();if($manage)begin_transaction();$integrity=hrm_pay_core_004_verified_integrity($integrity_evidence_id,$result_id);if(!$integrity){if($manage)cancel_transaction();$error='verified_integrity_required';return false;}
     $sha=hrm_pay_core_004_hash(array('result_id'=>$result_id,'integrity_evidence_id'=>$integrity_evidence_id,'recovery_state'=>$recovery_state,
       'action_token'=>$action,'evidence_sha256'=>$evidence_sha256,'reviewer_id'=>$reviewer));
     $existing=db_query_single_row('SELECT recovery_evidence_id FROM '.TB_PREF.'hrm_pay_core_004_recovery_evidence WHERE recovery_sha256='
@@ -365,7 +364,7 @@ function hrm_pay_core_004_record_archive($result_id,$integrity_evidence_id,$arch
 {
     $error=null;$reviewer=current_user_id_or_zero();$result_id=(int)$result_id;$integrity_evidence_id=(int)$integrity_evidence_id;
     if($reviewer<=0||!current_user_has_access('SA_HRM_ARCHIVE_PAY_CORE_RESULT')||!in_array($archive_state,hrm_pay_core_004_archive_states(),true)||!is_sha256_hex($archive_locator_sha256)||!is_sha256_hex($archive_payload_sha256)||!is_sha256_hex($evidence_sha256)){$error='archive_input_invalid';return false;}
-    $manage=hrm_pay_core_004_manage_transaction();if($manage)begin_transaction();$integrity=hrm_pay_core_004_verified_integrity($integrity_evidence_id,$result_id);if(!$integrity){if($manage)cancel_transaction();$error='verified_integrity_required';return false;}
+    $manage=!db_transaction_is_open();if($manage)begin_transaction();$integrity=hrm_pay_core_004_verified_integrity($integrity_evidence_id,$result_id);if(!$integrity){if($manage)cancel_transaction();$error='verified_integrity_required';return false;}
     $sha=hrm_pay_core_004_hash(array('result_id'=>$result_id,'integrity_evidence_id'=>$integrity_evidence_id,'archive_state'=>$archive_state,
       'archive_locator_sha256'=>$archive_locator_sha256,'archive_payload_sha256'=>$archive_payload_sha256,'evidence_sha256'=>$evidence_sha256,
       'reviewer_id'=>$reviewer));

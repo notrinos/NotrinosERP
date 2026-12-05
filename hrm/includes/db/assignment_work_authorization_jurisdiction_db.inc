@@ -18,11 +18,6 @@ if (!function_exists('append_domain_audit_event'))
 if (!defined('HRM_ASSIGNMENT_WA_JURISDICTION_SOURCE_TRANSFER'))
     define('HRM_ASSIGNMENT_WA_JURISDICTION_SOURCE_TRANSFER', 'employee_transfer_explicit');
 
-function hrm_assignment_work_authorization_jurisdiction_permission()
-{
-    return function_exists('user_check_access') && user_check_access('SA_EMPTRANSFER');
-}
-
 function hrm_assignment_work_authorization_jurisdiction_source_valid($source)
 {
     return is_string($source) && $source === HRM_ASSIGNMENT_WA_JURISDICTION_SOURCE_TRANSFER;
@@ -31,7 +26,7 @@ function hrm_assignment_work_authorization_jurisdiction_source_valid($source)
 function get_hrm_assignment_work_authorization_jurisdiction($assignment_id, $for_update = false)
 {
     $assignment_id = (int)$assignment_id;
-    if ($assignment_id <= 0 || !hrm_assignment_work_authorization_jurisdiction_permission())
+    if ($assignment_id <= 0 || !current_user_has_access('SA_EMPTRANSFER'))
         return false;
     global $transaction_level;
     if ($for_update && empty($transaction_level))
@@ -68,7 +63,7 @@ function bind_hrm_assignment_work_authorization_jurisdiction($assignment_id, $ju
     $assignment_id = (int)$assignment_id;
     $actor = current_user_id_or_zero();
     if (empty($transaction_level) || $assignment_id <= 0 || $actor <= 0
-        || !hrm_assignment_work_authorization_jurisdiction_permission()
+        || !current_user_has_access('SA_EMPTRANSFER')
         || !hrm_work_authorization_validate_jurisdiction($jurisdiction)
         || !hrm_assignment_work_authorization_jurisdiction_source_valid($source))
         return false;

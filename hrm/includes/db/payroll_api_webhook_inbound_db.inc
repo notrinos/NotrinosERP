@@ -1,12 +1,12 @@
 <?php
 /** PAY-API-001 fail-closed inbound signature verification and replay-protected receipt custody. */
+require_once(__DIR__.'/../../../includes/db/query_rows.inc');
+require_once(__DIR__.'/../../../includes/value_helpers.inc');
 include_once($path_to_root.'/includes/payroll_api_webhook_inbound.inc');
 include_once($path_to_root.'/includes/payroll_api_contract.inc');
 
-function pay_api_001_webhook_inbound_database_version(){if(!function_exists('get_company_pref'))return false;$v=get_company_pref('version_id',true);return is_string($v)?$v:false;}
-function pay_api_001_webhook_inbound_runtime_enabled(){ $v=pay_api_001_webhook_inbound_database_version(); return $v!==false&&pay_api_001_webhook_inbound_verifier_allowed_for_database_version($v); }
-function pay_api_001_webhook_inbound_route_enabled(){ $v=pay_api_001_webhook_inbound_database_version(); return $v!==false&&pay_api_001_webhook_inbound_route_allowed_for_database_version($v); }
-function pay_api_001_webhook_inbound_manage_transaction(){return empty($GLOBALS['transaction_level']);}
+function pay_api_001_webhook_inbound_runtime_enabled(){ $v=current_database_version(); return $v!==false&&pay_api_001_webhook_inbound_verifier_allowed_for_database_version($v); }
+function pay_api_001_webhook_inbound_route_enabled(){ $v=current_database_version(); return $v!==false&&pay_api_001_webhook_inbound_route_allowed_for_database_version($v); }
 
 function pay_api_001_webhook_inbound_resolve_source($company_id,$source_key,$unix_time=null,&$error=null)
 {
@@ -31,7 +31,7 @@ function pay_api_001_receive_inbound_webhook($company_id,$source_key,array $head
     $secret_ref=array('company_id'=>(int)$source['company_id'],'ref_kind'=>$source['ref_kind'],'provider_key'=>$source['provider_key'],'provider_reference_sha256'=>$source['provider_reference_sha256'],'secret_ref_sha256'=>$source['secret_ref_sha256']);
     $secret=pay_api_001_webhook_resolve_signing_secret($secret_ref,$secret_resolver,$error);if($secret===false)return false;
     $verified=pay_api_001_webhook_inbound_verify($source,$headers,$body,$secret,$unix_time,$error);unset($secret);if($verified===false)return false;
-    $manage=pay_api_001_webhook_inbound_manage_transaction();if($manage)begin_transaction();
+    $manage=!db_transaction_is_open();if($manage)begin_transaction();
     $sid=(int)$verified['webhook_inbound_source_id'];$company=(int)$verified['company_id'];
     $replayq=db_query('SELECT webhook_inbound_replay_defense_id FROM '.TB_PREF.'hrm_pay_api_001_webhook_inbound_replay_defenses WHERE webhook_inbound_source_id='.$sid.' AND replay_key_sha256='.db_escape($verified['replay_key_sha256']).' LIMIT 2 FOR UPDATE');
     if(!$replayq||db_num_rows($replayq)>1){if($manage)cancel_transaction();$error='inbound_replay_state_invalid';return false;}

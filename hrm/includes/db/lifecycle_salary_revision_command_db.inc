@@ -52,11 +52,6 @@ if (!defined('HRM_LIFECYCLE_SALARY_REVISION_HASH_VERSION'))
 if (!defined('HRM_LIFECYCLE_SALARY_REVISION_REASON'))
     define('HRM_LIFECYCLE_SALARY_REVISION_REASON', 'hrm_fnd_005_salary_revision_command');
 
-function hrm_lifecycle_salary_revision_permission()
-{
-    return function_exists('user_check_access') && user_check_access('SA_SALARYREVISION');
-}
-
 /** Canonical positive decimal used in request hashes and draft custody. */
 function hrm_lifecycle_salary_revision_amount($value)
 {
@@ -317,7 +312,7 @@ function submit_hrm_lifecycle_employee_salary_revision($employee_id, $new_salary
     $company = function_exists('user_company') ? (int)user_company() : 0;
     if ($employee_id === '' || strlen($employee_id) > 20 || $new_salary === false || $effective_date === false
         || $reason === false || $idempotency_hash === false || strcmp($effective_date, today_as_sql_date()) > 0
-        || $actor <= 0 || $company < 0 || !hrm_lifecycle_salary_revision_permission()
+        || $actor <= 0 || $company < 0 || !current_user_has_access('SA_SALARYREVISION')
         || !hrm_lifecycle_salary_revision_workflow_is_maker_checker()
         || !hrm_cmp_001_legacy_salary_revision_allowed($employee_id)
         || !function_exists('get_hrm_person_worker_binding') || !function_exists('get_hrm_legacy_current_employment')
@@ -463,7 +458,7 @@ function hrm_lifecycle_salary_revision_bound_draft($draft_data, $draft_id, $allo
 function execute_approved_hrm_lifecycle_salary_revision($draft_data, $reserved_trans_no, $draft_id)
 {
     if (is_array($draft_data) && isset($draft_data['employee_id']) && !hrm_cmp_001_legacy_salary_revision_allowed($draft_data['employee_id'])) return false;
-    if (!hrm_lifecycle_salary_revision_permission())
+    if (!current_user_has_access('SA_SALARYREVISION'))
         return false;
     $actor = current_user_id_or_zero();
     $command = hrm_lifecycle_salary_revision_bound_draft($draft_data, $draft_id, true);
@@ -576,7 +571,7 @@ function execute_approved_hrm_lifecycle_salary_revision($draft_data, $reserved_t
 
 function hrm_lifecycle_salary_revision_terminalize($draft_data, $draft_id, $status, $maker_only)
 {
-    if (!hrm_lifecycle_salary_revision_permission() || !in_array($status, array('rejected','cancelled'), true))
+    if (!current_user_has_access('SA_SALARYREVISION') || !in_array($status, array('rejected','cancelled'), true))
         return false;
     $actor = current_user_id_or_zero();
     $command = hrm_lifecycle_salary_revision_bound_draft($draft_data, $draft_id, true);

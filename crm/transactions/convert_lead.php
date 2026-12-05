@@ -31,6 +31,7 @@ include_once($path_to_root . '/crm/includes/db/crm_leads_entity.inc');
 include_once($path_to_root . '/crm/includes/db/crm_communication_db.inc');
 include_once($path_to_root . '/sales/includes/db/customers_db.inc');
 include_once($path_to_root . '/crm/includes/db/crm_conversion_classification_db.inc');
+require_once(__DIR__.'/../../includes/value_helpers.inc');
 include_once($path_to_root . '/crm/includes/ui/crm_ui.inc');
 
 page(_($help_context = 'Convert Lead'));
@@ -195,7 +196,7 @@ function crm_convert_lead_finish($outcome, $lead) {
             ));
         }
     }
-    if (crm_conversion_can_manage_customer()) {
+    if (current_user_has_access(CRM_CONVERSION_CUSTOMER_AREA)) {
         hyperlink_params($path_to_root . '/sales/manage/customers.php', _('View Customer'), 'debtor_no=' . $outcome['customer_id']);
         echo '<br>';
     }
@@ -211,7 +212,7 @@ if (isset($_POST['ConvertToCustomer'])) {
     $customer_name = trim($_POST['customer_name']);
     $payment_terms = (int)$_POST['payment_terms'];
 
-    if (!crm_conversion_can_manage_customer()) {
+    if (!current_user_has_access(CRM_CONVERSION_CUSTOMER_AREA)) {
         display_error(_('You are not authorized to create customers.'));
         $input_error = 1;
     }
@@ -327,7 +328,7 @@ if ((int)$lead['linked_customer_id'] > 0) {
         _('This lead is already converted to Customer #%d. It cannot be converted again, so no second customer is created.'),
         (int)$lead['linked_customer_id']
     ));
-    if (crm_conversion_can_manage_customer() && (int)$lead['linked_customer_id'] > 0) {
+    if (current_user_has_access(CRM_CONVERSION_CUSTOMER_AREA) && (int)$lead['linked_customer_id'] > 0) {
         hyperlink_params($path_to_root . '/sales/manage/customers.php', _('View Customer'), 'debtor_no=' . (int)$lead['linked_customer_id']);
         echo '<br>';
     }
@@ -337,7 +338,7 @@ if ((int)$lead['linked_customer_id'] > 0) {
     exit;
 }
 
-if (!crm_conversion_can_manage_customer()) {
+if (!current_user_has_access(CRM_CONVERSION_CUSTOMER_AREA)) {
     display_note(_('Creating or linking a customer needs customer-master authority. Ask an authorized user to convert this lead.'));
     end_form();
     end_page();

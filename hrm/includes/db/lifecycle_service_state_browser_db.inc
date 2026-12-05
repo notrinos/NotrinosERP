@@ -7,6 +7,7 @@
  * Business mutation remains exclusively in the fixed Suspension/Reinstatement
  * lifecycle commands and their independent final checker executors.
  */
+require_once(__DIR__.'/../../../includes/value_helpers.inc');
 $hrm_service_state_browser_root = isset($path_to_root) ? $path_to_root : dirname(dirname(dirname(__DIR__)));
 $hrm_service_state_browser_dependencies = array(
     '/hrm/includes/db/lifecycle_suspension_command_db.inc',
@@ -88,11 +89,11 @@ function hrm_lifecycle_reinstatement_browser_forget_idempotency_key($employee_id
 }
 
 /** Resolve exact current legacy/normalized service-state custody without mutation. */
-function get_hrm_lifecycle_employee_service_state_browser_snapshot($employee_id, $required_status, $permission_function)
+function get_hrm_lifecycle_employee_service_state_browser_snapshot($employee_id, $required_status, $security_area)
 {
     $employee_id = hrm_lifecycle_service_state_browser_employee_id($employee_id);
-    if ($employee_id === false || !is_string($permission_function) || !function_exists($permission_function)
-        || !$permission_function() || !function_exists('get_hrm_person_worker_binding')
+    if ($employee_id === false || !is_string($security_area)
+        || !current_user_has_access($security_area) || !function_exists('get_hrm_person_worker_binding')
         || !function_exists('get_hrm_legacy_current_employment') || !function_exists('get_hrm_legacy_current_assignment')) return false;
     $binding = get_hrm_person_worker_binding($employee_id, false);
     if (!$binding || !empty($binding['retired_at']) || (int)$binding['employee_number'] <= 0 || (int)$binding['worker_id'] <= 0) return false;
@@ -127,11 +128,11 @@ function get_hrm_lifecycle_employee_service_state_browser_snapshot($employee_id,
 }
 function get_hrm_lifecycle_employee_suspension_browser_snapshot($employee_id)
 {
-    return get_hrm_lifecycle_employee_service_state_browser_snapshot($employee_id, 'active', 'hrm_lifecycle_suspension_permission');
+    return get_hrm_lifecycle_employee_service_state_browser_snapshot($employee_id, 'active', 'SA_EMPSEPARATION');
 }
 function get_hrm_lifecycle_employee_reinstatement_browser_snapshot($employee_id)
 {
-    return get_hrm_lifecycle_employee_service_state_browser_snapshot($employee_id, 'suspended', 'hrm_lifecycle_reinstatement_permission');
+    return get_hrm_lifecycle_employee_service_state_browser_snapshot($employee_id, 'suspended', 'SA_EMPSEPARATION');
 }
 
 /** Validate the complete fixed lifecycle family before treating another command as a safe foreign blocker. */
@@ -151,13 +152,13 @@ function hrm_lifecycle_service_state_browser_pending_row_is_valid($row)
     $type = (string)$row['command_type'];
     return isset($types[$type]) && defined($types[$type]) && (int)$row['trans_type'] === (int)constant($types[$type]);
 }
-function get_hrm_lifecycle_employee_service_state_browser_status($employee_id, $command_type, $trans_type_constant, $actor_function, $permission_function)
+function get_hrm_lifecycle_employee_service_state_browser_status($employee_id, $command_type, $trans_type_constant, $actor_function, $security_area)
 {
     $none = array('status'=>'none','own'=>false,'lifecycle_command_id'=>0,'approval_draft_id'=>0);
     $employee_id = hrm_lifecycle_service_state_browser_employee_id($employee_id);
     $actor = is_string($actor_function) && function_exists($actor_function) ? (int)$actor_function() : 0;
-    if ($employee_id === false || $actor <= 0 || !is_string($permission_function) || !function_exists($permission_function)
-        || !$permission_function() || !function_exists('get_hrm_person_worker_binding')) return array_merge($none,array('status'=>'inconsistent'));
+    if ($employee_id === false || $actor <= 0 || !is_string($security_area)
+        || !current_user_has_access($security_area) || !function_exists('get_hrm_person_worker_binding')) return array_merge($none,array('status'=>'inconsistent'));
     $binding = get_hrm_person_worker_binding($employee_id, false);
     if (!$binding || !empty($binding['retired_at']) || (int)$binding['worker_id'] <= 0) return $none;
     $pending_result = db_query("SELECT c.lifecycle_command_id,c.command_type,c.command_status,c.approval_draft_id,c.row_version,c.requested_by,"
@@ -191,9 +192,9 @@ function get_hrm_lifecycle_employee_service_state_browser_status($employee_id, $
 }
 function get_hrm_lifecycle_employee_suspension_browser_status($employee_id)
 {
-    return get_hrm_lifecycle_employee_service_state_browser_status($employee_id,'employee_suspension','ST_HRM_LIFECYCLE_SUSPENSION','current_user_id_or_zero','hrm_lifecycle_suspension_permission');
+    return get_hrm_lifecycle_employee_service_state_browser_status($employee_id,'employee_suspension','ST_HRM_LIFECYCLE_SUSPENSION','current_user_id_or_zero','SA_EMPSEPARATION');
 }
 function get_hrm_lifecycle_employee_reinstatement_browser_status($employee_id)
 {
-    return get_hrm_lifecycle_employee_service_state_browser_status($employee_id,'employee_reinstatement','ST_HRM_LIFECYCLE_REINSTATEMENT','current_user_id_or_zero','hrm_lifecycle_reinstatement_permission');
+    return get_hrm_lifecycle_employee_service_state_browser_status($employee_id,'employee_reinstatement','ST_HRM_LIFECYCLE_REINSTATEMENT','current_user_id_or_zero','SA_EMPSEPARATION');
 }

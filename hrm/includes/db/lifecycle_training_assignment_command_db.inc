@@ -40,12 +40,6 @@ if (!defined('HRM_LIFECYCLE_TRAINING_ASSIGNMENT_HASH_CONTRACT'))
 if (!defined('HRM_LIFECYCLE_TRAINING_ASSIGNMENT_REASON'))
     define('HRM_LIFECYCLE_TRAINING_ASSIGNMENT_REASON', 'hrm_fnd_005_employee_training_assignment_command');
 
-/** @return bool */
-function hrm_lifecycle_training_assignment_permission()
-{
-    return function_exists('user_check_access') && user_check_access('SA_HRSETTINGS');
-}
-
 /** @param mixed $value @return int|false */
 function hrm_lifecycle_training_assignment_status($value)
 {
@@ -275,7 +269,7 @@ function submit_hrm_lifecycle_employee_training_assignment($employee_id, $course
         || $course_id === false || $training_date === false || $completion_date === false || $status === false
         || $score === false || $cost_amount === false || $remarks === false || $idempotency_hash === false
         || ($completion_date !== '' && strcmp($completion_date, $training_date) < 0) || $actor <= 0
-        || !hrm_lifecycle_training_assignment_permission() || !hrm_lifecycle_training_assignment_workflow_is_maker_checker()
+        || !current_user_has_access('SA_HRSETTINGS') || !hrm_lifecycle_training_assignment_workflow_is_maker_checker()
         || !function_exists('get_hrm_person_worker_binding') || !function_exists('get_hrm_legacy_current_employment')
         || !function_exists('get_hrm_legacy_current_assignment') || !function_exists('get_approval_workflow_service'))
         return false;
@@ -390,7 +384,7 @@ function hrm_lifecycle_training_assignment_bound_draft($draft_data, $draft_id, $
 /** @return int|false */
 function execute_approved_hrm_lifecycle_training_assignment($draft_data, $reserved_trans_no, $draft_id)
 {
-    if (!hrm_lifecycle_training_assignment_permission())
+    if (!current_user_has_access('SA_HRSETTINGS'))
         return false;
     $actor = current_user_id_or_zero();
     $command = hrm_lifecycle_training_assignment_bound_draft($draft_data, $draft_id, true);
@@ -458,7 +452,7 @@ function execute_approved_hrm_lifecycle_training_assignment($draft_data, $reserv
 /** @return int|false */
 function hrm_lifecycle_training_assignment_terminalize($draft_data, $draft_id, $status, $maker_only)
 {
-    if (!hrm_lifecycle_training_assignment_permission() || !in_array($status, array('rejected','cancelled'), true))
+    if (!current_user_has_access('SA_HRSETTINGS') || !in_array($status, array('rejected','cancelled'), true))
         return false;
     $actor = current_user_id_or_zero();
     $command = hrm_lifecycle_training_assignment_bound_draft($draft_data, $draft_id, true);
