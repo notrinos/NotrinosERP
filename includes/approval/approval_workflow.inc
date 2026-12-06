@@ -111,6 +111,19 @@ class ApprovalWorkflow {
 	}
 
 	/**
+	 * Loads the approval registrations the bootstrap defers to first use (includes/approval/approval_registrations.inc).
+	 *
+	 * Does nothing where that file is not loaded, such as a script that includes its registrations itself.
+	 *
+	 * @return void
+	 */
+	private static function loadDeferredRegistrations()
+	{
+		if (function_exists('approval_registrations_load'))
+			approval_registrations_load();
+	}
+
+	/**
 	 * Check if a transaction type is registered for approval.
 	 *
 	 * @param int $trans_type Transaction type constant
@@ -118,6 +131,7 @@ class ApprovalWorkflow {
 	 */
 	public static function isRegistered($trans_type)
 	{
+		self::loadDeferredRegistrations();
 		return isset(self::$registered_types[$trans_type]);
 	}
 
@@ -128,6 +142,7 @@ class ApprovalWorkflow {
 	 */
 	public static function getRegisteredTypes()
 	{
+		self::loadDeferredRegistrations();
 		return self::$registered_types;
 	}
 
@@ -139,6 +154,7 @@ class ApprovalWorkflow {
 	 */
 	public static function getTypeConfig($trans_type)
 	{
+		self::loadDeferredRegistrations();
 		return isset(self::$registered_types[$trans_type])
 			? self::$registered_types[$trans_type]
 			: null;
@@ -156,6 +172,7 @@ class ApprovalWorkflow {
 	 */
 	public function __construct($role_id, $user_id = null)
 	{
+		self::loadDeferredRegistrations();
 		$this->role_id = (int)$role_id;
 		$this->user_id = $user_id !== null ? (int)$user_id : (int)$_SESSION['wa_current_user']->user;
 	}

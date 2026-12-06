@@ -171,7 +171,9 @@ function sales_agreement_lifecycle_transition($identity, $status, $reason = '', 
         if($reason!=='')$changes['notes']=(string)$header['notes']."\nCancelled: ".$reason;
         if(!sales_agreement_lifecycle_store($source,$changes))return false;
         if(in_array($status,array('active','expired'),true)){
-            $hook_id=(int)$header['id'];hook_invoke_all('sales_agreement_'.($status==='active'?'activated':'expired'),$hook_id);
+            $hook_id=(int)$header['id'];
+            if($status==='active')hook_invoke_all('sales_agreement_activated',$hook_id);
+            else hook_invoke_all('sales_agreement_expired',$hook_id);
         }
         return array('changes'=>$changes,'result'=>true);
     },$core);

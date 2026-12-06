@@ -6,11 +6,8 @@ require_once __DIR__.'/../../../tracking/includes/tracking_reference_writer_fenc
 require_once __DIR__.'/../../../tracking/includes/tracking_source_revision.inc';
 require_once __DIR__.'/../../../tracking/includes/tracking_category_policy.inc';
 require_once __DIR__ . '/purchasing_custom_data.inc';
-if (!defined('ST_PURCHTEMPLATE')) define('ST_PURCHTEMPLATE', 66);
-foreach (array('ST_PURCHORDER' => 18, 'ST_PURCHREQUISITION' => 58, 'ST_PURCHRFQ' => 59,
-	'ST_PURCHAGREEMENT' => 60, 'ST_PROCUREMENTPLAN' => 61) as $dbg_type => $dbg_value)
-	if (!defined($dbg_type))
-		define($dbg_type, $dbg_value);
+// Transaction type codes come from the one registry; it has no dependencies, so focused harnesses load it too.
+require_once __DIR__.'/../../../includes/transaction_types.inc';
 
 /** Bind an operation to its actual actor, selected connection and DB handle. */
 function purch_requisition_header_context()

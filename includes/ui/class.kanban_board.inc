@@ -139,7 +139,7 @@ class kanban_board {
 	 * @return void  Output is echo'd directly.
 	 */
 	function render() {
-		$this->invoke_hook('kanban_before_render', $this->board_id);
+		hook_invoke_all('kanban_before_render', $this->board_id);
 
 		$this->render_board_start();
 
@@ -154,7 +154,7 @@ class kanban_board {
 			$this->render_summary();
 		}
 
-		$this->invoke_hook('kanban_after_render', $this->board_id);
+		hook_invoke_all('kanban_after_render', $this->board_id);
 	}
 
 	// ------------------------------------------------------------------
@@ -406,17 +406,5 @@ class kanban_board {
 			$html .= ' data-' . htmlspecialchars($key) . '="' . htmlspecialchars($value) . '"';
 		}
 		return $html;
-	}
-
-	/**
-	 * Fire a hook via the global hook system so extensions can react.
-	 *
-	 * @param string $hook_name  Hook method name.
-	 * @param mixed  $data       Data passed by reference to hook handlers.
-	 */
-	protected function invoke_hook($hook_name, &$data) {
-		if (function_exists('hook_invoke_all')) {
-			hook_invoke_all($hook_name, $data);
-		}
 	}
 }

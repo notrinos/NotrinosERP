@@ -202,7 +202,7 @@ function add_sales_agreement($agreement_type, $debtor_no, $branch_code, $date_st
 		$classification_intents);
     if($generate_reference && !db_query('UPDATE '.TB_PREF.'sales_agreements SET reference='.db_escape('SA-'.str_pad($agreement_id,4,'0',STR_PAD_LEFT)).' WHERE id='.(int)$agreement_id))return false;
 
-	hook_invoke_all('sales_agreement_before_save', $agreement_id);
+	hook_invoke_all('sales_agreement_after_save', $agreement_id);
 
 	return $agreement_id;
 
@@ -281,7 +281,7 @@ function update_sales_agreement($id, $agreement_type, $debtor_no, $branch_code, 
 	while ($line_row = db_fetch_assoc($line_rows))
 		sales_classification_capture_agreement(ST_SALESAGREEMENT, $id, null, $line_row, null);
 
-	hook_invoke_all('sales_agreement_before_save', $id);
+	hook_invoke_all('sales_agreement_after_save', $id);
 
 	return true;
 

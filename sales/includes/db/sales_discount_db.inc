@@ -314,7 +314,7 @@ function validate_coupon($code, $debtor_no, $date) {
 	$result = array('valid' => false, 'program' => null, 'coupon' => null, 'message' => '');
 
 	// Allow hook to override validation
-	hook_invoke_all('sales_coupon_validate', $result, $code, $debtor_no);
+	hook_invoke_all('sales_coupon_validate', $result, array('code' => $code, 'debtor_no' => $debtor_no));
 	if ($result['valid'])
 		return $result; // hook already resolved it
 

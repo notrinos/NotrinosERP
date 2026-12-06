@@ -176,7 +176,9 @@ function purch_agreement_lifecycle_transition($identity, $status, $reason = '', 
         }
         if (!purch_agreement_lifecycle_store($source,$changes)) return false;
         if (in_array($status,array('confirmed','expired'),true)) {
-            $hook = array('agreement_id'=>(int)$header['id']); hook_invoke_all('purch_agreement_'.$status,$hook);
+            $hook = array('agreement_id'=>(int)$header['id']);
+            if ($status === 'confirmed') hook_invoke_all('purch_agreement_confirmed',$hook);
+            else hook_invoke_all('purch_agreement_expired',$hook);
         }
         return array('changes'=>$changes,'result'=>true);
     },$core);

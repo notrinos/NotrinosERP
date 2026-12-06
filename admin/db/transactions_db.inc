@@ -225,7 +225,7 @@ function get_systype_db_info($type) {
 
 		case    ST_PAYSLIP      : return array(TB_PREF."payslips", null, "trans_no", "reference", "tran_date");
 		case    ST_LEAVE_REQUEST : return array(TB_PREF."leave_requests", null, "request_id", null, "request_date");
-		case    ST_OVERTIME_REQUEST : return array(TB_PREF."overtime_requests", null, "request_id", null, "request_date");
+		case    ST_OVERTIME_REQUEST : return array(TB_PREF."overtime_requests", null, "request_id", "request_id", "request_date");
 		case    ST_PAYROLL_PERIOD : return array(TB_PREF."payroll_periods", null, "period_id", "period_name", "created_date");
 		case    ST_SALES_COMMISSION : return array(TB_PREF."sales_commission_entries", null, "id", null, "trans_date");
 		case    ST_VENDOR_EVALUATION : return array(TB_PREF."vendor_evaluations", null, "id", null, "evaluation_date");
@@ -234,6 +234,15 @@ function get_systype_db_info($type) {
 		case    ST_WH_MATERIAL_REQUEST : return array(TB_PREF."wh_material_requests", null, "request_no", "reference", "request_date");
 		case    ST_WH_SCRAP : return array(TB_PREF."wh_scrap", null, "scrap_id", "memo", "scrap_date");
 		case    ST_WH_CYCLE_COUNT : return array(TB_PREF."wh_cycle_counts", null, "count_id", "memo", "count_date");
+	}
+
+	// A type may be registered by an approval registration the bootstrap loads on first use.
+	if (function_exists('approval_registrations_load')) {
+		approval_registrations_load();
+		if (function_exists('ensure_hrm_approval_transaction_registration'))
+			ensure_hrm_approval_transaction_registration();
+		if (isset($systype_db_info_hooks[(int)$type]))
+			return $systype_db_info_hooks[(int)$type];
 	}
 
 	display_db_error("invalid type ($type) sent to get_systype_db_info", '', true);

@@ -17,17 +17,8 @@
 require_once __DIR__.'/../../../tracking/includes/tracking_source_revision.inc';
 require_once __DIR__.'/../../../tracking/includes/tracking_category_policy.inc';
 
-// A purchase template is a source owner but is not a posted transaction type. Keeping a distinct
-// source type prevents a template id from colliding with a purchase order number in the same family.
-if (!defined('ST_PURCHTEMPLATE'))
-	define('ST_PURCHTEMPLATE', 66);
-// The canonical transaction types are loaded by includes/types.inc in a normal request. The focused
-// CLI harnesses evaluate named writer functions without a full bootstrap, so the same canonical
-// values are admitted here without ever replacing an existing definition.
-foreach (array('ST_PURCHORDER' => 18, 'ST_PURCHREQUISITION' => 58, 'ST_PURCHRFQ' => 59,
-	'ST_PURCHAGREEMENT' => 60, 'ST_PROCUREMENTPLAN' => 61) as $purchasing_type => $purchasing_value)
-	if (!defined($purchasing_type))
-		define($purchasing_type, $purchasing_value);
+// Transaction type codes come from the one registry; it has no dependencies, so focused harnesses load it too.
+require_once __DIR__.'/../../../includes/transaction_types.inc';
 
 /**
  * Transaction/source types owned by this adapter.

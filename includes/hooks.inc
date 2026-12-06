@@ -16,10 +16,16 @@
 // To make hooks active install_hooks() have to be called after interface
 // language is set.
 //
-// To find how various hooks are processed look into respective hook_* functions below.
+// To find how various hooks are processed look into respective hook_* functions below. Every event the core
+// dispatches, with its payload contract, is listed in includes/event_catalog.inc.
 //
-// DIM-INT-001: seals the Dimension intent of a document around the document hooks (self-contained).
-require_once dirname(__FILE__).'/../tracking/includes/tracking_integration_hook_guard.inc';
+// Extension hooks.php files are loaded before includes/types.inc, so the transaction type registry is loaded here:
+// an extension registers its own types with register_extension_transaction_type().
+require_once __DIR__.'/transaction_types.inc';
+// First-party modules plug into these hooks through their module.json bootstrap files (loaded at the end of this file).
+require_once __DIR__.'/module_registry.inc';
+// The dispatchers check each catalogued event's payload against its contract before the first handler runs.
+require_once __DIR__.'/event_catalog.inc';
 
 class hooks {
 	var $module_name; // extension module name.
@@ -241,25 +247,6 @@ function install_hooks($lang_code=null) {
 		}	
 	}
 }
-/**
- * DIM-EXT-001 activation gate (read-only). True when the package may be activated; false (after an error
- * message) when its Dimension posting parity is not accepted. Fails closed when the authority cannot load.
- *
- * @param string $ext Package name
- * @return bool
- */
-function dimension_extension_activation_allowed($ext) {
-	$authority = dirname(__DIR__).'/tracking/includes/tracking_extension_posting_parity.inc';
-	if (!is_file($authority))
-		return true; // authority not deployed: nothing profiled, behavior unchanged
-	require_once $authority;
-	$gate = dimension_extension_parity_activation_gate($ext);
-	if ($gate['allowed'])
-		return true;
-	if (function_exists('display_error'))
-		display_error(sprintf(_("Package '%s' cannot be activated: its tracking posting parity is not accepted (%s)."), $ext, $gate['code']));
-	return false;
-}
 /*
 	Non active hooks are not included in $Hooks array, so we can use special function to
 	activate.
@@ -267,9 +254,9 @@ function dimension_extension_activation_allowed($ext) {
 function activate_hooks($ext, $comp, $on=true) {
 	global $Hooks;
 
-	// DIM-EXT-001: a package whose economic pages are copies of core pages cannot be activated until its
-	// Dimension posting parity is accepted. Deactivation is never gated.
-	if ($on && !dimension_extension_activation_allowed($ext))
+	// A first-party module may refuse to activate a package (register_extension_activation_check()).
+	// Deactivation is never gated.
+	if ($on && !extension_activation_allowed($ext))
 		return false;
 
 	$hooks = @$Hooks[$ext];
@@ -296,6 +283,8 @@ function hook_invoke($ext, $method, &$data, $opts=null) {
 
 	$ret = null;
 	if (isset($Hooks[$ext]) && method_exists($Hooks[$ext], $method)) {
+		if (!event_dispatch_allowed($method, $data, $opts))
+			return null;
 		set_ext_domain($Hooks[$ext]->path);
 		$ret = $Hooks[$ext]->$method($data, $opts);
 		set_ext_domain();
@@ -311,9 +300,13 @@ function hook_invoke_all($method, &$data, $opts=null) {
 	global $Hooks;
 	
 	$return = array();
+	$checked = false;
 	if (isset($Hooks)) {
 		foreach($Hooks as $ext => $hook)
 			if (method_exists($hook, $method)) {
+				if (!$checked && !event_dispatch_allowed($method, $data, $opts))
+					return $return;
+				$checked = true;
 				set_ext_domain($hook->path);
 				$result = $hook->$method($data, $opts);
 				if (isset($result) && is_array($result))
@@ -334,8 +327,12 @@ function hook_invoke_first($method, &$data, $opts=null) {
 	global $Hooks;
 
 	$result = null;
+	$checked = false;
 	foreach($Hooks as $ext => $hook) {
 		if (method_exists($hook, $method)) {
+			if (!$checked && !event_dispatch_allowed($method, $data, $opts))
+				return null;
+			$checked = true;
 			set_ext_domain($hook->path);
 			$result = $hook->$method($data, $opts);
 			set_ext_domain();
@@ -355,8 +352,12 @@ function hook_invoke_last($method, &$data, $opts=null) {
 
 	$result = null;
 	$Reverse = array_reverse($Hooks);
+	$checked = false;
 	foreach($Reverse as $ext => $hook) {
 		if (method_exists($hook, $method)) {
+			if (!$checked && !event_dispatch_allowed($method, $data, $opts))
+				return null;
+			$checked = true;
 			set_ext_domain($hook->path);
 			$result = $hook->$method($data, $opts);
 			set_ext_domain();
@@ -393,11 +394,10 @@ function hook_invoke_last($method, &$data, $opts=null) {
 	Invoked before transaction is written to database.
 */
 function hook_db_prewrite(&$cart, $type) {
-	// An extension may not change the Dimension classification the operator and the approval path decided.
-	$seal = dimension_integration_hook_active('db_prewrite') ? dimension_integration_hook_seal($cart) : null;
+	// Module guards seal what an extension may not change and refuse the write when it did.
+	$seals = document_hook_guards_seal('db_prewrite', $cart);
 	$result = hook_invoke_all('db_prewrite', $cart, $type);
-	if ($seal !== null)
-		dimension_integration_hook_enforce($cart, $seal, 'db_prewrite', $type);
+	document_hook_guards_enforce($cart, $seals, 'db_prewrite', $type);
 	return $result;
 }
 
@@ -405,11 +405,10 @@ function hook_db_prewrite(&$cart, $type) {
 	Invoked after transaction has been written to database.
 */
 function hook_db_postwrite(&$cart, $type) {
-	// The document is already written: an altered classification is restored and recorded, never thrown.
-	$seal = dimension_integration_hook_active('db_postwrite') ? dimension_integration_hook_seal($cart) : null;
+	// The document is already written: module guards restore and record what an extension changed.
+	$seals = document_hook_guards_seal('db_postwrite', $cart);
 	$result = hook_invoke_all('db_postwrite', $cart, $type);
-	if ($seal !== null)
-		dimension_integration_hook_enforce($cart, $seal, 'db_postwrite', $type);
+	document_hook_guards_enforce($cart, $seals, 'db_postwrite', $type);
 	return $result;
 }
 /*
@@ -476,3 +475,6 @@ function hook_get_dispatchable_quantity($line_item, $location, $date, $qoh) {
 	$result =  hook_invoke_first('get_dispatchable_quantity', $line_item, array($location, $date, $qoh));
 	return $result !== null ? $result : hooks::default_get_dispatchable_quantity($line_item, $location, $date, $qoh);
 }
+
+// Register the first-party module guards and checks before any extension hooks.php file is loaded.
+module_bootstraps_load();

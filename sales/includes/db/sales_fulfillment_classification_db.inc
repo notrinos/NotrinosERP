@@ -24,12 +24,8 @@
  */
 require_once __DIR__.'/sales_classification_db.inc';
 
-// Focused CLI harnesses evaluate the writers without the page bootstrap. The canonical values are
-// admitted here without ever replacing an existing definition.
-foreach (array('ST_SALESINVOICE' => 10, 'ST_CUSTDELIVERY' => 13, 'ST_SALESORDER' => 30)
-	as $sales_fulfillment_type_name => $sales_fulfillment_type_value)
-	if (!defined($sales_fulfillment_type_name))
-		define($sales_fulfillment_type_name, $sales_fulfillment_type_value);
+// Transaction type codes come from the one registry; it has no dependencies, so focused harnesses load it too.
+require_once __DIR__.'/../../../includes/transaction_types.inc';
 
 /**
  * Transaction types owned by this adapter.

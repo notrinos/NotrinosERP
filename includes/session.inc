@@ -537,16 +537,8 @@ include_once($path_to_root.'/tracking/includes/tracking_session_draft_authority.
 include_once($path_to_root.'/includes/app_entries.inc');
 include_once($path_to_root.'/includes/approval/approval_workflow.inc');
 
-// Register all core module transaction types for approval workflow
-include_once($path_to_root.'/includes/approval/registrations/gl_approval.inc');
-include_once($path_to_root.'/includes/approval/registrations/inventory_approval.inc');
-include_once($path_to_root.'/includes/approval/registrations/manufacturing_approval.inc');
-include_once($path_to_root.'/includes/approval/registrations/sales_approval.inc');
-include_once($path_to_root.'/includes/approval/registrations/purchasing_approval.inc');
-include_once($path_to_root.'/includes/approval/registrations/hrm_approval.inc');
-include_once($path_to_root.'/includes/approval/approval_delegation.inc');
-include_once($path_to_root.'/includes/approval/approval_escalation.inc');
-include_once($path_to_root.'/includes/approval/approval_conditions.inc');
+// Approval registrations: the sales registration loads here, the other modules' registrations on first use
+include_once($path_to_root.'/includes/approval/approval_registrations.inc');
 
 // Notification system
 include_once($path_to_root.'/includes/notification_manager.inc');

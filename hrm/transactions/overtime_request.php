@@ -16,6 +16,7 @@ include_once($path_to_root . '/includes/ui.inc');
 include_once($path_to_root . '/hrm/includes/db/overtime_request_db.inc');
 include_once($path_to_root . '/hrm/includes/hrm_security.inc');
 include_once($path_to_root . '/hrm/includes/db/employee_person_worker_db.inc');
+include_once($path_to_root . '/includes/approval/registrations/hrm_approval.inc');
 
 /**
  * Resolve one Overtime Request history Employee name at the page-level instant.

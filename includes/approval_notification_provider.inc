@@ -109,9 +109,6 @@ class ApprovalNotificationProvider implements NotificationProvider
 			$trans_type = (int)$row['trans_type'];
 			$type_label = isset($systypes_array[$trans_type]) ? $systypes_array[$trans_type] : _('Transaction');
 
-			$type_config = ApprovalWorkflow::getTypeConfig($trans_type);
-			$application_code = $type_config ? $type_config['application'] : '';
-
 			$reference = $row['reference'] ? $row['reference'] : '#' . $row['id'];
 			$summary = $row['summary'] ? $row['summary'] : $type_label . ' ' . $reference;
 			$submitted_by_name = isset($row['submitted_by_name']) ? $row['submitted_by_name'] : '';
@@ -145,7 +142,6 @@ class ApprovalNotificationProvider implements NotificationProvider
 				'url'         => $draft_url,
 				'type'        => 'pending',
 				'is_read'     => false,
-				'application' => $application_code,
 			);
 
 			$count++;

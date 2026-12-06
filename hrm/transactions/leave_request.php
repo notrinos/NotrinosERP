@@ -19,6 +19,7 @@ include_once($path_to_root . '/hrm/includes/db/leave_balance_db.inc');
 include_once($path_to_root . '/hrm/includes/db/hrm_leave_governance_db.inc');
 include_once($path_to_root . '/hrm/includes/hrm_security.inc');
 include_once($path_to_root . '/hrm/includes/db/employee_person_worker_db.inc');
+include_once($path_to_root . '/includes/approval/registrations/hrm_approval.inc');
 
 /**
  * Calculate leave day count from date range.

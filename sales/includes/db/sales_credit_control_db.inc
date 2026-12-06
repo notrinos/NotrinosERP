@@ -130,7 +130,7 @@ function check_customer_credit($debtor_no, $additional_amount = 0, $check_type =
  */
 function apply_credit_check_hook($result, $debtor_no, $amount)
 {
-    hook_invoke_all('sales_credit_check', $result, $debtor_no, $amount);
+    hook_invoke_all('sales_credit_check', $result, array('debtor_no' => $debtor_no, 'amount' => $amount));
     return $result;
 }
 

@@ -816,7 +816,7 @@ function check_invoice_allowed($supplier_id, $po_number, $grn_batch_id, $context
     }
 
     if (function_exists('hook_invoke_all'))
-        hook_invoke_all('purch_bill_control_check', $allowed, $supplier_id, $context);
+        hook_invoke_all('purch_bill_control_check', $allowed, array('supplier_id' => $supplier_id, 'context' => $context));
 
     return array(
         'allowed' => (bool)$allowed,

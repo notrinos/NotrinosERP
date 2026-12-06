@@ -546,21 +546,18 @@ function compute_pricelist_price($stock_id, $quantity, $customer_id = 0, $branch
 	}
 	
 	// Fire hook to allow extensions to override/adjust price
-	hook_invoke_all('sales_price_compute', $result, $stock_id, $customer_id, array(
+	$price_context = array(
+		'stock_id' => $stock_id,
+		'customer_id' => $customer_id,
 		'quantity' => $quantity,
 		'branch_code' => $branch_code,
 		'sales_type' => $sales_type,
 		'currency' => $currency,
 		'date' => $date
-	));
+	);
+	hook_invoke_all('sales_price_compute', $result, $price_context);
 	
-	hook_invoke_all('sales_price_override', $result['price'], $stock_id, $customer_id, array(
-		'quantity' => $quantity,
-		'branch_code' => $branch_code,
-		'sales_type' => $sales_type,
-		'currency' => $currency,
-		'date' => $date
-	));
+	hook_invoke_all('sales_price_override', $result['price'], $price_context);
 	
 	return $result;
 }

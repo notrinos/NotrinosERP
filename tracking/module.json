@@ -1,0 +1,5 @@
+{
+	"id": "tracking",
+	"name": "Cost & Profit Tracking",
+	"bootstrap": ["includes/tracking_core_hooks.inc"]
+}

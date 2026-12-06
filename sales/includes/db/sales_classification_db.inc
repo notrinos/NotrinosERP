@@ -12,10 +12,8 @@
 require_once __DIR__.'/../../../tracking/includes/tracking_source_revision.inc';
 require_once __DIR__.'/../../../tracking/includes/tracking_category_policy.inc';
 
-// A quotation template is a source owner but is not a posted transaction type. Keeping a distinct
-// source type prevents a template id from colliding with a quotation number in the same family.
-if (!defined('ST_SALESQUOTE_TEMPLATE'))
-	define('ST_SALESQUOTE_TEMPLATE', 65);
+// Transaction type codes come from the one registry; it has no dependencies, so focused harnesses load it too.
+require_once __DIR__.'/../../../includes/transaction_types.inc';
 
 /**
  * Transaction/source types owned by this adapter.

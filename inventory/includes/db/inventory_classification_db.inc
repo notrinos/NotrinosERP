@@ -25,14 +25,8 @@
 require_once __DIR__.'/../../../tracking/includes/tracking_source_revision.inc';
 require_once __DIR__.'/../../../tracking/includes/tracking_category_policy.inc';
 
-// The canonical transaction types are loaded by includes/types.inc in a normal request. Focused CLI
-// harnesses evaluate named writers without the page bootstrap, so the same canonical values are
-// admitted here without ever replacing an existing definition.
-foreach (array('ST_JOURNAL' => 0, 'ST_LOCTRANSFER' => 16, 'ST_INVADJUST' => 17,
-	'ST_COSTUPDATE' => 35, 'ST_CUSTDELIVERY' => 13, 'ST_WH_SCRAP' => 52, 'ST_WH_CYCLE_COUNT' => 54,
-	'ST_SUPPRECEIVE' => 25, 'ST_WORKORDER' => 26, 'ST_MANUISSUE' => 28, 'ST_MANURECEIVE' => 29) as $inventory_classification_type => $inventory_classification_value)
-	if (!defined($inventory_classification_type))
-		define($inventory_classification_type, $inventory_classification_value);
+// Transaction type codes come from the one registry; it has no dependencies, so focused harnesses load it too.
+require_once __DIR__.'/../../../includes/transaction_types.inc';
 
 // DIM-INV-002: source-revision anchors of two warehouse events that have no native transaction type.
 // They are revision identities only: no transaction table ever stores them, and they live in a range

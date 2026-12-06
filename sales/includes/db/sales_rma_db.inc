@@ -194,7 +194,9 @@ function add_sales_rma($debtor_no, $branch_code, $request_date, $source_type, $s
 	$customer_notes = '', $internal_notes = '', $restocking_fee_pct = 0)
 {
 	global $SysPrefs;
-	hook_invoke_all('sales_rma_before_save', $debtor_no, $source_type, $source_no);
+	$hook_data = array('debtor_no' => $debtor_no, 'branch_code' => $branch_code, 'source_type' => $source_type,
+		'source_no' => $source_no);
+	hook_invoke_all('sales_rma_before_save', $hook_data);
 	ensure_sales_rma_transaction_registration();
 
 	$reference = get_next_trans_no(ST_SALESRETURN);

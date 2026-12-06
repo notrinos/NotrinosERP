@@ -10,118 +10,15 @@
 	See the License here <http://www.gnu.org/licenses/gpl-3.0.html>.
 ***********************************************************************/
 //----------------------------------------------------------------------------------
-//	NotrinosERP system transaction types
+//	NotrinosERP system transaction types: one registry, includes/transaction_types.inc.
 //
-// DIM-G4: the eleven types below are guarded because inventory_classification_db.inc may admit the same canonical
-// values first when a page loads the inventory libraries before this file; a repeated define raised a visible warning.
-// Each define() stays at the start of its own line: several test fixtures extract the definitions by that exact shape.
-if (!defined('ST_JOURNAL'))
-define('ST_JOURNAL', 0);
-
-define('ST_BANKPAYMENT', 1);
-define('ST_BANKDEPOSIT', 2);
-define('ST_BANKTRANSFER', 4);
-
-if (!defined('ST_SALESINVOICE'))
-define('ST_SALESINVOICE', 10);
-if (!defined('ST_CUSTCREDIT'))
-define('ST_CUSTCREDIT', 11);
-if (!defined('ST_CUSTPAYMENT'))
-define('ST_CUSTPAYMENT', 12);
-if (!defined('ST_CUSTDELIVERY'))
-define('ST_CUSTDELIVERY', 13);
-
-if (!defined('ST_LOCTRANSFER'))
-define('ST_LOCTRANSFER', 16);
-if (!defined('ST_INVADJUST'))
-define('ST_INVADJUST', 17);
-
-define('ST_PURCHORDER', 18);
-define('ST_SUPPINVOICE', 20);
-define('ST_SUPPCREDIT', 21);
-define('ST_SUPPAYMENT', 22);
-if (!defined('ST_SUPPRECEIVE'))
-define('ST_SUPPRECEIVE', 25);
-
-if (!defined('ST_WORKORDER'))
-define('ST_WORKORDER', 26);
-if (!defined('ST_MANUISSUE'))
-define('ST_MANUISSUE', 28);
-if (!defined('ST_MANURECEIVE'))
-define('ST_MANURECEIVE', 29);
-
-define('ST_PAYSLIP', 80);
-define('ST_EMPPAYMENT', 81);
-define('ST_LEAVE_REQUEST', 82);
-define('ST_OVERTIME_REQUEST', 83);
-define('ST_PAYROLL_PERIOD', 84);
-define('ST_SALES_COMMISSION', 85);
-define('ST_EMPLOYEE_APPRAISAL', 86);
-define('ST_HRM_IDENTIFIER_VERIFICATION', 87);
-define('ST_HRM_BANK_ACCOUNT_VERIFICATION', 88);
-define('ST_HRM_BANK_PAYMENT_ELECTION', 89);
-define('ST_HRM_LIFECYCLE_TRANSFER', 90);
-define('ST_HRM_LIFECYCLE_SEPARATION', 93);
-define('ST_HRM_LIFECYCLE_SALARY_REVISION', 94);
-define('ST_HRM_LIFECYCLE_TRAINING_ASSIGNMENT', 95);
-define('ST_HRM_LIFECYCLE_CONFIRMATION', 96);
-define('ST_HRM_LIFECYCLE_PROBATION_SCHEDULE', 97);
-define('ST_HRM_LIFECYCLE_PROMOTION', 98);
-define('ST_HRM_LIFECYCLE_SUSPENSION', 99);
-define('ST_HRM_LIFECYCLE_REINSTATEMENT', 100);
-define('ST_HRM_LIFECYCLE_HIRE', 101);
-define('ST_HRM_LIFECYCLE_REHIRE', 102);
-define('ST_HRM_COMPENSATION_AWARD', 103);
-define('ST_HRM_COMPENSATION_OPENING_REVIEW', 104);
-define('ST_HRM_COMPENSATION_GO_LIVE', 105);
-define('ST_HRM_BENEFIT_LIFE_EVENT', 106);
-define('ST_HRM_PAYROLL_RETRO_PLAN', 107);
-define('ST_HRM_PAYROLL_GL_REVIEW', 108);
+require_once(__DIR__.'/transaction_types.inc');
 
 //
 //	Depreciation period types
 //
 define('FA_MONTHLY', 0);
 define('FA_YEARLY', 1);
-
-if (!defined('ST_SALESORDER'))
-define('ST_SALESORDER', 30);
-define('ST_SALESQUOTE', 32);
-if (!defined('ST_COSTUPDATE'))
-define('ST_COSTUPDATE', 35);
-define('ST_DIMENSION', 40);
-define('ST_CUSTOMER', 41);
-define('ST_SUPPLIER', 42);
-define('ST_ITEM', 43);
-define('ST_FIXEDASSET', 44);
-define('ST_BANKACCOUNT', 45);
-define('ST_EMPLOYEE',     46);
-
-// --- Warehouse Management transaction types ---
-define('ST_WH_TRANSFER_ORDER',   50);  // Inter-branch transfer order
-define('ST_WH_MATERIAL_REQUEST', 51);  // Material request
-if (!defined('ST_WH_SCRAP'))
-define('ST_WH_SCRAP',            52);  // Scrap entry
-define('ST_WH_RETURN_ORDER',     53);  // Return order
-if (!defined('ST_WH_CYCLE_COUNT'))
-define('ST_WH_CYCLE_COUNT',      54);  // Cycle count adjustment
-define('ST_WH_INTERNAL_MOVE',    55);  // Internal bin-to-bin move
-
-define('ST_SALESAGREEMENT',      56);  // Sales agreement / blanket order
-define('ST_SALESRETURN',         57);  // Sales return (RMA)
-
-define('ST_PURCHREQUISITION',    58);  // Purchase requisition
-define('ST_PURCHRFQ',            59);  // Request for quotation
-define('ST_PURCHAGREEMENT',      60);  // Purchase agreement / blanket order
-define('ST_PROCUREMENTPLAN',     61);  // Procurement plan
-define('ST_PURCHMATCHEXCEPTION', 62);  // Purchase matching exception
-define('ST_VENDOR_EVALUATION',   63);  // Vendor evaluation approval request
-define('ST_LOAN_REQUEST',        64);  // HRM loan request approval
-
-// Don't include these defines in the $systypes_array.
-// They are used for documents only.
-define ('ST_STATEMENT', 91);
-define ('ST_CHEQUE', 92);
 
 // document inheritance
 $document_child_types = array(
