@@ -143,7 +143,7 @@ function order_link($row) {
  */
 function crm_pipeline_link($row) {
 	global $SysPrefs;
-	if (empty($SysPrefs->prefs['use_crm']) || empty($row['opportunity_id']))
+	if (!module_enabled('crm') || empty($row['opportunity_id']))
 		return '';
 	$win_url  = '/sales/inquiry/sales_orders_view.php?QuoteWon='  . $row['order_no'] . '&cust=' . $row['debtor_no'];
 	$lost_url = '/sales/inquiry/sales_orders_view.php?QuoteLost=' . $row['order_no'];
@@ -265,7 +265,7 @@ if ($show_dates && $trans_type == ST_SALESORDER)
 	check_cells(_('No auto'), 'no_auto');
 
 // Phase 2: CRM Opportunity filter (quotation view only)
-if ($trans_type == ST_SALESQUOTE && !empty($SysPrefs->prefs['use_crm'])) {
+if ($trans_type == ST_SALESQUOTE && module_enabled('crm')) {
 	include_once($path_to_root . '/sales/includes/db/sales_crm_bridge_db.inc');
 	// A simple text input is sufficient — opportunity_id filter (0 = all)
 	label_cells(_('Opportunity #:'), text_cells_ex(null, 'crm_opportunity_id', 6, 10, get_post('crm_opportunity_id', ''), false));
@@ -343,7 +343,7 @@ elseif ($trans_type == ST_SALESQUOTE) {
 		array('insert'=>true, 'fun'=>'order_link'),
 		array('insert'=>true, 'fun'=>'prt_link')));
 	// Phase 2: CRM Won/Lost buttons when CRM is enabled
-	if (!empty($SysPrefs->prefs['use_crm'])) {
+	if (module_enabled('crm')) {
 		array_append($cols, array(
 			array('insert'=>true, 'fun'=>'crm_pipeline_link')
 		));

@@ -9,6 +9,8 @@
  * is no direct employee/Employment/Assignment mutation fallback.
  */
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
+require_once(__DIR__.'/employee_person_worker_db.inc');
+require_once(__DIR__.'/lifecycle_separation_command_db.inc');
 $hrm_lifecycle_separation_browser_root = isset($path_to_root)
     ? $path_to_root : dirname(dirname(dirname(__DIR__)));
 $hrm_lifecycle_separation_browser_dependencies = array(

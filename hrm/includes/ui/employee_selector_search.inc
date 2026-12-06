@@ -3,6 +3,7 @@
 include_once($path_to_root.'/hrm/includes/db/employee_selector_search_db.inc');
 include_once($path_to_root.'/reporting/includes/report_artifact_security.inc');
 include_once($path_to_root.'/hrm/includes/ui/employee_selector_snapshot.inc');
+require_once(__DIR__.'/../db/employee_projection_control_db.inc');
 
 /** Refresh the existing role representation after a current database permission check. */
 function hrm_employee_selector_refresh_access($area)

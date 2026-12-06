@@ -11,12 +11,20 @@ class ComposerStaticInit0aa0b8043de7b361880324432d571c36
         array (
             'setasign\\Fpdi\\' => 14,
         ),
+        'N' => 
+        array (
+            'Notrinos\\' => 9,
+        ),
     );
 
     public static $prefixDirsPsr4 = array (
         'setasign\\Fpdi\\' =>
         array (
             0 => __DIR__ . '/..' . '/setasign/fpdi/src',
+        ),
+        'Notrinos\\' => 
+        array (
+            0 => __DIR__ . '/../..' . '/src',
         ),
     );
 

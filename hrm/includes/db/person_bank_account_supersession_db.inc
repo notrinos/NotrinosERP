@@ -8,6 +8,9 @@
  */
 require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
+require_once(__DIR__.'/employee_person_bank_db.inc');
+require_once(__DIR__.'/employee_person_sensitive_db.inc');
+require_once(__DIR__.'/../hrm_security.inc');
 $hrm_person_bank_supersession_root = isset($path_to_root)
     ? $path_to_root : dirname(dirname(dirname(__DIR__)));
 $hrm_person_bank_supersession_dependencies = array(

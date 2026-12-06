@@ -6,6 +6,8 @@
  * consumer foundations. It never grants a role/security area, adopts a
  * federated session, accepts an anonymous request or widens payroll authority.
  */
+
+
 if (!defined('BREAK_GLASS_BROWSER_ROUTE_ACTIVE_DB_VERSION'))
     define('BREAK_GLASS_BROWSER_ROUTE_ACTIVE_DB_VERSION', '1.0.284');
 if (!defined('BREAK_GLASS_BROWSER_ROUTE_CSRF_KEY'))

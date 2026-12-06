@@ -218,7 +218,7 @@ function hrm_assignment_bind_position($projection, $employment,
     if (!hrm_assignment_position_column_ready())
         return $projection;
     if (!function_exists('get_hrm_verified_position_binding'))
-        include_once($path_to_root.'/hrm/includes/db/position_db.inc');
+        include_once(__DIR__.'/position_db.inc');
     if (!function_exists('get_hrm_verified_position_binding') || empty($employment['legal_entity_id']))
         return false;
     $position_id = get_hrm_verified_position_binding(
@@ -250,7 +250,7 @@ function hrm_assignment_bind_job($projection, $employment, $job_id,
         return $projection;
     }
     if (!function_exists('get_hrm_verified_assignment_job_binding'))
-        include_once($path_to_root.'/hrm/includes/db/job_db.inc');
+        include_once(__DIR__.'/job_db.inc');
     if (!function_exists('get_hrm_verified_assignment_job_binding')
         || empty($employment['legal_entity_id']))
         return false;
@@ -282,7 +282,7 @@ function hrm_assignment_bind_grade($projection, $employment,
     if (!hrm_assignment_grade_column_ready())
         return $projection;
     if (!function_exists('get_hrm_verified_grade_binding'))
-        include_once($path_to_root.'/hrm/includes/db/grade_db.inc');
+        include_once(__DIR__.'/grade_db.inc');
     if (!function_exists('get_hrm_verified_grade_binding') || empty($employment['legal_entity_id']))
         return false;
     $grade_id = get_hrm_verified_grade_binding(
@@ -321,7 +321,7 @@ function hrm_assignment_bind_work_location($projection, $employment, $work_locat
         return $projection;
     }
     if (!function_exists('get_hrm_verified_assignment_work_location_binding'))
-        include_once($path_to_root.'/hrm/includes/db/work_location_db.inc');
+        include_once(__DIR__.'/work_location_db.inc');
     if (!function_exists('get_hrm_verified_assignment_work_location_binding')
         || empty($employment['legal_entity_id']))
         return false;

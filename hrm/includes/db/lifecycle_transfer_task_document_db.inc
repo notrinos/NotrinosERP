@@ -13,6 +13,7 @@
  */
 require_once(__DIR__.'/lifecycle_command_values.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
+require_once(__DIR__.'/lifecycle_transfer_command_db.inc');
 $hrm_lifecycle_transfer_task_document_root = isset($path_to_root)
     ? $path_to_root : dirname(dirname(dirname(__DIR__)));
 $hrm_lifecycle_transfer_task_document_dependencies = array(

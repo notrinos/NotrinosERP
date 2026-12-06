@@ -9,7 +9,7 @@
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
 
 if (!function_exists('append_domain_audit_event'))
-	include_once($path_to_root.'/includes/db/domain_audit_db.inc');
+	include_once(__DIR__.'/../../../includes/db/domain_audit_db.inc');
 
 /**
  * Return the signed-in user's id for HRM person and worker audit columns.

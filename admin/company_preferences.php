@@ -197,9 +197,10 @@ if (isset($_POST['update']) && $_POST['update'] != '') {
 	$_POST['coy_logo'] = get_company_pref('coy_logo');
 	$optional_modules_changed =
 		(int)$current_company_preferences['use_manufacturing'] !== (int)check_value('use_manufacturing')
-		|| (int)$current_company_preferences['use_fixed_assets'] !== (int)check_value('use_fixed_assets')
-		|| (int)$current_company_preferences['use_hrm'] !== (int)check_value('use_hrm')
-		|| (int)@$current_company_preferences['use_crm'] !== (int)check_value('use_crm');
+		|| (int)$current_company_preferences['use_fixed_assets'] !== (int)check_value('use_fixed_assets');
+	foreach (module_switches() as $module_switch => $module_name)
+		$optional_modules_changed = $optional_modules_changed
+			|| (int)@$current_company_preferences[$module_switch] !== (int)check_value($module_switch);
 	$application_navigation_changed = $optional_modules_changed
 		|| have_navigation_company_preferences_changed($current_company_preferences, get_application_navigation_pref_names())
 		|| (string)@$current_company_preferences['menu_profile'] !== (string)get_post('menu_profile');
@@ -343,7 +344,8 @@ if (isset($_POST['update']) && $_POST['update'] != '') {
 						'use_dimension', 'curr_default', 'f_year', 'shortname_name_in_list', 'base_sales', 'ref_no_auto_increase'=>0, 'dim_on_recurrent_invoice'=>0,
 						'long_description_invoice'=>0, 'max_days_in_docs'=>180, 'company_logo_on_views'=>0, 'time_zone'=>0, 'company_logo_report'=>0,
 						'barcodes_on_stock'=>0, 'print_dialog_direct'=>0, 'add_pct', 'round_to', 'login_tout', 'auto_curr_reval', 'bcc_email',
-						'alternative_tax_include_on_docs', 'suppress_tax_rates', 'use_manufacturing', 'use_fixed_assets', 'use_hrm', 'use_crm'),
+						'alternative_tax_include_on_docs', 'suppress_tax_rates', 'use_manufacturing', 'use_fixed_assets'),
+					array_keys(module_switches()),
 					get_advanced_company_pref_post_fields($advanced_company_pref_definitions)
 				)
 			)
@@ -435,8 +437,8 @@ $_POST['alternative_tax_include_on_docs']  = $myrow['alternative_tax_include_on_
 $_POST['suppress_tax_rates']  = $myrow['suppress_tax_rates'];
 $_POST['use_manufacturing']  = $myrow['use_manufacturing'];
 $_POST['use_fixed_assets']  = $myrow['use_fixed_assets'];
-$_POST['use_hrm']  = $myrow['use_hrm'];
-$_POST['use_crm']  = @$myrow['use_crm'];
+foreach (module_switches() as $module_switch => $module_name)
+	$_POST[$module_switch] = @$myrow[$module_switch];
 foreach ($advanced_company_pref_definitions as $preference_name => $definition) {
 	$_POST[$preference_name] = isset($myrow[$preference_name]) ? $myrow[$preference_name] : $definition['default'];
 }
@@ -533,8 +535,9 @@ check_row(_('Fixed Assets').':', 'use_fixed_assets', null);
 number_list_row(_('Tracking categories in use:'), 'use_dimension', null, 0, 2);
 // DIM-CFG-001: category meanings and the read-only impact preview of every axis-count transition.
 label_row(_('Tracking categories:'), "<a href='$path_to_root/tracking/category_policy.php?sel_app=dimensions'>"._('Category policy and transition preview').'</a>');
-check_row(_('Human Resources Management:'), 'use_hrm', null);
-check_row(_('CRM (Customer Relationship Management):'), 'use_crm', null);
+// Each installed module with a company switch (module.json "switch") is listed; a removed module keeps its stored value.
+foreach (module_switches() as $module_switch => $module_name)
+	check_row(_($module_name.':'), $module_switch, null);
 
 table_section(2);
 table_section_title(_('Sales Pricing'));

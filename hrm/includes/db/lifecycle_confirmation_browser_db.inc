@@ -8,6 +8,8 @@
  * identity or direct confirmation_date mutation fallback is permitted.
  */
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
+require_once(__DIR__.'/employee_person_worker_db.inc');
+require_once(__DIR__.'/lifecycle_confirmation_command_db.inc');
 $hrm_lifecycle_confirmation_browser_root = isset($path_to_root)
     ? $path_to_root : dirname(dirname(dirname(__DIR__)));
 $hrm_lifecycle_confirmation_browser_dependencies = array(

@@ -8,6 +8,7 @@
  * payroll/payment/accounting authority.
  */
 
+
 if (!defined('BREAK_GLASS_DRILL_SCOPE'))
     define('BREAK_GLASS_DRILL_SCOPE', 'security_recovery');
 if (!defined('BREAK_GLASS_DRILL_REASON'))

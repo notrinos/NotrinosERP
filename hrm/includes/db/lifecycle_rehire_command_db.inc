@@ -10,6 +10,12 @@
  * authority. The execution rollover remains a separately reviewed dependency.
  */
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
+require_once(__DIR__.'/employee_assignment_db.inc');
+require_once(__DIR__.'/employee_contract_db.inc');
+require_once(__DIR__.'/employee_employment_db.inc');
+require_once(__DIR__.'/employee_person_worker_db.inc');
+require_once(__DIR__.'/lifecycle_rehire_evidence_db.inc');
+require_once(__DIR__.'/../hrm_constants.inc');
 
 if (!defined('HRM_LIFECYCLE_REHIRE_COMMAND_TYPE'))
     define('HRM_LIFECYCLE_REHIRE_COMMAND_TYPE', 'employee_rehire');

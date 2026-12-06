@@ -8,6 +8,7 @@
  * legacy Employee row is rematerialized through the accepted FND-006 projector. Cleanup
  * receipts bind the pre/post profile versions without storing legacy plaintext.
  */
+
 if (!function_exists('hrm_typed_attribute_legacy_cleanup_approve'))
     include_once($path_to_root.'/hrm/includes/db/typed_attribute_legacy_cleanup_approve_db.inc');
 if (!function_exists('hrm_employee_projection_materialize_person'))

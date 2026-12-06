@@ -2,6 +2,7 @@
 /** HRM-FND-004 evidence-bound identifier promotion browser boundary policy. */
 require_once(__DIR__.'/../includes/value_helpers.inc');
 require_once(__DIR__.'/hrm_step_up_route.inc');
+require_once(__DIR__.'/../hrm/includes/db/person_identifier_verification_request_db.inc');
 if (!defined('HRM_IDENTIFIER_VERIFICATION_PROMOTION_ROUTE_DB_VERSION')) define('HRM_IDENTIFIER_VERIFICATION_PROMOTION_ROUTE_DB_VERSION','1.0.298');
 if (!defined('HRM_IDENTIFIER_VERIFICATION_PROMOTION_ROUTE_INTENT_TTL')) define('HRM_IDENTIFIER_VERIFICATION_PROMOTION_ROUTE_INTENT_TTL',300);
 if (!defined('HRM_IDENTIFIER_VERIFICATION_PROMOTION_ROUTE_MAX_INTENTS')) define('HRM_IDENTIFIER_VERIFICATION_PROMOTION_ROUTE_MAX_INTENTS',32);

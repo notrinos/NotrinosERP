@@ -7,6 +7,7 @@
  * resolved server-side and only coarse task state is returned.
  */
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
+require_once(__DIR__.'/lifecycle_training_assignment_command_db.inc');
 $hrm_lifecycle_training_assignment_task_browser_root = isset($path_to_root)
     ? $path_to_root : dirname(dirname(dirname(__DIR__)));
 $hrm_lifecycle_training_assignment_task_browser_dependencies = array(

@@ -8,6 +8,7 @@
  * tokens, profile values and recovery material are never persisted here.
  */
 require_once(__DIR__.'/../includes/value_helpers.inc');
+require_once(__DIR__.'/../hrm/includes/db/employee_compatibility_projector_db.inc');
 if (!defined('HRM_ESS_SELF_CHANGE_REAUTH_DB_VERSION')) define('HRM_ESS_SELF_CHANGE_REAUTH_DB_VERSION','1.0.452');
 if (!defined('HRM_ESS_SELF_CHANGE_REAUTH_CSRF_TTL')) define('HRM_ESS_SELF_CHANGE_REAUTH_CSRF_TTL',600);
 if (!defined('HRM_ESS_SELF_CHANGE_REAUTH_TRANSACTION_TTL')) define('HRM_ESS_SELF_CHANGE_REAUTH_TRANSACTION_TTL',300);

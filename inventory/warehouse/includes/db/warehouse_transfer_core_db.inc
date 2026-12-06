@@ -3,6 +3,7 @@
 require_once(__DIR__.'/../../../../includes/db/query_rows.inc');
 require_once __DIR__.'/../../../../tracking/includes/tracking_reference_writer_fence.inc';
 require_once __DIR__.'/warehouse_review_lock_db.inc';
+require_once(__DIR__.'/warehouse_transfers_db.inc');
 
 /** Material history precedes Transfer history for native and direct core commands. */
 function lock_transfer_core_action($draft, $actor)

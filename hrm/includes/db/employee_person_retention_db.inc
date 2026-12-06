@@ -7,6 +7,8 @@
  * and compatibility mappings are never deleted or renumbered here.
  */
 
+require_once(__DIR__.'/employee_person_worker_db.inc');
+
 if (!function_exists('append_domain_audit_event'))
     include_once($path_to_root.'/includes/db/domain_audit_db.inc');
 if (!function_exists('domain_audit_governance_state'))

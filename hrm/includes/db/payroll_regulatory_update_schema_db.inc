@@ -1,7 +1,7 @@
 <?php
 /** PAY-CTRY-007 exact zero-seed append-only catalog, recipient lifecycle and delivery-outbox schema contract. */
 include_once(dirname(__FILE__).'/migration_readiness_db.inc');
-include_once($path_to_root.'/includes/payroll_regulatory_update_contract.inc');
+include_once(__DIR__.'/../../../includes/payroll_regulatory_update_contract.inc');
 function pay_ctry_007_schema_columns(){return array(
 'pay_ctry_catalog_releases'=>array('catalog_release_id','catalog_code','release_no','predecessor_catalog_release_id','predecessor_release_sha256','catalog_root_sha256','released_at','publisher_id','signer_id','trust_key_id','signature_algorithm','signature_payload_sha256','signature_base64','release_sha256','received_by','created_at'),
 'pay_ctry_catalog_release_admissions'=>array('catalog_admission_id','catalog_release_id','decision','signature_verified','trust_snapshot_sha256','evidence_sha256','maker_id','checker_id','decided_at','admission_sha256','created_at'),

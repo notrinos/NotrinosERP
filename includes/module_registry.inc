@@ -14,27 +14,36 @@
 //
 // A first-party module (a top-level folder such as tracking/) declares itself in <folder>/module.json:
 //
-//	{"id": "tracking", "name": "Cost & Profit Tracking", "bootstrap": ["includes/tracking_core_hooks.inc"]}
+//	{"id": "crm", "name": "CRM (Customer Relationship Management)", "bootstrap": [], "switch": "use_crm",
+//	 "applications": [{"class": "CrmApp", "file": "includes/crm_application.inc", "position": 10}]}
 //
-// includes/hooks.inc loads every declared bootstrap file before the extension hooks.php files, so a module plugs
-// into the core through the registrations below and the core names no module. A manifest that cannot be read, has
-// another id than its folder, or names a bootstrap file that is missing stops the request: a module guard is never
-// skipped silently.
+//	bootstrap     files includes/hooks.inc loads before the extension hooks.php files (may be empty)
+//	switch        optional company preference that turns the module on; Company Setup shows it under Optional Modules
+//	applications  optional menu tabs: the class, the file that defines it and its place among the core tabs
+//	              (Sales 20, Purchases 30, Items and Inventory 40, Manufacturing 50, Fixed Assets 60, Banking and
+//	              General Ledger 80; extension tabs and Setup follow every position)
+//
+// A module plugs into the core through the manifest and the registrations below, and the core names no module:
+// code outside a module asks module_enabled() instead of reading the module's switch, so removing the module folder
+// turns the module off. A manifest that cannot be read, has another id than its folder, or names a file that is
+// missing stops the request: a module guard is never skipped silently.
 //
 // Registrations a bootstrap file can make:
 //	register_document_hook_guard()       seals a document around the db_prewrite/db_postwrite extension hooks
 //	register_extension_activation_check() may refuse to activate an extension package
 
-if (!isset($document_hook_guards))
-	$document_hook_guards = array();
-if (!isset($extension_activation_checks))
-	$extension_activation_checks = array();
+// The registry may first be loaded from inside a function (a test or an installer step): keep its state global.
+if (!isset($GLOBALS['document_hook_guards']))
+	$GLOBALS['document_hook_guards'] = array();
+if (!isset($GLOBALS['extension_activation_checks']))
+	$GLOBALS['extension_activation_checks'] = array();
 
 /**
  * Read and check the module manifests of an application root.
  *
  * @param string $root Application root folder.
- * @return array<string,array{id:string,name:string,folder:string,bootstrap:string[]}> Manifests by module id, sorted.
+ * @return array<string,array{id:string,name:string,folder:string,bootstrap:string[],switch:string,applications:array}>
+ *         Manifests by module id, sorted; each application is array{class:string,file:string,position:int}.
  * @throws RuntimeException When a manifest is unreadable or inconsistent.
  */
 function module_manifests($root)
@@ -53,15 +62,128 @@ function module_manifests($root)
 		if ($data['id'] !== $folder)
 			throw new RuntimeException('Module manifest '.$folder.'/module.json declares the id '.$data['id'].'.');
 		$bootstrap = array();
-		foreach ($data['bootstrap'] as $file) {
-			if (!is_string($file) || !preg_match('#^[A-Za-z0-9_][A-Za-z0-9_./-]*\.inc$#', $file) || strpos($file, '..') !== false
-				|| !is_file(dirname($path).'/'.$file))
-				throw new RuntimeException('Module manifest '.$folder.'/module.json names a missing bootstrap file.');
-			$bootstrap[] = dirname($path).'/'.$file;
+		foreach ($data['bootstrap'] as $file)
+			$bootstrap[] = module_manifest_file($path, $file, 'bootstrap');
+		$switch = isset($data['switch']) ? $data['switch'] : '';
+		if (!is_string($switch) || ($switch !== '' && !preg_match('/^use_[a-z_]+$/', $switch)))
+			throw new RuntimeException('Module manifest '.$folder.'/module.json names an invalid switch.');
+		$applications = array();
+		$declared = isset($data['applications']) ? $data['applications'] : array();
+		if (!is_array($declared))
+			throw new RuntimeException('Module manifest '.$folder.'/module.json has an invalid application list.');
+		foreach ($declared as $application) {
+			if (!is_array($application) || !isset($application['class'], $application['file'], $application['position'])
+				|| !is_string($application['class']) || !preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $application['class'])
+				|| !is_int($application['position']) || $application['position'] < 1 || $application['position'] > 999)
+				throw new RuntimeException('Module manifest '.$folder.'/module.json has an invalid application.');
+			$applications[] = array('class' => $application['class'], 'file' => module_manifest_file($path, $application['file'], 'application'),
+				'position' => $application['position']);
 		}
-		$manifests[$data['id']] = array('id' => $data['id'], 'name' => $data['name'], 'folder' => $folder, 'bootstrap' => $bootstrap);
+		$manifests[$data['id']] = array('id' => $data['id'], 'name' => $data['name'], 'folder' => $folder, 'bootstrap' => $bootstrap,
+			'switch' => $switch, 'applications' => $applications);
 	}
 	return $manifests;
+}
+
+/**
+ * Resolve a file a module manifest names, refusing a path outside the module folder or a missing file.
+ *
+ * @param string $manifest_path Path of the module.json file.
+ * @param mixed  $file          File name from the manifest, relative to the module folder.
+ * @param string $kind          bootstrap or application, for the message.
+ * @return string Full path of the file.
+ * @throws RuntimeException When the name is not an include file inside the module folder.
+ */
+function module_manifest_file($manifest_path, $file, $kind)
+{
+	if (!is_string($file) || !preg_match('#^[A-Za-z0-9_][A-Za-z0-9_./-]*\.inc$#', $file) || strpos($file, '..') !== false
+		|| !is_file(dirname($manifest_path).'/'.$file))
+		throw new RuntimeException('Module manifest '.basename(dirname($manifest_path)).'/module.json names a missing '.$kind.' file.');
+	return dirname($manifest_path).'/'.$file;
+}
+
+/**
+ * The checked manifests of the modules installed in this application, read once per request.
+ *
+ * @return array<string,array> Manifests by module id, as module_manifests() returns them.
+ */
+function module_registry()
+{
+	static $manifests = null;
+	if ($manifests === null)
+		$manifests = module_manifests(dirname(__DIR__));
+	return $manifests;
+}
+
+/**
+ * Whether a first-party module is installed: its folder holds a module.json.
+ *
+ * @param string $id Module id.
+ * @return bool
+ */
+function module_installed($id)
+{
+	$manifests = module_registry();
+	return isset($manifests[$id]);
+}
+
+/**
+ * Whether a first-party module is installed and its company switch, if it has one, is on.
+ *
+ * Code outside a module asks this instead of reading the module's switch, so it stays correct when the module
+ * folder is removed.
+ *
+ * @param string $id Module id.
+ * @return bool
+ */
+function module_enabled($id)
+{
+	global $SysPrefs;
+	$manifests = module_registry();
+	if (!isset($manifests[$id]))
+		return false;
+	$switch = $manifests[$id]['switch'];
+	if ($switch === '')
+		return true;
+	if (is_object($SysPrefs) && !isset($SysPrefs->prefs) && method_exists($SysPrefs, 'refresh'))
+		$SysPrefs->refresh();
+	return is_object($SysPrefs) && isset($SysPrefs->prefs) && is_array($SysPrefs->prefs) && !empty($SysPrefs->prefs[$switch]);
+}
+
+/**
+ * The company switches of the installed modules, for Company Setup.
+ *
+ * @return array<string,string> Module name by switch name, in module order.
+ */
+function module_switches()
+{
+	$switches = array();
+	foreach (module_registry() as $manifest)
+		if ($manifest['switch'] !== '')
+			$switches[$manifest['switch']] = $manifest['name'];
+	return $switches;
+}
+
+/**
+ * Load the menu tab classes of every installed module, once per request, and list them.
+ *
+ * The classes load whether or not a module is switched on, so an application object kept in the session can be
+ * restored before the menu is rebuilt.
+ *
+ * @return array<int,array{module:string,class:string,position:int}> Tabs in manifest order.
+ */
+function module_applications_load()
+{
+	static $applications = null;
+	if ($applications !== null)
+		return $applications;
+	$applications = array();
+	foreach (module_registry() as $id => $manifest)
+		foreach ($manifest['applications'] as $application) {
+			require_once $application['file'];
+			$applications[] = array('module' => $id, 'class' => $application['class'], 'position' => $application['position']);
+		}
+	return $applications;
 }
 
 /**
@@ -75,7 +197,7 @@ function module_bootstraps_load()
 	if ($loaded !== null)
 		return $loaded;
 	$loaded = array();
-	foreach (module_manifests(dirname(__DIR__)) as $id => $manifest) {
+	foreach (module_registry() as $id => $manifest) {
 		foreach ($manifest['bootstrap'] as $file)
 			require_once $file;
 		$loaded[] = $id;

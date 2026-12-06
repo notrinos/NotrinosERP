@@ -185,7 +185,7 @@ class HrmNotificationProvider implements NotificationProvider
 			return false;
 		global $path_to_root;
 		if (!function_exists('hrm_user_can_access_sensitive_field'))
-			require_once($path_to_root.'/hrm/includes/hrm_security.inc');
+			require_once(__DIR__.'/../hrm/includes/hrm_security.inc');
 		return function_exists('hrm_user_can_access_sensitive_field')
 			&& hrm_user_can_access_sensitive_field(
 				(string)$definition['sensitive_field'],
@@ -198,7 +198,7 @@ class HrmNotificationProvider implements NotificationProvider
 	{
 		global $path_to_root;
 		if (!function_exists('count_hrm_work_authorization_expiry_attention'))
-			require_once($path_to_root.'/hrm/includes/db/work_authorization_expiry_attention_db.inc');
+			require_once(__DIR__.'/../hrm/includes/db/work_authorization_expiry_attention_db.inc');
 		return function_exists('count_hrm_work_authorization_expiry_attention');
 	}
 

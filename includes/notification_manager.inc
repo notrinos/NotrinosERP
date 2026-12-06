@@ -274,7 +274,7 @@ function notification_user_can_open_area($user_id, $area)
 }
 
 /**
- * Get the singleton NotificationManager instance.
+ * Get the singleton NotificationManager instance, with the core providers registered once a user is signed in.
  *
  * @return NotificationManager
  */
@@ -284,5 +284,6 @@ function get_notification_manager()
 	if ($instance === null) {
 		$instance = new NotificationManager();
 	}
+	\Notrinos\Core\Notification\CoreNotificationProviders::register($instance);
 	return $instance;
 }

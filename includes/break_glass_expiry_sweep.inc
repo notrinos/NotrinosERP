@@ -9,6 +9,7 @@
  * payroll/payment/accounting authority.
  */
 
+
 if (!defined('BREAK_GLASS_EXPIRY_SWEEP_SCOPE'))
     define('BREAK_GLASS_EXPIRY_SWEEP_SCOPE', 'security_recovery');
 if (!defined('BREAK_GLASS_EXPIRY_SWEEP_MAX_BATCH'))

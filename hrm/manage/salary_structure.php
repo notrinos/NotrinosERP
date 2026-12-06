@@ -14,6 +14,7 @@ $page_security = 'SA_SALARYSTRUCTURE';
 $path_to_root = '../..';
 
 include_once($path_to_root.'/includes/session.inc');
+require_once(__DIR__.'/../includes/hrm_constants.inc');
 
 $js = '';
 if ($SysPrefs->use_popup_windows)

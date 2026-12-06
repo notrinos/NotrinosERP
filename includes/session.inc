@@ -531,22 +531,22 @@ if (isset($dflt_lang) && isset($installed_languages)) {
 
 include_once($path_to_root.'/includes/access_levels.inc');
 include_once($path_to_root.'/version.php');
+// Class autoloading: composer.json maps Notrinos\<Area>\<Name> to src/<Area>/<Name>.php (PSR-4)
+require_once($path_to_root.'/vendor/autoload.php');
 include_once($path_to_root.'/includes/main.inc');
 include_once($path_to_root.'/includes/session_registry.inc');
 include_once($path_to_root.'/tracking/includes/tracking_session_draft_authority.inc');
 include_once($path_to_root.'/includes/app_entries.inc');
 include_once($path_to_root.'/includes/approval/approval_workflow.inc');
 
+// Audit trail: the shared domain audit store, used by writers in every module
+include_once($path_to_root.'/includes/db/domain_audit_db.inc');
+
 // Approval registrations: the sales registration loads here, the other modules' registrations on first use
 include_once($path_to_root.'/includes/approval/approval_registrations.inc');
 
-// Notification system
+// Notification system: the core providers load on the first use of the manager (the notification bell)
 include_once($path_to_root.'/includes/notification_manager.inc');
-include_once($path_to_root.'/includes/approval_notification_provider.inc');
-include_once($path_to_root.'/includes/purchase_notification_provider.inc');
-include_once($path_to_root.'/includes/sales_notification_provider.inc');
-include_once($path_to_root.'/includes/hrm_notification_provider.inc');
-include_once($path_to_root.'/includes/payroll_regulatory_update_notification_provider.inc');
 
 // Ajax communication object
 $Ajax = new Ajax();
@@ -710,9 +710,9 @@ if (!defined('FA_LOGOUT_PHP_FILE')){
 			report_access_enforce_report_script($_SERVER['SCRIPT_FILENAME'], $page_security);
 	}
 
-	// Check for extension changes after SysPrefs are loaded from DB,
-	// so init() has access to use_manufacturing, use_fixed_assets, use_hrm etc.
-	$installed_extensions_signature = md5(serialize($installed_extensions));
+	// Check for extension and module changes after SysPrefs are loaded from DB,
+	// so init() has access to use_manufacturing, use_fixed_assets and the module switches.
+	$installed_extensions_signature = md5(serialize(array($installed_extensions, array_keys(module_registry()))));
 	if (!isset($_SESSION['installed_extensions_signature'])
 		|| $_SESSION['installed_extensions_signature'] !== $installed_extensions_signature) {
 		$_SESSION['installed_extensions_signature'] = $installed_extensions_signature;
@@ -738,51 +738,8 @@ if (!defined('FA_LOGOUT_PHP_FILE')){
 	if ($_SESSION['wa_current_user']->logged_in() && !defined('FA_LOGOUT_PHP_FILE'))
 		register_shutdown_function('dimension_session_draft_shutdown');
 
-	// Register core notification providers for the logged-in user
+	// The core notification providers register on the first use of the manager (notification_manager.inc).
 	if ($_SESSION['wa_current_user']->logged_in()) {
-		$notification_manager = get_notification_manager();
-		if (!$notification_manager->hasProvider('approval')) {
-			$notification_manager->registerProvider(
-				new ApprovalNotificationProvider(
-					(int)$_SESSION['wa_current_user']->user,
-					(int)$_SESSION['wa_current_user']->access
-				)
-			);
-		}
-
-		if (!$notification_manager->hasProvider('purchase')) {
-			$notification_manager->registerProvider(
-				new PurchaseNotificationProvider(
-					(int)$_SESSION['wa_current_user']->user,
-					(int)$_SESSION['wa_current_user']->access
-				)
-			);
-		}
-
-		if (!$notification_manager->hasProvider('sales')) {
-			$notification_manager->registerProvider(
-				new SalesNotificationProvider(
-					(int)$_SESSION['wa_current_user']->user,
-					(int)$_SESSION['wa_current_user']->access
-				)
-			);
-		}
-
-		if (!$notification_manager->hasProvider('hrm')) {
-			$notification_manager->registerProvider(
-				new HrmNotificationProvider(
-					(int)$_SESSION['wa_current_user']->user,
-					(int)$_SESSION['wa_current_user']->access
-				)
-			);
-		}
-
-		if (!$notification_manager->hasProvider('pay_ctry_update')) {
-			$notification_manager->registerProvider(
-				new PayCtry007NotificationProvider((int)$_SESSION['wa_current_user']->user)
-			);
-		}
-
 		// Check the declared area before any page code runs, not only inside page().
 		enforce_declared_page_security(isset($page_security) ? $page_security : null);
 	}

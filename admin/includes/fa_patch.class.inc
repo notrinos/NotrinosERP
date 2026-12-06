@@ -357,11 +357,40 @@ function get_site_status($connections) {
 		return $info;
 }
 
+/**
+ * Files that release upgrade scripts call without including them: the employee data layer and the audit store.
+ *
+ * The bootstrap loaded these on every page when the 1.1.0 upgrade script was released; it no longer does, and
+ * released scripts stay as released, so the upgrade loader loads them.
+ *
+ * @return string[] Paths relative to the application root
+ */
+function release_upgrade_runtime_files()
+{
+	return array(
+		'includes/db/domain_audit_db.inc',
+		'hrm/includes/db/organization_unit_db.inc',
+		'hrm/includes/db/legal_entity_db.inc',
+		'hrm/includes/db/employee_person_worker_db.inc',
+		'hrm/includes/db/employee_compatibility_profile_db.inc',
+		'hrm/includes/db/employee_employment_db.inc',
+		'hrm/includes/db/employee_contract_db.inc',
+		'hrm/includes/db/employee_assignment_db.inc',
+		'hrm/includes/db/employee_person_sensitive_db.inc',
+		'hrm/includes/db/employee_person_private_profile_db.inc',
+		'hrm/includes/db/employee_person_bank_db.inc',
+		'hrm/includes/db/employee_projection_control_db.inc',
+	);
+}
+
 /*
 	Creates table of installer objects sorted by applicable db scheme version.
 */
 function get_installers() {
 	global $path_to_root;
+
+	foreach (release_upgrade_runtime_files() as $relative_path)
+		require_once(dirname(__DIR__, 2).'/'.$relative_path);
 
 	$patchdir = $path_to_root.'/sql/';
 	$upgrades = array();	

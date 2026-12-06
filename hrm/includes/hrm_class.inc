@@ -12,6 +12,7 @@
 
 include_once($path_to_root.'/includes/ui/items_cart.inc');
 include_once($path_to_root.'/hrm/includes/db/pay_native_classification_validation_db.inc');
+require_once(__DIR__.'/hrm_constants.inc');
 
 /**
  * HRM transaction cart.

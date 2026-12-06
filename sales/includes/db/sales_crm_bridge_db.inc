@@ -20,8 +20,8 @@
  *  - Syncing quote Won/Lost status back to CRM
  *  - Querying CRM pipeline data for sales reports
  *
- * All CRM functions require the 'use_crm' sys_pref to be enabled.
- * When use_crm is disabled all functions in this file are no-ops or return null.
+ * All CRM functions require the CRM module to be installed and switched on (module_enabled('crm')).
+ * Otherwise all functions in this file are no-ops or return null.
  *
  * @package NotrinosERP
  * @subpackage Sales
@@ -44,9 +44,7 @@
  */
 function link_quote_to_opportunity($order_no, $opportunity_id)
 {
-	global $SysPrefs;
-
-	if (empty($SysPrefs->prefs['use_crm']))
+	if (!module_enabled('crm'))
 		return false;
 
 	$sql = "UPDATE " . TB_PREF . "sales_orders
@@ -68,9 +66,7 @@ function link_quote_to_opportunity($order_no, $opportunity_id)
  */
 function get_quotes_for_opportunity($opportunity_id)
 {
-	global $SysPrefs;
-
-	if (empty($SysPrefs->prefs['use_crm']))
+	if (!module_enabled('crm'))
 		return false;
 
 	$sql = "SELECT so.order_no, so.reference, so.ord_date, so.delivery_date,
@@ -101,9 +97,9 @@ function get_quotes_for_opportunity($opportunity_id)
  */
 function sync_quote_won_to_crm($order_no, $customer_id = 0)
 {
-	global $SysPrefs, $path_to_root;
+	global $path_to_root;
 
-	if (empty($SysPrefs->prefs['use_crm']))
+	if (!module_enabled('crm'))
 		return false;
 
 	// Read opportunity_id from the old quote row
@@ -140,9 +136,9 @@ function sync_quote_won_to_crm($order_no, $customer_id = 0)
  */
 function sync_quote_lost_to_crm($order_no, $lost_reason_id = 0, $notes = '')
 {
-	global $SysPrefs, $path_to_root;
+	global $path_to_root;
 
-	if (empty($SysPrefs->prefs['use_crm']))
+	if (!module_enabled('crm'))
 		return false;
 
 	$sql = "SELECT opportunity_id FROM " . TB_PREF . "sales_orders
@@ -185,9 +181,7 @@ function sync_quote_lost_to_crm($order_no, $lost_reason_id = 0, $notes = '')
  */
 function get_pipeline_summary_from_crm($date_from, $date_to, $salesman = 0)
 {
-	global $SysPrefs;
-
-	if (empty($SysPrefs->prefs['use_crm']))
+	if (!module_enabled('crm'))
 		return false;
 
 	$sql = "SELECT
@@ -228,9 +222,7 @@ function get_pipeline_summary_from_crm($date_from, $date_to, $salesman = 0)
  */
 function get_crm_opportunities_for_customer($debtor_no = 0)
 {
-	global $SysPrefs;
-
-	if (empty($SysPrefs->prefs['use_crm']))
+	if (!module_enabled('crm'))
 		return false;
 
 	$sql = "SELECT cl.id, cl.lead_ref, cl.title, cl.company_name,

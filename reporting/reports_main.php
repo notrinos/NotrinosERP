@@ -631,7 +631,7 @@ $reports->addReport(RC_GL, 710, _('Audit Trail'),
 add_custom_reports($reports);
 
 // ── Human Resources & Payroll ────────────────────────────────────────────────
-if (isset($SysPrefs->prefs['use_hrm']) && $SysPrefs->prefs['use_hrm'] && user_check_access('SA_HRMREPORTS')) {
+if (module_enabled('hrm') && user_check_access('SA_HRMREPORTS')) {
 	include_once($path_to_root.'/hrm/includes/hrm_constants.inc');
 
 	$reports->addReportClass(_('Human Resources'), RC_HRM);

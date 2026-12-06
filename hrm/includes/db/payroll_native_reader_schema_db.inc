@@ -1,6 +1,8 @@
 <?php
 /** Reader schema proofs and immediate verified-selection handoff under transaction locks; authorization is never cached. */
 require_once(__DIR__.'/../../../includes/db/query_rows.inc');
+require_once(__DIR__.'/employee_person_worker_db.inc');
+require_once(__DIR__.'/migration_readiness_db.inc');
 
 /** Reuse only the immediately verified same-scope selection held by the reader's period/key/metadata locks. */
 function pay_glb_001_native_reader_projection_selection(array $scope)

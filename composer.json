@@ -30,6 +30,11 @@
         "setasign/fpdi": "^2.6",
         "tecnickcom/tcpdf": "^6.11"
     },
+    "autoload": {
+        "psr-4": {
+            "Notrinos\\": "src/"
+        }
+    },
     "config": {
         "platform": {
             "php": "8.1.0"

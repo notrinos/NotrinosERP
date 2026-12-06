@@ -11,6 +11,7 @@
  * session issuance/revocation or assurance elevation.
  */
 
+
 if (!defined('FEDERATION_OIDC_CALLBACK_CLAIM_DEFAULT_LEASE'))
     define('FEDERATION_OIDC_CALLBACK_CLAIM_DEFAULT_LEASE', 45);
 if (!defined('FEDERATION_OIDC_CALLBACK_CLAIM_MIN_LEASE'))

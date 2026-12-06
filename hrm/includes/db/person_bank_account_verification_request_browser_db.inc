@@ -2,6 +2,7 @@
 /** HRM-FND-004 Person bank-account verification-request browser continuation read helpers. */
 require_once(__DIR__.'/person_verification_values.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
+require_once(__DIR__.'/person_bank_account_verification_request_db.inc');
 $hrm_bank_request_browser_root = isset($path_to_root) ? $path_to_root : dirname(dirname(dirname(__DIR__)));
 $hrm_bank_request_browser_command = $hrm_bank_request_browser_root.'/hrm/includes/db/person_bank_account_verification_request_db.inc';
 if (is_file($hrm_bank_request_browser_command)) include_once($hrm_bank_request_browser_command);

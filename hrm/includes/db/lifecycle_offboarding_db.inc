@@ -2,6 +2,7 @@
 /** Fixed advisory clearance acknowledgements under completed Separation custody. */
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
 include_once(dirname(__FILE__).'/lifecycle_separation_command_db.inc');
+require_once(__DIR__.'/employee_person_worker_db.inc');
 
 /** Finite task policy; none of these acknowledgements executes an external action. */
 function hrm_lifecycle_offboarding_task_labels()

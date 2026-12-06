@@ -9,11 +9,11 @@
 require_once(__DIR__.'/private_key_file.inc');
 
 if (!function_exists('append_domain_audit_event'))
-	include_once($path_to_root.'/includes/db/domain_audit_db.inc');
+	include_once(__DIR__.'/../../../includes/db/domain_audit_db.inc');
 if (!function_exists('hrm_user_can_access_sensitive_field'))
-	include_once($path_to_root.'/hrm/includes/hrm_security.inc');
+	include_once(__DIR__.'/../hrm_security.inc');
 if (!function_exists('get_hrm_person_worker_binding'))
-	include_once($path_to_root.'/hrm/includes/db/employee_person_worker_db.inc');
+	include_once(__DIR__.'/employee_person_worker_db.inc');
 
 /**
  * Return the private per-company root for person encryption keys.

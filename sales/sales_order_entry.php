@@ -836,7 +836,7 @@ if ($customer_error == '') {
 	}
 
 	// Phase 2: CRM Opportunity link (for quotations, if CRM enabled)
-	if (!empty($SysPrefs->prefs['use_crm']) && $_SESSION['Items']->trans_type == ST_SALESQUOTE) {
+	if (module_enabled('crm') && $_SESSION['Items']->trans_type == ST_SALESQUOTE) {
 		$opps = get_crm_opportunities_for_customer($_SESSION['Items']->customer_id);
 		if ($opps && db_num_rows($opps) > 0) {
 			$opp_options = array(0 => _('-- No linked opportunity --'));
@@ -1010,7 +1010,7 @@ if ($customer_error == '') {
 	// Phase 2: Mark Won / Mark Lost buttons for existing quotations
 	if ($_SESSION['Items']->trans_type == ST_SALESQUOTE
 		&& $_SESSION['Items']->trans_no != 0
-		&& !empty($SysPrefs->prefs['use_crm'])
+		&& module_enabled('crm')
 		&& $_SESSION['Items']->opportunity_id > 0)
 	{
 		display_heading2(_('Pipeline Actions'));

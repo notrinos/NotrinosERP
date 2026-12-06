@@ -615,6 +615,8 @@ function execute_replenishment_suggestion($suggestion) {
  * @return array Execution result
  */
 function execute_transfer_suggestion($suggestion) {
+	global $path_to_root; // the transfer store loads here, on first use, and may read it
+	require_once($path_to_root.'/inventory/warehouse/includes/db/warehouse_transfers_db.inc');
 	$result = array('success' => false, 'message' => '', 'doc_type' => 'transfer', 'doc_no' => 0);
 
 	$from_loc = $suggestion['supply_warehouse'];

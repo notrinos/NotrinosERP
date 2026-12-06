@@ -3,6 +3,8 @@
  * Restricted browser recovery for the fixed Employee Training Assignment.
  */
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
+require_once(__DIR__.'/employee_person_worker_db.inc');
+require_once(__DIR__.'/lifecycle_training_assignment_command_db.inc');
 if (!defined('HRM_LIFECYCLE_TRAINING_ASSIGNMENT_BROWSER_SESSION_NAMESPACE'))
     define('HRM_LIFECYCLE_TRAINING_ASSIGNMENT_BROWSER_SESSION_NAMESPACE', 'hrm_lifecycle_training_assignment_idempotency');
 

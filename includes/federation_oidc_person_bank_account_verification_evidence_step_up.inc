@@ -13,6 +13,7 @@
  */
 require_once(__DIR__.'/../includes/federation_oidc_route_helpers.inc');
 require_once(__DIR__.'/../includes/value_helpers.inc');
+require_once(__DIR__.'/../hrm/includes/db/person_bank_account_verification_request_db.inc');
 
 if (!defined('FEDERATION_OIDC_BANK_ACCOUNT_VERIFICATION_EVIDENCE_STEP_UP_CSRF_TTL'))
     define('FEDERATION_OIDC_BANK_ACCOUNT_VERIFICATION_EVIDENCE_STEP_UP_CSRF_TTL', 600);

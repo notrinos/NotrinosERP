@@ -2,6 +2,7 @@
 /** HRM-FND-004 governed bank account-verification-evidence browser boundary policy. */
 require_once(__DIR__.'/../includes/value_helpers.inc');
 require_once(__DIR__.'/hrm_step_up_route.inc');
+require_once(__DIR__.'/../hrm/includes/db/person_bank_account_verification_request_db.inc');
 if (!defined('HRM_BANK_ACCOUNT_VERIFICATION_EVIDENCE_ROUTE_DB_VERSION')) define('HRM_BANK_ACCOUNT_VERIFICATION_EVIDENCE_ROUTE_DB_VERSION','1.0.308');
 if (!defined('HRM_BANK_ACCOUNT_VERIFICATION_EVIDENCE_ROUTE_MAX_QUERY_BYTES')) define('HRM_BANK_ACCOUNT_VERIFICATION_EVIDENCE_ROUTE_MAX_QUERY_BYTES',8192);
 if (!defined('HRM_BANK_ACCOUNT_VERIFICATION_EVIDENCE_ROUTE_MAX_CODE_BYTES')) define('HRM_BANK_ACCOUNT_VERIFICATION_EVIDENCE_ROUTE_MAX_CODE_BYTES',4096);

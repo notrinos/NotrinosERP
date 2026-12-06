@@ -628,6 +628,9 @@ function prepare_material_request_purchase_order($request_id, $supplier_id, $ord
 
 /** Post and link the locked source atomically; callers own direct-policy or actual approved-draft admission. */
 function write_material_request_purchase_order($snapshot, $approval_draft_id = 0) {
+	global $path_to_root; // the material core and purchase-order approval files load here and may read it
+	require_once $path_to_root.'/inventory/warehouse/includes/db/warehouse_material_core_db.inc';
+	require_once $path_to_root.'/inventory/warehouse/includes/db/warehouse_material_po_approval_db.inc';
 	if (empty($GLOBALS['transaction_level']))
 		throw new RuntimeException('Material purchase linkage requires an owning transaction.');
 	$cart = $snapshot['cart'];

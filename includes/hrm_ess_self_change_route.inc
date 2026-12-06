@@ -1,6 +1,7 @@
 <?php
 /** HRM-ESS-001 reauthenticated, CSRF-protected current-user self-change browser boundary. */
 require_once(__DIR__.'/../includes/value_helpers.inc');
+require_once(__DIR__.'/../hrm/includes/db/employee_compatibility_projector_db.inc');
 if (!defined('HRM_ESS_SELF_CHANGE_ROUTE_DB_VERSION')) define('HRM_ESS_SELF_CHANGE_ROUTE_DB_VERSION','1.0.450');
 if (!defined('HRM_ESS_SELF_CHANGE_ROUTE_ATTEMPT_KEY')) define('HRM_ESS_SELF_CHANGE_ROUTE_ATTEMPT_KEY','hrm_ess_self_change_route_attempts');
 if (!defined('HRM_ESS_SELF_CHANGE_ROUTE_MAX_ATTEMPTS')) define('HRM_ESS_SELF_CHANGE_ROUTE_MAX_ATTEMPTS',5);

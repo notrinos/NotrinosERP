@@ -8,6 +8,8 @@
  * identity or direct probation_end_date mutation fallback is permitted.
  */
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
+require_once(__DIR__.'/employee_person_worker_db.inc');
+require_once(__DIR__.'/lifecycle_probation_schedule_command_db.inc');
 $hrm_lifecycle_probation_schedule_browser_root = isset($path_to_root)
     ? $path_to_root : dirname(dirname(dirname(__DIR__)));
 $hrm_lifecycle_probation_schedule_browser_dependencies = array(

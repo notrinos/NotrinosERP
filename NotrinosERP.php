@@ -13,18 +13,19 @@ if (!isset($path_to_root) || isset($_GET['path_to_root']) || isset($_POST['path_
 	die('Restricted access');
 
 include_once($path_to_root.'/applications/application.php');
-include_once($path_to_root.'/applications/crm.php');
 include_once($path_to_root.'/applications/customers.php');
 include_once($path_to_root.'/applications/suppliers.php');
 include_once($path_to_root.'/applications/inventory.php');
 include_once($path_to_root.'/applications/fixed_assets.php');
 include_once($path_to_root.'/applications/manufacturing.php');
-include_once($path_to_root.'/applications/tracking.php');
 include_once($path_to_root.'/applications/generalledger.php');
-include_once($path_to_root.'/applications/hrm.php');
 include_once($path_to_root.'/applications/setup.php');
 include_once($path_to_root.'/applications/store.php');
 include_once($path_to_root.'/installed_extensions.php');
+// First-party modules (crm/, hrm/, tracking/ ...) declare their tabs in <folder>/module.json. Their classes load before
+// the session starts, so a menu kept in the session is restored with them.
+require_once($path_to_root.'/includes/module_registry.inc');
+module_applications_load();
 
 class NotrinosErp {
 	public $user;
@@ -75,23 +76,37 @@ class NotrinosErp {
 		$this->menu->add_item(_('Main Menu'), 'index.php');
 		$this->menu->add_item(_('Logout'), '/account/access/logout.php');
 		$this->applications = array();
-		if (@$SysPrefs->prefs['use_crm'])
-			$this->add_application(new CrmApp());
-		$this->add_application(new CustomersApp());
-		$this->add_application(new SuppliersApp());
-		$this->add_application(new InventoryApp());
-		if ($SysPrefs->prefs['use_manufacturing'])
-			$this->add_application(new ManufacturingApp());
-		if ($SysPrefs->prefs['use_fixed_assets'])
-			$this->add_application(new AssetsApp());
-		$this->add_application(new DimensionsApp());
-		$this->add_application(new GeneralLedgerApp());
-		if ($SysPrefs->prefs['use_hrm'])
-			$this->add_application(new HrmApp());
+		foreach ($this->tab_order() as $tab)
+			if ($tab['switch'] === '' || !empty($SysPrefs->prefs[$tab['switch']]))
+				$this->add_application(new $tab['class']());
 
 		hook_invoke_all('install_tabs', $this);
 		
 		$this->add_application(new SetupApp());
 		$this->add_application(new StoreApp());
+	}
+
+	/**
+	 * The core tabs and the tabs of the enabled first-party modules, ordered by position. Extension tabs and the
+	 * Setup and Store tabs come after them.
+	 *
+	 * @return array<int,array{position:int,class:string,switch:string}>
+	 */
+	function tab_order() {
+		$tabs = array(
+			array('position' => 20, 'class' => 'CustomersApp', 'switch' => ''),
+			array('position' => 30, 'class' => 'SuppliersApp', 'switch' => ''),
+			array('position' => 40, 'class' => 'InventoryApp', 'switch' => ''),
+			array('position' => 50, 'class' => 'ManufacturingApp', 'switch' => 'use_manufacturing'),
+			array('position' => 60, 'class' => 'AssetsApp', 'switch' => 'use_fixed_assets'),
+			array('position' => 80, 'class' => 'GeneralLedgerApp', 'switch' => ''),
+		);
+		foreach (module_applications_load() as $application)
+			if (module_enabled($application['module']))
+				$tabs[] = array('position' => $application['position'], 'class' => $application['class'], 'switch' => '');
+		usort($tabs, function ($first, $second) {
+			return $first['position'] - $second['position'];
+		});
+		return $tabs;
 	}
 }

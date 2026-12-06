@@ -7,6 +7,7 @@
  * identity link, login/session, revocation or elevated-assurance authority.
  */
 
+
 /** Validate the exact non-secret output of the pinned OIDC verifier adaptor. */
 function federation_oidc_verified_decision_candidate($candidate)
 {

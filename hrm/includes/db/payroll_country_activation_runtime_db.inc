@@ -8,6 +8,7 @@
  */
 require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
+require_once(__DIR__.'/migration_readiness_db.inc');
 $pay_ctry_002_runtime_root = isset($path_to_root) ? $path_to_root : dirname(dirname(dirname(__DIR__)));
 if (!function_exists('pay_ctry_002_validate_runtime_snapshot')) include_once($pay_ctry_002_runtime_root.'/includes/payroll_country_activation_contract.inc');
 if (!function_exists('current_user_id_or_zero')) include_once($pay_ctry_002_runtime_root.'/hrm/includes/db/payroll_country_activation_db.inc');

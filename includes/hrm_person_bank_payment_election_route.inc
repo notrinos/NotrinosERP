@@ -2,6 +2,7 @@
 /** HRM-FND-004 governed bank-payment-election browser boundary policy. */
 require_once(__DIR__.'/../includes/value_helpers.inc');
 require_once(__DIR__.'/hrm_step_up_route.inc');
+require_once(__DIR__.'/../hrm/includes/db/person_bank_account_payment_election_db.inc');
 if (!defined('HRM_BANK_PAYMENT_ELECTION_ROUTE_DB_VERSION')) define('HRM_BANK_PAYMENT_ELECTION_ROUTE_DB_VERSION','1.0.312');
 if (!defined('HRM_BANK_PAYMENT_ELECTION_ROUTE_MAX_QUERY_BYTES')) define('HRM_BANK_PAYMENT_ELECTION_ROUTE_MAX_QUERY_BYTES',8192);
 if (!defined('HRM_BANK_PAYMENT_ELECTION_ROUTE_MAX_CODE_BYTES')) define('HRM_BANK_PAYMENT_ELECTION_ROUTE_MAX_CODE_BYTES',4096);

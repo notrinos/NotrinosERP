@@ -20,6 +20,8 @@ include_once($path_to_root . '/hrm/includes/db/employee_person_worker_db.inc');
 include_once($path_to_root . '/hrm/includes/db/lifecycle_transfer_browser_db.inc');
 include_once($path_to_root . '/hrm/includes/db/lifecycle_transfer_task_browser_db.inc');
 include_once($path_to_root . '/hrm/includes/db/lifecycle_transfer_task_document_browser_db.inc');
+require_once(__DIR__.'/../includes/db/lifecycle_transfer_command_db.inc');
+require_once(__DIR__.'/../includes/db/work_authorization_db.inc');
 
 /**
  * Resolve one Employee Transfer selector label at the page-level instant.

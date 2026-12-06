@@ -2,6 +2,7 @@
 /** HRM-FND-004 governed identifier-verification-evidence browser boundary policy. */
 require_once(__DIR__.'/../includes/value_helpers.inc');
 require_once(__DIR__.'/hrm_step_up_route.inc');
+require_once(__DIR__.'/../hrm/includes/db/person_identifier_verification_request_db.inc');
 if (!defined('HRM_IDENTIFIER_VERIFICATION_EVIDENCE_ROUTE_DB_VERSION')) define('HRM_IDENTIFIER_VERIFICATION_EVIDENCE_ROUTE_DB_VERSION','1.0.297');
 if (!defined('HRM_IDENTIFIER_VERIFICATION_EVIDENCE_ROUTE_MAX_QUERY_BYTES')) define('HRM_IDENTIFIER_VERIFICATION_EVIDENCE_ROUTE_MAX_QUERY_BYTES',8192);
 if (!defined('HRM_IDENTIFIER_VERIFICATION_EVIDENCE_ROUTE_MAX_CODE_BYTES')) define('HRM_IDENTIFIER_VERIFICATION_EVIDENCE_ROUTE_MAX_CODE_BYTES',4096);

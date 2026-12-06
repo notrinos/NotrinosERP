@@ -1,6 +1,7 @@
 <?php
 /** HRM-FND-004 Person bank payment-election browser read/intent helpers. */
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
+require_once(__DIR__.'/person_bank_account_payment_election_db.inc');
 $hrm_bank_payment_election_browser_root = isset($path_to_root) ? $path_to_root : dirname(dirname(dirname(__DIR__)));
 $hrm_bank_payment_election_browser_command = $hrm_bank_payment_election_browser_root.'/hrm/includes/db/person_bank_account_payment_election_db.inc';
 if (is_file($hrm_bank_payment_election_browser_command)) include_once($hrm_bank_payment_election_browser_command);

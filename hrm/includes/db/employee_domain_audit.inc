@@ -3,7 +3,7 @@
  * PAY-AUD-001 minimized employee-profile and cascade audit adapter.
  */
 
-include_once($path_to_root.'/includes/db/domain_audit_db.inc');
+include_once(__DIR__.'/../../../includes/db/domain_audit_db.inc');
 
 /**
  * Read one employee row without joined display fields.

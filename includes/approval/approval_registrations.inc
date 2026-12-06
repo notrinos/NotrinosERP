@@ -20,31 +20,11 @@
 	it reads the registered types, and get_systype_db_info() calls it before
 	it refuses a type, so a type registered by a deferred file is found.
 
-	The files listed below the sales registration came in through the module
-	registrations before. Pages and helpers still call their functions without
-	including them, so they stay on every page.
+	The HRM, warehouse transfer and requisition files the module registrations
+	brought in load where they are used: each caller includes what it calls.
 ***********************************************************************/
 
-include_once($path_to_root . '/inventory/warehouse/includes/db/warehouse_transfers_db.inc');
 include_once($path_to_root . '/includes/approval/registrations/sales_approval.inc');
-include_once($path_to_root . '/purchasing/includes/db/purch_requisition_reopen_db.inc');
-include_once($path_to_root . '/hrm/includes/db/lifecycle_separation_command_db.inc');
-include_once($path_to_root . '/hrm/includes/db/employee_db.inc');
-include_once($path_to_root . '/hrm/includes/db/employee_history_db.inc');
-include_once($path_to_root . '/hrm/includes/db/employee_salary_db.inc');
-include_once($path_to_root . '/hrm/includes/hrm_constants.inc');
-include_once($path_to_root . '/hrm/includes/db/person_identifier_verification_request_db.inc');
-include_once($path_to_root . '/hrm/includes/db/person_bank_account_verification_request_db.inc');
-include_once($path_to_root . '/hrm/includes/db/person_bank_account_payment_election_db.inc');
-include_once($path_to_root . '/hrm/includes/db/lifecycle_transfer_command_db.inc');
-include_once($path_to_root . '/hrm/includes/db/lifecycle_salary_revision_command_db.inc');
-include_once($path_to_root . '/hrm/includes/db/lifecycle_training_assignment_command_db.inc');
-include_once($path_to_root . '/hrm/includes/db/lifecycle_confirmation_command_db.inc');
-include_once($path_to_root . '/hrm/includes/db/lifecycle_probation_schedule_command_db.inc');
-include_once($path_to_root . '/hrm/includes/db/lifecycle_promotion_command_db.inc');
-include_once($path_to_root . '/hrm/includes/db/lifecycle_suspension_command_db.inc');
-include_once($path_to_root . '/hrm/includes/db/lifecycle_reinstatement_command_db.inc');
-include_once($path_to_root . '/hrm/includes/db/lifecycle_hire_payload_db.inc');
 
 /**
  * Returns the approval files that load on first use, in the order the bootstrap loaded them before.

@@ -3,6 +3,7 @@
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
 include_once(dirname(__FILE__).'/payroll_run_adapter.inc');
 include_once(dirname(__FILE__).'/../db/payroll_run_governance_db.inc');
+require_once(__DIR__.'/../db/employee_db.inc');
 
 /** Reverify normalized immutable scope before calculating one claimed employee. */
 function hrm_pay_core_009_reverify_item_scope(array $run,array $item,&$error=null)

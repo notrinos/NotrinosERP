@@ -275,7 +275,7 @@ function hrm_payroll_designer_formula_engine() {
     if ($engine !== null)
         return $engine;
 
-    require_once($path_to_root.'/includes/formula/formula_bootstrap.inc');
+    require_once(__DIR__.'/../../includes/formula/formula_bootstrap.inc');
     // The parser reads IF(...) as a condition only when IF is registered.
     $allowed = array_flip(array_merge(hrm_payroll_designer_formula_functions(), array('IF')));
     $functions = new Formula_Registry_FunctionRegistry();

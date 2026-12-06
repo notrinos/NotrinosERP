@@ -1,6 +1,7 @@
 <?php
 /** HRM-FND-004 verification-request browser continuation read helpers. */
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
+require_once(__DIR__.'/person_identifier_verification_request_db.inc');
 $hrm_identifier_request_browser_root = isset($path_to_root) ? $path_to_root : dirname(dirname(dirname(__DIR__)));
 $hrm_identifier_request_browser_command = $hrm_identifier_request_browser_root.'/hrm/includes/db/person_identifier_verification_request_db.inc';
 if (is_file($hrm_identifier_request_browser_command)) include_once($hrm_identifier_request_browser_command);

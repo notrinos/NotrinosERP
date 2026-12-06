@@ -180,6 +180,7 @@ function combo_input($name, $selected_id, $sql, $valfield, $namefield, $options=
 	if($result = isset($opts['employee_selector_rows']) ? true : db_query($sql)) {
 		$employee_batch_rows = isset($opts['employee_selector_rows']) ? $opts['employee_selector_rows'] : null;
 		if (isset($opts['employee_name_batch'])) {
+			require_once($GLOBALS['path_to_root'].'/hrm/includes/db/employee_person_worker_db.inc');
 			if ($employee_batch_rows === null) {
 				$employee_batch_rows = array();
 				while ($contact_row = db_fetch($result))

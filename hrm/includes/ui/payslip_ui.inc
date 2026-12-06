@@ -10,6 +10,11 @@
 	See the License here <http://www.gnu.org/licenses/gpl-3.0.html>.
 ***********************************************************************/
 
+require_once(__DIR__.'/../db/employee_db.inc');
+require_once(__DIR__.'/../db/employee_person_worker_db.inc');
+require_once(__DIR__.'/../hrm_constants.inc');
+require_once(__DIR__.'/../hrm_security.inc');
+
 /**
  * Resolve one Payslip Entry Employee selector label at the page-level instant.
  *

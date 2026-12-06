@@ -472,7 +472,7 @@ function dimension_category_policy_validate($input)
 	$errors = array();
 	$purposes = dimension_category_policy_purposes();
 	$axes = array();
-	$hrm_enabled = (int)get_company_pref('use_hrm') === 1;
+	$hrm_enabled = module_enabled('hrm');
 	$enabled_axes = (int)get_company_pref('use_dimension');
 	foreach (dimension_category_policy_axes() as $axis) {
 		$entry = isset($input['axes'][$axis]) && is_array($input['axes'][$axis])

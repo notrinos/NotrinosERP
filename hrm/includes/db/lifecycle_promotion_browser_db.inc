@@ -7,6 +7,11 @@
  * submit_hrm_lifecycle_employee_promotion() and its final checker executor.
  */
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
+require_once(__DIR__.'/employee_assignment_db.inc');
+require_once(__DIR__.'/employee_db.inc');
+require_once(__DIR__.'/employee_employment_db.inc');
+require_once(__DIR__.'/employee_person_worker_db.inc');
+require_once(__DIR__.'/lifecycle_promotion_command_db.inc');
 $hrm_lifecycle_promotion_browser_root = isset($path_to_root)
     ? $path_to_root : dirname(dirname(dirname(__DIR__)));
 $hrm_lifecycle_promotion_browser_dependencies = array(

@@ -525,6 +525,8 @@ function execute_approved_compensation_go_live($draft_data,$reserved_trans_no,$d
 /** Three-party activation: maker, checker and executor must all differ. */
 function hrm_cmp_001_execute_cutover($cutover_plan_id,&$error=null)
 {
+    global $path_to_root; // the employee data layer loads here, on first use, and may read it
+    require_once(__DIR__.'/employee_db.inc');
     $error=null;
     $actor=current_user_id_or_zero();
     if($actor<=0||!current_user_has_access('SA_HRM_EXECUTE_COMPENSATION')){

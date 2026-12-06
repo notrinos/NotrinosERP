@@ -8,6 +8,9 @@
  * lifecycle commands and their independent final checker executors.
  */
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
+require_once(__DIR__.'/employee_assignment_db.inc');
+require_once(__DIR__.'/employee_employment_db.inc');
+require_once(__DIR__.'/employee_person_worker_db.inc');
 $hrm_service_state_browser_root = isset($path_to_root) ? $path_to_root : dirname(dirname(dirname(__DIR__)));
 $hrm_service_state_browser_dependencies = array(
     '/hrm/includes/db/lifecycle_suspension_command_db.inc',

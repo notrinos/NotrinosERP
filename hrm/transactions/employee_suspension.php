@@ -12,6 +12,7 @@ include_once($path_to_root . '/hrm/includes/hrm_ui.inc');
 include_once($path_to_root . '/hrm/includes/hrm_security.inc');
 include_once($path_to_root . '/hrm/includes/db/employee_person_worker_db.inc');
 include_once($path_to_root . '/hrm/includes/db/lifecycle_service_state_browser_db.inc');
+require_once(__DIR__.'/../includes/db/lifecycle_suspension_command_db.inc');
 
 function employee_suspension_authoritative_employee_list($row) {
     global $employee_suspension_selector_as_of;

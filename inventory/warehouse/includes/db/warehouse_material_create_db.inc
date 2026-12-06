@@ -2,6 +2,7 @@
 /** Native demand construction retains number, source and review custody atomically. */
 require_once(__DIR__.'/../../../../includes/db/query_rows.inc');
 require_once __DIR__.'/warehouse_material_header_db.inc';
+require_once(__DIR__.'/../../../../purchasing/includes/db/purch_requisition_header_db.inc');
 
 /** Keep standalone and paired requisition authority explicit at construction. */
 function material_create_context($paired)

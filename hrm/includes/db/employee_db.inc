@@ -10,23 +10,23 @@
 	See the License here <http://www.gnu.org/licenses/gpl-3.0.html>.
 ***********************************************************************/
 
-include_once($path_to_root . '/admin/db/attachments_db.inc');
-include_once($path_to_root . '/includes/attachment_service.inc');
-include_once($path_to_root . '/hrm/includes/hrm_security.inc');
-include_once($path_to_root . '/hrm/includes/db/employee_domain_audit.inc');
-include_once($path_to_root . '/hrm/includes/db/employee_person_worker_db.inc');
-include_once($path_to_root . '/hrm/includes/db/legal_entity_db.inc');
-include_once($path_to_root . '/hrm/includes/db/organization_unit_db.inc');
-include_once($path_to_root . '/hrm/includes/db/employee_employment_db.inc');
-include_once($path_to_root . '/hrm/includes/db/employee_contract_db.inc');
-include_once($path_to_root . '/hrm/includes/db/employee_assignment_db.inc');
-include_once($path_to_root . '/hrm/includes/db/employee_person_sensitive_db.inc');
-include_once($path_to_root . '/hrm/includes/db/employee_person_bank_db.inc');
-include_once($path_to_root . '/hrm/includes/db/employee_person_private_profile_db.inc');
-include_once($path_to_root . '/hrm/includes/db/employee_employment_rehire_db.inc');
-include_once($path_to_root . '/hrm/includes/db/employee_projection_command_db.inc');
-include_once($path_to_root . '/hrm/includes/db/employee_projection_control_db.inc');
-include_once($path_to_root . '/hrm/includes/db/hrm_tracking_reference_writer_db.inc');
+include_once(__DIR__.'/../../../admin/db/attachments_db.inc');
+include_once(__DIR__.'/../../../includes/attachment_service.inc');
+include_once(__DIR__.'/../hrm_security.inc');
+include_once(__DIR__.'/employee_domain_audit.inc');
+include_once(__DIR__.'/employee_person_worker_db.inc');
+include_once(__DIR__.'/legal_entity_db.inc');
+include_once(__DIR__.'/organization_unit_db.inc');
+include_once(__DIR__.'/employee_employment_db.inc');
+include_once(__DIR__.'/employee_contract_db.inc');
+include_once(__DIR__.'/employee_assignment_db.inc');
+include_once(__DIR__.'/employee_person_sensitive_db.inc');
+include_once(__DIR__.'/employee_person_bank_db.inc');
+include_once(__DIR__.'/employee_person_private_profile_db.inc');
+include_once(__DIR__.'/employee_employment_rehire_db.inc');
+include_once(__DIR__.'/employee_projection_command_db.inc');
+include_once(__DIR__.'/employee_projection_control_db.inc');
+include_once(__DIR__.'/hrm_tracking_reference_writer_db.inc');
 
 /**
  * Enhanced Employee CRUD

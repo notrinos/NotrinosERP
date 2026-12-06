@@ -13,6 +13,7 @@
  */
 require_once(__DIR__.'/../includes/federation_oidc_route_helpers.inc');
 require_once(__DIR__.'/../includes/value_helpers.inc');
+require_once(__DIR__.'/../hrm/includes/db/person_identifier_verification_request_db.inc');
 
 if (!defined('FEDERATION_OIDC_IDENTIFIER_SUPERSESSION_STEP_UP_CSRF_TTL'))
     define('FEDERATION_OIDC_IDENTIFIER_SUPERSESSION_STEP_UP_CSRF_TTL', 600);

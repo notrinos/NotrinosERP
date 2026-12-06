@@ -19,6 +19,7 @@ include_once($path_to_root . '/hrm/includes/db/employee_person_worker_db.inc');
 include_once($path_to_root . '/hrm/includes/db/lifecycle_separation_browser_db.inc');
 include_once($path_to_root . '/hrm/includes/db/lifecycle_separation_task_browser_db.inc');
 include_once($path_to_root . '/hrm/includes/db/lifecycle_separation_task_document_browser_db.inc');
+require_once(__DIR__.'/../includes/db/lifecycle_separation_command_db.inc');
 
 /**
  * Calculate years of service for read-only EOS preview only.

@@ -2,6 +2,8 @@
 /** HRM-FND-004 governed identifier supersession command. */
 require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
+require_once(__DIR__.'/employee_person_sensitive_db.inc');
+require_once(__DIR__.'/person_identifier_verification_request_db.inc');
 $hrm_identifier_supersession_root = isset($path_to_root) ? $path_to_root : dirname(dirname(dirname(__DIR__)));
 foreach (array(
     '/hrm/includes/db/employee_person_sensitive_db.inc',

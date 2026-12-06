@@ -1,0 +1,7 @@
+{
+	"id": "crm",
+	"name": "CRM (Customer Relationship Management)",
+	"bootstrap": [],
+	"switch": "use_crm",
+	"applications": [{"class": "CrmApp", "file": "includes/crm_application.inc", "position": 10}]
+}

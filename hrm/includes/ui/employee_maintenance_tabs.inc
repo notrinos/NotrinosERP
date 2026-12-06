@@ -10,6 +10,13 @@
 	See the License here <http://www.gnu.org/licenses/gpl-3.0.html>.
 ***********************************************************************/
 
+require_once(__DIR__.'/../db/employee_db.inc');
+require_once(__DIR__.'/../db/employee_salary_db.inc');
+require_once(__DIR__.'/../hrm_constants.inc');
+require_once(__DIR__.'/../hrm_security.inc');
+require_once(__DIR__.'/../payroll_formula_policy.inc');
+require_once(__DIR__.'/../../../includes/attachment_service.inc');
+
 /** Tab handlers and rendering used by Employee Maintenance. */
 
 //======================================================================
