@@ -43,8 +43,8 @@ final class CoreNotificationProviders
 		require_once(__DIR__.'/../../../includes/approval_notification_provider.inc');
 		require_once(__DIR__.'/../../../includes/purchase_notification_provider.inc');
 		require_once(__DIR__.'/../../../includes/sales_notification_provider.inc');
-		require_once(__DIR__.'/../../../includes/hrm_notification_provider.inc');
-		require_once(__DIR__.'/../../../includes/payroll_regulatory_update_notification_provider.inc');
+		require_once(__DIR__.'/../../../hrm/includes/hrm_notification_provider.inc');
+		require_once(__DIR__.'/../../../hrm/includes/payroll/payroll_regulatory_update_notification_provider.inc');
 
 		$user_id = (int)$_SESSION['wa_current_user']->user;
 		$access = (int)$_SESSION['wa_current_user']->access;

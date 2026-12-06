@@ -3,7 +3,7 @@
 require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
 include_once(dirname(__FILE__).'/payroll_api_runtime_db.inc');
-include_once($path_to_root.'/includes/payroll_api_http_readonly.inc');
+include_once($path_to_root.'/hrm/includes/payroll/payroll_api_http_readonly.inc');
 
 function pay_api_001_record_read_request_audit(array $event,&$error=null)
 {

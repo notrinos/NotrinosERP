@@ -2,7 +2,7 @@
 /** S39 initial independent selection and negative events; no correction or financial authority. */
 require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once dirname(__FILE__).'/payroll_native_producer_db.inc';
-require_once dirname(dirname(dirname(dirname(__FILE__)))).'/includes/payroll_native_selection_admission.inc';
+require_once dirname(dirname(dirname(dirname(__FILE__)))).'/hrm/includes/payroll/payroll_native_selection_admission.inc';
 
 /** Use current committed audit reads only for the next owned selection transaction. */
 function pay_glb_001_native_selection_begin(&$error=null)

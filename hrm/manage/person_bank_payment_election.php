@@ -10,7 +10,7 @@ $path_to_root='../..';
 /* Reject and canonicalize malformed callback-shaped GETs before session/bootstrap output can commit headers.
  * This preflight performs no authentication, OIDC completion, DB access, or mutation. Valid callbacks
  * remain behind the authenticated session boundary below. */
-include_once($path_to_root.'/includes/hrm_person_bank_payment_election_route.inc');
+include_once($path_to_root.'/hrm/includes/hrm_person_bank_payment_election_route.inc');
 if($bank_payment_election_raw_method==='GET' && isset($_GET['state'])
     && !is_array(hrm_bank_payment_election_route_parse_callback($bank_payment_election_raw_method,$bank_payment_election_raw_query))){
     federation_oidc_route_security_headers(FEDERATION_OIDC_ROUTE_CSP_STEP_UP);
@@ -25,7 +25,7 @@ include_once($path_to_root.'/hrm/includes/hrm_constants.inc');
 include_once($path_to_root.'/hrm/includes/db/person_bank_account_payment_election_db.inc');
 include_once($path_to_root.'/hrm/includes/db/person_bank_account_payment_election_browser_db.inc');
 include_once($path_to_root.'/includes/federation_oidc_person_bank_payment_election_step_up.inc');
-include_once($path_to_root.'/includes/hrm_person_bank_payment_election_route.inc');
+include_once($path_to_root.'/hrm/includes/hrm_person_bank_payment_election_route.inc');
 
 federation_oidc_route_security_headers(FEDERATION_OIDC_ROUTE_CSP_STEP_UP);
 $now=time();

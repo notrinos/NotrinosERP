@@ -2,7 +2,7 @@
 /** PAY-ECO-001 signed/reproducible artifact-admission writer. */
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
 require_once(__DIR__.'/../../../includes/db/query_rows.inc');
-include_once($path_to_root.'/includes/payroll_pack_marketplace_contract.inc');
+include_once($path_to_root.'/hrm/includes/payroll/payroll_pack_marketplace_contract.inc');
 include_once(dirname(__FILE__).'/payroll_pack_marketplace_sandbox_db.inc');
 
 function pay_eco_001_artifact_admission_iso($sql_value,&$error)

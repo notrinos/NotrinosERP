@@ -2,7 +2,7 @@
 /** PAY-CTRY-001 site-level trust, verification and immutable pack registration. */
 require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
-include_once($path_to_root.'/includes/payroll_country_pack_verifier.inc');
+include_once($path_to_root.'/hrm/includes/payroll/payroll_country_pack_verifier.inc');
 include_once(dirname(__FILE__).'/payroll_country_pack_schema_db.inc');
 
 function pay_ctry_001_site_company_ok()

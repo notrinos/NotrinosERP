@@ -11,11 +11,11 @@
  */
 require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
-include_once($path_to_root.'/includes/payroll_payment_contract.inc');
+include_once($path_to_root.'/hrm/includes/payroll/payroll_payment_contract.inc');
 include_once($path_to_root.'/hrm/includes/db/payroll_result_approval_governance_db.inc');
 include_once($path_to_root.'/hrm/includes/db/person_bank_account_payment_instruction_binding_db.inc');
 include_once($path_to_root.'/hrm/includes/db/payroll_country_activation_runtime_db.inc');
-include_once($path_to_root.'/includes/payroll_country_capability_contract.inc');
+include_once($path_to_root.'/hrm/includes/payroll/payroll_country_capability_contract.inc');
 include_once($path_to_root.'/includes/db/domain_audit_db.inc');
 
 function pay_pmt_001_runtime_fail(&$error,$code){$error=$code;return false;}

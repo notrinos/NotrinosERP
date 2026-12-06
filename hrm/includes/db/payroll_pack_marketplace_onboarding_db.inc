@@ -2,7 +2,7 @@
 /** PAY-ECO-001 append-only partner onboarding writers. */
 require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
-include_once($path_to_root.'/includes/payroll_pack_marketplace_contract.inc');
+include_once($path_to_root.'/hrm/includes/payroll/payroll_pack_marketplace_contract.inc');
 include_once(dirname(__FILE__).'/payroll_country_pack_db.inc');
 if(!function_exists('append_domain_audit_event'))include_once($path_to_root.'/includes/db/domain_audit_db.inc');
 

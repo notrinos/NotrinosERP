@@ -9,11 +9,11 @@
  */
 require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
-include_once($path_to_root.'/includes/payroll_assistant_contract.inc');
-include_once($path_to_root.'/includes/payroll_assistant_grounding_contract.inc');
-include_once($path_to_root.'/includes/payroll_assistant_baseline_contract.inc');
-include_once($path_to_root.'/includes/payroll_assistant_operational_contract.inc');
-include_once($path_to_root.'/includes/payroll_assistant_runtime_adapter.inc');
+include_once($path_to_root.'/hrm/includes/payroll/payroll_assistant_contract.inc');
+include_once($path_to_root.'/hrm/includes/payroll/payroll_assistant_grounding_contract.inc');
+include_once($path_to_root.'/hrm/includes/payroll/payroll_assistant_baseline_contract.inc');
+include_once($path_to_root.'/hrm/includes/payroll/payroll_assistant_operational_contract.inc');
+include_once($path_to_root.'/hrm/includes/payroll/payroll_assistant_runtime_adapter.inc');
 include_once($path_to_root.'/hrm/includes/db/hrm_analytics_headcount_db.inc');
 
 /** @return false */

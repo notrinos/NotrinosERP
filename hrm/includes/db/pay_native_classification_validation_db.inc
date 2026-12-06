@@ -24,7 +24,7 @@
  * PHP 5.6 compatible.
  */
 require_once __DIR__.'/../../../tracking/includes/tracking_validation_contract.inc';
-require_once __DIR__.'/../../../includes/payroll_journal_contract.inc';
+require_once __DIR__.'/../../../hrm/includes/payroll/payroll_journal_contract.inc';
 
 if (!defined('PAY_NATIVE_CLASSIFICATION_VERSION'))
 	define('PAY_NATIVE_CLASSIFICATION_VERSION', '1.0');

@@ -9,7 +9,7 @@
 require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
 if (!function_exists('pay_ctry_007_validate_audience'))
-    include_once(__DIR__.'/../../../includes/payroll_regulatory_update_contract.inc');
+    include_once(__DIR__.'/../../../hrm/includes/payroll/payroll_regulatory_update_contract.inc');
 if (!function_exists('pay_ctry_007_schema_columns'))
     include_once(__DIR__.'/payroll_regulatory_update_schema_db.inc');
 if (!function_exists('append_domain_audit_event'))

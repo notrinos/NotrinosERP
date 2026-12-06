@@ -2,9 +2,9 @@
 /** PAY-ECO-001 explicit catalog publication writer and read-only runtime metadata. */
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
 require_once(__DIR__.'/../../../includes/db/query_rows.inc');
-include_once($path_to_root.'/includes/payroll_pack_marketplace_contract.inc');
-include_once($path_to_root.'/includes/payroll_country_certification_contract.inc');
-include_once($path_to_root.'/includes/payroll_regulatory_update_contract.inc');
+include_once($path_to_root.'/hrm/includes/payroll/payroll_pack_marketplace_contract.inc');
+include_once($path_to_root.'/hrm/includes/payroll/payroll_country_certification_contract.inc');
+include_once($path_to_root.'/hrm/includes/payroll/payroll_regulatory_update_contract.inc');
 include_once(dirname(__FILE__).'/payroll_pack_marketplace_onboarding_db.inc');
 include_once(dirname(__FILE__).'/payroll_pack_marketplace_catalog_lifecycle_db.inc');
 

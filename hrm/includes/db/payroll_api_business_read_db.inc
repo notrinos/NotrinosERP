@@ -2,7 +2,7 @@
 /** PAY-API-001 governed payroll-period summary dispatcher and response-audit runtime. */
 require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
-include_once($path_to_root.'/includes/payroll_api_business_read.inc');
+include_once($path_to_root.'/hrm/includes/payroll/payroll_api_business_read.inc');
 include_once(dirname(__FILE__).'/payroll_api_runtime_db.inc');
 
 function pay_api_001_record_read_response_audit(array $event,&$error=null)

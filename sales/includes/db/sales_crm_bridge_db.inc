@@ -26,6 +26,7 @@
  * @package NotrinosERP
  * @subpackage Sales
  */
+require_once __DIR__.'/../../../includes/module_registry.inc';
 
 // ============================================================================
 // QUOTE ↔ OPPORTUNITY LINKING

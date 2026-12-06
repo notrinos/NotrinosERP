@@ -9,7 +9,7 @@
  */
 require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
-include_once($path_to_root.'/includes/payroll_journal_contract.inc');
+include_once($path_to_root.'/hrm/includes/payroll/payroll_journal_contract.inc');
 include_once($path_to_root.'/hrm/includes/db/payroll_result_approval_governance_db.inc');
 include_once($path_to_root.'/hrm/includes/db/migration_readiness_db.inc');
 include_once($path_to_root.'/includes/db/audit_trail_db.inc');

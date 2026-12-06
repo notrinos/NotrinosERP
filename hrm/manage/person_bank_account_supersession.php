@@ -13,7 +13,7 @@ include_once($path_to_root.'/hrm/includes/hrm_security.inc');
 include_once($path_to_root.'/hrm/includes/hrm_constants.inc');
 include_once($path_to_root.'/hrm/includes/db/person_bank_account_supersession_db.inc');
 include_once($path_to_root.'/includes/federation_oidc_person_bank_account_supersession_step_up.inc');
-include_once($path_to_root.'/includes/hrm_person_bank_account_supersession_route.inc');
+include_once($path_to_root.'/hrm/includes/hrm_person_bank_account_supersession_route.inc');
 
 federation_oidc_route_security_headers(FEDERATION_OIDC_ROUTE_CSP_STEP_UP);
 $now=time();

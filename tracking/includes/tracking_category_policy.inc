@@ -11,6 +11,7 @@
 ***********************************************************************/
 
 include_once(dirname(__FILE__).'/tracking_terms.inc');
+require_once(dirname(__FILE__).'/../../includes/module_registry.inc');
 
 /**
  * DIM-CFG-001: company Dimension category policy and axis transition preview.

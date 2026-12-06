@@ -9,8 +9,8 @@
 require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
 include_once($path_to_root.'/hrm/includes/db/hrm_analytics_headcount_db.inc');
-include_once($path_to_root.'/includes/hrm_analytics_employment_type_headcount_contract.inc');
-include_once($path_to_root.'/includes/hrm_analytics_department_employment_type_headcount_contract.inc');
+include_once($path_to_root.'/hrm/includes/hrm_analytics_employment_type_headcount_contract.inc');
+include_once($path_to_root.'/hrm/includes/hrm_analytics_department_employment_type_headcount_contract.inc');
 
 /** @return bool */
 function hrm_anl_001_department_employment_type_headcount_runtime_ready(&$error)

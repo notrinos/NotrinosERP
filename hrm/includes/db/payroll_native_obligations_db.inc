@@ -1,7 +1,7 @@
 <?php
 /** Internal financial-obligation checks; denial never rewrites payroll, payment, filing or GL custody. */
 require_once(__DIR__.'/../../../includes/db/query_rows.inc');
-require_once dirname(dirname(dirname(dirname(__FILE__)))).'/includes/payroll_journal_contract.inc';
+require_once dirname(dirname(dirname(dirname(__FILE__)))).'/hrm/includes/payroll/payroll_journal_contract.inc';
 
 /** Parse a signed two-place accounting value without floating-point arithmetic. */
 function pay_glb_001_native_finance_minor($decimal,&$error=null)

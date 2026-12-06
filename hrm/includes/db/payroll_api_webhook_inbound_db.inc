@@ -2,8 +2,8 @@
 /** PAY-API-001 fail-closed inbound signature verification and replay-protected receipt custody. */
 require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
-include_once($path_to_root.'/includes/payroll_api_webhook_inbound.inc');
-include_once($path_to_root.'/includes/payroll_api_contract.inc');
+include_once($path_to_root.'/hrm/includes/payroll/payroll_api_webhook_inbound.inc');
+include_once($path_to_root.'/hrm/includes/payroll/payroll_api_contract.inc');
 
 function pay_api_001_webhook_inbound_runtime_enabled(){ $v=current_database_version(); return $v!==false&&pay_api_001_webhook_inbound_verifier_allowed_for_database_version($v); }
 function pay_api_001_webhook_inbound_route_enabled(){ $v=current_database_version(); return $v!==false&&pay_api_001_webhook_inbound_route_allowed_for_database_version($v); }

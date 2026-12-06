@@ -6,7 +6,7 @@
  * No legacy preparation, CORE-009 relabelling, business approval or GL effect.
  */
 require_once(__DIR__.'/../../../includes/db/query_rows.inc');
-require_once dirname(dirname(dirname(dirname(__FILE__)))).'/includes/payroll_native_execution_admission.inc';
+require_once dirname(dirname(dirname(dirname(__FILE__)))).'/hrm/includes/payroll/payroll_native_execution_admission.inc';
 require_once dirname(__FILE__).'/payroll_calculation_governance_db.inc';
 require_once dirname(__FILE__).'/payroll_result_approval_governance_db.inc';
 require_once dirname(__FILE__).'/payroll_native_schema_db.inc';

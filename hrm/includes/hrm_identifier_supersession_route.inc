@@ -1,0 +1,94 @@
+<?php
+/** HRM-FND-004 governed identifier-supersession browser boundary policy. */
+require_once(__DIR__.'/../../includes/value_helpers.inc');
+require_once(__DIR__.'/hrm_step_up_route.inc');
+require_once(__DIR__.'/db/person_identifier_verification_request_db.inc');
+if (!defined('HRM_IDENTIFIER_SUPERSESSION_ROUTE_DB_VERSION')) define('HRM_IDENTIFIER_SUPERSESSION_ROUTE_DB_VERSION','1.0.295');
+if (!defined('HRM_IDENTIFIER_SUPERSESSION_ROUTE_MAX_QUERY_BYTES')) define('HRM_IDENTIFIER_SUPERSESSION_ROUTE_MAX_QUERY_BYTES',8192);
+if (!defined('HRM_IDENTIFIER_SUPERSESSION_ROUTE_MAX_CODE_BYTES')) define('HRM_IDENTIFIER_SUPERSESSION_ROUTE_MAX_CODE_BYTES',4096);
+if (!defined('HRM_IDENTIFIER_SUPERSESSION_ROUTE_ATTEMPT_KEY')) define('HRM_IDENTIFIER_SUPERSESSION_ROUTE_ATTEMPT_KEY','hrm_identifier_supersession_route_attempts');
+if (!defined('HRM_IDENTIFIER_SUPERSESSION_ROUTE_MAX_ATTEMPTS')) define('HRM_IDENTIFIER_SUPERSESSION_ROUTE_MAX_ATTEMPTS',8);
+if (!defined('HRM_IDENTIFIER_SUPERSESSION_ROUTE_ATTEMPT_WINDOW')) define('HRM_IDENTIFIER_SUPERSESSION_ROUTE_ATTEMPT_WINDOW',60);
+if (!defined('HRM_IDENTIFIER_SUPERSESSION_ROUTE_ASSURED_TTL')) define('HRM_IDENTIFIER_SUPERSESSION_ROUTE_ASSURED_TTL',300);
+
+function hrm_identifier_supersession_route_ready()
+{
+    if (!function_exists('get_company_pref')) return false;
+    return version_compare((string)get_company_pref('version_id', true), HRM_IDENTIFIER_SUPERSESSION_ROUTE_DB_VERSION, '>=');
+}
+
+function hrm_identifier_supersession_route_authenticated()
+{
+    return hrm_step_up_route_signed_in_with('hrm_identifier_verification_request_permission');
+}
+
+/** Exact OIDC callback parser; employee/action/return parameters are forbidden. */
+function hrm_identifier_supersession_route_parse_callback($method,$raw_query)
+{
+    return hrm_step_up_route_parse_callback($method,$raw_query,
+        HRM_IDENTIFIER_SUPERSESSION_ROUTE_MAX_QUERY_BYTES,HRM_IDENTIFIER_SUPERSESSION_ROUTE_MAX_CODE_BYTES);
+}
+
+function hrm_identifier_supersession_route_consume_attempt($now=null)
+{
+    return hrm_step_up_route_consume_attempt(HRM_IDENTIFIER_SUPERSESSION_ROUTE_ATTEMPT_KEY,
+        HRM_IDENTIFIER_SUPERSESSION_ROUTE_MAX_ATTEMPTS,HRM_IDENTIFIER_SUPERSESSION_ROUTE_ATTEMPT_WINDOW,$now);
+}
+
+function hrm_identifier_supersession_route_reset_attempts(){unset($_SESSION[HRM_IDENTIFIER_SUPERSESSION_ROUTE_ATTEMPT_KEY]);}
+
+function hrm_identifier_supersession_route_callback_path($script_name)
+{
+    return hrm_step_up_route_page_path($script_name,'/hrm/manage/identifier_supersession.php');
+}
+
+function hrm_identifier_supersession_route_local_path($script_name,$employee_ref,$result)
+{
+    return hrm_step_up_route_local_path(hrm_identifier_supersession_route_callback_path($script_name),$employee_ref,'step_up',$result,
+        array('assured','retry','failed','success'));
+}
+
+function hrm_identifier_supersession_route_redirect_local($script_name,$employee_ref,$result)
+{
+    return hrm_step_up_route_redirect(hrm_identifier_supersession_route_local_path($script_name,$employee_ref,$result));
+}
+
+/** Store only non-secret proof-of-step-up context; never store target identifier material. */
+function hrm_identifier_supersession_route_bind_assured($result,$now=null)
+{
+    return hrm_step_up_route_bind_assured('hrm_identifier_supersession_assured',$result,
+        array(HRM_IDENTIFIER_SUPERSESSION_ACTION_CLASS),
+        array('identifier_id','identifier_row_version'),HRM_IDENTIFIER_SUPERSESSION_ROUTE_ASSURED_TTL,$now);
+}
+
+function hrm_identifier_supersession_route_assured($employee_ref,$now=null)
+{
+    return hrm_step_up_route_assured('hrm_identifier_supersession_assured',
+        array(HRM_IDENTIFIER_SUPERSESSION_ACTION_CLASS),$employee_ref,$now);
+}
+
+function hrm_identifier_supersession_route_clear_assured(){unset($_SESSION['hrm_identifier_supersession_assured']);}
+
+function hrm_identifier_supersession_route_issue_confirm_csrf($assured,$now=null)
+{
+    return hrm_step_up_route_issue_confirm_csrf('hrm_identifier_supersession_confirm_csrf',$assured,
+        HRM_IDENTIFIER_SUPERSESSION_ROUTE_ASSURED_TTL,$now);
+}
+
+function hrm_identifier_supersession_route_consume_confirm_csrf($assured,$token,$now=null)
+{
+    return hrm_step_up_route_consume_confirm_csrf('hrm_identifier_supersession_confirm_csrf',$assured,$token,$now);
+}
+
+function hrm_identifier_supersession_route_set_flash($employee_ref,$result)
+{
+    $employee_ref=parse_employee_reference($employee_ref);
+    if($employee_ref===false||!is_array($result)||!isset($result['identifier_id'],$result['row_version'],$result['status']))return false;
+    $_SESSION['hrm_identifier_supersession_flash']=array('employee_ref'=>$employee_ref,'identifier_id'=>(int)$result['identifier_id'],
+        'row_version'=>(int)$result['row_version'],'status'=>(string)$result['status']);return true;
+}
+function hrm_identifier_supersession_route_take_flash($employee_ref)
+{
+    return hrm_step_up_route_take_flash('hrm_identifier_supersession_flash',$employee_ref);
+}
+

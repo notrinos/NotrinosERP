@@ -131,23 +131,19 @@ function module_installed($id)
  * Whether a first-party module is installed and its company switch, if it has one, is on.
  *
  * Code outside a module asks this instead of reading the module's switch, so it stays correct when the module
- * folder is removed.
+ * folder is removed. The switch is read with get_company_pref() (admin/db/company_db.inc, loaded with the company
+ * preferences), the one reader of company preferences.
  *
  * @param string $id Module id.
  * @return bool
  */
 function module_enabled($id)
 {
-	global $SysPrefs;
 	$manifests = module_registry();
 	if (!isset($manifests[$id]))
 		return false;
 	$switch = $manifests[$id]['switch'];
-	if ($switch === '')
-		return true;
-	if (is_object($SysPrefs) && !isset($SysPrefs->prefs) && method_exists($SysPrefs, 'refresh'))
-		$SysPrefs->refresh();
-	return is_object($SysPrefs) && isset($SysPrefs->prefs) && is_array($SysPrefs->prefs) && !empty($SysPrefs->prefs[$switch]);
+	return $switch === '' || !empty(get_company_pref($switch));
 }
 
 /**

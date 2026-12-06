@@ -5,7 +5,7 @@ require_once dirname(__FILE__).'/payroll_native_finance_db.inc';
 require_once dirname(__FILE__).'/employee_person_worker_db.inc';
 require_once dirname(__FILE__).'/payroll_native_reader_schema_db.inc';
 require_once dirname(__FILE__).'/payroll_native_calendar_db.inc';
-require_once dirname(dirname(dirname(dirname(__FILE__)))).'/includes/payroll_native_reader_view.inc';
+require_once dirname(dirname(dirname(dirname(__FILE__)))).'/hrm/includes/payroll/payroll_native_reader_view.inc';
 
 /** Require a real current session, all existing read/review permissions and an explicit default-off reader switch. */
 function pay_glb_001_native_reader_principal(&$error=null)

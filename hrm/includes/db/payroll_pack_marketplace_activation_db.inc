@@ -1,8 +1,8 @@
 <?php
 /** PAY-ECO-001 governed marketplace linkage to existing PAY-CTRY-002 installation/activation custody. */
 require_once(__DIR__.'/../../../includes/db/query_rows.inc');
-include_once($path_to_root.'/includes/payroll_pack_marketplace_contract.inc');
-include_once($path_to_root.'/includes/payroll_country_activation_contract.inc');
+include_once($path_to_root.'/hrm/includes/payroll/payroll_pack_marketplace_contract.inc');
+include_once($path_to_root.'/hrm/includes/payroll/payroll_country_activation_contract.inc');
 include_once(dirname(__FILE__).'/payroll_pack_marketplace_catalog_publication_db.inc');
 include_once(dirname(__FILE__).'/payroll_country_activation_runtime_db.inc');
 

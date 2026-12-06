@@ -1,6 +1,6 @@
 <?php
 /** Read existing CORE002 governed native calendar custody; no calendar writer or statutory authority. */
-require_once dirname(dirname(dirname(dirname(__FILE__)))).'/includes/payroll_native_calendar_view.inc';
+require_once dirname(dirname(dirname(dirname(__FILE__)))).'/hrm/includes/payroll/payroll_native_calendar_view.inc';
 require_once dirname(__FILE__).'/payroll_period_governance_schema_db.inc';
 
 /** Enumerate the existing immutable tables needed for a calendar provenance proof. */

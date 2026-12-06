@@ -7,7 +7,7 @@ define('FA_LOGOUT_PHP_FILE', '');
 $page_security = 'SA_OPEN';
 $path_to_root = '.';
 include_once($path_to_root.'/includes/session_security.inc');
-include_once($path_to_root.'/includes/payroll_api_public_readonly_route.inc');
+include_once($path_to_root.'/hrm/includes/payroll/payroll_api_public_readonly_route.inc');
 
 pay_api_001_public_route_security_headers();
 $secure = session_transport_is_https();

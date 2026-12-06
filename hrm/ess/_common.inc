@@ -1,6 +1,6 @@
 <?php
 include_once($path_to_root.'/includes/ui.inc');
-include_once($path_to_root.'/includes/hrm_self_service_route.inc');
+include_once($path_to_root.'/hrm/includes/hrm_self_service_route.inc');
 include_once($path_to_root.'/hrm/includes/db/hrm_self_service_experience_db.inc');
 include_once($path_to_root.'/hrm/includes/db/hrm_self_service_proxy_db.inc');
 include_once($path_to_root.'/hrm/includes/ui/hrm_self_service_ui.inc');

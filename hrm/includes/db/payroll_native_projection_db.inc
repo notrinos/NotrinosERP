@@ -4,7 +4,7 @@ require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once dirname(__FILE__).'/payroll_native_replacement_db.inc';
 require_once dirname(__FILE__).'/payroll_result_approval_governance_db.inc';
 require_once dirname(dirname(__FILE__)).'/payroll/payroll_native_projection_contract.inc';
-require_once dirname(dirname(dirname(dirname(__FILE__)))).'/includes/payroll_native_business_admission.inc';
+require_once dirname(dirname(dirname(dirname(__FILE__)))).'/hrm/includes/payroll/payroll_native_business_admission.inc';
 
 /** Verify exact native custody and immutable existing CORE-010 prerequisites. */
 function pay_glb_001_native_projection_require_schema(&$error=null)

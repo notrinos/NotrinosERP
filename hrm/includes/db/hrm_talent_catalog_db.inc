@@ -8,7 +8,7 @@
  */
 require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
-include_once($path_to_root.'/includes/hrm_talent_contract.inc');
+include_once($path_to_root.'/hrm/includes/hrm_talent_contract.inc');
 
 /** @return false */
 function hrm_tal_001_catalog_fail(&$error, $code)

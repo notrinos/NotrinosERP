@@ -8,7 +8,7 @@
  * executes pack PHP/SQL, or mutates historical payroll/accounting evidence.
  */
 $pay_ctry_004_runtime_root=isset($path_to_root)?$path_to_root:dirname(dirname(dirname(__DIR__)));
-foreach(array('/includes/payroll_country_certification_contract.inc','/includes/payroll_country_activation_contract.inc','/includes/payroll_country_capability_contract.inc') as $relative){$candidate=$pay_ctry_004_runtime_root.$relative;if(is_file($candidate))include_once($candidate);}
+foreach(array('/hrm/includes/payroll/payroll_country_certification_contract.inc','/hrm/includes/payroll/payroll_country_activation_contract.inc','/hrm/includes/payroll/payroll_country_capability_contract.inc') as $relative){$candidate=$pay_ctry_004_runtime_root.$relative;if(is_file($candidate))include_once($candidate);}
 unset($pay_ctry_004_runtime_root,$relative,$candidate);
 
 function pay_ctry_004_runtime_context_from_activation(array $activation,array $context,&$error=null)

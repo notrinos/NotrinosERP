@@ -10,7 +10,7 @@ include_once($path_to_root.'/includes/session.inc');
 include_once($path_to_root.'/includes/ui.inc');
 include_once($path_to_root.'/hrm/includes/db/ess_self_change_request_db.inc');
 include_once($path_to_root.'/hrm/includes/db/ess_self_change_recovery_db.inc');
-include_once($path_to_root.'/includes/hrm_ess_self_change_route.inc');
+include_once($path_to_root.'/hrm/includes/hrm_ess_self_change_route.inc');
 
 hrm_ess_self_change_route_security_headers();
 $now = time();

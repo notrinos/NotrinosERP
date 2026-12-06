@@ -12,7 +12,7 @@ require_once(__DIR__.'/../../../includes/value_helpers.inc');
 require_once(__DIR__.'/migration_readiness_db.inc');
 $pay_ctry_002_activation_root = isset($path_to_root) ? $path_to_root : dirname(dirname(dirname(__DIR__)));
 $pay_ctry_002_activation_dependencies = array(
-    array('/includes/payroll_country_activation_contract.inc', 'pay_ctry_002_validate_execution_descriptor'),
+    array('/hrm/includes/payroll/payroll_country_activation_contract.inc', 'pay_ctry_002_validate_execution_descriptor'),
     array('/includes/federation_assurance_consumer.inc', 'current_security_session_id_or_zero'),
     array('/includes/db/domain_audit_db.inc', 'append_domain_audit_event'),
 );

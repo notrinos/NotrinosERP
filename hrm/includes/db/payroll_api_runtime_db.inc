@@ -2,9 +2,9 @@
 /** PAY-API-001 machine authentication, read authority and atomic read-rate runtime service. */
 require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
-include_once($path_to_root.'/includes/payroll_api_provisioning.inc');
-include_once($path_to_root.'/includes/payroll_api_rate_limit.inc');
-include_once($path_to_root.'/includes/payroll_api_contract.inc');
+include_once($path_to_root.'/hrm/includes/payroll/payroll_api_provisioning.inc');
+include_once($path_to_root.'/hrm/includes/payroll/payroll_api_rate_limit.inc');
+include_once($path_to_root.'/hrm/includes/payroll/payroll_api_contract.inc');
 
 function pay_api_001_runtime_company(){return isset($_SESSION['wa_current_user']->company)?pay_api_001_uint_value($_SESSION['wa_current_user']->company,true,4294967295):false;}
 function pay_api_001_runtime_require_company($company,&$error){$current=pay_api_001_runtime_company();if($current===false||$current!==pay_api_001_uint_value($company,true,4294967295)){$error='company_scope_denied';return false;}return true;}

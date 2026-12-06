@@ -5,7 +5,7 @@ require_once(__DIR__.'/../../../includes/value_helpers.inc');
 require_once dirname(__FILE__).'/payroll_native_selection_db.inc';
 require_once dirname(__FILE__).'/payroll_retro_governance_db.inc';
 require_once dirname(dirname(__FILE__)).'/payroll/payroll_native_retro_storage_adapter.inc';
-require_once dirname(dirname(dirname(dirname(__FILE__)))).'/includes/payroll_native_correction_admission.inc';
+require_once dirname(dirname(dirname(dirname(__FILE__)))).'/hrm/includes/payroll/payroll_native_correction_admission.inc';
 require_once dirname(__FILE__).'/payroll_native_obligations_db.inc';
 
 /** Versioned producer identity; all members are newly produced, never adopted. */

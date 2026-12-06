@@ -3,7 +3,7 @@
 require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
 include_once(dirname(__FILE__).'/payroll_api_runtime_db.inc');
-include_once($path_to_root.'/includes/payroll_api_webhook.inc');
+include_once($path_to_root.'/hrm/includes/payroll/payroll_api_webhook.inc');
 
 /** Check whether the current company database enables a webhook runtime writer. */
 function pay_api_001_webhook_runtime_enabled($kind)
