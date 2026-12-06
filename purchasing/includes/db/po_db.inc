@@ -815,6 +815,9 @@ function get_sql_for_po_search($from, $to, $supplier_id=ALL_TEXT, $location=ALL_
 
 /** Bind the native primary key only to the actual independently approved source draft and exact cart. */
 function get_source_approved_purchase_order_number($cart, $draft_id) {
+	// The source checks live in the purchasing approval registration, which loads on first use.
+	if (function_exists('approval_registrations_load'))
+		approval_registrations_load();
 	if (empty($GLOBALS['transaction_level']) || !is_int($draft_id) || $draft_id <= 0
 		|| !class_exists('ApprovalWorkflow') || !function_exists('get_approval_draft_for_update')
 		|| !function_exists('validate_purchase_order_source_action') || !function_exists('collect_purchase_order_data') || !isset($_SESSION['wa_current_user']))

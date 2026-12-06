@@ -2,6 +2,7 @@
 /** Native unshipped Transfer Order cancellation, retaining original core decisions. */
 require_once(__DIR__.'/../../../../includes/db/query_rows.inc');
 require_once __DIR__.'/warehouse_transfer_core_db.inc';
+require_once __DIR__.'/warehouse_material_core_db.inc';
 
 /**
  * Verify the actual terminal core approval receipt, never an Approved status alone.

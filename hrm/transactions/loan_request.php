@@ -18,6 +18,7 @@ include_once($path_to_root . '/hrm/includes/db/loan_type_db.inc');
 include_once($path_to_root . '/hrm/includes/db/loan_db.inc');
 include_once($path_to_root . '/hrm/includes/hrm_security.inc');
 include_once($path_to_root . '/hrm/includes/db/employee_person_worker_db.inc');
+include_once($path_to_root . '/includes/approval/registrations/hrm_approval.inc');
 
 /**
  * Resolve one Loan Request history Employee name at the page-level instant.

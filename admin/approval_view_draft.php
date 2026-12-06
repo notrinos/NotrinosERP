@@ -78,6 +78,7 @@ if (approval_draft_requires_native_reader($draft)) {
 	header('X-Content-Type-Options: nosniff');
 	header('Referrer-Policy: no-referrer');
 	include_once($path_to_root.'/hrm/includes/db/payroll_native_reader_db.inc');
+	include_once($path_to_root.'/includes/approval/registrations/hrm_approval.inc');
 	$native_error=null;$native_payload=pay_glb_001_native_approval_decode($draft,$native_error);
 	if (!isset($_SERVER['REQUEST_METHOD']) || $_SERVER['REQUEST_METHOD']!=='GET' || $native_payload===false) display_notification(_('Native payroll review is unavailable for this request.'));
 	else render_payroll_period_draft($native_payload);
