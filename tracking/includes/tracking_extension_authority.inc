@@ -43,6 +43,7 @@ require_once __DIR__.'/tracking_lifecycle_db.inc';
  * Reviewed extension packages: source digest, Dimension storage and the core writers they use. DIM-NAM-006 re-reviewed
  * import_export_customer and import_export_item: their only change is the include paths of the renamed tracking/ files.
  * Re-reviewed 2026-12-01: import_export_item had its long lines split, with the same PHP tokens.
+ * Re-reviewed 2026-12-07: import_export_customer loads the customer CSV preview from sales/includes/, its new home.
  * Digest = sha256 over the sorted lines "<relative path>\0<sha256 of the file with CR removed>\n" of every
  * file below the package directory except documentation, translation, image and csv files.
  *
@@ -53,7 +54,7 @@ function dimension_extension_reviews()
     return array(
         'dummy_extension_store'=>array('digest'=>'b6b682429f04b55d4ba4ac9fbff9aa6d5c5eea129e4b622ae70b2b8a229f8270',
             'storage'=>'none', 'writers'=>'none', 'tables'=>array(), 'session_classes'=>array()),
-        'import_export_customer'=>array('digest'=>'3ebb2bc070757aec980e8a37965a0ba5cd0818962bc28eacc3cbe69a1f9a65d0',
+        'import_export_customer'=>array('digest'=>'5d2161dac6755f2941027c25e84a3ab58180b7436e3824bf87351806e38bebbc',
             'storage'=>'none', 'writers'=>'core: add_customer/update_customer (B02 fenced debtors_master writer); crm contact helpers; raw UPDATE of non-Dimension debtors_master columns only',
             'tables'=>array(), 'session_classes'=>array()),
         'import_export_item'=>array('digest'=>'0f171b88ceffb536f78a706e8febc294996371296f905a13cebe928d30cab75b',
