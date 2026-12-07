@@ -8,7 +8,7 @@
  * single-purpose assurance event, and appends restricted PAY-AUD evidence in
  * one transaction. It exposes no route and consumes no HR/payroll action.
  */
-require_once(__DIR__.'/../value_helpers.inc');
+require_once(__DIR__.'/../../includes/value_helpers.inc');
 require_once(dirname(__FILE__).'/../session_registry.inc');
 
 if (!defined('FEDERATION_ASSURANCE_ISSUER_MAX_LIFETIME'))

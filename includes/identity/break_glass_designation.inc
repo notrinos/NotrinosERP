@@ -7,7 +7,7 @@
  * live emergency authority: no route, login bypass, role grant, session lease,
  * recovery bypass, payroll-post, payment, GL or accounting authority is added.
  */
-require_once(__DIR__.'/../db/query_rows.inc');
+require_once(__DIR__.'/../../includes/db/query_rows.inc');
 
 if (!defined('BREAK_GLASS_DESIGNATION_SCOPE'))
     define('BREAK_GLASS_DESIGNATION_SCOPE', 'security_recovery');

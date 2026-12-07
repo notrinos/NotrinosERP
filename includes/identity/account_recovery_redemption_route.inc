@@ -7,7 +7,7 @@
  * trust, recovery/request secrets in URLs/session state, and authenticated use
  * are prohibited. All unresolved claims receive the same continuation shape.
  */
-require_once(__DIR__.'/../value_helpers.inc');
+require_once(__DIR__.'/../../includes/value_helpers.inc');
 if (!defined('ACCOUNT_RECOVERY_ROUTE_CSRF_KEY'))
     define('ACCOUNT_RECOVERY_ROUTE_CSRF_KEY', 'pay_sec_004_account_recovery_route_csrf');
 if (!defined('ACCOUNT_RECOVERY_ROUTE_ATTEMPT_KEY'))

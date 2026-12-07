@@ -10,7 +10,7 @@
  * callback route, parse tokens, consume transactions, link users or issue a
  * session/assurance level.
  */
-require_once(__DIR__.'/../value_helpers.inc');
+require_once(__DIR__.'/../../includes/value_helpers.inc');
 
 if (!defined('FEDERATION_OIDC_CLIENT_CONFIG_SCHEMA'))
     define('FEDERATION_OIDC_CLIENT_CONFIG_SCHEMA', 'notrinoserp.oidc-client-config.v1');

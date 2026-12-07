@@ -8,7 +8,7 @@
     external subjects, tokens, email/display-name/login profile claims, and it
     never issues or adopts a browser session.
 ***********************************************************************/
-require_once(__DIR__.'/../value_helpers.inc');
+require_once(__DIR__.'/../../includes/value_helpers.inc');
 
 if (!defined('FEDERATION_FIRST_LINK_PENDING_REQUEST_KEY'))
     define('FEDERATION_FIRST_LINK_PENDING_REQUEST_KEY', 'federation_first_link_pending_request');

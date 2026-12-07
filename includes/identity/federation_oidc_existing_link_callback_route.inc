@@ -7,7 +7,7 @@
  * creates/reassigns an external-subject link, elevates assurance, accepts an
  * arbitrary redirect, or persists raw state/code/token material.
  */
-require_once(__DIR__.'/../value_helpers.inc');
+require_once(__DIR__.'/../../includes/value_helpers.inc');
 
 if (!defined('FEDERATION_OIDC_CALLBACK_ROUTE_BINDING_KEY'))
     define('FEDERATION_OIDC_CALLBACK_ROUTE_BINDING_KEY', 'federation_oidc_existing_link_callback_bindings');

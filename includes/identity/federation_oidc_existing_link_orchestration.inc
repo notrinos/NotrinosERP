@@ -11,7 +11,7 @@
  * anonymous PHP/browser session. It exposes no public route or redirect and
  * never auto-links by email, display name, login id or another profile claim.
  */
-require_once(__DIR__.'/../value_helpers.inc');
+require_once(__DIR__.'/../../includes/value_helpers.inc');
 
 if (!defined('FEDERATION_OIDC_EXISTING_LINK_DEFAULT_LEASE'))
     define('FEDERATION_OIDC_EXISTING_LINK_DEFAULT_LEASE', 45);
