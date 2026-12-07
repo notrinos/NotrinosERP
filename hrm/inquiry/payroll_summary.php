@@ -67,10 +67,7 @@ if (!payroll_table_exists('payroll_periods')) {
     return;
 }
 
-$sql = "SELECT * FROM ".TB_PREF."payroll_periods WHERE 1=1";
-if ($status !== '')
-    $sql .= " AND status = ".db_escape((int)$status);
-$sql .= " ORDER BY from_date DESC, period_id DESC";
+$sql = get_sql_for_payroll_period_summary($status);
 
 $cols = array(
     _('Period ID') => array('name' => 'period_id', 'ord' => 'desc'),

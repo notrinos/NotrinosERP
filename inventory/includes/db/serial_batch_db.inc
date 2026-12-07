@@ -589,3 +589,81 @@ function get_grn_tracking_rows($grn_batch_id)
 	WHERE gi.grn_batch_id = " . db_escape($grn_batch_id);
 	return db_query($tracking_sql, 'could not get tracking data');
 }
+
+/**
+ * Serial numbers an inventory adjustment moved for one item, with the status each moved to.
+ *
+ * @param int $trans_no Adjustment number
+ * @param string $stock_id Item code
+ * @return resource Rows with id, serial_no and to_status, by serial number
+ */
+function get_adjustment_serials($trans_no, $stock_id)
+{
+	$serial_sql = "SELECT DISTINCT sn.id, sn.serial_no, sm.to_status"
+		. " FROM " . TB_PREF . "serial_movements sm"
+		. " INNER JOIN " . TB_PREF . "serial_numbers sn ON sn.id = sm.serial_id"
+		. " WHERE sm.trans_type = " . ST_INVADJUST
+		. " AND sm.trans_no = " . (int)$trans_no
+		. " AND sn.stock_id = " . db_escape($stock_id)
+		. " ORDER BY sn.serial_no";
+	return db_query($serial_sql, 'could not get adjustment serials');
+}
+
+/**
+ * Batches an inventory adjustment moved for one item, with the quantity moved per batch.
+ *
+ * @param int $trans_no Adjustment number
+ * @param string $stock_id Item code
+ * @return resource Rows with id, batch_no, qty and expiry_date, by batch number
+ */
+function get_adjustment_batches($trans_no, $stock_id)
+{
+	$batch_sql = "SELECT sb.id, sb.batch_no, ABS(SUM(bm.quantity)) AS qty, sb.expiry_date"
+		. " FROM " . TB_PREF . "batch_movements bm"
+		. " INNER JOIN " . TB_PREF . "stock_batches sb ON sb.id = bm.batch_id"
+		. " WHERE bm.trans_type = " . ST_INVADJUST
+		. " AND bm.trans_no = " . (int)$trans_no
+		. " AND sb.stock_id = " . db_escape($stock_id)
+		. " GROUP BY sb.id, sb.batch_no, sb.expiry_date"
+		. " ORDER BY sb.batch_no";
+	return db_query($batch_sql, 'could not get adjustment batches');
+}
+
+/**
+ * Serial numbers a location transfer moved for one item, with the status each moved to.
+ *
+ * @param int $trans_no Transfer number
+ * @param string $stock_id Item code
+ * @return resource Rows with id, serial_no and to_status, by serial number
+ */
+function get_transfer_serials($trans_no, $stock_id)
+{
+	$serial_sql = "SELECT DISTINCT sn.id, sn.serial_no, sm.to_status"
+		. " FROM " . TB_PREF . "serial_movements sm"
+		. " INNER JOIN " . TB_PREF . "serial_numbers sn ON sn.id = sm.serial_id"
+		. " WHERE sm.trans_type = " . ST_LOCTRANSFER
+		. " AND sm.trans_no = " . (int)$trans_no
+		. " AND sn.stock_id = " . db_escape($stock_id)
+		. " ORDER BY sn.serial_no";
+	return db_query($serial_sql, 'could not get transfer serials');
+}
+
+/**
+ * Batches a location transfer brought in for one item (the receiving movements).
+ *
+ * @param int $trans_no Transfer number
+ * @param string $stock_id Item code
+ * @return resource Rows with id, batch_no, qty and expiry_date, by batch number
+ */
+function get_transfer_batches($trans_no, $stock_id)
+{
+	$batch_sql = "SELECT DISTINCT sb.id, sb.batch_no, ABS(bm.quantity) AS qty, sb.expiry_date"
+		. " FROM " . TB_PREF . "batch_movements bm"
+		. " INNER JOIN " . TB_PREF . "stock_batches sb ON sb.id = bm.batch_id"
+		. " WHERE bm.trans_type = " . ST_LOCTRANSFER
+		. " AND bm.trans_no = " . (int)$trans_no
+		. " AND sb.stock_id = " . db_escape($stock_id)
+		. " AND bm.quantity > 0"
+		. " ORDER BY sb.batch_no";
+	return db_query($batch_sql, 'could not get transfer batches');
+}

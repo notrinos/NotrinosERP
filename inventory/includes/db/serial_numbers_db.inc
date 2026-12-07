@@ -703,3 +703,51 @@ function get_serial_tracked_items() {
 		ORDER BY description";
 	return db_query($sql, 'could not get serial tracked items');
 }
+
+/**
+ * Place a received serial number in its bin with its received status, through the Tracking guard.
+ *
+ * @param int $serial_id Serial number id
+ * @param string $loc_code Warehouse location code
+ * @param int $bin_loc_id Warehouse bin id
+ * @param string $status Stock status the receipt gives the serial
+ * @return void
+ */
+function update_serial_received_location($serial_id, $loc_code, $bin_loc_id, $status)
+{
+	$sql = "UPDATE " . TB_PREF . "serial_numbers SET status=" . db_escape($status) . ", loc_code="
+		. db_escape($loc_code) . ", wh_loc_id=" . (int)$bin_loc_id
+		. " WHERE id=" . (int)$serial_id;
+	traceability_dimension_update('serial_numbers', $serial_id, $sql, 'could not update serial on mobile receive');
+}
+
+/**
+ * Move a serial number to another bin of the same location, through the Tracking guard.
+ *
+ * @param int $serial_id Serial number id
+ * @param int $bin_loc_id Destination bin id
+ * @return void
+ */
+function update_serial_bin($serial_id, $bin_loc_id)
+{
+	$sql = "UPDATE " . TB_PREF . "serial_numbers SET wh_loc_id=" . (int)$bin_loc_id
+		. " WHERE id=" . (int)$serial_id;
+	traceability_dimension_update('serial_numbers', $serial_id, $sql, 'could not update serial on mobile transfer');
+}
+
+/**
+ * Put a serial number away in a bin and make it available, through the Tracking guard.
+ *
+ * @param int $serial_id Serial number id
+ * @param string $loc_code Warehouse location code
+ * @param int $bin_loc_id Bin id
+ * @return void
+ */
+function update_serial_put_away_location($serial_id, $loc_code, $bin_loc_id)
+{
+	$sql = "UPDATE " . TB_PREF . "serial_numbers SET wh_loc_id=" . (int)$bin_loc_id
+		. ", loc_code=" . db_escape($loc_code)
+		. ", status='available'"
+		. " WHERE id=" . (int)$serial_id;
+	traceability_dimension_update('serial_numbers', $serial_id, $sql, 'could not update serial on mobile putaway');
+}

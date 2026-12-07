@@ -199,7 +199,7 @@ start_table(TABLESTYLE_NOBORDER);
 start_row();
 
 // Warehouse filter
-$sql_locs = "SELECT loc_code, location_name FROM " . TB_PREF . "locations WHERE wh_enabled = 1 ORDER BY location_name";
+$sql_locs = get_wms_warehouse_choice_sql();
 echo "<div class = 'filter-field'>";
 echo combo_input('filter_warehouse', get_post('filter_warehouse'), $sql_locs, 'loc_code', 'location_name',
 	array('spec_option' => _('All Warehouses'), 'spec_id' => '', 'select_submit' => true, 'order' => false));

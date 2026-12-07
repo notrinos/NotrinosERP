@@ -124,29 +124,7 @@ submit_cells('Search', _('Apply Filter'));
 end_row();
 end_table(1);
 
-$where = array('1=1');
-if ($fiscal_year > 0)
-    $where[] = 'lb.fiscal_year = '.db_escape($fiscal_year);
-if ($employee_id !== '' && $employee_id !== ALL_TEXT)
-    $where[] = 'lb.employee_id = '.db_escape($employee_id);
-if ($leave_id > 0)
-    $where[] = 'lb.leave_id = '.db_escape($leave_id);
-
-$sql = "SELECT CONCAT(lb.employee_id, ' ', TRIM(CONCAT(COALESCE(e.first_name,''), ' ', COALESCE(e.last_name,'')))) employee_label,
-        lt.leave_name,
-        lb.fiscal_year,
-        lb.entitled,
-        lb.carried_forward,
-        lb.adjusted,
-        lb.taken,
-        lb.pending,
-        (IFNULL(lb.entitled,0) + IFNULL(lb.carried_forward,0) + IFNULL(lb.adjusted,0) - IFNULL(lb.taken,0) - IFNULL(lb.pending,0)) available,
-        lb.employee_id
-    FROM ".TB_PREF."leave_balances lb
-    LEFT JOIN ".TB_PREF."leave_types lt ON lt.leave_id = lb.leave_id
-    LEFT JOIN ".TB_PREF."employees e ON e.employee_id = lb.employee_id
-    WHERE ".implode(' AND ', $where)."
-    ORDER BY lb.employee_id, lb.fiscal_year DESC, lb.leave_id";
+$sql = get_sql_for_leave_balance_inquiry($fiscal_year, $employee_id, $leave_id);
 
 hrm_log_restricted_employee_projection('leave_balance_inquiry');
 

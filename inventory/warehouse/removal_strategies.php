@@ -50,10 +50,7 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 	}
 
 	if ($warehouse_loc_code !== '') {
-		$sql = "SELECT loc_code FROM " . TB_PREF . "locations "
-			. "WHERE loc_code = " . db_escape($warehouse_loc_code);
-		$warehouse_result = db_query($sql, 'could not validate removal strategy warehouse');
-		if (!db_fetch($warehouse_result)) {
+		if (!get_removal_strategy_warehouse($warehouse_loc_code)) {
 			$input_error = 1;
 			display_error(_('Please select a valid warehouse.'));
 			set_focus('warehouse_loc_code');
@@ -61,10 +58,7 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 	}
 
 	if ($category_id !== '') {
-		$sql = "SELECT category_id FROM " . TB_PREF . "stock_category "
-			. "WHERE category_id = " . db_escape((int)$category_id);
-		$category_result = db_query($sql, 'could not validate removal strategy category');
-		if (!db_fetch($category_result)) {
+		if (!get_removal_strategy_category($category_id)) {
 			$input_error = 1;
 			display_error(_('Please select a valid item category.'));
 			set_focus('category_id');
@@ -72,10 +66,7 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 	}
 
 	if ($stock_id !== '') {
-		$sql = "SELECT stock_id, category_id FROM " . TB_PREF . "stock_master "
-			. "WHERE stock_id = " . db_escape($stock_id);
-		$item_result = db_query($sql, 'could not validate removal strategy item');
-		$item = db_fetch($item_result);
+		$item = get_removal_strategy_item($stock_id);
 		if (!$item) {
 			$input_error = 1;
 			display_error(_('Please select a valid item.'));

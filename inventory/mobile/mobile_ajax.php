@@ -447,18 +447,7 @@ function mobile_complete_putaway_operation_lines($op_id, $stock_id, $bin_loc_id,
 	if ($op_id <= 0)
 		return array('success' => true, 'completed' => false);
 
-	$where = "op_id=" . (int)$op_id
-		. " AND stock_id=" . db_escape($stock_id)
-		. " AND to_loc_id=" . (int)$bin_loc_id;
-
-	if ($serial_id !== null)
-		$where .= " AND serial_id=" . (int)$serial_id;
-	elseif ($batch_id !== null)
-		$where .= " AND batch_id=" . (int)$batch_id;
-
-	$sql = "SELECT line_id, qty_planned, qty_done FROM " . TB_PREF . "wh_operation_lines "
-		. "WHERE " . $where . " ORDER BY line_id";
-	$result = db_query($sql, 'could not get putaway operation lines for mobile confirmation');
+	$result = get_putaway_operation_lines_for_bin($op_id, $stock_id, $bin_loc_id, $batch_id, $serial_id);
 	$lines = array();
 	$available = 0;
 	while ($line = db_fetch($result)) {
@@ -487,11 +476,7 @@ function mobile_complete_putaway_operation_lines($op_id, $stock_id, $bin_loc_id,
 		$remaining -= $done_now;
 	}
 
-	$totals_sql = "SELECT COUNT(*) AS line_count, "
-		. "SUM(CASE WHEN qty_done + 0.000001 >= qty_planned THEN 0 ELSE 1 END) AS open_lines "
-		. "FROM " . TB_PREF . "wh_operation_lines WHERE op_id=" . (int)$op_id;
-	$totals_result = db_query($totals_sql, 'could not summarize putaway operation completion');
-	$totals = db_fetch($totals_result);
+	$totals = get_wh_operation_completion($op_id);
 	$completed = $totals && (int)$totals['line_count'] > 0 && (int)$totals['open_lines'] === 0;
 
 	update_wh_operation_status($op_id, $completed ? 'done' : 'in_progress');
@@ -515,11 +500,7 @@ function mobile_validate_storable_bin($bin_loc_id_raw, &$bin_loc_id) {
 	if ($parsed_bin <= 0)
 		return array('success' => false, 'error' => _('Bin is required'));
 
-	$sql = 'SELECT wl.loc_id, wl.loc_code FROM ' . TB_PREF . 'wh_locations wl '
-		. 'INNER JOIN ' . TB_PREF . 'wh_location_types lt ON wl.location_type_id=lt.id '
-		. 'WHERE wl.loc_id=' . $parsed_bin . ' AND wl.is_active=1 AND lt.can_store=1 LIMIT 1';
-	$result = db_query($sql, 'could not validate bin location');
-	$bin = db_fetch($result);
+	$bin = get_active_storable_bin($parsed_bin);
 	if (!$bin)
 		return array('success' => false, 'error' => _('Bin not found or inactive'));
 
@@ -691,11 +672,7 @@ function mobile_confirm_receive() {
 			|| (int)$serial['wh_loc_id'] !== $bin_loc_id
 			|| $serial['loc_code'] !== $loc_code;
 
-		$sql = "UPDATE " . TB_PREF . "serial_numbers SET status='available', loc_code="
-			. db_escape($loc_code) . ", wh_loc_id=" . (int)$bin_loc_id
-			. " WHERE id=" . (int)$serial_id;
-				$sql = str_replace("status='available'", "status=" . db_escape($received_stock_status), $sql);
-		traceability_dimension_update('serial_numbers', $serial_id, $sql, 'could not update serial on mobile receive');
+		update_serial_received_location($serial_id, $loc_code, $bin_loc_id, $received_stock_status);
 		if ($serial_state_changed) {
 			add_serial_movement($serial_id, ST_SUPPRECEIVE, 0, $serial['loc_code'], $loc_code,
 				$serial['status'], $received_stock_status, Today(), 'Mobile receive', 'Received via mobile scanner');
@@ -834,9 +811,7 @@ function mobile_confirm_transfer() {
 
 	// Update serial location if applicable
 	if ($serial_id) {
-				$sql = "UPDATE " . TB_PREF . "serial_numbers SET wh_loc_id=" . (int)$to_bin_id
-			. " WHERE id=" . (int)$serial_id;
-		traceability_dimension_update('serial_numbers', $serial_id, $sql, 'could not update serial on mobile transfer');
+		update_serial_bin($serial_id, $to_bin_id);
 		add_serial_movement($serial_id, ST_LOCTRANSFER, 0,
 			$loc_code, $loc_code, 'available', 'available',
 			Today(), 'Mobile transfer', 'Bin-to-bin transfer via mobile');
@@ -888,16 +863,7 @@ function mobile_count_line() {
 	// Get system qty from bin stock for variance calculation
 	$system_qty = 0;
 	if ($bin_loc_id > 0) {
-		$sql = "SELECT COALESCE(SUM(qty_on_hand), 0) FROM " . TB_PREF . "wh_bin_stock"
-			. " WHERE wh_loc_id=" . (int)$bin_loc_id
-			. " AND stock_id=" . db_escape($stock_id);
-		if ($batch_id)
-			$sql .= " AND batch_id=" . (int)$batch_id;
-		if ($serial_id)
-			$sql .= " AND serial_id=" . (int)$serial_id;
-		$_res = db_query($sql);
-		$_row = db_fetch_row($_res);
-		$system_qty = $_row ? (float)$_row[0] : 0.0;
+		$system_qty = get_bin_stock_qty($bin_loc_id, $stock_id, $batch_id, $serial_id);
 	}
 
 	$variance = $counted_qty - $system_qty;
@@ -1096,11 +1062,7 @@ function mobile_confirm_putaway() {
 			|| (int)$serial['wh_loc_id'] !== $bin_loc_id
 			|| $serial['loc_code'] !== $loc_code;
 
-		$sql = "UPDATE " . TB_PREF . "serial_numbers SET wh_loc_id=" . (int)$bin_loc_id
-			. ", loc_code=" . db_escape($loc_code)
-						. ", status='available'"
-			. " WHERE id=" . (int)$serial_id;
-		traceability_dimension_update('serial_numbers', $serial_id, $sql, 'could not update serial on mobile putaway');
+		update_serial_put_away_location($serial_id, $loc_code, $bin_loc_id);
 		if ($serial_state_changed) {
 			add_serial_movement($serial_id, ST_INVADJUST, 0, $serial['loc_code'], $loc_code,
 				$serial['status'], 'available', Today(), 'Mobile putaway', 'Putaway via mobile scanner');
@@ -1289,17 +1251,7 @@ function mobile_get_bin_contents() {
 	if ($bin_loc_id <= 0)
 		return array('success' => false, 'error' => _('Bin ID or code is required'));
 
-	$sql = "SELECT bs.*, sm.description, sm.units, sm.track_by,"
-		. " sn.serial_no, sb.batch_no, sb.expiry_date AS batch_expiry"
-		. " FROM " . TB_PREF . "wh_bin_stock bs"
-		. " LEFT JOIN " . TB_PREF . "stock_master sm ON bs.stock_id = sm.stock_id"
-		. " LEFT JOIN " . TB_PREF . "serial_numbers sn ON bs.serial_id = sn.id"
-		. " LEFT JOIN " . TB_PREF . "stock_batches sb ON bs.batch_id = sb.id"
-		. " WHERE bs.wh_loc_id=" . (int)$bin_loc_id
-		. " AND bs.qty_on_hand > 0"
-		. " ORDER BY bs.stock_id, sb.expiry_date";
-
-	$result = db_query($sql);
+	$result = get_bin_stock_contents($bin_loc_id);
 	$items = array();
 	while ($row = db_fetch($result)) {
 		$items[] = array(

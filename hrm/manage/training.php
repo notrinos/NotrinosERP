@@ -280,7 +280,7 @@ start_table(TABLESTYLE2, "width='80%'");
 employees_list_row(_('Employee:'), 'employee_id', null, false, false, false, false,
     array('format' => 'training_authoritative_employee_list',
     'employee_name_batch' => array('as_of' => $training_history_as_of, 'target' => 'training_history_name_batch')));
-$course_sql = "SELECT course_id, course_name FROM ".TB_PREF."training_courses WHERE inactive = 0";
+$course_sql = get_sql_for_active_training_course_choices();
 label_row(_('Course:'), combo_input('course_id', get_post('course_id', 0), $course_sql, 'course_id', 'course_name', array('spec_option' => _('Select course'), 'spec_id' => 0)));
 date_row(_('Training Date:'), 'training_date');
 date_row(_('Completion Date:'), 'completion_date');

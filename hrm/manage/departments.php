@@ -168,9 +168,7 @@ text_row_ex(_('Department Code:'), 'department_code', 20, 20);
 
 text_row_ex(_('Department Name:'), 'department_name', 50, 60);
 
-$parent_sql = "SELECT department_id, department_name FROM ".TB_PREF."departments";
-if ($selected_id != '')
-	$parent_sql .= " WHERE department_id <> ".db_escape($selected_id);
+$parent_sql = get_sql_for_parent_department_choices($selected_id);
 label_row(_('Parent Department:'), combo_input('parent_department_id', get_post('parent_department_id', 0), $parent_sql, 'department_id', 'department_name', array(
 	'spec_option' => _('-- None --'), 'spec_id' => 0
 )));

@@ -427,7 +427,7 @@ if ($active_tab == 'plans') {
         $plan_data ? $plan_data['count_method'] : 'full', $methods);
 
     // Warehouse selector
-    $wh_sql = "SELECT loc_code, location_name, inactive FROM " . TB_PREF . "locations WHERE wh_enabled = 1";
+    $wh_sql = get_wms_warehouse_with_inactive_choice_sql();
     echo '<tr><td class="label">' . _('Warehouse:') . '</td><td>';
     echo combo_input('plan_warehouse', $plan_data ? $plan_data['warehouse_loc_code'] : '',
         $wh_sql, 'loc_code', 'location_name',
@@ -496,7 +496,7 @@ if ($active_tab == 'plans') {
     echo '<b>' . _('Filters:') . '</b> &nbsp;';
 
     // Warehouse
-    $wh_sql = "SELECT loc_code, location_name, inactive FROM " . TB_PREF . "locations WHERE wh_enabled = 1";
+    $wh_sql = get_wms_warehouse_with_inactive_choice_sql();
     echo combo_input('filter_warehouse', $wh_filter,
         $wh_sql, 'loc_code', 'location_name',
         array('spec_option' => _('All Warehouses'), 'spec_id' => '', 'order' => false,
@@ -673,7 +673,7 @@ if ($active_tab == 'plans') {
         date_row(_('Count Date:'), 'count_date', '', null, 0, 0, 0);
 
         // Warehouse selector
-        $wh_sql2 = "SELECT loc_code, location_name, inactive FROM " . TB_PREF . "locations WHERE wh_enabled = 1";
+        $wh_sql2 = get_wms_warehouse_with_inactive_choice_sql();
         echo '<tr><td class="label">' . _('Warehouse:') . '</td><td>';
         echo combo_input('count_warehouse', '',
             $wh_sql2, 'loc_code', 'location_name',
@@ -681,7 +681,7 @@ if ($active_tab == 'plans') {
         echo '</td></tr>';
 
         // Plan selector (optional)
-        $plan_sql = "SELECT plan_id, plan_name, (1-active) AS inactive FROM " . TB_PREF . "wh_cycle_count_plans WHERE active = 1";
+        $plan_sql = get_active_cycle_count_plan_choice_sql();
         echo '<tr><td class="label">' . _('From Plan (optional):') . '</td><td>';
         echo combo_input('count_plan_id', '',
             $plan_sql, 'plan_id', 'plan_name',
@@ -708,14 +708,14 @@ if ($active_tab == 'plans') {
             $_POST['count_date'] = sql2date($edit_count['count_date']);
             date_row(_('Count Date:'), 'count_date', '', null, 0, 0, 0);
 
-            $wh_sql2 = "SELECT loc_code, location_name, inactive FROM " . TB_PREF . "locations WHERE wh_enabled = 1";
+            $wh_sql2 = get_wms_warehouse_with_inactive_choice_sql();
             echo '<tr><td class="label">' . _('Warehouse:') . '</td><td>';
             echo combo_input('count_warehouse', $edit_count['warehouse_loc_code'],
                 $wh_sql2, 'loc_code', 'location_name',
                 array('order' => false));
             echo '</td></tr>';
 
-            $plan_sql = "SELECT plan_id, plan_name, (1-active) AS inactive FROM " . TB_PREF . "wh_cycle_count_plans WHERE active = 1";
+            $plan_sql = get_active_cycle_count_plan_choice_sql();
             echo '<tr><td class="label">' . _('From Plan (optional):') . '</td><td>';
             echo combo_input('count_plan_id', $edit_count['plan_id'] ? $edit_count['plan_id'] : '',
                 $plan_sql, 'plan_id', 'plan_name',

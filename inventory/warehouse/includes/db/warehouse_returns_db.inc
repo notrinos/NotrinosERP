@@ -1054,3 +1054,37 @@ function get_return_order_summary($loc_code = null) {
 		'by_type'   => $by_type,
 	);
 }
+
+/**
+ * Choice query for the serial number of a return line (combo_input source). A customer return offers the customer's
+ * delivered, in-repair or recalled serials; a supplier return offers serials in stock.
+ *
+ * @param string $stock_id Item code
+ * @param string $return_type Return type ('customer' or another type)
+ * @param int $customer_id Customer of a customer return
+ * @return string SELECT of id and serial_no, by serial number
+ */
+function get_return_line_serial_choice_sql($stock_id, $return_type, $customer_id)
+{
+	return "SELECT id, serial_no FROM " . TB_PREF . "serial_numbers"
+		. " WHERE stock_id = " . db_escape($stock_id)
+		. ($return_type === 'customer'
+			? " AND customer_id = " . (int)$customer_id
+			. " AND status IN ('delivered', 'in_repair', 'recalled')"
+			: " AND status IN ('available', 'quarantine', 'returned', 'recalled')")
+		. " ORDER BY serial_no";
+}
+
+/**
+ * Choice query for the batch of a return line: batches of the item not scrapped or consumed (combo_input source).
+ *
+ * @param string $stock_id Item code
+ * @return string SELECT of id and batch_no, by batch number
+ */
+function get_return_line_batch_choice_sql($stock_id)
+{
+	return "SELECT id, batch_no FROM " . TB_PREF . "stock_batches"
+		. " WHERE stock_id = " . db_escape($stock_id)
+		. " AND status NOT IN ('scrapped', 'consumed')"
+		. " ORDER BY batch_no";
+}

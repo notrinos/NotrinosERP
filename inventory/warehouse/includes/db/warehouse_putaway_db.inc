@@ -592,3 +592,37 @@ function get_bins_by_abc_class($abc_class, $warehouse_loc_code, $zone_loc_id = n
 
 	return db_query($sql, 'could not get bins by ABC class');
 }
+
+/**
+ * Choice query for the fixed target bin of a putaway rule: active storing bins of every warehouse (combo_input source).
+ *
+ * @return string SELECT of loc_id, display_name (bin code, name and warehouse) and inactive
+ */
+function get_putaway_storable_bin_choice_sql()
+{
+	return "SELECT wl.loc_id, CONCAT(wl.loc_code, ' - ', wl.loc_name, ' [', l.location_name, ']') AS display_name, 0 AS inactive
+		FROM " . TB_PREF . "wh_locations wl
+		INNER JOIN " . TB_PREF . "wh_location_types lt ON wl.location_type_id = lt.id
+		INNER JOIN " . TB_PREF . "locations l ON wl.warehouse_loc_code = l.loc_code
+		WHERE lt.can_store = 1 AND wl.is_active = 1
+		ORDER BY l.location_name, wl.location_path";
+}
+
+/**
+ * Choice query for the target zone of a putaway rule: active non-storing locations (combo_input source).
+ *
+ * @param string|null $warehouse_loc_code Warehouse to limit the zones to, or empty for every warehouse
+ * @return string SELECT of loc_id, display_name and inactive, by location path
+ */
+function get_putaway_zone_choice_sql($warehouse_loc_code = null)
+{
+	$zone_sql = "SELECT wl.loc_id, CONCAT(wl.loc_code, ' - ', wl.loc_name) AS display_name, 0 AS inactive
+	FROM " . TB_PREF . "wh_locations wl
+	INNER JOIN " . TB_PREF . "wh_location_types lt ON wl.location_type_id = lt.id
+	WHERE lt.can_store = 0 AND wl.is_active = 1";
+	if ($warehouse_loc_code) {
+		$zone_sql .= " AND wl.warehouse_loc_code = " . db_escape($warehouse_loc_code);
+	}
+	$zone_sql .= " ORDER BY wl.location_path";
+	return $zone_sql;
+}

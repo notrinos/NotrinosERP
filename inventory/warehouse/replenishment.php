@@ -301,10 +301,9 @@ function display_suggestions_tab() {
 
 	// Warehouse filter
 	// echo '<td>' . _('Warehouse:') . ' </td><td>';
-	$sql = "SELECT loc_code, location_name FROM " . TB_PREF . "locations WHERE inactive=0 ORDER BY location_name";
 	echo "<div class='form-row'><select name='filter_warehouse' class='combo ajaxsubmit'>";
 	echo "<option value=''>" . _('-- All Warehouses --') . "</option>";
-	$result = db_query($sql, 'could not get locations');
+	$result = get_replenishment_filter_warehouses();
 	while ($row = db_fetch($result)) {
 		$sel = (get_post('filter_warehouse') == $row['loc_code']) ? ' selected' : '';
 		echo "<option value='" . htmlspecialchars($row['loc_code'], ENT_QUOTES, 'UTF-8') . "'$sel>"

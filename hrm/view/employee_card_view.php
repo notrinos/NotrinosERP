@@ -93,31 +93,6 @@ function employee_card_authoritative_employee_list($row) {
     return (user_show_codes() ? ((string)$row[0].' - ') : '').$canonical_name;
 }
 
-/**
- * Get a single display name from a master table.
- *
- * The table and column names go into the SQL text as they are, so a name that is not plain returns '' before any
- * statement is sent.
- *
- * @param string $table
- * @param string $id_col
- * @param int $id_val
- * @param string $name_col
- * @return string
- */
-function employee_card_lookup_name($table, $id_col, $id_val, $name_col) {
-    if ((int)$id_val <= 0)
-        return '';
-    if (!db_schema_name_is_plain($table) || !db_schema_name_is_plain($id_col) || !db_schema_name_is_plain($name_col))
-        return '';
-
-    $sql = "SELECT ".$name_col." AS label FROM ".TB_PREF.$table." WHERE ".$id_col." = ".db_escape((int)$id_val);
-    $result = db_query($sql, 'could not get display name');
-    $row = db_fetch($result);
-
-    return $row ? $row['label'] : '';
-}
-
 if (isset($_GET['employee_id']))
     $_POST['employee_id'] = $_GET['employee_id'];
 

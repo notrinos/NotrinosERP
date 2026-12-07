@@ -328,12 +328,7 @@ if ($wh_code) {
 } else {
 	// Show all storable bins across all warehouses
 	echo "<tr><td class='label'>" . _('Target Bin (Fixed):') . "</td><td>";
-	$bin_sql = "SELECT wl.loc_id, CONCAT(wl.loc_code, ' - ', wl.loc_name, ' [', l.location_name, ']') AS display_name, 0 AS inactive
-		FROM " . TB_PREF . "wh_locations wl
-		INNER JOIN " . TB_PREF . "wh_location_types lt ON wl.location_type_id = lt.id
-		INNER JOIN " . TB_PREF . "locations l ON wl.warehouse_loc_code = l.loc_code
-		WHERE lt.can_store = 1 AND wl.is_active = 1
-		ORDER BY l.location_name, wl.location_path";
+	$bin_sql = get_putaway_storable_bin_choice_sql();
 	echo combo_input('target_loc_id', get_post('target_loc_id'), $bin_sql, 'loc_id', 'display_name',
 		array('spec_option' => _('-- none --'), 'spec_id' => '', 'order' => false, 'async' => false));
 	echo "</td></tr>\n";
@@ -341,14 +336,7 @@ if ($wh_code) {
 
 // Target zone (for zone-based strategies)
 echo "<tr><td class='label'>" . _('Target Zone:') . "</td><td>";
-$zone_sql = "SELECT wl.loc_id, CONCAT(wl.loc_code, ' - ', wl.loc_name) AS display_name, 0 AS inactive
-	FROM " . TB_PREF . "wh_locations wl
-	INNER JOIN " . TB_PREF . "wh_location_types lt ON wl.location_type_id = lt.id
-	WHERE lt.can_store = 0 AND wl.is_active = 1";
-if ($wh_code) {
-	$zone_sql .= " AND wl.warehouse_loc_code = " . db_escape($wh_code);
-}
-$zone_sql .= " ORDER BY wl.location_path";
+$zone_sql = get_putaway_zone_choice_sql($wh_code);
 echo combo_input('target_zone_id', get_post('target_zone_id'), $zone_sql, 'loc_id', 'display_name',
 	array('spec_option' => _('-- none --'), 'spec_id' => '', 'order' => false, 'async' => false));
 echo "</td></tr>\n";

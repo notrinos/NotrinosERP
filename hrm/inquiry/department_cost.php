@@ -47,31 +47,13 @@ if (!$table) {
     return;
 }
 
-$emp_col = payslip_has_column($table, 'employee_id') ? 'employee_id' : (payslip_has_column($table, 'emp_id') ? 'emp_id' : '');
-$from_col = payslip_has_column($table, 'from_date') ? 'from_date' : (payslip_has_column($table, 'tran_date') ? 'tran_date' : '');
-$gross_expr = payslip_has_column($table, 'gross_salary') ? 'p.gross_salary' : (payslip_has_column($table, 'salary_amount') ? 'p.salary_amount' : '0');
-$ded_expr = payslip_has_column($table, 'total_deductions') ? 'p.total_deductions' : '0';
-$net_expr = payslip_has_column($table, 'net_salary') ? 'p.net_salary' : (payslip_has_column($table, 'payable_amount') ? 'p.payable_amount' : '0');
-
-if ($emp_col == '' || $from_col == '') {
+$sql = get_sql_for_department_cost($table, $_POST['from_date'], $_POST['to_date']);
+if ($sql === false) {
     display_error(_('Department cost inquiry cannot run because required payslip columns are missing.'));
     end_form();
     end_page();
     return;
 }
-
-$sql = "SELECT d.department_id,
-        COALESCE(d.department_name, ".db_escape(_('Unassigned')).") department_name,
-        SUM(IFNULL($gross_expr,0)) gross_total,
-        SUM(IFNULL($ded_expr,0)) deductions_total,
-        SUM(IFNULL($net_expr,0)) net_total
-    FROM ".TB_PREF.$table." p
-    JOIN ".TB_PREF."employees e ON e.employee_id = p.$emp_col
-    LEFT JOIN ".TB_PREF."departments d ON d.department_id = e.department_id
-    WHERE ".payslip_non_voided_condition($table, 'p')."
-		AND ".payslip_period_overlap_condition($table, $_POST['from_date'], $_POST['to_date'], 'p')."
-    GROUP BY d.department_id, d.department_name
-    ORDER BY d.department_name";
 
 $cols = array(
     _('Department') => array('name' => 'department_name', 'ord' => 'asc'),

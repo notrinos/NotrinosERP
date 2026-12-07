@@ -285,11 +285,7 @@ if ($enter_mode && $count['status'] == 'in_progress') {
     echo '<b>' . _('Add Unexpected Item:') . '</b><br>';
 
     // Bin selector
-    $bin_sql = "SELECT wl.loc_id, CONCAT(wl.loc_code, ' - ', wl.loc_name) AS display_name, (1 - wl.is_active) AS inactive
-        FROM " . TB_PREF . "wh_locations wl
-        INNER JOIN " . TB_PREF . "wh_location_types lt ON wl.location_type_id = lt.id
-        WHERE wl.warehouse_loc_code = " . db_escape($count['warehouse_loc_code']) . "
-        AND lt.can_store = 1 ORDER BY wl.loc_code";
+    $bin_sql = get_warehouse_storable_bin_choice_sql($count['warehouse_loc_code']);
     echo _('Bin:') . ' ';
     echo combo_input('manual_bin_id', '', $bin_sql, 'loc_id', 'display_name',
         array('order' => false));

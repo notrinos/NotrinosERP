@@ -123,3 +123,12 @@ function get_employee_training_records() {
 
     return db_query($sql, 'could not get employee training records');
 }
+
+/**
+ * SQL for a course selector: the active training courses.
+ *
+ * @return string SQL with course_id and course_name
+ */
+function get_sql_for_active_training_course_choices() {
+	return "SELECT course_id, course_name FROM ".TB_PREF."training_courses WHERE inactive = 0";
+}

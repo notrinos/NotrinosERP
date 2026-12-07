@@ -132,24 +132,7 @@ end_table(1);
 
 $employee_id = get_post('employee_id', '');
 
-$sql = "SELECT l.loan_id,
-        CONCAT(l.employee_id, ' ', TRIM(CONCAT(COALESCE(e.first_name,''), ' ', COALESCE(e.last_name,'')))) employee_label,
-        l.employee_id,
-        lt.loan_type_name,
-        l.loan_date,
-        l.loan_amount,
-        l.outstanding_amount,
-        l.installments,
-        l.status
-    FROM ".TB_PREF."employee_loans l
-    LEFT JOIN ".TB_PREF."loan_types lt ON lt.loan_type_id = l.loan_type_id
-    LEFT JOIN ".TB_PREF."employees e ON e.employee_id = l.employee_id
-    WHERE 1=1";
-
-if ($employee_id !== '' && $employee_id !== ALL_TEXT)
-    $sql .= " AND l.employee_id = ".db_escape($employee_id);
-
-$sql .= " ORDER BY l.loan_date DESC, l.loan_id DESC";
+$sql = get_sql_for_loan_report($employee_id);
 
 hrm_log_restricted_employee_projection('loan_report_inquiry');
 

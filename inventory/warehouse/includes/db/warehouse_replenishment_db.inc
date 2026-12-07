@@ -530,3 +530,14 @@ function get_pick_face_replenishment_rules() {
 
 	return db_query($sql, 'could not get pick-face rules');
 }
+
+/**
+ * Active locations for the replenishment warehouse filter, by name.
+ *
+ * @return resource Rows with loc_code and location_name
+ */
+function get_replenishment_filter_warehouses()
+{
+	$sql = "SELECT loc_code, location_name FROM " . TB_PREF . "locations WHERE inactive=0 ORDER BY location_name";
+	return db_query($sql, 'could not get locations');
+}

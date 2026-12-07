@@ -138,3 +138,12 @@ function get_recruitment_applicants() {
 
     return db_query($sql, 'could not get recruitment applicants');
 }
+
+/**
+ * SQL for an opening selector: the openings that are open or on hold (status 0 or 1).
+ *
+ * @return string SQL with opening_id and job_title
+ */
+function get_sql_for_open_recruitment_opening_choices() {
+	return "SELECT opening_id, job_title FROM ".TB_PREF."recruitment_openings WHERE status IN (0,1)";
+}

@@ -10,11 +10,7 @@
 	See the License here <http://www.gnu.org/licenses/gpl-3.0.html>.
 ***********************************************************************/
 
-$today = date2sql(Today());
-
-$sql = "SELECT bank_act, bank_account_name, bank_curr_code, SUM(amount) balance FROM ".TB_PREF."bank_trans bt INNER JOIN ".TB_PREF."bank_accounts ba ON bt.bank_act = ba.id WHERE trans_date <= ".db_escape($today)." AND inactive <> 1 GROUP BY bank_act, bank_account_name ORDER BY bank_account_name";
-
-$result = db_query($sql);
+$result = dashboard_bank_account_balances(date2sql(Today()));
 
 $title = _('Bank Account Balances');
 

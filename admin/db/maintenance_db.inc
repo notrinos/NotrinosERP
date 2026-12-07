@@ -1290,3 +1290,12 @@ function update_config_var($file, $variable, $value, $comment='') {
 
 	return file_put_contents($file, $content)!=false;
 }
+
+/**
+ * Turn off the SQL mode of the current connection (strict checks, zero dates), as an import of the install SQL needs.
+ *
+ * @return mixed The db_query() result
+ */
+function db_clear_sql_mode() {
+	return db_query("SET sql_mode = ''");
+}

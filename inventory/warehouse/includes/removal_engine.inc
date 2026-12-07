@@ -726,3 +726,45 @@ function can_delete_removal_strategy_rule($id) {
 	// Rules have no dependencies — can always be deleted
 	return true;
 }
+
+/**
+ * A location a removal strategy rule may name.
+ *
+ * @param string $loc_code Location code
+ * @return array|false Row with loc_code, or false when there is no such location
+ */
+function get_removal_strategy_warehouse($loc_code)
+{
+	$sql = "SELECT loc_code FROM " . TB_PREF . "locations "
+		. "WHERE loc_code = " . db_escape($loc_code);
+	$warehouse_result = db_query($sql, 'could not validate removal strategy warehouse');
+	return db_fetch($warehouse_result);
+}
+
+/**
+ * An item category a removal strategy rule may name.
+ *
+ * @param int $category_id Category id
+ * @return array|false Row with category_id, or false when there is no such category
+ */
+function get_removal_strategy_category($category_id)
+{
+	$sql = "SELECT category_id FROM " . TB_PREF . "stock_category "
+		. "WHERE category_id = " . db_escape((int)$category_id);
+	$category_result = db_query($sql, 'could not validate removal strategy category');
+	return db_fetch($category_result);
+}
+
+/**
+ * An item a removal strategy rule may name, with its category.
+ *
+ * @param string $stock_id Item code
+ * @return array|false Row with stock_id and category_id, or false when there is no such item
+ */
+function get_removal_strategy_item($stock_id)
+{
+	$sql = "SELECT stock_id, category_id FROM " . TB_PREF . "stock_master "
+		. "WHERE stock_id = " . db_escape($stock_id);
+	$item_result = db_query($sql, 'could not validate removal strategy item');
+	return db_fetch($item_result);
+}

@@ -367,3 +367,13 @@ function get_regulatory_compliance_summary()
 
 	return $summary;
 }
+
+/**
+ * Choice query for the item category of a regulatory profile (combo_input source).
+ *
+ * @return string SELECT of category_id and description from stock_category
+ */
+function get_regulatory_profile_category_choice_sql()
+{
+	return "SELECT category_id, description FROM " . TB_PREF . "stock_category";
+}

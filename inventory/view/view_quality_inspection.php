@@ -125,11 +125,7 @@ if ($insp['loc_code']) {
 // Source document
 if ($insp['trans_type'] == ST_SUPPRECEIVE && $insp['trans_no']) {
 	// Get supplier
-	$sql = "SELECT s.supp_name FROM " . TB_PREF . "grn_batch gb "
-		. "JOIN " . TB_PREF . "suppliers s ON gb.supplier_id = s.supplier_id "
-		. "WHERE gb.id=" . (int)$insp['trans_no'];
-	$sup_result = db_query($sql, 'could not get supplier');
-	$sup_row = db_fetch($sup_result);
+	$sup_row = get_inspection_grn_supplier($insp['trans_no']);
 
 	echo '<tr><td class="label">' . _('Source') . ':</td><td>' . _('GRN') . ' #' . $insp['trans_no'] . '</td>';
 	echo '<td class="label">' . _('Supplier') . ':</td><td>' . ($sup_row ? $sup_row['supp_name'] : '—') . '</td></tr>';

@@ -913,3 +913,26 @@ function get_wave_status_summary($warehouse_loc_code = null) {
 		'total_active' => $draft + $released + $in_progress,
 	);
 }
+
+/**
+ * The user a pick wave or operation is assigned to.
+ *
+ * @param int $user_id User id
+ * @return array|false Row with real_name, or false when there is no such user
+ */
+function get_picking_assignee($user_id)
+{
+	$user_sql = "SELECT real_name FROM " . TB_PREF . "users WHERE id=" . (int)$user_id;
+	$user_result = db_query($user_sql, 'could not get user');
+	return db_fetch($user_result);
+}
+
+/**
+ * Choice query for the user a pick wave is assigned to: active users by name (combo_input source).
+ *
+ * @return string SELECT of id and real_name
+ */
+function get_picking_assignee_choice_sql()
+{
+	return "SELECT id, real_name FROM " . TB_PREF . "users WHERE inactive = 0 ORDER BY real_name";
+}

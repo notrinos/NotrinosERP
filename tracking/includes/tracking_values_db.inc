@@ -249,3 +249,13 @@ function get_sql_for_search_dimensions($dim, $from, $to, $order='', $type = -1, 
 
 	return $sql;
 }
+
+/**
+ * The tracking values of one axis (dimension level), for naming them in a report.
+ *
+ * @param int $axis Dimension level (type_)
+ * @return resource|false Rows with id, reference and name, in no set order
+ */
+function get_dimensions_of_axis($axis) {
+	return db_query('SELECT id, reference, name FROM '.TB_PREF.'dimensions WHERE type_='.(int)$axis);
+}

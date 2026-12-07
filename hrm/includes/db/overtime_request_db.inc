@@ -269,3 +269,30 @@ function delete_overtime_request($request_id, $expected_status=null) {
 
     return $expected_status === null || db_num_affected_rows() === 1;
 }
+
+/**
+ * SQL for an overtime type selector: the active overtime types.
+ *
+ * @return string SQL with overtime_id and overtime_name
+ */
+function get_sql_for_active_overtime_type_choices() {
+	return "SELECT overtime_id, overtime_name FROM ".TB_PREF."overtime WHERE !inactive";
+}
+
+/**
+ * Count the pending or approved overtime requests of an employee for one date and overtime type.
+ *
+ * @param string $employee_id Employee
+ * @param int $overtime_id Overtime type
+ * @param string $date Date (user date format)
+ * @param int|null $exclude_request_id A request to leave out (the one being edited), or null
+ * @return int Number of such requests
+ */
+function overtime_request_duplicate_count($employee_id, $overtime_id, $date, $exclude_request_id = null) {
+	$dup_sql = "SELECT COUNT(*) FROM ".TB_PREF."overtime_requests WHERE employee_id=".db_escape($employee_id)." AND overtime_id=".db_escape($overtime_id)." AND date=".db_escape(date2sql($date))." AND status IN (0,1)";
+	if ($exclude_request_id !== null)
+		$dup_sql .= " AND request_id <> ".db_escape((int)$exclude_request_id);
+	$dup_res = db_query($dup_sql, 'Could not check duplicate overtime request');
+	$dup_row = db_fetch_row($dup_res);
+	return $dup_row ? (int)$dup_row[0] : 0;
+}

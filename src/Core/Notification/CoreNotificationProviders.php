@@ -40,9 +40,9 @@ final class CoreNotificationProviders
 			return;
 		self::$isRegistered = true;
 
-		require_once(__DIR__.'/../../../includes/approval_notification_provider.inc');
-		require_once(__DIR__.'/../../../includes/purchase_notification_provider.inc');
-		require_once(__DIR__.'/../../../includes/sales_notification_provider.inc');
+		require_once(__DIR__.'/../../../includes/approval/approval_notification_provider.inc');
+		require_once(__DIR__.'/../../../purchasing/includes/purchase_notification_provider.inc');
+		require_once(__DIR__.'/../../../sales/includes/sales_notification_provider.inc');
 		require_once(__DIR__.'/../../../hrm/includes/hrm_notification_provider.inc');
 		require_once(__DIR__.'/../../../hrm/includes/payroll/payroll_regulatory_update_notification_provider.inc');
 

@@ -9,6 +9,7 @@
 	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 	See the License here <http://www.gnu.org/licenses/gpl-3.0.html>.
 ***********************************************************************/
+include_once(__DIR__.'/../hrm_security.inc');
 
 /**
  * Convert user-entered hours into float value.
@@ -637,4 +638,76 @@ function get_monthly_leaves($year, $month, $department_id = 0, $employee_id = ''
 		}
 	}
 	return $data;
+}
+
+/**
+ * SQL for the attendance inquiry pager: hours, overtime and absent days per employee between two dates.
+ *
+ * @param string $from_date From date (user date format)
+ * @param string $to_date To date (user date format)
+ * @param string $employee_id One employee, or '' / ALL_TEXT for all
+ * @return string SQL with employee_id, employee_name, regular_hours, overtime_hours, absent_days, records_count
+ */
+function get_sql_for_attendance_summary($from_date, $to_date, $employee_id) {
+	$sql = "SELECT a.employee_id,
+        TRIM(CONCAT(COALESCE(e.first_name,''), ' ', COALESCE(e.last_name,''))) employee_name,
+        SUM(IFNULL(a.regular_hours, 0)) regular_hours,
+        SUM(IFNULL(a.overtime_hours, 0)) overtime_hours,
+        SUM(CASE WHEN a.status = 1 THEN 1 ELSE 0 END) absent_days,
+        COUNT(*) records_count
+    FROM ".TB_PREF."attendance a
+    LEFT JOIN ".TB_PREF."employees e ON e.employee_id = a.employee_id
+    WHERE a.date >= ".db_escape(date2sql($from_date))."
+        AND a.date <= ".db_escape(date2sql($to_date));
+
+	if ($employee_id != '' && $employee_id != ALL_TEXT)
+		$sql .= " AND a.employee_id = ".db_escape($employee_id);
+
+	$sql .= " GROUP BY a.employee_id, employee_name ORDER BY a.employee_id";
+	return $sql;
+}
+
+/**
+ * Attendance rows between two dates for the CSV export, by employee and date.
+ *
+ * @param string $from From date (user date format)
+ * @param string $to To date (user date format)
+ * @return resource Rows with employee_id, date, regular_hours, overtime_hours, overtime_type_id, rate, status
+ */
+function get_attendance_export_rows($from, $to) {
+	$sql = "SELECT employee_id, date, regular_hours, overtime_hours, overtime_type_id, rate, status FROM ".TB_PREF."attendance WHERE date >= ".db_escape(date2sql($from))." AND date <= ".db_escape(date2sql($to))." ORDER BY employee_id, date";
+	return db_query($sql, 'could not export attendance');
+}
+
+/**
+ * Collect employee rows for selected filter.
+ *
+ * @param int $department_id
+ * @param string $employee_id
+ * @return array<int,array>
+ */
+function hrm_get_filtered_employees($department_id, $employee_id='') {
+    $sql = "SELECT e.employee_id, CONCAT(e.first_name, ' ', e.last_name) as employee_name
+        FROM ".TB_PREF."employees e
+        WHERE !e.inactive";
+
+    if (!empty($department_id))
+        $sql .= " AND e.department_id = ".db_escape((int)$department_id);
+
+    if ($employee_id !== '')
+        $sql .= " AND e.employee_id = ".db_escape($employee_id);
+
+    $sql .= " ORDER BY e.first_name, e.last_name";
+
+    $result = db_query($sql, 'could not get employees for attendance');
+    $rows = array();
+
+    while ($row = db_fetch($result)) {
+        $rows[] = $row;
+    }
+
+    if (!empty($rows))
+        hrm_log_restricted_employee_projection('attendance_roster');
+
+    return $rows;
 }

@@ -171,7 +171,7 @@ start_table(TABLESTYLE_NOBORDER);
 start_row();
 
 // Warehouse filter
-$sql_locs = "SELECT loc_code, location_name FROM " . TB_PREF . "locations WHERE wh_enabled = 1 ORDER BY location_name";
+$sql_locs = get_wms_warehouse_choice_sql();
 echo "<div class = 'filter-field'>";
 echo combo_input('filter_location', get_post('filter_location'), $sql_locs, 'loc_code', 'location_name',
 	array('spec_option' => _('All Warehouses'), 'spec_id' => '', 'select_submit' => true, 'order' => false));
@@ -319,9 +319,7 @@ while ($row = db_fetch($waves)) {
 
 	// Assigned
 	if (!empty($row['assigned_to'])) {
-		$user_sql = "SELECT real_name FROM " . TB_PREF . "users WHERE id=" . (int)$row['assigned_to'];
-		$user_result = db_query($user_sql, 'could not get user');
-		$user = db_fetch($user_result);
+		$user = get_picking_assignee($row['assigned_to']);
 		label_cell($user ? $user['real_name'] : '#' . $row['assigned_to']);
 	} else {
 		label_cell('-');
@@ -392,10 +390,7 @@ while ($row = db_fetch($waves)) {
 				echo '<td style="padding:2px 4px;">' . $source . '</td>';
 				echo '<td style="padding:2px 4px;">' . htmlspecialchars($op['memo']) . '</td>';
 				// Count lines
-				$lines_sql = "SELECT COUNT(*) FROM " . TB_PREF . "wh_operation_lines WHERE op_id=" . (int)$op['op_id'];
-				$lines_res = db_query($lines_sql, 'count lines');
-				$lines_row = db_fetch_row($lines_res);
-				echo '<td style="padding:2px 4px;">' . $lines_row[0] . ' lines</td>';
+				echo '<td style="padding:2px 4px;">' . count_wh_operation_lines($op['op_id']) . ' lines</td>';
 				echo '</tr>';
 			}
 			echo '</table>';
@@ -441,7 +436,7 @@ if ($selected_id != -1)
 text_row(_('Wave Name:'), 'wave_name', null, 50, 60);
 
 // Warehouse selector (WMS-enabled only)
-$sql_wh = "SELECT loc_code, location_name FROM " . TB_PREF . "locations WHERE wh_enabled = 1 ORDER BY location_name";
+$sql_wh = get_wms_warehouse_choice_sql();
 label_row(_('Warehouse:'), combo_input('warehouse_loc_code', get_post('warehouse_loc_code'), $sql_wh,
 	'loc_code', 'location_name', array('order' => false)));
 
@@ -452,7 +447,7 @@ label_row(_('Picking Method:'), array_selector('picking_method', get_post('picki
 label_row(_('Wave Type:'), array_selector('wave_type', get_post('wave_type', 'standard'), get_wave_types()));
 
 // Assigned to (user selector)
-$sql_users = "SELECT id, real_name FROM " . TB_PREF . "users WHERE inactive = 0 ORDER BY real_name";
+$sql_users = get_picking_assignee_choice_sql();
 label_row(_('Assigned To:'), combo_input('assigned_to', get_post('assigned_to'), $sql_users,
 	'id', 'real_name', array('spec_option' => _('Unassigned'), 'spec_id' => '', 'order' => false)));
 

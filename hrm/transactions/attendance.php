@@ -168,39 +168,6 @@ function hrm_has_paid_date_in_range($employee_id, $from_date, $to_date) {
 }
 
 /**
- * Collect employee rows for selected filter.
- *
- * @param int $department_id
- * @param string $employee_id
- * @return array<int,array>
- */
-function hrm_get_filtered_employees($department_id, $employee_id='') {
-    $sql = "SELECT e.employee_id, CONCAT(e.first_name, ' ', e.last_name) as employee_name
-        FROM ".TB_PREF."employees e
-        WHERE !e.inactive";
-
-    if (!empty($department_id))
-        $sql .= " AND e.department_id = ".db_escape((int)$department_id);
-
-    if ($employee_id !== '')
-        $sql .= " AND e.employee_id = ".db_escape($employee_id);
-
-    $sql .= " ORDER BY e.first_name, e.last_name";
-
-    $result = db_query($sql, 'could not get employees for attendance');
-    $rows = array();
-
-    while ($row = db_fetch($result)) {
-        $rows[] = $row;
-    }
-
-    if (!empty($rows))
-        hrm_log_restricted_employee_projection('attendance_roster');
-
-    return $rows;
-}
-
-/**
  * Validate attendance submit payload.
  *
  * @param array<int,array> $employees
@@ -302,10 +269,7 @@ if (!isset($_POST['employee_id']))
 $dept_id = (int)get_post('department_id');
 $emp_id  = get_post('employee_id');
 if ($dept_id > 0 && $emp_id !== '') {
-    $chk = db_query("SELECT COUNT(*) FROM ".TB_PREF."employees WHERE employee_id = ".db_escape($emp_id)." AND department_id = ".db_escape($dept_id),
-        'check employee department');
-    $chk_row = db_fetch_row($chk);
-    if (empty($chk_row[0])) {
+    if (!employee_in_department($emp_id, $dept_id)) {
         $_POST['employee_id'] = '';
         $emp_id = '';
     }

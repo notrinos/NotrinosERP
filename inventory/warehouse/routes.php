@@ -590,18 +590,7 @@ if ($selected_id != -1) {
 	$wh_code = $route_data ? $route_data['warehouse_loc_code'] : null;
 
 	echo "<tr><td class='label'>" . _('From Location:') . "</td><td>";
-	if ($wh_code) {
-		$loc_sql = "SELECT wl.loc_id, CONCAT(wl.loc_code, ' - ', wl.loc_name) AS display_name, 0 AS inactive
-			FROM " . TB_PREF . "wh_locations wl
-			WHERE wl.warehouse_loc_code = " . db_escape($wh_code) . " AND wl.is_active = 1
-			ORDER BY wl.location_path";
-	} else {
-		$loc_sql = "SELECT wl.loc_id, CONCAT(wl.loc_code, ' - ', wl.loc_name, ' [', COALESCE(l.location_name,''), ']') AS display_name, 0 AS inactive
-			FROM " . TB_PREF . "wh_locations wl
-			LEFT JOIN " . TB_PREF . "locations l ON wl.warehouse_loc_code = l.loc_code
-			WHERE wl.is_active = 1
-			ORDER BY wl.location_path";
-	}
+	$loc_sql = get_route_location_choice_sql($wh_code);
 	echo combo_input('rule_from_loc_id', get_post('rule_from_loc_id'), $loc_sql, 'loc_id', 'display_name',
 		array('spec_option' => _('-- Any / Auto --'), 'spec_id' => '', 'order' => false, 'async' => false));
 	echo "</td></tr>\n";

@@ -613,3 +613,101 @@ function mark_loan_repayments_paid_by_payslip($employee_id, $from_date, $to_date
 
     return $total;
 }
+
+/**
+ * SQL for the loan report pager, newest loan first.
+ *
+ * @param string $employee_id One employee, or '' / ALL_TEXT for all
+ * @return string SQL with loan_id, employee_label, employee_id, loan_type_name and the loan amounts and status
+ */
+function get_sql_for_loan_report($employee_id) {
+	$sql = "SELECT l.loan_id,
+        CONCAT(l.employee_id, ' ', TRIM(CONCAT(COALESCE(e.first_name,''), ' ', COALESCE(e.last_name,'')))) employee_label,
+        l.employee_id,
+        lt.loan_type_name,
+        l.loan_date,
+        l.loan_amount,
+        l.outstanding_amount,
+        l.installments,
+        l.status
+    FROM ".TB_PREF."employee_loans l
+    LEFT JOIN ".TB_PREF."loan_types lt ON lt.loan_type_id = l.loan_type_id
+    LEFT JOIN ".TB_PREF."employees e ON e.employee_id = l.employee_id
+    WHERE 1=1";
+
+	if ($employee_id !== '' && $employee_id !== ALL_TEXT)
+		$sql .= " AND l.employee_id = ".db_escape($employee_id);
+
+	$sql .= " ORDER BY l.loan_date DESC, l.loan_id DESC";
+	return $sql;
+}
+
+/**
+ * Build loan inquiry SQL for the selected employee and date range.
+ *
+ * @param string $employee_id
+ * @param string $from_date
+ * @param string $to_date
+ * @return string
+ */
+function get_employee_loan_inquiry_sql($employee_id, $from_date, $to_date) {
+    $where = array("l.employee_id = ".db_escape($employee_id));
+    if ($from_date !== '')
+        $where[] = "l.loan_date >= ".db_escape(input_date_to_sql_date($from_date));
+    if ($to_date !== '')
+        $where[] = "l.loan_date <= ".db_escape(input_date_to_sql_date($to_date));
+
+    return "SELECT l.loan_id,
+            lt.loan_type_name,
+            l.loan_date,
+            l.loan_amount,
+            l.outstanding_amount,
+            l.status
+        FROM ".TB_PREF."employee_loans l
+        LEFT JOIN ".TB_PREF."loan_types lt ON lt.loan_type_id = l.loan_type_id
+        WHERE ".implode(' AND ', $where)."
+        ORDER BY l.loan_date DESC, l.loan_id DESC";
+}
+
+/**
+ * Build loan repayment inquiry SQL for the selected employee and date range.
+ *
+ * @param string $employee_id
+ * @param string $from_date
+ * @param string $to_date
+ * @return string
+ */
+function get_employee_repayment_inquiry_sql($employee_id, $from_date, $to_date) {
+    $where = array("l.employee_id = ".db_escape($employee_id));
+    if ($from_date !== '')
+        $where[] = "r.due_date >= ".db_escape(input_date_to_sql_date($from_date));
+    if ($to_date !== '')
+        $where[] = "r.due_date <= ".db_escape(input_date_to_sql_date($to_date));
+
+        return "SELECT r.repayment_id,
+            r.loan_id,
+            lt.loan_type_name,
+            r.installment_no,
+            r.due_date,
+            r.total_amount,
+            r.paid_amount,
+            (r.total_amount - IFNULL(r.paid_amount, 0)) AS outstanding_amount,
+            r.status
+        FROM ".TB_PREF."loan_repayments r
+        JOIN ".TB_PREF."employee_loans l ON l.loan_id = r.loan_id
+        LEFT JOIN ".TB_PREF."loan_types lt ON lt.loan_type_id = l.loan_type_id
+        WHERE ".implode(' AND ', $where)."
+        ORDER BY r.due_date DESC, r.repayment_id DESC";
+}
+
+/**
+ * The total and paid amount of one loan repayment installment.
+ *
+ * @param int $repayment_id Repayment
+ * @return array|false|null Row with total_amount and paid_amount, or a false/null value when there is none
+ */
+function get_loan_repayment_amounts($repayment_id) {
+	$sql = "SELECT total_amount, paid_amount FROM ".TB_PREF."loan_repayments WHERE repayment_id = ".db_escape($repayment_id);
+	$result = db_query($sql, 'could not get repayment amount');
+	return db_fetch_assoc($result);
+}

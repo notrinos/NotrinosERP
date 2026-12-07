@@ -1103,3 +1103,17 @@ function get_coa_data($inspection_id)
 	);
 }
 
+/**
+ * Supplier of the goods receipt batch an inspection came from.
+ *
+ * @param int $grn_batch_id Goods receipt batch id (the inspection's trans_no)
+ * @return array|false Row with supp_name, or false when the receipt or supplier is missing
+ */
+function get_inspection_grn_supplier($grn_batch_id)
+{
+	$sql = "SELECT s.supp_name FROM " . TB_PREF . "grn_batch gb "
+		. "JOIN " . TB_PREF . "suppliers s ON gb.supplier_id = s.supplier_id "
+		. "WHERE gb.id=" . (int)$grn_batch_id;
+	$sup_result = db_query($sql, 'could not get supplier');
+	return db_fetch($sup_result);
+}

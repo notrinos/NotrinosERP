@@ -1080,4 +1080,37 @@ function hrm_lve_001_create_payroll_mapping(array $x,&$error=null){
 	$id=hrm_lve_001_insert_idempotent('hrm_leave_payroll_mappings','mapping_id','mapping_sha256',$sha,$sql,$error);
 	return $id===false?false:array('mapping_id'=>$id,'mapping_sha256'=>$sha);
 }
-?>
+
+/**
+ * The newest leave policy version of a policy code in a legal entity: the predecessor of its next version.
+ *
+ * @param int $legal_entity_id Legal entity
+ * @param string $policy_code Policy code
+ * @return int|null The id, or null when there is none yet
+ */
+function hrm_leave_latest_policy_version_id($legal_entity_id, $policy_code) {
+	$q = db_query(
+		'SELECT policy_version_id FROM ' . TB_PREF . 'hrm_leave_policy_versions'
+		. ' WHERE legal_entity_id=' . (int)$legal_entity_id
+		. ' AND policy_code=' . db_escape($policy_code)
+		. ' ORDER BY effective_from DESC,policy_version_id DESC LIMIT 1'
+	);
+	if ($q && db_num_rows($q) === 1) {
+		$row = db_fetch_assoc($q);
+		return (int)$row['policy_version_id'];
+	}
+	return null;
+}
+
+/**
+ * Every leave policy version with its leave type name, by legal entity, policy code and newest version first.
+ *
+ * @return resource|false Rows of hrm_leave_policy_versions plus leave_name
+ */
+function get_leave_policy_versions_with_leave_names() {
+	return db_query(
+		'SELECT p.*,l.leave_name FROM ' . TB_PREF . 'hrm_leave_policy_versions p'
+		. ' LEFT JOIN ' . TB_PREF . 'leave_types l ON l.leave_id=p.leave_id'
+		. ' ORDER BY p.legal_entity_id,p.policy_code,p.effective_from DESC,p.policy_version_id DESC'
+	);
+}

@@ -1144,3 +1144,32 @@ function calculate_expiry_from_shelf_life($stock_id, $manufacturing_date) {
 	$expiry_ts = $mfg_ts + ($item['shelf_life_days'] * 86400);
 	return sql2date(date('Y-m-d', $expiry_ts));
 }
+
+/**
+ * Active batches per item by expiry band, for the batch aging analysis.
+ *
+ * @param int $warning_days Days ahead that still count as the warning band (past 30 days)
+ * @param string|null $stock_id Item code to limit the analysis to; '' or null for every item
+ * @return resource Rows with stock_id, description, expired_count, critical_count, warning_count, ok_count,
+ *                  no_expiry_count and total_batches, most expired and critical first
+ */
+function get_batch_expiry_aging_by_item($warning_days, $stock_id = null)
+{
+	$aging_sql = "SELECT sm.stock_id, sm.description,
+		SUM(CASE WHEN b.expiry_date IS NOT NULL AND b.expiry_date < CURDATE() THEN 1 ELSE 0 END) AS expired_count,
+		SUM(CASE WHEN b.expiry_date IS NOT NULL AND b.expiry_date >= CURDATE() AND b.expiry_date <= DATE_ADD(CURDATE(), INTERVAL 30 DAY) THEN 1 ELSE 0 END) AS critical_count,
+		SUM(CASE WHEN b.expiry_date IS NOT NULL AND b.expiry_date > DATE_ADD(CURDATE(), INTERVAL 30 DAY) AND b.expiry_date <= DATE_ADD(CURDATE(), INTERVAL " . $warning_days . " DAY) THEN 1 ELSE 0 END) AS warning_count,
+		SUM(CASE WHEN b.expiry_date IS NOT NULL AND b.expiry_date > DATE_ADD(CURDATE(), INTERVAL " . $warning_days . " DAY) THEN 1 ELSE 0 END) AS ok_count,
+		SUM(CASE WHEN b.expiry_date IS NULL THEN 1 ELSE 0 END) AS no_expiry_count,
+		COUNT(*) AS total_batches
+	FROM " . TB_PREF . "stock_batches b
+	INNER JOIN " . TB_PREF . "stock_master sm ON b.stock_id = sm.stock_id
+	WHERE b.status='active' AND b.inactive=0";
+
+	if ($stock_id !== '' && $stock_id !== null)
+		$aging_sql .= " AND b.stock_id=" . db_escape($stock_id);
+
+	$aging_sql .= " GROUP BY b.stock_id ORDER BY expired_count DESC, critical_count DESC, sm.description";
+
+	return db_query($aging_sql, 'could not get aging analysis');
+}

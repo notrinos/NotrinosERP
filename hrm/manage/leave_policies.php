@@ -38,16 +38,7 @@ if ($Mode === 'ADD_ITEM') {
     // Predecessor identity is derived from governed state, never caller-selected.
     $predecessor = null;
     if ($legal_entity_id > 0 && $policy_code !== '') {
-        $q = db_query(
-            'SELECT policy_version_id FROM ' . TB_PREF . 'hrm_leave_policy_versions'
-            . ' WHERE legal_entity_id=' . $legal_entity_id
-            . ' AND policy_code=' . db_escape($policy_code)
-            . ' ORDER BY effective_from DESC,policy_version_id DESC LIMIT 1'
-        );
-        if ($q && db_num_rows($q) === 1) {
-            $r = db_fetch_assoc($q);
-            $predecessor = (int)$r['policy_version_id'];
-        }
+        $predecessor = hrm_leave_latest_policy_version_id($legal_entity_id, $policy_code);
     }
 
     $payload = array(
@@ -121,11 +112,7 @@ table_header(array(
     _('Version ID'), _('Entity'), _('Policy'), _('Version'), _('Leave'), _('Effective'),
     _('Unit'), _('Mode'), _('Priority'), _('Source'), _('SHA-256')
 ));
-$q = db_query(
-    'SELECT p.*,l.leave_name FROM ' . TB_PREF . 'hrm_leave_policy_versions p'
-    . ' LEFT JOIN ' . TB_PREF . 'leave_types l ON l.leave_id=p.leave_id'
-    . ' ORDER BY p.legal_entity_id,p.policy_code,p.effective_from DESC,p.policy_version_id DESC'
-);
+$q = get_leave_policy_versions_with_leave_names();
 $k = 0;
 while ($q && ($row = db_fetch_assoc($q))) {
     alt_table_row_color($k);

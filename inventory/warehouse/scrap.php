@@ -294,10 +294,7 @@ if ($stock_id) {
 	$tracking_mode = get_item_tracking_mode($stock_id);
 	if ($tracking_mode === 'serial' || $tracking_mode === 'both') {
 		// Serial selector â€” show available serials for this item
-		$serial_sql = "SELECT id, serial_no FROM " . TB_PREF . "serial_numbers"
-			. " WHERE stock_id = " . db_escape($stock_id)
-			. " AND status IN ('available', 'returned', 'quarantine')"
-			. " ORDER BY serial_no";
+		$serial_sql = get_scrap_serial_choice_sql($stock_id);
 		echo "<tr><td class='label'>" . _('Serial Number:') . "</td><td>";
 		echo combo_input('serial_id', get_post('serial_id'), $serial_sql, 'id', 'serial_no',
 			array('spec_option' => _('-- None --'), 'spec_id' => '', 'order' => false));
@@ -305,10 +302,7 @@ if ($stock_id) {
 	}
 	if ($tracking_mode === 'batch' || $tracking_mode === 'both') {
 		// Batch selector â€” show active batches for this item
-		$batch_sql = "SELECT id, batch_no FROM " . TB_PREF . "stock_batches"
-			. " WHERE stock_id = " . db_escape($stock_id)
-			. " AND status IN ('active', 'quarantine')"
-			. " ORDER BY batch_no";
+		$batch_sql = get_scrap_batch_choice_sql($stock_id);
 		echo "<tr><td class='label'>" . _('Batch / Lot:') . "</td><td>";
 		echo combo_input('batch_id', get_post('batch_id'), $batch_sql, 'id', 'batch_no',
 			array('spec_option' => _('-- None --'), 'spec_id' => '', 'order' => false));

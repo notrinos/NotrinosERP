@@ -31,7 +31,7 @@ $SysPrefs=new sys_prefs();$_SESSION['SysPrefs'] =& $SysPrefs;
 include_once $path_to_root.'/includes/main.inc';
 include_once $path_to_root.'/admin/db/security_db.inc';
 include_once $path_to_root.'/hrm/includes/hrm_constants.inc';
-include_once $path_to_root.'/hrm/includes/db/employees_db.inc';
+include_once $path_to_root.'/hrm/includes/db/employee_db.inc';
 include_once $path_to_root.'/hrm/includes/db/payroll_db.inc';
 include_once $path_to_root.'/hrm/includes/payroll_engine.inc';
 include_once $path_to_root.'/hrm/includes/payroll/payroll_run_chunk_runner.inc';

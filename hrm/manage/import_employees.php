@@ -188,11 +188,7 @@ if (isset($_POST['export_employees'])) {
     $employee_csv_export_as_of = hrm_person_worker_utc_now();
     hrm_log_restricted_employee_projection('employee_csv_export');
 
-    $sql = "SELECT employee_id, first_name, last_name, middle_name, email, mobile,
-        department_id, position_id, grade_id, hire_date, inactive
-        FROM ".TB_PREF."employees
-        ORDER BY employee_id";
-    $result = db_query($sql, 'could not export employees');
+    $result = get_employees_for_csv_export();
     foreach (hrm_person_worker_name_batch_rows($result, array('employee_id'), $employee_csv_export_as_of, 'employee_csv_export_authoritative_name_fields_batch') as $row) {
         $export_name = employee_csv_export_authoritative_name_fields($row, $employee_csv_export_as_of, $GLOBALS['employee_csv_export_authoritative_name_fields_batch']);
         echo implode(',', array(

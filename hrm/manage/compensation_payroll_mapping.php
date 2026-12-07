@@ -12,13 +12,7 @@ if(isset($_POST['create_mapping'])){
 		$entity=(int)$_POST['legal_entity_id'];
 		$currency=strtoupper(trim((string)$_POST['currency_code']));
 		$basis=trim((string)$_POST['pay_basis']);
-		$pred=null;
-		$q=db_query('SELECT mapping_id FROM '.TB_PREF.'hrm_comp_payroll_mappings WHERE legal_entity_id='.$entity.' AND currency_code='
-			.db_escape($currency).' AND pay_basis='.db_escape($basis).' ORDER BY mapping_id DESC LIMIT 1');
-		if($q&&db_num_rows($q)===1){
-			$z=db_fetch_assoc($q);
-			$pred=(int)$z['mapping_id'];
-		}
+		$pred=hrm_compensation_latest_payroll_mapping_id($entity,$currency,$basis);
 		$e=null;
 		$r=hrm_cmp_001_create_payroll_mapping(array('legal_entity_id'=>$entity,'currency_code'=>$currency,'pay_basis'=>$basis,'effective_from'=>is_date($_POST['effective_from'])?date2sql($_POST['effective_from']):'',
 			'effective_to'=>empty($_POST['effective_to'])?null:(is_date($_POST['effective_to'])?date2sql($_POST['effective_to']):'invalid'),

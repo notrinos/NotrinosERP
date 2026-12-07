@@ -1120,3 +1120,79 @@ function dashboard_crm_leads_by_source() {
 
 	return db_query($sql, _('Could not get leads by source'));
 }
+
+/**
+ * Count open quotations: quotations without a sales order of the same customer whose reference contains theirs.
+ *
+ * @return int
+ */
+function dashboard_count_open_quotations() {
+	$sql = "SELECT COUNT(*)
+            FROM ".TB_PREF."sales_orders q
+            LEFT JOIN ".TB_PREF."sales_orders so
+                ON so.debtor_no = q.debtor_no
+                AND so.trans_type = ".ST_SALESORDER."
+                AND so.reference LIKE CONCAT('%', q.reference, '%')
+            WHERE q.trans_type = ".ST_SALESQUOTE."
+                AND so.order_no IS NULL";
+	return (int)get_dashboard_scalar_value($sql, _('Could not count open quotations'));
+}
+
+/**
+ * Balances of the active bank accounts up to a date.
+ *
+ * @param string $date_sql Date in SQL format (Y-m-d).
+ * @return resource DB result with columns: bank_act, bank_account_name, bank_curr_code, balance
+ */
+function dashboard_bank_account_balances($date_sql) {
+	$sql = "SELECT bank_act, bank_account_name, bank_curr_code, SUM(amount) balance FROM ".TB_PREF."bank_trans bt INNER JOIN ".TB_PREF."bank_accounts ba ON bt.bank_act = ba.id WHERE trans_date <= ".db_escape($date_sql)." AND inactive <> 1 GROUP BY bank_act, bank_account_name ORDER BY bank_account_name";
+	return db_query($sql);
+}
+
+/**
+ * Count employees.
+ *
+ * @return int
+ */
+function dashboard_count_employees() {
+	$sql = "SELECT COUNT(*) FROM ".TB_PREF."employees";
+	return (int)get_dashboard_scalar_value($sql, _('Could not count employees'));
+}
+
+/**
+ * Count employee documents that expire within 30 days of a date.
+ *
+ * @param string $date_sql Date in SQL format (Y-m-d).
+ * @return int
+ */
+function dashboard_count_expiring_employee_documents($date_sql) {
+	$sql = "SELECT COUNT(*)
+		FROM ".TB_PREF."employee_documents
+		WHERE expiry_date IS NOT NULL
+			AND expiry_date <> '0000-00-00'
+			AND expiry_date >= '".$date_sql."'
+			AND expiry_date <= DATE_ADD('".$date_sql."', INTERVAL 30 DAY)";
+	return (int)get_dashboard_scalar_value($sql, _('Could not count expiring documents'));
+}
+
+/**
+ * Count departments.
+ *
+ * @return int
+ */
+function dashboard_count_departments() {
+	$sql = "SELECT COUNT(*) FROM ".TB_PREF."departments";
+	return (int)get_dashboard_scalar_value($sql, _('Could not count departments'));
+}
+
+/**
+ * Count payroll periods that are not paid yet (open, locked, posted or approved).
+ *
+ * @return int
+ */
+function dashboard_count_unpaid_payroll_periods() {
+	$sql = "SELECT COUNT(*) FROM ".TB_PREF."payroll_periods
+		WHERE status IN (1,2,3)
+			OR status IN ('open','locked','posted','approved')";
+	return (int)get_dashboard_scalar_value($sql, _('Could not count unpaid salary periods'));
+}

@@ -6,13 +6,7 @@ if($action!==''&&!check_csrf_token())display_error(_('Invalid CSRF token.'));
 elseif($action==='range'){
 	$entity=(int)$_POST['legal_entity_id'];
 	$code=trim((string)$_POST['range_code']);
-	$pred=null;
-	$q=db_query('SELECT range_version_id FROM '.TB_PREF.'hrm_comp_salary_ranges WHERE legal_entity_id='.$entity.' AND range_code='
-		.db_escape($code).' ORDER BY effective_from DESC,range_version_id DESC LIMIT 1');
-	if($q&&db_num_rows($q)===1){
-		$r=db_fetch_assoc($q);
-		$pred=(int)$r['range_version_id'];
-	}
+	$pred=hrm_compensation_latest_range_version_id($entity,$code);
 	$x=array('legal_entity_id'=>$entity,'grade_id'=>(int)$_POST['grade_id'],'range_code'=>$code,'version_token'=>trim((string)$_POST['version_token']),
 		'effective_from'=>is_date($_POST['effective_from'])?date2sql($_POST['effective_from']):'','effective_to'=>empty($_POST['effective_to'])?null:(is_date($_POST['effective_to'])?date2sql($_POST['effective_to']):'invalid'),
 		'currency_code'=>trim((string)$_POST['currency_code']),'pay_basis'=>trim((string)$_POST['pay_basis']),'minimum_amount'=>trim((string)$_POST['minimum_amount']),
@@ -25,13 +19,7 @@ elseif($action==='range'){
 elseif($action==='cycle'){
 	$entity=(int)$_POST['legal_entity_id'];
 	$code=trim((string)$_POST['cycle_code']);
-	$pred=null;
-	$q=db_query('SELECT review_cycle_id FROM '.TB_PREF.'hrm_comp_review_cycles WHERE legal_entity_id='.$entity.' AND cycle_code='
-		.db_escape($code).' ORDER BY review_cycle_id DESC LIMIT 1');
-	if($q&&db_num_rows($q)===1){
-		$z=db_fetch_assoc($q);
-		$pred=(int)$z['review_cycle_id'];
-	}
+	$pred=hrm_compensation_latest_review_cycle_id($entity,$code);
 	$x=array('legal_entity_id'=>$entity,'cycle_code'=>$code,'version_token'=>trim((string)$_POST['version_token']),'open_date'=>is_date($_POST['open_date'])?date2sql($_POST['open_date']):'',
 		'close_date'=>is_date($_POST['close_date'])?date2sql($_POST['close_date']):'','award_effective_from'=>is_date($_POST['award_effective_from'])?date2sql($_POST['award_effective_from']):'',
 		'award_effective_to'=>is_date($_POST['award_effective_to'])?date2sql($_POST['award_effective_to']):'','status_token'=>(string)$_POST['status_token'],
@@ -43,13 +31,7 @@ elseif($action==='cycle'){
 elseif($action==='budget'){
 	$cycle=(int)$_POST['review_cycle_id'];
 	$currency=strtoupper(trim((string)$_POST['currency_code']));
-	$pred=null;
-	$q=db_query('SELECT budget_version_id FROM '.TB_PREF.'hrm_comp_budgets WHERE review_cycle_id='.$cycle.' AND currency_code='
-		.db_escape($currency).' ORDER BY budget_version_id DESC LIMIT 1');
-	if($q&&db_num_rows($q)===1){
-		$z=db_fetch_assoc($q);
-		$pred=(int)$z['budget_version_id'];
-	}
+	$pred=hrm_compensation_latest_budget_version_id($cycle,$currency);
 	$e=null;
 	$r=hrm_cmp_001_create_budget(array('review_cycle_id'=>$cycle,'currency_code'=>$currency,'budget_amount'=>trim((string)$_POST['budget_amount']),
 		'evidence_sha256'=>trim((string)$_POST['evidence_sha256']),'predecessor_budget_version_id'=>$pred),$e);

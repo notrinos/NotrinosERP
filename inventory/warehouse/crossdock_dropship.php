@@ -173,31 +173,13 @@ if ($current_tab === 'crossdock') {
 
 	if ($cd_count > 0) {
 		// Show candidates grouped by location
-		$loc_sql = "SELECT loc_code, location_name FROM " . TB_PREF . "locations
-			WHERE cross_dock_enabled = 1 AND inactive = 0 ORDER BY location_name";
-		$locs = db_query($loc_sql, 'could not get locations');
+		$locs = get_cross_dock_locations();
 
 		while ($loc = db_fetch($locs)) {
 			display_heading2(sprintf(_('Warehouse: %s'), $loc['location_name']));
 
 			// Get all eligible pending SO lines for this location
-			$sql = "SELECT sod.id AS so_line_id, sod.order_no, sod.stk_code,
-					sod.description, (sod.quantity - sod.qty_sent) AS outstanding_qty,
-					so.delivery_date, so.debtor_no, d.name AS customer_name,
-					so.deliver_to, sm.cross_dock_eligible, sm.drop_ship_eligible
-				FROM " . TB_PREF . "sales_order_details sod
-				INNER JOIN " . TB_PREF . "sales_orders so ON sod.order_no = so.order_no
-					AND sod.trans_type = so.trans_type
-					AND so.trans_type = " . ST_SALESORDER . "
-				INNER JOIN " . TB_PREF . "debtors_master d ON so.debtor_no = d.debtor_no
-				INNER JOIN " . TB_PREF . "stock_master sm ON sod.stk_code = sm.stock_id
-				WHERE so.from_stk_loc = " . db_escape($loc['loc_code']) . "
-					AND sod.trans_type = " . ST_SALESORDER . "
-					AND (sod.quantity - sod.qty_sent) > 0
-					AND sm.cross_dock_eligible = 1
-					AND sod.drop_ship = 0
-				ORDER BY so.delivery_date ASC, sod.order_no ASC";
-			$result = db_query($sql, 'could not get candidates');
+			$result = get_cross_dock_candidate_lines($loc['loc_code']);
 
 			$k = 0;
 			start_table(TABLESTYLE, "width='95%'");
@@ -356,10 +338,7 @@ if ($current_tab === 'config') {
 	$cd_flag = 0;
 	$ds_flag = 0;
 	if ($config_stock) {
-		$item_sql = "SELECT cross_dock_eligible, drop_ship_eligible
-			FROM " . TB_PREF . "stock_master WHERE stock_id = " . db_escape($config_stock);
-		$item_r = db_query($item_sql, 'could not get item flags');
-		$item_row = db_fetch($item_r);
+		$item_row = get_item_cross_dock_flags($config_stock);
 		if ($item_row) {
 			$cd_flag = $item_row['cross_dock_eligible'];
 			$ds_flag = $item_row['drop_ship_eligible'];
@@ -383,10 +362,7 @@ if ($current_tab === 'config') {
 	$config_loc = get_post('config_loc_code');
 	$loc_cd_flag = 0;
 	if ($config_loc) {
-		$loc_sql = "SELECT cross_dock_enabled FROM " . TB_PREF . "locations
-			WHERE loc_code = " . db_escape($config_loc);
-		$loc_r = db_query($loc_sql, 'could not get location flag');
-		$loc_row = db_fetch($loc_r);
+		$loc_row = get_location_cross_dock_flag($config_loc);
 		if ($loc_row) {
 			$loc_cd_flag = $loc_row['cross_dock_enabled'];
 		}
@@ -404,13 +380,7 @@ if ($current_tab === 'config') {
 
 	div_start('eligible_items');
 
-	$eligible = db_query("SELECT sm.stock_id, sm.description,
-			sm.cross_dock_eligible, sm.drop_ship_eligible,
-			sc.description AS category
-		FROM " . TB_PREF . "stock_master sm
-		LEFT JOIN " . TB_PREF . "stock_category sc ON sm.category_id = sc.category_id
-		WHERE sm.cross_dock_eligible = 1 OR sm.drop_ship_eligible = 1
-		ORDER BY sm.stock_id", 'could not get eligible items');
+	$eligible = get_cross_dock_eligible_items();
 
 	$k = 0;
 	start_table(TABLESTYLE, "width='80%'");

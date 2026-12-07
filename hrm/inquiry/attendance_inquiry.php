@@ -19,6 +19,7 @@ include_once($path_to_root . '/includes/ui.inc');
 include_once($path_to_root . '/hrm/includes/hrm_ui.inc');
 include_once($path_to_root . '/hrm/includes/hrm_security.inc');
 include_once($path_to_root . '/hrm/includes/db/employee_person_worker_db.inc');
+include_once($path_to_root . '/hrm/includes/db/attendance_db.inc');
 
 $js = '';
 if (user_use_date_picker())
@@ -121,21 +122,7 @@ submit_cells('Search', _('Apply Filter'));
 end_row();
 end_table(1);
 
-$sql = "SELECT a.employee_id,
-        TRIM(CONCAT(COALESCE(e.first_name,''), ' ', COALESCE(e.last_name,''))) employee_name,
-        SUM(IFNULL(a.regular_hours, 0)) regular_hours,
-        SUM(IFNULL(a.overtime_hours, 0)) overtime_hours,
-        SUM(CASE WHEN a.status = 1 THEN 1 ELSE 0 END) absent_days,
-        COUNT(*) records_count
-    FROM ".TB_PREF."attendance a
-    LEFT JOIN ".TB_PREF."employees e ON e.employee_id = a.employee_id
-    WHERE a.date >= ".db_escape(date2sql($_POST['from_date']))."
-        AND a.date <= ".db_escape(date2sql($_POST['to_date']));
-
-if (get_post('employee_id') != '' && get_post('employee_id') != ALL_TEXT)
-    $sql .= " AND a.employee_id = ".db_escape(get_post('employee_id'));
-
-$sql .= " GROUP BY a.employee_id, employee_name ORDER BY a.employee_id";
+$sql = get_sql_for_attendance_summary($_POST['from_date'], $_POST['to_date'], get_post('employee_id'));
 hrm_log_restricted_employee_projection('attendance_inquiry');
 
 $cols = array(

@@ -157,11 +157,8 @@ if ($Mode == 'Delete') {
 	if ($op && $op['op_status'] === 'draft') {
 		$pkg_cnt = count_shipment_packages($selected_id);
 		if ($pkg_cnt === 0) {
-						$sql = "DELETE FROM " . TB_PREF . "wh_operations WHERE op_id=" . (int)$selected_id . " AND op_type='ship'";
 			// Refused while the shipment retains a Dimension reference (closed/orphan included).
-			if (warehouse_config_dimension_write('wh_operations', (int)$selected_id, array(), function() use ($sql) {
-				return db_query($sql, 'could not delete shipment') ? true : false;
-			}, true))
+			if (delete_draft_shipment_operation($selected_id))
 				display_notification(_('Shipment deleted.'));
 			else
 				display_error(_('The shipment cannot be deleted while it retains a tracking reference.'));
@@ -195,7 +192,7 @@ start_table(TABLESTYLE_NOBORDER);
 start_row();
 
 // Warehouse filter
-$sql_locs = "SELECT loc_code, location_name FROM " . TB_PREF . "locations WHERE wh_enabled = 1 ORDER BY location_name";
+$sql_locs = get_wms_warehouse_choice_sql();
 echo "<div class = 'filter-field'>";
 echo combo_input('filter_warehouse', get_post('filter_warehouse'), $sql_locs, 'loc_code', 'location_name',
 	array('spec_option' => _('All Warehouses'), 'spec_id' => '', 'select_submit' => true, 'order' => false));

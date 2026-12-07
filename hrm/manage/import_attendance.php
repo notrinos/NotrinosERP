@@ -8,6 +8,7 @@ $path_to_root = "../..";
 include($path_to_root . "/includes/session.inc");
 include_once($path_to_root . '/includes/ui.inc');
 include_once($path_to_root . '/hrm/includes/db/hrm_overtime_governance_db.inc');
+include_once($path_to_root . '/hrm/includes/db/attendance_db.inc');
 page(_("Import/Export Attendance"));
 
 if (isset($_POST['download_template'])) {
@@ -26,8 +27,7 @@ if (isset($_POST['export_attendance'])) {
     header('Content-Disposition: attachment; filename="attendance_export_'.date('Ymd_His').'.csv"');
     $out=fopen('php://output','w');
     fputcsv($out,array('employee_id','date','regular_hours','overtime_hours','overtime_type_id','rate','status'));
-    $sql = "SELECT employee_id, date, regular_hours, overtime_hours, overtime_type_id, rate, status FROM ".TB_PREF."attendance WHERE date >= ".db_escape(date2sql($from))." AND date <= ".db_escape(date2sql($to))." ORDER BY employee_id, date";
-    $result = db_query($sql, 'could not export attendance');
+    $result = get_attendance_export_rows($from, $to);
     while ($row = db_fetch($result)) {
         fputcsv($out,array(
             hrm_tim_002_csv_safe_cell($row['employee_id']),

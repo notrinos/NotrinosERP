@@ -323,3 +323,16 @@ function hrm_department_inactive_control_cell($department_id, $value) {
 			.hidden("LInact[$department_id]", $value, false).'</td>';
 	}
 }
+
+/**
+ * SQL for the parent department selector: every department except the one being edited.
+ *
+ * @param string $selected_id Department being edited, or '' for a new one
+ * @return string SQL with department_id and department_name
+ */
+function get_sql_for_parent_department_choices($selected_id) {
+	$parent_sql = "SELECT department_id, department_name FROM ".TB_PREF."departments";
+	if ($selected_id != '')
+		$parent_sql .= " WHERE department_id <> ".db_escape($selected_id);
+	return $parent_sql;
+}

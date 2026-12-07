@@ -20,51 +20,6 @@ include_once($path_to_root.'/hrm/includes/db/employee_person_worker_db.inc');
 page(_("Payslip View"));
 
 /**
- * Get payslip id column for active payslip header table.
- *
- * @return string
- */
-function payslip_view_id_column() {
-    $table_name = payslip_header_table();
-    if ($table_name && payslip_has_column($table_name, 'payslip_id'))
-        return 'payslip_id';
-
-    return 'payslip_no';
-}
-
-/**
- * Build a dropdown list of recent payslips.
- *
- * @param int $limit
- * @return array
- */
-function get_payslip_view_list($limit=200) {
-    $table_name = payslip_header_table();
-    if (!$table_name)
-        return array();
-
-    $id_col = payslip_view_id_column();
-    $emp_col = payslip_has_column($table_name, 'employee_id') ? 'employee_id' : 'emp_id';
-    $date_col = payslip_has_column($table_name, 'tran_date') ? 'tran_date' : (payslip_has_column($table_name, 'from_date') ? 'from_date' : $id_col);
-
-    $sql = "SELECT p.".$id_col." id, p.".$emp_col." employee_code, p.from_date, p.to_date
-        FROM ".TB_PREF.$table_name." p
-        ORDER BY p.".$date_col." DESC, p.".$id_col." DESC
-        LIMIT ".(int)$limit;
-    $result = db_query($sql, 'could not get payslip list');
-
-    $list = array('' => _('Select a payslip'));
-    while ($row = db_fetch($result)) {
-        $label = '#'.$row['id'].' - '.$row['employee_code'];
-        if (!empty($row['from_date']) || !empty($row['to_date']))
-            $label .= ' ('.sql2date($row['from_date']).' - '.sql2date($row['to_date']).')';
-        $list[$row['id']] = $label;
-    }
-
-    return $list;
-}
-
-/**
  * Get the selected payslip's display employee name at one fixed as-of instant.
  *
  * The existing payslip-history employee-name projection remains the exact

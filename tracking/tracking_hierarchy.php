@@ -145,7 +145,7 @@ if (is_date($_POST['TransFromDate']) && is_date($_POST['TransToDate'])) {
 		if ($rollup['retroactive_segments'])
 			display_warning(_('A retroactive structure applies to part of this period; the as-posted result includes that deliberate restatement.'));
 		$names = array();
-		$rows = db_query('SELECT id, reference, name FROM '.TB_PREF.'dimensions WHERE type_='.(int)$axis);
+		$rows = get_dimensions_of_axis($axis);
 		while ($rows && ($row = db_fetch_assoc($rows)))
 			$names[(int)$row['id']] = $row['reference'].' '.$row['name'];
 		$parents = array();

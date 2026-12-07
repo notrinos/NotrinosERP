@@ -36,14 +36,7 @@ function display_adjustment_line_tracking($trans_no, $stock_id, $colspan)
 		return;
 
 	if (item_has_serial_tracking($stock_id)) {
-		$serial_sql = "SELECT DISTINCT sn.id, sn.serial_no, sm.to_status"
-			. " FROM " . TB_PREF . "serial_movements sm"
-			. " INNER JOIN " . TB_PREF . "serial_numbers sn ON sn.id = sm.serial_id"
-			. " WHERE sm.trans_type = " . ST_INVADJUST
-			. " AND sm.trans_no = " . (int)$trans_no
-			. " AND sn.stock_id = " . db_escape($stock_id)
-			. " ORDER BY sn.serial_no";
-		$serial_result = db_query($serial_sql, 'could not get adjustment serials');
+		$serial_result = get_adjustment_serials($trans_no, $stock_id);
 		$serial_parts = array();
 		while ($serial = db_fetch($serial_result)) {
 			$serial_link = viewer_link(
@@ -62,15 +55,7 @@ function display_adjustment_line_tracking($trans_no, $stock_id, $colspan)
 	}
 
 	if (item_has_batch_tracking($stock_id)) {
-		$batch_sql = "SELECT sb.id, sb.batch_no, ABS(SUM(bm.quantity)) AS qty, sb.expiry_date"
-			. " FROM " . TB_PREF . "batch_movements bm"
-			. " INNER JOIN " . TB_PREF . "stock_batches sb ON sb.id = bm.batch_id"
-			. " WHERE bm.trans_type = " . ST_INVADJUST
-			. " AND bm.trans_no = " . (int)$trans_no
-			. " AND sb.stock_id = " . db_escape($stock_id)
-			. " GROUP BY sb.id, sb.batch_no, sb.expiry_date"
-			. " ORDER BY sb.batch_no";
-		$batch_result = db_query($batch_sql, 'could not get adjustment batches');
+		$batch_result = get_adjustment_batches($trans_no, $stock_id);
 		$batch_parts = array();
 		while ($batch = db_fetch($batch_result)) {
 			$batch_link = viewer_link(

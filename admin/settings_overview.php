@@ -17,7 +17,7 @@ include_once($path_to_root.'/includes/session.inc');
 page(_($help_context = 'All Settings'));
 
 include_once($path_to_root.'/includes/ui.inc');
-include_once($path_to_root.'/includes/settings_overview.inc');
+include_once($path_to_root.'/admin/includes/settings_overview.inc');
 
 $user = $_SESSION['wa_current_user'];
 $groups = settings_overview_groups(isset($_SESSION['App']->applications) ? $_SESSION['App']->applications : array(),

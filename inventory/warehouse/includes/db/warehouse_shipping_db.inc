@@ -587,3 +587,18 @@ function get_packages_available_for_shipping($warehouse_loc_code = '') {
 		. " ORDER BY p.created_at ASC";
 	return db_query($sql, 'could not get packages available for shipping');
 }
+
+/**
+ * Delete a shipment operation. Refused while the shipment retains a Tracking reference (closed or orphan included).
+ * The caller checks that the shipment is a draft without packages.
+ *
+ * @param int $op_id Shipment operation id
+ * @return bool True when the shipment was deleted
+ */
+function delete_draft_shipment_operation($op_id)
+{
+	$sql = "DELETE FROM " . TB_PREF . "wh_operations WHERE op_id=" . (int)$op_id . " AND op_type='ship'";
+	return warehouse_config_dimension_write('wh_operations', (int)$op_id, array(), function() use ($sql) {
+		return db_query($sql, 'could not delete shipment') ? true : false;
+	}, true) ? true : false;
+}

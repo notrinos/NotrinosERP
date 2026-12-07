@@ -98,9 +98,7 @@ echo '<tr><td class="label">' . _('Orders:') . '</td><td>' . $wave['total_orders
 echo '<td class="label">' . _('Lines:') . '</td><td>' . $wave['total_lines'] . '</td></tr>';
 
 if (!empty($wave['assigned_to'])) {
-	$user_sql = "SELECT real_name FROM " . TB_PREF . "users WHERE id=" . (int)$wave['assigned_to'];
-	$user_result = db_query($user_sql, 'could not get user');
-	$user = db_fetch($user_result);
+	$user = get_picking_assignee($wave['assigned_to']);
 	echo '<tr><td class="label">' . _('Assigned To:') . '</td><td colspan="3">' . ($user ? htmlspecialchars($user['real_name']) : '#' . $wave['assigned_to']) . '</td></tr>';
 }
 

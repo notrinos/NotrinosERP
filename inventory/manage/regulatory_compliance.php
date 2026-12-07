@@ -439,7 +439,7 @@ if ($active_tab === 'profiles') {
 	stock_items_list_cells(null, 'profile_stock_id', null, _('Select item...'), false, true);
 	end_row();
 
-	$cat_sql = "SELECT category_id, description FROM " . TB_PREF . "stock_category";
+	$cat_sql = get_regulatory_profile_category_choice_sql();
 	start_row();
 	label_cell(_('Profile Category:'));
 	echo '<td>'.combo_input('profile_category_id', null, $cat_sql, 'category_id', 'description',

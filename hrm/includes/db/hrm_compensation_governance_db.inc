@@ -1231,4 +1231,72 @@ function hrm_cmp_001_record_recovery($reconciliation_id,$action_token,$evidence_
     commit_transaction();
     return array('recovery_evidence_id'=>$id,'recovery_sha256'=>$sha);
 }
-?>
+
+/**
+ * The newest salary range version of a range code in a legal entity: the predecessor of its next version.
+ *
+ * @param int $legal_entity_id Legal entity
+ * @param string $range_code Range code
+ * @return int|null The id, or null when there is none yet
+ */
+function hrm_compensation_latest_range_version_id($legal_entity_id, $range_code) {
+	$q = db_query('SELECT range_version_id FROM '.TB_PREF.'hrm_comp_salary_ranges WHERE legal_entity_id='.(int)$legal_entity_id.' AND range_code='
+		.db_escape($range_code).' ORDER BY effective_from DESC,range_version_id DESC LIMIT 1');
+	if ($q && db_num_rows($q) === 1) {
+		$row = db_fetch_assoc($q);
+		return (int)$row['range_version_id'];
+	}
+	return null;
+}
+
+/**
+ * The newest review cycle of a cycle code in a legal entity: the predecessor of its next version.
+ *
+ * @param int $legal_entity_id Legal entity
+ * @param string $cycle_code Cycle code
+ * @return int|null The id, or null when there is none yet
+ */
+function hrm_compensation_latest_review_cycle_id($legal_entity_id, $cycle_code) {
+	$q = db_query('SELECT review_cycle_id FROM '.TB_PREF.'hrm_comp_review_cycles WHERE legal_entity_id='.(int)$legal_entity_id.' AND cycle_code='
+		.db_escape($cycle_code).' ORDER BY review_cycle_id DESC LIMIT 1');
+	if ($q && db_num_rows($q) === 1) {
+		$row = db_fetch_assoc($q);
+		return (int)$row['review_cycle_id'];
+	}
+	return null;
+}
+
+/**
+ * The newest budget version of a review cycle in one currency: the predecessor of its next version.
+ *
+ * @param int $review_cycle_id Review cycle
+ * @param string $currency_code Currency code
+ * @return int|null The id, or null when there is none yet
+ */
+function hrm_compensation_latest_budget_version_id($review_cycle_id, $currency_code) {
+	$q = db_query('SELECT budget_version_id FROM '.TB_PREF.'hrm_comp_budgets WHERE review_cycle_id='.(int)$review_cycle_id.' AND currency_code='
+		.db_escape($currency_code).' ORDER BY budget_version_id DESC LIMIT 1');
+	if ($q && db_num_rows($q) === 1) {
+		$row = db_fetch_assoc($q);
+		return (int)$row['budget_version_id'];
+	}
+	return null;
+}
+
+/**
+ * The newest payroll mapping of a legal entity, currency and pay basis: the predecessor of its next version.
+ *
+ * @param int $legal_entity_id Legal entity
+ * @param string $currency_code Currency code
+ * @param string $pay_basis Pay basis
+ * @return int|null The id, or null when there is none yet
+ */
+function hrm_compensation_latest_payroll_mapping_id($legal_entity_id, $currency_code, $pay_basis) {
+	$q = db_query('SELECT mapping_id FROM '.TB_PREF.'hrm_comp_payroll_mappings WHERE legal_entity_id='.(int)$legal_entity_id.' AND currency_code='
+		.db_escape($currency_code).' AND pay_basis='.db_escape($pay_basis).' ORDER BY mapping_id DESC LIMIT 1');
+	if ($q && db_num_rows($q) === 1) {
+		$row = db_fetch_assoc($q);
+		return (int)$row['mapping_id'];
+	}
+	return null;
+}

@@ -608,3 +608,31 @@ function delete_scrap_entry($scrap_id) {
 		return db_query($sql, 'Could not delete scrap entry') ? true : false;
 	}, true) ? true : false;
 }
+
+/**
+ * Choice query for the serial number of a scrap entry: available, returned or quarantined serials (combo_input source).
+ *
+ * @param string $stock_id Item code
+ * @return string SELECT of id and serial_no, by serial number
+ */
+function get_scrap_serial_choice_sql($stock_id)
+{
+	return "SELECT id, serial_no FROM " . TB_PREF . "serial_numbers"
+		. " WHERE stock_id = " . db_escape($stock_id)
+		. " AND status IN ('available', 'returned', 'quarantine')"
+		. " ORDER BY serial_no";
+}
+
+/**
+ * Choice query for the batch of a scrap entry: active or quarantined batches (combo_input source).
+ *
+ * @param string $stock_id Item code
+ * @return string SELECT of id and batch_no, by batch number
+ */
+function get_scrap_batch_choice_sql($stock_id)
+{
+	return "SELECT id, batch_no FROM " . TB_PREF . "stock_batches"
+		. " WHERE stock_id = " . db_escape($stock_id)
+		. " AND status IN ('active', 'quarantine')"
+		. " ORDER BY batch_no";
+}

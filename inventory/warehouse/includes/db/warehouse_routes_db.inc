@@ -892,3 +892,25 @@ function get_routes_combo_sql($route_type = null) {
 	$sql .= " ORDER BY sequence ASC, route_name ASC";
 	return $sql;
 }
+
+/**
+ * Choice query for the from and to locations of a route rule (combo_input source): the active locations of the
+ * route's warehouse, or of every warehouse with the warehouse name when the route has none.
+ *
+ * @param string|null $warehouse_loc_code Route warehouse, or empty
+ * @return string SELECT of loc_id, display_name and inactive, by location path
+ */
+function get_route_location_choice_sql($warehouse_loc_code = null)
+{
+	if ($warehouse_loc_code) {
+		return "SELECT wl.loc_id, CONCAT(wl.loc_code, ' - ', wl.loc_name) AS display_name, 0 AS inactive
+			FROM " . TB_PREF . "wh_locations wl
+			WHERE wl.warehouse_loc_code = " . db_escape($warehouse_loc_code) . " AND wl.is_active = 1
+			ORDER BY wl.location_path";
+	}
+	return "SELECT wl.loc_id, CONCAT(wl.loc_code, ' - ', wl.loc_name, ' [', COALESCE(l.location_name,''), ']') AS display_name, 0 AS inactive
+			FROM " . TB_PREF . "wh_locations wl
+			LEFT JOIN " . TB_PREF . "locations l ON wl.warehouse_loc_code = l.loc_code
+			WHERE wl.is_active = 1
+			ORDER BY wl.location_path";
+}

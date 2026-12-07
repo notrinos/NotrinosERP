@@ -73,9 +73,7 @@ foreach ($_POST as $name => $value) {
     if (strpos($name, 'Pay') === 0) {
         $repayment_id = (int)substr($name, 3);
         if ($repayment_id > 0) {
-            $sql = "SELECT total_amount, paid_amount FROM ".TB_PREF."loan_repayments WHERE repayment_id = ".db_escape($repayment_id);
-            $result = db_query($sql, 'could not get repayment amount');
-            $row = db_fetch_assoc($result);
+            $row = get_loan_repayment_amounts($repayment_id);
             if ($row) {
                 $due = (float)$row['total_amount'] - (float)$row['paid_amount'];
                 if (floatcmp($due, 0) > 0) {

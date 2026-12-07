@@ -1387,3 +1387,13 @@ function add_manual_count_line($count_id, $wh_loc_id, $stock_id, $counted_qty,
     db_query($sql, 'could not add manual count line');
     return db_insert_id();
 }
+
+/**
+ * Choice query for an active cycle count plan (combo_input source).
+ *
+ * @return string SELECT of plan_id, plan_name and inactive
+ */
+function get_active_cycle_count_plan_choice_sql()
+{
+    return "SELECT plan_id, plan_name, (1-active) AS inactive FROM " . TB_PREF . "wh_cycle_count_plans WHERE active = 1";
+}

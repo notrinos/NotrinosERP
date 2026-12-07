@@ -133,45 +133,13 @@ if (!$table_name) {
 }
 
 $employee_filter = get_post('employee_id', '');
-$employee_col = payslip_has_column($table_name, 'employee_id') ? 'employee_id' : (payslip_has_column($table_name, 'emp_id') ? 'emp_id' : '');
-$id_col = payslip_has_column($table_name, 'payslip_id') ? 'payslip_id' : (payslip_has_column($table_name, 'payslip_no') ? 'payslip_no' : '');
-
-if ($employee_col === '' || $id_col === '') {
+$sql = get_sql_for_payslip_inquiry($table_name, $employee_filter, $_POST['from_date'], $_POST['to_date']);
+if ($sql === false) {
     display_error(_('Payslip inquiry cannot run because required columns are missing.'));
     end_form();
     end_page();
     return;
 }
-
-$from_expr = payslip_has_column($table_name, 'from_date') ? 'p.from_date' : "''";
-$to_expr = payslip_has_column($table_name, 'to_date') ? 'p.to_date' : "''";
-$gross_expr = payslip_has_column($table_name, 'gross_salary') ? 'p.gross_salary' : (payslip_has_column($table_name, 'salary_amount') ? 'p.salary_amount' : '0');
-$ded_expr = payslip_has_column($table_name, 'total_deductions') ? 'p.total_deductions' : '0';
-$net_expr = payslip_has_column($table_name, 'net_salary') ? 'p.net_salary' : (payslip_has_column($table_name, 'payable_amount') ? 'p.payable_amount' : '0');
-$ref_expr = payslip_has_column($table_name, 'reference') ? 'p.reference' : "''";
-
-$where = array('1=1', payslip_non_voided_condition($table_name, 'p'));
-if ($employee_filter != '' && $employee_filter != ALL_TEXT)
-    $where[] = "p.$employee_col = ".db_escape($employee_filter);
-$where[] = payslip_period_overlap_condition($table_name, $_POST['from_date'], $_POST['to_date'], 'p');
-
-$sql = "SELECT p.".$id_col." AS payslip_no,
-        CONCAT(p.".$employee_col.", ' ', TRIM(CONCAT(COALESCE(e.first_name,''), ' ', COALESCE(e.last_name,'')))) employee_label,
-        p.".$employee_col." AS employee_id,
-        ".$from_expr." AS from_date,
-        ".$to_expr." AS to_date,
-        ".$gross_expr." AS gross_amount,
-        ".$ded_expr." AS deduction_amount,
-        ".$net_expr." AS net_amount,
-        ".$ref_expr." AS reference
-    FROM ".TB_PREF.$table_name." p
-    LEFT JOIN ".TB_PREF."employees e ON e.employee_id = p.".$employee_col."
-    WHERE ".implode(' AND ', $where);
-
-if (payslip_has_column($table_name, 'from_date'))
-    $sql .= " ORDER BY p.from_date DESC, p.".$id_col." DESC";
-else
-    $sql .= " ORDER BY p.".$id_col." DESC";
 
 hrm_log_restricted_employee_projection('payslip_inquiry');
 

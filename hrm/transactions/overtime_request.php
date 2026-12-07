@@ -145,13 +145,8 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
         set_focus('reason');
     } else {
         // Check for duplicate request (pending/approved for same employee/date/type)
-        $dup_sql = "SELECT COUNT(*) FROM ".TB_PREF."overtime_requests WHERE employee_id=".db_escape($employee_id)." AND overtime_id=".db_escape($overtime_id)." AND date=".db_escape(date2sql($date))." AND status IN (0,1)";
-        if ($Mode == 'UPDATE_ITEM' && $selected_id != '') {
-            $dup_sql .= " AND request_id <> ".db_escape((int)$selected_id);
-        }
-        $dup_res = db_query($dup_sql, 'Could not check duplicate overtime request');
-        $dup_row = db_fetch_row($dup_res);
-        if ($dup_row && $dup_row[0] > 0) {
+        $exclude_request_id = ($Mode == 'UPDATE_ITEM' && $selected_id != '') ? (int)$selected_id : null;
+        if (overtime_request_duplicate_count($employee_id, $overtime_id, $date, $exclude_request_id) > 0) {
             display_error(_('Duplicate overtime request for this employee, date, and type already exists.'));
             set_focus('employee_id');
         } else {
@@ -296,7 +291,7 @@ employees_list_row(_('Employee:'), 'employee_id', null, false, false, false, fal
     'employee_name_batch' => array('as_of' => $overtime_request_history_as_of, 'target' => 'overtime_request_history_name_batch')
 ));
 
-$sql = "SELECT overtime_id, overtime_name FROM ".TB_PREF."overtime WHERE !inactive";
+$sql = get_sql_for_active_overtime_type_choices();
 label_row(_('Overtime Type:'), combo_input('overtime_id', get_post('overtime_id', 0), $sql, 'overtime_id', 'overtime_name', array('spec_option' => _('Select overtime'), 'spec_id' => 0)));
 
 date_row(_('Date:'), 'date');

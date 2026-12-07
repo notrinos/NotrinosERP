@@ -603,3 +603,102 @@ function void_wh_operations_for_document($doc_type, $doc_no) {
 	if (!commit_transaction())
 		cancel_transaction();
 }
+
+/**
+ * Lines of a putaway operation that a confirmation for one item and bin can complete.
+ *
+ * @param int $op_id Operation id
+ * @param string $stock_id Item code
+ * @param int $bin_loc_id Destination bin id
+ * @param int|null $batch_id Batch id, or null
+ * @param int|null $serial_id Serial number id, or null (takes precedence over the batch)
+ * @return resource Rows with line_id, qty_planned and qty_done, by line id
+ */
+function get_putaway_operation_lines_for_bin($op_id, $stock_id, $bin_loc_id, $batch_id = null, $serial_id = null)
+{
+	$where = "op_id=" . (int)$op_id
+		. " AND stock_id=" . db_escape($stock_id)
+		. " AND to_loc_id=" . (int)$bin_loc_id;
+
+	if ($serial_id !== null)
+		$where .= " AND serial_id=" . (int)$serial_id;
+	elseif ($batch_id !== null)
+		$where .= " AND batch_id=" . (int)$batch_id;
+
+	$sql = "SELECT line_id, qty_planned, qty_done FROM " . TB_PREF . "wh_operation_lines "
+		. "WHERE " . $where . " ORDER BY line_id";
+	return db_query($sql, 'could not get putaway operation lines for mobile confirmation');
+}
+
+/**
+ * How many lines an operation has and how many are still open.
+ *
+ * @param int $op_id Operation id
+ * @return array|false Row with line_count and open_lines
+ */
+function get_wh_operation_completion($op_id)
+{
+	$totals_sql = "SELECT COUNT(*) AS line_count, "
+		. "SUM(CASE WHEN qty_done + 0.000001 >= qty_planned THEN 0 ELSE 1 END) AS open_lines "
+		. "FROM " . TB_PREF . "wh_operation_lines WHERE op_id=" . (int)$op_id;
+	$totals_result = db_query($totals_sql, 'could not summarize putaway operation completion');
+	return db_fetch($totals_result);
+}
+
+/**
+ * Number of lines of one warehouse operation.
+ *
+ * @param int $op_id Operation id
+ * @return string Line count as the database returns it
+ */
+function count_wh_operation_lines($op_id)
+{
+	$lines_sql = "SELECT COUNT(*) FROM " . TB_PREF . "wh_operation_lines WHERE op_id=" . (int)$op_id;
+	$lines_res = db_query($lines_sql, 'count lines');
+	$lines_row = db_fetch_row($lines_res);
+	return $lines_row[0];
+}
+
+/**
+ * Quantity on hand of an item in one bin, optionally for one batch or serial number.
+ *
+ * @param int $bin_loc_id Bin id
+ * @param string $stock_id Item code
+ * @param int|null $batch_id Batch id, or empty for every batch
+ * @param int|null $serial_id Serial number id, or empty for every serial
+ * @return float Quantity on hand (0 when there is none)
+ */
+function get_bin_stock_qty($bin_loc_id, $stock_id, $batch_id = null, $serial_id = null)
+{
+	$sql = "SELECT COALESCE(SUM(qty_on_hand), 0) FROM " . TB_PREF . "wh_bin_stock"
+		. " WHERE wh_loc_id=" . (int)$bin_loc_id
+		. " AND stock_id=" . db_escape($stock_id);
+	if ($batch_id)
+		$sql .= " AND batch_id=" . (int)$batch_id;
+	if ($serial_id)
+		$sql .= " AND serial_id=" . (int)$serial_id;
+	$_res = db_query($sql);
+	$_row = db_fetch_row($_res);
+	return $_row ? (float)$_row[0] : 0.0;
+}
+
+/**
+ * Stock held in one bin, with item, serial and batch details.
+ *
+ * @param int $bin_loc_id Bin id
+ * @return resource wh_bin_stock rows with quantity on hand, plus description, units, track_by, serial_no, batch_no
+ *                  and batch_expiry, by item and batch expiry
+ */
+function get_bin_stock_contents($bin_loc_id)
+{
+	$sql = "SELECT bs.*, sm.description, sm.units, sm.track_by,"
+		. " sn.serial_no, sb.batch_no, sb.expiry_date AS batch_expiry"
+		. " FROM " . TB_PREF . "wh_bin_stock bs"
+		. " LEFT JOIN " . TB_PREF . "stock_master sm ON bs.stock_id = sm.stock_id"
+		. " LEFT JOIN " . TB_PREF . "serial_numbers sn ON bs.serial_id = sn.id"
+		. " LEFT JOIN " . TB_PREF . "stock_batches sb ON bs.batch_id = sb.id"
+		. " WHERE bs.wh_loc_id=" . (int)$bin_loc_id
+		. " AND bs.qty_on_hand > 0"
+		. " ORDER BY bs.stock_id, sb.expiry_date";
+	return db_query($sql);
+}

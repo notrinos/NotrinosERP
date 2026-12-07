@@ -1395,3 +1395,53 @@ function get_warehouse_utilization_summary($warehouse_loc_code) {
 
 	return $zones;
 }
+
+/**
+ * An active bin that can store stock.
+ *
+ * @param int $bin_loc_id Bin id
+ * @return array|false Row with loc_id and loc_code, or false when the bin is missing, inactive or cannot store
+ */
+function get_active_storable_bin($bin_loc_id)
+{
+	$sql = 'SELECT wl.loc_id, wl.loc_code FROM ' . TB_PREF . 'wh_locations wl '
+		. 'INNER JOIN ' . TB_PREF . 'wh_location_types lt ON wl.location_type_id=lt.id '
+		. 'WHERE wl.loc_id=' . (int)$bin_loc_id . ' AND wl.is_active=1 AND lt.can_store=1 LIMIT 1';
+	$result = db_query($sql, 'could not validate bin location');
+	return db_fetch($result);
+}
+
+/**
+ * Choice query for a warehouse-management-enabled location, by name (combo_input source).
+ *
+ * @return string SELECT of loc_code and location_name
+ */
+function get_wms_warehouse_choice_sql()
+{
+	return "SELECT loc_code, location_name FROM " . TB_PREF . "locations WHERE wh_enabled = 1 ORDER BY location_name";
+}
+
+/**
+ * Choice query for a warehouse-management-enabled location that marks inactive ones (combo_input source).
+ *
+ * @return string SELECT of loc_code, location_name and inactive
+ */
+function get_wms_warehouse_with_inactive_choice_sql()
+{
+	return "SELECT loc_code, location_name, inactive FROM " . TB_PREF . "locations WHERE wh_enabled = 1";
+}
+
+/**
+ * Choice query for a storing bin of one warehouse, inactive bins marked (combo_input source).
+ *
+ * @param string $warehouse_loc_code Warehouse location code
+ * @return string SELECT of loc_id, display_name and inactive, by bin code
+ */
+function get_warehouse_storable_bin_choice_sql($warehouse_loc_code)
+{
+	return "SELECT wl.loc_id, CONCAT(wl.loc_code, ' - ', wl.loc_name) AS display_name, (1 - wl.is_active) AS inactive
+        FROM " . TB_PREF . "wh_locations wl
+        INNER JOIN " . TB_PREF . "wh_location_types lt ON wl.location_type_id = lt.id
+        WHERE wl.warehouse_loc_code = " . db_escape($warehouse_loc_code) . "
+        AND lt.can_store = 1 ORDER BY wl.loc_code";
+}

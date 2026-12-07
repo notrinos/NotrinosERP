@@ -1107,3 +1107,56 @@ function record_employee_history($employee_id, $change_type, $effective_date, $o
 
 	db_query($sql, 'could not record employee history');
 }
+
+/**
+ * Every employee for the CSV export, by employee code.
+ *
+ * @return resource Rows with employee_id, the legacy name fields, email, mobile, department_id, position_id, grade_id,
+ *                  hire_date and inactive
+ */
+function get_employees_for_csv_export() {
+	$sql = "SELECT employee_id, first_name, last_name, middle_name, email, mobile,
+        department_id, position_id, grade_id, hire_date, inactive
+        FROM ".TB_PREF."employees
+        ORDER BY employee_id";
+	return db_query($sql, 'could not export employees');
+}
+
+/**
+ * Whether an employee belongs to a department.
+ *
+ * @param string $employee_id Employee
+ * @param int $department_id Department
+ * @return bool True when the employee's department is that department
+ */
+function employee_in_department($employee_id, $department_id) {
+	$chk = db_query("SELECT COUNT(*) FROM ".TB_PREF."employees WHERE employee_id = ".db_escape($employee_id)." AND department_id = ".db_escape($department_id),
+		'check employee department');
+	$chk_row = db_fetch_row($chk);
+	return !empty($chk_row[0]);
+}
+
+/**
+ * Get a single display name from a master table.
+ *
+ * The table and column names go into the SQL text as they are, so a name that is not plain returns '' before any
+ * statement is sent.
+ *
+ * @param string $table
+ * @param string $id_col
+ * @param int $id_val
+ * @param string $name_col
+ * @return string
+ */
+function employee_card_lookup_name($table, $id_col, $id_val, $name_col) {
+    if ((int)$id_val <= 0)
+        return '';
+    if (!db_schema_name_is_plain($table) || !db_schema_name_is_plain($id_col) || !db_schema_name_is_plain($name_col))
+        return '';
+
+    $sql = "SELECT ".$name_col." AS label FROM ".TB_PREF.$table." WHERE ".$id_col." = ".db_escape((int)$id_val);
+    $result = db_query($sql, 'could not get display name');
+    $row = db_fetch($result);
+
+    return $row ? $row['label'] : '';
+}

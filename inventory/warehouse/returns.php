@@ -392,23 +392,14 @@ if ($selected_id > 0 && $order) {
 
 			$tracking = get_item_tracking_mode($line_stock);
 			if ($tracking === 'serial' || $tracking === 'serial_batch') {
-				$serial_sql = "SELECT id, serial_no FROM " . TB_PREF . "serial_numbers"
-					. " WHERE stock_id = " . db_escape($line_stock)
-					. ($order['return_type'] === 'customer'
-						? " AND customer_id = " . (int)$order['customer_id']
-						. " AND status IN ('delivered', 'in_repair', 'recalled')"
-						: " AND status IN ('available', 'quarantine', 'returned', 'recalled')")
-					. " ORDER BY serial_no";
+				$serial_sql = get_return_line_serial_choice_sql($line_stock, $order['return_type'], $order['customer_id']);
 				echo "<tr><td class='label'>" . _('Serial:') . "</td><td>";
 				echo combo_input('line_serial_id', get_post('line_serial_id'), $serial_sql, 'id', 'serial_no',
 					array('spec_option' => _('-- None --'), 'spec_id' => '', 'order' => false));
 				echo "</td></tr>";
 			}
 			if ($tracking === 'batch' || $tracking === 'serial_batch') {
-				$batch_sql = "SELECT id, batch_no FROM " . TB_PREF . "stock_batches"
-					. " WHERE stock_id = " . db_escape($line_stock)
-					. " AND status NOT IN ('scrapped', 'consumed')"
-					. " ORDER BY batch_no";
+				$batch_sql = get_return_line_batch_choice_sql($line_stock);
 				echo "<tr><td class='label'>" . _('Batch:') . "</td><td>";
 				echo combo_input('line_batch_id', get_post('line_batch_id'), $batch_sql, 'id', 'batch_no',
 					array('spec_option' => _('-- None --'), 'spec_id' => '', 'order' => false));

@@ -1179,3 +1179,280 @@ function emp_position_has_structure($employee_id) {
 
 	return check_empty_result($sql);
 }
+
+/**
+ * SQL for the department cost inquiry: gross, deductions and net of the non-voided payslips of a period, per department.
+ *
+ * @param string $table Payslip header table (payslip_header_table())
+ * @param string $from_date From date (user date format)
+ * @param string $to_date To date (user date format)
+ * @return string|false SQL with department_id, department_name, gross_total, deductions_total, net_total; false when
+ *                      the table has no employee or period column
+ */
+function get_sql_for_department_cost($table, $from_date, $to_date) {
+	$emp_col = payslip_has_column($table, 'employee_id') ? 'employee_id' : (payslip_has_column($table, 'emp_id') ? 'emp_id' : '');
+	$from_col = payslip_has_column($table, 'from_date') ? 'from_date' : (payslip_has_column($table, 'tran_date') ? 'tran_date' : '');
+	$gross_expr = payslip_has_column($table, 'gross_salary') ? 'p.gross_salary' : (payslip_has_column($table, 'salary_amount') ? 'p.salary_amount' : '0');
+	$ded_expr = payslip_has_column($table, 'total_deductions') ? 'p.total_deductions' : '0';
+	$net_expr = payslip_has_column($table, 'net_salary') ? 'p.net_salary' : (payslip_has_column($table, 'payable_amount') ? 'p.payable_amount' : '0');
+
+	if ($emp_col == '' || $from_col == '')
+		return false;
+
+	$sql = "SELECT d.department_id,
+        COALESCE(d.department_name, ".db_escape(_('Unassigned')).") department_name,
+        SUM(IFNULL($gross_expr,0)) gross_total,
+        SUM(IFNULL($ded_expr,0)) deductions_total,
+        SUM(IFNULL($net_expr,0)) net_total
+    FROM ".TB_PREF.$table." p
+    JOIN ".TB_PREF."employees e ON e.employee_id = p.$emp_col
+    LEFT JOIN ".TB_PREF."departments d ON d.department_id = e.department_id
+    WHERE ".payslip_non_voided_condition($table, 'p')."
+		AND ".payslip_period_overlap_condition($table, $from_date, $to_date, 'p')."
+    GROUP BY d.department_id, d.department_name
+    ORDER BY d.department_name";
+	return $sql;
+}
+
+/**
+ * SQL for the payslip inquiry pager: non-voided payslips of a period, newest first.
+ *
+ * @param string $table_name Payslip header table (payslip_header_table())
+ * @param string $employee_filter One employee, or '' / ALL_TEXT for all
+ * @param string $from_date From date (user date format)
+ * @param string $to_date To date (user date format)
+ * @return string|false SQL with payslip_no, employee_label, employee_id, the period and the amounts; false when the
+ *                      table has no employee or payslip number column
+ */
+function get_sql_for_payslip_inquiry($table_name, $employee_filter, $from_date, $to_date) {
+	$employee_col = payslip_has_column($table_name, 'employee_id') ? 'employee_id' : (payslip_has_column($table_name, 'emp_id') ? 'emp_id' : '');
+	$id_col = payslip_has_column($table_name, 'payslip_id') ? 'payslip_id' : (payslip_has_column($table_name, 'payslip_no') ? 'payslip_no' : '');
+
+	if ($employee_col === '' || $id_col === '')
+		return false;
+
+	$from_expr = payslip_has_column($table_name, 'from_date') ? 'p.from_date' : "''";
+	$to_expr = payslip_has_column($table_name, 'to_date') ? 'p.to_date' : "''";
+	$gross_expr = payslip_has_column($table_name, 'gross_salary') ? 'p.gross_salary' : (payslip_has_column($table_name, 'salary_amount') ? 'p.salary_amount' : '0');
+	$ded_expr = payslip_has_column($table_name, 'total_deductions') ? 'p.total_deductions' : '0';
+	$net_expr = payslip_has_column($table_name, 'net_salary') ? 'p.net_salary' : (payslip_has_column($table_name, 'payable_amount') ? 'p.payable_amount' : '0');
+	$ref_expr = payslip_has_column($table_name, 'reference') ? 'p.reference' : "''";
+
+	$where = array('1=1', payslip_non_voided_condition($table_name, 'p'));
+	if ($employee_filter != '' && $employee_filter != ALL_TEXT)
+		$where[] = "p.$employee_col = ".db_escape($employee_filter);
+	$where[] = payslip_period_overlap_condition($table_name, $from_date, $to_date, 'p');
+
+	$sql = "SELECT p.".$id_col." AS payslip_no,
+        CONCAT(p.".$employee_col.", ' ', TRIM(CONCAT(COALESCE(e.first_name,''), ' ', COALESCE(e.last_name,'')))) employee_label,
+        p.".$employee_col." AS employee_id,
+        ".$from_expr." AS from_date,
+        ".$to_expr." AS to_date,
+        ".$gross_expr." AS gross_amount,
+        ".$ded_expr." AS deduction_amount,
+        ".$net_expr." AS net_amount,
+        ".$ref_expr." AS reference
+    FROM ".TB_PREF.$table_name." p
+    LEFT JOIN ".TB_PREF."employees e ON e.employee_id = p.".$employee_col."
+    WHERE ".implode(' AND ', $where);
+
+	if (payslip_has_column($table_name, 'from_date'))
+		$sql .= " ORDER BY p.from_date DESC, p.".$id_col." DESC";
+	else
+		$sql .= " ORDER BY p.".$id_col." DESC";
+	return $sql;
+}
+
+/**
+ * Build payslip inquiry SQL for the selected employee and date range.
+ *
+ * @param string $employee_id
+ * @param string $from_date
+ * @param string $to_date
+ * @return string|false
+ */
+function get_employee_payslip_inquiry_sql($employee_id, $from_date, $to_date) {
+    $table_name = payslip_header_table();
+    if (!$table_name)
+        return false;
+
+    $id_col = payslip_has_column($table_name, 'payslip_id') ? 'payslip_id' : 'payslip_no';
+    $gross_col = payslip_has_column($table_name, 'gross_salary') ? 'gross_salary' : (payslip_has_column($table_name, 'salary_amount') ? 'salary_amount' : 'NULL');
+    $deduction_col = payslip_has_column($table_name, 'total_deductions') ? 'total_deductions' : 'NULL';
+    $net_col = payslip_has_column($table_name, 'payable_amount') ? 'payable_amount' : (payslip_has_column($table_name, 'net_salary') ? 'net_salary' : 'NULL');
+
+    $where = array("p.employee_id = ".db_escape($employee_id));
+    if ($from_date !== '' && payslip_has_column($table_name, 'to_date'))
+        $where[] = "p.to_date >= ".db_escape(input_date_to_sql_date($from_date));
+    if ($to_date !== '' && payslip_has_column($table_name, 'from_date'))
+        $where[] = "p.from_date <= ".db_escape(input_date_to_sql_date($to_date));
+
+    $where[] = payslip_non_voided_condition($table_name, 'p');
+
+    return "SELECT p.".$id_col." AS payslip_no,
+            p.from_date,
+            p.to_date,
+            ".$gross_col." AS gross_amount,
+            ".$deduction_col." AS deduction_amount,
+            ".$net_col." AS net_amount
+        FROM ".TB_PREF.$table_name." p
+        WHERE ".implode(' AND ', $where)."
+        ORDER BY p.from_date DESC, p.to_date DESC, p.".$id_col." DESC";
+}
+
+/**
+ * Build employee payment inquiry SQL for core bank payment transactions.
+ *
+ * @param string $employee_id
+ * @param string $from_date
+ * @param string $to_date
+ * @return string
+ */
+function get_employee_payment_inquiry_sql($employee_id, $from_date, $to_date) {
+    $where = array(
+        "bt.type = ".db_escape(ST_BANKPAYMENT),
+        "bt.person_type_id = ".db_escape(PT_EMPLOYEE),
+        "bt.person_id = ".db_escape($employee_id)
+    );
+
+    if ($from_date !== '')
+        $where[] = "bt.trans_date >= ".db_escape(date2sql($from_date));
+    if ($to_date !== '')
+        $where[] = "bt.trans_date <= ".db_escape(date2sql($to_date));
+
+        return "SELECT bt.trans_no,
+            bt.trans_date,
+            IFNULL(r.reference, '') AS reference,
+            ba.bank_account_name,
+            ABS(bt.amount) AS payment_amount,
+            IFNULL(c.memo_, '') AS memo_
+        FROM ".TB_PREF."bank_trans bt
+        LEFT JOIN ".TB_PREF."bank_accounts ba ON ba.id = bt.bank_act
+        LEFT JOIN ".TB_PREF."refs r ON r.type = bt.type AND r.id = bt.trans_no
+        LEFT JOIN ".TB_PREF."comments c ON c.type = bt.type AND c.id = bt.trans_no
+        WHERE ".implode(' AND ', $where)."
+        ORDER BY bt.trans_date DESC, bt.trans_no DESC";
+}
+
+/**
+ * Get payslip rows for payment advice list.
+ *
+ * @param string $employee_id
+ * @param bool $include_paid
+ * @return resource|false
+ */
+function get_payment_advice_rows($employee_id='', $include_paid=false) {
+    $table = payslip_header_table();
+    if (!$table)
+        return false;
+
+    $id_col = payslip_has_column($table, 'payslip_id') ? 'payslip_id' : 'payslip_no';
+    $employee_col = payslip_has_column($table, 'employee_id') ? 'employee_id' : 'emp_id';
+    $amount_col = payslip_has_column($table, 'net_salary') ? 'net_salary' : 'payable_amount';
+    $status_col = payslip_has_column($table, 'status') ? 'status' : null;
+    $payment_col = payslip_has_column($table, 'payment_trans_no') ? 'payment_trans_no' : null;
+    $period_col = payslip_has_column($table, 'payroll_period_id') ? 'payroll_period_id' : null;
+    $gl_col = payslip_has_column($table, 'gl_trans_no')
+        ? 'gl_trans_no'
+        : (payslip_has_column($table, 'trans_no') ? 'trans_no' : null);
+    $has_period_table = function_exists('payroll_table_exists')
+        && payroll_table_exists('payroll_periods');
+
+    $sql = "SELECT p.".$id_col." as payslip_id,
+            p.".$employee_col." as employee_id,
+            CONCAT(e.first_name, ' ', e.last_name) as employee_name,
+            p.from_date, p.to_date,
+            p.".$amount_col." as payable_amount";
+
+    if ($status_col)
+        $sql .= ", p.".$status_col." as status";
+    if ($payment_col)
+        $sql .= ", p.".$payment_col." as payment_trans_no";
+    if ($period_col)
+        $sql .= ", p.".$period_col." as payroll_period_id";
+    else
+        $sql .= ", NULL as payroll_period_id";
+    if ($gl_col)
+        $sql .= ", p.".$gl_col." as payroll_gl_trans_no";
+    else
+        $sql .= ", NULL as payroll_gl_trans_no";
+    if ($period_col && $has_period_table)
+        $sql .= ", pp.status as payroll_period_status";
+    else
+        $sql .= ", NULL as payroll_period_status";
+
+    $sql .= " FROM ".TB_PREF.$table." p
+        LEFT JOIN ".TB_PREF."employees e ON e.employee_id = p.".$employee_col;
+    if ($period_col && $has_period_table)
+        $sql .= " LEFT JOIN ".TB_PREF."payroll_periods pp"
+            ." ON pp.period_id = p.".$period_col;
+    $sql .= " WHERE 1=1";
+
+    if ($status_col)
+        $sql .= " AND COALESCE(p.".$status_col.", 0) <> ".db_escape(payslip_voided_status_value());
+
+    if ($employee_id !== '')
+        $sql .= " AND p.".$employee_col." = ".db_escape($employee_id);
+
+    if (!$include_paid) {
+        if ($payment_col)
+            $sql .= " AND (p.".$payment_col." IS NULL OR p.".$payment_col." = 0)";
+        if ($status_col)
+            $sql .= " AND p.".$status_col." < 3";
+    }
+
+    $sql .= " ORDER BY p.to_date DESC";
+
+    $result = db_query($sql, 'could not get payment advice rows');
+    
+    // Validate query result
+    if (!$result)
+        return false;
+        
+    return $result;
+}
+
+/**
+ * Get payslip id column for active payslip header table.
+ *
+ * @return string
+ */
+function payslip_view_id_column() {
+    $table_name = payslip_header_table();
+    if ($table_name && payslip_has_column($table_name, 'payslip_id'))
+        return 'payslip_id';
+
+    return 'payslip_no';
+}
+
+/**
+ * Build a dropdown list of recent payslips.
+ *
+ * @param int $limit
+ * @return array
+ */
+function get_payslip_view_list($limit=200) {
+    $table_name = payslip_header_table();
+    if (!$table_name)
+        return array();
+
+    $id_col = payslip_view_id_column();
+    $emp_col = payslip_has_column($table_name, 'employee_id') ? 'employee_id' : 'emp_id';
+    $date_col = payslip_has_column($table_name, 'tran_date') ? 'tran_date' : (payslip_has_column($table_name, 'from_date') ? 'from_date' : $id_col);
+
+    $sql = "SELECT p.".$id_col." id, p.".$emp_col." employee_code, p.from_date, p.to_date
+        FROM ".TB_PREF.$table_name." p
+        ORDER BY p.".$date_col." DESC, p.".$id_col." DESC
+        LIMIT ".(int)$limit;
+    $result = db_query($sql, 'could not get payslip list');
+
+    $list = array('' => _('Select a payslip'));
+    while ($row = db_fetch($result)) {
+        $label = '#'.$row['id'].' - '.$row['employee_code'];
+        if (!empty($row['from_date']) || !empty($row['to_date']))
+            $label .= ' ('.sql2date($row['from_date']).' - '.sql2date($row['to_date']).')';
+        $list[$row['id']] = $label;
+    }
+
+    return $list;
+}

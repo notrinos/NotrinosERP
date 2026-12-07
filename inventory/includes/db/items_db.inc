@@ -337,3 +337,15 @@ function build_tracking_sql_insert($tracking) {
 	}
 	return array('cols' => $cols, 'vals' => $vals);
 }
+
+/**
+ * Whether an item code is already taken, for generated barcodes.
+ *
+ * @param string $stock_id Item code to look for
+ * @return array|false The stock_master row (stock_id only), or false when no item has that code
+ */
+function get_item_code_if_used($stock_id)
+{
+	$query = "SELECT stock_id FROM ".TB_PREF."stock_master WHERE stock_id = ".db_escape($stock_id);
+	return db_fetch(db_query($query, 'could not get stock_id'));
+}

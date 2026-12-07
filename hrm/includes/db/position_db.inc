@@ -1061,3 +1061,13 @@ function synchronize_hrm_position_from_legacy_position($legacy_position_id, $cha
         'hrm_fnd_003_position_writer_'.$operation
     ) !== false;
 }
+
+/**
+ * SQL for a position selector: the active positions.
+ *
+ * @return string SQL with position_id and position_name
+ */
+function get_sql_for_active_position_choices()
+{
+	return "SELECT position_id, position_name FROM ".TB_PREF."positions WHERE !inactive";
+}

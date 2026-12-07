@@ -17,7 +17,7 @@ page(_($help_context = 'Company Setup'));
 
 include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/ui.inc');
-include_once($path_to_root.'/includes/company_logo_upload.inc');
+include_once($path_to_root.'/admin/includes/company_logo_upload.inc');
 
 include_once($path_to_root.'/admin/db/company_db.inc');
 include_once($path_to_root.'/reporting/includes/tcpdf.php');

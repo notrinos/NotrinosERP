@@ -841,3 +841,75 @@ function get_active_drop_ship_count()
 	$row = db_fetch($result);
 	return $row ? (int)$row['cnt'] : 0;
 }
+
+/**
+ * Open sales order lines of cross-dock eligible items that ship from one location, earliest delivery first.
+ *
+ * @param string $loc_code Location the orders ship from
+ * @return resource Rows with so_line_id, order_no, stk_code, description, outstanding_qty, delivery_date, debtor_no,
+ *                  customer_name, deliver_to, cross_dock_eligible and drop_ship_eligible
+ */
+function get_cross_dock_candidate_lines($loc_code)
+{
+	$sql = "SELECT sod.id AS so_line_id, sod.order_no, sod.stk_code,
+			sod.description, (sod.quantity - sod.qty_sent) AS outstanding_qty,
+			so.delivery_date, so.debtor_no, d.name AS customer_name,
+			so.deliver_to, sm.cross_dock_eligible, sm.drop_ship_eligible
+		FROM " . TB_PREF . "sales_order_details sod
+		INNER JOIN " . TB_PREF . "sales_orders so ON sod.order_no = so.order_no
+			AND sod.trans_type = so.trans_type
+			AND so.trans_type = " . ST_SALESORDER . "
+		INNER JOIN " . TB_PREF . "debtors_master d ON so.debtor_no = d.debtor_no
+		INNER JOIN " . TB_PREF . "stock_master sm ON sod.stk_code = sm.stock_id
+		WHERE so.from_stk_loc = " . db_escape($loc_code) . "
+			AND sod.trans_type = " . ST_SALESORDER . "
+			AND (sod.quantity - sod.qty_sent) > 0
+			AND sm.cross_dock_eligible = 1
+			AND sod.drop_ship = 0
+		ORDER BY so.delivery_date ASC, sod.order_no ASC";
+	return db_query($sql, 'could not get candidates');
+}
+
+/**
+ * Cross-dock and drop-ship flags of one item.
+ *
+ * @param string $stock_id Item code
+ * @return array|false Row with cross_dock_eligible and drop_ship_eligible, or false when there is no such item
+ */
+function get_item_cross_dock_flags($stock_id)
+{
+	$item_sql = "SELECT cross_dock_eligible, drop_ship_eligible
+		FROM " . TB_PREF . "stock_master WHERE stock_id = " . db_escape($stock_id);
+	$item_r = db_query($item_sql, 'could not get item flags');
+	return db_fetch($item_r);
+}
+
+/**
+ * Cross-dock flag of one location.
+ *
+ * @param string $loc_code Location code
+ * @return array|false Row with cross_dock_enabled, or false when there is no such location
+ */
+function get_location_cross_dock_flag($loc_code)
+{
+	$loc_sql = "SELECT cross_dock_enabled FROM " . TB_PREF . "locations
+		WHERE loc_code = " . db_escape($loc_code);
+	$loc_r = db_query($loc_sql, 'could not get location flag');
+	return db_fetch($loc_r);
+}
+
+/**
+ * Items that are cross-dock or drop-ship eligible, with their category.
+ *
+ * @return resource Rows with stock_id, description, cross_dock_eligible, drop_ship_eligible and category, by item code
+ */
+function get_cross_dock_eligible_items()
+{
+	return db_query("SELECT sm.stock_id, sm.description,
+			sm.cross_dock_eligible, sm.drop_ship_eligible,
+			sc.description AS category
+		FROM " . TB_PREF . "stock_master sm
+		LEFT JOIN " . TB_PREF . "stock_category sc ON sm.category_id = sc.category_id
+		WHERE sm.cross_dock_eligible = 1 OR sm.drop_ship_eligible = 1
+		ORDER BY sm.stock_id", 'could not get eligible items');
+}

@@ -102,7 +102,7 @@ start_outer_table();
 table_section(1);
 text_row_ex(_('Job Title:'), 'job_title', 50, 120);
 departments_list_row(_('Department:'), 'department_id', null, true, _('None'));
-$text_sql = "SELECT position_id, position_name FROM ".TB_PREF."positions WHERE !inactive";
+$text_sql = get_sql_for_active_position_choices();
 label_row(_('Position:'), combo_input('position_id', get_post('position_id', 0), $text_sql, 'position_id', 'position_name', array('spec_option' => _('None'), 'spec_id' => 0)));
 qty_row(_('Headcount:'), 'headcount', get_post('headcount', 1), null, null, 1);
 
@@ -132,7 +132,7 @@ while ($row = db_fetch($rows)) {
 }
 end_table(2);
 
-$opening_sql = "SELECT opening_id, job_title FROM ".TB_PREF."recruitment_openings WHERE status IN (0,1)";
+$opening_sql = get_sql_for_open_recruitment_opening_choices();
 
 display_heading(_('Applicants'));
 start_outer_table();
