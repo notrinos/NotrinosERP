@@ -36,15 +36,7 @@ page(_($help_context = 'Pipeline Revenue Forecast'));
 // Historical Win Rate for comparison
 //--------------------------------------------------------------------------
 
-$hist_sql = "SELECT
-    COUNT(CASE WHEN l.lead_status = 'won' THEN 1 END) as won,
-    COUNT(*) as total,
-    AVG(CASE WHEN l.lead_status = 'won' THEN l.expected_revenue END) as avg_won_value
-    FROM " . TB_PREF . "crm_leads l
-    WHERE l.lead_status IN ('won','lost') AND l.inactive = 0
-    AND l.date_converted >= DATE_SUB(NOW(), INTERVAL 12 MONTH)";
-
-$hist = db_fetch(db_query($hist_sql));
+$hist = \Notrinos\Crm\CrmReportQueries::winHistoryLastYear();
 $historical_win_rate = $hist['total'] > 0 ? round(($hist['won'] / $hist['total']) * 100, 1) : 0;
 $avg_won_value = (float)$hist['avg_won_value'];
 
@@ -67,27 +59,7 @@ end_table(1);
 
 display_heading(_('Revenue Forecast â€” Next 3 Months'));
 
-$forecast_sql = "SELECT
-    CASE
-        WHEN l.expected_close_date BETWEEN CURDATE() AND LAST_DAY(CURDATE()) THEN 'current'
-        WHEN l.expected_close_date BETWEEN DATE_ADD(CURDATE(), INTERVAL 1 MONTH) AND LAST_DAY(DATE_ADD(CURDATE(), INTERVAL 1 MONTH)) THEN 'next1'
-        WHEN l.expected_close_date BETWEEN DATE_ADD(CURDATE(), INTERVAL 2 MONTH) AND LAST_DAY(DATE_ADD(CURDATE(), INTERVAL 2 MONTH)) THEN 'next2'
-        ELSE 'beyond'
-    END as period,
-    COUNT(l.id) as opp_count,
-    SUM(l.expected_revenue) as total_revenue,
-    SUM(l.expected_revenue * IFNULL(s.probability, 50) / 100) as weighted_revenue
-    FROM " . TB_PREF . "crm_leads l
-    LEFT JOIN " . TB_PREF . "crm_sales_stages s ON l.stage_id = s.id
-    WHERE l.is_opportunity = 1 AND l.inactive = 0
-    AND l.expected_close_date IS NOT NULL
-    AND l.expected_close_date >= CURDATE()
-    AND l.expected_close_date <= LAST_DAY(DATE_ADD(CURDATE(), INTERVAL 2 MONTH))
-    AND l.lead_status NOT IN ('won','lost')
-    GROUP BY period
-    ORDER BY FIELD(period, 'current', 'next1', 'next2', 'beyond')";
-
-$result = db_query($forecast_sql);
+$result = \Notrinos\Crm\CrmReportQueries::forecastByPeriod();
 
 $period_labels = array(
     'current' => date('F Y'),
@@ -150,22 +122,7 @@ end_table(1);
 
 display_heading(_('Forecast by Team'));
 
-$team_sql = "SELECT
-    IFNULL(t.name, " . db_escape(_('Unassigned')) . ") as team_name,
-    COUNT(l.id) as opp_count,
-    SUM(l.expected_revenue) as best_case,
-    SUM(l.expected_revenue * IFNULL(s.probability, 50) / 100) as weighted
-    FROM " . TB_PREF . "crm_leads l
-    LEFT JOIN " . TB_PREF . "crm_sales_stages s ON l.stage_id = s.id
-    LEFT JOIN " . TB_PREF . "crm_sales_teams t ON l.sales_team_id = t.id
-    WHERE l.is_opportunity = 1 AND l.inactive = 0
-    AND l.expected_close_date IS NOT NULL
-    AND l.expected_close_date BETWEEN CURDATE() AND LAST_DAY(DATE_ADD(CURDATE(), INTERVAL 2 MONTH))
-    AND l.lead_status NOT IN ('won','lost')
-    GROUP BY l.sales_team_id
-    ORDER BY weighted DESC";
-
-$result = db_query($team_sql);
+$result = \Notrinos\Crm\CrmReportQueries::forecastByTeam();
 
 start_table(TABLESTYLE, "width='95%'");
 $th = array(_('Team'), _('Opportunities'), _('Best Case'), _('Weighted Forecast'));
@@ -188,20 +145,7 @@ end_table(1);
 
 display_heading(_('At-Risk Deals (Past Expected Close Date)'));
 
-$risk_sql = "SELECT l.lead_ref, l.title, l.company_name,
-    l.expected_revenue, l.expected_close_date,
-    s.name as stage_name, u.real_name as assigned_name,
-    DATEDIFF(CURDATE(), l.expected_close_date) as days_overdue
-    FROM " . TB_PREF . "crm_leads l
-    LEFT JOIN " . TB_PREF . "crm_sales_stages s ON l.stage_id = s.id
-    LEFT JOIN " . TB_PREF . "users u ON l.assigned_to = u.id
-    WHERE l.is_opportunity = 1 AND l.inactive = 0
-    AND l.expected_close_date < CURDATE()
-    AND l.lead_status NOT IN ('won','lost')
-    ORDER BY l.expected_revenue DESC
-    LIMIT 20";
-
-$result = db_query($risk_sql);
+$result = \Notrinos\Crm\CrmReportQueries::overdueOpportunities();
 
 start_table(TABLESTYLE, "width='95%'");
 $th = array(_('Ref'), _('Name'), _('Organization'), _('Stage'), _('Revenue'), _('Expected Close'), _('Days Overdue'), _('Assigned'));

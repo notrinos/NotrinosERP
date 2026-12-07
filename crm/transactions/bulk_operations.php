@@ -58,8 +58,7 @@ if (isset($_POST['ApplyBulk'])) {
             case 'assign':
                 $assign_to = (int)$_POST['bulk_assign_to'];
                 foreach ($ids as $id) {
-                    $sql = "UPDATE " . TB_PREF . "crm_leads SET assigned_to = " . db_escape($assign_to) . " WHERE id = " . db_escape($id);
-                    db_query($sql);
+                    assign_crm_lead($id, $assign_to);
                     $count++;
                 }
                 display_notification(sprintf(_('%d lead(s) assigned.'), $count));
@@ -68,8 +67,7 @@ if (isset($_POST['ApplyBulk'])) {
             case 'status':
                 $new_status = $_POST['bulk_status'];
                 foreach ($ids as $id) {
-                    $sql = "UPDATE " . TB_PREF . "crm_leads SET lead_status = " . db_escape($new_status) . " WHERE id = " . db_escape($id);
-                    db_query($sql);
+                    set_crm_lead_status($id, $new_status);
                     $count++;
                 }
                 display_notification(sprintf(_('%d lead(s) status updated.'), $count));
@@ -80,12 +78,7 @@ if (isset($_POST['ApplyBulk'])) {
                 if ($tag_id > 0) {
                     foreach ($ids as $id) {
                         $record_id = CRM_ENTITY_LEAD . ':' . (int)$id;
-                        $check = "SELECT tag_id FROM " . TB_PREF . "tag_associations WHERE record_id = " . db_escape($record_id) . " AND tag_id = " . db_escape($tag_id);
-                        $exists = db_query($check);
-                        if (!db_fetch($exists)) {
-                            $sql = "INSERT INTO " . TB_PREF . "tag_associations (record_id, tag_id) VALUES (" . db_escape($record_id) . ", " . db_escape($tag_id) . ")";
-                            db_query($sql);
-                        }
+                        add_crm_record_tag($record_id, $tag_id);
                         $count++;
                     }
                     display_notification(sprintf(_('Tag applied to %d lead(s).'), $count));

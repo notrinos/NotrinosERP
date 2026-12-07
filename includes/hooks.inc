@@ -26,6 +26,9 @@ require_once __DIR__.'/transaction_types.inc';
 require_once __DIR__.'/module_registry.inc';
 // The dispatchers check each catalogued event's payload against its contract before the first handler runs.
 require_once __DIR__.'/event_catalog.inc';
+// An extension's hooks.php loads only through Notrinos\Core\Extension\ExtensionIsolation::admit(), which refuses a
+// file that would redeclare a name already taken and gives each extension its own class namespace.
+require_once __DIR__.'/../vendor/autoload.php';
 
 class hooks {
 	var $module_name; // extension module name.
@@ -258,6 +261,12 @@ function activate_hooks($ext, $comp, $on=true) {
 	// Deactivation is never gated.
 	if ($on && !extension_activation_allowed($ext))
 		return false;
+	// An extension whose hooks.php would redeclare a taken name is not loaded, so it cannot be activated either.
+	if ($on && \Notrinos\Core\Extension\ExtensionIsolation::isRefused($ext)) {
+		$refused = \Notrinos\Core\Extension\ExtensionIsolation::refused();
+		display_error(sprintf(_('Extension %s cannot be activated: %s.'), $ext, implode('; ', $refused[$ext])));
+		return false;
+	}
 
 	$hooks = @$Hooks[$ext];
 	if (!$hooks) {

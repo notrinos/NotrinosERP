@@ -42,8 +42,9 @@ if (!isset($GLOBALS['extension_activation_checks']))
  * Read and check the module manifests of an application root.
  *
  * @param string $root Application root folder.
- * @return array<string,array{id:string,name:string,folder:string,bootstrap:string[],switch:string,applications:array}>
- *         Manifests by module id, sorted; each application is array{class:string,file:string,position:int}.
+ * @return array<string,array{id:string,name:string,folder:string,bootstrap:string[],switch:string,applications:array,reports:string}>
+ *         Manifests by module id, sorted; each application is array{class:string,file:string,position:int}; reports is
+ *         the module's report center class (Notrinos\<Module>\..., in the module's src/ folder), or '' when it has none.
  * @throws RuntimeException When a manifest is unreadable or inconsistent.
  */
 function module_manifests($root)
@@ -79,8 +80,18 @@ function module_manifests($root)
 			$applications[] = array('class' => $application['class'], 'file' => module_manifest_file($path, $application['file'], 'application'),
 				'position' => $application['position']);
 		}
+		$reports = '';
+		if (isset($data['reports'])) {
+			$prefix = 'Notrinos\\'.ucfirst($data['id']).'\\';
+			$relative = is_string($data['reports']) && strncmp($data['reports'], $prefix, strlen($prefix)) === 0
+				? substr($data['reports'], strlen($prefix)) : '';
+			if (!preg_match('/^(?:[A-Z][A-Za-z0-9]*\\\\)*[A-Z][A-Za-z0-9]*$/', $relative)
+				|| !is_file(dirname($path).'/src/'.str_replace('\\', '/', $relative).'.php'))
+				throw new RuntimeException('Module manifest '.$folder.'/module.json names a missing report center class.');
+			$reports = $data['reports'];
+		}
 		$manifests[$data['id']] = array('id' => $data['id'], 'name' => $data['name'], 'folder' => $folder, 'bootstrap' => $bootstrap,
-			'switch' => $switch, 'applications' => $applications);
+			'switch' => $switch, 'applications' => $applications, 'reports' => $reports);
 	}
 	return $manifests;
 }
@@ -199,6 +210,96 @@ function module_bootstraps_load()
 		$loaded[] = $id;
 	}
 	return $loaded;
+}
+
+/**
+ * The report centers of the switched-on modules, created once per request.
+ *
+ * A module names its report center class in module.json ("reports"). The class lives in the module's src/ folder, which
+ * composer.json maps to Notrinos\<Module>\, and implements Notrinos\Core\Module\ModuleReportCenter.
+ *
+ * @return array<string,\Notrinos\Core\Module\ModuleReportCenter> Report centers by module id.
+ * @throws RuntimeException When a named class is not a module report center.
+ */
+function module_report_centers()
+{
+	static $centers = null;
+	if ($centers !== null)
+		return $centers;
+	$centers = array();
+	foreach (module_registry() as $id => $manifest) {
+		if ($manifest['reports'] === '' || !module_enabled($id))
+			continue;
+		$class = $manifest['reports'];
+		$center = new $class();
+		if (!$center instanceof \Notrinos\Core\Module\ModuleReportCenter)
+			throw new RuntimeException('Module '.$id.' names a report center class that is not a module report center.');
+		$centers[$id] = $center;
+	}
+	return $centers;
+}
+
+/**
+ * Add the reports of the switched-on modules to the Report Center.
+ *
+ * @param object $reports The Report Center being built (BoxReports).
+ * @return void
+ */
+function module_reports_add($reports)
+{
+	foreach (module_report_centers() as $center)
+		$center->addReports($reports);
+}
+
+/**
+ * The parameter control a module draws for one of its own report parameter types.
+ *
+ * @param string $name Control name.
+ * @param string $type Parameter type.
+ * @return string|null The control HTML, or null when no switched-on module knows the type.
+ */
+function module_report_control($name, $type)
+{
+	foreach (module_report_centers() as $center) {
+		$control = $center->parameterControl($name, $type);
+		if ($control !== null)
+			return $control;
+	}
+	return null;
+}
+
+/**
+ * The inquiry pages the switched-on modules list in the report catalog.
+ *
+ * @return array<string,string|null> Shared access aggregate key (or null) by page path.
+ */
+function module_analytical_inquiries()
+{
+	$inquiries = array();
+	foreach (module_report_centers() as $center)
+		$inquiries += $center->analyticalInquiries();
+	return $inquiries;
+}
+
+/**
+ * The file an installed module keeps at a core-relative path, such as its report /reporting/rep880.php.
+ *
+ * A module keeps its report files in its own folder, under the same relative path the core uses, so
+ * find_custom_file() finds hrm/reporting/rep880.php for /reporting/rep880.php.
+ *
+ * @param string $relative Path from the application root, starting with a slash.
+ * @return string|null Full path of the module file, or null when no installed module has it.
+ */
+function module_file($relative)
+{
+	if (!is_string($relative) || !preg_match('#^/[A-Za-z0-9_][A-Za-z0-9_./-]*$#', $relative) || strpos($relative, '..') !== false)
+		return null;
+	foreach (module_registry() as $id => $manifest) {
+		$file = dirname(__DIR__).'/'.$manifest['folder'].$relative;
+		if (is_file($file))
+			return $file;
+	}
+	return null;
 }
 
 /**

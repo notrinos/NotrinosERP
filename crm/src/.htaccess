@@ -1,0 +1,11 @@
+# Namespaced classes of the hrm module (PSR-4, mapped in composer.json). PHP loads them from the filesystem through
+# vendor/autoload.php; nothing here is a web asset or a page.
+# Verified by tests/php/test_release_web_deny_contract.php and tests/run_release_web_deny_probe.py.
+<IfModule mod_authz_core.c>
+	Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+	Order allow,deny
+	Deny from All
+	Satisfy All
+</IfModule>

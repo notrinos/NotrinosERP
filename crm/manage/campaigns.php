@@ -67,16 +67,7 @@ if (!empty($_POST['filter_status'])) {
     $filters['status'] = $_POST['filter_status'];
 }
 
-$sql = "SELECT c.*, src.name AS source_name,
-               (SELECT COUNT(*) FROM " . TB_PREF . "crm_campaign_leads cl
-                WHERE cl.campaign_id = c.id) AS lead_count
-        FROM " . TB_PREF . "crm_campaigns c
-        LEFT JOIN " . TB_PREF . "crm_lead_sources src ON c.lead_source_id = src.id
-        WHERE 1=1";
-if (!empty($filters['status']))
-    $sql .= " AND c.status = " . db_escape($filters['status']);
-$sql .= " ORDER BY c.created_date DESC";
-$result = db_query($sql);
+$result = \Notrinos\Crm\CrmLookups::campaignsWithLeadCounts(isset($filters['status']) ? $filters['status'] : '');
 
 div_start('campaigns_result');
 

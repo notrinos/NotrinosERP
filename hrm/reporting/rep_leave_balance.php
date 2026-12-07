@@ -14,7 +14,7 @@ if (!isset($path_to_root) || $path_to_root == '')
     $path_to_root  = '../..';
 include_once($path_to_root.'/hrm/reporting/report_controller_security.inc');
 hrm_require_report_controller(884);
-// NOTE: This file is included by reporting/rep884.php
+// NOTE: This file is included by hrm/reporting/rep884.php
 // $path_to_root and session are already initialized when called via report framework.
 include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/data_checks.inc');

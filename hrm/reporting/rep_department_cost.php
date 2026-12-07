@@ -14,7 +14,7 @@ if (!isset($path_to_root) || $path_to_root == '')
     $path_to_root  = '../..';
 include_once($path_to_root.'/hrm/reporting/report_controller_security.inc');
 hrm_require_report_controller(890);
-// NOTE: This file is included by reporting/rep890.php
+// NOTE: This file is included by hrm/reporting/rep890.php
 // $path_to_root and session are already initialized when called via report framework.
 // Direct access uses the above declarations.
 if (!isset($_SESSION['wa_current_user']) || !defined('TB_PREF'))

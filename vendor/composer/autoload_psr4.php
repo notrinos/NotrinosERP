@@ -7,5 +7,8 @@ $baseDir = dirname($vendorDir);
 
 return array(
     'setasign\\Fpdi\\' => array($vendorDir . '/setasign/fpdi/src'),
+    'Notrinos\\Tracking\\' => array($baseDir . '/tracking/src'),
+    'Notrinos\\Hrm\\' => array($baseDir . '/hrm/src'),
+    'Notrinos\\Crm\\' => array($baseDir . '/crm/src'),
     'Notrinos\\' => array($baseDir . '/src'),
 );

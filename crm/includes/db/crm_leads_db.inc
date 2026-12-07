@@ -20,7 +20,8 @@ See the License here <http://www.gnu.org/licenses/gpl-3.0.html>.
  *   admin/db/tags_db.inc      — shared tag CRUD (TAG_CRM type)
  *
  * This file is kept for backward-compat aliases (update_crm_entity_tags,
- * get_crm_entity_tags) and scoring config management.
+ * get_crm_entity_tags), scoring config management, the bulk lead changes
+ * and the records a lead conversion adds.
  *
  * @package NotrinosERP
  * @subpackage CRM
@@ -102,4 +103,134 @@ function update_crm_scoring_config($id, $weight, $active)
         . "active = " . db_escape($active)
         . " WHERE id = " . db_escape($id);
     return db_query($sql, "Could not update scoring config");
+}
+
+// ================================================================
+// BULK LEAD CHANGES
+// ================================================================
+
+/**
+ * Assign a lead to a user.
+ *
+ * @param int $lead_id Lead id
+ * @param int $user_id User id, 0 for unassigned
+ * @return void
+ */
+function assign_crm_lead($lead_id, $user_id)
+{
+    $sql = "UPDATE " . TB_PREF . "crm_leads SET assigned_to = " . db_escape($user_id) . " WHERE id = " . db_escape($lead_id);
+    db_query($sql);
+}
+
+/**
+ * Set the status of a lead.
+ *
+ * @param int    $lead_id Lead id
+ * @param string $status  New lead status
+ * @return void
+ */
+function set_crm_lead_status($lead_id, $status)
+{
+    $sql = "UPDATE " . TB_PREF . "crm_leads SET lead_status = " . db_escape($status) . " WHERE id = " . db_escape($lead_id);
+    db_query($sql);
+}
+
+/**
+ * Give a CRM record a tag unless it already has it.
+ *
+ * @param string $record_id Entity-prefixed record identity, such as "lead:12"
+ * @param int    $tag_id    Tag id
+ * @return void
+ */
+function add_crm_record_tag($record_id, $tag_id)
+{
+    $check = "SELECT tag_id FROM " . TB_PREF . "tag_associations WHERE record_id = " . db_escape($record_id) . " AND tag_id = " . db_escape($tag_id);
+    $exists = db_query($check);
+    if (!db_fetch($exists)) {
+        $sql = "INSERT INTO " . TB_PREF . "tag_associations (record_id, tag_id) VALUES (" . db_escape($record_id) . ", " . db_escape($tag_id) . ")";
+        db_query($sql);
+    }
+}
+
+/**
+ * Remove a CRM tag from every record that has it, before the tag itself is deleted.
+ *
+ * @param int $tag_id Tag id
+ * @return void
+ */
+function delete_crm_tag_associations($tag_id)
+{
+    $sql_del = "DELETE FROM " . TB_PREF . "tag_associations WHERE tag_id = " . db_escape($tag_id);
+    db_query($sql_del, "Could not delete tag associations");
+}
+
+// ================================================================
+// LEAD CONVERSION RECORDS
+// ================================================================
+
+/**
+ * Add the branch of a customer created from a lead, with the company's default accounts.
+ *
+ * @param int    $customer_id Customer id
+ * @param string $branch_name Branch name (the customer name)
+ * @param string $branch_ref  Branch reference (the lead reference)
+ * @param string $address     Branch and postal address
+ * @param int    $salesman    Sales Person code
+ * @return void
+ */
+function add_crm_converted_customer_branch($customer_id, $branch_name, $branch_ref, $address, $salesman)
+{
+    $branch_sql = "INSERT INTO " . TB_PREF . "cust_branch (
+        debtor_no, br_name, branch_ref, br_address, br_post_address,
+        salesman, area, tax_group_id,
+        sales_account, receivables_account, payment_discount_account,
+        sales_discount_account, default_location, default_ship_via,
+        group_no, notes
+    ) VALUES ("
+        . db_escape($customer_id) . ", "
+        . db_escape($branch_name) . ", "
+        . db_escape($branch_ref) . ", "
+        . db_escape($address) . ", "
+        . db_escape($address) . ", "
+        . db_escape($salesman) . ", 1, 1, "
+        . db_escape(get_company_pref('default_sales_act')) . ", "
+        . db_escape(get_company_pref('debtors_act')) . ", "
+        . db_escape(get_company_pref('pyt_discount_act')) . ", "
+        . db_escape(get_company_pref('default_sales_discount_act')) . ", "
+        . db_escape('DEF') . ", "
+        . "1, 0, '')";
+    db_query($branch_sql, 'could not add customer branch');
+}
+
+/**
+ * Add the CRM contact person of a converted lead and link it to the new customer.
+ *
+ * @param array $lead        Lead row (crm_leads_entity::find_joined())
+ * @param int   $customer_id Customer id
+ * @return int The new contact person id
+ */
+function add_crm_converted_contact($lead, $customer_id)
+{
+    $contact_sql = "INSERT INTO " . TB_PREF . "crm_persons (
+            ref, name, name2, address, phone, phone2, email, notes
+        ) VALUES ("
+        . db_escape($lead['lead_ref']) . ", "
+        . db_escape($lead['title']) . ", "
+        . db_escape($lead['company_name']) . ", "
+        . db_escape($lead['address'] . ', ' . $lead['city'] . ' ' . $lead['state'] . ' ' . $lead['postal_code'] . ', ' . $lead['country']) . ", "
+        . db_escape($lead['phone']) . ", "
+        . db_escape($lead['mobile']) . ", "
+        . db_escape($lead['email']) . ", "
+        . db_escape('')
+        . ")";
+    db_query($contact_sql, 'could not add CRM contact');
+    $person_id = db_insert_id();
+
+    $link_sql = "INSERT INTO " . TB_PREF . "crm_contacts (
+            person_id, type, action, entity_id
+        ) VALUES ("
+        . db_escape($person_id) . ", 'customer', 'general', " . db_escape($customer_id)
+        . ")";
+    db_query($link_sql, 'could not link CRM contact');
+    return $person_id;
 }

@@ -17,20 +17,10 @@ function report_catalog_page_groups($applications)
 		'gl/inquiry/gl_trial_balance.php' => null,
 		'gl/inquiry/balance_sheet.php' => null,
 		'gl/inquiry/profit_loss.php' => null,
-		'hrm/inquiry/attendance_inquiry.php' => null,
-		'hrm/inquiry/leave_balance_inquiry.php' => null,
-		'hrm/inquiry/payroll_summary.php' => null,
-		'hrm/inquiry/headcount.php' => null,
-		'hrm/inquiry/department_cost.php' => null,
-		'hrm/inquiry/loan_report.php' => null,
 		'purchasing/inquiry/rep_purchase_spend.php' => null,
 		'purchasing/inquiry/rep_purchase_variance.php' => null,
 		'purchasing/inquiry/rep_vendor_performance.php' => null,
-		'tracking/inquiry/cost_profit_explorer.php' => 'dimension_tracking_workspace',
-		'tracking/inquiry/customer_economics.php' => 'dimension_customer_economics',
-		'tracking/inquiry/missing_or_invalid_tracking.php' => 'dimension_exception_workspace',
-		'tracking/inquiry/budget_alerts.php' => null,
-	);
+	) + module_analytical_inquiries();
 	$aggregates = report_access_aggregate_map();
 	$groups = array();
 	$seen = array();

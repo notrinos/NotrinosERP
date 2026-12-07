@@ -97,71 +97,17 @@ function crm_convert_lead_companions($customer_id, $lead) {
     $salesman = (int)get_post('salesman', 0);
     $address = $lead['address'];
     $branch_ref = $lead['lead_ref'];
-    $branch_sql = "INSERT INTO " . TB_PREF . "cust_branch (
-        debtor_no, br_name, branch_ref, br_address, br_post_address,
-        salesman, area, tax_group_id,
-        sales_account, receivables_account, payment_discount_account,
-        sales_discount_account, default_location, default_ship_via,
-        group_no, notes
-    ) VALUES ("
-        . db_escape($customer_id) . ", "
-        . db_escape(trim($_POST['customer_name'])) . ", "
-        . db_escape($branch_ref) . ", "
-        . db_escape($address) . ", "
-        . db_escape($address) . ", "
-        . db_escape($salesman) . ", 1, 1, "
-        . db_escape(get_company_pref('default_sales_act')) . ", "
-        . db_escape(get_company_pref('debtors_act')) . ", "
-        . db_escape(get_company_pref('pyt_discount_act')) . ", "
-        . db_escape(get_company_pref('default_sales_discount_act')) . ", "
-        . db_escape('DEF') . ", "
-        . "1, 0, '')";
-    db_query($branch_sql, 'could not add customer branch');
+    add_crm_converted_customer_branch($customer_id, trim($_POST['customer_name']), $branch_ref, $address, $salesman);
 
     $person_id = 0;
     if (get_crm_setting('auto_create_contact', '1') == '1') {
-        $contact_sql = "INSERT INTO " . TB_PREF . "crm_persons (
-            ref, name, name2, address, phone, phone2, email, notes
-        ) VALUES ("
-            . db_escape($lead['lead_ref']) . ", "
-            . db_escape($lead['title']) . ", "
-            . db_escape($lead['company_name']) . ", "
-            . db_escape($lead['address'] . ', ' . $lead['city'] . ' ' . $lead['state'] . ' ' . $lead['postal_code'] . ', ' . $lead['country']) . ", "
-            . db_escape($lead['phone']) . ", "
-            . db_escape($lead['mobile']) . ", "
-            . db_escape($lead['email']) . ", "
-            . db_escape('')
-            . ")";
-        db_query($contact_sql, 'could not add CRM contact');
-        $person_id = db_insert_id();
-
-        $link_sql = "INSERT INTO " . TB_PREF . "crm_contacts (
-            person_id, type, action, entity_id
-        ) VALUES ("
-            . db_escape($person_id) . ", 'customer', 'general', " . db_escape($customer_id)
-            . ")";
-        db_query($link_sql, 'could not link CRM contact');
+        $person_id = add_crm_converted_contact($lead, $customer_id);
     }
 
     if (get_crm_setting('carry_forward_communication', '1') == '1') {
         copy_lead_communications_to_customer((int)$lead['id'], $customer_id);
     }
     return (int)$person_id;
-}
-
-/**
- * Whether a Sales Person may be given to the customer that a conversion creates.
- *
- * @param int $salesman Sales Person code from the form
- * @return bool True for an existing, active Sales Person
- */
-function crm_convert_lead_salesman_valid($salesman) {
-    if ((int)$salesman <= 0)
-        return false;
-    $result = db_query("SELECT COUNT(*) FROM " . TB_PREF . "salesman WHERE salesman_code=" . (int)$salesman
-        . " AND inactive=0", 'could not check the sales person');
-    $row = $result ? db_fetch_row($result) : false;
-    return $row && (int)$row[0] === 1;
 }
 
 /**
@@ -236,7 +182,7 @@ if (isset($_POST['ConvertToCustomer'])) {
     }
 
     $salesman = (int)get_post('salesman', 0);
-    if (!crm_convert_lead_salesman_valid($salesman)) {
+    if (!\Notrinos\Crm\CrmLookups::convertLeadSalesmanValid($salesman)) {
         display_error(_('Select an active Sales Person for the new customer.'));
         set_focus('salesman');
         $input_error = 1;
@@ -352,8 +298,7 @@ $default_name = $lead['company_name'] ? $lead['company_name'] : $lead['title'];
 text_row(_('Customer Name:'), 'customer_name', $default_name, 60, 100);
 
 // Sales type/price list
-$st_sql = "SELECT id, sales_type FROM " . TB_PREF . "sales_types ORDER BY sales_type";
-$st_res = db_query($st_sql);
+$st_res = \Notrinos\Crm\CrmLookups::salesTypeChoices();
 $st_options = array(0 => _('-- Select --'));
 while ($st = db_fetch($st_res)) {
     $st_options[$st['id']] = $st['sales_type'];
@@ -361,8 +306,7 @@ while ($st = db_fetch($st_res)) {
 array_selector_row(_('Sales Type / Price List:'), 'sales_type', null, $st_options);
 
 // Payment terms
-$pt_sql = "SELECT terms_indicator, terms FROM " . TB_PREF . "payment_terms ORDER BY terms";
-$pt_res = db_query($pt_sql);
+$pt_res = \Notrinos\Crm\CrmLookups::paymentTermChoices();
 $pt_options = array(0 => _('-- Select --'));
 while ($pt = db_fetch($pt_res)) {
     $pt_options[$pt['terms_indicator']] = $pt['terms'];
@@ -399,8 +343,7 @@ echo "</center><br>";
 // Link to an existing customer instead of creating a duplicate.
 display_heading(_('Or link to an existing customer'));
 start_table(TABLESTYLE2);
-$link_sql = "SELECT debtor_no, name FROM " . TB_PREF . "debtors_master WHERE inactive=0 ORDER BY name";
-$link_res = db_query($link_sql);
+$link_res = \Notrinos\Crm\CrmLookups::customerChoices(true);
 $link_options = array(0 => _('-- Select Customer --'));
 while ($link_customer = db_fetch($link_res)) {
     $link_options[$link_customer['debtor_no']] = $link_customer['name'];

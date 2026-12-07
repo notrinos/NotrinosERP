@@ -295,81 +295,6 @@ class BoxReports {
 			case 'MONTH':
 				return months_list($name);
 
-			// HRM report parameters
-			case 'HRM_DEPARTMENTS':
-				return departments_list($name, null, false, _('All Departments'));
-
-			case 'HRM_EMPLOYEES':
-				return employees_list($name, null, _('All Employees'), false, array('show_inactive' => true,
-					'employee_selector_security' => 'SA_HRMREPORTS'));
-
-			case 'HRM_PAYROLL_PERIOD':
-				$sql = "SELECT period_id, period_name FROM ".TB_PREF."payroll_periods ORDER BY from_date DESC, period_id DESC";
-				return combo_input($name, null, $sql, 'period_id', 'period_name',
-					array(
-						'spec_option' => _('All Payroll Periods'),
-						'spec_id' => 0,
-						'order' => false,
-						'async' => false
-					));
-
-			case 'HRM_LEAVE_TYPES':
-				include_once($path_to_root.'/hrm/includes/ui/hrm_selectors.inc');
-				return leave_types_list($name, null, true);
-
-			case 'HRM_POSITIONS':
-				return positions_list($name, null, false, _('All Positions'));
-
-			case 'HRM_PAY_GRADES':
-				$sql = "SELECT grade_id, grade_name FROM ".TB_PREF."pay_grades";
-				return combo_input($name, null, $sql, 'grade_id', 'grade_name',
-					array(
-						'spec_option' => _('All Grades'),
-						'spec_id' => 0,
-						'order' => 'grade_name',
-						'async' => false
-					));
-
-			case 'HRM_EMP_STATUS':
-				$statuses = array(
-					'' => _('All Statuses'),
-					'active' => _('Active'),
-					'inactive' => _('Inactive'),
-					'terminated' => _('Terminated'),
-					'resigned' => _('Resigned'),
-					'retired' => _('Retired'),
-					'suspended' => _('Suspended')
-				);
-				return array_selector($name, null, $statuses, array('async' => false));
-
-			case 'HRM_DOC_TYPES':
-				include_once($path_to_root.'/hrm/includes/ui/hrm_selectors.inc');
-				return document_types_list($name, null, true);
-
-			case 'HRM_LOAN_TYPES':
-				include_once($path_to_root.'/hrm/includes/ui/hrm_selectors.inc');
-				return loan_types_list($name, null, true);
-
-			case 'HRM_LOAN_STATUS':
-				$statuses = array(
-					'' => _('All Statuses'),
-					0 => _('Pending'),
-					1 => _('Active'),
-					2 => _('Completed'),
-					3 => _('Cancelled')
-				);
-				return array_selector($name, null, $statuses, array('async' => false));
-
-			case 'HRM_EMP_TYPE':
-				include_once($path_to_root.'/hrm/includes/hrm_constants.inc');
-				$types = hrm_get_employment_types();
-				return array_selector($name, null, $types,
-					array(
-						'spec_option' => _('All Employment Types'),
-						'spec_id' => '',
-						'async' => false
-					));
-
 			case 'TEXT':
 				return "<input type='text' name='$name'>";
 
@@ -615,7 +540,8 @@ class BoxReports {
 					$tag_type = TAG_DIMENSION;
 				return tag_list($name, 5, $tag_type, true);
 		}
-		return '';
+		$module_control = module_report_control($name, $type);
+		return $module_control === null ? '' : $module_control;
 	}
 }
 

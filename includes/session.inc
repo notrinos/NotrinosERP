@@ -458,12 +458,15 @@ include_once($path_to_root.'/includes/prefs/sysprefs.inc');
 
 include_once($path_to_root.'/includes/hooks.inc');
 //
-// include all extensions hook files.
+// include all extensions hook files. A hooks.php that would redeclare a name already taken is not loaded, so the
+// clash cannot stop every page; Install/Activate Extensions shows why (src/Core/Extension/ExtensionIsolation.php).
 //
 foreach ($installed_extensions as $ext) {
-	if (file_exists($path_to_root.'/'.$ext['path'].'/hooks.php'))
-		include_once($path_to_root.'/'.$ext['path'].'/hooks.php');
+	$extension_hooks_file = \Notrinos\Core\Extension\ExtensionIsolation::admit($ext, $path_to_root);
+	if ($extension_hooks_file !== null)
+		include_once($extension_hooks_file);
 }
+unset($extension_hooks_file);
 
 ini_set('session.gc_maxlifetime', 36000); // moved from below.
 

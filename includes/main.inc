@@ -10,6 +10,7 @@
 	See the License here <http://www.gnu.org/licenses/gpl-3.0.html>.
 ***********************************************************************/
 include_once($path_to_root.'/includes/db/connect_db.inc');
+include_once($path_to_root.'/includes/module_registry.inc');
 
 include_once($path_to_root.'/admin/db/transactions_db.inc');
 include_once($path_to_root.'/includes/types.inc');
@@ -414,8 +415,8 @@ function find_custom_file($rep) {
 	$file = $path_to_root.$rep;
 	if (file_exists($file))
 		return $file;
-
-	return null;
+	// file kept by a first-party module in its own folder (module.json), or null
+	return module_file($rep);
 }
 /*
 	Protect against directory traversal.

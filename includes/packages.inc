@@ -948,11 +948,22 @@ function install_extension($pkg_name) {
 			$local_exts[$ext_id] = $ext;
 			$ret = update_extensions($local_exts);
 
-			if (($ext['active'] == true) && file_exists($path_to_root.'/'.$ext['path'].'/hooks.php')) {
+			if ($ext['active'] == true) {
 				// we need to include the new hooks file to activate extension
-				include_once($path_to_root.'/'.$ext['path'].'/hooks.php');
-				foreach($db_connections as $comp => $db)
-					activate_hooks($ext['package'], $comp);
+				$hooks_file = \Notrinos\Core\Extension\ExtensionIsolation::admit($ext, $path_to_root);
+				if ($hooks_file !== null) {
+					include_once($hooks_file);
+					foreach($db_connections as $comp => $db)
+						activate_hooks($ext['package'], $comp);
+				}
+				elseif (\Notrinos\Core\Extension\ExtensionIsolation::isRefused($ext['package'])) {
+					// A package whose hooks.php would redeclare a taken name stays installed but inactive.
+					$refused = \Notrinos\Core\Extension\ExtensionIsolation::refused();
+					display_error(sprintf(_('Extension %s cannot be activated: %s.'), $ext['package'],
+						implode('; ', $refused[$ext['package']])));
+					$local_exts[$ext_id]['active'] = false;
+					$ret = update_extensions($local_exts);
+				}
 			}
 
 			unlink(VARLIB_PATH.'/'.$pkg['Filename'].'.pkg');

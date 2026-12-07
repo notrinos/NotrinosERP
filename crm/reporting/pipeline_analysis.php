@@ -61,23 +61,8 @@ $f_team = get_post('filter_team', 0);
 $f_from = get_post('filter_from', '');
 $f_to   = get_post('filter_to', '');
 
-$where = " WHERE l.is_opportunity = 1 AND l.inactive = 0";
-if ($f_team > 0) $where .= " AND l.sales_team_id = " . db_escape((int)$f_team);
-if ($f_from && is_date($f_from)) $where .= " AND l.date_created >= " . db_escape(date2sql($f_from) . ' 00:00:00');
-if ($f_to && is_date($f_to))   $where .= " AND l.date_created <= " . db_escape(date2sql($f_to) . ' 23:59:59');
-
 // Stage breakdown
-$sql = "SELECT s.name, s.probability,
-        COUNT(l.id) as opp_count,
-        SUM(l.expected_revenue) as total_revenue,
-        SUM(l.expected_revenue * s.probability / 100) as weighted_revenue,
-        AVG(DATEDIFF(IFNULL(l.date_converted, NOW()), l.date_created)) as avg_days
-    FROM " . TB_PREF . "crm_sales_stages s
-    LEFT JOIN " . TB_PREF . "crm_leads l ON l.stage_id = s.id" . $where . "
-    GROUP BY s.id
-    ORDER BY s.sequence";
-
-$result = db_query($sql);
+$result = \Notrinos\Crm\CrmReportQueries::pipelineByStage($f_team, $f_from, $f_to);
 
 display_heading(_('Pipeline by Stage'));
 start_table(TABLESTYLE, "width='100%'");
@@ -126,18 +111,7 @@ end_table(1);
 
 display_heading(_('Conversion Funnel'));
 
-$funnel_where_base = " AND l.inactive = 0";
-if ($f_team > 0) $funnel_where_base .= " AND l.sales_team_id = " . db_escape((int)$f_team);
-if ($f_from && is_date($f_from)) $funnel_where_base .= " AND l.date_created >= " . db_escape(date2sql($f_from) . ' 00:00:00');
-if ($f_to && is_date($f_to))   $funnel_where_base .= " AND l.date_created <= " . db_escape(date2sql($f_to) . ' 23:59:59');
-
-$funnel_sql = "SELECT
-    (SELECT COUNT(*) FROM " . TB_PREF . "crm_leads l WHERE l.is_opportunity = 0" . $funnel_where_base . ") as total_leads,
-    (SELECT COUNT(*) FROM " . TB_PREF . "crm_leads l WHERE l.is_opportunity = 1" . $funnel_where_base . ") as total_opportunities,
-    (SELECT COUNT(*) FROM " . TB_PREF . "crm_leads l WHERE l.lead_status = 'won'" . $funnel_where_base . ") as won_deals,
-    (SELECT COUNT(*) FROM " . TB_PREF . "crm_leads l WHERE l.lead_status = 'lost'" . $funnel_where_base . ") as lost_deals";
-
-$funnel = db_fetch(db_query($funnel_sql));
+$funnel = \Notrinos\Crm\CrmReportQueries::pipelineFunnel($f_team, $f_from, $f_to);
 
 start_outer_table();
 table_section(1);
@@ -163,16 +137,7 @@ end_outer_table(1);
 
 display_heading(_('Pipeline Velocity'));
 
-$velocity_sql = "SELECT
-    AVG(DATEDIFF(l.date_converted, l.date_created)) as avg_cycle_days,
-    AVG(l.expected_revenue) as avg_deal_size
-    FROM " . TB_PREF . "crm_leads l
-    WHERE l.lead_status = 'won' AND l.date_converted IS NOT NULL AND l.inactive = 0";
-if ($f_team > 0) $velocity_sql .= " AND l.sales_team_id = " . db_escape((int)$f_team);
-if ($f_from && is_date($f_from)) $velocity_sql .= " AND l.date_created >= " . db_escape(date2sql($f_from) . ' 00:00:00');
-if ($f_to && is_date($f_to))   $velocity_sql .= " AND l.date_created <= " . db_escape(date2sql($f_to) . ' 23:59:59');
-
-$velocity = db_fetch(db_query($velocity_sql));
+$velocity = \Notrinos\Crm\CrmReportQueries::pipelineVelocity($f_team, $f_from, $f_to);
 
 start_outer_table();
 table_section(1);

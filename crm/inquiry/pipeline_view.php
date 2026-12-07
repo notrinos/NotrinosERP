@@ -53,7 +53,7 @@ end_table(1);
 if (get_post('Refresh'))
     $Ajax->activate('_page_body');
 
-$stages_result = db_query("SELECT * FROM " . TB_PREF . "crm_sales_stages WHERE active = 1 ORDER BY sequence");
+$stages_result = \Notrinos\Crm\CrmLookups::activeSalesStages();
 $stages = array();
 while ($s = db_fetch($stages_result)) {
     $stages[$s['id']] = $s;

@@ -94,12 +94,7 @@ if ($f_mine)                                $filters['assigned_to'] = $_SESSION[
 // Summary counts
 //--------------------------------------------------------------------------
 
-$count_sql = "SELECT status, COUNT(*) as cnt FROM " . TB_PREF . "crm_activities GROUP BY status";
-$count_res = db_query($count_sql, "Could not count activities");
-$counts = array();
-while ($crow = db_fetch($count_res)) {
-    $counts[$crow['status']] = (int)$crow['cnt'];
-}
+$counts = \Notrinos\Crm\CrmLookups::countActivitiesPerStatus();
 
 echo "<div style='margin:10px 0; padding:8px; background:#f0f0f0; border-radius:4px;'>";
 echo "<strong>" . _('Summary') . ":</strong> ";

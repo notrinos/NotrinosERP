@@ -154,8 +154,7 @@ while ($myrow = db_fetch($result)) {
 
     // Get assigned user name
     if ($myrow['assigned_to']) {
-        $sql = "SELECT real_name FROM " . TB_PREF . "users WHERE id = " . db_escape($myrow['assigned_to']);
-        $u = db_fetch(db_query($sql, ""));
+        $u = \Notrinos\Crm\CrmLookups::userRealName($myrow['assigned_to']);
         label_cell($u ? $u['real_name'] : '-');
     } else {
         label_cell('-');

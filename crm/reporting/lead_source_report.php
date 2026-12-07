@@ -56,33 +56,13 @@ if (get_post('Refresh'))
 $f_from = get_post('filter_from', '');
 $f_to   = get_post('filter_to', '');
 
-$date_where = '';
-if ($f_from && is_date($f_from)) $date_where .= " AND l.date_created >= " . db_escape(date2sql($f_from) . ' 00:00:00');
-if ($f_to && is_date($f_to))   $date_where .= " AND l.date_created <= " . db_escape(date2sql($f_to) . ' 23:59:59');
-
 //--------------------------------------------------------------------------
 // Source Performance
 //--------------------------------------------------------------------------
 
 display_heading(_('Lead Source Performance'));
 
-$source_sql = "SELECT
-    IFNULL(ls.name, " . db_escape(_('Unknown')) . ") as source_name,
-    COUNT(l.id) as total_leads,
-    SUM(CASE WHEN l.is_opportunity = 0 THEN 1 ELSE 0 END) as leads_only,
-    SUM(CASE WHEN l.is_opportunity = 1 THEN 1 ELSE 0 END) as opportunities,
-    SUM(CASE WHEN l.is_opportunity = 1 THEN l.expected_revenue ELSE 0 END) as pipeline_value,
-    SUM(CASE WHEN l.lead_status = 'won' THEN 1 ELSE 0 END) as won,
-    SUM(CASE WHEN l.lead_status = 'won' THEN l.expected_revenue ELSE 0 END) as won_revenue,
-    SUM(CASE WHEN l.lead_status = 'lost' THEN 1 ELSE 0 END) as lost,
-    AVG(CASE WHEN l.lead_status = 'won' THEN DATEDIFF(l.date_converted, l.date_created) END) as avg_days_to_won
-    FROM " . TB_PREF . "crm_leads l
-    LEFT JOIN " . TB_PREF . "crm_lead_sources ls ON l.lead_source_id = ls.id
-    WHERE l.inactive = 0" . $date_where . "
-    GROUP BY COALESCE(l.lead_source_id, 0)
-    ORDER BY total_leads DESC";
-
-$result = db_query($source_sql);
+$result = \Notrinos\Crm\CrmReportQueries::leadSourcePerformance($f_from, $f_to);
 
 start_table(TABLESTYLE, "width='95%'");
 $th = array(
@@ -142,18 +122,7 @@ display_heading(_('Source Quality Score'));
 
 echo "<p>" . _('Quality score is calculated as: (Won Revenue / Total Leads from source) â€” higher is better.') . "</p>";
 
-$quality_sql = "SELECT
-    IFNULL(ls.name, " . db_escape(_('Unknown')) . ") as source_name,
-    COUNT(l.id) as total_leads,
-    SUM(CASE WHEN l.lead_status = 'won' THEN l.expected_revenue ELSE 0 END) as won_revenue
-    FROM " . TB_PREF . "crm_leads l
-    LEFT JOIN " . TB_PREF . "crm_lead_sources ls ON l.lead_source_id = ls.id
-    WHERE l.inactive = 0" . $date_where . "
-    GROUP BY COALESCE(l.lead_source_id, 0)
-    HAVING total_leads > 0
-    ORDER BY (SUM(CASE WHEN l.lead_status = 'won' THEN l.expected_revenue ELSE 0 END) / COUNT(l.id)) DESC";
-
-$result = db_query($quality_sql);
+$result = \Notrinos\Crm\CrmReportQueries::leadSourceQuality($f_from, $f_to);
 
 start_table(TABLESTYLE, "width='95%'");
 $th = array(_('Source'), _('Leads'), _('Won Revenue'), _('Revenue per Lead'), _('Quality Bar'));
@@ -189,17 +158,7 @@ end_table(1);
 
 display_heading(_('Monthly Lead Generation by Source'));
 
-$trend_sql = "SELECT
-    DATE_FORMAT(l.date_created, '%Y-%m') as period,
-    IFNULL(ls.name, " . db_escape(_('Unknown')) . ") as source_name,
-    COUNT(l.id) as cnt
-    FROM " . TB_PREF . "crm_leads l
-    LEFT JOIN " . TB_PREF . "crm_lead_sources ls ON l.lead_source_id = ls.id
-    WHERE l.inactive = 0" . $date_where . "
-    GROUP BY period, COALESCE(l.lead_source_id, 0)
-    ORDER BY period DESC, cnt DESC";
-
-$result = db_query($trend_sql);
+$result = \Notrinos\Crm\CrmReportQueries::leadSourceTrend($f_from, $f_to);
 
 start_table(TABLESTYLE, "width='95%'");
 $th = array(_('Month'), _('Source'), _('Leads Generated'));

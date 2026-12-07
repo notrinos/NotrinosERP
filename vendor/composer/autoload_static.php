@@ -13,6 +13,9 @@ class ComposerStaticInit0aa0b8043de7b361880324432d571c36
         ),
         'N' => 
         array (
+            'Notrinos\\Tracking\\' => 18,
+            'Notrinos\\Hrm\\' => 13,
+            'Notrinos\\Crm\\' => 13,
             'Notrinos\\' => 9,
         ),
     );
@@ -21,6 +24,18 @@ class ComposerStaticInit0aa0b8043de7b361880324432d571c36
         'setasign\\Fpdi\\' =>
         array (
             0 => __DIR__ . '/..' . '/setasign/fpdi/src',
+        ),
+        'Notrinos\\Tracking\\' => 
+        array (
+            0 => __DIR__ . '/../..' . '/tracking/src',
+        ),
+        'Notrinos\\Hrm\\' => 
+        array (
+            0 => __DIR__ . '/../..' . '/hrm/src',
+        ),
+        'Notrinos\\Crm\\' => 
+        array (
+            0 => __DIR__ . '/../..' . '/crm/src',
         ),
         'Notrinos\\' => 
         array (

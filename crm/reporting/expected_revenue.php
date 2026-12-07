@@ -57,29 +57,13 @@ $f_team = get_post('filter_team', 0);
 $f_from = get_post('filter_from', '');
 $f_to   = get_post('filter_to', '');
 
-$where = " WHERE l.is_opportunity = 1 AND l.inactive = 0 AND l.expected_close_date IS NOT NULL";
-$where .= " AND l.lead_status NOT IN ('won','lost')";
-if ($f_team > 0) $where .= " AND l.sales_team_id = " . db_escape((int)$f_team);
-if ($f_from && is_date($f_from)) $where .= " AND l.expected_close_date >= " . db_escape(date2sql($f_from));
-if ($f_to && is_date($f_to))   $where .= " AND l.expected_close_date <= " . db_escape(date2sql($f_to));
-
 //--------------------------------------------------------------------------
 // Revenue by Month
 //--------------------------------------------------------------------------
 
 display_heading(_('Expected Revenue by Month'));
 
-$monthly_sql = "SELECT
-    DATE_FORMAT(l.expected_close_date, '%Y-%m') as close_month,
-    COUNT(l.id) as opp_count,
-    SUM(l.expected_revenue) as total_revenue,
-    SUM(l.expected_revenue * IFNULL(s.probability, 50) / 100) as weighted_revenue
-    FROM " . TB_PREF . "crm_leads l
-    LEFT JOIN " . TB_PREF . "crm_sales_stages s ON l.stage_id = s.id" . $where . "
-    GROUP BY DATE_FORMAT(l.expected_close_date, '%Y-%m')
-    ORDER BY close_month";
-
-$result = db_query($monthly_sql);
+$result = \Notrinos\Crm\CrmReportQueries::expectedRevenueByMonth($f_team, $f_from, $f_to);
 
 start_table(TABLESTYLE, "width='95%'");
 $th = array(_('Month'), _('Opportunities'), _('Total Revenue'), _('Weighted Revenue'));
@@ -117,18 +101,7 @@ end_table(1);
 
 display_heading(_('Expected Revenue by Team'));
 
-$team_sql = "SELECT
-    IFNULL(t.name, " . db_escape(_('Unassigned')) . ") as team_name,
-    COUNT(l.id) as opp_count,
-    SUM(l.expected_revenue) as total_revenue,
-    SUM(l.expected_revenue * IFNULL(s.probability, 50) / 100) as weighted_revenue
-    FROM " . TB_PREF . "crm_leads l
-    LEFT JOIN " . TB_PREF . "crm_sales_stages s ON l.stage_id = s.id
-    LEFT JOIN " . TB_PREF . "crm_sales_teams t ON l.sales_team_id = t.id" . $where . "
-    GROUP BY l.sales_team_id
-    ORDER BY weighted_revenue DESC";
-
-$result = db_query($team_sql);
+$result = \Notrinos\Crm\CrmReportQueries::expectedRevenueByTeam($f_team, $f_from, $f_to);
 
 start_table(TABLESTYLE, "width='95%'");
 $th = array(_('Team'), _('Opportunities'), _('Total Revenue'), _('Weighted Revenue'));
@@ -151,18 +124,7 @@ end_table(1);
 
 display_heading(_('Expected Revenue by Salesperson'));
 
-$person_sql = "SELECT
-    IFNULL(u.real_name, " . db_escape(_('Unassigned')) . ") as salesperson,
-    COUNT(l.id) as opp_count,
-    SUM(l.expected_revenue) as total_revenue,
-    SUM(l.expected_revenue * IFNULL(s.probability, 50) / 100) as weighted_revenue
-    FROM " . TB_PREF . "crm_leads l
-    LEFT JOIN " . TB_PREF . "crm_sales_stages s ON l.stage_id = s.id
-    LEFT JOIN " . TB_PREF . "users u ON l.assigned_to = u.id" . $where . "
-    GROUP BY l.assigned_to
-    ORDER BY weighted_revenue DESC";
-
-$result = db_query($person_sql);
+$result = \Notrinos\Crm\CrmReportQueries::expectedRevenueBySalesperson($f_team, $f_from, $f_to);
 
 start_table(TABLESTYLE, "width='95%'");
 $th = array(_('Salesperson'), _('Opportunities'), _('Total Revenue'), _('Weighted Revenue'));
@@ -185,17 +147,7 @@ end_table(1);
 
 display_heading(_('Opportunity Details'));
 
-$detail_sql = "SELECT l.lead_ref, l.title, l.company_name, l.expected_revenue,
-    l.expected_close_date, s.name as stage_name, s.probability,
-    IFNULL(u.real_name, '-') as assigned_name,
-    IFNULL(t.name, '-') as team_name
-    FROM " . TB_PREF . "crm_leads l
-    LEFT JOIN " . TB_PREF . "crm_sales_stages s ON l.stage_id = s.id
-    LEFT JOIN " . TB_PREF . "users u ON l.assigned_to = u.id
-    LEFT JOIN " . TB_PREF . "crm_sales_teams t ON l.sales_team_id = t.id" . $where . "
-    ORDER BY l.expected_close_date, l.expected_revenue DESC";
-
-$result = db_query($detail_sql);
+$result = \Notrinos\Crm\CrmReportQueries::expectedRevenueDetails($f_team, $f_from, $f_to);
 
 start_table(TABLESTYLE, "width='95%'");
 $th = array(_('Ref'), _('Name'), _('Organization'), _('Stage'), _('Probability'),

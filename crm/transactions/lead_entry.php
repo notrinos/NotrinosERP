@@ -249,8 +249,7 @@ crm_priority_list_row(_('Priority:'), 'priority', null);
 crm_sales_team_list_row(_('Sales Team:'), 'team_id', null, true);
 
 // Assigned To â€“ simple user dropdown
-$users_sql = "SELECT id, real_name FROM " . TB_PREF . "users ORDER BY real_name";
-$users_result = db_query($users_sql);
+$users_result = \Notrinos\Crm\CrmLookups::assignableUsers();
 $user_options = array(0 => _('-- Unassigned --'));
 while ($u = db_fetch($users_result)) {
     $user_options[$u['id']] = $u['real_name'];

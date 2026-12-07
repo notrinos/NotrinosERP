@@ -61,23 +61,11 @@ end_table(1);
 if (get_post('Refresh'))
     $Ajax->activate('_page_body');
 
-$where = " WHERE 1=1";
 $f_status = get_post('filter_status', '-1');
 $f_type   = get_post('filter_type', '');
 $f_search = get_post('filter_search', '');
 
-if ($f_status !== '' && $f_status !== '-1') $where .= " AND c.status = " . db_escape($f_status);
-if ($f_type)        $where .= " AND c.campaign_type = " . db_escape($f_type);
-if ($f_search)      $where .= " AND c.name LIKE " . db_escape('%' . $f_search . '%');
-
-$sql = "SELECT c.*,
-        (SELECT COUNT(*) FROM " . TB_PREF . "crm_campaign_leads cl WHERE cl.campaign_id = c.id) as lead_count,
-        (SELECT COUNT(*) FROM " . TB_PREF . "crm_campaign_leads cl3
-            JOIN " . TB_PREF . "crm_leads l3 ON cl3.lead_id = l3.id
-            WHERE cl3.campaign_id = c.id AND l3.lead_status = 'converted') as converted_count
-    FROM " . TB_PREF . "crm_campaigns c" . $where . " ORDER BY c.created_date DESC";
-
-$result = db_query($sql);
+$result = \Notrinos\Crm\CrmLookups::campaignResults($f_status, $f_type, $f_search);
 
 //--------------------------------------------------------------------------
 // Summary

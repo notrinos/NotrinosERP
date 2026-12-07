@@ -324,18 +324,7 @@ if (!$is_new) {
     // Enroll new lead
     start_table(TABLESTYLE2);
     // Simple lead selector
-        $leads_sql = "SELECT l.id, CONCAT(l.lead_ref, ' - ', l.title) as label
-                                    FROM " . TB_PREF . "crm_leads l
-                                    WHERE l.is_opportunity = 0
-                                        AND l.inactive = 0
-                                        AND NOT EXISTS (
-                                                SELECT 1
-                                                FROM " . TB_PREF . "crm_campaign_leads cl
-                                                WHERE cl.campaign_id = " . db_escape($campaign_id) . "
-                                                    AND cl.lead_id = l.id
-                                        )
-                                    ORDER BY l.title";
-    $leads_res = db_query($leads_sql);
+    $leads_res = \Notrinos\Crm\CrmLookups::leadsNotInCampaign($campaign_id);
     $lead_options = array(0 => _('-- Select Lead --'));
     while ($l = db_fetch($leads_res)) {
         $lead_options[$l['id']] = $l['label'];

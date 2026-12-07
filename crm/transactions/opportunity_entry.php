@@ -300,8 +300,7 @@ crm_priority_list_row(_('Priority:'), 'priority', null);
 crm_sales_team_list_row(_('Sales Team:'), 'team_id', null, true);
 
 // Assigned To
-$users_sql = "SELECT id, real_name FROM " . TB_PREF . "users ORDER BY real_name";
-$users_result = db_query($users_sql);
+$users_result = \Notrinos\Crm\CrmLookups::assignableUsers();
 $user_options = array(0 => _('-- Unassigned --'));
 while ($u = db_fetch($users_result)) {
     $user_options[$u['id']] = $u['real_name'];
@@ -312,8 +311,7 @@ amount_row(_('Expected Revenue:'), 'expected_revenue', null, null, '', 0);
 date_row(_('Expected Close Date:'), 'expected_close', '', null, 0, 0, 0);
 
 // Link to existing customer
-$sql = "SELECT debtor_no, name FROM " . TB_PREF . "debtors_master ORDER BY name";
-$res = db_query($sql);
+$res = \Notrinos\Crm\CrmLookups::customerChoices();
 $cust_options = array(0 => _('-- None --'));
 while ($c = db_fetch($res)) {
     $cust_options[$c['debtor_no']] = $c['name'];
@@ -324,8 +322,7 @@ array_selector_row(_('Linked Customer:'), 'customer_id', null, $cust_options);
 $agreement_options = array(0 => _('-- None --'));
 $linked_customer_now = (int)get_post('customer_id', 0);
 if ($linked_customer_now > 0) {
-    $agreement_res = db_query("SELECT id, reference FROM " . TB_PREF . "sales_agreements WHERE debtor_no=" . db_escape($linked_customer_now)
-        . " AND inactive=0 AND status IN ('draft','confirmed','active') ORDER BY reference");
+    $agreement_res = \Notrinos\Crm\CrmLookups::customerOpenAgreements($linked_customer_now);
     while ($agreement = db_fetch($agreement_res)) {
         $agreement_options[$agreement['id']] = $agreement['reference'];
     }
@@ -382,8 +379,8 @@ submit('Save', $is_new ? _('Create Opportunity') : _('Update Opportunity'), true
 
 if (!$is_new) {
     // Won/Lost actions
-    $won_stage = db_query("SELECT id FROM " . TB_PREF . "crm_sales_stages WHERE name='Won' LIMIT 1");
-    $lost_stage = db_query("SELECT id FROM " . TB_PREF . "crm_sales_stages WHERE name='Lost' LIMIT 1");
+    $won_stage = \Notrinos\Crm\CrmLookups::salesStageNamed('Won');
+    $lost_stage = \Notrinos\Crm\CrmLookups::salesStageNamed('Lost');
     $won_stage_row = db_fetch($won_stage);
     $lost_stage_row = db_fetch($lost_stage);
     $is_won  = $won_stage_row && $opp['stage_id'] == $won_stage_row['id'];
@@ -396,8 +393,7 @@ if (!$is_new) {
         // Won section
         display_heading(_('Mark as Won'));
         start_table(TABLESTYLE2);
-        $cust_sql = "SELECT debtor_no, name FROM " . TB_PREF . "debtors_master ORDER BY name";
-        $cust_res = db_query($cust_sql);
+        $cust_res = \Notrinos\Crm\CrmLookups::customerChoices();
         $won_cust = array(0 => _('-- Select Customer --'));
         while ($c = db_fetch($cust_res)) {
             $won_cust[$c['debtor_no']] = $c['name'];

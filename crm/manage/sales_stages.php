@@ -64,10 +64,7 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 
 if ($Mode == 'Delete') {
     // Check if stage is used by any leads
-    $sql = "SELECT COUNT(*) AS cnt FROM " . TB_PREF . "crm_leads WHERE stage_id = " . db_escape($selected_id);
-    $res = db_query($sql, "");
-    $row = db_fetch($res);
-    if ($row['cnt'] > 0) {
+    if (\Notrinos\Crm\CrmLookups::countLeadsInStage($selected_id) > 0) {
         display_error(_('This stage is in use and cannot be deleted.'));
     } else {
         crm_sales_stages_entity::remove($selected_id);

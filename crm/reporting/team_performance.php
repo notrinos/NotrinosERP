@@ -58,33 +58,13 @@ $f_team = get_post('filter_team', 0);
 $f_from = get_post('filter_from', '');
 $f_to   = get_post('filter_to', '');
 
-$date_where = '';
-if ($f_from && is_date($f_from)) $date_where .= " AND l.date_created >= " . db_escape(date2sql($f_from) . ' 00:00:00');
-if ($f_to && is_date($f_to))   $date_where .= " AND l.date_created <= " . db_escape(date2sql($f_to) . ' 23:59:59');
-$team_where = ($f_team > 0) ? " AND l.sales_team_id = " . db_escape((int)$f_team) : '';
-
 //--------------------------------------------------------------------------
 // Team Summary
 //--------------------------------------------------------------------------
 
 display_heading(_('Team Performance Summary'));
 
-$team_sql = "SELECT
-    IFNULL(t.name, " . db_escape(_('Unassigned')) . ") as team_name,
-    COUNT(l.id) as total_leads,
-    SUM(CASE WHEN l.is_opportunity = 1 THEN 1 ELSE 0 END) as opportunities,
-    SUM(CASE WHEN l.lead_status = 'won' THEN 1 ELSE 0 END) as won,
-    SUM(CASE WHEN l.lead_status = 'lost' THEN 1 ELSE 0 END) as lost,
-    SUM(CASE WHEN l.lead_status = 'won' THEN l.expected_revenue ELSE 0 END) as won_revenue,
-    SUM(l.expected_revenue) as pipeline_value,
-    AVG(CASE WHEN l.lead_status = 'won' THEN DATEDIFF(l.date_converted, l.date_created) END) as avg_cycle
-    FROM " . TB_PREF . "crm_leads l
-    LEFT JOIN " . TB_PREF . "crm_sales_teams t ON l.sales_team_id = t.id
-    WHERE l.inactive = 0" . $date_where . $team_where . "
-    GROUP BY l.sales_team_id
-    ORDER BY won_revenue DESC";
-
-$result = db_query($team_sql);
+$result = \Notrinos\Crm\CrmReportQueries::teamPerformance($f_team, $f_from, $f_to);
 
 start_table(TABLESTYLE, "width='95%'");
 $th = array(
@@ -119,24 +99,7 @@ end_table(1);
 
 display_heading(_('Individual Salesperson Performance'));
 
-$person_sql = "SELECT
-    IFNULL(u.real_name, " . db_escape(_('Unassigned')) . ") as salesperson,
-    IFNULL(t.name, '-') as team_name,
-    COUNT(l.id) as total_leads,
-    SUM(CASE WHEN l.is_opportunity = 1 THEN 1 ELSE 0 END) as opportunities,
-    SUM(CASE WHEN l.lead_status = 'won' THEN 1 ELSE 0 END) as won,
-    SUM(CASE WHEN l.lead_status = 'lost' THEN 1 ELSE 0 END) as lost,
-    SUM(CASE WHEN l.lead_status = 'won' THEN l.expected_revenue ELSE 0 END) as won_revenue,
-    SUM(CASE WHEN l.is_opportunity = 1 AND l.lead_status NOT IN ('won','lost') THEN l.expected_revenue ELSE 0 END) as open_pipeline,
-    AVG(CASE WHEN l.lead_status = 'won' THEN DATEDIFF(l.date_converted, l.date_created) END) as avg_cycle
-    FROM " . TB_PREF . "crm_leads l
-    LEFT JOIN " . TB_PREF . "users u ON l.assigned_to = u.id
-    LEFT JOIN " . TB_PREF . "crm_sales_teams t ON l.sales_team_id = t.id
-    WHERE l.inactive = 0 AND l.assigned_to > 0" . $date_where . $team_where . "
-    GROUP BY l.assigned_to
-    ORDER BY won_revenue DESC";
-
-$result = db_query($person_sql);
+$result = \Notrinos\Crm\CrmReportQueries::salespersonPerformance($f_team, $f_from, $f_to);
 
 start_table(TABLESTYLE, "width='95%'");
 $th = array(
@@ -173,30 +136,7 @@ end_table(1);
 
 display_heading(_('Activity Metrics by Salesperson'));
 
-$act_date_where = '';
-if ($f_from && is_date($f_from)) $act_date_where .= " AND a.created_date >= " . db_escape(date2sql($f_from) . ' 00:00:00');
-if ($f_to && is_date($f_to))   $act_date_where .= " AND a.created_date <= " . db_escape(date2sql($f_to) . ' 23:59:59');
-
-$act_team_join = '';
-$act_team_where = '';
-if ($f_team > 0) {
-    $act_team_join = " INNER JOIN " . TB_PREF . "crm_leads l ON a.entity_type = 'lead' AND a.entity_id = l.id";
-    $act_team_where = " AND l.sales_team_id = " . db_escape((int)$f_team);
-}
-
-$activity_sql = "SELECT
-    u.real_name as salesperson,
-    COUNT(a.id) as total_activities,
-    SUM(CASE WHEN a.status = '" . CRM_ACTIVITY_DONE . "' THEN 1 ELSE 0 END) as completed,
-    SUM(CASE WHEN a.status = '" . CRM_ACTIVITY_PLANNED . "' THEN 1 ELSE 0 END) as pending,
-    SUM(CASE WHEN a.status = '" . CRM_ACTIVITY_OVERDUE . "' THEN 1 ELSE 0 END) as overdue
-    FROM " . TB_PREF . "crm_activities a
-    INNER JOIN " . TB_PREF . "users u ON a.assigned_to = u.id" . $act_team_join . "
-    WHERE 1=1" . $act_date_where . $act_team_where . "
-    GROUP BY a.assigned_to
-    ORDER BY total_activities DESC";
-
-$result = db_query($activity_sql);
+$result = \Notrinos\Crm\CrmReportQueries::activityPerformance($f_team, $f_from, $f_to);
 
 start_table(TABLESTYLE, "width='95%'");
 $th = array(_('Salesperson'), _('Total Activities'), _('Completed'), _('Pending'), _('Overdue'), _('Completion Rate'));

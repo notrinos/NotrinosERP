@@ -57,28 +57,13 @@ $f_from = get_post('filter_from', '');
 $f_to   = get_post('filter_to', '');
 $f_team = get_post('filter_team', 0);
 
-$date_where = '';
-if ($f_from && is_date($f_from)) $date_where .= " AND COALESCE(l.date_won, l.date_lost, l.date_converted, l.date_created) >= " . db_escape(date2sql($f_from) . ' 00:00:00');
-if ($f_to && is_date($f_to))   $date_where .= " AND COALESCE(l.date_won, l.date_lost, l.date_converted, l.date_created) <= " . db_escape(date2sql($f_to) . ' 23:59:59');
-$team_where = ($f_team > 0) ? " AND l.sales_team_id = " . db_escape((int)$f_team) : '';
-
 //--------------------------------------------------------------------------
 // Win/Loss Summary
 //--------------------------------------------------------------------------
 
 display_heading(_('Win/Loss Summary'));
 
-$summary_sql = "SELECT
-    SUM(CASE WHEN l.lead_status = 'won' THEN 1 ELSE 0 END) as won_count,
-    SUM(CASE WHEN l.lead_status = 'lost' THEN 1 ELSE 0 END) as lost_count,
-    SUM(CASE WHEN l.lead_status = 'won' THEN l.expected_revenue ELSE 0 END) as won_revenue,
-    SUM(CASE WHEN l.lead_status = 'lost' THEN l.expected_revenue ELSE 0 END) as lost_revenue,
-    AVG(CASE WHEN l.lead_status = 'won' THEN DATEDIFF(l.date_converted, l.date_created) ELSE NULL END) as avg_won_days,
-    AVG(CASE WHEN l.lead_status = 'lost' THEN DATEDIFF(COALESCE(l.date_converted, l.date_lost), l.date_created) ELSE NULL END) as avg_lost_days
-    FROM " . TB_PREF . "crm_leads l
-    WHERE l.lead_status IN ('won','lost') AND l.inactive = 0" . $date_where . $team_where;
-
-$summary = db_fetch(db_query($summary_sql));
+$summary = \Notrinos\Crm\CrmReportQueries::winLossSummary($f_team, $f_from, $f_to);
 
 $won = (int)$summary['won_count'];
 $lost = (int)$summary['lost_count'];
@@ -102,18 +87,7 @@ end_outer_table(1);
 
 display_heading(_('Win/Loss by Lead Source'));
 
-$source_sql = "SELECT ls.name as source_name,
-    SUM(CASE WHEN l.lead_status = 'won' THEN 1 ELSE 0 END) as won,
-    SUM(CASE WHEN l.lead_status = 'lost' THEN 1 ELSE 0 END) as lost,
-    SUM(CASE WHEN l.lead_status = 'won' THEN l.expected_revenue ELSE 0 END) as won_rev,
-    SUM(CASE WHEN l.lead_status = 'lost' THEN l.expected_revenue ELSE 0 END) as lost_rev
-    FROM " . TB_PREF . "crm_leads l
-    LEFT JOIN " . TB_PREF . "crm_lead_sources ls ON l.lead_source_id = ls.id
-    WHERE l.lead_status IN ('won','lost') AND l.inactive = 0" . $date_where . $team_where . "
-    GROUP BY ls.id
-    ORDER BY won DESC";
-
-$result = db_query($source_sql);
+$result = \Notrinos\Crm\CrmReportQueries::winLossBySource($f_team, $f_from, $f_to);
 
 start_table(TABLESTYLE, "width='95%'");
 $th = array(_('Source'), _('Won'), _('Lost'), _('Win Rate'), _('Won Revenue'), _('Lost Revenue'));
@@ -140,15 +114,7 @@ end_table(1);
 
 display_heading(_('Lost Reasons'));
 
-$reason_sql = "SELECT lr.description as reason_name, COUNT(l.id) as cnt,
-    SUM(l.expected_revenue) as lost_rev
-    FROM " . TB_PREF . "crm_leads l
-    LEFT JOIN " . TB_PREF . "crm_lost_reasons lr ON l.lost_reason_id = lr.id
-    WHERE l.lead_status = 'lost' AND l.inactive = 0" . $date_where . $team_where . "
-    GROUP BY lr.id
-    ORDER BY cnt DESC";
-
-$result = db_query($reason_sql);
+$result = \Notrinos\Crm\CrmReportQueries::lossReasons($f_team, $f_from, $f_to);
 
 start_table(TABLESTYLE, "width='95%'");
 $th = array(_('Reason'), _('Count'), _('% of Lost'), _('Revenue Lost'));
@@ -172,19 +138,7 @@ end_table(1);
 
 display_heading(_('Monthly Win/Loss Trend'));
 
-$trend_sql = "SELECT
-    DATE_FORMAT(COALESCE(l.date_converted, l.date_lost), '%Y-%m') as period,
-    SUM(CASE WHEN l.lead_status = 'won' THEN 1 ELSE 0 END) as won,
-    SUM(CASE WHEN l.lead_status = 'lost' THEN 1 ELSE 0 END) as lost,
-    SUM(CASE WHEN l.lead_status = 'won' THEN l.expected_revenue ELSE 0 END) as won_rev,
-    SUM(CASE WHEN l.lead_status = 'lost' THEN l.expected_revenue ELSE 0 END) as lost_rev
-    FROM " . TB_PREF . "crm_leads l
-    WHERE l.lead_status IN ('won','lost') AND l.inactive = 0 AND COALESCE(l.date_converted, l.date_lost) IS NOT NULL" . $date_where . $team_where . "
-    GROUP BY DATE_FORMAT(COALESCE(l.date_converted, l.date_lost), '%Y-%m')
-    ORDER BY period DESC
-    LIMIT 12";
-
-$result = db_query($trend_sql);
+$result = \Notrinos\Crm\CrmReportQueries::winLossTrend($f_team, $f_from, $f_to);
 
 start_table(TABLESTYLE, "width='95%'");
 $th = array(_('Month'), _('Won'), _('Lost'), _('Win Rate'), _('Won Revenue'), _('Lost Revenue'));

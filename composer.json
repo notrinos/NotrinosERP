@@ -32,7 +32,10 @@
     },
     "autoload": {
         "psr-4": {
-            "Notrinos\\": "src/"
+            "Notrinos\\": "src/",
+            "Notrinos\\Crm\\": "crm/src/",
+            "Notrinos\\Hrm\\": "hrm/src/",
+            "Notrinos\\Tracking\\": "tracking/src/"
         }
     },
     "config": {

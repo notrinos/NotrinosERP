@@ -3,5 +3,6 @@
 	"name": "Human Resources Management",
 	"bootstrap": [],
 	"switch": "use_hrm",
-	"applications": [{"class": "HrmApp", "file": "includes/hrm_application.inc", "position": 90}]
+	"applications": [{"class": "HrmApp", "file": "includes/hrm_application.inc", "position": 90}],
+	"reports": "Notrinos\\Hrm\\HrmReportCenter"
 }

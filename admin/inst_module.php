@@ -82,15 +82,22 @@ function local_extension($id) {
 
 	$local_module_path = $path_to_root.'/modules/'.clean_file_name($id);
 	$local_config_file = $local_module_path.'/_init/config';
-	$local_hook_file = $local_module_path.'/hooks.php';
 
 	if (file_exists($local_config_file)) {
 		$ctrl = get_control_file($local_config_file);
 		if (key_exists('Name', $ctrl)) $exts[$next_extension_id-1]['name'] = $ctrl['Name'];
 		if (key_exists('Version', $ctrl)) $exts[$next_extension_id-1]['version'] = $ctrl['Version'];
 	}
-	if (file_exists($local_hook_file))
+	// A hooks.php that would redeclare a name already taken is not loaded: the extension is not installed.
+	$local_extension = array('package' => $id, 'path' => 'modules/'.clean_file_name($id));
+	$local_hook_file = \Notrinos\Core\Extension\ExtensionIsolation::admit($local_extension, $path_to_root);
+	if ($local_hook_file !== null)
 		include_once($local_hook_file);
+	elseif (\Notrinos\Core\Extension\ExtensionIsolation::isRefused($id)) {
+		$refused = \Notrinos\Core\Extension\ExtensionIsolation::refused();
+		display_error(sprintf(_('Extension %s cannot be installed: %s.'), $id, implode('; ', $refused[$id])));
+		return false;
+	}
 
 	$hooks_class = 'hooks_'.$id;
 	if (class_exists($hooks_class, false)) {
@@ -113,7 +120,9 @@ function handle_delete($id) {
 			return false;
 	}
 	else {
-		@include_once($path_to_root.'/'.$ext['path'].'/hooks.php');
+		$hooks_file = \Notrinos\Core\Extension\ExtensionIsolation::admit($ext, $path_to_root);
+		if ($hooks_file !== null)
+			include_once($hooks_file);
 		$hooks_class = 'hooks_'.$ext['package'];
 		if (class_exists($hooks_class)) {
 			$hooks = new $hooks_class;
@@ -285,6 +294,9 @@ echo extset_list('extset', null, true);
 echo '</center><br>';
 
 display_note(_('Remote catalog browsing and repository installs now live in Notrinos Store. Use this page for local/manual extension activation and deletion.'), 0, 1);
+foreach (\Notrinos\Core\Extension\ExtensionIsolation::refused() as $refused_package => $refused_reasons)
+	display_warning(sprintf(_('Extension %s is not loaded because its hooks.php would redeclare a name: %s.'),
+		$refused_package, implode('; ', $refused_reasons)));
 
 if ($set == -1) {
 	$mods = get_local_extensions_list('extension');

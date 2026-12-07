@@ -425,6 +425,20 @@ function crm_assignee_list_cells($label, $name, $selected_id = null, $submit_on_
 }
 
 /**
+ * Team leader selector row: every active user, or none.
+ *
+ * @param string $label Row label
+ * @param string $name  Field name
+ * @return void
+ */
+function crm_team_leader_list_row($label, $name)
+{
+    $user_sql = "SELECT id, real_name FROM " . TB_PREF . "users WHERE inactive = 0";
+    label_row($label, combo_input($name, get_post($name), $user_sql,
+        'id', 'real_name', array('spec_option' => _('-- None --'), 'spec_id' => '')));
+}
+
+/**
  * Appointment type selector.
  *
  * @param string $name

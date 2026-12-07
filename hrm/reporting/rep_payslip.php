@@ -17,7 +17,7 @@ if (defined('HRM_PAYSLIP_EMAIL_REPORT') && HRM_PAYSLIP_EMAIL_REPORT === true)
     hrm_require_report_controller(893);
 else
     hrm_require_report_controller(880);
-// NOTE: This file is included by reporting/rep880.php
+// NOTE: This file is included by hrm/reporting/rep880.php
 // $path_to_root and session are already initialized when called via report framework.
 // Direct access uses the above declarations.
 if (!isset($_SESSION['wa_current_user']) || !defined('TB_PREF'))

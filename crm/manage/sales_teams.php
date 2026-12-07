@@ -24,6 +24,7 @@ include_once($path_to_root . '/includes/ui.inc');
 include_once($path_to_root . '/crm/includes/crm_constants.inc');
 include_once($path_to_root . '/crm/includes/db/crm_settings_db.inc');
 include_once($path_to_root . '/crm/includes/db/crm_sales_teams_entity.inc');
+include_once($path_to_root . '/crm/includes/ui/crm_ui.inc');
 
 page(_($help_context = 'CRM Sales Teams'));
 
@@ -66,10 +67,7 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 
 if ($Mode == 'Delete') {
     // Check if team is assigned to any leads
-    $sql = "SELECT COUNT(*) AS cnt FROM " . TB_PREF . "crm_leads WHERE sales_team_id = " . db_escape($selected_id);
-    $res = db_query($sql, "");
-    $row = db_fetch($res);
-    if ($row['cnt'] > 0) {
+    if (\Notrinos\Crm\CrmLookups::countLeadsInTeam($selected_id) > 0) {
         display_error(_('This team has assigned leads and cannot be deleted.'));
     } else {
         crm_sales_teams_entity::remove($selected_id);
@@ -158,9 +156,7 @@ if ($selected_id != '') {
 text_row_ex(_('Team Name:'), 'name', 40, 100);
 
 // User selector for team leader
-$user_sql = "SELECT id, real_name FROM " . TB_PREF . "users WHERE inactive = 0";
-label_row(_('Team Leader:'), combo_input('team_leader_id', get_post('team_leader_id'), $user_sql,
-    'id', 'real_name', array('spec_option' => _('-- None --'), 'spec_id' => '')));
+crm_team_leader_list_row(_('Team Leader:'), 'team_leader_id');
 
 text_row_ex(_('Email Alias:'), 'email_alias', 40, 100);
 amount_row(_('Invoicing Target:'), 'invoicing_target');

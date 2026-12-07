@@ -9,6 +9,11 @@
     MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
     See the License here <http://www.gnu.org/licenses/gpl-3.0.html>.
 *******************************************************************************/
+// The Report Center runs this file through reporting/prn_redirect.php, which finds it in the HRM module folder.
+if (!isset($path_to_root)) {
+	http_response_code(404);
+	exit('Report route not found.');
+}
 $page_security = 'SA_HRMREPORTS';
 $path_to_root  = '..';
 include_once($path_to_root.'/includes/session.inc');
