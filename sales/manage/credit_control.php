@@ -264,10 +264,7 @@ if (empty($dashboard['high_risk'])) {
 // ============================================================================
 if ($view_history_debtor > 0) {
     $cust_name = '';
-    $cust_row  = db_fetch(db_query(
-        "SELECT name FROM " . TB_PREF . "debtors_master WHERE debtor_no = " . db_escape($view_history_debtor),
-        'credit_control: fetch customer name'
-    ));
+    $cust_row  = get_credit_control_customer_name_row($view_history_debtor);
     if ($cust_row) { $cust_name = $cust_row['name']; }
 
     echo "<h3>" . sprintf(_('Hold History for %s'), htmlspecialchars($cust_name)) . "</h3>";

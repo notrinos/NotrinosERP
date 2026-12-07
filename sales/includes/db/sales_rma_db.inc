@@ -1178,3 +1178,14 @@ function get_rma_reasons_breakdown($limit = 5, $date_from = '', $date_to = '')
 		LIMIT " . (int)$limit;
 	return db_query($sql, 'Could not get RMA reasons breakdown');
 }
+
+/**
+ * The description an RMA line copies from its item.
+ *
+ * @param string $stock_id Item code
+ * @return array|false Row with description, or false when there is no such item
+ */
+function get_rma_item_description_row($stock_id)
+{
+	return db_fetch(db_query("SELECT description FROM " . TB_PREF . "stock_master WHERE stock_id = " . db_escape($stock_id), 'get item'));
+}

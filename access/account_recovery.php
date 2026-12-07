@@ -11,8 +11,8 @@ define('FA_LOGOUT_PHP_FILE', '');
 $page_security = 'SA_OPEN';
 $path_to_root = '..';
 include_once($path_to_root.'/includes/session.inc');
-include_once($path_to_root.'/includes/account_recovery_redemption.inc');
-include_once($path_to_root.'/includes/account_recovery_redemption_route.inc');
+include_once($path_to_root.'/includes/identity/account_recovery_redemption.inc');
+include_once($path_to_root.'/includes/identity/account_recovery_redemption_route.inc');
 
 account_recovery_route_security_headers();
 if (!current_session_is_anonymous()) {

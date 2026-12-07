@@ -151,10 +151,7 @@ if (isset($_POST['cancel_rule'])) {
 
 if (isset($_POST['rule_edit']) && $selected_id > 0) {
 	$selected_rule_id = (int) key($_POST['rule_edit']);
-	$rule_result = db_query(
-		"SELECT * FROM ".TB_PREF."sales_pricelist_rules WHERE id = ".db_escape($selected_rule_id)." AND pricelist_id = ".db_escape($selected_id),
-		'Pricelist rule cannot be retrieved'
-	);
+	$rule_result = get_pricelist_rule($selected_rule_id, $selected_id);
 	if (db_num_rows($rule_result) > 0) {
 		$rule_row = db_fetch_assoc($rule_result);
 		$_POST['rule_stock_id'] = $rule_row['stock_id'];
@@ -335,7 +332,7 @@ if ($_POST['applicable_to'] !== 'all') {
 			combo_input(
 				'applicable_id',
 				$_POST['applicable_id'],
-				"SELECT branch_code, CONCAT(branch_ref, ' - ', br_name) AS branch_name, inactive FROM ".TB_PREF."cust_branch",
+				get_pricelist_branch_choice_sql(),
 				'branch_code',
 				'branch_name',
 				array(

@@ -349,3 +349,16 @@ function credit_sales_invoice_allocate($invoice_no, $credit_no, $amount, $date) 
 	exchange_variation(ST_CUSTCREDIT, $credit_no, ST_SALESINVOICE, $invoice_no, $date, $amount, PT_CUSTOMER);
 	return true;
 }
+
+/**
+ * The first sales order of a customer that a payment can still be allocated to.
+ *
+ * @param string|null $customer_id Customer id
+ * @param int|null $trans_no Order number
+ * @param int|null $type Document type
+ * @return array|false The row get_allocatable_sales_orders() selects, or false when there is none
+ */
+function get_first_allocatable_sales_order($customer_id = null, $trans_no = null, $type = null)
+{
+	return db_fetch(db_query(get_allocatable_sales_orders($customer_id, $trans_no, $type)));
+}

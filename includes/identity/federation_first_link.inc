@@ -7,8 +7,8 @@
     email, login id, display name or any other profile claim, and it never
     activates a browser/PHP session.
 ***********************************************************************/
-require_once(__DIR__.'/../includes/db/query_rows.inc');
-require_once(__DIR__.'/../includes/value_helpers.inc');
+require_once(__DIR__.'/../db/query_rows.inc');
+require_once(__DIR__.'/../value_helpers.inc');
 
 /** Reuse the existing user-administration authority; no federation grant is added. */
 function federation_first_link_authorized($company)

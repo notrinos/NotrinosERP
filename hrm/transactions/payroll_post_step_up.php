@@ -1,6 +1,6 @@
 <?php
 /** PAY-SEC-004 authenticated public payroll-post OIDC step-up route. */
-require_once(__DIR__.'/../../includes/federation_oidc_route_helpers.inc');
+require_once(__DIR__.'/../../includes/identity/federation_oidc_route_helpers.inc');
 $payroll_step_up_raw_method = isset($_SERVER['REQUEST_METHOD']) ? (string)$_SERVER['REQUEST_METHOD'] : '';
 $payroll_step_up_raw_content_type = isset($_SERVER['CONTENT_TYPE']) ? (string)$_SERVER['CONTENT_TYPE'] : '';
 $payroll_step_up_raw_query = isset($_SERVER['QUERY_STRING']) ? (string)$_SERVER['QUERY_STRING'] : '';
@@ -10,8 +10,8 @@ $payroll_step_up_script_name = isset($_SERVER['SCRIPT_NAME']) ? (string)$_SERVER
 $page_security = 'SA_PAYROLLPOST';
 $path_to_root = '../..';
 include_once($path_to_root.'/includes/session.inc');
-include_once($path_to_root.'/includes/federation_oidc_payroll_post_step_up.inc');
-include_once($path_to_root.'/includes/federation_oidc_payroll_post_step_up_route.inc');
+include_once($path_to_root.'/hrm/includes/federation_oidc_payroll_post_step_up.inc');
+include_once($path_to_root.'/hrm/includes/federation_oidc_payroll_post_step_up_route.inc');
 
 federation_oidc_route_security_headers(FEDERATION_OIDC_ROUTE_CSP_REDIRECT);
 $now = time();

@@ -83,3 +83,32 @@ function write_customer_trans_detail_item($debtor_trans_type, $debtor_trans_no, 
             return db_query($sql,'The debtor transaction detail could not be written')?($line_id?$line_id:db_insert_id()):false;
         });
 }
+
+/**
+ * Returns parent delivery numbers for a sales invoice.
+ *
+ * @param int $invoice_no Sales invoice transaction number.
+ * @return array
+ */
+function get_invoice_parent_delivery_numbers($invoice_no)
+{
+	static $cache = array();
+
+	$invoice_no = (int)$invoice_no;
+	if (isset($cache[$invoice_no]))
+		return $cache[$invoice_no];
+
+	$sql = "SELECT DISTINCT del.debtor_trans_no"
+		. " FROM " . TB_PREF . "debtor_trans_details inv"
+		. " INNER JOIN " . TB_PREF . "debtor_trans_details del ON del.id = inv.src_id"
+		. " WHERE inv.debtor_trans_type = " . ST_SALESINVOICE
+		. " AND inv.debtor_trans_no = " . db_escape($invoice_no)
+		. " AND del.debtor_trans_type = " . ST_CUSTDELIVERY
+		. " ORDER BY del.debtor_trans_no";
+	$result = db_query($sql, 'could not get invoice parent deliveries');
+	$cache[$invoice_no] = array();
+	while ($row = db_fetch($result))
+		$cache[$invoice_no][] = (int)$row['debtor_trans_no'];
+
+	return $cache[$invoice_no];
+}

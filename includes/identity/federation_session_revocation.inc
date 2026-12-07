@@ -2,7 +2,7 @@
 /**********************************************************************
     PAY-SEC-004 targeted federation governance/session revocation command.
 ***********************************************************************/
-require_once(__DIR__.'/../includes/value_helpers.inc');
+require_once(__DIR__.'/../value_helpers.inc');
 
 /** Normalize a restricted, non-PII governance reason token. */
 function federation_revocation_reason($reason)

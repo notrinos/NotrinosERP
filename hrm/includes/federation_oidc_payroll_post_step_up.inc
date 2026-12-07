@@ -11,8 +11,8 @@
  * This file exposes no HTTP route, performs no payroll/payment/accounting write,
  * consumes no privileged action, and accepts no browser-controlled return URL.
  */
-require_once(__DIR__.'/../includes/federation_oidc_route_helpers.inc');
-require_once(__DIR__.'/../includes/value_helpers.inc');
+require_once(__DIR__.'/../../includes/identity/federation_oidc_route_helpers.inc');
+require_once(__DIR__.'/../../includes/value_helpers.inc');
 
 if (!defined('FEDERATION_OIDC_PAYROLL_STEP_UP_CSRF_TTL'))
     define('FEDERATION_OIDC_PAYROLL_STEP_UP_CSRF_TTL', 600);
@@ -27,7 +27,7 @@ if (!defined('FEDERATION_OIDC_PAYROLL_STEP_UP_DEFAULT_LEASE'))
 function federation_oidc_payroll_step_up_dependencies()
 {
     global $path_to_root;
-    $base = dirname(__FILE__);
+    $base = dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'includes'.DIRECTORY_SEPARATOR.'identity';
     $required = array(
         'federation_assurance_payroll_post_action_hash'=>'federation_assurance_consumer.inc',
         'federation_assurance_consumer_current_custody_valid'=>'federation_assurance_consumer.inc',

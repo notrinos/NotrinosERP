@@ -4,7 +4,7 @@ $page_security = 'SA_CHGPASSWD';
 $path_to_root = '..';
 include_once($path_to_root.'/includes/session.inc');
 include_once($path_to_root.'/includes/ui.inc');
-include_once($path_to_root.'/includes/break_glass_browser_route.inc');
+include_once($path_to_root.'/includes/identity/break_glass_browser_route.inc');
 
 break_glass_browser_route_security_headers();
 page(_($help_context = 'Break-glass security recovery'));

@@ -142,10 +142,7 @@ elseif ($Mode == 'UPDATE_ITEM' && can_process_template()) {
 }
 elseif ($Mode == 'DELETE_ITEM' || $Mode == 'Delete') {
 	// Only delete if no orders reference this template
-	$in_use = db_fetch(db_query(
-		"SELECT COUNT(*) AS cnt FROM " . TB_PREF . "sales_orders WHERE template_id = " . db_escape((int)$selected_id),
-		"check template in use"
-	));
+	$in_use = count_sales_orders_using_quotation_template($selected_id);
 	if ($in_use && $in_use['cnt'] > 0) {
 		display_error(_('This template cannot be deleted because it is referenced by existing quotations.'));
 	} else {
@@ -243,7 +240,7 @@ while ($row = db_fetch($result)) {
 	label_cell($row['name']);
 	label_cell($row['validity_days']);
 	if ($row['sales_type'] > 0) {
-		$st = db_fetch(db_query("SELECT sales_type FROM " . TB_PREF . "sales_types WHERE id = " . db_escape((int)$row['sales_type'])));
+		$st = get_quotation_template_sales_type_row($row['sales_type']);
 		label_cell($st ? $st['sales_type'] : $row['sales_type']);
 	} else {
 		label_cell(_('(Default)'));
@@ -387,10 +384,7 @@ if ($selected_id != -1) {
 	$edit_line_id_chk = find_submit('EditLine');
 	if ($edit_line_id_chk != -1) {
 		$editing_line_id = $edit_line_id_chk;
-		$edit_row = db_fetch(db_query(
-			"SELECT * FROM " . TB_PREF . "sales_quotation_template_lines WHERE id = " . db_escape((int)$editing_line_id),
-			"get template line for edit"
-		));
+		$edit_row = get_quotation_template_line($editing_line_id);
 		if ($edit_row) {
 			$_POST['line_line_type']   = $edit_row['line_type'];
 			$_POST['line_stock_id']    = $edit_row['stock_id'];

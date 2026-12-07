@@ -6,7 +6,7 @@
  * issuance or provider enablement. It only validates and reads an explicitly
  * provisioned, company-scoped private bundle for a future reviewed verifier.
  */
-require_once(__DIR__.'/../includes/value_helpers.inc');
+require_once(__DIR__.'/../value_helpers.inc');
 
 if (!defined('FEDERATION_CONTROL_MANIFEST_SCHEMA'))
     define('FEDERATION_CONTROL_MANIFEST_SCHEMA', 'notrinoserp.federation-control.v1');

@@ -1,6 +1,6 @@
 <?php
 /** PAY-SEC-004 public existing-link OIDC callback route. */
-require_once(__DIR__.'/../includes/federation_oidc_route_helpers.inc');
+require_once(__DIR__.'/../includes/identity/federation_oidc_route_helpers.inc');
 require_once(__DIR__.'/../includes/value_helpers.inc');
 $federation_oidc_raw_method = isset($_SERVER['REQUEST_METHOD']) ? (string)$_SERVER['REQUEST_METHOD'] : '';
 $federation_oidc_raw_query = isset($_SERVER['QUERY_STRING']) ? (string)$_SERVER['QUERY_STRING'] : '';
@@ -10,8 +10,8 @@ define('FA_LOGOUT_PHP_FILE', '');
 $page_security = 'SA_OPEN';
 $path_to_root = '..';
 include_once($path_to_root.'/includes/session.inc');
-include_once($path_to_root.'/includes/federation_oidc_existing_link_callback_route.inc');
-include_once($path_to_root.'/includes/federation_first_link_administration.inc');
+include_once($path_to_root.'/includes/identity/federation_oidc_existing_link_callback_route.inc');
+include_once($path_to_root.'/includes/identity/federation_first_link_administration.inc');
 
 federation_oidc_callback_route_security_headers();
 $request = federation_oidc_callback_route_parse_request($federation_oidc_raw_method, $federation_oidc_raw_query);
@@ -52,7 +52,7 @@ if ($request['kind'] === 'error') {
     exit;
 }
 
-include_once($path_to_root.'/includes/federation_oidc_existing_link_orchestration.inc');
+include_once($path_to_root.'/includes/identity/federation_oidc_existing_link_orchestration.inc');
 $result = federation_oidc_orchestrate_existing_link_callback(
     $company,
     $request['state'],

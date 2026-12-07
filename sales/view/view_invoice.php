@@ -20,35 +20,6 @@ include_once($path_to_root . '/inventory/includes/db/serial_batch_db.inc');
 include_once($path_to_root . '/admin/db/payment_terms_entity.inc');
 
 /**
- * Returns parent delivery numbers for a sales invoice.
- *
- * @param int $invoice_no Sales invoice transaction number.
- * @return array
- */
-function get_invoice_parent_delivery_numbers($invoice_no)
-{
-	static $cache = array();
-
-	$invoice_no = (int)$invoice_no;
-	if (isset($cache[$invoice_no]))
-		return $cache[$invoice_no];
-
-	$sql = "SELECT DISTINCT del.debtor_trans_no"
-		. " FROM " . TB_PREF . "debtor_trans_details inv"
-		. " INNER JOIN " . TB_PREF . "debtor_trans_details del ON del.id = inv.src_id"
-		. " WHERE inv.debtor_trans_type = " . ST_SALESINVOICE
-		. " AND inv.debtor_trans_no = " . db_escape($invoice_no)
-		. " AND del.debtor_trans_type = " . ST_CUSTDELIVERY
-		. " ORDER BY del.debtor_trans_no";
-	$result = db_query($sql, 'could not get invoice parent deliveries');
-	$cache[$invoice_no] = array();
-	while ($row = db_fetch($result))
-		$cache[$invoice_no][] = (int)$row['debtor_trans_no'];
-
-	return $cache[$invoice_no];
-}
-
-/**
  * Renders tracked serial and batch identifiers for an invoice line.
  *
  * @param int    $invoice_no Sales invoice transaction number.
@@ -66,18 +37,8 @@ function display_invoice_line_tracking($invoice_no, $stock_id, $colspan)
 	if (empty($delivery_numbers))
 		return;
 
-	$delivery_list = implode(',', array_map('intval', $delivery_numbers));
-
 	if (item_has_serial_tracking($stock_id)) {
-		$serial_sql = "SELECT DISTINCT sn.id, sn.serial_no, sn.status, sn.warranty_end"
-			. " FROM " . TB_PREF . "serial_movements sm"
-			. " INNER JOIN " . TB_PREF . "serial_numbers sn ON sn.id = sm.serial_id"
-			. " WHERE sm.trans_type = " . ST_CUSTDELIVERY
-			. " AND sm.trans_no IN (" . $delivery_list . ")"
-			. " AND sn.stock_id = " . db_escape($stock_id)
-			. " AND sm.to_status = 'delivered'"
-			. " ORDER BY sn.serial_no";
-		$serial_result = db_query($serial_sql, 'could not get invoice serials');
+		$serial_result = get_deliveries_serials($delivery_numbers, $stock_id);
 		$serial_parts = array();
 		while ($serial = db_fetch($serial_result)) {
 			$serial_link = viewer_link(
@@ -96,15 +57,7 @@ function display_invoice_line_tracking($invoice_no, $stock_id, $colspan)
 	}
 
 	if (item_has_batch_tracking($stock_id)) {
-		$batch_sql = "SELECT DISTINCT sb.id, sb.batch_no, ABS(bm.quantity) AS qty, sb.expiry_date"
-			. " FROM " . TB_PREF . "batch_movements bm"
-			. " INNER JOIN " . TB_PREF . "stock_batches sb ON sb.id = bm.batch_id"
-			. " WHERE bm.trans_type = " . ST_CUSTDELIVERY
-			. " AND bm.trans_no IN (" . $delivery_list . ")"
-			. " AND sb.stock_id = " . db_escape($stock_id)
-			. " AND bm.quantity < 0"
-			. " ORDER BY sb.batch_no";
-		$batch_result = db_query($batch_sql, 'could not get invoice batches');
+		$batch_result = get_deliveries_batches($delivery_numbers, $stock_id);
 		$batch_parts = array();
 		while ($batch = db_fetch($batch_result)) {
 			$batch_link = viewer_link(

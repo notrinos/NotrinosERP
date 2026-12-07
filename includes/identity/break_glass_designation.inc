@@ -7,7 +7,7 @@
  * live emergency authority: no route, login bypass, role grant, session lease,
  * recovery bypass, payroll-post, payment, GL or accounting authority is added.
  */
-require_once(__DIR__.'/../includes/db/query_rows.inc');
+require_once(__DIR__.'/../db/query_rows.inc');
 
 if (!defined('BREAK_GLASS_DESIGNATION_SCOPE'))
     define('BREAK_GLASS_DESIGNATION_SCOPE', 'security_recovery');
@@ -126,7 +126,7 @@ function break_glass_designation_load_activation_gateway()
     $root = isset($path_to_root) ? realpath($path_to_root) : false;
     if ($root === false)
         return false;
-    $file = $root.DIRECTORY_SEPARATOR.'includes'.DIRECTORY_SEPARATOR.'break_glass_activation.inc';
+    $file = $root.DIRECTORY_SEPARATOR.'includes'.DIRECTORY_SEPARATOR.'identity'.DIRECTORY_SEPARATOR.'break_glass_activation.inc';
     if (!is_file($file))
         return false;
     require_once($file);

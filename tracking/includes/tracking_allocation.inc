@@ -964,4 +964,30 @@ function dimension_allocation_recent_runs($limit = 50)
 	return $runs;
 }
 
+/**
+ * The newest 100 posted ledger rows an allocation could take as its source, with their void and reservation state.
+ *
+ * @param string $from_date First posting date in user format, or '' for none
+ * @param string $to_date Last posting date in user format, or '' for none
+ * @param string $account GL account code, or '' or ALL_TEXT for every account
+ * @param int $dimension_id Tracking value on either axis, or 0 for any
+ * @return resource|false Rows of gl_trans with voided (0 or 1) and reserved_by (the run holding the row, or null)
+ */
+function dimension_allocation_source_rows($from_date, $to_date, $account, $dimension_id = 0)
+{
+	$conditions = array('g.amount<>0', 'g.person_id IS NULL');
+	if (is_date($from_date))
+		$conditions[] = "g.tran_date>='".date2sql($from_date)."'";
+	if (is_date($to_date))
+		$conditions[] = "g.tran_date<='".date2sql($to_date)."'";
+	if ($account !== '' && $account !== ALL_TEXT)
+		$conditions[] = 'g.account='.db_escape($account);
+	if ((int)$dimension_id > 0)
+		$conditions[] = '(g.dimension_id='.(int)$dimension_id.' OR g.dimension2_id='.(int)$dimension_id.')';
+	return db_query('SELECT g.counter, g.type, g.type_no, g.tran_date, g.account, g.amount, g.dimension_id, g.dimension2_id, g.memo_,'
+		.' IF(v.date_ IS NULL,0,1) AS voided, s.run_id AS reserved_by FROM '.TB_PREF.'gl_trans g LEFT JOIN '.TB_PREF.'voided v ON v.type=g.type AND v.id=g.type_no'
+		.' LEFT JOIN '.TB_PREF.'dimension_allocation_sources s ON s.active_counter=g.counter WHERE '.implode(' AND ', $conditions)
+		.' ORDER BY g.tran_date DESC, g.counter DESC LIMIT 100', 'could not list the source rows');
+}
+
 include_once(dirname(__FILE__).'/tracking_allocation_driver.inc');

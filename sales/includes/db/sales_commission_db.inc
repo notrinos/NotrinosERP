@@ -778,3 +778,46 @@ function mark_commissions_paid($entry_ids, $payment_ref, $payment_date)
     hook_invoke_all('sales_commission_paid', $entry_ids, $payment_ref);
     return true;
 }
+
+/**
+ * One commission tier.
+ *
+ * @param int $id Tier id
+ * @return array|false Full sales_commission_tiers row, or false when there is none
+ */
+function get_commission_tier($id)
+{
+    return db_fetch(db_query(
+        "SELECT * FROM " . TB_PREF . "sales_commission_tiers WHERE id = " . db_escape($id),
+        'Get tier'
+    ));
+}
+
+/**
+ * Every plan assignment with its plan and salesman names, by salesman name and newest start first.
+ *
+ * @return resource Rows of sales_commission_assignments with plan_name and salesman_name
+ */
+function get_all_commission_assignments()
+{
+    $sql = "SELECT a.*, p.name AS plan_name, s.salesman_name
+            FROM " . TB_PREF . "sales_commission_assignments a
+            JOIN " . TB_PREF . "sales_commission_plans p ON p.id = a.plan_id
+            JOIN " . TB_PREF . "salesman s ON s.salesman_code = a.salesman_id
+            ORDER BY s.salesman_name, a.date_start DESC";
+    return db_query($sql, 'Get all assignments');
+}
+
+/**
+ * One plan assignment.
+ *
+ * @param int $id Assignment id
+ * @return array|false Full sales_commission_assignments row, or false when there is none
+ */
+function get_commission_assignment($id)
+{
+    return db_fetch(db_query(
+        "SELECT * FROM " . TB_PREF . "sales_commission_assignments WHERE id = " . db_escape($id),
+        'Get assignment'
+    ));
+}

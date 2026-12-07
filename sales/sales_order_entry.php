@@ -226,7 +226,7 @@ if (isset($_GET['AddedID'])) {
 	$order = get_sales_order_header($order_no, ST_SALESORDER);
 	$customer_id = $order['debtor_no'];
 	if ($order['prep_amount'] > 0) {
-		$row = db_fetch(db_query(get_allocatable_sales_orders($customer_id, $order_no, ST_SALESORDER)));
+		$row = get_first_allocatable_sales_order($customer_id, $order_no, ST_SALESORDER);
 		if ($row === false)
 			submenu_option(_('Receive Customer Payment'), "/sales/customer_payments.php?customer_id=$customer_id");
 	}

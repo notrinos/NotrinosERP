@@ -7,7 +7,7 @@
  * one-time server-issued CSRF token. Provider/configuration, callback URI,
  * durable session, action hash and local return target remain server-derived.
  */
-require_once(__DIR__.'/../includes/value_helpers.inc');
+require_once(__DIR__.'/../../includes/value_helpers.inc');
 if (!defined('FEDERATION_OIDC_PAYROLL_STEP_UP_ROUTE_MAX_BODY_BYTES'))
     define('FEDERATION_OIDC_PAYROLL_STEP_UP_ROUTE_MAX_BODY_BYTES', 1024);
 if (!defined('FEDERATION_OIDC_PAYROLL_STEP_UP_ROUTE_MAX_QUERY_BYTES'))

@@ -609,3 +609,28 @@ function compute_pricelist_price_from_pricelist($stock_id, $quantity, $pricelist
 		'pricelist_id' => $pricelist_id
 	);
 }
+
+/**
+ * One rule of a pricelist.
+ *
+ * @param int $rule_id Rule id
+ * @param int $pricelist_id Pricelist the rule must belong to
+ * @return resource At most one full sales_pricelist_rules row
+ */
+function get_pricelist_rule($rule_id, $pricelist_id)
+{
+	return db_query(
+		"SELECT * FROM ".TB_PREF."sales_pricelist_rules WHERE id = ".db_escape($rule_id)." AND pricelist_id = ".db_escape($pricelist_id),
+		'Pricelist rule cannot be retrieved'
+	);
+}
+
+/**
+ * The query behind the branch choice of a pricelist rule (combo_input adds its own conditions).
+ *
+ * @return string SQL selecting branch_code, branch_name and inactive
+ */
+function get_pricelist_branch_choice_sql()
+{
+	return "SELECT branch_code, CONCAT(branch_ref, ' - ', br_name) AS branch_name, inactive FROM ".TB_PREF."cust_branch";
+}

@@ -51,7 +51,7 @@ $federation_status = $federation_status_present && is_string($_GET['federation']
 $recognized_federation_statuses = array('link_required', 'retry', 'restart', 'failed');
 $federation_status_is_recognized = in_array($federation_status, $recognized_federation_statuses, true);
 if (!isset($blocked) && !$show_invalid_login_message && $federation_status_is_recognized) {
-	include_once($path_to_root.'/includes/federation_first_link_administration.inc');
+	include_once($path_to_root.'/includes/identity/federation_first_link_administration.inc');
 	if ($federation_status === 'link_required') {
 		$request = federation_first_link_pending_request();
 		if (is_array($request) && isset($request['verifier_decision_id']))
@@ -174,7 +174,7 @@ end_form(1);
 
 // PAY-SEC-004: explicit existing-link federation start. Provider/configuration are server-selected.
 if (!$login_timeout && isset($db_connections) && is_array($db_connections) && count($db_connections) > 0) {
-    include_once($path_to_root.'/includes/federation_oidc_existing_link_authorization_start_route.inc');
+    include_once($path_to_root.'/includes/identity/federation_oidc_existing_link_authorization_start_route.inc');
     $federation_csrf = federation_oidc_authorization_start_issue_csrf();
     if (is_string($federation_csrf)) {
         echo "<form method='post' action='".$path_to_root."/access/oidc_login.php' autocomplete='off'>\n";

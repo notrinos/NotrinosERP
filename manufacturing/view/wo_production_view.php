@@ -86,14 +86,7 @@ if ($has_tracking) {
 		$tracking_mode = get_item_tracking_mode($stock_id);
 		if ($tracking_mode !== 'none') {
 			// Find serials created for this production receipt
-			$serial_sql = "SELECT sn.id AS serial_id, sn.serial_no, sn.status, sn.manufacturing_date
-				FROM " . TB_PREF . "serial_movements smov
-				INNER JOIN " . TB_PREF . "serial_numbers sn ON smov.serial_id = sn.id
-				WHERE smov.trans_type = " . ST_MANURECEIVE . "
-				AND smov.trans_no = " . (int)$wo_production . "
-				AND sn.stock_id = " . db_escape($stock_id) . "
-				ORDER BY sn.serial_no";
-			$serial_result = db_query($serial_sql, 'could not get production serials');
+			$serial_result = get_production_serials($wo_production, $stock_id);
 			$has_serials = false;
 
 			while ($sr = db_fetch($serial_result)) {
@@ -116,15 +109,7 @@ if ($has_tracking) {
 			if ($has_serials) end_table();
 
 			// Find batch created for this production
-			$batch_sql = "SELECT sb.id AS batch_id, sb.batch_no, sb.status, sb.manufacturing_date, sb.expiry_date, sb.initial_qty
-				FROM " . TB_PREF . "batch_movements bm
-				INNER JOIN " . TB_PREF . "stock_batches sb ON bm.batch_id = sb.id
-				WHERE bm.trans_type = " . ST_MANURECEIVE . "
-				AND bm.trans_no = " . (int)$wo_production . "
-				AND sb.stock_id = " . db_escape($stock_id) . "
-				AND bm.quantity > 0
-				ORDER BY sb.batch_no";
-			$batch_result = db_query($batch_sql, 'could not get production batches');
+			$batch_result = get_production_batches($wo_production, $stock_id);
 			$has_batches = false;
 
 			while ($br_row = db_fetch($batch_result)) {

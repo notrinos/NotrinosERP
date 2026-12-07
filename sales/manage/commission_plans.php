@@ -330,10 +330,7 @@ if ($tab == 1) {
 
         start_table(TABLESTYLE2);
         if ($selected_id != -1 && $Mode == 'Edit') {
-            $myrow_tier = db_fetch(db_query(
-                "SELECT * FROM " . TB_PREF . "sales_commission_tiers WHERE id = " . db_escape($selected_id),
-                'Get tier'
-            ));
+            $myrow_tier = get_commission_tier($selected_id);
             $_POST['threshold_from'] = price_format($myrow_tier['threshold_from']);
             $_POST['threshold_to'] = price_format($myrow_tier['threshold_to']);
             $_POST['commission_rate'] = percent_format($myrow_tier['commission_rate']);
@@ -364,12 +361,7 @@ if ($tab == 2) {
     start_form();
     hidden('tab', 2);
 
-    $sql = "SELECT a.*, p.name AS plan_name, s.salesman_name
-            FROM " . TB_PREF . "sales_commission_assignments a
-            JOIN " . TB_PREF . "sales_commission_plans p ON p.id = a.plan_id
-            JOIN " . TB_PREF . "salesman s ON s.salesman_code = a.salesman_id
-            ORDER BY s.salesman_name, a.date_start DESC";
-    $result = db_query($sql, 'Get all assignments');
+    $result = get_all_commission_assignments();
 
     start_table(TABLESTYLE, "width='75%'");
     $th = array(_('Salesman'), _('Plan'), _('Start'), _('End'), _('Target'), '', '');
@@ -389,10 +381,7 @@ if ($tab == 2) {
     end_table(1);
 
     if ($selected_id != -1 && $Mode == 'Edit') {
-        $assignment_row = db_fetch(db_query(
-            "SELECT * FROM " . TB_PREF . "sales_commission_assignments WHERE id = " . db_escape($selected_id),
-            'Get assignment'
-        ));
+        $assignment_row = get_commission_assignment($selected_id);
         if ($assignment_row) {
             $_POST['assign_plan_id'] = $assignment_row['plan_id'];
             $_POST['assign_salesman_id'] = $assignment_row['salesman_id'];

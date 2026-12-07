@@ -4,8 +4,8 @@ $page_security = 'SA_CHGPASSWD';
 $path_to_root = '..';
 include_once($path_to_root.'/includes/session.inc');
 include_once($path_to_root.'/includes/ui.inc');
-include_once($path_to_root.'/includes/account_recovery_material.inc');
-include_once($path_to_root.'/includes/account_recovery_material_route.inc');
+include_once($path_to_root.'/includes/identity/account_recovery_material.inc');
+include_once($path_to_root.'/includes/identity/account_recovery_material_route.inc');
 
 account_recovery_material_route_security_headers();
 page(_($help_context = 'Recovery material'));

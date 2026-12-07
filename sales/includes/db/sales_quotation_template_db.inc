@@ -355,3 +355,41 @@ function apply_template_to_cart(&$cart, $template_id)
 	return true;
 }
 
+/**
+ * How many sales orders and quotations were made from a template.
+ *
+ * @param int $template_id Template id
+ * @return array|false Row with cnt
+ */
+function count_sales_orders_using_quotation_template($template_id)
+{
+	return db_fetch(db_query(
+		"SELECT COUNT(*) AS cnt FROM " . TB_PREF . "sales_orders WHERE template_id = " . db_escape((int)$template_id),
+		"check template in use"
+	));
+}
+
+/**
+ * The name of the sales type a template sets.
+ *
+ * @param int $sales_type_id Sales type id
+ * @return array|false Row with sales_type, or false when there is no such sales type
+ */
+function get_quotation_template_sales_type_row($sales_type_id)
+{
+	return db_fetch(db_query("SELECT sales_type FROM " . TB_PREF . "sales_types WHERE id = " . db_escape((int)$sales_type_id)));
+}
+
+/**
+ * One template line.
+ *
+ * @param int $line_id Template line id
+ * @return array|false Full sales_quotation_template_lines row, or false when there is none
+ */
+function get_quotation_template_line($line_id)
+{
+	return db_fetch(db_query(
+		"SELECT * FROM " . TB_PREF . "sales_quotation_template_lines WHERE id = " . db_escape((int)$line_id),
+		"get template line for edit"
+	));
+}

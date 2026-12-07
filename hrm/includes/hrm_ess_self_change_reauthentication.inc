@@ -19,7 +19,7 @@ if (!defined('HRM_ESS_SELF_CHANGE_REAUTH_ACTION_CONTRACT')) define('HRM_ESS_SELF
 function hrm_ess_self_change_reauth_dependencies()
 {
     global $path_to_root;
-    $base=dirname(__FILE__);
+    $base=dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'includes'.DIRECTORY_SEPARATOR.'identity';
     $required=array(
         'federation_assurance_consumer_current_custody_valid'=>'federation_assurance_consumer.inc',
         'federation_assurance_consumer_restore_level_one_sql'=>'federation_assurance_consumer.inc',

@@ -1,7 +1,7 @@
 <?php
 /** HRM-FND-004 final-checker opaque bank-account verification-evidence browser continuation. */
 require_once(__DIR__.'/../includes/db/person_verification_values.inc');
-require_once(__DIR__.'/../../includes/federation_oidc_route_helpers.inc');
+require_once(__DIR__.'/../../includes/identity/federation_oidc_route_helpers.inc');
 require_once(__DIR__.'/../../includes/value_helpers.inc');
 $bank_account_verification_evidence_raw_method=isset($_SERVER['REQUEST_METHOD'])?(string)$_SERVER['REQUEST_METHOD']:'';
 $bank_account_verification_evidence_raw_query=isset($_SERVER['QUERY_STRING'])?(string)$_SERVER['QUERY_STRING']:'';
@@ -13,7 +13,7 @@ include_once($path_to_root.'/includes/ui.inc');
 include_once($path_to_root.'/hrm/includes/hrm_security.inc');
 include_once($path_to_root.'/hrm/includes/db/person_bank_account_verification_evidence_db.inc');
 include_once($path_to_root.'/hrm/includes/db/person_bank_account_verification_evidence_browser_db.inc');
-include_once($path_to_root.'/includes/federation_oidc_person_bank_account_verification_evidence_step_up.inc');
+include_once($path_to_root.'/hrm/includes/federation_oidc_person_bank_account_verification_evidence_step_up.inc');
 include_once($path_to_root.'/hrm/includes/hrm_person_bank_account_verification_evidence_route.inc');
 
 federation_oidc_route_security_headers(FEDERATION_OIDC_ROUTE_CSP_STEP_UP);

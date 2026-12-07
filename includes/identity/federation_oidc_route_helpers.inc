@@ -11,7 +11,7 @@
 	these pages. Load this file with require_once from every file that
 	calls one of these functions.
 ***********************************************************************/
-require_once(__DIR__.'/../includes/value_helpers.inc');
+require_once(__DIR__.'/../value_helpers.inc');
 
 /* Content-Security-Policy of a step-up page whose form posts to the identity provider. */
 if (!defined('FEDERATION_OIDC_ROUTE_CSP_STEP_UP'))

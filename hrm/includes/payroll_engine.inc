@@ -2374,7 +2374,7 @@ function post_approved_payroll_period($period_id) {
             && isset($_SESSION['wa_current_user']->auth_method)
             ? (string)$_SESSION['wa_current_user']->auth_method : '';
         if ($auth_method === 'federated_oidc') {
-            include_once($path_to_root.'/includes/federation_assurance_consumer.inc');
+            include_once($path_to_root.'/includes/identity/federation_assurance_consumer.inc');
             $company = function_exists('user_company') ? (int)user_company() : -1;
             $assurance = $company >= 0 && function_exists('federation_consume_payroll_post_assurance')
                 ? federation_consume_payroll_post_assurance($company, $period_id, (int)$approved_draft['id'], $binding)

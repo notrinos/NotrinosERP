@@ -9,7 +9,7 @@ include($path_to_root . "/includes/session.inc");
 include_once($path_to_root . '/includes/ui.inc');
 include_once($path_to_root . '/hrm/includes/db/payroll_db.inc');
 include_once($path_to_root . '/hrm/includes/payroll_engine.inc');
-include_once($path_to_root . '/includes/federation_oidc_payroll_post_step_up.inc');
+include_once($path_to_root . '/hrm/includes/federation_oidc_payroll_post_step_up.inc');
 
 page(_($help_context = 'Payroll Posting'));
 

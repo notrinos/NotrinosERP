@@ -1,6 +1,6 @@
 <?php
 /** HRM-FND-004 governed identifier supersession browser route. */
-require_once(__DIR__.'/../../includes/federation_oidc_route_helpers.inc');
+require_once(__DIR__.'/../../includes/identity/federation_oidc_route_helpers.inc');
 require_once(__DIR__.'/../../includes/value_helpers.inc');
 $identifier_supersession_raw_method=isset($_SERVER['REQUEST_METHOD'])?(string)$_SERVER['REQUEST_METHOD']:'';
 $identifier_supersession_raw_query=isset($_SERVER['QUERY_STRING'])?(string)$_SERVER['QUERY_STRING']:'';
@@ -11,7 +11,7 @@ include_once($path_to_root.'/includes/session.inc');
 include_once($path_to_root.'/includes/ui.inc');
 include_once($path_to_root.'/hrm/includes/hrm_security.inc');
 include_once($path_to_root.'/hrm/includes/db/person_identifier_supersession_db.inc');
-include_once($path_to_root.'/includes/federation_oidc_identifier_supersession_step_up.inc');
+include_once($path_to_root.'/hrm/includes/federation_oidc_identifier_supersession_step_up.inc');
 include_once($path_to_root.'/hrm/includes/hrm_identifier_supersession_route.inc');
 
 federation_oidc_route_security_headers(FEDERATION_OIDC_ROUTE_CSP_STEP_UP);

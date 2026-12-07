@@ -173,3 +173,23 @@ function get_items_needing_reorder_by_supplier($location = '')
 
 	return $grouped;
 }
+
+/**
+ * Active stocked items that no replenishment rule covers.
+ *
+ * @return resource Rows with stock_id, description and units, by item code
+ */
+function get_items_without_reorder_rule()
+{
+	$no_rule_sql = "SELECT stock.stock_id, stock.description, stock.units
+	FROM " . TB_PREF . "stock_master stock
+	WHERE stock.inactive = 0
+	AND stock.mb_flag <> 'D'
+	AND stock.stock_id NOT IN (
+		SELECT DISTINCT rule.stock_id
+		FROM " . TB_PREF . "wh_replenishment_rules rule
+		WHERE rule.stock_id IS NOT NULL AND rule.stock_id <> ''
+	)
+	ORDER BY stock.stock_id";
+	return db_query($no_rule_sql, 'could not get items with no reorder rule');
+}

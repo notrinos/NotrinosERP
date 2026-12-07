@@ -1,6 +1,6 @@
 <?php
 /** HRM-FND-004 final-checker evidence-bound Person bank-account verification promotion continuation. */
-require_once(__DIR__.'/../../includes/federation_oidc_route_helpers.inc');
+require_once(__DIR__.'/../../includes/identity/federation_oidc_route_helpers.inc');
 require_once(__DIR__.'/../../includes/value_helpers.inc');
 $bank_account_verification_promotion_raw_method=isset($_SERVER['REQUEST_METHOD'])?(string)$_SERVER['REQUEST_METHOD']:'';
 $bank_account_verification_promotion_script_name=isset($_SERVER['SCRIPT_NAME'])?(string)$_SERVER['SCRIPT_NAME']:'';

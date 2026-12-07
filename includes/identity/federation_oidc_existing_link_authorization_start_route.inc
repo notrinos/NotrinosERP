@@ -8,7 +8,7 @@
  * email/display name, redirect URI or verifier configuration is accepted from
  * the browser.
  */
-require_once(__DIR__.'/../includes/value_helpers.inc');
+require_once(__DIR__.'/../value_helpers.inc');
 
 if (!defined('FEDERATION_OIDC_AUTH_START_CSRF_KEY'))
     define('FEDERATION_OIDC_AUTH_START_CSRF_KEY', 'federation_oidc_existing_link_authorization_start_csrf');

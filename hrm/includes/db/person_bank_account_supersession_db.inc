@@ -16,7 +16,7 @@ $hrm_person_bank_supersession_root = isset($path_to_root)
 $hrm_person_bank_supersession_dependencies = array(
     array('/hrm/includes/db/employee_person_bank_db.inc', 'hrm_person_bank_payload_json'),
     array('/hrm/includes/hrm_security.inc', 'hrm_user_can_access_sensitive_field'),
-    array('/includes/federation_assurance_consumer.inc', 'current_security_session_id_or_zero'),
+    array('/includes/identity/federation_assurance_consumer.inc', 'current_security_session_id_or_zero'),
     array('/includes/db/domain_audit_db.inc', 'append_domain_audit_event'),
 );
 foreach ($hrm_person_bank_supersession_dependencies as $dependency) {

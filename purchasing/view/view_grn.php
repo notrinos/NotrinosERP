@@ -37,13 +37,7 @@ display_heading2(_('Line Details'));
 
 // Pre-load tracking data from grn_items for this GRN
 $grn_tracking = array();
-$tracking_sql = "SELECT gi.po_detail_item, gi.item_code, gi.serial_numbers_json, gi.batch_id, gi.expiry_date,
-	gi.manufacturing_date, gi.inspection_status,
-	sb.batch_no AS batch_code
-	FROM " . TB_PREF . "grn_items gi
-	LEFT JOIN " . TB_PREF . "stock_batches sb ON gi.batch_id = sb.id
-	WHERE gi.grn_batch_id = " . db_escape($_GET['trans_no']);
-$tracking_result = db_query($tracking_sql, 'could not get tracking data');
+$tracking_result = get_grn_tracking_rows($_GET['trans_no']);
 while ($trow = db_fetch($tracking_result)) {
 	$tracking_key = !empty($trow['po_detail_item']) ? (int)$trow['po_detail_item'] : 'item:' . $trow['item_code'];
 	$grn_tracking[$tracking_key] = $trow;

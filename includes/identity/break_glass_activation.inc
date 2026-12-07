@@ -7,7 +7,7 @@
  * pre-designated target's normal local password, creates one bounded level-one
  * durable session, and never grants a role/security area or payroll authority.
  */
-require_once(__DIR__.'/../includes/db/query_rows.inc');
+require_once(__DIR__.'/../db/query_rows.inc');
 
 if (!defined('BREAK_GLASS_ACTIVATION_SCOPE'))
     define('BREAK_GLASS_ACTIVATION_SCOPE', 'security_recovery');
@@ -24,7 +24,7 @@ function break_glass_activation_load_dependencies()
     if ($root === false)
         return false;
     $required = array(
-        'includes/break_glass_designation.inc',
+        'includes/identity/break_glass_designation.inc',
         'includes/session_registry.inc'
     );
     foreach ($required as $relative) {

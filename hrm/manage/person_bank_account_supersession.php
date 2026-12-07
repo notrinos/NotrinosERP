@@ -1,6 +1,6 @@
 <?php
 /** HRM-FND-004 governed Person bank-account supersession browser route. */
-require_once(__DIR__.'/../../includes/federation_oidc_route_helpers.inc');
+require_once(__DIR__.'/../../includes/identity/federation_oidc_route_helpers.inc');
 require_once(__DIR__.'/../../includes/value_helpers.inc');
 $person_bank_supersession_raw_method=isset($_SERVER['REQUEST_METHOD'])?(string)$_SERVER['REQUEST_METHOD']:'';
 $person_bank_supersession_raw_query=isset($_SERVER['QUERY_STRING'])?(string)$_SERVER['QUERY_STRING']:'';
@@ -12,7 +12,7 @@ include_once($path_to_root.'/includes/ui.inc');
 include_once($path_to_root.'/hrm/includes/hrm_security.inc');
 include_once($path_to_root.'/hrm/includes/hrm_constants.inc');
 include_once($path_to_root.'/hrm/includes/db/person_bank_account_supersession_db.inc');
-include_once($path_to_root.'/includes/federation_oidc_person_bank_account_supersession_step_up.inc');
+include_once($path_to_root.'/hrm/includes/federation_oidc_person_bank_account_supersession_step_up.inc');
 include_once($path_to_root.'/hrm/includes/hrm_person_bank_account_supersession_route.inc');
 
 federation_oidc_route_security_headers(FEDERATION_OIDC_ROUTE_CSP_STEP_UP);

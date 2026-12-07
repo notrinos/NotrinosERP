@@ -473,3 +473,119 @@ function item_has_batch_tracking($stock_id) {
 function preview_number_format($format, $prefix = 'ABC', $seq = 1) {
 	return render_tracking_number_format(resolve_tracking_number_format($format, '{PREFIX}{YYYY}{MM}{SEQ:6}'), $prefix, $seq);
 }
+
+/**
+ * The serial and batch ids a document line moved, from its stock moves (at most 50 moves).
+ *
+ * @param int $type Document type
+ * @param int $trans_no Document number
+ * @param string $stock_id Item code
+ * @return resource Rows with serial_id and batch_id
+ */
+function get_document_line_tracking_ids($type, $trans_no, $stock_id)
+{
+	$track_sql = "SELECT serial_id, batch_id FROM " . TB_PREF . "stock_moves "
+		. "WHERE type=" . (int)$type
+		. " AND trans_no=" . db_escape($trans_no)
+		. " AND stock_id=" . db_escape($stock_id)
+		. " AND (serial_id IS NOT NULL AND serial_id > 0 OR batch_id IS NOT NULL AND batch_id > 0)"
+		. " LIMIT 50";
+	return db_query($track_sql, 'could not get tracking data');
+}
+
+/**
+ * Serial numbers a customer delivery delivered for one item.
+ *
+ * @param int $trans_no Delivery number
+ * @param string $stock_id Item code
+ * @return resource Rows with serial_no, status, warranty_start and warranty_end
+ */
+function get_delivery_serials($trans_no, $stock_id)
+{
+	$sn_sql = "SELECT sn.serial_no, sn.status, sn.warranty_start, sn.warranty_end "
+		. "FROM " . TB_PREF . "serial_movements sm "
+		. "INNER JOIN " . TB_PREF . "serial_numbers sn ON sm.serial_id = sn.id "
+		. "WHERE sm.trans_type = " . ST_CUSTDELIVERY
+		. " AND sm.trans_no = " . (int)$trans_no
+		. " AND sn.stock_id = " . db_escape($stock_id)
+		. " AND sm.to_status = 'delivered'";
+	return db_query($sn_sql, 'could not get delivery serials');
+}
+
+/**
+ * Batches a customer delivery took one item from.
+ *
+ * @param int $trans_no Delivery number
+ * @param string $stock_id Item code
+ * @return resource Rows with batch_id, batch_no, qty and expiry_date
+ */
+function get_delivery_batches($trans_no, $stock_id)
+{
+	$bt_sql = "SELECT bm.batch_id, sb.batch_no, ABS(bm.quantity) as qty, sb.expiry_date "
+		. "FROM " . TB_PREF . "batch_movements bm "
+		. "INNER JOIN " . TB_PREF . "stock_batches sb ON bm.batch_id = sb.id "
+		. "WHERE bm.trans_type = " . ST_CUSTDELIVERY
+		. " AND bm.trans_no = " . (int)$trans_no
+		. " AND sb.stock_id = " . db_escape($stock_id)
+		. " AND bm.quantity < 0";
+	return db_query($bt_sql, 'could not get delivery batches');
+}
+
+/**
+ * Serial numbers several customer deliveries delivered for one item, each once.
+ *
+ * @param array $delivery_numbers Delivery numbers (at least one)
+ * @param string $stock_id Item code
+ * @return resource Rows with id, serial_no, status and warranty_end, by serial number
+ */
+function get_deliveries_serials($delivery_numbers, $stock_id)
+{
+	$delivery_list = implode(',', array_map('intval', $delivery_numbers));
+	$serial_sql = "SELECT DISTINCT sn.id, sn.serial_no, sn.status, sn.warranty_end"
+		. " FROM " . TB_PREF . "serial_movements sm"
+		. " INNER JOIN " . TB_PREF . "serial_numbers sn ON sn.id = sm.serial_id"
+		. " WHERE sm.trans_type = " . ST_CUSTDELIVERY
+		. " AND sm.trans_no IN (" . $delivery_list . ")"
+		. " AND sn.stock_id = " . db_escape($stock_id)
+		. " AND sm.to_status = 'delivered'"
+		. " ORDER BY sn.serial_no";
+	return db_query($serial_sql, 'could not get invoice serials');
+}
+
+/**
+ * Batches several customer deliveries took one item from, each once.
+ *
+ * @param array $delivery_numbers Delivery numbers (at least one)
+ * @param string $stock_id Item code
+ * @return resource Rows with id, batch_no, qty and expiry_date, by batch number
+ */
+function get_deliveries_batches($delivery_numbers, $stock_id)
+{
+	$delivery_list = implode(',', array_map('intval', $delivery_numbers));
+	$batch_sql = "SELECT DISTINCT sb.id, sb.batch_no, ABS(bm.quantity) AS qty, sb.expiry_date"
+		. " FROM " . TB_PREF . "batch_movements bm"
+		. " INNER JOIN " . TB_PREF . "stock_batches sb ON sb.id = bm.batch_id"
+		. " WHERE bm.trans_type = " . ST_CUSTDELIVERY
+		. " AND bm.trans_no IN (" . $delivery_list . ")"
+		. " AND sb.stock_id = " . db_escape($stock_id)
+		. " AND bm.quantity < 0"
+		. " ORDER BY sb.batch_no";
+	return db_query($batch_sql, 'could not get invoice batches');
+}
+
+/**
+ * The serial, batch, expiry and inspection data each line of a goods receipt recorded.
+ *
+ * @param int $grn_batch_id Goods receipt number
+ * @return resource Rows of grn_items tracking columns with batch_code
+ */
+function get_grn_tracking_rows($grn_batch_id)
+{
+	$tracking_sql = "SELECT gi.po_detail_item, gi.item_code, gi.serial_numbers_json, gi.batch_id, gi.expiry_date,
+	gi.manufacturing_date, gi.inspection_status,
+	sb.batch_no AS batch_code
+	FROM " . TB_PREF . "grn_items gi
+	LEFT JOIN " . TB_PREF . "stock_batches sb ON gi.batch_id = sb.id
+	WHERE gi.grn_batch_id = " . db_escape($grn_batch_id);
+	return db_query($tracking_sql, 'could not get tracking data');
+}

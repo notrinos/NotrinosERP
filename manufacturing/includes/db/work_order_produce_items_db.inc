@@ -569,3 +569,42 @@ function void_work_order_produce($type_no) {
 
 	commit_transaction();
 }
+
+/**
+ * Serial numbers a production receipt created for its item.
+ *
+ * @param int $production_no Production receipt number
+ * @param string $stock_id Item code
+ * @return resource Rows with serial_id, serial_no, status and manufacturing_date
+ */
+function get_production_serials($production_no, $stock_id)
+{
+	$serial_sql = "SELECT sn.id AS serial_id, sn.serial_no, sn.status, sn.manufacturing_date
+				FROM " . TB_PREF . "serial_movements smov
+				INNER JOIN " . TB_PREF . "serial_numbers sn ON smov.serial_id = sn.id
+				WHERE smov.trans_type = " . ST_MANURECEIVE . "
+				AND smov.trans_no = " . (int)$production_no . "
+				AND sn.stock_id = " . db_escape($stock_id) . "
+				ORDER BY sn.serial_no";
+	return db_query($serial_sql, 'could not get production serials');
+}
+
+/**
+ * Batches a production receipt created or added to for its item.
+ *
+ * @param int $production_no Production receipt number
+ * @param string $stock_id Item code
+ * @return resource Rows with batch_id, batch_no, status, manufacturing_date, expiry_date and initial_qty
+ */
+function get_production_batches($production_no, $stock_id)
+{
+	$batch_sql = "SELECT sb.id AS batch_id, sb.batch_no, sb.status, sb.manufacturing_date, sb.expiry_date, sb.initial_qty
+				FROM " . TB_PREF . "batch_movements bm
+				INNER JOIN " . TB_PREF . "stock_batches sb ON bm.batch_id = sb.id
+				WHERE bm.trans_type = " . ST_MANURECEIVE . "
+				AND bm.trans_no = " . (int)$production_no . "
+				AND sb.stock_id = " . db_escape($stock_id) . "
+				AND bm.quantity > 0
+				ORDER BY sb.batch_no";
+	return db_query($batch_sql, 'could not get production batches');
+}

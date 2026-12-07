@@ -8,8 +8,8 @@
  * credential again. SA_USERS may revoke another user's recovery material but
  * cannot issue or reveal recovery secrets for that user.
  */
-require_once(__DIR__.'/../includes/db/query_rows.inc');
-require_once(__DIR__.'/../includes/value_helpers.inc');
+require_once(__DIR__.'/../db/query_rows.inc');
+require_once(__DIR__.'/../value_helpers.inc');
 
 if (!defined('ACCOUNT_RECOVERY_MATERIAL_TYPE'))
     define('ACCOUNT_RECOVERY_MATERIAL_TYPE', 'recovery_code');

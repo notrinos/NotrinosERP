@@ -43,7 +43,7 @@ function administrator_password_reset_load_dependencies() {
 		$root = isset($path_to_root) ? realpath($path_to_root) : false;
 		if ($root === false)
 			return false;
-		$file = $root.DIRECTORY_SEPARATOR.'includes'.DIRECTORY_SEPARATOR.'account_recovery_material.inc';
+		$file = $root.DIRECTORY_SEPARATOR.'includes'.DIRECTORY_SEPARATOR.'identity'.DIRECTORY_SEPARATOR.'account_recovery_material.inc';
 		if (!is_file($file))
 			return false;
 		require_once($file);

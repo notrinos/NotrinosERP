@@ -137,14 +137,7 @@ if (db_num_rows($result) > 0) {
 
 			// Query serial movements for this delivery + item
 			if (item_has_serial_tracking($myrow2['stock_id'])) {
-				$sn_sql = "SELECT sn.serial_no, sn.status, sn.warranty_start, sn.warranty_end "
-					. "FROM " . TB_PREF . "serial_movements sm "
-					. "INNER JOIN " . TB_PREF . "serial_numbers sn ON sm.serial_id = sn.id "
-					. "WHERE sm.trans_type = " . ST_CUSTDELIVERY
-					. " AND sm.trans_no = " . (int)$trans_id
-					. " AND sn.stock_id = " . db_escape($myrow2['stock_id'])
-					. " AND sm.to_status = 'delivered'";
-				$sn_result = db_query($sn_sql, 'could not get delivery serials');
+				$sn_result = get_delivery_serials($trans_id, $myrow2['stock_id']);
 				$serials_found = array();
 				while ($sn_row = db_fetch($sn_result)) {
 					$serials_found[] = $sn_row;
@@ -168,14 +161,7 @@ if (db_num_rows($result) > 0) {
 
 			// Query batch movements for this delivery + item
 			if (item_has_batch_tracking($myrow2['stock_id'])) {
-				$bt_sql = "SELECT bm.batch_id, sb.batch_no, ABS(bm.quantity) as qty, sb.expiry_date "
-					. "FROM " . TB_PREF . "batch_movements bm "
-					. "INNER JOIN " . TB_PREF . "stock_batches sb ON bm.batch_id = sb.id "
-					. "WHERE bm.trans_type = " . ST_CUSTDELIVERY
-					. " AND bm.trans_no = " . (int)$trans_id
-					. " AND sb.stock_id = " . db_escape($myrow2['stock_id'])
-					. " AND bm.quantity < 0";
-				$bt_result = db_query($bt_sql, 'could not get delivery batches');
+				$bt_result = get_delivery_batches($trans_id, $myrow2['stock_id']);
 				$batches_found = array();
 				while ($bt_row = db_fetch($bt_result)) {
 					$batches_found[] = $bt_row;

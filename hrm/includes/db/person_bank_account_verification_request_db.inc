@@ -14,7 +14,7 @@ require_once(__DIR__.'/../../../includes/value_helpers.inc');
 $hrm_bank_account_verification_request_repo_root = dirname(dirname(dirname(__DIR__)));
 $hrm_bank_account_verification_request_dependencies = array(
     array('/hrm/includes/hrm_security.inc', 'function', 'hrm_user_can_access_sensitive_field'),
-    array('/includes/federation_assurance_consumer.inc', 'function', 'current_security_session_id_or_zero'),
+    array('/includes/identity/federation_assurance_consumer.inc', 'function', 'current_security_session_id_or_zero'),
     array('/includes/approval/approval_workflow.inc', 'class', 'ApprovalWorkflow'),
     array('/includes/approval/db/approval_rules_db.inc', 'function', 'get_approval_workflow_by_type'),
     array('/includes/db/domain_audit_db.inc', 'function', 'append_domain_audit_event'),

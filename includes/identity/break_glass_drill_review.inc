@@ -22,7 +22,7 @@ function break_glass_drill_review_load_dependencies()
     $root = isset($path_to_root) ? realpath($path_to_root) : false;
     if ($root === false)
         return false;
-    $activation = $root.DIRECTORY_SEPARATOR.'includes'.DIRECTORY_SEPARATOR.'break_glass_activation.inc';
+    $activation = $root.DIRECTORY_SEPARATOR.'includes'.DIRECTORY_SEPARATOR.'identity'.DIRECTORY_SEPARATOR.'break_glass_activation.inc';
     if (!function_exists('break_glass_activation_load_dependencies')) {
         if (!is_file($activation))
             return false;

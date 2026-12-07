@@ -6,7 +6,7 @@ $page_security = 'SA_USERS';
 $path_to_root = '..';
 include_once($path_to_root.'/includes/session.inc');
 include_once($path_to_root.'/includes/ui.inc');
-include_once($path_to_root.'/includes/federation_first_link_administration.inc');
+include_once($path_to_root.'/includes/identity/federation_first_link_administration.inc');
 
 page(_($help_context = 'Federated Identity Links'));
 

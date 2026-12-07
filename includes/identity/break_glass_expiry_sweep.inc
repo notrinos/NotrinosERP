@@ -21,7 +21,7 @@ function break_glass_expiry_sweep_load_dependencies()
     $root = isset($path_to_root) ? realpath($path_to_root) : false;
     if ($root === false)
         return false;
-    $file = $root.DIRECTORY_SEPARATOR.'includes'.DIRECTORY_SEPARATOR.'break_glass_activation.inc';
+    $file = $root.DIRECTORY_SEPARATOR.'includes'.DIRECTORY_SEPARATOR.'identity'.DIRECTORY_SEPARATOR.'break_glass_activation.inc';
     if (!is_file($file))
         return false;
     require_once($file);

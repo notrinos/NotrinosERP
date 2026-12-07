@@ -122,17 +122,7 @@ if ($has_tracking) {
 	if ($issue_data) {
 		$woid = $issue_data['workorder_id'];
 		// Get issue items with tracking info from stock_moves
-		$track_sql = "SELECT DISTINCT sm.stock_id, sm.serial_id, sm.batch_id, sm.expiry_date, sm.qty,
-				sn.serial_no, sb.batch_no, item.description
-			FROM " . TB_PREF . "stock_moves sm
-			LEFT JOIN " . TB_PREF . "serial_numbers sn ON sm.serial_id = sn.id
-			LEFT JOIN " . TB_PREF . "stock_batches sb ON sm.batch_id = sb.id
-			LEFT JOIN " . TB_PREF . "stock_master item ON sm.stock_id = item.stock_id
-			WHERE sm.type = " . ST_MANUISSUE . "
-			AND sm.trans_no = " . (int)$wo_issue_no . "
-			AND (sm.serial_id IS NOT NULL OR sm.batch_id IS NOT NULL)
-			ORDER BY sm.stock_id, sn.serial_no, sb.batch_no";
-		$track_result = db_query($track_sql, 'could not get tracking info');
+		$track_result = get_work_order_issue_tracking($wo_issue_no);
 
 		$has_rows = false;
 		$current_stock = '';

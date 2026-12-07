@@ -64,17 +64,7 @@ foreach ($suggestions as $suggestion) {
 		$near_items[] = $suggestion;
 }
 
-$no_rule_sql = "SELECT stock.stock_id, stock.description, stock.units
-	FROM " . TB_PREF . "stock_master stock
-	WHERE stock.inactive = 0
-	AND stock.mb_flag <> 'D'
-	AND stock.stock_id NOT IN (
-		SELECT DISTINCT rule.stock_id
-		FROM " . TB_PREF . "wh_replenishment_rules rule
-		WHERE rule.stock_id IS NOT NULL AND rule.stock_id <> ''
-	)
-	ORDER BY stock.stock_id";
-$no_rule_result = db_query($no_rule_sql, 'could not get items with no reorder rule');
+$no_rule_result = get_items_without_reorder_rule();
 
 start_form();
 

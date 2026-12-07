@@ -43,8 +43,7 @@ if (get_post('WholeMonths')) {
 	$date_to = $_POST['date_to'] = end_month($date_to);
 }
 foreach (array(1 => $dimension_id, 2 => $dimension2_id) as $axis => $value) {
-	if ($value && !db_num_rows(db_query("SELECT id FROM " . TB_PREF . "dimensions WHERE id="
-		. db_escape($value) . " AND type_=" . db_escape($axis), 'could not validate tracking filter'))) {
+	if ($value && !purchase_spend_tracking_value_on_axis($value, $axis)) {
 		display_error(_('Invalid tracking category for this axis.'));
 		end_page();
 		exit;

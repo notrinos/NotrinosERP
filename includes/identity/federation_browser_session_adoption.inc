@@ -8,7 +8,7 @@
  * external-subject link, never issues a durable session and never elevates
  * assurance above the already-issued level-one OIDC session.
  */
-require_once(dirname(__FILE__).DIRECTORY_SEPARATOR.'session_registry.inc');
+require_once(dirname(__FILE__).'/../session_registry.inc');
 
 /** Validate and normalize non-database browser-adoption inputs. */
 function federation_browser_session_adoption_request($company,$session_id,$session_secret,$now_epoch=null)

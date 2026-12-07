@@ -254,17 +254,7 @@ end_row();
 end_table(1);
 
 if (isset($_POST['FindRows']) || isset($_POST['PreviewDriverRun']) || isset($_POST['RunDriverAllocation'])) {
-	$conditions = array('g.amount<>0', 'g.person_id IS NULL');
-	if (is_date(get_post('from_date', '')))
-		$conditions[] = "g.tran_date>='".date2sql($_POST['from_date'])."'";
-	if (is_date(get_post('to_date', '')))
-		$conditions[] = "g.tran_date<='".date2sql($_POST['to_date'])."'";
-	if (get_post('filter_account', '') !== '' && get_post('filter_account', '') !== ALL_TEXT)
-		$conditions[] = 'g.account='.db_escape($_POST['filter_account']);
-	$found = db_query('SELECT g.counter, g.type, g.type_no, g.tran_date, g.account, g.amount, g.dimension_id, g.dimension2_id, g.memo_,'
-		.' IF(v.date_ IS NULL,0,1) AS voided, s.run_id AS reserved_by FROM '.TB_PREF.'gl_trans g LEFT JOIN '.TB_PREF.'voided v ON v.type=g.type AND v.id=g.type_no'
-		.' LEFT JOIN '.TB_PREF.'dimension_allocation_sources s ON s.active_counter=g.counter WHERE '.implode(' AND ', $conditions)
-		.' ORDER BY g.tran_date DESC, g.counter DESC LIMIT 100', 'could not list the source rows');
+	$found = dimension_allocation_source_rows(get_post('from_date', ''), get_post('to_date', ''), get_post('filter_account', ''));
 	start_table(TABLESTYLE);
 	table_header(array(_('Select'), _('Date'), _('Document'), _('Account'), dimension_axis_label_html(1), dimension_axis_label_html(2), _('Amount'), _('Memo')));
 	$shown = 0;

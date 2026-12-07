@@ -487,3 +487,17 @@ function get_credit_control_dashboard()
 
     return $dashboard;
 }
+
+/**
+ * The name of the customer whose credit history is shown.
+ *
+ * @param string|int $debtor_no Customer id
+ * @return array|false Row with name, or false when there is no such customer
+ */
+function get_credit_control_customer_name_row($debtor_no)
+{
+    return db_fetch(db_query(
+        "SELECT name FROM " . TB_PREF . "debtors_master WHERE debtor_no = " . db_escape($debtor_no),
+        'credit_control: fetch customer name'
+    ));
+}

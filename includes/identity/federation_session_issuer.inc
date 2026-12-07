@@ -7,7 +7,7 @@
  * family plus provenance and PAY-AUD evidence in one transaction, and never
  * mutates the browser/PHP session or exposes a public authentication route.
  */
-require_once(dirname(__FILE__).DIRECTORY_SEPARATOR.'session_registry.inc');
+require_once(dirname(__FILE__).'/../session_registry.inc');
 
 /** Validate and normalize non-database issuance inputs. */
 function federation_session_issue_request($company,$decision_id,$session_secret,$user_agent_hash,$now_epoch=null)

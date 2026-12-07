@@ -291,7 +291,7 @@ if (isset($_POST['ADD_RMA_LINE']) && $rma_id > 0) {
 	} elseif ($qty <= 0) {
 		display_error(_('Quantity must be greater than zero.'));
 	} else {
-		$item_row = db_fetch(db_query("SELECT description FROM " . TB_PREF . "stock_master WHERE stock_id = " . db_escape($stock_id), 'get item'));
+		$item_row = get_rma_item_description_row($stock_id);
 		if (add_rma_line($rma_id, $stock_id,
 			$item_row ? $item_row['description'] : $stock_id,
 			$qty, $price, $cond))

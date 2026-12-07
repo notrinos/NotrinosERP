@@ -100,7 +100,7 @@ function break_glass_browser_route_load_dependencies()
 {
     global $path_to_root;
     $root=isset($path_to_root)?realpath($path_to_root):false;if($root===false)return false;
-    foreach(array('includes/break_glass_activation.inc','includes/break_glass_security_recovery_consumer.inc','includes/session_registry.inc') as $relative){
+    foreach(array('includes/identity/break_glass_activation.inc','includes/identity/break_glass_security_recovery_consumer.inc','includes/session_registry.inc') as $relative){
         $file=$root.DIRECTORY_SEPARATOR.str_replace('/',DIRECTORY_SEPARATOR,$relative);if(!is_file($file))return false;require_once($file);
     }
     if(!function_exists('append_domain_audit_event')){

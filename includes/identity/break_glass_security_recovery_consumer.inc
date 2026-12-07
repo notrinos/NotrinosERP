@@ -22,7 +22,7 @@ function break_glass_security_recovery_consumer_load_dependencies()
     $root = isset($path_to_root) ? realpath($path_to_root) : false;
     if ($root === false)
         return false;
-    foreach (array('includes/session_registry.inc', 'includes/break_glass_activation.inc') as $relative) {
+    foreach (array('includes/session_registry.inc', 'includes/identity/break_glass_activation.inc') as $relative) {
         $file = $root.DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $relative);
         if (!is_file($file))
             return false;

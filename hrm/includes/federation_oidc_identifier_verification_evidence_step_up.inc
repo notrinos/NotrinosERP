@@ -11,9 +11,9 @@
  * This file exposes no HTTP route, performs no payroll/payment/accounting write,
  * consumes no privileged action, and accepts no browser-controlled return URL.
  */
-require_once(__DIR__.'/../includes/federation_oidc_route_helpers.inc');
-require_once(__DIR__.'/../includes/value_helpers.inc');
-require_once(__DIR__.'/../hrm/includes/db/person_identifier_verification_request_db.inc');
+require_once(__DIR__.'/../../includes/identity/federation_oidc_route_helpers.inc');
+require_once(__DIR__.'/../../includes/value_helpers.inc');
+require_once(__DIR__.'/db/person_identifier_verification_request_db.inc');
 
 if (!defined('FEDERATION_OIDC_IDENTIFIER_VERIFICATION_EVIDENCE_STEP_UP_CSRF_TTL'))
     define('FEDERATION_OIDC_IDENTIFIER_VERIFICATION_EVIDENCE_STEP_UP_CSRF_TTL', 600);
@@ -28,7 +28,7 @@ if (!defined('FEDERATION_OIDC_IDENTIFIER_VERIFICATION_EVIDENCE_STEP_UP_DEFAULT_L
 function federation_oidc_identifier_verification_evidence_step_up_dependencies()
 {
     global $path_to_root;
-    $base = dirname(__FILE__);
+    $base = dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'includes'.DIRECTORY_SEPARATOR.'identity';
     $required = array(
         'federation_assurance_consumer_current_custody_valid'=>'federation_assurance_consumer.inc',
         'federation_oidc_issue_transaction'=>'federation_oidc_transaction.inc',

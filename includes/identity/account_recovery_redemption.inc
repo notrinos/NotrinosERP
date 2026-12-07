@@ -8,7 +8,7 @@
  * external code; plaintext recovery/request secrets and source identity are never
  * persisted or audited.
  */
-require_once(__DIR__.'/../includes/value_helpers.inc');
+require_once(__DIR__.'/../value_helpers.inc');
 
 if (!defined('ACCOUNT_RECOVERY_REDEMPTION_REQUEST_SECRET_BYTES'))
     define('ACCOUNT_RECOVERY_REDEMPTION_REQUEST_SECRET_BYTES', 32);
@@ -88,7 +88,7 @@ function account_recovery_redemption_load_dependencies()
         $root = isset($path_to_root) ? realpath($path_to_root) : false;
         if ($root === false)
             return false;
-        $file = $root.DIRECTORY_SEPARATOR.'includes'.DIRECTORY_SEPARATOR.'account_recovery_material.inc';
+        $file = $root.DIRECTORY_SEPARATOR.'includes'.DIRECTORY_SEPARATOR.'identity'.DIRECTORY_SEPARATOR.'account_recovery_material.inc';
         if (!is_file($file))
             return false;
         require_once($file);

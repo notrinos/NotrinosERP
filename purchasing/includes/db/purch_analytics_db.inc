@@ -649,3 +649,16 @@ function refresh_purch_kpi_cache()
 
 	return true;
 }
+
+/**
+ * Whether a tracking value belongs to the tracking axis a purchase spend filter names.
+ *
+ * @param int $dimension_id Tracking value id
+ * @param int $axis Tracking axis, 1 or 2
+ * @return bool True when the value exists on that axis
+ */
+function purchase_spend_tracking_value_on_axis($dimension_id, $axis)
+{
+	return (bool)db_num_rows(db_query("SELECT id FROM " . TB_PREF . "dimensions WHERE id="
+		. db_escape($dimension_id) . " AND type_=" . db_escape($axis), 'could not validate tracking filter'));
+}

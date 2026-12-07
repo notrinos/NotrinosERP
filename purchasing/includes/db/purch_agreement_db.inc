@@ -1179,3 +1179,49 @@ function auto_renew_agreements()
     return $renewed;
 
 }
+
+/**
+ * Resolve the buyer selector value to one internal user id.
+ *
+ * @param string $buyer_selector_value
+ * @return int
+ */
+function get_purchase_agreement_buyer_user_id($buyer_selector_value)
+{
+	$buyer_selector_value = trim((string)$buyer_selector_value);
+	if ($buyer_selector_value === '' || $buyer_selector_value == ALL_TEXT)
+		return 0;
+
+	if (ctype_digit($buyer_selector_value))
+		return (int)$buyer_selector_value;
+
+	$sql = "SELECT id
+		FROM " . TB_PREF . "users
+		WHERE login_id = " . db_escape($buyer_selector_value) . "
+		LIMIT 1";
+	$result = db_query($sql, 'could not get purchase agreement buyer id');
+	$row = db_fetch($result);
+
+	return $row ? (int)$row['id'] : 0;
+}
+
+/**
+ * Resolve one stored buyer id to the selector value expected by users_list_row.
+ *
+ * @param int $buyer_id
+ * @return string
+ */
+function get_purchase_agreement_buyer_selector_value($buyer_id)
+{
+	if ((int)$buyer_id <= 0)
+		return '';
+
+	$sql = "SELECT login_id
+		FROM " . TB_PREF . "users
+		WHERE id = " . (int)$buyer_id . "
+		LIMIT 1";
+	$result = db_query($sql, 'could not get purchase agreement buyer login');
+	$row = db_fetch($result);
+
+	return $row ? $row['login_id'] : '';
+}

@@ -8,8 +8,8 @@
  * the consumer only after the existing authorization and idempotent already-
  * posted checks, and before any financial side effect is written.
  */
-require_once(__DIR__.'/../includes/value_helpers.inc');
-require_once(dirname(__FILE__).DIRECTORY_SEPARATOR.'session_registry.inc');
+require_once(__DIR__.'/../value_helpers.inc');
+require_once(dirname(__FILE__).'/../session_registry.inc');
 
 if (!defined('FEDERATION_ASSURANCE_PAYROLL_POST_ACTION_CLASS'))
     define('FEDERATION_ASSURANCE_PAYROLL_POST_ACTION_CLASS', 'hrm.payroll.period.post');
