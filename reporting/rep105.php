@@ -18,49 +18,13 @@ include_once($path_to_root . '/includes/data_checks.inc');
 include_once($path_to_root . '/sales/includes/db/debtors_master_entity.inc');
 include_once($path_to_root . '/sales/includes/sales_db.inc');
 include_once($path_to_root . '/inventory/includes/db/items_category_db.inc');
+include_once($path_to_root.'/sales/includes/db/customer_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
 print_order_status_list();
 
 //----------------------------------------------------------------------------------------------------
-
-function GetSalesOrders($from, $to, $category=0, $location=null, $backorder=0) {
-	$fromdate = date2sql($from);
-	$todate = date2sql($to);
-
-	$sql= "SELECT sorder.order_no,
-			sorder.debtor_no,
-			sorder.branch_code,
-			sorder.customer_ref,
-			sorder.ord_date,
-			sorder.from_stk_loc,
-			sorder.delivery_date,
-			sorder.total,
-			line.stk_code,
-			item.description,
-			item.units,
-			line.quantity,
-			line.qty_sent
-			FROM ".TB_PREF."sales_orders sorder
-				INNER JOIN ".TB_PREF."sales_order_details line
-					ON sorder.order_no = line.order_no
-					AND sorder.trans_type = line.trans_type
-					AND sorder.trans_type = ".ST_SALESORDER."
-				INNER JOIN ".TB_PREF."stock_master item
-					ON line.stk_code = item.stock_id
-			WHERE sorder.ord_date >=".db_escape($fromdate)."
-				AND sorder.ord_date <=".db_escape($todate);
-	if ($category > 0)
-		$sql .= " AND item.category_id=".db_escape($category);
-	if ($location != null)
-		$sql .= " AND sorder.from_stk_loc=".db_escape($location);
-	if ($backorder)
-		$sql .= " AND line.quantity - line.qty_sent > 0";
-	$sql .= " ORDER BY sorder.order_no";
-
-	return db_query($sql, 'Error getting order details');
-}
 
 //----------------------------------------------------------------------------------------------------
 
@@ -127,7 +91,7 @@ function print_order_status_list() {
 	$orderno = 0;
 	$grand_total = 0;
 
-	$result = GetSalesOrders($from, $to, $category, $location, $backorder);
+	$result = get_sales_order_status_report_rows($from, $to, $category, $location, $backorder);
 	while ($myrow=db_fetch($result)) {
 		$rep->NewLine(0, 2, false, $orderno);
 		if ($orderno != $myrow['order_no']) {

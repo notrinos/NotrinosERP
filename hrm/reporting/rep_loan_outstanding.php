@@ -21,6 +21,7 @@ include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/hrm/includes/hrm_constants.inc');
 include_once($path_to_root.'/hrm/includes/hrm_db.inc');
+include_once($path_to_root.'/hrm/includes/db/hrm_report_queries_db.inc');
 include_once($path_to_root.'/hrm/includes/hrm_security.inc');
 include_once($path_to_root.'/hrm/includes/db/employee_person_worker_db.inc');
 
@@ -56,26 +57,7 @@ function print_loan_outstanding_report() {
     $rep->NewPage();
 
     $status_labels = array(0 => _('Pending'), 1 => _('Active'), 2 => _('Completed'), 3 => _('Cancelled'));
-    $where = array('1=1');
-
-    if ($employee_id !== '' && $employee_id !== ALL_TEXT)
-        $where[] = 'l.employee_id = '.db_escape($employee_id);
-
-    if ($loan_type_id > 0)
-        $where[] = 'l.loan_type_id = '.db_escape($loan_type_id);
-
-    if ($loan_status !== '' && $loan_status !== null)
-        $where[] = 'l.status = '.db_escape((int)$loan_status);
-
-    $sql = "SELECT l.*, lt.loan_type_name,
-        TRIM(CONCAT(COALESCE(e.first_name,''), ' ', COALESCE(e.last_name,''))) employee_name
-        FROM ".TB_PREF."employee_loans l
-        LEFT JOIN ".TB_PREF."loan_types lt ON lt.loan_type_id = l.loan_type_id
-        LEFT JOIN ".TB_PREF."employees e ON e.employee_id = l.employee_id
-        WHERE ".implode(' AND ', $where)."
-        ORDER BY l.loan_date DESC, l.loan_id DESC";
-
-    $res = db_query($sql, 'could not get loan outstanding report rows');
+    $res = get_loan_outstanding_report_rows($employee_id, $loan_type_id, $loan_status);
     $dec = user_price_dec();
 
     if (!$res || db_num_rows($res) == 0) {

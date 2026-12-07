@@ -17,79 +17,11 @@ include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/gl/includes/gl_db.inc');
 include_once($path_to_root.'/sales/includes/db/areas_entity.inc');
+include_once($path_to_root.'/sales/includes/db/customer_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
 print_customer_details_listing();
-
-function get_customer_details_for_report($area=0, $salesid=0) {
-	$sql = "SELECT debtor.debtor_no,
-			debtor.name,
-			debtor.address,
-			debtor.curr_code,
-			debtor.dimension_id,
-			debtor.dimension2_id,
-			debtor.notes,
-			pricelist.sales_type,
-			branch.branch_code,
-			branch.br_name,
-			branch.br_address,
-			branch.br_post_address,
-			branch.area,
-			branch.salesman,
-			area.description,
-			salesman.salesman_name
-		FROM ".TB_PREF."debtors_master debtor
-		INNER JOIN ".TB_PREF."cust_branch branch ON debtor.debtor_no=branch.debtor_no
-		INNER JOIN ".TB_PREF."sales_types pricelist	ON debtor.sales_type=pricelist.id
-		INNER JOIN ".TB_PREF."areas area ON branch.area = area.area_code
-		INNER JOIN ".TB_PREF."salesman salesman	ON branch.salesman=salesman.salesman_code
-		WHERE debtor.inactive = 0";
-	if ($area != 0) {
-		if ($salesid != 0)
-			$sql .= " AND salesman.salesman_code=".db_escape($salesid)."
-				AND area.area_code=".db_escape($area);
-		else
-			$sql .= " AND area.area_code=".db_escape($area);
-	}
-	elseif ($salesid != 0)
-		$sql .= " AND salesman.salesman_code=".db_escape($salesid);
-	$sql .= " ORDER BY description,
-			salesman.salesman_name,
-			debtor.debtor_no,
-			branch.branch_code";
-
-	return db_query($sql, 'No transactions were returned');
-}
-
-function get_contacts_for_branch($branch) {
-	$sql = "SELECT p.*, r.action, r.type, CONCAT(r.type,'.',r.action) as ext_type 
-		FROM ".TB_PREF."crm_persons p,"
-			.TB_PREF."crm_contacts r
-		WHERE r.person_id=p.id AND r.type='cust_branch' 
-			AND r.entity_id=".db_escape($branch);
-	$res = db_query($sql, "can't retrieve branch contacts");
-	$results = array();
-	while($contact = db_fetch($res))
-		$results[] = $contact;
-	return $results;
-}
-
-function getTransactions($debtorno, $branchcode, $date) {
-	$date = date2sql($date);
-
-	$sql = "SELECT SUM((ov_amount+ov_freight+ov_discount)*rate) AS Turnover
-		FROM ".TB_PREF."debtor_trans
-		WHERE debtor_no=".db_escape($debtorno)."
-		AND branch_code=".db_escape($branchcode)."
-		AND (type=".ST_SALESINVOICE." OR type=".ST_CUSTCREDIT.")
-		AND tran_date >=".db_escape($date);
-
-	$result = db_query($sql, 'No transactions were returned');
-
-	$row = db_fetch_row($result);
-	return $row[0];
-}
 
 //----------------------------------------------------------------------------------------------------
 
@@ -153,7 +85,7 @@ function print_customer_details_listing() {
 	while ($myrow=db_fetch($result)) {
 		$printcustomer = true;
 		if ($more != '' || $less != '') {
-			$turnover = getTransactions($myrow['debtor_no'], $myrow['branch_code'], $from);
+			$turnover = get_customer_details_report_turnover($myrow['debtor_no'], $myrow['branch_code'], $from);
 			if ($more != 0.0 && $turnover <= (double)$more)
 				$printcustomer = false;
 			if ($less != 0.0 && $turnover >= (double)$less)

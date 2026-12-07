@@ -17,35 +17,11 @@ include_once($path_to_root . '/includes/date_functions.inc');
 include_once($path_to_root . '/includes/data_checks.inc');
 include_once($path_to_root . '/includes/db/crm_contacts_db.inc');
 include_once($path_to_root . '/gl/includes/gl_db.inc');
+include_once($path_to_root.'/purchasing/includes/db/supplier_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
 print_supplier_details_listing();
-
-function get_supplier_details_for_report() {
-	$sql = "SELECT supplier_id,	supp_name, address, supp_address, supp_ref,
-				contact, curr_code,	dimension_id, dimension2_id, notes, gst_no
-			FROM ".TB_PREF."suppliers
-			WHERE inactive = 0
-			ORDER BY supp_name";
-
-	return db_query($sql, 'No transactions were returned');
-}
-
-function getTransactions($supplier_id, $date) {
-	$date = date2sql($date);
-
-	$sql = "SELECT SUM((ov_amount+ov_discount)*rate) AS Turnover
-		FROM ".TB_PREF."supp_trans
-		WHERE supplier_id=".db_escape($supplier_id)."
-		AND (type=".ST_SUPPINVOICE." OR type=".ST_SUPPCREDIT.")
-		AND tran_date >=".db_escape($date);
-
-	$result = db_query($sql, 'No transactions were returned');
-
-	$row = db_fetch_row($result);
-	return $row[0];
-}
 
 //----------------------------------------------------------------------------------------------------
 
@@ -102,7 +78,7 @@ function print_supplier_details_listing() {
 	while ($myrow=db_fetch($result)) {
 		$printsupplier = true;
 		if ($more != '' || $less != '') {
-			$turnover = getTransactions($myrow['supplier_id'], $from);
+			$turnover = get_supplier_details_report_turnover($myrow['supplier_id'], $from);
 			if ($more != 0.0 && $turnover <= (double)$more)
 				$printsupplier = false;
 			if ($less != 0.0 && $turnover >= (double)$less)

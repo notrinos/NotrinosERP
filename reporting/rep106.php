@@ -18,39 +18,13 @@ include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/sales/includes/sales_db.inc');
 include_once($path_to_root.'/inventory/includes/db/items_category_db.inc');
 include_once($path_to_root.'/sales/includes/db/sales_commission_db.inc');
+include_once($path_to_root.'/sales/includes/db/customer_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
 print_salesman_list();
 
 //----------------------------------------------------------------------------------------------------
-
-function get_salesman_trans($from, $to) {
-
-	$sql = "SELECT DISTINCT trans.*,
-			ov_amount+ov_discount AS InvoiceTotal,
-			cust.name AS DebtorName,
-			cust.curr_code,
-			branch.br_name,
-			sorder.customer_ref,
-			salesman.*
-		FROM ".TB_PREF."debtor_trans trans,
-			 ".TB_PREF."debtors_master cust,
-			 ".TB_PREF."sales_orders sorder,
-			 ".TB_PREF."cust_branch branch,
-			".TB_PREF."salesman salesman
-		WHERE sorder.order_no=trans.order_
-			AND sorder.branch_code=branch.branch_code
-			AND sorder.trans_type = ".ST_SALESORDER."
-			AND sorder.salesman_code=salesman.salesman_code
-			AND trans.debtor_no=cust.debtor_no
-			AND (trans.type=".ST_SALESINVOICE." OR trans.type=".ST_CUSTCREDIT.")
-			AND trans.tran_date>='".date2sql($from)."'
-			AND trans.tran_date<='".date2sql($to)."'
-		ORDER BY salesman.salesman_code, trans.tran_date";
-
-	return db_query($sql, 'Error getting salesman transaction details');
-}
 
 //----------------------------------------------------------------------------------------------------
 
@@ -107,7 +81,7 @@ function print_salesman_list() {
 	$subprov = 0;
 	$provtotal = 0;
 
-	$result = get_salesman_trans($from, $to);
+	$result = get_salesperson_report_transactions($from, $to);
 
 	while ($myrow=db_fetch($result)) {
 		$rep->NewLine(0, 2, false, $salesman);

@@ -18,130 +18,11 @@ include_once($path_to_root . '/includes/ui/ui_input.inc');
 include_once($path_to_root . '/includes/data_checks.inc');
 include_once($path_to_root . '/gl/includes/gl_db.inc');
 include_once($path_to_root . '/inventory/includes/inventory_db.inc');
+include_once($path_to_root.'/inventory/includes/db/stock_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
 inventory_movements();
-
-/**
- * Resolve a movement price in domestic currency without additional queries.
- *
- * @param array $movement Bulk-loaded stock movement row.
- * @return float Domestic movement price.
- */
-function get_bulk_domestic_price($movement) {
-	if ($movement['type'] == ST_SUPPRECEIVE || $movement['type'] == ST_SUPPCREDIT) {
-		$price = $movement['price'];
-		if ($movement['person_id'] > 0)
-			$price *= $movement['ex_rate'];
-		return $price;
-	}
-
-	return $movement['standard_cost'];
-}
-
-/**
- * Fetch report item metadata and unit precision in one query.
- *
- * @param int $category Inventory category, or zero for all categories.
- * @return resource Database result.
- */
-function fetch_items($category=0) {
-	$sql = "SELECT stock.stock_id, stock.description AS name,
-			stock.category_id, stock.units, cat.description,
-			units.decimals
-		FROM ".TB_PREF."stock_master stock
-		LEFT JOIN ".TB_PREF."stock_category cat ON stock.category_id=cat.category_id
-		LEFT JOIN ".TB_PREF."item_units units ON units.abbr=stock.units
-		WHERE stock.mb_flag <> 'D' AND stock.mb_flag <> 'F'";
-	if ($category != 0)
-		$sql .= " AND cat.category_id = ".db_escape($category);
-	$sql .= " ORDER BY stock.category_id, stock.stock_id";
-
-	return db_query($sql, 'No transactions were returned');
-}
-
-/**
- * Load the ordered movement history once and calculate every report metric by item.
- *
- * @param int $category Inventory category, or zero for all categories.
- * @param string $location Location code, or an empty string for all locations.
- * @param string $from_date Period start date.
- * @param string $to_date Period end date.
- * @return array Quantity and cost accumulators keyed by stock ID.
- */
-function get_costed_movement_metrics($category, $location, $from_date, $to_date) {
-	$from_sql = date2sql($from_date == null ? Today() : $from_date);
-	$to_sql = date2sql($to_date == null ? Today() : $to_date);
-	$sql = "SELECT move.stock_id, move.tran_date, move.trans_id, move.type,
-			move.qty, move.price, move.standard_cost,
-			supplier.supplier_id AS person_id,
-			IF(ISNULL(grn.rate), credit.rate, grn.rate) AS ex_rate,
-			voided.id AS voided_id
-		FROM ".TB_PREF."stock_moves move
-		INNER JOIN ".TB_PREF."stock_master stock ON stock.stock_id=move.stock_id
-		LEFT JOIN ".TB_PREF."supp_trans credit
-			ON credit.trans_no=move.trans_no AND credit.type=move.type
-		LEFT JOIN ".TB_PREF."grn_batch grn
-			ON grn.id=move.trans_no AND move.type=".ST_SUPPRECEIVE."
-		LEFT JOIN ".TB_PREF."suppliers supplier
-			ON IFNULL(grn.supplier_id, credit.supplier_id)=supplier.supplier_id
-		LEFT JOIN ".TB_PREF."voided voided
-			ON voided.type=move.type AND voided.id=move.trans_no
-		WHERE move.tran_date <= ".db_escape($to_sql)."
-			AND stock.mb_flag <> 'D' AND stock.mb_flag <> 'F'";
-	if ($category != 0)
-		$sql .= " AND stock.category_id=".db_escape($category);
-	if ($location != '')
-		$sql .= " AND move.loc_code=".db_escape($location);
-	$sql .= " ORDER BY move.stock_id, move.tran_date, move.trans_id";
-
-	$result = db_query($sql, 'No standard cost transactions were returned');
-	$metrics = array();
-	while ($movement = db_fetch($result)) {
-		$stock_id = $movement['stock_id'];
-		if (!isset($metrics[$stock_id])) {
-			$metrics[$stock_id] = array(
-				'opening_qty' => 0, 'inward_qty' => 0, 'outward_qty' => 0, 'closing_qty' => 0,
-				'opening_cost_qty' => 0, 'opening_cost_total' => 0,
-				'inward_cost_qty' => 0, 'inward_cost_total' => 0,
-				'outward_cost_qty' => 0, 'outward_cost_total' => 0,
-				'closing_cost_qty' => 0, 'closing_cost_total' => 0,
-			);
-		}
-
-		$qty = $movement['qty'];
-		$is_before_period = $movement['tran_date'] < $from_sql;
-		if ($movement['voided_id'] === null) {
-			if ($is_before_period)
-				$metrics[$stock_id]['opening_qty'] += $qty;
-			$metrics[$stock_id]['closing_qty'] += $qty;
-		}
-
-		if ($qty == 0 || $movement['type'] == ST_LOCTRANSFER)
-			continue;
-
-		$movement_cost = $qty * get_bulk_domestic_price($movement);
-		$metrics[$stock_id]['closing_cost_qty'] += $qty;
-		$metrics[$stock_id]['closing_cost_total'] += $movement_cost;
-		if ($is_before_period) {
-			$metrics[$stock_id]['opening_cost_qty'] += $qty;
-			$metrics[$stock_id]['opening_cost_total'] += $movement_cost;
-		}
-		elseif ($qty > 0) {
-			$metrics[$stock_id]['inward_qty'] += $qty;
-			$metrics[$stock_id]['inward_cost_qty'] += $qty;
-			$metrics[$stock_id]['inward_cost_total'] += $movement_cost;
-		}
-		else {
-			$metrics[$stock_id]['outward_qty'] -= $qty;
-			$metrics[$stock_id]['outward_cost_qty'] += $qty;
-			$metrics[$stock_id]['outward_cost_total'] += $movement_cost;
-		}
-	}
-
-	return $metrics;
-}
 
 /**
  * Calculate an average from quantity and total-cost accumulators.
@@ -205,7 +86,7 @@ function inventory_movements() {
 	$rep->NewPage();
 
 	$totval_open = $totval_in = $totval_out = $totval_close = 0; 
-	$result = fetch_items($category);
+	$result = get_inventory_cost_report_items($category);
 	$movement_metrics = get_costed_movement_metrics($category, $location, $from_date, $to_date);
 
 	$dec = user_price_dec();

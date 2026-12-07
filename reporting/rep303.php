@@ -18,6 +18,7 @@ include_once($path_to_root . '/includes/data_checks.inc');
 include_once($path_to_root . '/gl/includes/gl_db.inc');
 include_once($path_to_root . '/inventory/includes/inventory_db.inc');
 include_once($path_to_root . '/includes/db/manufacturing_db.inc');
+include_once($path_to_root.'/inventory/includes/db/stock_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
@@ -116,48 +117,6 @@ function barcode_check($code, $return_value = false, $get_type = false) {
 		return false;
 }
 	
-function getTransactions($category, $location, $item_like) {
-	$sql = "SELECT item.category_id,
-			category.description AS cat_description,
-			item.stock_id, item.units,
-			item.description, item.inactive,
-			unit.decimals AS qty_dec,
-			COALESCE(qoh.quantity, 0) AS QtyOnHand
-		FROM ".TB_PREF."stock_master item
-		INNER JOIN ".TB_PREF."stock_category category
-			ON item.category_id=category.category_id
-		LEFT JOIN ".TB_PREF."item_units unit ON unit.abbr=item.units
-		LEFT JOIN (
-			SELECT stock_id, SUM(qty) AS quantity
-			FROM ".TB_PREF."stock_moves";
-	if ($location != 'all')
-		$sql .= " WHERE loc_code=".db_escape($location);
-	$sql .= " GROUP BY stock_id
-		) qoh ON qoh.stock_id=item.stock_id";
-	if ($location != 'all')
-		$sql .= " LEFT JOIN (
-			SELECT DISTINCT stock_id FROM ".TB_PREF."stock_moves
-		) moved ON moved.stock_id=item.stock_id";
-	$sql .= " WHERE 1=1
-		AND (item.mb_flag='B' OR item.mb_flag='M')";
-	if ($category != 0)
-		$sql .= " AND item.category_id = ".db_escape($category);
-	if ($location != 'all')
-		$sql .= " AND (moved.stock_id IS NULL OR qoh.stock_id IS NOT NULL)";
-	if($item_like) {
-		$regexp = null;
-
-		if(sscanf($item_like, "/%s", $regexp)==1)
-			$sql .= " AND item.stock_id RLIKE ".db_escape($regexp);
-		else
-			$sql .= " AND item.stock_id LIKE ".db_escape($item_like);
-	}
-	$sql .= " ORDER BY item.category_id,
-		item.stock_id";
-
-	return db_query($sql, 'No transactions were returned');
-}
-
 //----------------------------------------------------------------------------------------------------
 
 function print_stock_check() {
@@ -250,7 +209,7 @@ function print_stock_check() {
 	$rep->Info($params, $cols, $headers, $aligns);
 	$rep->NewPage();
 
-	$res = getTransactions($category, $location, $like);
+	$res = get_inventory_stock_check_report_items($category, $location, $like);
 	$availability = get_inventory_availability_maps($category, $location, $like);
 	$catt = '';
 	while ($trans=db_fetch($res)) {

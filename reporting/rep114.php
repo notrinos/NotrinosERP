@@ -16,39 +16,11 @@ include_once($path_to_root.'/includes/session.inc');
 include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/gl/includes/gl_db.inc');
+include_once($path_to_root.'/sales/includes/db/customer_report_queries_db.inc');
 
 //------------------------------------------------------------------
 
 print_sales_summary_report();
-
-function getTaxTransactions($from, $to, $tax_id) {
-	$fromdate = date2sql($from);
-	$todate = date2sql($to);
-
-	$sql = "SELECT d.debtor_no, d.name AS cust_name, d.tax_id, dt.type, dt.trans_no,  
-			CASE WHEN dt.type=".ST_CUSTCREDIT." THEN (ov_amount+ov_freight+ov_discount)*-1 
-			ELSE (ov_amount+ov_freight+ov_discount) END *dt.rate AS total
-		FROM ".TB_PREF."debtor_trans dt
-			LEFT JOIN ".TB_PREF."debtors_master d ON d.debtor_no=dt.debtor_no
-		WHERE (dt.type=".ST_SALESINVOICE." OR dt.type=".ST_CUSTCREDIT.") ";
-	if ($tax_id)
-		$sql .= "AND tax_id<>'' ";
-	$sql .= "AND dt.tran_date >=".db_escape($fromdate)." AND dt.tran_date<=".db_escape($todate)."
-		ORDER BY d.debtor_no"; 
-	return db_query($sql, 'No transactions were returned');
-}
-
-function getTaxes($type, $trans_no) {
-	$sql = "SELECT included_in_price, SUM(CASE WHEN trans_type=".ST_CUSTCREDIT." THEN -amount ELSE amount END * ex_rate) AS tax
-		FROM ".TB_PREF."trans_tax_details WHERE trans_type=".(int)$type." AND trans_no=".(int)$trans_no." GROUP BY included_in_price";
-
-	$result = db_query($sql, 'No transactions were returned');
-
-	if ($result !== false)
-		return db_fetch($result);
-	
-	return null;
-}    	
 
 //----------------------------------------------------------------------------------------------------
 
@@ -91,7 +63,7 @@ function print_sales_summary_report() {
 	
 	$totalnet = 0.0;
 	$totaltax = 0.0;
-	$transactions = getTaxTransactions($from, $to, $tax_id);
+	$transactions = get_sales_tax_report_transactions($from, $to, $tax_id);
 
 	$rep->TextCol(0, 4, _('Balances in Home Currency'));
 	$rep->NewLine(2);
@@ -121,7 +93,7 @@ function print_sales_summary_report() {
 			$custname = $trans['cust_name'];
 			$tax_id = $trans['tax_id'];
 		}	
-		$taxes = getTaxes($trans['type'], $trans['trans_no']);
+		$taxes = get_sales_tax_report_totals($trans['type'], $trans['trans_no']);
 		if ($taxes != null) {
 			if ($taxes['included_in_price'])
 				$trans['total'] -= $taxes['tax'];

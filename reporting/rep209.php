@@ -18,36 +18,13 @@ include_once($path_to_root . '/includes/date_functions.inc');
 include_once($path_to_root . '/includes/data_checks.inc');
 include_once($path_to_root . '/includes/db/crm_contacts_db.inc');
 include_once($path_to_root . '/taxes/tax_calc.inc');
+include_once($path_to_root.'/purchasing/includes/db/supplier_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
 print_po();
 
 //----------------------------------------------------------------------------------------------------
-
-function get_supp_po($order_no) {
-	$sql = "SELECT po.*, supplier.supp_name, supplier.supp_account_no,supplier.tax_included,
-		supplier.gst_no AS tax_id,
-		supplier.curr_code, supplier.payment_terms, loc.location_name,
-		supplier.address, supplier.contact, supplier.tax_group_id
-		FROM ".TB_PREF."purch_orders po,"
-			.TB_PREF."suppliers supplier,"
-			.TB_PREF."locations loc
-		WHERE po.supplier_id = supplier.supplier_id
-		AND loc.loc_code = into_stock_location
-		AND po.order_no = ".db_escape($order_no);
-	$result = db_query($sql, 'The order cannot be retrieved');
-	return db_fetch($result);
-}
-
-function po_details($order_no) {
-	$sql = "SELECT poline.*, units, editable
-		FROM ".TB_PREF."purch_order_details poline
-			LEFT JOIN ".TB_PREF."stock_master item ON poline.item_code=item.stock_id
-		WHERE order_no =".db_escape($order_no)." ";
-	$sql .= " ORDER BY po_detail_item";
-	return db_query($sql, 'Retreive order Line Items');
-}
 
 function print_po() {
 	global $path_to_root, $SysPrefs;
@@ -81,7 +58,7 @@ function print_po() {
 		recalculate_cols($cols);
 
 	for ($i = $from; $i <= $to; $i++) {
-		$myrow = get_supp_po($i);
+		$myrow = get_purchase_order_report_header($i);
 		if ($currency != ALL_TEXT && $myrow['curr_code'] != $currency) {
 			continue;
 		}
@@ -102,7 +79,7 @@ function print_po() {
 		$rep->SetHeaderType('Header2');
 		$rep->NewPage();
 
-		$result = po_details($i);
+		$result = get_purchase_order_report_lines($i);
 		$SubTotal = 0;
 		$items = $prices = array();
 		while ($myrow2=db_fetch($result)) {

@@ -16,33 +16,13 @@ $path_to_root='..';
 include_once($path_to_root . '/includes/session.inc');
 include_once($path_to_root . '/includes/date_functions.inc');
 include_once($path_to_root . '/includes/data_checks.inc');
+include_once($path_to_root.'/sales/includes/db/customer_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
 print_receipts();
 
 //----------------------------------------------------------------------------------------------------
-
-function get_receipt($type, $trans_no) {
-	$sql = "SELECT trans.*,
-				(trans.ov_amount + trans.ov_gst + trans.ov_freight + trans.ov_freight_tax) AS Total,
-				trans.ov_discount, 
-				debtor.name AS DebtorName,
-				debtor.debtor_ref,
-				debtor.curr_code,
-				debtor.payment_terms,
-				debtor.tax_id AS tax_id,
-				debtor.address
-				FROM ".TB_PREF."debtor_trans trans,"
-					.TB_PREF."debtors_master debtor
-				WHERE trans.debtor_no = debtor.debtor_no
-				AND trans.type = ".db_escape($type)."
-				AND trans.trans_no = ".db_escape($trans_no);
-	$result = db_query($sql, 'The remittance cannot be retrieved');
-	if (db_num_rows($result) == 0)
-		return false;
-	return db_fetch($result);
-}
 
 function print_receipts() {
 	global $path_to_root, $systypes_array;
@@ -86,7 +66,7 @@ function print_receipts() {
 		else
 			$types = array(ST_BANKDEPOSIT, ST_CUSTPAYMENT);
 		foreach ($types as $j) {
-			$myrow = get_receipt($j, $i);
+			$myrow = get_customer_receipt_report_row($j, $i);
 			if (!$myrow)
 				continue;
 			if ($currency != ALL_TEXT && $myrow['curr_code'] != $currency)

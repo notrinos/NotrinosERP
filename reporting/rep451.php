@@ -20,14 +20,6 @@ include_once($path_to_root.'/inventory/includes/db/items_category_db.inc');
 include_once($path_to_root.'/fixed_assets/includes/fixed_assets_db.inc');
 include_once($path_to_root.'/fixed_assets/includes/db/stock_fa_class_entity.inc');
 
-function find_last_location($stock_id, $end_date) {
-	
-	$sql = "SELECT loc_code FROM ".TB_PREF."stock_moves WHERE stock_id = ".db_escape($stock_id)." AND tran_date <= '".date2sql($end_date)."' ORDER BY tran_date DESC LIMIT 1";
-	$res = db_query($sql, 'No stock moves were returned');
-	$row = db_fetch_row($res);
-	return is_array($row) ? $row[0] : false;
-}
-
 //----------------------------------------------------------------------------------------------------
 
 print_fixed_assets_valuation_report();
@@ -83,13 +75,12 @@ function print_fixed_assets_valuation_report() {
 	$rep->Info($params, $cols, $headers, $aligns);
 	$rep->NewPage();
 
-	$sql = get_sql_for_fixed_assets(false);
-	$res = db_query($sql, 'No transactions were returned');
+	$res = get_fixed_asset_valuation_report_rows();
 	
 	$total = $grandtotal = 0.0;
 	$catt = '';
 	while ($trans=db_fetch($res)) {
-		$loc = find_last_location($trans['stock_id'], $date);
+		$loc = get_fixed_asset_valuation_report_last_location($trans['stock_id'], $date);
 		if ($location != 'all' && $location != $loc)
 			continue;
 		$purchase = get_fixed_asset_purchase($trans['stock_id']);

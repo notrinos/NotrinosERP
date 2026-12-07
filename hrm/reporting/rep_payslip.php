@@ -27,6 +27,7 @@ include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/hrm/includes/hrm_constants.inc');
 include_once($path_to_root.'/hrm/includes/hrm_db.inc');
+include_once($path_to_root.'/hrm/includes/db/hrm_report_queries_db.inc');
 include_once($path_to_root.'/hrm/includes/hrm_security.inc');
 include_once($path_to_root.'/hrm/includes/db/employee_person_worker_db.inc');
 
@@ -59,80 +60,6 @@ function payslip_print_report_authoritative_name($row, $as_of, $batch=null) {
     $canonical_name = trim($first_name.' '.($middle_name !== '' ? $middle_name.' ' : '').$last_name);
 
     return $canonical_name !== '' ? $canonical_name : $legacy_name;
-}
-
-/**
- * Build payslip report row source by selected filters.
- *
- * @param int $year
- * @param int $month
- * @param int $department_id
- * @param string $employee_id
- * @return resource|false
- */
-function get_report_payslips($year, $month, $department_id=0, $employee_id='') {
-    $table_name = payslip_header_table();
-    if (!$table_name)
-        return false;
-
-    $year = (int)$year > 0 ? (int)$year : (int)date('Y');
-    $month = max(1, min(12, (int)$month));
-	$month_start = sprintf('%04d-%02d-01', $year, $month);
-	$month_end = date('Y-m-t', strtotime($month_start));
-
-    $id_col = payslip_has_column($table_name, 'payslip_id') ? 'payslip_id' : 'payslip_no';
-    $emp_col = payslip_has_column($table_name, 'employee_id') ? 'employee_id' : 'emp_id';
-    $date_col = payslip_has_column($table_name, 'from_date') ? 'from_date' : (payslip_has_column($table_name, 'tran_date') ? 'tran_date' : 'to_date');
-
-    $employee_join = db_table_exists('employees')
-        ? " LEFT JOIN ".TB_PREF."employees e ON e.employee_id = p.$emp_col "
-        : '';
-    $department_join = db_table_exists('employees')
-        ? " LEFT JOIN ".TB_PREF."departments d ON d.department_id = e.department_id "
-        : '';
-
-    $select_name = db_table_exists('employees')
-        ? "TRIM(CONCAT(COALESCE(e.first_name,''), ' ', COALESCE(e.last_name,''))) employee_name"
-        : "'' employee_name";
-
-    $where = array(
-        payslip_non_voided_condition($table_name, 'p'),
-		payslip_period_overlap_condition($table_name, $month_start, $month_end, 'p')
-    );
-
-    if ($employee_id !== '' && $employee_id !== ALL_TEXT)
-        $where[] = "p.$emp_col = ".db_escape($employee_id);
-
-    if ((int)$department_id > 0 && db_table_exists('employees'))
-        $where[] = "e.department_id = ".db_escape((int)$department_id);
-
-    $sql = "SELECT p.*, p.".$id_col." payslip_row_id, p.".$emp_col." employee_code,
-        ".$select_name.",
-        COALESCE(d.department_name, '') department_name
-        FROM ".TB_PREF.$table_name." p
-        ".$employee_join."
-        ".$department_join."
-        WHERE ".implode(' AND ', $where)."
-        ORDER BY p.".$emp_col.", p.".$id_col;
-
-    return db_query($sql, 'could not retrieve payslip report data');
-}
-
-/**
- * Get payslip line details for report output.
- *
- * @param int $payslip_id
- * @return resource|false
- */
-function get_report_payslip_lines($payslip_id) {
-    if (!db_table_exists('payslip_details'))
-        return false;
-
-    $sql = "SELECT * FROM ".TB_PREF."payslip_details
-        WHERE payslip_id = ".db_escape((int)$payslip_id)."
-        ORDER BY display_order, detail_id";
-
-    return db_query($sql, 'could not retrieve payslip report lines');
 }
 
 /**

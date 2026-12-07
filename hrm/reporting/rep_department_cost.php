@@ -24,6 +24,7 @@ include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/hrm/includes/hrm_constants.inc');
 include_once($path_to_root.'/hrm/includes/hrm_db.inc');
+include_once($path_to_root.'/hrm/includes/db/hrm_report_queries_db.inc');
 
 /**
  * Print department cost report.
@@ -54,12 +55,6 @@ function print_department_cost_report() {
     if (!$table)
         return;
 
-    $emp_col = payslip_has_column($table, 'employee_id') ? 'employee_id' : 'emp_id';
-    $gross_col = payslip_has_column($table, 'gross_salary') ? 'gross_salary' : 'salary_amount';
-    $ded_col = payslip_has_column($table, 'total_deductions') ? 'total_deductions' : null;
-    $net_col = payslip_has_column($table, 'net_salary') ? 'net_salary' : 'payable_amount';
-    $from_col = payslip_has_column($table, 'from_date') ? 'from_date' : 'tran_date';
-
     $rep = new FrontReport(_('Department Cost Report'), 'DepartmentCost', user_pagesize(), 9, $orientation ? 'L' : 'P');
     $cols = array(0, 220, 320, 420, 520);
     $headers = array(_('Department'), _('Gross'), _('Deductions'), _('Net'));
@@ -71,26 +66,7 @@ function print_department_cost_report() {
     $rep->Info(array(0 => $comments), $cols, $headers, $aligns);
     $rep->NewPage();
 
-    $where = array(
-        payslip_non_voided_condition($table, 'p'),
-		payslip_period_overlap_condition($table, $month_start, $month_end, 'p')
-    );
-
-    if ($department_id > 0)
-        $where[] = "e.department_id = ".db_escape($department_id);
-
-    $sql = "SELECT COALESCE(d.department_name, 'Unassigned') department_name,
-        SUM(IFNULL(p.".$gross_col.",0)) gross_total,
-        SUM(IFNULL(".($ded_col ? 'p.'.$ded_col : '0').",0)) ded_total,
-        SUM(IFNULL(p.".$net_col.",0)) net_total
-        FROM ".TB_PREF.$table." p
-        JOIN ".TB_PREF."employees e ON e.employee_id = p.$emp_col
-        LEFT JOIN ".TB_PREF."departments d ON d.department_id = e.department_id
-        WHERE ".implode(' AND ', $where)."
-        GROUP BY d.department_name
-        ORDER BY d.department_name";
-
-    $res = db_query($sql, 'could not get department cost report rows');
+    $res = get_department_cost_report_rows($month_start, $month_end, $department_id);
     $dec = user_price_dec();
 
     if (!$res || db_num_rows($res) == 0) {

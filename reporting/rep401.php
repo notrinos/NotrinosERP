@@ -16,44 +16,11 @@ include_once($path_to_root . '/includes/session.inc');
 include_once($path_to_root . '/includes/date_functions.inc');
 include_once($path_to_root . '/includes/data_checks.inc');
 include_once($path_to_root . '/gl/includes/gl_db.inc');
+include_once($path_to_root.'/manufacturing/includes/db/production_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
 print_bill_of_material();
-
-/**
- * Fetch BOM rows with all display metadata and unit precision.
- *
- * @param string $from First parent product.
- * @param string $to Last parent product.
- * @return resource Database result.
- */
-function getTransactions($from, $to) {
-	$sql = "SELECT bom.parent,
-			bom.component,
-			component.description AS CompDescription,
-			parent.description AS ParentDescription,
-			units.decimals AS ComponentDecimals,
-			bom.quantity,
-			bom.loc_code,
-			bom.workcentre_added,
-			location.location_name AS LocationName,
-			workcentre.name AS WorkCentreName
-		FROM ".TB_PREF."bom bom
-		INNER JOIN ".TB_PREF."stock_master component ON component.stock_id=bom.component
-		LEFT JOIN ".TB_PREF."stock_master parent ON parent.stock_id=bom.parent
-		LEFT JOIN ".TB_PREF."item_units units ON units.abbr=component.units
-		LEFT JOIN ".TB_PREF."locations location ON location.loc_code=bom.loc_code
-		LEFT JOIN ".TB_PREF."workcentres workcentre ON workcentre.id=bom.workcentre_added
-		WHERE 1=1
-		AND bom.parent >= ".db_escape($from)."
-		AND bom.parent <= ".db_escape($to)."
-		ORDER BY
-			bom.parent,
-			bom.component";
-
-	return db_query($sql, 'No transactions were returned');
-}
 
 //----------------------------------------------------------------------------------------------------
 
@@ -88,7 +55,7 @@ function print_bill_of_material() {
 	$rep->Info($params, $cols, $headers, $aligns);
 	$rep->NewPage();
 
-	$res = getTransactions($frompart, $topart);
+	$res = get_bill_of_materials_report_rows($frompart, $topart);
 	$parent = '';
 	while ($trans=db_fetch($res)) {
 		if ($parent != $trans['parent']) {

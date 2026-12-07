@@ -21,47 +21,9 @@ include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/hrm/includes/hrm_constants.inc');
 include_once($path_to_root.'/hrm/includes/hrm_db.inc');
+include_once($path_to_root.'/hrm/includes/db/hrm_report_queries_db.inc');
 include_once($path_to_root.'/hrm/includes/hrm_security.inc');
 include_once($path_to_root.'/hrm/includes/db/employee_person_worker_db.inc');
-
-/**
- * Fetch attendance summary rows for report.
- *
- * @param int $year
- * @param int $month
- * @param int $department_id
- * @param string $employee_id
- * @return resource
- */
-function get_report_attendance_rows($year, $month, $department_id=0, $employee_id='') {
-    $where = array(
-        "YEAR(a.date) = ".db_escape((int)$year),
-        "MONTH(a.date) = ".db_escape((int)$month)
-    );
-
-    if ((int)$department_id > 0)
-        $where[] = "e.department_id = ".db_escape((int)$department_id);
-
-    if ($employee_id !== '' && $employee_id !== ALL_TEXT)
-        $where[] = "a.employee_id = ".db_escape($employee_id);
-
-    $sql = "SELECT
-            a.employee_id,
-            TRIM(CONCAT(COALESCE(e.first_name,''), ' ', COALESCE(e.last_name,''))) employee_name,
-            COALESCE(d.department_name, '') department_name,
-            SUM(CASE WHEN a.status = 0 THEN 1 ELSE 0 END) worked_days,
-            SUM(CASE WHEN a.status = 1 THEN 1 ELSE 0 END) absent_days,
-            SUM(IFNULL(a.overtime_hours, 0)) overtime_hours,
-            SUM(IFNULL(a.regular_hours, 0)) regular_hours
-        FROM ".TB_PREF."attendance a
-        LEFT JOIN ".TB_PREF."employees e ON e.employee_id = a.employee_id
-        LEFT JOIN ".TB_PREF."departments d ON d.department_id = e.department_id
-        WHERE ".implode(' AND ', $where)."
-        GROUP BY a.employee_id, employee_name, department_name
-        ORDER BY a.employee_id";
-
-    return db_query($sql, 'could not get attendance report rows');
-}
 
 /**
  * Render attendance report.

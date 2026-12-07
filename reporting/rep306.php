@@ -19,70 +19,11 @@ include_once($path_to_root . '/includes/banking.inc');
 include_once($path_to_root . '/gl/includes/gl_db.inc');
 include_once($path_to_root . '/inventory/includes/db/items_category_db.inc');
 include_once($path_to_root . '/purchasing/includes/db/suppliers_entity.inc');
+include_once($path_to_root.'/inventory/includes/db/stock_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
 print_inventory_purchase();
-
-function getTransactions($category, $location, $fromsupp, $item, $from, $to) {
-	$from = date2sql($from);
-	$to = date2sql($to);
-	$sql = "SELECT item.category_id,
-			category.description AS cat_description,
-			item.stock_id,
-			item.description, item.inactive,
-			move.loc_code,
-			supplier.supplier_id , IF(ISNULL(grn.rate), credit.rate, grn.rate) ex_rate,
-			supplier.supp_name AS supplier_name,
-			move.tran_date,
-			move.qty AS qty,
-			move.price
-		FROM ".TB_PREF."stock_moves move
-				LEFT JOIN ".TB_PREF."supp_trans credit ON credit.trans_no=move.trans_no AND credit.type=move.type
-				LEFT JOIN ".TB_PREF."grn_batch grn ON grn.id=move.trans_no AND 25=move.type
-				LEFT JOIN ".TB_PREF."suppliers supplier ON IFNULL(grn.supplier_id, credit.supplier_id)=supplier.supplier_id,
-			".TB_PREF."stock_master item,
-			".TB_PREF."stock_category category
-		WHERE item.stock_id=move.stock_id
-		AND item.category_id=category.category_id
-		AND move.tran_date>=".db_escape($from)."
-		AND move.tran_date<=".db_escape($to)."
-		AND (move.type=".ST_SUPPRECEIVE." OR move.type=".ST_SUPPCREDIT.")
-		AND (item.mb_flag='B' OR item.mb_flag='M')";
-		if ($category != 0)
-			$sql .= " AND item.category_id = ".db_escape($category);
-		if ($location != '')
-			$sql .= " AND move.loc_code = ".db_escape($location);
-		if ($fromsupp != '')
-			$sql .= " AND supplier.supplier_id = ".db_escape($fromsupp);
-		if ($item != '')
-			$sql .= " AND item.stock_id = ".db_escape($item);
-		$sql .= " ORDER BY item.category_id,
-			supplier.supp_name, item.stock_id, move.tran_date";
-	return db_query($sql, 'No transactions were returned');
-
-}
-
-function get_supp_inv_reference($supplier_id, $stock_id, $date) {
-	$sql = "SELECT trans.supp_reference
-		FROM ".TB_PREF."supp_trans trans,
-			".TB_PREF."supp_invoice_items line,
-			".TB_PREF."grn_batch batch,
-			".TB_PREF."grn_items item
-		WHERE trans.type=line.supp_trans_type
-		AND trans.trans_no=line.supp_trans_no
-		AND item.grn_batch_id=batch.id
-		AND item.item_code=line.stock_id
-		AND trans.supplier_id=".db_escape($supplier_id)."
-		AND line.stock_id=".db_escape($stock_id)."
-		AND trans.tran_date=".db_escape($date);
-	$result = db_query($sql, 'No transactions were returned');
-	$row = db_fetch_row($result);
-	if (isset($row[0]))
-		return $row[0];
-	else
-		return '';
-}
 
 //----------------------------------------------------------------------------------------------------
 
@@ -151,7 +92,7 @@ function print_inventory_purchase() {
 	$rep->Info($params, $cols, $headers, $aligns);
 	$rep->NewPage();
 
-	$res = getTransactions($category, $location, $fromsupp, $item, $from, $to);
+	$res = get_inventory_movement_report_transactions($category, $location, $fromsupp, $item, $from, $to);
 
 	$total = $total_supp = $grandtotal = 0.0;
 	$total_qty = 0.0;
@@ -210,7 +151,7 @@ function print_inventory_purchase() {
 		$curr = get_supplier_currency($trans['supplier_id']);
 		$trans['price'] *= $trans['ex_rate'];
 		$rep->NewLine();
-		$trans['supp_reference'] = get_supp_inv_reference($trans['supplier_id'], $trans['stock_id'], $trans['tran_date']);
+		$trans['supp_reference'] = get_stock_movement_report_supplier_reference($trans['supplier_id'], $trans['stock_id'], $trans['tran_date']);
 		$rep->fontSize -= 2;
 		$rep->TextCol(0, 1, $trans['stock_id']);
 		if ($fromsupp == ALL_TEXT) {

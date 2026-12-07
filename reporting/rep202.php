@@ -17,47 +17,13 @@ include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/gl/includes/gl_db.inc');
 include_once($path_to_root.'/purchasing/includes/db/suppliers_entity.inc');
+include_once($path_to_root.'/purchasing/includes/db/supplier_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
 print_aged_supplier_analysis();
 
 //----------------------------------------------------------------------------------------------------
-
-function get_invoices($supplier_id, $to, $all=true) {
-	$todate = date2sql($to);
-	$PastDueDays1 = get_company_pref('past_due_days');
-	$PastDueDays2 = 2 * $PastDueDays1;
-
-	// Revomed allocated from sql
-	if ($all)
-		$value = "(trans.ov_amount + trans.ov_gst + trans.ov_discount)";
-	else
-		$value = "IF (trans.type=".ST_SUPPINVOICE." OR trans.type=".ST_BANKDEPOSIT." OR (trans.type=".ST_JOURNAL." AND (trans.ov_amount + trans.ov_gst + trans.ov_discount)>0),  
-			(trans.ov_amount + trans.ov_gst + trans.ov_discount - trans.alloc),
-			(trans.ov_amount + trans.ov_gst + trans.ov_discount + trans.alloc))";
-	$due = "IF (trans.type=".ST_SUPPINVOICE." OR trans.type=".ST_SUPPCREDIT.",trans.due_date,trans.tran_date)";
-	$sql = "SELECT trans.type,
-		trans.reference,
-		trans.tran_date,
-		".$value." as Balance,
-		IF ((TO_DAYS(".db_escape($todate).") - TO_DAYS(".$due.")) > 0,".$value.",0) AS Due,
-		IF ((TO_DAYS(".db_escape($todate).") - TO_DAYS(".$due.")) > ".(int)$PastDueDays1.",".$value.",0) AS Overdue1,
-		IF ((TO_DAYS(".db_escape($todate).") - TO_DAYS({$due})) > {$PastDueDays2},{$value},0) AS Overdue2
-
-		FROM ".TB_PREF."suppliers supplier,
-			".TB_PREF."supp_trans trans
-
-		WHERE supplier.supplier_id = trans.supplier_id
-			AND trans.supplier_id = ".(int)$supplier_id."
-			AND trans.tran_date <= ".db_escape($todate)."
-			AND ABS(trans.ov_amount + trans.ov_gst + trans.ov_discount) > ".FLOAT_COMP_DELTA;
-	if (!$all)
-		$sql .= "AND ".$value." <> 0 ";
-	$sql .= " ORDER BY trans.tran_date";
-
-	return db_query($sql, 'The supplier details could not be retrieved');
-}
 
 //----------------------------------------------------------------------------------------------------
 
@@ -138,11 +104,7 @@ function print_aged_supplier_analysis() {
 	$pastdue1 = ($PastDueDays1 + 1).'-'.$PastDueDays2.' '._('Days');
 	$pastdue2 = _('Over').' '.$PastDueDays2.' '._('Days');
 
-	$sql = "SELECT supplier_id, supp_name AS name, curr_code, inactive FROM ".TB_PREF."suppliers";
-	if ($fromsupp != ALL_TEXT)
-		$sql .= " WHERE supplier_id=".db_escape($fromsupp);
-	$sql .= " ORDER BY supp_name";
-	$result = db_query($sql, 'The suppliers could not be retrieved');
+	$result = get_supplier_balance_report_suppliers($fromsupp);
 
 	while ($myrow=db_fetch($result)) {
 		if (!$convert && $currency != $myrow['curr_code'])
@@ -184,7 +146,7 @@ function print_aged_supplier_analysis() {
 			$rep->AmountCol($i + 3, $i + 4, $str[$i], $dec);
 		$rep->NewLine(1, 2);
 		if (!$summaryOnly) {
-			$res = get_invoices($myrow['supplier_id'], $to, $show_all);
+			$res = get_supplier_aged_report_invoices($myrow['supplier_id'], $to, $show_all);
 			if (db_num_rows($res)==0) {
 				$rep->Line($rep->row + 4);
 				$rep->NewLine(1, 2);

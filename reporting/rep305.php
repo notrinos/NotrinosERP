@@ -18,62 +18,11 @@ include_once($path_to_root . '/includes/data_checks.inc');
 include_once($path_to_root . '/includes/banking.inc');
 include_once($path_to_root . '/gl/includes/gl_db.inc');
 include_once($path_to_root . '/inventory/includes/db/items_category_db.inc');
+include_once($path_to_root.'/inventory/includes/db/stock_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
 print_grn_valuation();
-
-function getTransactions($from, $to) {
-	$from = date2sql($from);
-	$to = date2sql($to);
-
-	$sql = "SELECT grn.id batch_no,
-			grn.supplier_id, 
-			poline.*,
-			item.description,
-			grn_line.qty_recd,
-			grn_line.quantity_inv,
-			grn_line.id grn_item_id
-		FROM "
-			.TB_PREF."stock_master item,"
-			.TB_PREF."purch_order_details poline,"
-			.TB_PREF."grn_batch grn,"
-			.TB_PREF."grn_items grn_line
-		WHERE item.stock_id=poline.item_code
-		AND grn.purch_order_no=poline.order_no
-		AND grn.id = grn_line.grn_batch_id 
-		AND grn_line.po_detail_item = poline.po_detail_item
-		AND grn_line.qty_recd>0
-		AND grn.delivery_date>=".db_escape($from)."
-		AND grn.delivery_date<=".db_escape($to)."
-		AND item.mb_flag <>'F'
-		ORDER BY item.stock_id, grn.delivery_date";
-
-	return db_query($sql, 'No transactions were returned');
-
-}
-
-function getSuppInvDetails($grn_item_id) {
-	$sql = "SELECT
-			inv_line.supp_trans_no inv_no,
-			inv_line.quantity inv_qty,
-			inv.rate,
-			IF (inv.tax_included = 1, inv_line.unit_price - inv_line.unit_tax, inv_line.unit_price) inv_price
-			FROM "
-				.TB_PREF."grn_items grn_line,"
-				.TB_PREF."supp_trans inv,"
-				.TB_PREF."supp_invoice_items inv_line
-			WHERE grn_line.id = inv_line.grn_item_id
-			AND grn_line.po_detail_item = inv_line.po_detail_item_id
-			AND grn_line.item_code = inv_line.stock_id
-			AND inv.type = inv_line.supp_trans_type
-			AND inv.trans_no = inv_line.supp_trans_no
-			AND inv_line.supp_trans_type = 20
-			AND inv_line.grn_item_id = ".$grn_item_id."
-			ORDER BY inv_line.id asc";
-
-	return db_query($sql, 'No transactions were returned');
-}
 
 //----------------------------------------------------------------------------------------------------
 
@@ -109,7 +58,7 @@ function print_grn_valuation() {
 	$rep->Info($params, $cols, $headers, $aligns);
 	$rep->NewPage();
 
-	$res = getTransactions($from, $to);
+	$res = get_inventory_purchasing_report_receipts($from, $to);
 	$total = $qtotal = $grandtotal = 0.0;
 	$stock_id = '';
 	while ($trans=db_fetch($res)) {
@@ -134,7 +83,7 @@ function print_grn_valuation() {
 		$rep->TextCol(3, 4, $trans['batch_no']);
 
 		if ($trans['quantity_inv']) {
-			$suppinv = getSuppInvDetails($trans['grn_item_id']);
+			$suppinv = get_inventory_purchasing_report_invoices($trans['grn_item_id']);
 			while ($inv=db_fetch($suppinv)) {
 				$inv['inv_price'] *= $inv['rate'];
 				$rep->TextCol(4, 5, $inv['inv_no']);

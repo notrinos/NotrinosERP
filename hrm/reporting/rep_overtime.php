@@ -21,6 +21,7 @@ include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/hrm/includes/hrm_constants.inc');
 include_once($path_to_root.'/hrm/includes/hrm_db.inc');
+include_once($path_to_root.'/hrm/includes/db/hrm_report_queries_db.inc');
 include_once($path_to_root.'/hrm/includes/hrm_security.inc');
 include_once($path_to_root.'/hrm/includes/db/employee_person_worker_db.inc');
 
@@ -74,34 +75,8 @@ function print_overtime_report() {
     );
     $rep->NewPage();
 
-    $overtime_join = "LEFT JOIN ".TB_PREF."overtime ot ON ot.overtime_id = a.overtime_type_id";
-    if (db_table_exists('overtime_types'))
-        $overtime_join = "LEFT JOIN ".TB_PREF."overtime_types ot ON ot.overtime_id = a.overtime_type_id";
-
-    $where = array(
-        'YEAR(a.date) = '.db_escape($year),
-        'MONTH(a.date) >= '.db_escape($from_month),
-        'MONTH(a.date) <= '.db_escape($to_month),
-        'IFNULL(a.overtime_hours,0) > 0'
-    );
-
-    if ($employee_id !== '' && $employee_id !== ALL_TEXT)
-        $where[] = 'a.employee_id = '.db_escape($employee_id);
-
-    if ($department_id > 0)
-        $where[] = 'e.department_id = '.db_escape($department_id);
-
-    $sql = "SELECT a.employee_id,
-        TRIM(CONCAT(COALESCE(e.first_name,''), ' ', COALESCE(e.last_name,''))) employee_name,
-        a.date, a.regular_hours, a.overtime_hours, COALESCE(ot.overtime_name, '') overtime_name
-        FROM ".TB_PREF."attendance a
-        LEFT JOIN ".TB_PREF."employees e ON e.employee_id = a.employee_id
-        ".$overtime_join."
-        WHERE ".implode(' AND ', $where)."
-        ORDER BY a.employee_id, a.date";
-
     $dec = user_qty_dec();
-    $res = db_query($sql, 'could not get overtime report rows');
+    $res = get_overtime_report_rows($year, $from_month, $to_month, $employee_id, $department_id);
 
     if (!$res || db_num_rows($res) == 0) {
         $rep->TextCol(0, 3, _('No overtime rows found for selected criteria.'));

@@ -16,24 +16,13 @@ include_once($path_to_root . '/includes/session.inc');
 include_once($path_to_root . '/includes/date_functions.inc');
 include_once($path_to_root . '/includes/data_checks.inc');
 include_once($path_to_root . '/gl/includes/gl_db.inc');
+include_once($path_to_root.'/gl/includes/db/financial_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
 print_bank_transactions();
 
 //----------------------------------------------------------------------------------------------------
-
-function get_bank_transactions($from, $to, $account) {
-	$from = date2sql($from);
-	$to = date2sql($to);
-	$sql = "SELECT * FROM ".TB_PREF."bank_trans
-		WHERE bank_act = ".db_escape($account)."
-		AND trans_date >= ".db_escape($from)."
-		AND trans_date <= ".db_escape($to)."
-		ORDER BY trans_date, id";
-
-	return db_query($sql, "The transactions for '$account' could not be retrieved");
-}
 
 function print_bank_transactions() {
 	global $path_to_root, $systypes_array;
@@ -72,10 +61,7 @@ function print_bank_transactions() {
 
 	if ($orientation == 'L')
 		recalculate_cols($cols);
-	$sql = "SELECT id, bank_account_name, bank_curr_code, bank_account_number FROM ".TB_PREF."bank_accounts";
-	if ($acc !== ALL_TEXT)
-		$sql .= " WHERE id = ".db_escape($acc);
-	$result = db_query($sql, 'could not retreive bank accounts');
+	$result = get_bank_statement_report_accounts($acc);
 	while ($account=db_fetch($result)) {
 		$act = $account['bank_account_name'].' - '.$account['bank_curr_code'].' - '.$account['bank_account_number'];
 		$params =   array( 	0 => $comments,
@@ -90,7 +76,7 @@ function print_bank_transactions() {
 
 		$prev_balance = get_balance_before_for_bank_account($account['id'], $from);
 
-		$trans = get_bank_transactions($from, $to, $account['id']);
+		$trans = get_bank_statement_report_transactions($from, $to, $account['id']);
 
 		$rows = db_num_rows($trans);
 		if ($prev_balance != 0.0 || $rows != 0) {

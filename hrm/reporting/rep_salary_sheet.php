@@ -24,6 +24,7 @@ include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/hrm/includes/hrm_constants.inc');
 include_once($path_to_root.'/hrm/includes/hrm_db.inc');
+include_once($path_to_root.'/hrm/includes/db/hrm_report_queries_db.inc');
 include_once($path_to_root.'/hrm/includes/hrm_security.inc');
 include_once($path_to_root.'/hrm/includes/db/employee_person_worker_db.inc');
 
@@ -56,12 +57,6 @@ function print_salary_sheet_report() {
     if (!$table)
         return;
 
-    $emp_col = payslip_has_column($table, 'employee_id') ? 'employee_id' : 'emp_id';
-    $gross_col = payslip_has_column($table, 'gross_salary') ? 'gross_salary' : 'salary_amount';
-    $ded_col = payslip_has_column($table, 'total_deductions') ? 'total_deductions' : null;
-    $net_col = payslip_has_column($table, 'net_salary') ? 'net_salary' : 'payable_amount';
-    $date_col = payslip_has_column($table, 'from_date') ? 'from_date' : (payslip_has_column($table, 'tran_date') ? 'tran_date' : 'to_date');
-
     $rep = new FrontReport(_('Salary Sheet'), 'SalarySheet', user_pagesize(), 9, $orientation ? 'L' : 'P');
     $cols = array(0, 80, 220, 310, 380, 460, 520);
     $headers = array(_('Emp ID'), _('Employee Name'), _('Gross'), _('Deductions'), _('Net'), _('Reference'));
@@ -73,30 +68,8 @@ function print_salary_sheet_report() {
     $rep->Info(array(0 => $comments), $cols, $headers, $aligns);
     $rep->NewPage();
 
-    $where = array(
-        payslip_non_voided_condition($table, 'p'),
-		payslip_period_overlap_condition($table, $month_start, $month_end, 'p')
-    );
-
-    if ($employee_id !== '' && $employee_id !== ALL_TEXT)
-        $where[] = "p.$emp_col = ".db_escape($employee_id);
-
-    if ($department_id > 0)
-        $where[] = "e.department_id = ".db_escape($department_id);
-
-    $sql = "SELECT p.".$emp_col." employee_id,
-        TRIM(CONCAT(COALESCE(e.first_name,''), ' ', COALESCE(e.last_name,''))) employee_name,
-        p.".$gross_col." gross_salary,
-        ".($ded_col ? 'p.'.$ded_col : '0')." total_deductions,
-        p.$net_col net_salary,
-        p.reference
-        FROM ".TB_PREF.$table." p
-        LEFT JOIN ".TB_PREF."employees e ON e.employee_id = p.".$emp_col."
-        WHERE ".implode(' AND ', $where)."
-        ORDER BY p.".$emp_col;
-
     $dec = user_price_dec();
-    $res = db_query($sql, 'could not get salary sheet report rows');
+    $res = get_salary_sheet_report_rows($month_start, $month_end, $employee_id, $department_id);
 
     if (!$res || db_num_rows($res) == 0) {
         $rep->TextCol(0, 3, _('No salary sheet rows found for selected criteria.'));

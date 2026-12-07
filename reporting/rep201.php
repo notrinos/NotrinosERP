@@ -17,50 +17,11 @@ include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/gl/includes/gl_db.inc');
 include_once($path_to_root.'/purchasing/includes/db/suppliers_entity.inc');
+include_once($path_to_root.'/purchasing/includes/db/supplier_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
 print_supplier_balances();
-
-function get_open_balance($supplier_id, $to) {
-	if ($to)
-		$to = date2sql($to);
-
-	$sql = "SELECT SUM(IF(t.type = ".ST_SUPPINVOICE." OR (t.type IN (".ST_JOURNAL." , ".ST_BANKDEPOSIT.") AND t.ov_amount>0),
-		-abs(t.ov_amount + t.ov_gst + t.ov_discount), 0)) AS charges,";
-
-	$sql .= "SUM(IF(t.type != ".ST_SUPPINVOICE." AND NOT(t.type IN (".ST_JOURNAL." , ".ST_BANKDEPOSIT.") AND t.ov_amount>0),
-		abs(t.ov_amount + t.ov_gst + t.ov_discount) * -1, 0)) AS credits,";
-
-	$sql .= "SUM(IF(t.type != ".ST_SUPPINVOICE." AND NOT(t.type IN (".ST_JOURNAL." , ".ST_BANKDEPOSIT.") AND t.ov_amount>0), t.alloc * -1, t.alloc)) 
-		AS Allocated,";
-
-	$sql .= "SUM(IF(t.type = ".ST_SUPPINVOICE." OR (t.type IN (".ST_JOURNAL." , ".ST_BANKDEPOSIT.") AND t.ov_amount>0), 1, -1) *
-		(abs(t.ov_amount + t.ov_gst + t.ov_discount) - abs(t.alloc))) AS OutStanding
-		FROM ".TB_PREF."supp_trans t
-		WHERE t.supplier_id = ".db_escape($supplier_id);
-	if ($to)
-		$sql .= " AND t.tran_date < ".db_escape($to);
-	$sql .= " GROUP BY supplier_id";
-
-	$result = db_query($sql, 'No transactions were returned');
-	return db_fetch($result);
-}
-
-function getTransactions($supplier_id, $from, $to) {
-	$sql = "SELECT *,
-				(ov_amount + ov_gst + ov_discount) AS TotalAmount,
-				alloc AS Allocated,
-				((type = ".ST_SUPPINVOICE.") AND due_date < ".db_escape($to).") AS OverDue
-			FROM ".TB_PREF."supp_trans
-			WHERE tran_date >= '".date2sql($from)."' AND tran_date <= '".date2sql($to)."' 
-				AND supplier_id = ".db_escape($supplier_id)." AND ov_amount != 0
-				ORDER BY tran_date";
-
-	$result = db_query($sql, 'No transactions were returned');
-
-	return $result;
-}
 
 //----------------------------------------------------------------------------------------------------
 
@@ -119,18 +80,14 @@ function print_supplier_balances() {
 	$total = array();
 	$grandtotal = array(0, 0, 0, 0);
 
-	$sql = "SELECT supplier_id, supp_name AS name, curr_code, inactive FROM ".TB_PREF."suppliers";
-	if ($fromsupp != ALL_TEXT)
-		$sql .= " WHERE supplier_id=".db_escape($fromsupp);
-	$sql .= " ORDER BY supp_name";
-	$result = db_query($sql, 'The suppliers could not be retrieved');
+	$result = get_supplier_balance_report_suppliers($fromsupp);
 
 	while ($myrow=db_fetch($result)) {
 		if (!$convert && $currency != $myrow['curr_code'])
 			continue;
 		$accumulate = 0;
 		$rate = $convert ? get_exchange_rate_from_home_currency($myrow['curr_code'], Today()) : 1;
-		$bal = get_open_balance($myrow['supplier_id'], $from);
+		$bal = get_supplier_balance_report_opening($myrow['supplier_id'], $from);
 		$init = array();
 		$bal['charges'] = isset($bal['charges']) ? $bal['charges'] : 0;
 		$bal['credits'] = isset($bal['credits']) ? $bal['credits'] : 0;
@@ -145,7 +102,7 @@ function print_supplier_balances() {
 		}	
 		else	
 			$init[3] = round2($bal['OutStanding']*$rate, $dec);
-		$res = getTransactions($myrow['supplier_id'], $from, $to);
+		$res = get_supplier_balance_report_transactions($myrow['supplier_id'], $from, $to);
 		if ($no_zeros && db_num_rows($res) == 0)
 			continue;
 

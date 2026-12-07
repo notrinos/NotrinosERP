@@ -21,6 +21,7 @@ include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/hrm/includes/hrm_constants.inc');
 include_once($path_to_root.'/hrm/includes/hrm_db.inc');
+include_once($path_to_root.'/hrm/includes/db/hrm_report_queries_db.inc');
 include_once($path_to_root.'/hrm/includes/hrm_security.inc');
 include_once($path_to_root.'/hrm/includes/db/employee_person_worker_db.inc');
 
@@ -55,38 +56,7 @@ function print_employee_list_report() {
     $rep->Info(array(0 => $comments), $cols, $headers, $aligns);
     $rep->NewPage();
 
-    $where = array('1=1');
-
-    if ($department_id > 0)
-        $where[] = "e.department_id = ".db_escape($department_id);
-
-    if ($position_id > 0)
-        $where[] = "e.position_id = ".db_escape($position_id);
-
-    if ($grade_id > 0)
-        $where[] = "e.grade_id = ".db_escape($grade_id);
-
-    if ($status_filter === 'active')
-        $where[] = "e.inactive = 0";
-    elseif ($status_filter === 'inactive')
-        $where[] = "e.inactive = 1";
-    elseif (!$show_inactive)
-        $where[] = "e.inactive = 0";
-
-    $sql = "SELECT e.employee_id,
-        TRIM(CONCAT(COALESCE(e.first_name,''), ' ', COALESCE(e.last_name,''))) employee_name,
-        COALESCE(d.department_name, '') department_name,
-        COALESCE(p.position_name, '') position_name,
-        COALESCE(g.grade_name, '') grade_name,
-        e.inactive
-        FROM ".TB_PREF."employees e
-        LEFT JOIN ".TB_PREF."departments d ON d.department_id = e.department_id
-        LEFT JOIN ".TB_PREF."positions p ON p.position_id = e.position_id
-        LEFT JOIN ".TB_PREF."pay_grades g ON g.grade_id = e.grade_id
-        WHERE ".implode(' AND ', $where)."
-        ORDER BY e.employee_id";
-
-    $res = db_query($sql, 'could not get employee list report rows');
+    $res = get_employee_list_report_rows($department_id, $position_id, $grade_id, $status_filter, $show_inactive);
 
     if (!$res || db_num_rows($res) == 0) {
         $rep->TextCol(0, 3, _('No employees found for selected criteria.'));

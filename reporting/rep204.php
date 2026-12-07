@@ -17,39 +17,11 @@ include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/gl/includes/gl_db.inc');
 include_once($path_to_root.'/purchasing/includes/db/suppliers_entity.inc');
+include_once($path_to_root.'/purchasing/includes/db/supplier_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
 print_outstanding_GRN();
-
-function getTransactions($fromsupp) {
-	$sql = "SELECT grn.id,
-			order_no,
-			grn.supplier_id,
-			supplier.supp_name,
-			item.item_code,
-			item.description,
-			qty_recd,
-			quantity_inv,
-			std_cost_unit,
-			act_price,
-			unit_price
-		FROM ".TB_PREF."grn_items item,
-			".TB_PREF."grn_batch grn,
-			".TB_PREF."purch_order_details poline,
-			".TB_PREF."suppliers supplier
-		WHERE grn.supplier_id=supplier.supplier_id
-		AND grn.id = item.grn_batch_id
-		AND item.po_detail_item = poline.po_detail_item
-		AND qty_recd-quantity_inv!=0";
-
-	if ($fromsupp != ALL_TEXT)
-		$sql .= " AND grn.supplier_id =".db_escape($fromsupp);
-
-	$sql .= " ORDER BY grn.supplier_id,	grn.id";
-
-	return db_query($sql, 'No transactions were returned');
-}
 
 //----------------------------------------------------------------------------------------------------
 
@@ -89,7 +61,7 @@ function print_outstanding_GRN() {
 	$Tot_Val = 0;
 	$Supplier = '';
 	$SuppTot_Val = 0;
-	$res = getTransactions($fromsupp);
+	$res = get_outstanding_receipts_report_rows($fromsupp);
 
 	while ($GRNs = db_fetch($res)) {
 		$dec2 = get_qty_dec($GRNs['item_code']);

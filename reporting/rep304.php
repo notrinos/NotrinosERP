@@ -19,59 +19,11 @@ include_once($path_to_root . '/includes/banking.inc');
 include_once($path_to_root . '/gl/includes/gl_db.inc');
 include_once($path_to_root . '/inventory/includes/db/items_category_db.inc');
 include_once($path_to_root . '/sales/includes/db/debtors_master_entity.inc');
+include_once($path_to_root.'/inventory/includes/db/stock_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
 print_inventory_sales();
-
-function getTransactions($category, $location, $fromcust, $from, $to, $show_service) {
-	$from = date2sql($from);
-	$to = date2sql($to);
-
-	$sql = "SELECT item.category_id,
-			category.description AS cat_description,
-			item.stock_id,
-			item.description, item.inactive,
-			item.mb_flag,
-			move.loc_code,
-			trans.debtor_no,
-			debtor.name AS debtor_name,
-			move.tran_date,
-			SUM(-move.qty) AS qty,
-			SUM(-move.qty*move.price) AS amt,
-			SUM(-IF(move.standard_cost <> 0, move.qty * move.standard_cost, move.qty *item.material_cost)) AS cost
-		FROM ".TB_PREF."stock_master item,
-			".TB_PREF."stock_category category,
-			".TB_PREF."debtor_trans trans,
-			".TB_PREF."debtors_master debtor,
-			".TB_PREF."stock_moves move
-		WHERE item.stock_id=move.stock_id
-		AND item.category_id=category.category_id
-		AND trans.debtor_no=debtor.debtor_no
-		AND move.type=trans.type
-		AND move.trans_no=trans.trans_no
-		AND move.tran_date>=".db_escape($from)."
-		AND move.tran_date<=".db_escape($to)."
-		AND (trans.type=".ST_CUSTDELIVERY." OR move.type=".ST_CUSTCREDIT.")";
-
-	if (!$show_service)
-		$sql .= " AND (item.mb_flag='B' OR item.mb_flag='M')";
-	else
-		$sql .= " AND item.mb_flag<>'F'";
-	if ($category != 0)
-		$sql .= " AND item.category_id = ".db_escape($category);
-
-	if ($location != '')
-		$sql .= " AND move.loc_code = ".db_escape($location);
-
-	if ($fromcust != '')
-		$sql .= " AND debtor.debtor_no = ".db_escape($fromcust);
-
-	$sql .= " GROUP BY item.stock_id, debtor.name ORDER BY item.category_id,
-		item.stock_id, debtor.name";
-
-	return db_query($sql, 'No transactions were returned');
-}
 
 //----------------------------------------------------------------------------------------------------
 
@@ -137,7 +89,7 @@ function print_inventory_sales() {
 	$rep->Info($params, $cols, $headers, $aligns);
 	$rep->NewPage();
 
-	$res = getTransactions($category, $location, $fromcust, $from, $to, $show_service);
+	$res = get_inventory_sales_report_transactions($category, $location, $fromcust, $from, $to, $show_service);
 	$total = $grandtotal = 0.0;
 	$total1 = $grandtotal1 = 0.0;
 	$total2 = $grandtotal2 = 0.0;

@@ -18,84 +18,11 @@ include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/gl/includes/gl_db.inc');
 include_once($path_to_root.'/sales/includes/db/areas_entity.inc');
 include_once($path_to_root.'/sales/includes/db/debtors_master_entity.inc');
+include_once($path_to_root.'/sales/includes/db/customer_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
 print_customer_balances();
-
-function get_open_balance($debtorno, $to) {
-	if($to)
-		$to = date2sql($to);
-	$sql = "SELECT SUM(IF(t.type = ".ST_SALESINVOICE." OR (t.type IN (".ST_JOURNAL." , ".ST_BANKPAYMENT.") AND t.ov_amount>0),
-             -abs(IF(t.prep_amount, t.prep_amount, t.ov_amount + t.ov_gst + t.ov_freight + t.ov_freight_tax + t.ov_discount)), 0)) AS charges,";
-
-	$sql .= "SUM(IF(t.type != ".ST_SALESINVOICE." AND NOT(t.type IN (".ST_JOURNAL." , ".ST_BANKPAYMENT.") AND t.ov_amount>0),
-             abs(t.ov_amount + t.ov_gst + t.ov_freight + t.ov_freight_tax + t.ov_discount) * -1, 0)) AS credits,";		
-
-    $sql .= "SUM(IF(t.type != ".ST_SALESINVOICE." AND NOT(t.type IN (".ST_JOURNAL." , ".ST_BANKPAYMENT.")), t.alloc * -1, t.alloc)) AS Allocated,";
-
- 	$sql .=	"SUM(IF(t.type = ".ST_SALESINVOICE." OR (t.type IN (".ST_JOURNAL." , ".ST_BANKPAYMENT.") AND t.ov_amount>0), 1, -1) *
-			(IF(t.prep_amount, t.prep_amount, abs(t.ov_amount + t.ov_gst + t.ov_freight + t.ov_freight_tax + t.ov_discount)) - abs(t.alloc))) AS OutStanding
-		FROM ".TB_PREF."debtor_trans t
-    	WHERE t.debtor_no = ".db_escape($debtorno)
-		." AND t.type <> ".ST_CUSTDELIVERY;
-	if ($to)
-		$sql .= " AND t.tran_date < ".db_escape($to);
-	$sql .= " GROUP BY debtor_no";
-
-	$result = db_query($sql, 'No transactions were returned');
-	return db_fetch($result);
-}
-
-function get_transactions($debtorno, $from, $to) {
-	$from = date2sql($from);
-	$to = date2sql($to);
-
-	$sign = "IF(trans.type IN(".implode(',',  array(ST_CUSTCREDIT,ST_CUSTPAYMENT,ST_BANKDEPOSIT))."), -1, 1)";
-
-	$allocated_from =
-		"(SELECT trans_type_from as trans_type, trans_no_from as trans_no, date_alloc, sum(amt) amount
-		FROM ".TB_PREF."cust_allocations alloc
-		WHERE person_id=".db_escape($debtorno)."
-		AND date_alloc <= ".db_escape($to)."
-		GROUP BY trans_type_from, trans_no_from) alloc_from";
-	$allocated_to =
-		"(SELECT trans_type_to as trans_type, trans_no_to as trans_no, date_alloc, sum(amt) amount
-		FROM ".TB_PREF."cust_allocations alloc
-		WHERE person_id=".db_escape($debtorno)."
-		AND date_alloc <= ".db_escape($to)."
-		GROUP BY trans_type_to, trans_no_to) alloc_to";
-
-	$sql = "SELECT trans.*, comments.memo_,
-		".$sign."*IF(trans.prep_amount, trans.prep_amount, trans.ov_amount + trans.ov_gst + trans.ov_freight + trans.ov_freight_tax + trans.ov_discount)
-            AS TotalAmount,
-        ".$sign."*IFNULL(alloc_from.amount, alloc_to.amount) AS Allocated,
-		((trans.type = ".ST_SALESINVOICE.")    AND trans.due_date < ".db_escape($to).") AS OverDue
-		FROM ".TB_PREF."debtor_trans trans
-		LEFT JOIN ".TB_PREF."voided voided ON trans.type=voided.type AND trans.trans_no=voided.id
-		LEFT JOIN ".TB_PREF."comments comments ON trans.type=comments.type AND trans.trans_no=comments.id
-		LEFT JOIN ".$allocated_from." ON alloc_from.trans_type = trans.type AND alloc_from.trans_no = trans.trans_no
-		LEFT JOIN ".$allocated_to." ON alloc_to.trans_type = trans.type AND alloc_to.trans_no = trans.trans_no
-		WHERE trans.tran_date >= ".db_escape($from)."
-		AND trans.tran_date <= ".db_escape($to)."
-		AND trans.debtor_no = ".db_escape($debtorno);
-	$sql .= " AND trans.type <> ".ST_CUSTDELIVERY;
-	$sql .= " AND ISNULL(voided.id)
-		ORDER BY trans.tran_date ";
-	
-	return db_query($sql, 'No transactions were returned');
-}
-
-function get_customer_reference ($order_number) {
-
-	$sql = "SELECT customer_ref FROM ".TB_PREF."sales_orders WHERE order_no = ".db_escape($order_number)." AND trans_type=".ST_SALESORDER;
-
-	$result = db_query($sql, 'No Transcation were returned');
-
-	$val = db_fetch($result);
-
-	return $val['customer_ref'];
-}
 
 //----------------------------------------------------------------------------------------------------
 
@@ -163,28 +90,7 @@ function print_customer_balances() {
 
 	$grandtotal = array(0, 0, 0, 0);
 
-	$sql = "SELECT d.debtor_no, name, curr_code, d.inactive FROM ".TB_PREF."debtors_master d
-		INNER JOIN ".TB_PREF."cust_branch b 
-		ON d.debtor_no=b.debtor_no
-		INNER JOIN ".TB_PREF."areas a 
-		ON b.area = a.area_code
-		INNER JOIN ".TB_PREF."salesman s 
-		ON b.salesman=s.salesman_code";
-	if ($fromcust != ALL_TEXT )
-		$sql .= " WHERE d.debtor_no=".db_escape($fromcust);
-	elseif ($area != 0) {
-		if ($folk != 0)
-			$sql .= " WHERE s.salesman_code=".db_escape($folk)."
-				AND a.area_code=".db_escape($area);
-		else
-			$sql .= " WHERE a.area_code=".db_escape($area);
-	}
-	elseif ($folk != 0 )
-		$sql .= " WHERE s.salesman_code=".db_escape($folk);
-
-	$sql .= " GROUP BY d.debtor_no ORDER BY name";
-
-	$result = db_query($sql, 'The customers could not be retrieved');
+	$result = get_customer_detailed_balance_report_customers($fromcust, $folk, $area);
 
 	$tot_cur_cr = 0;
 	$tot_cur_db = 0;
@@ -195,7 +101,7 @@ function print_customer_balances() {
 			continue;
 
 		$rate = $convert ? get_exchange_rate_from_home_currency($myrow['curr_code'], Today()) : 1;
-		$bal = get_open_balance($myrow['debtor_no'], $from);
+		$bal = get_customer_detailed_balance_report_opening($myrow['debtor_no'], $from);
 		$init = array();
 		$curr_db = $bal ? round2(abs($bal['charges'] * $rate), $dec) : 0; // db
 		$curr_cr = $bal ? round2(abs($bal['credits'] * $rate), $dec) : 0; // cr
@@ -203,7 +109,7 @@ function print_customer_balances() {
 		$curr_open = $curr_db-$curr_cr;                        // balance
 		$tot_open += $curr_open;
 
-		$res = get_transactions($myrow['debtor_no'], $from, $to);
+		$res = get_customer_detailed_balance_report_transactions($myrow['debtor_no'], $from, $to);
 
 		if (db_num_rows($res) == 0 && !$no_zeros) {
 			$rep->TextCol(0, 1, $myrow['name']);

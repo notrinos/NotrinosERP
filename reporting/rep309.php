@@ -18,42 +18,11 @@ include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/includes/banking.inc');
 include_once($path_to_root.'/gl/includes/gl_db.inc');
 include_once($path_to_root.'/inventory/includes/db/items_category_db.inc');
+include_once($path_to_root.'/inventory/includes/db/stock_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
 print_inventory_sales();
-
-function getTransactions($category, $from, $to) {
-	$sql = "SELECT item.category_id,
-			category.description AS cat_description,
-			item.stock_id,
-			item.description,
-			line.unit_price * trans.rate AS unit_price,
-			SUM(IF(line.debtor_trans_type = ".ST_CUSTCREDIT.", -line.quantity, line.quantity)) AS quantity
-		FROM ".TB_PREF."stock_master item,
-			".TB_PREF."stock_category category,
-			".TB_PREF."debtor_trans trans,
-			".TB_PREF."debtor_trans_details line
-		WHERE line.stock_id = item.stock_id
-		AND item.category_id=category.category_id
-		AND line.debtor_trans_type=trans.type
-		AND line.debtor_trans_no=trans.trans_no
-		AND trans.tran_date>='".date2sql($from)."'
-		AND trans.tran_date<='".date2sql($to)."'
-		AND line.quantity<>0
-		AND item.mb_flag <>'F'
-		AND (line.debtor_trans_type = ".ST_SALESINVOICE." OR line.debtor_trans_type = ".ST_CUSTCREDIT.")";
-		if ($category != 0)
-			$sql .= " AND item.category_id = ".db_escape($category);
-		$sql .= " GROUP BY item.category_id,
-			category.description,
-			item.stock_id,
-			item.description,
-			line.unit_price
-		ORDER BY item.category_id, item.stock_id, line.unit_price";
-	
-	return db_query($sql, 'No transactions were returned');
-}
 
 //----------------------------------------------------------------------------------------------------
 
@@ -97,7 +66,7 @@ function print_inventory_sales() {
 	$rep->Info($params, $cols, $headers, $aligns);
 	$rep->NewPage();
 
-	$res = getTransactions($category, $from, $to);
+	$res = get_inventory_sales_history_report_transactions($category, $from, $to);
 	$total = 0.0;
 	$grandtotal = 0.0;
 	$catt = '';

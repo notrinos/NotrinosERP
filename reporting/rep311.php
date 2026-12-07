@@ -34,6 +34,7 @@ include_once($path_to_root . '/inventory/includes/db/serial_numbers_db.inc');
 include_once($path_to_root . '/inventory/includes/db/stock_batches_db.inc');
 include_once($path_to_root . '/inventory/includes/db/serial_audit_db.inc');
 include_once($path_to_root . '/manufacturing/includes/db/production_traceability_db.inc');
+include_once($path_to_root.'/inventory/includes/db/stock_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
@@ -109,7 +110,7 @@ function print_forward_trace_report($search_text, $params, $orientation, $destin
 	global $path_to_root, $systypes_array;
 
 	// Find the batch
-	$batch = find_batch_by_text($search_text);
+	$batch = find_traceability_report_batch($search_text);
 	if (!$batch) {
 		print_traceability_no_data_report(
 			_('Forward Traceability Report'),
@@ -219,7 +220,7 @@ function print_reverse_trace_report($search_text, $params, $orientation, $destin
 	global $path_to_root, $systypes_array;
 
 	// Find the serial
-	$serial = find_serial_by_text($search_text);
+	$serial = find_traceability_report_serial($search_text);
 	if (!$serial) {
 		print_traceability_no_data_report(
 			_('Reverse Traceability Report'),
@@ -312,7 +313,7 @@ function print_serial_lifecycle_report($search_text, $params, $orientation, $des
 	global $path_to_root, $systypes_array;
 
 	// Find the serial
-	$serial = find_serial_by_text($search_text);
+	$serial = find_traceability_report_serial($search_text);
 	if (!$serial) {
 		print_traceability_no_data_report(
 			_('Serial Lifecycle Report'),
@@ -414,44 +415,4 @@ function print_traceability_no_data_report($title, $params, $orientation, $desti
 	$rep->NewLine();
 	$rep->TextCol(0, 1, _('No traceability records found for the selected input.'));
 	$rep->End();
-}
-
-/**
- * Find a serial number by text search (serial_no across all items).
- *
- * @param string $search_text  Serial number text to find
- * @return array|false  Serial record or false
- */
-function find_serial_by_text($search_text) {
-	if (empty($search_text))
-		return false;
-
-	$sql = "SELECT sn.*, sm.description AS item_description
-		FROM " . TB_PREF . "serial_numbers sn
-		INNER JOIN " . TB_PREF . "stock_master sm ON sn.stock_id = sm.stock_id
-		WHERE sn.serial_no = " . db_escape($search_text) . "
-		LIMIT 1";
-	$result = db_query($sql, 'could not find serial');
-	$row = db_fetch($result);
-	return $row ? $row : false;
-}
-
-/**
- * Find a batch by text search (batch_no across all items).
- *
- * @param string $search_text  Batch number text to find
- * @return array|false  Batch record or false
- */
-function find_batch_by_text($search_text) {
-	if (empty($search_text))
-		return false;
-
-	$sql = "SELECT sb.*, sm.description AS item_description
-		FROM " . TB_PREF . "stock_batches sb
-		INNER JOIN " . TB_PREF . "stock_master sm ON sb.stock_id = sm.stock_id
-		WHERE sb.batch_no = " . db_escape($search_text) . "
-		LIMIT 1";
-	$result = db_query($sql, 'could not find batch');
-	$row = db_fetch($result);
-	return $row ? $row : false;
 }

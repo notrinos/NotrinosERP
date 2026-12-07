@@ -156,3 +156,19 @@ function get_sql_for_fixed_assets($show_inactive = false) {
 
 	return $sql;
 }
+
+/** Fixed asset valuation report last location. */
+function get_fixed_asset_valuation_report_last_location($stock_id, $end_date) {
+
+	$sql = "SELECT loc_code FROM ".TB_PREF."stock_moves WHERE stock_id = ".db_escape($stock_id)." AND tran_date <= '".date2sql($end_date)."' ORDER BY tran_date DESC LIMIT 1";
+	$res = db_query($sql, 'No stock moves were returned');
+	$row = db_fetch_row($res);
+	return is_array($row) ? $row[0] : false;
+}
+
+/** Read the fixed assets selected for the valuation report. */
+function get_fixed_asset_valuation_report_rows()
+{
+	$sql = get_sql_for_fixed_assets(false);
+	return db_query($sql, 'No transactions were returned');
+}

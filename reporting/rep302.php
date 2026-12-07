@@ -18,85 +18,11 @@ include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/gl/includes/gl_db.inc');
 include_once($path_to_root.'/inventory/includes/db/items_category_db.inc');
 include_once($path_to_root.'/includes/db/manufacturing_db.inc');
+include_once($path_to_root.'/inventory/includes/db/stock_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
 print_inventory_planning();
-
-function getTransactions($category, $location) {
-	$sql = "SELECT item.category_id,
-			category.description AS cat_description,
-			item.stock_id,
-			item.description, item.inactive,
-			unit.decimals AS qty_dec,
-			COALESCE(qoh.loc_code, '') AS loc_code,
-			COALESCE(qoh.quantity, 0) AS qty_on_hand
-		FROM ".TB_PREF."stock_master item
-		INNER JOIN ".TB_PREF."stock_category category
-			ON item.category_id=category.category_id
-		LEFT JOIN ".TB_PREF."item_units unit ON unit.abbr=item.units
-		LEFT JOIN (
-			SELECT stock_id, MIN(loc_code) AS loc_code, SUM(qty) AS quantity
-			FROM ".TB_PREF."stock_moves";
-	if ($location != 'all')
-		$sql .= " WHERE loc_code=".db_escape($location);
-	$sql .= " GROUP BY stock_id
-		) qoh ON qoh.stock_id=item.stock_id";
-	if ($location != 'all')
-		$sql .= " LEFT JOIN (
-			SELECT DISTINCT stock_id FROM ".TB_PREF."stock_moves
-		) moved ON moved.stock_id=item.stock_id";
-	$sql .= " WHERE 1=1
-		AND (item.mb_flag='B' OR item.mb_flag='M')";
-	if ($category != 0)
-		$sql .= " AND item.category_id = ".db_escape($category);
-	if ($location != 'all')
-		$sql .= " AND (moved.stock_id IS NULL OR qoh.stock_id IS NOT NULL)";
-	$sql .= " ORDER BY item.category_id,
-		item.stock_id";
-
-	return db_query($sql, 'No transactions were returned');
-
-}
-
-/**
- * Load five sales periods for every selected item in one aggregate query.
- *
- * @param int $category Inventory category, or zero for all categories.
- * @param string $location Location code, or "all" for all locations.
- * @return array Period quantities keyed by stock ID.
- */
-function getPeriods($category, $location) {
-	$date5 = date('Y-m-d');
-	$date4 = date('Y-m-d',mktime(0,0,0,date('m'),1,date('Y')));
-	$date3 = date('Y-m-d',mktime(0,0,0,date('m')-1,1,date('Y')));
-	$date2 = date('Y-m-d',mktime(0,0,0,date('m')-2,1,date('Y')));
-	$date1 = date('Y-m-d',mktime(0,0,0,date('m')-3,1,date('Y')));
-	$date0 = date('Y-m-d',mktime(0,0,0,date('m')-4,1,date('Y')));
-
-	$sql = "SELECT move.stock_id, move.loc_code,
-				SUM(CASE WHEN tran_date >= ".db_escape($date0)." AND tran_date < ".db_escape($date1)." THEN -qty ELSE 0 END) AS prd0,
-				SUM(CASE WHEN tran_date >= ".db_escape($date1)." AND tran_date < ".db_escape($date2)." THEN -qty ELSE 0 END) AS prd1,
-				SUM(CASE WHEN tran_date >= ".db_escape($date2)." AND tran_date < ".db_escape($date3)." THEN -qty ELSE 0 END) AS prd2,
-				SUM(CASE WHEN tran_date >= ".db_escape($date3)." AND tran_date < ".db_escape($date4)." THEN -qty ELSE 0 END) AS prd3,
-				SUM(CASE WHEN tran_date >= ".db_escape($date4)." AND tran_date <= ".db_escape($date5)." THEN -qty ELSE 0 END) AS prd4
-			FROM ".TB_PREF."stock_moves move
-			INNER JOIN ".TB_PREF."stock_master item ON item.stock_id=move.stock_id
-			WHERE move.tran_date >= ".db_escape($date0)." AND move.tran_date <= ".db_escape($date5)."
-			AND (move.type=13 OR move.type=11)
-			AND (item.mb_flag='B' OR item.mb_flag='M')";
-	if ($category != 0)
-		$sql .= " AND item.category_id=".db_escape($category);
-	if ($location != 'all')
-		$sql .= " AND move.loc_code=".db_escape($location);
-	$sql .= " GROUP BY move.stock_id, move.loc_code";
-
-	$result = db_query($sql, 'No transactions were returned');
-	$periods = array();
-	while ($row = db_fetch($result))
-		$periods[$row['stock_id']][$row['loc_code']] = $row;
-	return $periods;
-}
 
 //----------------------------------------------------------------------------------------------------
 
@@ -152,9 +78,9 @@ function print_inventory_planning() {
 	$rep->Info($params, $cols, $headers, $aligns);
 	$rep->NewPage();
 
-	$res = getTransactions($category, $location);
+	$res = get_inventory_planning_report_items($category, $location);
 	$availability = get_inventory_availability_maps($category, $location);
-	$periods = getPeriods($category, $location);
+	$periods = get_inventory_planning_report_periods($category, $location);
 	$catt = '';
 	while ($trans=db_fetch($res)) {
 		if ($catt != $trans['cat_description']) {

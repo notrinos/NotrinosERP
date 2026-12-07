@@ -17,36 +17,13 @@ include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/sales/includes/sales_db.inc');
 include_once($path_to_root.'/includes/db/crm_contacts_db.inc');
+include_once($path_to_root.'/sales/includes/db/customer_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
 print_statements();
 
 //----------------------------------------------------------------------------------------------------
-
-function getTransactions($debtorno, $date, $show_also_allocated) {
-	$sql = "SELECT trans.type,
-		trans.trans_no,
-		trans.order_,
-		trans.reference,
-		trans.tran_date,
-		trans.due_date,
-		IF(prep_amount, prep_amount, ov_amount + ov_gst + ov_freight + ov_freight_tax + ov_discount) AS TotalAmount,
-		alloc AS Allocated,
-		((trans.type = ".ST_SALESINVOICE.") AND due_date < ".db_escape($date).") AS OverDue
-		FROM ".TB_PREF."debtor_trans trans
-		LEFT JOIN ".TB_PREF."voided as v
-			ON trans.trans_no=v.id AND trans.type=v.type
-		WHERE tran_date <= ".db_escape($date)." AND debtor_no = ".db_escape($debtorno)."
-			AND trans.type <> ".ST_CUSTDELIVERY." AND ISNULL(v.date_)
-			AND ABS(ABS(ov_amount) + ov_gst + ov_freight + ov_freight_tax + ov_discount) > ". FLOAT_COMP_DELTA;
-	
-	if (!$show_also_allocated)
-		$sql .= " AND ABS(IF(prep_amount, prep_amount, ABS(ov_amount) + ov_gst + ov_freight + ov_freight_tax + ov_discount) - alloc) > ". FLOAT_COMP_DELTA;
-	$sql .= " ORDER BY tran_date";
-
-	return db_query($sql, 'No transactions were returned');
-}
 
 //----------------------------------------------------------------------------------------------------
 
@@ -79,12 +56,7 @@ function print_statements() {
 	if ($orientation == 'L')
 		recalculate_cols($cols);
 
-	$sql = "SELECT debtor_no, name AS DebtorName, address, tax_id, curr_code, curdate() AS tran_date FROM ".TB_PREF."debtors_master";
-	if ($customer != ALL_TEXT)
-		$sql .= " WHERE debtor_no = ".db_escape($customer);
-	else
-		$sql .= " ORDER by name";
-	$result = db_query($sql, 'The customers could not be retrieved');
+	$result = get_customer_statement_report_customers($customer);
 
 	while ($myrow=db_fetch($result)) {
 		if ($currency != ALL_TEXT && $myrow['curr_code'] != $currency)
@@ -94,7 +66,7 @@ function print_statements() {
 
 		$myrow['order_'] = '';
 
-		$TransResult = getTransactions($myrow['debtor_no'], $date, $show_also_allocated);
+		$TransResult = get_customer_statement_report_transactions($myrow['debtor_no'], $date, $show_also_allocated);
 		$baccount = get_default_bank_account($myrow['curr_code']);
 		$params['bankaccount'] = $baccount['id'];
 		if (db_num_rows($TransResult) == 0)

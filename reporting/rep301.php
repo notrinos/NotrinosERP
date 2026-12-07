@@ -17,111 +17,11 @@ include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/gl/includes/gl_db.inc');
 include_once($path_to_root.'/inventory/includes/db/items_category_db.inc');
+include_once($path_to_root.'/inventory/includes/db/stock_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
 print_inventory_valuation_report();
-
-/**
- * Load average movement costs for every item selected by the report.
- *
- * @param int $category Inventory category, or zero for all categories.
- * @param string $location Location code, or 'all' for all locations.
- * @param string|null $to_date Report end date.
- * @return array Average costs keyed by stock ID.
- */
-function get_inventory_average_costs($category, $location, $to_date) {
-	if ($to_date == null)
-		$to_date = Today();
-
-	$to_date = date2sql($to_date);
-	$sql = "SELECT move.stock_id,
-			SUM(move.qty) AS total_qty,
-			SUM(move.qty * IFNULL(CASE
-				WHEN move.type IN (".ST_SUPPRECEIVE.", ".ST_SUPPCREDIT.") THEN
-					move.price * IF(supplier.supplier_id > 0,
-						IF(ISNULL(grn.rate), credit.rate, grn.rate), 1)
-				ELSE move.standard_cost
-			END, 0)) AS total_cost
-		FROM ".TB_PREF."stock_moves move
-		INNER JOIN ".TB_PREF."stock_master item ON item.stock_id=move.stock_id
-		LEFT JOIN ".TB_PREF."supp_trans credit
-			ON credit.trans_no=move.trans_no AND credit.type=move.type
-		LEFT JOIN ".TB_PREF."grn_batch grn
-			ON grn.id=move.trans_no AND move.type=".ST_SUPPRECEIVE."
-		LEFT JOIN ".TB_PREF."suppliers supplier
-			ON IFNULL(grn.supplier_id, credit.supplier_id)=supplier.supplier_id
-		WHERE move.tran_date <= ".db_escape($to_date)."
-			AND move.standard_cost > 0.001
-			AND move.qty <> 0
-			AND move.type <> ".ST_LOCTRANSFER."
-			AND item.mb_flag <> 'D' AND item.mb_flag <> 'F'";
-
-	if ($category != 0)
-		$sql .= " AND item.category_id = ".db_escape($category);
-	if ($location != 'all')
-		$sql .= " AND move.loc_code = ".db_escape($location);
-
-	$sql .= " GROUP BY move.stock_id";
-	$result = db_query($sql, 'No standard cost transactions were returned');
-	$costs = array();
-	while ($row = db_fetch($result))
-		$costs[$row['stock_id']] = $row['total_qty'] == 0 ? 0 : $row['total_cost'] / $row['total_qty'];
-
-	return $costs;
-}
-
-/**
- * Fetch the inventory valuation rows and unit precision in one query.
- *
- * @param int $category Inventory category, or zero for all categories.
- * @param string $location Location code, or 'all' for all locations.
- * @param string $date Report end date.
- * @return resource Database result.
- */
-function getTransactions($category, $location, $date) {
-
-	$dec = user_qty_dec();
-	$sql = "SELECT item.category_id,
-			category.description AS cat_description,
-			item.stock_id,
-			item.units,
-			item.description, item.inactive,
-			move.loc_code,
-			units.decimals,
-			SUM(move.qty) AS QtyOnHand, 
-			item.material_cost AS UnitCost,
-			SUM(move.qty) * item.material_cost AS ItemTotal 
-			FROM "
-			.TB_PREF."stock_master item,"
-			.TB_PREF."stock_category category,"
-			.TB_PREF."stock_moves move,"
-			.TB_PREF."item_units units
-		WHERE item.stock_id=move.stock_id
-		AND item.category_id=category.category_id
-		AND item.mb_flag<>'D' AND mb_flag <> 'F' 
-		AND move.tran_date <= ".db_escape(date2sql($date))."
-		AND item.units = units.abbr";
-		if ($category != 0)
-			$sql .= " AND item.category_id = ".db_escape($category);
-		if ($location != 'all')
-			$sql .= " AND move.loc_code = ".db_escape($location);
-		$sql .= "
-		GROUP BY item.category_id,
-			category.description, ";
-		if ($location != 'all')
-			$sql .= "move.loc_code, ";
-		$sql .= "item.stock_id,
-			item.units,
-			item.description,
-			item.inactive,
-			item.material_cost,
-			units.decimals
-		HAVING ROUND(SUM(move.qty), IF(units.decimals <> -1, units.decimals, ".(int)$dec.")) != 0";
-		$sql .= " ORDER BY item.category_id, item.stock_id";
-
-	return db_query($sql, 'No transactions were returned');
-}
 
 //----------------------------------------------------------------------------------------------------
 
@@ -169,7 +69,7 @@ function print_inventory_valuation_report() {
 	$rep->Info($params, $cols, $headers, $aligns);
 	$rep->NewPage();
 
-	$res = getTransactions($category, $location, $date);
+	$res = get_inventory_valuation_report_transactions($category, $location, $date);
 	$average_costs = array();
 	if (isset($SysPrefs->use_costed_values) && $SysPrefs->use_costed_values == 1)
 		$average_costs = get_inventory_average_costs($category, $location, $date);

@@ -16,43 +16,15 @@ include_once($path_to_root.'/includes/session.inc');
 include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/sales/includes/sales_db.inc');
+include_once($path_to_root.'/sales/includes/db/customer_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
-
-function get_invoice_range($from, $to, $currency=false) {
-	global $SysPrefs;
-
-	$ref = ($SysPrefs->print_invoice_no() == 1 ? 'trans_no' : 'reference');
-
-	$sql = "SELECT trans.trans_no, trans.reference FROM ".TB_PREF."debtor_trans trans LEFT JOIN ".TB_PREF."voided voided ON trans.type=voided.type AND trans.trans_no=voided.id";
-
-	if ($currency !== false)
-		$sql .= " LEFT JOIN ".TB_PREF."debtors_master cust ON trans.debtor_no=cust.debtor_no";
-
-	$sql .= " WHERE trans.type=".ST_SALESINVOICE
-		." AND ISNULL(voided.id)"
-		." AND trans.trans_no BETWEEN ".db_escape($from)." AND ".db_escape($to);			
-
-	if ($currency !== false)
-		$sql .= " AND cust.curr_code=".db_escape($currency);
-
-	$sql .= " ORDER BY trans.tran_date, trans.".$ref;
-
-	return db_query($sql, 'Could not retrieve invoice range');
-}
 
 print_invoices();
 
 //----------------------------------------------------------------------------------------------------
 
 // Fetch bank account details by bank name (used for XRPL overrides)
-function get_bank_account_by_name($name) {
-    $sql = "SELECT * FROM ".TB_PREF."bank_accounts WHERE bank_name = ".db_escape($name);
-    $result = db_query($sql, "could not retrieve bank account");
-    $row = db_fetch($result);
-    return $row ? $row : false;
-}
-
 //----------------------------------------------------------------------------------------------------
 
 function print_invoices() {
@@ -96,7 +68,7 @@ function print_invoices() {
 		recalculate_cols($cols);
 
 	$range = Array();
-	$range = $currency == ALL_TEXT ? get_invoice_range($from, $to) : get_invoice_range($from, $to, $currency);;
+	$range = $currency == ALL_TEXT ? get_invoice_report_range($from, $to) : get_invoice_report_range($from, $to, $currency);;
 
 	while($row = db_fetch($range)) {
 		if (!exists_customer_trans(ST_SALESINVOICE, $row['trans_no']))

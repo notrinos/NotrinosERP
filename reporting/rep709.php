@@ -16,54 +16,11 @@ include_once($path_to_root.'/includes/session.inc');
 include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/gl/includes/gl_db.inc');
+include_once($path_to_root.'/gl/includes/db/financial_report_queries_db.inc');
 
 //------------------------------------------------------------------
 
 print_tax_report();
-
-function getTaxTransactions($from, $to) {
-	$fromdate = date2sql($from);
-	$todate = date2sql($to);
-
-	$sql = "SELECT tt.name as taxname, taxrec.*, taxrec.amount*ex_rate AS amount,
-				taxrec.net_amount*ex_rate AS net_amount,
-				IF(taxrec.trans_type=".ST_BANKPAYMENT." OR taxrec.trans_type=".ST_BANKDEPOSIT.", 
-					IF(gl.person_type_id<>".PT_MISC.", gl.memo_, gl.person_id), 
-					IF(ISNULL(supp.supp_name), debt.name, supp.supp_name)) as name,
-				branch.br_name
-		FROM ".TB_PREF."trans_tax_details taxrec
-		LEFT JOIN ".TB_PREF."tax_types tt
-			ON taxrec.tax_type_id=tt.id
-		LEFT JOIN ".TB_PREF."gl_trans gl 
-			ON taxrec.trans_type=gl.type AND taxrec.trans_no=gl.type_no AND gl.amount<>0 AND
-			gl.amount=taxrec.amount AND
-			(tt.purchasing_gl_code=gl.account OR tt.sales_gl_code=gl.account)
-		LEFT JOIN ".TB_PREF."supp_trans strans
-			ON taxrec.trans_no=strans.trans_no AND taxrec.trans_type=strans.type
-		LEFT JOIN ".TB_PREF."suppliers as supp ON strans.supplier_id=supp.supplier_id
-		LEFT JOIN ".TB_PREF."debtor_trans dtrans
-			ON taxrec.trans_no=dtrans.trans_no AND taxrec.trans_type=dtrans.type
-		LEFT JOIN ".TB_PREF."debtors_master as debt ON dtrans.debtor_no=debt.debtor_no
-		LEFT JOIN ".TB_PREF."cust_branch as branch ON dtrans.branch_code=branch.branch_code
-		WHERE (taxrec.amount <> 0 OR taxrec.net_amount <> 0)
-			AND !ISNULL(taxrec.reg_type)
-			AND taxrec.tran_date >= ".db_escape($fromdate)."
-			AND taxrec.tran_date <= ".db_escape($todate)."
-		ORDER BY taxrec.trans_type, taxrec.tran_date, taxrec.trans_no, taxrec.ex_rate";
-
-	return db_query($sql, 'No transactions were returned');
-}
-
-function getTaxTypes() {
-	$sql = "SELECT * FROM ".TB_PREF."tax_types ORDER BY id";
-	return db_query($sql, 'No transactions were returned');
-}
-
-function getTaxInfo($id) {
-	$sql = "SELECT * FROM ".TB_PREF."tax_types WHERE id=".(int)$id;
-	$result = db_query($sql, 'No transactions were returned');
-	return db_fetch($result);
-}
 
 //----------------------------------------------------------------------------------------------------
 
@@ -89,7 +46,7 @@ function print_tax_report() {
 
 	$summary = $summaryOnly == 1 ? _('Summary Only') : _('Detailed Report');
 
-	$res = getTaxTypes();
+	$res = get_tax_report_types();
 	$taxes[0] = array('in'=>0, 'out'=>0, 'taxin'=>0, 'taxout'=>0);
 
 	while ($tax=db_fetch($res))
@@ -114,7 +71,7 @@ function print_tax_report() {
 	
 	$totalnet = 0.0;
 	$totaltax = 0.0;
-	$transactions = getTaxTransactions($from, $to);
+	$transactions = get_tax_report_transactions($from, $to);
 
 	while ($trans=db_fetch($transactions)) {
 		if (in_array($trans['trans_type'], array(ST_CUSTCREDIT,ST_SUPPINVOICE)) || ($trans['trans_type'] == ST_JOURNAL && $trans['reg_type'] == TR_INPUT)) {
@@ -183,7 +140,7 @@ function print_tax_report() {
 	$taxtotal = 0;
 	foreach( $taxes as $id=>$sum) {
 		if ($id) {
-			$tx = getTaxInfo($id);
+			$tx = get_tax_report_type($id);
 			$rep->TextCol(0, 1, $tx['name'].' '.number_format2($tx['rate'], $dec) . '%');
 		}
 		else

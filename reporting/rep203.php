@@ -17,28 +17,11 @@ include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/gl/includes/gl_db.inc');
 include_once($path_to_root.'/purchasing/includes/db/suppliers_entity.inc');
+include_once($path_to_root.'/purchasing/includes/db/supplier_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
 print_payment_report();
-
-function getTransactions($supplier, $date) {
-	$date = date2sql($date);
-	$dec = user_price_dec();
-
-	$sql = "SELECT  supp_reference, tran_date, due_date, trans_no, type, rate,
-			(ABS( ov_amount) + ABS( ov_gst) -  alloc) AS Balance,
-			(ABS( ov_amount) + ABS( ov_gst) ) AS TranTotal
-		FROM ".TB_PREF."supp_trans
-		WHERE  supplier_id = ".db_escape($supplier)."
-		AND ROUND(ABS( ov_amount),".(int)$dec.") + ROUND(ABS( ov_gst),".(int)$dec.") - 
-		ROUND( alloc,".(int)$dec.") != 0
-		AND  tran_date <=".db_escape($date)."
-		ORDER BY  type,
-			 trans_no";
-
-	return db_query($sql, 'No transactions were returned');
-}
 
 //----------------------------------------------------------------------------------------------------
 
@@ -93,19 +76,13 @@ function print_payment_report() {
 	$total = array();
 	$grandtotal = array(0, 0);
 
-	$sql = "SELECT supplier_id, supp_name AS name, curr_code, s.inactive, pt.terms FROM ".TB_PREF."suppliers s, ".TB_PREF."payment_terms pt
-		WHERE ";
-	if ($fromsupp != ALL_TEXT)
-		$sql .= "supplier_id=".db_escape($fromsupp)." AND ";
-	$sql .= "s.payment_terms = pt.terms_indicator
-		ORDER BY supp_name";
-	$result = db_query($sql, 'The customers could not be retrieved');
+	$result = get_supplier_payment_report_suppliers($fromsupp);
 
 	while ($myrow=db_fetch($result)) {
 		if (!$convert && $currency != $myrow['curr_code'])
 			continue;
 
-		$res = getTransactions($myrow['supplier_id'], $to);
+		$res = get_supplier_payment_report_transactions($myrow['supplier_id'], $to);
 		if ($no_zeros && db_num_rows($res) == 0)
 			continue;
 

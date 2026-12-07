@@ -21,6 +21,7 @@ include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/hrm/includes/hrm_constants.inc');
 include_once($path_to_root.'/hrm/includes/hrm_db.inc');
+include_once($path_to_root.'/hrm/includes/db/hrm_report_queries_db.inc');
 include_once($path_to_root.'/hrm/includes/hrm_security.inc');
 include_once($path_to_root.'/hrm/includes/db/employee_person_worker_db.inc');
 
@@ -56,29 +57,7 @@ function print_document_expiry_report() {
     $rep->Info(array(0 => $comments), $cols, $headers, $aligns);
     $rep->NewPage();
 
-    $where = array('d.expiry_date IS NOT NULL');
-
-    if (is_date($from_date))
-        $where[] = 'd.expiry_date >= '.db_escape(date2sql($from_date));
-
-    if (is_date($to_date))
-        $where[] = 'd.expiry_date <= '.db_escape(date2sql($to_date));
-
-    if ($doc_type_id > 0)
-        $where[] = 'd.doc_type_id = '.db_escape($doc_type_id);
-
-    if ($department_id > 0)
-        $where[] = 'e.department_id = '.db_escape($department_id);
-
-    $sql = "SELECT d.*, t.type_name, e.first_name, e.last_name, e.employee_id,
-        TRIM(CONCAT(COALESCE(e.first_name,''), ' ', COALESCE(e.last_name,''))) employee_name
-        FROM ".TB_PREF."employee_documents d
-        LEFT JOIN ".TB_PREF."document_types t ON t.doc_type_id = d.doc_type_id
-        LEFT JOIN ".TB_PREF."employees e ON e.employee_id = d.employee_id
-        WHERE ".implode(' AND ', $where)."
-        ORDER BY d.expiry_date ASC, e.employee_id";
-
-    $res = db_query($sql, 'could not get document expiry report rows');
+    $res = get_document_expiry_report_rows($from_date, $to_date, $doc_type_id, $department_id);
 
     if (!$res || db_num_rows($res) == 0) {
         $rep->TextCol(0, 3, _('No expiring documents found for selected criteria.'));

@@ -17,33 +17,11 @@ include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/gl/includes/gl_db.inc');
 include_once($path_to_root.'/includes/ui/ui_view.inc');
+include_once($path_to_root.'/gl/includes/db/financial_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
 print_audit_trail();
-
-function get_user_trans($from, $to, $type, $user) {
-	$fromdate = date2sql($from).' 00:00:00';
-	$todate = date2sql($to).' 23:59.59';
-
-	$sql = "SELECT a.*, 
-		SUM(IF(ISNULL(g.amount), NULL, IF(g.amount > 0, g.amount, 0))) AS amount,
-		u.login_id,
-		UNIX_TIMESTAMP(a.stamp) as unix_stamp
-		FROM ".TB_PREF."audit_trail AS a JOIN ".TB_PREF."users AS u
-		LEFT JOIN ".TB_PREF."gl_trans AS g ON (g.type_no=a.trans_no
-			AND g.type=a.type)
-		WHERE a.user = u.id ";
-	if ($type != -1)
-		$sql .= "AND a.type=".(int)$type." ";
-	if ($user != -1)	
-		$sql .= "AND a.user=".db_escape($user)." ";
-	$sql .= "AND a.stamp >= ".db_escape($fromdate)."
-			AND a.stamp <= ".db_escape($todate)."
-		GROUP BY a.trans_no,a.gl_seq,a.stamp	
-		ORDER BY a.stamp,a.gl_seq";
-	return db_query($sql, 'No transactions were returned');
-}
 
 //----------------------------------------------------------------------------------------------------
 
@@ -86,7 +64,7 @@ function print_audit_trail() {
 	$rep->Info($params, $cols, $headers, $aligns);
 	$rep->NewPage();
 
-	$trans = get_user_trans($from, $to, $systype, $user);
+	$trans = get_audit_trail_report_transactions($from, $to, $systype, $user);
 
 	$tot_amount = 0;
 	while ($myrow=db_fetch($trans)) {

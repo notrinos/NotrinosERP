@@ -17,38 +17,11 @@ include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/gl/includes/gl_db.inc');
 include_once($path_to_root.'/sales/includes/db/debtors_master_entity.inc');
+include_once($path_to_root.'/sales/includes/db/customer_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
 print_aged_customer_analysis();
-
-function get_invoices($customer_id, $to, $all=true) {
-	$todate = date2sql($to);
-	$PastDueDays1 = get_company_pref('past_due_days');
-	$PastDueDays2 = 2 * $PastDueDays1;
-
-	$sign = "IF(`type` IN(".implode(',',  array(ST_CUSTCREDIT,ST_CUSTPAYMENT,ST_BANKDEPOSIT))."), -1, 1)";
-	$value = $sign."*(IF(trans.prep_amount, trans.prep_amount,
-		ABS(trans.ov_amount + trans.ov_gst + trans.ov_freight + trans.ov_freight_tax + trans.ov_discount)) ".($all ? '' : "- trans.alloc").")";
-	$due = "IF (type=".ST_SALESINVOICE.", due_date, tran_date)";
-
-	$sql = "SELECT type, reference, tran_date,
-		".$value." as Balance,
-		IF ((TO_DAYS(".db_escape($todate).") - TO_DAYS(".$due.")) >= 0,".$value.",0) AS Due,
-		IF ((TO_DAYS(".db_escape($todate).") - TO_DAYS(".$due.")) >= ".(int)$PastDueDays1.",".$value.",0) AS Overdue1,
-		IF ((TO_DAYS(".db_escape($todate).") - TO_DAYS({$due})) >= {$PastDueDays2},{$value},0) AS Overdue2
-
-		FROM ".TB_PREF."debtor_trans trans
-
-		WHERE type <> ".ST_CUSTDELIVERY."
-			AND debtor_no = ".(int)$customer_id." 
-			AND tran_date <= ".db_escape($todate)."
-			AND ABS(".$value.") > " . FLOAT_COMP_DELTA;
-
-	$sql .= "ORDER BY tran_date";
-
-	return db_query($sql, 'The customer transactions could not be retrieved');
-}
 
 //----------------------------------------------------------------------------------------------------
 
@@ -121,11 +94,7 @@ function print_aged_customer_analysis() {
 
 	$total = array(0, 0, 0, 0, 0);
 
-	$sql = "SELECT debtor_no, name, curr_code, inactive FROM ".TB_PREF."debtors_master";
-	if ($fromcust != ALL_TEXT)
-		$sql .= " WHERE debtor_no=".db_escape($fromcust);
-	$sql .= " ORDER BY name";
-	$result = db_query($sql, 'The customers could not be retrieved');
+	$result = get_customer_balance_report_customers($fromcust);
 
 	while ($myrow=db_fetch($result)) {
 		if (!$convert && $currency != $myrow['curr_code'])
@@ -166,7 +135,7 @@ function print_aged_customer_analysis() {
 			$rep->AmountCol($i + 3, $i + 4, $str[$i], $dec);
 		$rep->NewLine(1, 2);
 		if (!$summaryOnly) {
-			$res = get_invoices($myrow['debtor_no'], $to, $show_all);
+			$res = get_customer_aged_report_invoices($myrow['debtor_no'], $to, $show_all);
 			if (db_num_rows($res)==0)
 				continue;
 			$rep->Line($rep->row + 4);

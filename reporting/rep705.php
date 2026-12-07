@@ -17,52 +17,13 @@ include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/gl/includes/gl_db.inc');
 include_once($path_to_root.'/admin/db/tags_db.inc');
+include_once($path_to_root.'/gl/includes/db/financial_report_queries_db.inc');
 
 check_page_security('SA_GLANALYTIC');
 
 print_annual_expense_breakdown();
 
 //----------------------------------------------------------------------------------------------------
-
-function getPeriods($yr, $mo, $account, $dimension, $dimension2, $thousands) {
-	$date13 = date('Y-m-d',mktime(0,0,0,$mo+1,1,$yr));
-	$date12 = date('Y-m-d',mktime(0,0,0,$mo,1,$yr));
-	$date11 = date('Y-m-d',mktime(0,0,0,$mo-1,1,$yr));
-	$date10 = date('Y-m-d',mktime(0,0,0,$mo-2,1,$yr));
-	$date09 = date('Y-m-d',mktime(0,0,0,$mo-3,1,$yr));
-	$date08 = date('Y-m-d',mktime(0,0,0,$mo-4,1,$yr));
-	$date07 = date('Y-m-d',mktime(0,0,0,$mo-5,1,$yr));
-	$date06 = date('Y-m-d',mktime(0,0,0,$mo-6,1,$yr));
-	$date05 = date('Y-m-d',mktime(0,0,0,$mo-7,1,$yr));
-	$date04 = date('Y-m-d',mktime(0,0,0,$mo-8,1,$yr));
-	$date03 = date('Y-m-d',mktime(0,0,0,$mo-9,1,$yr));
-	$date02 = date('Y-m-d',mktime(0,0,0,$mo-10,1,$yr));
-	$date01 = date('Y-m-d',mktime(0,0,0,$mo-11,1,$yr));
-
-	$sql = "SELECT SUM(CASE WHEN tran_date >= ".db_escape($date01)." AND tran_date < ".db_escape($date02)." THEN amount / ".(int)$thousands." ELSE 0 END) AS per01,
-		SUM(CASE WHEN tran_date >= ".db_escape($date02)." AND tran_date < ".db_escape($date03)." THEN amount / ".(int)$thousands." ELSE 0 END) AS per02,
-		SUM(CASE WHEN tran_date >= ".db_escape($date03)." AND tran_date < ".db_escape($date04)." THEN amount / ".(int)$thousands." ELSE 0 END) AS per03,
-		SUM(CASE WHEN tran_date >= ".db_escape($date04)." AND tran_date < ".db_escape($date05)." THEN amount / ".(int)$thousands." ELSE 0 END) AS per04,
-		SUM(CASE WHEN tran_date >= ".db_escape($date05)." AND tran_date < ".db_escape($date06)." THEN amount / ".(int)$thousands." ELSE 0 END) AS per05,
-		SUM(CASE WHEN tran_date >= ".db_escape($date06)." AND tran_date < ".db_escape($date07)." THEN amount / ".(int)$thousands." ELSE 0 END) AS per06,
-		SUM(CASE WHEN tran_date >= ".db_escape($date07)." AND tran_date < ".db_escape($date08)." THEN amount / ".(int)$thousands." ELSE 0 END) AS per07,
-		SUM(CASE WHEN tran_date >= ".db_escape($date08)." AND tran_date < ".db_escape($date09)." THEN amount / ".(int)$thousands." ELSE 0 END) AS per08,
-		SUM(CASE WHEN tran_date >= ".db_escape($date09)." AND tran_date < ".db_escape($date10)." THEN amount / ".(int)$thousands." ELSE 0 END) AS per09,
-		SUM(CASE WHEN tran_date >= ".db_escape($date10)." AND tran_date < ".db_escape($date11)." THEN amount / ".(int)$thousands." ELSE 0 END) AS per10,
-		SUM(CASE WHEN tran_date >= ".db_escape($date11)." AND tran_date < ".db_escape($date12)." THEN amount / ".(int)$thousands." ELSE 0 END) AS per11,
-		SUM(CASE WHEN tran_date >= ".db_escape($date12)." AND tran_date < ".db_escape($date13)." THEN amount / ".(int)$thousands." ELSE 0 END) AS per12,
-		SUM(CASE WHEN tran_date >= ".db_escape($date01)." AND tran_date < ".db_escape($date13)." THEN amount / {$thousands} ELSE 0 END) AS pertotal
-		FROM ".TB_PREF."gl_trans
-		WHERE account=".db_escape($account);
-	if ($dimension != 0)
-		$sql .= " AND dimension_id = ".($dimension<0?0:db_escape($dimension));
-	if ($dimension2 != 0)
-		$sql .= " AND dimension2_id = ".($dimension2<0?0:db_escape($dimension2));
-
-	$result = db_query($sql, 'Transactions for account $account could not be calculated');
-
-	return db_fetch($result);
-}
 
 //----------------------------------------------------------------------------------------------------
 
@@ -80,7 +41,7 @@ function display_type ($type, $typename, $yr, $mo, $convert, &$dec, &$rep, $dime
 			if (!is_record_in_tags($tags, TAG_ACCOUNT, $account['account_code']))
 				continue;
 		}	
-		$bal = getPeriods($yr, $mo, $account['account_code'], $dimension, $dimension2, $thousands);
+		$bal = get_annual_expense_report_periods($yr, $mo, $account['account_code'], $dimension, $dimension2, $thousands);
 		if (!$bal['per01'] && !$bal['per02'] && !$bal['per03'] && !$bal['per04'] &&	!$bal['per05'] && !$bal['per06'] && !$bal['per07'] && !$bal['per08'] && !$bal['per09'] && !$bal['per10'] && !$bal['per11'] && !$bal['per12'])
 			continue;
 	
@@ -180,9 +141,7 @@ function print_annual_expense_breakdown() {
 	//------------0--1---2----3----4----5----6----7----8----10---11---12---13---14---15---16-
 
 	// from now
-	$sql = "SELECT begin, end, YEAR(end) AS yr, MONTH(end) AS mo FROM ".TB_PREF."fiscal_year WHERE id=".db_escape($year);
-	$result = db_query($sql, 'could not get fiscal year');
-	$row = db_fetch($result);
+	$row = get_annual_expense_report_year($year);
 	
 	$year = sql2date($row['begin']).' - '.sql2date($row['end']);
 	$yr = $row['yr'];

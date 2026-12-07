@@ -18,56 +18,11 @@ include_once($path_to_root . '/includes/ui/ui_input.inc');
 include_once($path_to_root . '/includes/data_checks.inc');
 include_once($path_to_root . '/gl/includes/gl_db.inc');
 include_once($path_to_root . '/inventory/includes/inventory_db.inc');
+include_once($path_to_root.'/inventory/includes/db/stock_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
 inventory_movements();
-
-/**
- * Fetch item metadata and all movement quantities in one conditional aggregate.
- *
- * Opening and closing quantities retain the voided-transaction exclusion used by
- * get_qoh_on_date(), while period movements retain the report's existing behavior.
- *
- * @param int $category Inventory category, or zero for all categories.
- * @param string $location Location code, or an empty string for all locations.
- * @param string $from_date Period start date.
- * @param string $to_date Period end date.
- * @return resource Database result.
- */
-function fetch_inventory_movements($category, $location, $from_date, $to_date) {
-	$from_sql = date2sql($from_date == null ? Today() : $from_date);
-	$to_sql = date2sql($to_date == null ? Today() : $to_date);
-	$opening_sql = date2sql(add_days($from_date == null ? Today() : $from_date, -1));
-
-	$sql = "SELECT stock.stock_id, stock.description AS name,
-			stock.category_id, stock.units, cat.description,
-			units.decimals,
-			SUM(CASE WHEN voided.id IS NULL AND move.tran_date <= ".db_escape($opening_sql)."
-				THEN move.qty ELSE 0 END) AS opening_qty,
-			SUM(CASE WHEN move.tran_date >= ".db_escape($from_sql)." AND move.tran_date <= ".db_escape($to_sql)."
-				AND move.qty > 0 THEN move.qty ELSE 0 END) AS inward_qty,
-			-SUM(CASE WHEN move.tran_date >= ".db_escape($from_sql)." AND move.tran_date <= ".db_escape($to_sql)."
-				AND move.qty < 0 THEN move.qty ELSE 0 END) AS outward_qty,
-			SUM(CASE WHEN voided.id IS NULL AND move.tran_date <= ".db_escape($to_sql)."
-				THEN move.qty ELSE 0 END) AS closing_qty
-		FROM ".TB_PREF."stock_master stock
-		LEFT JOIN ".TB_PREF."stock_category cat ON stock.category_id=cat.category_id
-		LEFT JOIN ".TB_PREF."item_units units ON units.abbr=stock.units
-		LEFT JOIN ".TB_PREF."stock_moves move ON move.stock_id=stock.stock_id";
-	if ($location != '')
-		$sql .= " AND move.loc_code=".db_escape($location);
-	$sql .= " LEFT JOIN ".TB_PREF."voided voided
-		ON voided.type=move.type AND voided.id=move.trans_no
-		WHERE stock.mb_flag <> 'D' AND stock.mb_flag <> 'F'";
-	if ($category != 0)
-		$sql .= " AND cat.category_id = ".db_escape($category);
-	$sql .= " GROUP BY stock.stock_id, stock.description, stock.category_id,
-			stock.units, cat.description, units.decimals
-		ORDER BY stock.category_id, stock.stock_id";
-
-	return db_query($sql, 'No transactions were returned');
-}
 
 //----------------------------------------------------------------------------------------------------
 

@@ -20,36 +20,9 @@ include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/hrm/includes/hrm_constants.inc');
 include_once($path_to_root.'/hrm/includes/hrm_db.inc');
+include_once($path_to_root.'/hrm/includes/db/hrm_report_queries_db.inc');
 include_once($path_to_root.'/hrm/includes/hrm_security.inc');
 include_once($path_to_root.'/hrm/includes/db/employee_person_worker_db.inc');
-
-/**
- * Fetch leave balance rows by report parameters.
- *
- * @param int $year
- * @param string $employee_id
- * @param int $leave_id
- * @return resource
- */
-function get_report_leave_balance_rows($year, $employee_id='', $leave_id=0) {
-    $where = array('lb.fiscal_year = '.db_escape((int)$year));
-
-    if ($employee_id !== '' && $employee_id !== ALL_TEXT)
-        $where[] = 'lb.employee_id = '.db_escape($employee_id);
-
-    if ((int)$leave_id > 0)
-        $where[] = 'lb.leave_id = '.db_escape((int)$leave_id);
-
-    $sql = "SELECT lb.*, lt.leave_name,
-        TRIM(CONCAT(COALESCE(e.first_name,''), ' ', COALESCE(e.last_name,''))) employee_name
-        FROM ".TB_PREF."leave_balances lb
-        LEFT JOIN ".TB_PREF."leave_types lt ON lt.leave_id = lb.leave_id
-        LEFT JOIN ".TB_PREF."employees e ON e.employee_id = lb.employee_id
-        WHERE ".implode(' AND ', $where)."
-        ORDER BY lb.employee_id, lt.leave_name";
-
-    return db_query($sql, 'could not get leave balance report rows');
-}
 
 /**
  * Render leave balance report.

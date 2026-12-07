@@ -23,28 +23,13 @@ include_once($path_to_root . '/includes/session.inc');
 include_once($path_to_root . '/includes/date_functions.inc');
 include_once($path_to_root . '/includes/data_checks.inc');
 include_once($path_to_root . '/gl/includes/gl_db.inc');
+include_once($path_to_root.'/gl/includes/db/financial_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
 print_bank_transactions_reconcile();
 
 //----------------------------------------------------------------------------------------------------
-
-function get_bank_transactions($from, $to, $account) {
-	$from = date2sql($from);
-	$to = date2sql($to);
-	$sql = "SELECT trans.*, com.memo_
-			FROM "
-				.TB_PREF."bank_trans trans
-				LEFT JOIN ".TB_PREF."comments com ON trans.type = com.type AND trans.trans_no = com.id
-		WHERE trans.bank_act = ".db_escape($account)."
-		AND trans_date >= ".db_escape($from)."
-		AND trans_date <= ".db_escape($to)."
-		AND trans.amount <> 0
-		ORDER BY trans_date,trans.id";
-
-	return db_query($sql, "The transactions for '$account' could not be retrieved");
-}
 
 function print_bank_transactions_reconcile() {
 	global $path_to_root, $systypes_array;
@@ -82,7 +67,7 @@ function print_bank_transactions_reconcile() {
 
 	$prev_balance = get_balance_before_for_bank_account($account['id'], $from);
 
-	$trans = get_bank_transactions($from, $to, $account['id']);
+	$trans = get_bank_reconciliation_report_transactions($from, $to, $account['id']);
 
 	$rows = db_num_rows($trans);
 	if ($prev_balance != 0.0 || $rows != 0) {
@@ -156,16 +141,7 @@ function print_bank_transactions_reconcile() {
 		$rep->NewLine(2);	
 		
 		// Calculate Bank Balance as per reco
-		$date = date2sql($to);
-		$sql = "SELECT SUM(IF(reconciled<=".db_escape($date)." AND reconciled !='0000-00-00', amount, 0)) as reconciled,
-				 SUM(amount) as books_total
-			FROM ".TB_PREF."bank_trans trans
-			WHERE bank_act=".db_escape($account['id'])."
-			AND trans_date <= ".db_escape($date);	
-			
-		//	." AND trans.reconciled IS NOT NULL";
-		//display_notification($sql);
-		$t_result = db_query($sql, 'Cannot retrieve reconciliation data');
+		$t_result = get_bank_reconciliation_report_balance($account['id'], $to);
 
 		if ($t_row = db_fetch($t_result)) {
 			$books_total = $t_row['books_total'];

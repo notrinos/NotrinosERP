@@ -18,112 +18,11 @@ include_once($path_to_root . '/includes/ui/ui_input.inc');
 include_once($path_to_root . '/includes/data_checks.inc');
 include_once($path_to_root . '/gl/includes/gl_db.inc');
 include_once($path_to_root . '/inventory/includes/inventory_db.inc');
+include_once($path_to_root.'/inventory/includes/db/stock_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
 print_price_listing();
-
-function fetch_items($category=0) {
-		$sql = "SELECT item.stock_id, item.description AS name,
-				item.material_cost AS Standardcost,
-				item.category_id,item.units,
-				category.description
-			FROM ".TB_PREF."stock_master item,
-				".TB_PREF."stock_category category
-			WHERE item.category_id=category.category_id AND NOT item.inactive";
-		if ($category != 0)
-			$sql .= " AND category.category_id = ".db_escape($category);
-		$sql .= " AND item.mb_flag<> 'F' ORDER BY item.category_id,
-				item.stock_id";
-
-	return db_query($sql, 'No transactions were returned');
-}
-
-function get_kits($category=0) {
-	$sql = "SELECT i.item_code AS kit_code, i.description AS kit_name, c.category_id AS cat_id, c.description AS cat_name, count(*)>1 AS kit
-			FROM
-				".TB_PREF."item_codes i
-				LEFT JOIN ".TB_PREF."stock_category c ON i.category_id=c.category_id
-			WHERE !i.is_foreign AND i.item_code!=i.stock_id";
-	if ($category != 0)
-		$sql .= " AND c.category_id = ".db_escape($category);
-	$sql .= " GROUP BY i.item_code";
-	return db_query($sql, 'No kits were returned');
-}
-
-/**
- * Load all pricing and sales-kit inputs needed by the price listing.
- *
- * @param string $currency Selected report currency.
- * @param int $sales_type_id Selected sales type ID.
- * @param string $home_currency Company currency.
- * @return array Pricing metadata and maps keyed by their natural IDs.
- */
-function load_price_listing_context($currency, $sales_type_id, $home_currency) {
-	$context = array(
-		'currency_name' => '',
-		'sales_types' => array(),
-		'prices' => array(),
-		'has_price_rows' => array(),
-		'costs' => array(),
-		'kit_graph' => array(),
-		'currency' => $currency,
-		'home_currency' => $home_currency,
-		'sales_type_id' => $sales_type_id,
-		'base_sales_type_id' => get_base_sales_type(),
-		'add_pct' => get_company_pref('add_pct'),
-		'round_to' => get_company_pref('round_to'),
-		'rates' => array()
-	);
-
-	$sql = "SELECT curr_abrev, currency FROM ".TB_PREF."currencies
-		WHERE curr_abrev=".db_escape($currency);
-	$result = db_query($sql, 'Could not load price-listing currency');
-	$row = db_fetch($result);
-	if ($row)
-		$context['currency_name'] = $row['currency'];
-
-	$sql = "SELECT id, sales_type, factor FROM ".TB_PREF."sales_types";
-	$result = db_query($sql, 'Could not load sales types for price listing');
-	while ($row = db_fetch($result))
-		$context['sales_types'][$row['id']] = $row;
-
-	$sql = "SELECT stock_id, sales_type_id, curr_abrev, price
-		FROM ".TB_PREF."prices
-		WHERE curr_abrev=".db_escape($currency)."
-			OR curr_abrev=".db_escape($home_currency);
-	$result = db_query($sql, 'Could not load prices for price listing');
-	while ($row = db_fetch($result)) {
-		$context['prices'][$row['stock_id']][$row['sales_type_id']][$row['curr_abrev']]
-			= $row['price'];
-		$context['has_price_rows'][$row['stock_id']] = true;
-	}
-
-	$sql = "SELECT stock_id, material_cost FROM ".TB_PREF."stock_master";
-	$result = db_query($sql, 'Could not load item costs for price listing');
-	while ($row = db_fetch($result))
-		$context['costs'][$row['stock_id']] = $row['material_cost'];
-
-	$sql = "SELECT DISTINCT kit.item_code AS parent_code,
-			kit.stock_id AS component_code, kit.quantity
-		FROM ".TB_PREF."item_codes kit
-		INNER JOIN ".TB_PREF."item_codes component
-			ON component.item_code=kit.stock_id
-		ORDER BY kit.id";
-	$result = db_query($sql, 'Could not load sales-kit graph');
-	while ($row = db_fetch($result))
-		$context['kit_graph'][$row['parent_code']][] = array(
-			'component_code' => $row['component_code'],
-			'quantity' => $row['quantity']
-		);
-
-	$date = new_doc_date();
-	$context['rates'][$home_currency] = 1.0;
-	$context['rates'][$currency] = round2(
-		get_exchange_rate_from_home_currency($currency, $date), user_exrate_dec());
-
-	return $context;
-}
 
 /**
  * Reproduce standard item pricing from bulk-loaded price and metadata maps.
@@ -282,7 +181,7 @@ function print_price_listing() {
 	$rep->Info($params, $cols, $headers, $aligns);
 	$rep->NewPage();
 
-	$result = fetch_items($category);
+	$result = get_price_listing_items($category);
 	$kit_price_memo = array();
 	$kit_price_visiting = array();
 
@@ -330,7 +229,7 @@ function print_price_listing() {
 	}
 	$rep->Line($rep->row  - 4);
 
-	$result = get_kits($category);
+	$result = get_price_listing_kits($category);
 
 	$catgor = '';
 	while ($myrow=db_fetch($result)) {
