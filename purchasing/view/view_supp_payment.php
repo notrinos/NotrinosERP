@@ -86,4 +86,5 @@ $voided = is_voided_display(ST_SUPPAYMENT, $trans_no, _('This payment has been v
 if (!$voided) 
 	display_allocations_from(PT_SUPPLIER, $receipt['supplier_id'], ST_SUPPAYMENT, $trans_no, -$receipt['Total']);
 
+\Notrinos\Navigation\DocumentFlowPanel::display(ST_SUPPAYMENT, $trans_no);
 end_page(true, false, false, ST_SUPPAYMENT, $trans_no);

@@ -68,4 +68,5 @@ $voided = is_voided_display(ST_SUPPCREDIT, $trans_no, _('This credit note has be
 if (!$voided)
 	display_allocations_from(PT_SUPPLIER, $supp_trans->supplier_id, ST_SUPPCREDIT, $trans_no, -($supp_trans->ov_amount + $supp_trans->ov_gst));
 
+\Notrinos\Navigation\DocumentFlowPanel::display(ST_SUPPCREDIT, $trans_no);
 end_page(true, false, false, ST_SUPPCREDIT, $trans_no);

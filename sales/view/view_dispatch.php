@@ -212,4 +212,5 @@ if ($_SESSION['wa_current_user']->can_access_page('SA_SALESRETURN')) {
 	echo '</div>';
 }
 
+\Notrinos\Navigation\DocumentFlowPanel::display(ST_CUSTDELIVERY, $trans_id);
 end_page(true, false, false, ST_CUSTDELIVERY, $trans_id);

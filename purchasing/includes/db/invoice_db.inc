@@ -242,7 +242,12 @@ function add_supp_invoice(&$supp_trans, $options = array()) {
 	$taxes = $supp_trans->get_taxes($supp_trans->tax_group_id);
 	if ($trans_no) {
 		$allocs = get_payments_for($trans_no, $trans_type, $supp_trans->supplier_id); // save allocations
-		void_transaction($trans_type, $trans_no, $supp_trans->tran_date, _('Document reentered.'));
+		$void_error = void_transaction($trans_type, $trans_no, $supp_trans->tran_date, _('Document reentered.'));
+		if ($void_error) {
+			cancel_transaction();
+			display_error($void_error);
+			return false;
+		}
 		$Refs->restore_last($trans_type, $trans_no);
 	}
 	else
@@ -619,6 +624,11 @@ function get_matching_invoice_item($stock_id, $po_item_id) {
 
 function void_supp_invoice($type, $type_no) {
 	begin_transaction();
+	if ((int) $type === ST_SUPPINVOICE && \Notrinos\Purchasing\LandedCost::blocksVoid((int) $type, (int) $type_no)) {
+		cancel_transaction();
+		display_error(_('Reverse the landed cost allocation before voiding or replacing this invoice.'));
+		return false;
+	}
 
 	hook_db_prevoid($type, $type_no);
 	$trans = get_supp_trans($type_no, $type);
@@ -701,6 +711,7 @@ function void_supp_invoice($type, $type_no) {
 	void_trans_tax_details($type, $type_no);
 
 	commit_transaction();
+	return true;
 }
 
 function get_gl_account_info($acc) {

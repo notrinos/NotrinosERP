@@ -192,6 +192,20 @@ function execute_native_sales_order($data,$number,$draft_id)
     catch(Exception $e){return false;}catch(Throwable $e){return false;}
 }
 
+/** Add the verified quotation sources to the posted header without changing stored draft intent. */
+function native_sales_order_retained_header($snapshot)
+{
+    if (!$snapshot['parents'])
+        return $snapshot['header_payload'];
+
+    $header = json_decode($snapshot['header_payload'], true);
+    $quotation_numbers = array();
+    foreach ($snapshot['parents'] as [$quote, $lines])
+        $quotation_numbers[] = (int)$quote[0]['order_no'];
+    $header['source_quotations'] = array_values(array_unique($quotation_numbers));
+    return json_encode($header);
+}
+
 /** Post one current native Cart, checking the real independent/system core decision when required. */
 function write_native_sales_order($snapshot,$draft_id=0)
 {
@@ -213,7 +227,7 @@ function write_native_sales_order($snapshot,$draft_id=0)
     }elseif($service->isApprovalRequired(ST_SALESORDER,$cart->get_items_total(),true))throw new RuntimeException('Sales order core approval is required.');
     $intent=collect_sales_cart_data($cart);$fields=agreement_sales_order_header_intent($cart);
     if(!register_transaction_resource_release('native-sales-order','release_native_sales_order_permit'))throw new RuntimeException('Sales order write admission is unavailable.');
-    native_sales_order_permit(array('context'=>$context,'cart'=>spl_object_hash($cart),'header_payload'=>$snapshot['header_payload'],
+    native_sales_order_permit(array('context'=>$context,'cart'=>spl_object_hash($cart),'header_payload'=>native_sales_order_retained_header($snapshot),
         'line_payloads'=>$snapshot['line_payloads'],'reserved_number'=>$number,'draft_id'=>$draft_id),true);
     $posted=$cart->write(1);if(!$posted || $posted<=0 || ($number && $posted!==$number))throw new RuntimeException('Native Sales order write failed.');
     verify_native_sales_order_effect($snapshot,$intent,$fields,(int)$posted);
@@ -240,7 +254,7 @@ function verify_native_sales_order_effect($snapshot,$intent,$fields,$number,$dec
     if(json_decode(json_encode($compare($actual)),true)!==json_decode(json_encode($compare($intent)),true))throw new RuntimeException('Reviewed native Sales cart changed.');
     verify_agreement_sales_order_header($fields,$number);verify_agreement_sales_order_masters($snapshot);
     $header=sales_order_dimension_rows('sales_orders',$number,ST_SALESORDER);$lines=sales_order_dimension_rows('sales_order_details',$number,ST_SALESORDER);
-    $payload=json_encode(get_discount_custom_data_for_save(json_decode($snapshot['header_payload'],true),$cart));
+    $payload=json_encode(get_discount_custom_data_for_save(native_sales_order_retained_header($snapshot),$cart));
     if(!$header || $header[0]['custom_data']!==$payload || count($lines)!==count($intent['line_items']))throw new RuntimeException('Sales order retained output differs from review.');
     foreach($lines as $index=>$line){$expected=$intent['line_items'][$index];
         if($line['stk_code']!==html_specials_encode(html_entity_decode($expected['stock_id'],ENT_QUOTES)) || (float)$line['quantity']!=(float)$expected['quantity'] || (float)$line['unit_price']!=(float)$expected['price']
@@ -312,7 +326,7 @@ function sales_order_source_admission($number,$type,$operation,$order)
             if($order->reference==='auto'){global $Refs;$order->reference=$Refs->get_next(ST_SALESORDER,null,array('date'=>$order->document_date,'customer'=>$order->customer_id,'branch'=>$order->Branch));}
             $fields=agreement_sales_order_header_intent($order);$fields['reference']=$order->reference;$fields['comments']=$order->Comments;
             $state['direct_snapshot']=$snapshot;$state['intent']=collect_sales_cart_data($order);$state['fields']=$fields;
-            $state['inheritance']=array('header_payload'=>$snapshot['header_payload'],'line_payloads'=>$snapshot['line_payloads'],'reserved_number'=>0,'draft_id'=>0);
+            $state['inheritance']=array('header_payload'=>native_sales_order_retained_header($snapshot),'line_payloads'=>$snapshot['line_payloads'],'reserved_number'=>0,'draft_id'=>0);
         }
     }elseif($source && $operation==='update'){
         $payloads=array();foreach($order->line_items as $index=>$line){

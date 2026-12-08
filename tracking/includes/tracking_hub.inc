@@ -9,7 +9,7 @@
 	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 	See the License here <http://www.gnu.org/licenses/gpl-3.0.html>.
 ***********************************************************************/
-include_once(dirname(__FILE__).'/tracking_terms.inc');
+include_once(dirname(__DIR__, 2).'/includes/tracking/tracking_terms.inc');
 
 /**
  * DIM-UX-002: one home (the Overview) for Cost & Profit Tracking.

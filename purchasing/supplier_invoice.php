@@ -94,6 +94,26 @@ if (isset($_GET['New'])) {
 else if(isset($_GET['ModifyInvoice']))
 	$_SESSION['supp_trans'] = new supp_trans(ST_SUPPINVOICE, $_GET['ModifyInvoice']);
 
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['New'], $_GET['ReceiptNumber'])) {
+	$receipt_number = filter_var($_GET['ReceiptNumber'], FILTER_VALIDATE_INT, array('options' => array('min_range' => 1)));
+	$receipt = $receipt_number ? \Notrinos\Navigation\DocumentFlow::record(ST_SUPPRECEIVE, $receipt_number) : false;
+	if ($receipt && !$receipt['flow_voided'] && floatcmp($receipt['flow_remaining'], 0) > 0) {
+		$invoice_cart = $_SESSION['supp_trans'];
+		read_supplier_details_to_trans($invoice_cart, $receipt['supplier_id']);
+		$items = get_grn_items($receipt_number, $receipt['supplier_id'], true);
+		while ($items && ($line = db_fetch_assoc($items))) {
+			$invoice_cart->add_grn_to_trans($line['id'], $line['po_detail_item'], $line['item_code'],
+				$line['description'], $line['qty_recd'], $line['quantity_inv'],
+				$line['qty_recd'] - $line['quantity_inv'], $line['unit_price'], $line['unit_price'], $line['std_cost_unit']);
+		}
+		if ($items)
+			db_free_result($items);
+		copy_from_trans($invoice_cart);
+	} else {
+		display_error(_('This receipt is unavailable for invoicing.'));
+	}
+}
+
 //--------------------------------------------------------------------------------------------------
 
 //------------------------------------------------------------------------------------------------

@@ -17,21 +17,30 @@ include_once($path_to_root . '/includes/tracking/tracking_derived_posting_policy
 
 //--------------------------------------------------------------------------------------
 
+/** Resolve the native viewer for a sales or purchasing document. */
+function commercial_document_url($type, $trans_no, $side = '')
+{
+	$sales = array(
+		ST_SALESQUOTE => 'view_sales_order.php', ST_SALESORDER => 'view_sales_order.php',
+		ST_CUSTDELIVERY => 'view_dispatch.php', ST_SALESINVOICE => 'view_invoice.php',
+		ST_CUSTCREDIT => 'view_credit.php', ST_CUSTPAYMENT => 'view_receipt.php',
+	);
+	$purchasing = array(
+		ST_PURCHORDER => 'view_po.php', ST_SUPPRECEIVE => 'view_grn.php', ST_SUPPINVOICE => 'view_supp_invoice.php',
+		ST_SUPPCREDIT => 'view_supp_credit.php', ST_SUPPAYMENT => 'view_supp_payment.php',
+	);
+	$number = rawurlencode((string)$trans_no);
+	if ($side !== 'purchasing' && isset($sales[$type]))
+		return 'sales/view/'.$sales[$type].'?trans_no='.$number.'&trans_type='.(int)$type;
+	if ($side !== 'sales' && isset($purchasing[$type]))
+		return 'purchasing/view/'.$purchasing[$type].'?trans_no='.$number;
+	return null;
+}
+
 function get_supplier_trans_view_str($type, $trans_no, $label='', $icon=false, $class='', $id='') {
-	$viewer = 'purchasing/view/';
-	if ($type == ST_PURCHORDER)
-		$viewer .= 'view_po.php';
-	elseif ($type == ST_SUPPINVOICE)
-		$viewer .= 'view_supp_invoice.php';
-	elseif ($type == ST_SUPPCREDIT)
-		$viewer .= 'view_supp_credit.php';
-	elseif ($type == ST_SUPPAYMENT)
-		$viewer .= 'view_supp_payment.php';
-	elseif ($type == ST_SUPPRECEIVE)
-		$viewer .= 'view_grn.php';
-	else
+	$viewer = commercial_document_url($type, $trans_no, 'purchasing');
+	if ($viewer === null)
 		return null;
-	$viewer .= '?trans_no='.$trans_no;
 
 	if ($label == '')
 		$label = $trans_no;
@@ -129,19 +138,7 @@ function pager_supplier_invoice_due_date($row) {
 //--------------------------------------------------------------------------------------
 
 function get_customer_trans_view_str($type, $trans_no, $label='', $icon=false, $class='', $id='') {
-	$viewer = 'sales/view/';
-
-	if ($type == ST_SALESINVOICE)
-		$viewer .= 'view_invoice.php';
-	elseif ($type == ST_CUSTCREDIT)
-		$viewer .= 'view_credit.php';
-	elseif ($type == ST_CUSTPAYMENT)
-		$viewer .= 'view_receipt.php';
-	elseif ($type == ST_CUSTDELIVERY)
-		$viewer .= 'view_dispatch.php';
-	elseif ($type == ST_SALESORDER || $type == ST_SALESQUOTE)
-		$viewer .= 'view_sales_order.php';
-	else
+	if (commercial_document_url($type, '', 'sales') === null)
 		return null;
 	if(!is_array($trans_no)) $trans_no = array($trans_no);
 
@@ -153,7 +150,7 @@ function get_customer_trans_view_str($type, $trans_no, $label='', $icon=false, $
 			$lbl = $trans;
 		if($preview_str!='') $preview_str .= ',';
 
-		$preview_str .= viewer_link($lbl, $viewer.'?trans_no='.$trans.'&trans_type='.$type, $class, $id, $icon);
+		$preview_str .= viewer_link($lbl, commercial_document_url($type, $trans, 'sales'), $class, $id, $icon);
 	}
 	return $preview_str;
 }

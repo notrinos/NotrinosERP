@@ -59,4 +59,5 @@ $voided = is_voided_display(ST_CUSTPAYMENT, $trans_id, _('This customer payment 
 if (!$voided)
 	display_allocations_from(PT_CUSTOMER, $receipt['debtor_no'], ST_CUSTPAYMENT, $trans_id, $receipt['Total']);
 
+\Notrinos\Navigation\DocumentFlowPanel::display(ST_CUSTPAYMENT, $trans_id);
 end_page(true, false, false, ST_CUSTPAYMENT, $trans_id);

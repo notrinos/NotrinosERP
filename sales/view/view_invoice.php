@@ -246,4 +246,5 @@ if (!$voided && $_SESSION['wa_current_user']->can_access_page('SA_SALESRETURN'))
 	echo '</div>';
 }
 
+\Notrinos\Navigation\DocumentFlowPanel::display(ST_SALESINVOICE, $trans_id);
 end_page(true, false, false, ST_SALESINVOICE, $trans_id);

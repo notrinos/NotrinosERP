@@ -166,10 +166,8 @@ function post_void_supp_trans($type, $type_no) {
 		return true;
 	}
 
-	if ($type == ST_SUPPINVOICE || $type == ST_SUPPCREDIT) {
-		void_supp_invoice($type, $type_no);
-		return true;
-	}
+	if ($type == ST_SUPPINVOICE || $type == ST_SUPPCREDIT)
+		return void_supp_invoice($type, $type_no);
 
 	if ($type == ST_SUPPRECEIVE)
 		return void_grn($type_no);

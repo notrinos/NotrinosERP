@@ -153,4 +153,5 @@ end_view_columns(); // outer table
 
 display_allocations_to(PT_SUPPLIER, $purchase_order->supplier_id, ST_PURCHORDER, $purchase_order->order_no, $total + $tax_total);
 
+\Notrinos\Navigation\DocumentFlowPanel::display(ST_PURCHORDER, $_GET['trans_no']);
 end_page(true, false, false, ST_PURCHORDER, $_GET['trans_no']);

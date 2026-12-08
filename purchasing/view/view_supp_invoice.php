@@ -78,4 +78,5 @@ $voided = is_voided_display(ST_SUPPINVOICE, $trans_no, _('This invoice has been 
 if (!$voided)
 	display_allocations_to(PT_SUPPLIER, $supp_trans->supplier_id, ST_SUPPINVOICE, $trans_no, ($supp_trans->ov_amount + $supp_trans->ov_gst));
 
+\Notrinos\Navigation\DocumentFlowPanel::display(ST_SUPPINVOICE, $trans_no);
 end_page(true, false, false, ST_SUPPINVOICE, $trans_no);

@@ -195,4 +195,5 @@ if (!$voided)
 
 /* end of check to see that there was an invoice record to print */
 
+\Notrinos\Navigation\DocumentFlowPanel::display(ST_CUSTCREDIT, $trans_id);
 end_page(true, false, false, ST_CUSTCREDIT, $trans_id);

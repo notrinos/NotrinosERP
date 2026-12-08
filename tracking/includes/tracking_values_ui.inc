@@ -10,7 +10,7 @@
 	See the License here <http://www.gnu.org/licenses/gpl-3.0.html>.
 ***********************************************************************/
 // DIM-NAM-003: the company name of each tracking category (also when this file is loaded without a page).
-include_once(dirname(__FILE__).'/tracking_axis_label.inc');
+include_once(dirname(__DIR__, 2).'/includes/tracking/tracking_axis_label.inc');
 include_once($path_to_root . '/includes/ui.inc');
 // pager_link() is used for the Edit action of the inquiry result table.
 include_once($path_to_root . '/includes/ui/db_pager_view.inc');

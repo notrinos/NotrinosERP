@@ -290,6 +290,7 @@
 		var currentResults = [];
 		var maxResults = 12;
 		var debounceTimer = null;
+		var searchRequest = null;
 		var searchBar = document.querySelector('.modern-header-search');
 
 		function updateSearchChrome(query) {
@@ -388,34 +389,75 @@
 				currentResults.push(scored[j].item);
 			}
 
-			renderResults(query);
-		}
-
-		function renderResults(query) {
-			if (currentResults.length === 0) {
-				resultsContainer.innerHTML = '<div class="modern-search-empty">No results found</div>';
-				positionResults();
-				resultsContainer.style.display = 'block';
-				activeIndex = -1;
+			activeIndex = -1;
+			var endpoint = searchInput.dataset.recordSearch;
+			if (!endpoint || query.length < 2) {
+				renderResults(query);
 				return;
 			}
 
-			var html = '';
+			// Keep the local menu responsive while authorized record results load.
+			renderResults(query, 'Searching records…');
+			var request = new AbortController();
+			searchRequest = request;
+			var searchUrl = new URL(endpoint, document.baseURI);
+			fetch(searchUrl, {
+				method: 'POST',
+				headers: { Accept: 'application/json' },
+				body: new URLSearchParams({ term: query, _token: searchInput.dataset.searchToken }),
+				signal: request.signal
+			}).then(function (response) {
+				if (!response.ok) throw new Error('Record search failed');
+				return response.json();
+			}).then(function (records) {
+				if (searchRequest !== request || searchInput.value.trim() !== query) return;
+				records.forEach(function (record) {
+					record.u = new URL('../' + record.u, searchUrl).href;
+					currentResults.push(record);
+				});
+				searchRequest = null;
+				renderResults(query);
+			}).catch(function () {
+				if (searchRequest !== request || searchInput.value.trim() !== query) return;
+				searchRequest = null;
+				renderResults(query, 'Record search is unavailable');
+			});
+		}
+
+		function renderResults(query, status) {
+			resultsContainer.replaceChildren();
 			for (var i = 0; i < currentResults.length; i++) {
 				var item = currentResults[i];
-				html += '<a class="modern-search-item' + (i === activeIndex ? ' is-active' : '') + '" href="' + escapeHtml(item.u) + '" data-index="' + i + '">';
-				html += '<div class="modern-search-item-label">' + highlightMatch(item.l, query) + '</div>';
-				html += '<div class="modern-search-item-meta">' + escapeHtml(item.a) + ' &rsaquo; ' + escapeHtml(item.m) + '</div>';
-				html += '</a>';
+				var link = document.createElement('a');
+				link.className = 'modern-search-item' + (i === activeIndex ? ' is-active' : '');
+				link.href = item.u;
+				link.dataset.index = i;
+				link.innerHTML = '<div class="modern-search-item-label">' + highlightMatch(item.l, query) + '</div>' +
+					'<div class="modern-search-item-meta">' + escapeHtml(item.a) + ' &rsaquo; ' + highlightMatch(item.m, query) + '</div>';
+				resultsContainer.appendChild(link);
+			}
+			if (status || currentResults.length === 0) {
+				var message = document.createElement('div');
+				message.className = 'modern-search-empty';
+				message.setAttribute('role', 'status');
+				message.textContent = status || 'No results found';
+				resultsContainer.appendChild(message);
 			}
 
-			resultsContainer.innerHTML = html;
 			positionResults();
 			resultsContainer.style.display = 'block';
-			activeIndex = -1;
+		}
+
+		function cancelRecordSearch() {
+			clearTimeout(debounceTimer);
+			if (searchRequest) {
+				searchRequest.abort();
+				searchRequest = null;
+			}
 		}
 
 		function hideResults() {
+			cancelRecordSearch();
 			resultsContainer.style.display = 'none';
 			resultsContainer.innerHTML = '';
 			currentResults = [];
@@ -468,10 +510,10 @@
 		searchInput.addEventListener('input', function () {
 			var query = this.value.trim();
 			updateSearchChrome(query);
-			if (debounceTimer) clearTimeout(debounceTimer);
+			hideResults();
 			debounceTimer = setTimeout(function () {
 				performSearch(query);
-			}, 60);
+			}, 180);
 		});
 
 		if (clearButton) {

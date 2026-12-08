@@ -82,6 +82,8 @@ function dimension_session_draft_ignored_keys()
         'wa_global_employee_id'=>true, 'wa_global_curr_code'=>true,
         // Bank previews hold statement values and existing bank row identities. They cannot change classification.
         'bank_statement_preview'=>true,
+        // Landed cost reviews hold source document IDs, review ownership and a digest. The writer resolves axes from the ledger and receipt.
+        'landed_cost_review'=>true,
         // Report access binding (schema, actor, company, connection ids and a principal fingerprint) and its random epoch.
         'report_access_binding'=>true, 'report_access_epoch'=>true);
 }

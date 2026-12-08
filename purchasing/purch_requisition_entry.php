@@ -576,4 +576,7 @@ if (!$requisition) {
 }
 
 end_form();
+if ($requisition) {
+	\Notrinos\Navigation\DocumentFlowPanel::display(ST_PURCHREQUISITION, $selected_id);
+}
 end_page();

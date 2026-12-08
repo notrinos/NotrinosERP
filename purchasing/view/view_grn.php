@@ -142,4 +142,5 @@ if ($overdue_items)
 
 is_voided_display(ST_SUPPRECEIVE, $_GET['trans_no'], _('This delivery has been voided.'));
 
+\Notrinos\Navigation\DocumentFlowPanel::display(ST_SUPPRECEIVE, $_GET['trans_no']);
 end_page(true, false, false, ST_SUPPRECEIVE, $_GET['trans_no']);

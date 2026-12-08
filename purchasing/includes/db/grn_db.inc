@@ -17,8 +17,8 @@ require_once __DIR__.'/purchasing_receipt_invoice_classification_db.inc';
 // save a couple of db calls like suppliers_entity::find
 function update_average_material_cost($supplier, $stock_id, $price, $qty, $date, $adj_only=false) {
 	
-	$supp = suppliers_entity::find($supplier);
 	if ($supplier != null) {
+		$supp = suppliers_entity::find($supplier);
 		$currency = $supp['curr_code'];
 		if ($supp['tax_included'])
 			$price = get_tax_free_price_for_item($stock_id, $price, $supp['tax_group_id'],
@@ -606,6 +606,11 @@ function void_grn($grn_batch) {
 	if (!begin_transaction())
 		dimension_financial_reference_failure();
 	try {
+	if (\Notrinos\Purchasing\LandedCost::blocksVoid(ST_SUPPRECEIVE, (int) $grn_batch)) {
+		cancel_transaction();
+		display_error(_('Reverse the landed cost allocation before voiding this goods receipt.'));
+		return false;
+	}
 	// Void keeps every retained PO/GRN payload; hooks and quantity SQL cannot erase it.
 	$dimension_before = purchase_document_dimension_snapshot(purchase_grn_batch_dimension_identities($grn_batch));
 	hook_db_prevoid(ST_SUPPRECEIVE, $grn_batch);

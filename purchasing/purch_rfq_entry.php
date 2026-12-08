@@ -921,4 +921,7 @@ if ($rfq) {
 }
 
 end_form();
+if ($rfq) {
+	\Notrinos\Navigation\DocumentFlowPanel::display(ST_PURCHRFQ, $selected_id);
+}
 end_page();

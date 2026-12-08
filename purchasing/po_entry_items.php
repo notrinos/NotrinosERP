@@ -47,6 +47,7 @@ set_page_security( @$_SESSION['PO']->trans_type,
 // actual native mode before loading any source or allocating its reference.
 check_page_security($page_security);
 
+add_js_file('order_line_entry.js');
 $js = '';
 if ($SysPrefs->use_popup_windows)
 	$js .= get_js_open_window(900, 500);

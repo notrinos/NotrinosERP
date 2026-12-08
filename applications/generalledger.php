@@ -42,6 +42,7 @@ class GeneralLedgerApp extends application {
 		$this->add_rapp_function(1, _('Balance &Sheet Drilldown'), 'gl/inquiry/balance_sheet.php?', 'SA_GLANALYTIC', MENU_INQUIRY);
 		$this->add_rapp_function(1, _('&Profit and Loss Drilldown'), 'gl/inquiry/profit_loss.php?', 'SA_GLANALYTIC', MENU_INQUIRY);
 		$this->add_rapp_function(1, _('Banking &Reports'), 'reporting/reports_main.php?Class=5', 'SA_BANKREP', MENU_REPORT);
+		$this->add_rapp_function(1, _('Cash &Flow Statement and Forecast'), 'gl/inquiry/cash_flow.php?', 'SA_GLREP', MENU_REPORT, MENU_PROFILE_STANDARD);
 		$this->add_rapp_function(1, _('General Ledger &Reports'), 'reporting/reports_main.php?Class=6', 'SA_GLREP', MENU_REPORT);
 
 		$this->add_module(_('Maintenance'));

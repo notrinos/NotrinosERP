@@ -60,6 +60,7 @@ set_page_security( @$_SESSION['Items']->trans_type,
 			)
 );
 
+add_js_file('order_line_entry.js');
 $js = '';
 
 if ($SysPrefs->use_popup_windows)

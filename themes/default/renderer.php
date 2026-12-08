@@ -492,7 +492,7 @@ class renderer {
 		}
 		$page_title = $title;
 		$branding_details = $this->get_company_branding_details();
-		$search_placeholder = htmlspecialchars(_('Type / to search menu or actions...'), ENT_QUOTES, 'UTF-8');
+		$search_placeholder = htmlspecialchars(_('Search menus and records'), ENT_QUOTES, 'UTF-8');
 		if ($this->is_dashboard_page() && is_object($selected_application) && $selected_application->name != '') {
 			$selected_application_title = access_string($selected_application->name, true);
 			$page_title = $title.' / '.$selected_application_title;
@@ -517,7 +517,9 @@ class renderer {
 			echo "<div class='modern-topbar-center'>";
 			echo "<div class='modern-header-search' role='search'>";
 			echo $this->icon_svg('search', 'modern-icon modern-header-search-icon');
-			echo "<input type='text' class='modern-header-search-input' placeholder='".$search_placeholder."' data-placeholder-base='".$search_placeholder."' aria-label='"._('Search')."' autocomplete='off' spellcheck='false'>";
+		$search_url = htmlspecialchars($path_to_root.'/access/record_search.php', ENT_QUOTES, 'UTF-8');
+		$search_token = htmlspecialchars(ensure_csrf_token(), ENT_QUOTES, 'UTF-8');
+		echo "<input type='text' class='modern-header-search-input' placeholder='".$search_placeholder."' data-placeholder-base='".$search_placeholder."' aria-label='"._('Search')."' data-record-search='".$search_url."' data-search-token='".$search_token."' autocomplete='off' spellcheck='false'>";
 			echo "<button type='button' class='modern-header-search-clear' aria-label='"._('Clear search')."' hidden>&times;</button>";
 			echo "<span class='modern-header-search-shortcut' aria-hidden='true'>/</span>";
 			echo "</div>";
