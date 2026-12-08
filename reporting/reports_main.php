@@ -503,29 +503,32 @@ if (get_company_pref('use_fixed_assets')) {
 				_('Orientation') => 'ORIENTATION',
 				_('Destination') => 'DESTINATION'));
 }				
-// DIM-NAM-002: the report class is named Cost & Profit Reports; RC_DIMENSIONS and the report IDs do not change.
-$reports->addReportClass(_('Cost & Profit Reports'), RC_DIMENSIONS);
-// DIM-LFC-002: report 501 is a historical report. It stays registered when the posting preference
-// enables no axis, because closed and disabled-axis masters must remain reconcilable.
-$reports->addReport(RC_DIMENSIONS, 501, _('Tracking &Summary'),
-	array(	_('From Tracking Value') => 'DIMENSION',
-			_('To Tracking Value') => 'DIMENSION',
-			_('Show Balance') => 'YES_NO',
-			_('Comments') => 'TEXTBOX',
-			_('Orientation') => 'ORIENTATION',
-			_('Destination') => 'DESTINATION'));
-// DIM-REP-006: unified comparison, account matrix and exception queue, one dataset for PDF and Excel.
-$reports->addReport(RC_DIMENSIONS, 502, _('Tracking Comparison and &Exceptions'),
-	array(	_('Start Date') => 'DATEBEGINM',
-			_('End Date') => 'DATEENDM',
-			_('Compare to') => 'DIMENSION_COMPARISON',
-			dimension_axis_label_html(1) => 'DIMENSIONS1',
-			dimension_axis_label_html(2) => 'DIMENSIONS2',
-			_('Account matrix') => 'YES_NO',
-			_('Exception queue') => 'YES_NO',
-			_('Comments') => 'TEXTBOX',
-			_('Orientation') => 'ORIENTATION',
-			_('Destination') => 'DESTINATION'));
+if (module_enabled('tracking')) {
+	// DIM-NAM-002: the report class is named Cost & Profit Reports; RC_DIMENSIONS and the report IDs do not change.
+	$reports->addReportClass(_('Cost & Profit Reports'), RC_DIMENSIONS);
+	// DIM-LFC-002: report 501 is a historical report. It stays registered when the posting preference
+	// enables no axis, because closed and disabled-axis masters must remain reconcilable.
+	$reports->addReport(RC_DIMENSIONS, 501, _('Tracking &Summary'),
+		array(	_('From Tracking Value') => 'DIMENSION',
+				_('To Tracking Value') => 'DIMENSION',
+				_('Show Balance') => 'YES_NO',
+				_('Comments') => 'TEXTBOX',
+				_('Orientation') => 'ORIENTATION',
+				_('Destination') => 'DESTINATION'));
+	// DIM-REP-006: unified comparison, account matrix and exception queue, one dataset for PDF and Excel.
+	$reports->addReport(RC_DIMENSIONS, 502, _('Tracking Comparison and &Exceptions'),
+		array(	_('Start Date') => 'DATEBEGINM',
+				_('End Date') => 'DATEENDM',
+				_('Compare to') => 'DIMENSION_COMPARISON',
+				dimension_axis_label_html(1) => 'DIMENSIONS1',
+				dimension_axis_label_html(2) => 'DIMENSIONS2',
+				_('Account matrix') => 'YES_NO',
+				_('Exception queue') => 'YES_NO',
+				_('Comments') => 'TEXTBOX',
+				_('Orientation') => 'ORIENTATION',
+				_('Destination') => 'DESTINATION'));
+}
+
 $reports->addReportClass(_('Banking'), RC_BANKING);
 	$reports->addReport(RC_BANKING,  601, _('Bank &Statement'),
 	array(	_('Bank Accounts') => 'BANK_ACCOUNTS_NO_FILTER',

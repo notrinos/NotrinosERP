@@ -18,6 +18,8 @@
 //	 "applications": [{"class": "CrmApp", "file": "includes/crm_application.inc", "position": 10}]}
 //
 //	bootstrap     files includes/hooks.inc loads before the extension hooks.php files (may be empty)
+//	notifications optional include returning a factory for notification providers, loaded after sign-in
+//	approvals     optional approval registration include, loaded by the shared workflow on first use
 //	switch        optional company preference that turns the module on; Company Setup shows it under Optional Modules
 //	applications  optional menu tabs: the class, the file that defines it and its place among the core tabs
 //	              (Sales 20, Purchases 30, Items and Inventory 40, Manufacturing 50, Fixed Assets 60, Banking and
@@ -42,7 +44,7 @@ if (!isset($GLOBALS['extension_activation_checks']))
  * Read and check the module manifests of an application root.
  *
  * @param string $root Application root folder.
- * @return array<string,array{id:string,name:string,folder:string,bootstrap:string[],switch:string,applications:array,reports:string}>
+ * @return array<string,array{id:string,name:string,folder:string,bootstrap:string[],switch:string,applications:array,reports:string,notifications:?string,approvals:?string}>
  *         Manifests by module id, sorted; each application is array{class:string,file:string,position:int}; reports is
  *         the module's report center class (Notrinos\<Module>\..., in the module's src/ folder), or '' when it has none.
  * @throws RuntimeException When a manifest is unreadable or inconsistent.
@@ -90,8 +92,13 @@ function module_manifests($root)
 				throw new RuntimeException('Module manifest '.$folder.'/module.json names a missing report center class.');
 			$reports = $data['reports'];
 		}
+		$notifications = array_key_exists('notifications', $data)
+			? module_manifest_file($path, $data['notifications'], 'notification provider factory') : null;
+		$approvals = array_key_exists('approvals', $data)
+			? module_manifest_file($path, $data['approvals'], 'approval registration') : null;
 		$manifests[$data['id']] = array('id' => $data['id'], 'name' => $data['name'], 'folder' => $folder, 'bootstrap' => $bootstrap,
-			'switch' => $switch, 'applications' => $applications, 'reports' => $reports);
+			'switch' => $switch, 'applications' => $applications, 'reports' => $reports, 'notifications' => $notifications,
+			'approvals' => $approvals);
 	}
 	return $manifests;
 }

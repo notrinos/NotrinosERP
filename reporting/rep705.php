@@ -17,7 +17,6 @@ include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/gl/includes/gl_db.inc');
 include_once($path_to_root.'/admin/db/tags_db.inc');
-include_once($path_to_root.'/gl/includes/db/financial_report_queries_db.inc');
 
 check_page_security('SA_GLANALYTIC');
 
@@ -41,7 +40,7 @@ function display_type ($type, $typename, $yr, $mo, $convert, &$dec, &$rep, $dime
 			if (!is_record_in_tags($tags, TAG_ACCOUNT, $account['account_code']))
 				continue;
 		}	
-		$bal = get_annual_expense_report_periods($yr, $mo, $account['account_code'], $dimension, $dimension2, $thousands);
+		$bal = \Notrinos\Reporting\FinancialReportQueries::get_annual_expense_report_periods($yr, $mo, $account['account_code'], $dimension, $dimension2, $thousands);
 		if (!$bal['per01'] && !$bal['per02'] && !$bal['per03'] && !$bal['per04'] &&	!$bal['per05'] && !$bal['per06'] && !$bal['per07'] && !$bal['per08'] && !$bal['per09'] && !$bal['per10'] && !$bal['per11'] && !$bal['per12'])
 			continue;
 	
@@ -141,7 +140,7 @@ function print_annual_expense_breakdown() {
 	//------------0--1---2----3----4----5----6----7----8----10---11---12---13---14---15---16-
 
 	// from now
-	$row = get_annual_expense_report_year($year);
+	$row = \Notrinos\Reporting\FinancialReportQueries::get_annual_expense_report_year($year);
 	
 	$year = sql2date($row['begin']).' - '.sql2date($row['end']);
 	$yr = $row['yr'];

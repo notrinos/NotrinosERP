@@ -34,7 +34,6 @@ include_once($path_to_root . '/inventory/includes/db/serial_numbers_db.inc');
 include_once($path_to_root . '/inventory/includes/db/stock_batches_db.inc');
 include_once($path_to_root . '/inventory/includes/db/serial_audit_db.inc');
 include_once($path_to_root . '/manufacturing/includes/db/production_traceability_db.inc');
-include_once($path_to_root.'/inventory/includes/db/stock_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
@@ -110,7 +109,7 @@ function print_forward_trace_report($search_text, $params, $orientation, $destin
 	global $path_to_root, $systypes_array;
 
 	// Find the batch
-	$batch = find_traceability_report_batch($search_text);
+	$batch = \Notrinos\Reporting\StockReportQueries::find_traceability_report_batch($search_text);
 	if (!$batch) {
 		print_traceability_no_data_report(
 			_('Forward Traceability Report'),
@@ -220,7 +219,7 @@ function print_reverse_trace_report($search_text, $params, $orientation, $destin
 	global $path_to_root, $systypes_array;
 
 	// Find the serial
-	$serial = find_traceability_report_serial($search_text);
+	$serial = \Notrinos\Reporting\StockReportQueries::find_traceability_report_serial($search_text);
 	if (!$serial) {
 		print_traceability_no_data_report(
 			_('Reverse Traceability Report'),
@@ -313,7 +312,7 @@ function print_serial_lifecycle_report($search_text, $params, $orientation, $des
 	global $path_to_root, $systypes_array;
 
 	// Find the serial
-	$serial = find_traceability_report_serial($search_text);
+	$serial = \Notrinos\Reporting\StockReportQueries::find_traceability_report_serial($search_text);
 	if (!$serial) {
 		print_traceability_no_data_report(
 			_('Serial Lifecycle Report'),

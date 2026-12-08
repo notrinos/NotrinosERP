@@ -17,7 +17,6 @@ include_once($path_to_root . '/includes/date_functions.inc');
 include_once($path_to_root . '/includes/data_checks.inc');
 include_once($path_to_root . '/gl/includes/gl_db.inc');
 include_once($path_to_root . '/purchasing/includes/db/suppliers_entity.inc');
-include_once($path_to_root.'/purchasing/includes/db/supplier_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
@@ -81,7 +80,7 @@ function print_supplier_balances() {
 	$total = array();
 	$grandtotal = array(0,0,0,0);
 
-	$result = get_supplier_balance_report_suppliers($fromsupp);
+	$result = \Notrinos\Reporting\SupplierReportQueries::get_supplier_balance_report_suppliers($fromsupp);
 
 	$tot_cur_cr = $tot_cur_db = 0;
 	while ($myrow=db_fetch($result)) {
@@ -89,7 +88,7 @@ function print_supplier_balances() {
 			continue;
 		$accumulate = 0;
 		$rate = $convert ? get_exchange_rate_from_home_currency($myrow['curr_code'], Today()) : 1;
-		$bal = get_supplier_detailed_balance_report_opening($myrow['supplier_id'], $from);
+		$bal = \Notrinos\Reporting\SupplierReportQueries::get_supplier_detailed_balance_report_opening($myrow['supplier_id'], $from);
 		$init = array();
 		$bal['charges'] = isset($bal['charges']) ? $bal['charges'] : 0;
 		$bal['credits'] = isset($bal['credits']) ? $bal['credits'] : 0;
@@ -102,7 +101,7 @@ function print_supplier_balances() {
 		$init[3] = $init[1] - $init[0];
 		$accumulate += $init[3];
 
-		$res = get_supplier_detailed_balance_report_transactions($myrow['supplier_id'], $from, $to);
+		$res = \Notrinos\Reporting\SupplierReportQueries::get_supplier_detailed_balance_report_transactions($myrow['supplier_id'], $from, $to);
 
 		$total = array(0,0,0,0);
 		for ($i = 0; $i < 4; $i++) {

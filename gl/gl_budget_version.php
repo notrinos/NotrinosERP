@@ -16,7 +16,7 @@
  * authorized user chooses which approved version (or the live budget entry) the reports compare against. Part 2 captures
  * the exact baseline of the live budget. Part 3 proposes a revision with commentary. Part 4 compares two versions or a
  * version with the live budget. The page owns no budget logic: everything is decided by
- * `tracking/includes/tracking_budget_version.inc`. The editable budget entry page stays unchanged.
+ * `includes/tracking/tracking_budget_version.inc`. The editable budget entry page stays unchanged.
  */
 $page_security = 'SA_BUDGETENTRY';
 $path_to_root = '..';
@@ -27,7 +27,7 @@ include_once($path_to_root.'/includes/ui.inc');
 include_once($path_to_root.'/gl/includes/gl_db.inc');
 include_once($path_to_root.'/admin/db/fiscalyears_db.inc');
 include_once($path_to_root.'/admin/db/fiscal_years_entity.inc');
-include_once($path_to_root.'/tracking/includes/tracking_budget_basis.inc');
+include_once($path_to_root.'/includes/tracking/tracking_budget_basis.inc');
 
 page(_($help_context = 'Budget Baselines and Revisions'));
 

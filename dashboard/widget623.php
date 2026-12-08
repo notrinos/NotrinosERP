@@ -2,7 +2,10 @@
 /**
  * DIM-BUD-004: dashboard list of the cost budgets closest to or over their limit, with a link to the alerts page.
  */
-include_once dirname(__DIR__).'/tracking/includes/tracking_budget_alert.inc';
+if (!module_enabled('tracking'))
+	return;
+
+include_once dirname(__DIR__).'/includes/tracking/tracking_budget_alert.inc';
 
 $widget = new Widget();
 $widget->setTitle(_('Budget overrun alerts'));

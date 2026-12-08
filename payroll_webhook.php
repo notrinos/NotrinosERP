@@ -6,6 +6,12 @@ $pay_api_001_inbound_raw_server=$_SERVER;
 define('FA_LOGOUT_PHP_FILE','');
 $page_security='SA_OPEN';
 $path_to_root='.';
+require_once($path_to_root.'/includes/module_registry.inc');
+if (!module_installed('hrm')) {
+    http_response_code(404);
+    header('Cache-Control: no-store');
+    exit;
+}
 include_once($path_to_root.'/includes/session_security.inc');
 include_once($path_to_root.'/hrm/includes/payroll/payroll_api_webhook_inbound.inc');
 $pay_api_001_inbound_raw_body=file_get_contents('php://input',false,null,0,PAY_API_001_WEBHOOK_MAX_PAYLOAD_BYTES+1);

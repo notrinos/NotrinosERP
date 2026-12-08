@@ -21,7 +21,6 @@ include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/hrm/includes/hrm_constants.inc');
 include_once($path_to_root.'/hrm/includes/hrm_db.inc');
-include_once($path_to_root.'/hrm/includes/db/hrm_report_queries_db.inc');
 include_once($path_to_root.'/hrm/includes/hrm_security.inc');
 include_once($path_to_root.'/hrm/includes/db/employee_person_worker_db.inc');
 
@@ -57,7 +56,7 @@ function print_loan_outstanding_report() {
     $rep->NewPage();
 
     $status_labels = array(0 => _('Pending'), 1 => _('Active'), 2 => _('Completed'), 3 => _('Cancelled'));
-    $res = get_loan_outstanding_report_rows($employee_id, $loan_type_id, $loan_status);
+    $res = \Notrinos\Hrm\HrmReportQueries::get_loan_outstanding_report_rows($employee_id, $loan_type_id, $loan_status);
     $dec = user_price_dec();
 
     if (!$res || db_num_rows($res) == 0) {

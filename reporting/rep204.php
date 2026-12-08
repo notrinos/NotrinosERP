@@ -17,7 +17,6 @@ include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/gl/includes/gl_db.inc');
 include_once($path_to_root.'/purchasing/includes/db/suppliers_entity.inc');
-include_once($path_to_root.'/purchasing/includes/db/supplier_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
@@ -61,7 +60,7 @@ function print_outstanding_GRN() {
 	$Tot_Val = 0;
 	$Supplier = '';
 	$SuppTot_Val = 0;
-	$res = get_outstanding_receipts_report_rows($fromsupp);
+	$res = \Notrinos\Reporting\SupplierReportQueries::get_outstanding_receipts_report_rows($fromsupp);
 
 	while ($GRNs = db_fetch($res)) {
 		$dec2 = get_qty_dec($GRNs['item_code']);

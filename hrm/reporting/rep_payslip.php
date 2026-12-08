@@ -27,7 +27,7 @@ include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/hrm/includes/hrm_constants.inc');
 include_once($path_to_root.'/hrm/includes/hrm_db.inc');
-include_once($path_to_root.'/hrm/includes/db/hrm_report_queries_db.inc');
+include_once($path_to_root.'/hrm/includes/db/payslip_db.inc');
 include_once($path_to_root.'/hrm/includes/hrm_security.inc');
 include_once($path_to_root.'/hrm/includes/db/employee_person_worker_db.inc');
 
@@ -104,7 +104,7 @@ function print_payslip_report($email_mode=false) {
     if ($orientation == 'L')
         recalculate_cols($cols);
 
-    $rows = get_report_payslips($year, $month, $department_id, $employee_id);
+    $rows = \Notrinos\Hrm\HrmReportQueries::get_report_payslips($year, $month, $department_id, $employee_id);
     if (!$rows || db_num_rows($rows) == 0) {
         $rep->Font();
         $rep->Info($params, $cols, $headers, $aligns);
@@ -153,7 +153,7 @@ function print_payslip_report($email_mode=false) {
         $rep->Line($rep->row - 2);
         $rep->NewLine();
 
-        $lines = get_report_payslip_lines((int)$row['payslip_row_id']);
+        $lines = \Notrinos\Hrm\HrmReportQueries::get_report_payslip_lines((int)$row['payslip_row_id']);
         if ($lines && db_num_rows($lines) > 0) {
             while ($line = db_fetch($lines)) {
                 $line_name = isset($line['element_name']) && $line['element_name'] !== ''

@@ -18,7 +18,6 @@ include_once($path_to_root . '/includes/data_checks.inc');
 include_once($path_to_root . '/includes/banking.inc');
 include_once($path_to_root . '/gl/includes/gl_db.inc');
 include_once($path_to_root . '/inventory/includes/db/items_category_db.inc');
-include_once($path_to_root.'/inventory/includes/db/stock_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
@@ -58,7 +57,7 @@ function print_grn_valuation() {
 	$rep->Info($params, $cols, $headers, $aligns);
 	$rep->NewPage();
 
-	$res = get_inventory_purchasing_report_receipts($from, $to);
+	$res = \Notrinos\Reporting\StockReportQueries::get_inventory_purchasing_report_receipts($from, $to);
 	$total = $qtotal = $grandtotal = 0.0;
 	$stock_id = '';
 	while ($trans=db_fetch($res)) {
@@ -83,7 +82,7 @@ function print_grn_valuation() {
 		$rep->TextCol(3, 4, $trans['batch_no']);
 
 		if ($trans['quantity_inv']) {
-			$suppinv = get_inventory_purchasing_report_invoices($trans['grn_item_id']);
+			$suppinv = \Notrinos\Reporting\StockReportQueries::get_inventory_purchasing_report_invoices($trans['grn_item_id']);
 			while ($inv=db_fetch($suppinv)) {
 				$inv['inv_price'] *= $inv['rate'];
 				$rep->TextCol(4, 5, $inv['inv_no']);

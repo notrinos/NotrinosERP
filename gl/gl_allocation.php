@@ -15,7 +15,7 @@
  * Step 1 picks posted ledger rows (the source pool), step 2 states a fixed percentage or amount rule, step 3
  * previews the exact balancing journal and, only after a successful preview, runs it through the ordinary
  * journal approval path. A posted run can be reversed by its exact inverse journal. The page owns no posting
- * logic: everything is decided by `tracking/includes/tracking_allocation.inc`.
+ * logic: everything is decided by `includes/tracking/tracking_allocation.inc`.
  */
 $page_security = 'SA_JOURNALENTRY';
 $path_to_root = '..';
@@ -24,12 +24,12 @@ include_once($path_to_root.'/includes/session.inc');
 include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/includes/ui.inc');
-include_once($path_to_root.'/tracking/includes/tracking_validation_contract.inc');
+include_once($path_to_root.'/includes/tracking/tracking_validation_contract.inc');
 include_once($path_to_root.'/gl/includes/gl_db.inc');
 include_once($path_to_root.'/gl/includes/gl_ui.inc');
 include_once($path_to_root.'/taxes/db/tax_types_db.inc');
 include_once($path_to_root.'/includes/approval/ui/approval_ui.inc');
-include_once($path_to_root.'/tracking/includes/tracking_allocation.inc');
+include_once($path_to_root.'/includes/tracking/tracking_allocation.inc');
 
 $js = '';
 if (user_use_date_picker())

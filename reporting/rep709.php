@@ -16,7 +16,6 @@ include_once($path_to_root.'/includes/session.inc');
 include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/gl/includes/gl_db.inc');
-include_once($path_to_root.'/gl/includes/db/financial_report_queries_db.inc');
 
 //------------------------------------------------------------------
 
@@ -46,7 +45,7 @@ function print_tax_report() {
 
 	$summary = $summaryOnly == 1 ? _('Summary Only') : _('Detailed Report');
 
-	$res = get_tax_report_types();
+	$res = \Notrinos\Reporting\FinancialReportQueries::get_tax_report_types();
 	$taxes[0] = array('in'=>0, 'out'=>0, 'taxin'=>0, 'taxout'=>0);
 
 	while ($tax=db_fetch($res))
@@ -71,7 +70,7 @@ function print_tax_report() {
 	
 	$totalnet = 0.0;
 	$totaltax = 0.0;
-	$transactions = get_tax_report_transactions($from, $to);
+	$transactions = \Notrinos\Reporting\FinancialReportQueries::get_tax_report_transactions($from, $to);
 
 	while ($trans=db_fetch($transactions)) {
 		if (in_array($trans['trans_type'], array(ST_CUSTCREDIT,ST_SUPPINVOICE)) || ($trans['trans_type'] == ST_JOURNAL && $trans['reg_type'] == TR_INPUT)) {
@@ -140,7 +139,7 @@ function print_tax_report() {
 	$taxtotal = 0;
 	foreach( $taxes as $id=>$sum) {
 		if ($id) {
-			$tx = get_tax_report_type($id);
+			$tx = \Notrinos\Reporting\FinancialReportQueries::get_tax_report_type($id);
 			$rep->TextCol(0, 1, $tx['name'].' '.number_format2($tx['rate'], $dec) . '%');
 		}
 		else

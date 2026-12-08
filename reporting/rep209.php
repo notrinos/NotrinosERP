@@ -18,7 +18,6 @@ include_once($path_to_root . '/includes/date_functions.inc');
 include_once($path_to_root . '/includes/data_checks.inc');
 include_once($path_to_root . '/includes/db/crm_contacts_db.inc');
 include_once($path_to_root . '/taxes/tax_calc.inc');
-include_once($path_to_root.'/purchasing/includes/db/supplier_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
@@ -58,7 +57,7 @@ function print_po() {
 		recalculate_cols($cols);
 
 	for ($i = $from; $i <= $to; $i++) {
-		$myrow = get_purchase_order_report_header($i);
+		$myrow = \Notrinos\Reporting\SupplierReportQueries::get_purchase_order_report_header($i);
 		if ($currency != ALL_TEXT && $myrow['curr_code'] != $currency) {
 			continue;
 		}
@@ -79,7 +78,7 @@ function print_po() {
 		$rep->SetHeaderType('Header2');
 		$rep->NewPage();
 
-		$result = get_purchase_order_report_lines($i);
+		$result = \Notrinos\Reporting\SupplierReportQueries::get_purchase_order_report_lines($i);
 		$SubTotal = 0;
 		$items = $prices = array();
 		while ($myrow2=db_fetch($result)) {

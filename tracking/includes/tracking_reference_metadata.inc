@@ -1,7 +1,7 @@
 <?php
 /** DIM-LFC-001B1: minimized master-metadata observations, never delete authority. */
-require_once __DIR__.'/tracking_lifecycle_db.inc';
-require_once __DIR__.'/tracking_reference_schema.inc';
+require_once dirname(__DIR__, 2).'/includes/tracking/tracking_lifecycle_db.inc';
+require_once dirname(__DIR__, 2).'/includes/tracking/tracking_reference_schema.inc';
 
 /**
  * Observe only ST_DIMENSION metadata and typed tag associations.

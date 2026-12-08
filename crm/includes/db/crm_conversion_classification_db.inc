@@ -33,8 +33,8 @@
  *
  * PHP 5.6 compatible.
  */
-require_once __DIR__.'/../../../tracking/includes/tracking_source_revision.inc';
-require_once __DIR__.'/../../../tracking/includes/tracking_category_policy.inc';
+require_once __DIR__.'/../../../includes/tracking/tracking_source_revision.inc';
+require_once __DIR__.'/../../../includes/tracking/tracking_category_policy.inc';
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
 
 if (!defined('CRM_CONVERSION_ANCHOR'))

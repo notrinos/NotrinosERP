@@ -17,7 +17,6 @@ include_once($path_to_root . '/includes/date_functions.inc');
 include_once($path_to_root . '/includes/data_checks.inc');
 include_once($path_to_root . '/includes/db/crm_contacts_db.inc');
 include_once($path_to_root . '/gl/includes/gl_db.inc');
-include_once($path_to_root.'/purchasing/includes/db/supplier_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
@@ -73,12 +72,12 @@ function print_supplier_details_listing() {
 	$rep->Info($params, $cols, $headers, $aligns);
 	$rep->NewPage();
 
-	$result = get_supplier_details_for_report();
+	$result = \Notrinos\Reporting\SupplierReportQueries::get_supplier_details_for_report();
 
 	while ($myrow=db_fetch($result)) {
 		$printsupplier = true;
 		if ($more != '' || $less != '') {
-			$turnover = get_supplier_details_report_turnover($myrow['supplier_id'], $from);
+			$turnover = \Notrinos\Reporting\SupplierReportQueries::get_supplier_details_report_turnover($myrow['supplier_id'], $from);
 			if ($more != 0.0 && $turnover <= (double)$more)
 				$printsupplier = false;
 			if ($less != 0.0 && $turnover >= (double)$less)

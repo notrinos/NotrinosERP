@@ -1,7 +1,7 @@
 <?php
 /** Fixed ordinary master metadata presence; never deletion or writer authority. */
-require_once __DIR__.'/tracking_lifecycle_db.inc';
-require_once __DIR__.'/tracking_reference_registry.inc';
+require_once dirname(__DIR__, 2).'/includes/tracking/tracking_lifecycle_db.inc';
+require_once dirname(__DIR__, 2).'/includes/tracking/tracking_reference_registry.inc';
 
 /** Return only source-reviewed master stores and ordinary discriminator constants. */
 function dimension_master_reference_sources()

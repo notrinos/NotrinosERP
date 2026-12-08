@@ -1,6 +1,11 @@
 <?php
 $page_security='SA_PAY_CTRY_INSTALL';$path_to_root='..';
 include_once($path_to_root.'/includes/session.inc');
+if (!module_installed('hrm')) {
+    http_response_code(404);
+    header('Cache-Control: no-store');
+    exit;
+}
 include_once($path_to_root.'/includes/ui.inc');
 include_once($path_to_root.'/hrm/includes/payroll/payroll_country_pack_security.inc');
 include_once($path_to_root.'/hrm/includes/db/payroll_country_pack_db.inc');

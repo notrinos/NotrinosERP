@@ -9,7 +9,7 @@
 	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  
 	See the License here <http://www.gnu.org/licenses/gpl-3.0.html>.
 ***********************************************************************/
-include_once(__DIR__.'/tracking_terms.inc');
+include_once(dirname(__DIR__, 2).'/includes/tracking/tracking_terms.inc');
 
 class DimensionsApp extends application {
 	function __construct() {

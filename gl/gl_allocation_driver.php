@@ -18,7 +18,7 @@ require_once(__DIR__.'/../includes/value_helpers.inc');
  * permission and carry counts of at least three persons, never a person or an amount). Part 3 previews and runs
  * an allocation of posted ledger rows by an approved driver through the DIM-ALC-001 engine and the ordinary
  * journal approval path. The page owns no posting logic: everything is decided by
- * `tracking/includes/tracking_allocation_driver.inc`.
+ * `includes/tracking/tracking_allocation_driver.inc`.
  */
 $page_security = 'SA_JOURNALENTRY';
 $path_to_root = '..';
@@ -27,12 +27,12 @@ include_once($path_to_root.'/includes/session.inc');
 include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/includes/ui.inc');
-include_once($path_to_root.'/tracking/includes/tracking_validation_contract.inc');
+include_once($path_to_root.'/includes/tracking/tracking_validation_contract.inc');
 include_once($path_to_root.'/gl/includes/gl_db.inc');
 include_once($path_to_root.'/gl/includes/gl_ui.inc');
 include_once($path_to_root.'/taxes/db/tax_types_db.inc');
 include_once($path_to_root.'/includes/approval/ui/approval_ui.inc');
-include_once($path_to_root.'/tracking/includes/tracking_allocation.inc');
+include_once($path_to_root.'/includes/tracking/tracking_allocation.inc');
 
 $js = '';
 if (user_use_date_picker())

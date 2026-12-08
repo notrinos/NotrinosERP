@@ -2,6 +2,8 @@
 	"id": "hrm",
 	"name": "Human Resources Management",
 	"bootstrap": [],
+	"notifications": "includes/notification_providers.inc",
+	"approvals": "includes/hrm_approval_registration.inc",
 	"switch": "use_hrm",
 	"applications": [{"class": "HrmApp", "file": "includes/hrm_application.inc", "position": 90}],
 	"reports": "Notrinos\\Hrm\\HrmReportCenter"

@@ -21,7 +21,6 @@ include_once($path_to_root . '/includes/data_checks.inc');
 include_once($path_to_root . '/includes/approval/db/approval_db.inc');
 include_once($path_to_root . '/includes/approval/db/approval_rules_db.inc');
 include_once($path_to_root . '/admin/db/approval_rules_setup_db.inc');
-include_once($path_to_root.'/includes/approval/db/approval_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
@@ -111,7 +110,7 @@ function print_approval_summary()
 	$rep->Font();
 	$rep->NewLine(2);
 
-	$status_data = get_approval_summary_by_status($from_sql, $to_sql, $trans_type);
+	$status_data = \Notrinos\Reporting\ApprovalReportQueries::get_approval_summary_by_status($from_sql, $to_sql, $trans_type);
 	$grand_total_count = 0;
 	$grand_total_amount = 0;
 
@@ -160,7 +159,7 @@ function print_approval_summary()
 	$rep->Line($rep->row + 4);
 	$rep->NewLine();
 
-	$type_data = get_approval_summary_by_type($from_sql, $to_sql, $trans_type);
+	$type_data = \Notrinos\Reporting\ApprovalReportQueries::get_approval_summary_by_type($from_sql, $to_sql, $trans_type);
 
 	while ($row = db_fetch($type_data)) {
 		$type_text = isset($systypes_array[$row['trans_type']]) ? $systypes_array[$row['trans_type']] : _('Unknown');
@@ -198,7 +197,7 @@ function print_approval_summary()
 	$rep->Line($rep->row + 4);
 	$rep->NewLine();
 
-	$activity_data = get_approver_activity_summary($from_sql, $to_sql);
+	$activity_data = \Notrinos\Reporting\ApprovalReportQueries::get_approver_activity_summary($from_sql, $to_sql);
 
 	while ($row = db_fetch($activity_data)) {
 		$name = $row['real_name'] ? $row['real_name'] : _('System');
@@ -234,7 +233,7 @@ function print_approval_summary()
 		$rep->Line($rep->row + 4);
 		$rep->NewLine();
 
-		$detail_data = get_approval_report_detail($from_sql, $to_sql, $trans_type, $status);
+		$detail_data = \Notrinos\Reporting\ApprovalReportQueries::get_approval_report_detail($from_sql, $to_sql, $trans_type, $status);
 
 		while ($row = db_fetch($detail_data)) {
 			$status_text = isset($status_labels[$row['status']]) ? $status_labels[$row['status']] : '?';

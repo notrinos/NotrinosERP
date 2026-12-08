@@ -1,6 +1,6 @@
 <?php
 
-include_once(dirname(__DIR__).'/tracking/includes/tracking_category_policy.inc');
+include_once(dirname(__DIR__).'/includes/tracking/tracking_category_policy.inc');
 
 // DIM-NAM-002: the widget counts the tracking values of category 2 and is named by the company label of that category.
 $widget = new Widget();

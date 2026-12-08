@@ -155,16 +155,18 @@ function do_install() {
 		$_SESSION['wa_current_user']->cur_con = 0;
 		
 		update_company_prefs(array('coy_name'=>$con['name']));
-		include_once($path_to_root.'/hrm/includes/db/legal_entity_db.inc');
-		if (!function_exists('initialize_hrm_fresh_default_legal_entity')
-			|| initialize_hrm_fresh_default_legal_entity() === false) {
-			display_error(_('Cannot initialize the default HRM Legal Entity for this new company.'));
-			return false;
-		}
-		include_once($path_to_root.'/hrm/includes/db/employee_projection_control_db.inc');
-		if (!initialize_hrm_fresh_employee_projection()) {
-			display_error(_('Cannot set up employee record sync for this new company.'));
-			return false;
+		if (module_installed('hrm')) {
+			include_once($path_to_root.'/hrm/includes/db/legal_entity_db.inc');
+			if (!function_exists('initialize_hrm_fresh_default_legal_entity')
+				|| initialize_hrm_fresh_default_legal_entity() === false) {
+				display_error(_('Cannot initialize the default HRM Legal Entity for this new company.'));
+				return false;
+			}
+			include_once($path_to_root.'/hrm/includes/db/employee_projection_control_db.inc');
+			if (!initialize_hrm_fresh_employee_projection()) {
+				display_error(_('Cannot set up employee record sync for this new company.'));
+				return false;
+			}
 		}
 		include_once($path_to_root.'/includes/db/domain_audit_db.inc');
 		if (domain_audit_signing_key(0, true) === false) {

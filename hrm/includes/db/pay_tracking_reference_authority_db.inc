@@ -27,7 +27,7 @@
  * failure are unknown, never unused. This is NOT a deletion certificate.
  */
 if (!function_exists('dimension_master_payload_references'))
-    require_once dirname(dirname(dirname(__DIR__))).'/tracking/includes/tracking_master_payload_guard.inc';
+    require_once dirname(dirname(dirname(__DIR__))).'/includes/tracking/tracking_master_payload_guard.inc';
 if (!function_exists('hrm_dimension_retained_coordinate_key'))
     require_once __DIR__.'/hrm_tracking_retained_evidence_db.inc';
 

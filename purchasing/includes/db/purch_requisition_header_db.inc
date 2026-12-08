@@ -1,10 +1,10 @@
 <?php
 /** Atomic native requisition header commands; no approval or deletion certificate. */
 require_once(__DIR__.'/../../../includes/db/query_rows.inc');
-require_once __DIR__.'/../../../tracking/includes/tracking_reference_writer_fence.inc';
+require_once __DIR__.'/../../../includes/tracking/tracking_reference_writer_fence.inc';
 // require_once __DIR__.'/purchasing_classification_db.inc';
-require_once __DIR__.'/../../../tracking/includes/tracking_source_revision.inc';
-require_once __DIR__.'/../../../tracking/includes/tracking_category_policy.inc';
+require_once __DIR__.'/../../../includes/tracking/tracking_source_revision.inc';
+require_once __DIR__.'/../../../includes/tracking/tracking_category_policy.inc';
 require_once __DIR__ . '/purchasing_custom_data.inc';
 // Transaction type codes come from the one registry; it has no dependencies, so focused harnesses load it too.
 require_once __DIR__.'/../../../includes/transaction_types.inc';

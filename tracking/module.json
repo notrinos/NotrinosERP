@@ -1,7 +1,7 @@
 {
 	"id": "tracking",
 	"name": "Cost & Profit Tracking",
-	"bootstrap": ["includes/tracking_core_hooks.inc"],
+	"bootstrap": [],
 	"applications": [{"class": "DimensionsApp", "file": "includes/tracking_application.inc", "position": 70}],
 	"reports": "Notrinos\\Tracking\\TrackingReportCenter"
 }

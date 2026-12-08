@@ -18,7 +18,6 @@ include_once($path_to_root . '/includes/ui/ui_input.inc');
 include_once($path_to_root . '/includes/data_checks.inc');
 include_once($path_to_root . '/gl/includes/gl_db.inc');
 include_once($path_to_root . '/inventory/includes/inventory_db.inc');
-include_once($path_to_root.'/inventory/includes/db/stock_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
@@ -140,7 +139,7 @@ function print_price_listing() {
 		$category = 0;
 	if ($salestype == ALL_NUMERIC)
 		$salestype = 0;
-	$pricing_context = load_price_listing_context($currency, $salestype, $home_curr);
+	$pricing_context = \Notrinos\Reporting\StockReportQueries::load_price_listing_context($currency, $salestype, $home_curr);
 	$curr_sel = $currency . ' - ' . $pricing_context['currency_name'];
 	if ($category == 0)
 		$cat = _('All');
@@ -181,7 +180,7 @@ function print_price_listing() {
 	$rep->Info($params, $cols, $headers, $aligns);
 	$rep->NewPage();
 
-	$result = get_price_listing_items($category);
+	$result = \Notrinos\Reporting\StockReportQueries::get_price_listing_items($category);
 	$kit_price_memo = array();
 	$kit_price_visiting = array();
 
@@ -229,7 +228,7 @@ function print_price_listing() {
 	}
 	$rep->Line($rep->row  - 4);
 
-	$result = get_price_listing_kits($category);
+	$result = \Notrinos\Reporting\StockReportQueries::get_price_listing_kits($category);
 
 	$catgor = '';
 	while ($myrow=db_fetch($result)) {

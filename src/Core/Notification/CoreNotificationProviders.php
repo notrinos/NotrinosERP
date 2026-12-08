@@ -13,7 +13,7 @@
 namespace Notrinos\Core\Notification;
 
 /**
- * The core notification sections: approvals, purchasing, sales, HR and regulatory updates.
+ * Core and first-party module notification sections.
  *
  * The provider files load when the notification manager is first used for a signed-in user, not in the bootstrap,
  * so requests that draw no notification bell (Ajax updates, popups, reports, redirects) never load them.
@@ -24,9 +24,9 @@ final class CoreNotificationProviders
 	private static $isRegistered = false;
 
 	/**
-	 * Registers the core providers for the signed-in user with the manager, once per request.
+	 * Registers providers for the signed-in user with the manager, once per request.
 	 *
-	 * Sections keep this order: approvals, purchasing, sales, HR, regulatory updates. A section an extension
+	 * Core sections register first, then providers from enabled modules. A section an extension
 	 * registered first is kept.
 	 *
 	 * @param \NotificationManager $manager Manager to register the providers with.
@@ -43,8 +43,7 @@ final class CoreNotificationProviders
 		require_once(__DIR__.'/../../../includes/approval/approval_notification_provider.inc');
 		require_once(__DIR__.'/../../../purchasing/includes/purchase_notification_provider.inc');
 		require_once(__DIR__.'/../../../sales/includes/sales_notification_provider.inc');
-		require_once(__DIR__.'/../../../hrm/includes/hrm_notification_provider.inc');
-		require_once(__DIR__.'/../../../hrm/includes/payroll/payroll_regulatory_update_notification_provider.inc');
+		require_once($path_to_root.'/includes/module_registry.inc');
 
 		$user_id = (int)$_SESSION['wa_current_user']->user;
 		$access = (int)$_SESSION['wa_current_user']->access;
@@ -52,9 +51,15 @@ final class CoreNotificationProviders
 			new \ApprovalNotificationProvider($user_id, $access),
 			new \PurchaseNotificationProvider($user_id, $access),
 			new \SalesNotificationProvider($user_id, $access),
-			new \HrmNotificationProvider($user_id, $access),
-			new \PayCtry007NotificationProvider($user_id),
 		);
+		foreach (module_registry() as $module) {
+			if ($module['notifications'] === null || !module_enabled($module['id']))
+				continue;
+			$factory = require $module['notifications'];
+			if (!$factory instanceof \Closure)
+				throw new \UnexpectedValueException('The notification provider factory for '.$module['id'].' must return a closure.');
+			$providers = array_merge($providers, $factory($user_id, $access));
+		}
 		foreach ($providers as $provider)
 			if (!$manager->hasProvider($provider->getSectionId()))
 				$manager->registerProvider($provider);

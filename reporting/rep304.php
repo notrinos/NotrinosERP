@@ -19,7 +19,6 @@ include_once($path_to_root . '/includes/banking.inc');
 include_once($path_to_root . '/gl/includes/gl_db.inc');
 include_once($path_to_root . '/inventory/includes/db/items_category_db.inc');
 include_once($path_to_root . '/sales/includes/db/debtors_master_entity.inc');
-include_once($path_to_root.'/inventory/includes/db/stock_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
@@ -89,7 +88,7 @@ function print_inventory_sales() {
 	$rep->Info($params, $cols, $headers, $aligns);
 	$rep->NewPage();
 
-	$res = get_inventory_sales_report_transactions($category, $location, $fromcust, $from, $to, $show_service);
+	$res = \Notrinos\Reporting\StockReportQueries::get_inventory_sales_report_transactions($category, $location, $fromcust, $from, $to, $show_service);
 	$total = $grandtotal = 0.0;
 	$total1 = $grandtotal1 = 0.0;
 	$total2 = $grandtotal2 = 0.0;

@@ -18,7 +18,6 @@ include_once($path_to_root . '/includes/ui/ui_input.inc');
 include_once($path_to_root . '/includes/data_checks.inc');
 include_once($path_to_root . '/gl/includes/gl_db.inc');
 include_once($path_to_root . '/inventory/includes/inventory_db.inc');
-include_once($path_to_root.'/inventory/includes/db/stock_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
@@ -86,8 +85,8 @@ function inventory_movements() {
 	$rep->NewPage();
 
 	$totval_open = $totval_in = $totval_out = $totval_close = 0; 
-	$result = get_inventory_cost_report_items($category);
-	$movement_metrics = get_costed_movement_metrics($category, $location, $from_date, $to_date);
+	$result = \Notrinos\Reporting\StockReportQueries::get_inventory_cost_report_items($category);
+	$movement_metrics = \Notrinos\Reporting\StockReportQueries::get_costed_movement_metrics($category, $location, $from_date, $to_date);
 
 	$dec = user_price_dec();
 	$catgor = '';

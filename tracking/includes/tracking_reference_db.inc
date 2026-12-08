@@ -1,11 +1,13 @@
 <?php
 /** Authorized observations through fixed source-owned readers (DIM-LFC-001B3). */
-require_once __DIR__.'/tracking_reference_registry.inc';
+require_once dirname(__DIR__, 2).'/includes/tracking/tracking_reference_registry.inc';
 require_once __DIR__.'/tracking_reference_metadata.inc';
-require_once __DIR__.'/tracking_reference_schema.inc';
+require_once dirname(__DIR__, 2).'/includes/tracking/tracking_reference_schema.inc';
 require_once __DIR__.'/tracking_master_references.inc';
 require_once dirname(dirname(__DIR__)).'/admin/db/attachment_tracking_references_db.inc';
-require_once dirname(dirname(__DIR__)).'/hrm/includes/db/payroll_journal_tracking_references_db.inc';
+$payroll_reference_reader = dirname(dirname(__DIR__)).'/hrm/includes/db/payroll_journal_tracking_references_db.inc';
+if (is_file($payroll_reference_reader))
+    require_once $payroll_reference_reader;
 require_once dirname(dirname(__DIR__)).'/sales/includes/db/sales_tracking_references_db.inc';
 require_once dirname(dirname(__DIR__)).'/purchasing/includes/db/purch_tracking_references_db.inc';
 require_once dirname(dirname(__DIR__)).'/inventory/includes/db/inventory_tracking_references_db.inc';
@@ -35,7 +37,8 @@ function dimension_reference_db_observe($id)
             $approval = $service->observeDimensionReferences($id);
     }
     $metadata = dimension_reference_metadata_observe($id);
-    $payroll = pay_gl_001_observe_dimension_references($id);
+    $payroll = is_callable('pay_gl_001_observe_dimension_references')
+        ? pay_gl_001_observe_dimension_references($id) : 'unknown';
     $sales = sales_observe_dimension_references($id);
     $purchasing = purchasing_observe_dimension_references($id);
     $inventory = inventory_observe_dimension_references($id);

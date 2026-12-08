@@ -23,11 +23,11 @@ page(_('View Tracking Value'), true, false, '', $js);
 include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/data_checks.inc');
 
-include_once($path_to_root.'/tracking/includes/tracking_values_db.inc');
+include_once($path_to_root.'/includes/tracking/tracking_values_db.inc');
 include_once($path_to_root.'/tracking/includes/tracking_values_ui.inc');
 include_once($path_to_root.'/reporting/includes/report_access_scope.inc');
-include_once($path_to_root.'/tracking/includes/tracking_explorer_workspace.inc');
-include_once($path_to_root.'/tracking/includes/tracking_category_policy.inc');
+include_once($path_to_root.'/includes/tracking/tracking_explorer_workspace.inc');
+include_once($path_to_root.'/includes/tracking/tracking_category_policy.inc');
 include_once($path_to_root.'/tracking/includes/tracking_business_mode.inc');
 
 //-------------------------------------------------------------------------------------------------

@@ -23,7 +23,6 @@ include_once($path_to_root . '/includes/session.inc');
 include_once($path_to_root . '/includes/date_functions.inc');
 include_once($path_to_root . '/includes/data_checks.inc');
 include_once($path_to_root . '/gl/includes/gl_db.inc');
-include_once($path_to_root.'/gl/includes/db/financial_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
@@ -67,7 +66,7 @@ function print_bank_transactions_reconcile() {
 
 	$prev_balance = get_balance_before_for_bank_account($account['id'], $from);
 
-	$trans = get_bank_reconciliation_report_transactions($from, $to, $account['id']);
+	$trans = \Notrinos\Reporting\FinancialReportQueries::get_bank_reconciliation_report_transactions($from, $to, $account['id']);
 
 	$rows = db_num_rows($trans);
 	if ($prev_balance != 0.0 || $rows != 0) {
@@ -141,7 +140,7 @@ function print_bank_transactions_reconcile() {
 		$rep->NewLine(2);	
 		
 		// Calculate Bank Balance as per reco
-		$t_result = get_bank_reconciliation_report_balance($account['id'], $to);
+		$t_result = \Notrinos\Reporting\FinancialReportQueries::get_bank_reconciliation_report_balance($account['id'], $to);
 
 		if ($t_row = db_fetch($t_result)) {
 			$books_total = $t_row['books_total'];

@@ -17,7 +17,6 @@ include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/gl/includes/gl_db.inc');
 include_once($path_to_root.'/sales/includes/db/areas_entity.inc');
-include_once($path_to_root.'/sales/includes/db/customer_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
@@ -78,14 +77,14 @@ function print_customer_details_listing() {
 	$rep->Info($params, $cols, $headers, $aligns);
 	$rep->NewPage();
 
-	$result = get_customer_details_for_report($area, $folk);
+	$result = \Notrinos\Reporting\CustomerReportQueries::get_customer_details_for_report($area, $folk);
 
 	$carea = '';
 	$sman = '';
 	while ($myrow=db_fetch($result)) {
 		$printcustomer = true;
 		if ($more != '' || $less != '') {
-			$turnover = get_customer_details_report_turnover($myrow['debtor_no'], $myrow['branch_code'], $from);
+			$turnover = \Notrinos\Reporting\CustomerReportQueries::get_customer_details_report_turnover($myrow['debtor_no'], $myrow['branch_code'], $from);
 			if ($more != 0.0 && $turnover <= (double)$more)
 				$printcustomer = false;
 			if ($less != 0.0 && $turnover >= (double)$less)
@@ -115,7 +114,7 @@ function print_customer_details_listing() {
 			}
 			$rep->NewLine();
 			// Here starts the new report lines
-			$contacts = get_contacts_for_branch($myrow['branch_code']);
+			$contacts = \Notrinos\Reporting\CustomerReportQueries::get_contacts_for_branch($myrow['branch_code']);
 			$rep->TextCol(0, 1,	$myrow['name']);
 			$rep->TextCol(1, 2,	_('Price List').': '.$myrow['sales_type']);
 			$rep->TextCol(2, 3,	$myrow['br_name']);

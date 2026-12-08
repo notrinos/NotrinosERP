@@ -24,7 +24,7 @@ include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/hrm/includes/hrm_constants.inc');
 include_once($path_to_root.'/hrm/includes/hrm_db.inc');
-include_once($path_to_root.'/hrm/includes/db/hrm_report_queries_db.inc');
+include_once($path_to_root.'/hrm/includes/db/payslip_db.inc');
 include_once($path_to_root.'/hrm/includes/hrm_security.inc');
 include_once($path_to_root.'/hrm/includes/db/employee_person_worker_db.inc');
 
@@ -69,7 +69,7 @@ function print_salary_sheet_report() {
     $rep->NewPage();
 
     $dec = user_price_dec();
-    $res = get_salary_sheet_report_rows($month_start, $month_end, $employee_id, $department_id);
+    $res = \Notrinos\Hrm\HrmReportQueries::get_salary_sheet_report_rows($month_start, $month_end, $employee_id, $department_id);
 
     if (!$res || db_num_rows($res) == 0) {
         $rep->TextCol(0, 3, _('No salary sheet rows found for selected criteria.'));

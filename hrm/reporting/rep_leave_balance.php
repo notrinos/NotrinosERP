@@ -20,7 +20,6 @@ include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/hrm/includes/hrm_constants.inc');
 include_once($path_to_root.'/hrm/includes/hrm_db.inc');
-include_once($path_to_root.'/hrm/includes/db/hrm_report_queries_db.inc');
 include_once($path_to_root.'/hrm/includes/hrm_security.inc');
 include_once($path_to_root.'/hrm/includes/db/employee_person_worker_db.inc');
 
@@ -65,7 +64,7 @@ function print_leave_balance_report() {
     if (function_exists('ensure_leave_balance_entitlements_for_filters'))
         ensure_leave_balance_entitlements_for_filters($year, $employee_id, $leave_id);
 
-    $result = get_report_leave_balance_rows($year, $employee_id, $leave_id);
+    $result = \Notrinos\Hrm\HrmReportQueries::get_report_leave_balance_rows($year, $employee_id, $leave_id);
     if (!$result || db_num_rows($result) == 0) {
         $rep->TextCol(0, 3, _('No leave balances found for selected criteria.'));
         $rep->End();

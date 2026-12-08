@@ -27,8 +27,8 @@ page(_('Getting Started with Cost & Profit Tracking'));
 
 include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/ui.inc');
-include_once($path_to_root.'/tracking/includes/tracking_values_db.inc');
-include_once($path_to_root.'/tracking/includes/tracking_category_policy.inc');
+include_once($path_to_root.'/includes/tracking/tracking_values_db.inc');
+include_once($path_to_root.'/includes/tracking/tracking_category_policy.inc');
 include_once($path_to_root.'/tracking/includes/tracking_business_mode.inc');
 include_once($path_to_root.'/tracking/includes/tracking_values_ui.inc');
 

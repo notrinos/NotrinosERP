@@ -46,8 +46,8 @@
  *
  * PHP 5.6 compatible syntax.
  */
-require_once dirname(dirname(__DIR__)).'/tracking/includes/tracking_source_revision.inc';
-require_once dirname(dirname(__DIR__)).'/tracking/includes/tracking_validation_contract.inc';
+require_once dirname(dirname(__DIR__)).'/includes/tracking/tracking_source_revision.inc';
+require_once dirname(dirname(__DIR__)).'/includes/tracking/tracking_validation_contract.inc';
 
 /**
  * Envelope schema name stored in the approval draft JSON.

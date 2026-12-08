@@ -18,7 +18,6 @@ include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/sales/includes/sales_db.inc');
 include_once($path_to_root.'/inventory/includes/db/items_category_db.inc');
 include_once($path_to_root.'/sales/includes/db/sales_commission_db.inc');
-include_once($path_to_root.'/sales/includes/db/customer_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
@@ -81,7 +80,7 @@ function print_salesman_list() {
 	$subprov = 0;
 	$provtotal = 0;
 
-	$result = get_salesperson_report_transactions($from, $to);
+	$result = \Notrinos\Reporting\CustomerReportQueries::get_salesperson_report_transactions($from, $to);
 
 	while ($myrow=db_fetch($result)) {
 		$rep->NewLine(0, 2, false, $salesman);

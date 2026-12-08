@@ -21,7 +21,6 @@ include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/hrm/includes/hrm_constants.inc');
 include_once($path_to_root.'/hrm/includes/hrm_db.inc');
-include_once($path_to_root.'/hrm/includes/db/hrm_report_queries_db.inc');
 include_once($path_to_root.'/hrm/includes/hrm_security.inc');
 include_once($path_to_root.'/hrm/includes/db/employee_person_worker_db.inc');
 
@@ -56,7 +55,7 @@ function print_employee_list_report() {
     $rep->Info(array(0 => $comments), $cols, $headers, $aligns);
     $rep->NewPage();
 
-    $res = get_employee_list_report_rows($department_id, $position_id, $grade_id, $status_filter, $show_inactive);
+    $res = \Notrinos\Hrm\HrmReportQueries::get_employee_list_report_rows($department_id, $position_id, $grade_id, $status_filter, $show_inactive);
 
     if (!$res || db_num_rows($res) == 0) {
         $rep->TextCol(0, 3, _('No employees found for selected criteria.'));

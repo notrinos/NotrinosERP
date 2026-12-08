@@ -16,7 +16,6 @@ include_once($path_to_root.'/includes/session.inc');
 include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/gl/includes/gl_db.inc');
-include_once($path_to_root.'/sales/includes/db/customer_report_queries_db.inc');
 
 //------------------------------------------------------------------
 
@@ -63,7 +62,7 @@ function print_sales_summary_report() {
 	
 	$totalnet = 0.0;
 	$totaltax = 0.0;
-	$transactions = get_sales_tax_report_transactions($from, $to, $tax_id);
+	$transactions = \Notrinos\Reporting\CustomerReportQueries::get_sales_tax_report_transactions($from, $to, $tax_id);
 
 	$rep->TextCol(0, 4, _('Balances in Home Currency'));
 	$rep->NewLine(2);
@@ -93,7 +92,7 @@ function print_sales_summary_report() {
 			$custname = $trans['cust_name'];
 			$tax_id = $trans['tax_id'];
 		}	
-		$taxes = get_sales_tax_report_totals($trans['type'], $trans['trans_no']);
+		$taxes = \Notrinos\Reporting\CustomerReportQueries::get_sales_tax_report_totals($trans['type'], $trans['trans_no']);
 		if ($taxes != null) {
 			if ($taxes['included_in_price'])
 				$trans['total'] -= $taxes['tax'];

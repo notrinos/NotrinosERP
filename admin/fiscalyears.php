@@ -20,7 +20,7 @@ include_once($path_to_root.'/admin/db/fiscal_years_entity.inc');
 include_once($path_to_root.'/includes/ui.inc');
 include_once($path_to_root.'/sales/includes/db/cust_trans_db.inc');
 include_once($path_to_root.'/admin/db/maintenance_db.inc');
-include_once($path_to_root.'/tracking/includes/tracking_archive_retention.inc');
+include_once($path_to_root.'/includes/tracking/tracking_archive_retention.inc');
 $js = '';
 if (user_use_date_picker())
 	$js .= get_js_date_picker();

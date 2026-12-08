@@ -38,7 +38,7 @@ include_once($path_to_root . '/admin/db/approval_dashboard_db.inc');
 include_once($path_to_root . '/includes/approval/approval_delegation.inc');
 include_once($path_to_root . '/includes/approval/approval_escalation.inc');
 include_once($path_to_root . '/includes/approval/approval_tracking_snapshot.inc');
-include_once($path_to_root . '/tracking/includes/tracking_budget_availability.inc');
+include_once($path_to_root . '/includes/tracking/tracking_budget_availability.inc');
 
 // =====================================================
 // Get draft ID from request
@@ -77,6 +77,11 @@ if (approval_draft_requires_native_reader($draft)) {
 	header('Pragma: no-cache');
 	header('X-Content-Type-Options: nosniff');
 	header('Referrer-Policy: no-referrer');
+	if (!module_installed('hrm')) {
+		display_notification(_('Native payroll review is unavailable for this request.'));
+		end_page();
+		exit;
+	}
 	include_once($path_to_root.'/hrm/includes/db/payroll_native_reader_db.inc');
 	include_once($path_to_root.'/includes/approval/registrations/hrm_approval.inc');
 	$native_error=null;$native_payload=pay_glb_001_native_approval_decode($draft,$native_error);

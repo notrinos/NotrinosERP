@@ -18,7 +18,6 @@ include_once($path_to_root . '/includes/data_checks.inc');
 include_once($path_to_root . '/includes/banking.inc');
 include_once($path_to_root . '/gl/includes/gl_db.inc');
 include_once($path_to_root . '/inventory/includes/db/items_category_db.inc');
-include_once($path_to_root.'/manufacturing/includes/db/production_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
@@ -126,8 +125,8 @@ function print_work_order_listing() {
 		$rep->Info($params, $cols, $headers, $aligns);
 	$rep->NewPage();
 
-	$res = get_work_order_report_rows($item, $open_only, $location);
-	$gl_sections = $show_gl ? get_work_order_gl_sections($item, $open_only, $location) : array();
+	$res = \Notrinos\Reporting\ProductionReportQueries::get_work_order_report_rows($item, $open_only, $location);
+	$gl_sections = $show_gl ? \Notrinos\Reporting\ProductionReportQueries::get_work_order_gl_sections($item, $open_only, $location) : array();
 	while ($trans=db_fetch($res)) {
 		$rep->TextCol(0, 1, $wo_types_array[$trans['type']]);
 		$rep->TextCol(1, 2, $trans['id'], -1);

@@ -17,7 +17,6 @@ include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/gl/includes/gl_db.inc');
 include_once($path_to_root.'/inventory/includes/db/items_category_db.inc');
-include_once($path_to_root.'/inventory/includes/db/stock_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
@@ -69,10 +68,10 @@ function print_inventory_valuation_report() {
 	$rep->Info($params, $cols, $headers, $aligns);
 	$rep->NewPage();
 
-	$res = get_inventory_valuation_report_transactions($category, $location, $date);
+	$res = \Notrinos\Reporting\StockReportQueries::get_inventory_valuation_report_transactions($category, $location, $date);
 	$average_costs = array();
 	if (isset($SysPrefs->use_costed_values) && $SysPrefs->use_costed_values == 1)
-		$average_costs = get_inventory_average_costs($category, $location, $date);
+		$average_costs = \Notrinos\Reporting\StockReportQueries::get_inventory_average_costs($category, $location, $date);
 	$total = $grandtotal = 0.0;
 	$catt = '';
 	while ($trans=db_fetch($res)) {

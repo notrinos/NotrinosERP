@@ -17,7 +17,8 @@ include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/admin/db/company_db.inc');
 include_once($path_to_root.'/admin/db/maintenance_db.inc');
 include_once($path_to_root.'/includes/ui.inc');
-include_once($path_to_root.'/hrm/includes/db/employee_person_sensitive_db.inc');
+if (module_installed('hrm'))
+	include_once($path_to_root.'/hrm/includes/db/employee_person_sensitive_db.inc');
 
 page(_($help_context = 'Create/Update Company'));
 
@@ -118,7 +119,7 @@ function handle_submit($selected_id) {
 				display_error(_('Cannot create new company due to bugs in sql file.'));
 				$error = true;
 			} 
-			else {
+			elseif (module_installed('hrm')) {
 				hrm_person_sensitive_clear_created_key_marker($selected_id);
 				if (hrm_person_sensitive_active_key($selected_id, true) === false) {
 					display_error(_('Cannot create the protected HRM person key for the new company.'));
@@ -127,10 +128,12 @@ function handle_submit($selected_id) {
 					$error = true;
 				} else {
 					error_log('[HRM_SECURITY] person_sensitive_key_provisioned company='.(int)$selected_id);
-					if (!isset($_POST['admpassword']) || $_POST['admpassword'] == '')
-						$_POST['admpassword'] = 'password';
-					update_admin_password($conn, password_hash($_POST['admpassword']), PASSWORD_DEFAULT);
 				}
+			}
+			if (!$error) {
+				if (!isset($_POST['admpassword']) || $_POST['admpassword'] == '')
+					$_POST['admpassword'] = 'password';
+				update_admin_password($conn, password_hash($_POST['admpassword']), PASSWORD_DEFAULT);
 			}
 		}
 		if ($error) {

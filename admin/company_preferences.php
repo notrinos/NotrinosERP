@@ -287,7 +287,7 @@ if (isset($_POST['update']) && $_POST['update'] != '') {
 		// DIM-CFG-001: changing the enabled Dimension categories needs Company Setup (this page) and the
 		// Finance Dimension authority. A reduction is checked here, before any file side effect such as the
 		// logo upload/removal below, so a refused reduction writes and removes nothing at all.
-		require_once($path_to_root.'/tracking/includes/tracking_category_policy.inc');
+		require_once($path_to_root.'/includes/tracking/tracking_category_policy.inc');
 		if (!dimension_category_policy_authorized()) {
 			display_error(_('Changing the tracking categories in use requires both Company Setup and Tracking entry authority.'));
 			set_focus('use_dimension');
@@ -354,7 +354,7 @@ if (isset($_POST['update']) && $_POST['update'] != '') {
 		if (!$company_setup_updated) {
 			// DIM-CFG-001: a refused axis reduction wrote nothing. Show exactly which active sources,
 			// stored defaults, drafts, HRM bindings or declared policy rules must be resolved first.
-			require_once($path_to_root.'/tracking/includes/tracking_category_policy.inc');
+			require_once($path_to_root.'/includes/tracking/tracking_category_policy.inc');
 			$dimension_transition_conflicts = dimension_category_transition_last_error();
 			if (count($dimension_transition_conflicts)) {
 				display_error(_('The company setup was not updated: reducing the tracking categories in use still has unresolved conflicts.'));

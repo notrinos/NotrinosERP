@@ -17,7 +17,6 @@ include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/gl/includes/gl_db.inc');
 include_once($path_to_root.'/purchasing/includes/db/suppliers_entity.inc');
-include_once($path_to_root.'/purchasing/includes/db/supplier_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
@@ -104,7 +103,7 @@ function print_aged_supplier_analysis() {
 	$pastdue1 = ($PastDueDays1 + 1).'-'.$PastDueDays2.' '._('Days');
 	$pastdue2 = _('Over').' '.$PastDueDays2.' '._('Days');
 
-	$result = get_supplier_balance_report_suppliers($fromsupp);
+	$result = \Notrinos\Reporting\SupplierReportQueries::get_supplier_balance_report_suppliers($fromsupp);
 
 	while ($myrow=db_fetch($result)) {
 		if (!$convert && $currency != $myrow['curr_code'])
@@ -146,7 +145,7 @@ function print_aged_supplier_analysis() {
 			$rep->AmountCol($i + 3, $i + 4, $str[$i], $dec);
 		$rep->NewLine(1, 2);
 		if (!$summaryOnly) {
-			$res = get_supplier_aged_report_invoices($myrow['supplier_id'], $to, $show_all);
+			$res = \Notrinos\Reporting\SupplierReportQueries::get_supplier_aged_report_invoices($myrow['supplier_id'], $to, $show_all);
 			if (db_num_rows($res)==0) {
 				$rep->Line($rep->row + 4);
 				$rep->NewLine(1, 2);

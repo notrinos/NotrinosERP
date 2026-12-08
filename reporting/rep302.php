@@ -18,7 +18,6 @@ include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/gl/includes/gl_db.inc');
 include_once($path_to_root.'/inventory/includes/db/items_category_db.inc');
 include_once($path_to_root.'/includes/db/manufacturing_db.inc');
-include_once($path_to_root.'/inventory/includes/db/stock_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
@@ -78,9 +77,9 @@ function print_inventory_planning() {
 	$rep->Info($params, $cols, $headers, $aligns);
 	$rep->NewPage();
 
-	$res = get_inventory_planning_report_items($category, $location);
+	$res = \Notrinos\Reporting\StockReportQueries::get_inventory_planning_report_items($category, $location);
 	$availability = get_inventory_availability_maps($category, $location);
-	$periods = get_inventory_planning_report_periods($category, $location);
+	$periods = \Notrinos\Reporting\StockReportQueries::get_inventory_planning_report_periods($category, $location);
 	$catt = '';
 	while ($trans=db_fetch($res)) {
 		if ($catt != $trans['cat_description']) {

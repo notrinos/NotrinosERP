@@ -72,7 +72,8 @@ function void_transaction($type, $type_no, $date_, $memo_) {
 
 	switch ($type) {
 		case ST_PAYSLIP :
-			include_once($path_to_root.'/hrm/includes/db/payroll_db.inc');
+			if (module_installed('hrm'))
+				include_once($path_to_root.'/hrm/includes/db/payroll_db.inc');
 			if (function_exists('payroll_side_effect_control_log_denial'))
 				payroll_side_effect_control_log_denial(
 					'payslip_generic_void',

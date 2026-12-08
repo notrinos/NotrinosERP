@@ -22,6 +22,9 @@ include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/gl/includes/gl_db.inc');
 include_once($path_to_root.'/includes/banking.inc');
 
+use Notrinos\Banking\BankStatementImport;
+use Notrinos\Banking\BankStatementReconciliation;
+
 $js = '';
 if ($SysPrefs->use_popup_windows)
 	$js .= get_js_open_window(800, 500);
@@ -77,6 +80,87 @@ function update_data() {
 	unset($_POST['beg_balance']);
 	unset($_POST['end_balance']);
 	$Ajax->activate('summary');
+}
+
+/** Parse an uploaded statement and bind a review to the current account, date and ending balance. */
+function preview_bank_statement(): array
+{
+	$upload = $_FILES['bank_statement'] ?? [];
+	if (($upload['error'] ?? null) !== UPLOAD_ERR_OK || !is_string($upload['tmp_name'] ?? null)
+		|| !is_uploaded_file($upload['tmp_name'])) {
+		throw new DomainException(_('Select a statement file to preview.'));
+	}
+	if (!is_string(get_post('reconcile_date')) || !check_date() || !is_string(get_post('end_balance'))
+		|| get_post('end_balance') === '' || !check_num('end_balance') || !is_finite(input_num('end_balance'))) {
+		throw new DomainException(_('Enter a valid statement date and ending balance.'));
+	}
+	$accountId = filter_var(get_post('bank_account'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+	if ($accountId === false) {
+		throw new DomainException(_('Select a bank account in this company.'));
+	}
+	$account = BankStatementReconciliation::account($accountId);
+	$date = get_post('reconcile_date');
+	$sqlDate = date2sql($date);
+	if ($sqlDate < substr($account['last_reconciled_date'], 0, 10)) {
+		throw new DomainException(_('The statement date precedes the last bank reconciliation.'));
+	}
+	$contents = file_get_contents($upload['tmp_name'], false, null, 0, BankStatementImport::MAX_BYTES + 1);
+	if ($contents === false) {
+		throw new DomainException(_('Could not read the uploaded statement.'));
+	}
+	$format = get_post('bank_statement_format');
+	if (!is_string($format)) {
+		throw new DomainException(_('Select a bank statement format.'));
+	}
+	$entries = BankStatementImport::parse($contents, $format, $account['bank_curr_code']);
+	if (max(array_column($entries, 'date')) > $sqlDate) {
+		throw new DomainException(_('The statement contains entries after the reconcile date.'));
+	}
+	return ['token' => bin2hex(random_bytes(16)), 'company' => $_SESSION['wa_current_user']->cur_con,
+		'account_id' => $accountId, 'account' => $account, 'date' => $date, 'balance' => input_num('end_balance'),
+		'entries' => $entries, 'matches' => BankStatementReconciliation::matches($accountId, $entries)];
+}
+
+/** An import confirmation can only apply the preview shown for this company and form selection. */
+function bank_statement_preview_is_current(array $preview): bool
+{
+	return $preview['company'] === $_SESSION['wa_current_user']->cur_con
+		&& (string)$preview['account_id'] === get_post('bank_account')
+		&& $preview['date'] === get_post('reconcile_date') && is_string(get_post('end_balance'))
+		&& $preview['balance'] === input_num('end_balance');
+}
+
+/** Render the statement upload and the proposed matches with escaped bank-supplied references. */
+function display_bank_statement_import(?array $preview): void
+{
+	display_heading(_('Import Bank Statement'));
+	start_table(TABLESTYLE2);
+	array_selector_row(_('Statement format:'), 'bank_statement_format', null,
+		['csv' => _('CSV'), 'ofx' => _('OFX'), 'camt' => _('CAMT.053'), 'mt940' => _('MT940')]);
+	file_row(_('Statement file:'), 'bank_statement', 'bank_statement');
+	end_table(1);
+	submit_center('PreviewBankStatement', _('Preview Matches'));
+	if (!$preview) {
+		return;
+	}
+	$matched = count($preview['matches']);
+	display_heading(sprintf(_('%d of %d statement entries matched'), $matched, count($preview['entries'])));
+	start_table(TABLESTYLE);
+	table_header([_('Date'), _('Amount'), _('Statement Reference'), _('ERP Transaction')]);
+	foreach ($preview['entries'] as $index => $entry) {
+		start_row();
+		label_cell(sql2date($entry['date']));
+		amount_cell((float)$entry['amount']);
+		label_cell(htmlspecialchars($entry['reference'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'));
+		$transaction = $preview['matches'][$index] ?? null;
+		label_cell($transaction ? get_trans_view_str($transaction['type'], $transaction['trans_no']) : _('Unmatched'));
+		end_row();
+	}
+	end_table(1);
+	if ($matched) {
+		hidden('bank_statement_token', $preview['token']);
+		submit_center('ApplyBankStatement', _('Reconcile Matched Entries'));
+	}
 }
 
 //---------------------------------------------------------------------------------------------
@@ -140,30 +224,53 @@ if (get_post('_reconcile_date_changed')) {
 	update_data();
 }
 
-$id = find_submit('_rec_');
-if ($id != -1) 
-	change_tpl_flag($id);
+$statementPreview = null;
+if (isset($_POST['PreviewBankStatement']) || isset($_POST['ApplyBankStatement'])) {
+	$previous = $_SESSION['bank_statement_preview'] ?? null;
+	unset($_SESSION['bank_statement_preview']);
+	try {
+		if (isset($_POST['ApplyBankStatement'])) {
+			$token = get_post('bank_statement_token');
+			if (!$previous || !is_string($token) || !hash_equals($previous['token'], $token)
+				|| !bank_statement_preview_is_current($previous)) {
+				throw new DomainException(_('The statement preview expired or the selection changed. Preview it again.'));
+			}
+			$matched = BankStatementReconciliation::apply($previous);
+			$_POST['bank_date'] = date2sql($previous['date']);
+			update_data();
+			display_notification(sprintf(_('%d bank entries reconciled.'), $matched));
+		} else {
+			$statementPreview = $_SESSION['bank_statement_preview'] = preview_bank_statement();
+		}
+	} catch (InvalidArgumentException | DomainException | DimensionFinancialReferenceWriteException $exception) {
+		display_error(_($exception->getMessage()));
+	}
+} else {
+	$id = find_submit('_rec_');
+	if ($id != -1)
+		change_tpl_flag($id);
 
-if (isset($_POST['last']) && isset($_POST['Reconcile'])) {
-	set_focus('bank_date');
-	foreach($_POST['last'] as $id => $value)
-		if ($value != check_value('rec_'.$id))
-			if(!change_tpl_flag($id)) break;
+	if (isset($_POST['last']) && isset($_POST['Reconcile'])) {
+		set_focus('bank_date');
+		foreach($_POST['last'] as $id => $value)
+			if ($value != check_value('rec_'.$id))
+				if(!change_tpl_flag($id)) break;
 
-	$Ajax->activate('_page_body');
-}
+		$Ajax->activate('_page_body');
+	}
 
-if (isset($_POST['last']) && isset($_POST['ReconcileAll'])) {
-	set_focus('bank_date');
-	foreach($_POST['last'] as $id => $value)
-		set_tpl_flag($id);
+	if (isset($_POST['last']) && isset($_POST['ReconcileAll'])) {
+		set_focus('bank_date');
+		foreach($_POST['last'] as $id => $value)
+			set_tpl_flag($id);
 
-	$Ajax->activate('_page_body');
+		$Ajax->activate('_page_body');
+	}
 }
 
 //------------------------------------------------------------------------------------------------
 
-start_form();
+start_form(true);
 start_table(TABLESTYLE_NOBORDER);
 start_row();
 bank_accounts_list_cells(_('Account:'), 'bank_account', null, true);
@@ -211,6 +318,8 @@ amount_cell($difference, false, '', 'difference');
 end_row();
 end_table(1);
 div_end();
+
+display_bank_statement_import($statementPreview);
 
 //------------------------------------------------------------------------------------------------
 

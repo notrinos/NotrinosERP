@@ -17,7 +17,6 @@ include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/gl/includes/gl_db.inc');
 include_once($path_to_root.'/purchasing/includes/db/suppliers_entity.inc');
-include_once($path_to_root.'/purchasing/includes/db/supplier_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
@@ -76,13 +75,13 @@ function print_payment_report() {
 	$total = array();
 	$grandtotal = array(0, 0);
 
-	$result = get_supplier_payment_report_suppliers($fromsupp);
+	$result = \Notrinos\Reporting\SupplierReportQueries::get_supplier_payment_report_suppliers($fromsupp);
 
 	while ($myrow=db_fetch($result)) {
 		if (!$convert && $currency != $myrow['curr_code'])
 			continue;
 
-		$res = get_supplier_payment_report_transactions($myrow['supplier_id'], $to);
+		$res = \Notrinos\Reporting\SupplierReportQueries::get_supplier_payment_report_transactions($myrow['supplier_id'], $to);
 		if ($no_zeros && db_num_rows($res) == 0)
 			continue;
 

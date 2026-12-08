@@ -10,8 +10,6 @@
 	See the License here <http://www.gnu.org/licenses/gpl-3.0.html>.
 ***********************************************************************/
 
-require_once(__DIR__.'/../../hrm/includes/db/employee_person_worker_db.inc');
-
 //--------------------------------------------------------------------------------------------------
 function pager_link($link_text, $url, $icon=false) {
 	global $path_to_root;
@@ -53,10 +51,12 @@ function display_db_pager(&$pager, $employee_name_batch=null) {
 
 	$pager->select_records();
 	// Opt-in presentation preparation uses only the actual selected page.
-	if (is_array($employee_name_batch))
+	if (is_array($employee_name_batch)) {
+		require_once($path_to_root.'/hrm/includes/db/employee_person_worker_db.inc');
 		hrm_person_worker_prepare_row_name_batch($pager->data,
 			$employee_name_batch['fields'], $employee_name_batch['as_of'],
 			$employee_name_batch['target']);
+	}
 
 	div_start("_{$pager->name}_span");
 	$headers = array();

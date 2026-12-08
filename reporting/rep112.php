@@ -16,7 +16,6 @@ $path_to_root='..';
 include_once($path_to_root . '/includes/session.inc');
 include_once($path_to_root . '/includes/date_functions.inc');
 include_once($path_to_root . '/includes/data_checks.inc');
-include_once($path_to_root.'/sales/includes/db/customer_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
@@ -66,7 +65,7 @@ function print_receipts() {
 		else
 			$types = array(ST_BANKDEPOSIT, ST_CUSTPAYMENT);
 		foreach ($types as $j) {
-			$myrow = get_customer_receipt_report_row($j, $i);
+			$myrow = \Notrinos\Reporting\CustomerReportQueries::get_customer_receipt_report_row($j, $i);
 			if (!$myrow)
 				continue;
 			if ($currency != ALL_TEXT && $myrow['curr_code'] != $currency)

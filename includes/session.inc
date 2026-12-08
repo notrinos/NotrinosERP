@@ -538,7 +538,7 @@ include_once($path_to_root.'/version.php');
 require_once($path_to_root.'/vendor/autoload.php');
 include_once($path_to_root.'/includes/main.inc');
 include_once($path_to_root.'/includes/session_registry.inc');
-include_once($path_to_root.'/tracking/includes/tracking_session_draft_authority.inc');
+include_once($path_to_root.'/includes/tracking/tracking_session_draft_authority.inc');
 include_once($path_to_root.'/includes/app_entries.inc');
 include_once($path_to_root.'/includes/approval/approval_workflow.inc');
 

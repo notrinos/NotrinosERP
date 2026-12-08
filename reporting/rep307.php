@@ -18,7 +18,6 @@ include_once($path_to_root . '/includes/ui/ui_input.inc');
 include_once($path_to_root . '/includes/data_checks.inc');
 include_once($path_to_root . '/gl/includes/gl_db.inc');
 include_once($path_to_root . '/inventory/includes/inventory_db.inc');
-include_once($path_to_root.'/inventory/includes/db/stock_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
@@ -73,7 +72,7 @@ function inventory_movements() {
 	$rep->Info($params, $cols, $headers, $aligns);
 	$rep->NewPage();
 
-	$result = fetch_inventory_movements($category, $location, $from_date, $to_date);
+	$result = \Notrinos\Reporting\StockReportQueries::fetch_inventory_movements($category, $location, $from_date, $to_date);
 
 	$catgor = '';
 	while ($myrow=db_fetch($result)) {

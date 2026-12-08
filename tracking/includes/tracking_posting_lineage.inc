@@ -32,7 +32,7 @@
  *
  * PHP 5.6 compatible syntax.
  */
-require_once __DIR__.'/tracking_source_revision.inc';
+require_once dirname(__DIR__, 2).'/includes/tracking/tracking_source_revision.inc';
 
 /**
  * Reviewed posting families that may register a lineage link.

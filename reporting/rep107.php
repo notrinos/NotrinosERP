@@ -16,7 +16,6 @@ include_once($path_to_root.'/includes/session.inc');
 include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/sales/includes/sales_db.inc');
-include_once($path_to_root.'/sales/includes/db/customer_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
@@ -68,7 +67,7 @@ function print_invoices() {
 		recalculate_cols($cols);
 
 	$range = Array();
-	$range = $currency == ALL_TEXT ? get_invoice_report_range($from, $to) : get_invoice_report_range($from, $to, $currency);;
+	$range = $currency == ALL_TEXT ? \Notrinos\Reporting\CustomerReportQueries::get_invoice_report_range($from, $to) : \Notrinos\Reporting\CustomerReportQueries::get_invoice_report_range($from, $to, $currency);;
 
 	while($row = db_fetch($range)) {
 		if (!exists_customer_trans(ST_SALESINVOICE, $row['trans_no']))
@@ -81,7 +80,7 @@ function print_invoices() {
 			
 		if (substr($pay_service, 0, 4) === 'XRPL') {
 			// Override: use XUMM XRP bank account for display
-   			 $baccount = get_bank_account_by_name('XUMM XRP');
+				$baccount = \Notrinos\Reporting\CustomerReportQueries::get_bank_account_by_name('XUMM XRP');
 		}
 		else {
 			// Default logic

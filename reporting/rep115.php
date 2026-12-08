@@ -18,7 +18,6 @@ include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/gl/includes/gl_db.inc');
 include_once($path_to_root.'/sales/includes/db/areas_entity.inc');
 include_once($path_to_root.'/sales/includes/db/debtors_master_entity.inc');
-include_once($path_to_root.'/sales/includes/db/customer_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
@@ -90,7 +89,7 @@ function print_customer_balances() {
 
 	$grandtotal = array(0, 0, 0, 0);
 
-	$result = get_customer_detailed_balance_report_customers($fromcust, $folk, $area);
+	$result = \Notrinos\Reporting\CustomerReportQueries::get_customer_detailed_balance_report_customers($fromcust, $folk, $area);
 
 	$tot_cur_cr = 0;
 	$tot_cur_db = 0;
@@ -101,7 +100,7 @@ function print_customer_balances() {
 			continue;
 
 		$rate = $convert ? get_exchange_rate_from_home_currency($myrow['curr_code'], Today()) : 1;
-		$bal = get_customer_detailed_balance_report_opening($myrow['debtor_no'], $from);
+		$bal = \Notrinos\Reporting\CustomerReportQueries::get_customer_detailed_balance_report_opening($myrow['debtor_no'], $from);
 		$init = array();
 		$curr_db = $bal ? round2(abs($bal['charges'] * $rate), $dec) : 0; // db
 		$curr_cr = $bal ? round2(abs($bal['credits'] * $rate), $dec) : 0; // cr
@@ -109,7 +108,7 @@ function print_customer_balances() {
 		$curr_open = $curr_db-$curr_cr;                        // balance
 		$tot_open += $curr_open;
 
-		$res = get_customer_detailed_balance_report_transactions($myrow['debtor_no'], $from, $to);
+		$res = \Notrinos\Reporting\CustomerReportQueries::get_customer_detailed_balance_report_transactions($myrow['debtor_no'], $from, $to);
 
 		if (db_num_rows($res) == 0 && !$no_zeros) {
 			$rep->TextCol(0, 1, $myrow['name']);

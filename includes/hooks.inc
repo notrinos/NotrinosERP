@@ -485,5 +485,7 @@ function hook_get_dispatchable_quantity($line_item, $location, $date, $qoh) {
 	return $result !== null ? $result : hooks::default_get_dispatchable_quantity($line_item, $location, $date, $qoh);
 }
 
+require_once __DIR__.'/db/document_guards.inc';
+
 // Register the first-party module guards and checks before any extension hooks.php file is loaded.
 module_bootstraps_load();

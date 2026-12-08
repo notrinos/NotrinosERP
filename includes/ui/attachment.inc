@@ -258,7 +258,7 @@ class attachments extends simple_crud {
 			return false;
 		}
 		// B07: retained Dimension evidence is never deleted; decide before the file is removed.
-		require_once dirname(dirname(__DIR__)).'/tracking/includes/tracking_retention_authority.inc';
+		require_once dirname(dirname(__DIR__)).'/includes/tracking/tracking_retention_authority.inc';
 		if (!dimension_retention_attachment_delete_admit($this->selected_id)) {
 			display_error(_('This attachment cannot be deleted because it retains a tracking reference or its metadata cannot be verified.'));
 			return false;

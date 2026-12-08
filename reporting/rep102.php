@@ -17,7 +17,6 @@ include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/gl/includes/gl_db.inc');
 include_once($path_to_root.'/sales/includes/db/debtors_master_entity.inc');
-include_once($path_to_root.'/sales/includes/db/customer_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
@@ -94,7 +93,7 @@ function print_aged_customer_analysis() {
 
 	$total = array(0, 0, 0, 0, 0);
 
-	$result = get_customer_balance_report_customers($fromcust);
+	$result = \Notrinos\Reporting\CustomerReportQueries::get_customer_balance_report_customers($fromcust);
 
 	while ($myrow=db_fetch($result)) {
 		if (!$convert && $currency != $myrow['curr_code'])
@@ -135,7 +134,7 @@ function print_aged_customer_analysis() {
 			$rep->AmountCol($i + 3, $i + 4, $str[$i], $dec);
 		$rep->NewLine(1, 2);
 		if (!$summaryOnly) {
-			$res = get_customer_aged_report_invoices($myrow['debtor_no'], $to, $show_all);
+			$res = \Notrinos\Reporting\CustomerReportQueries::get_customer_aged_report_invoices($myrow['debtor_no'], $to, $show_all);
 			if (db_num_rows($res)==0)
 				continue;
 			$rep->Line($rep->row + 4);

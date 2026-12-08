@@ -18,7 +18,6 @@ include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/includes/banking.inc');
 include_once($path_to_root.'/gl/includes/gl_db.inc');
 include_once($path_to_root.'/inventory/includes/db/items_category_db.inc');
-include_once($path_to_root.'/inventory/includes/db/stock_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
@@ -66,7 +65,7 @@ function print_inventory_sales() {
 	$rep->Info($params, $cols, $headers, $aligns);
 	$rep->NewPage();
 
-	$res = get_inventory_sales_history_report_transactions($category, $from, $to);
+	$res = \Notrinos\Reporting\StockReportQueries::get_inventory_sales_history_report_transactions($category, $from, $to);
 	$total = 0.0;
 	$grandtotal = 0.0;
 	$catt = '';

@@ -22,7 +22,7 @@
  * PHP 5.6 compatible syntax. Dates are SQL `Y-m-d`.
  */
 require_once(__DIR__.'/../../includes/value_helpers.inc');
-require_once(__DIR__.'/tracking_result.inc');
+require_once(dirname(__DIR__, 2).'/includes/tracking/tracking_result.inc');
 
 /** Largest number of members one hierarchy version may hold. */
 function dimension_hier_max_members()

@@ -18,7 +18,6 @@ include_once($path_to_root . '/includes/data_checks.inc');
 include_once($path_to_root . '/gl/includes/gl_db.inc');
 include_once($path_to_root . '/inventory/includes/inventory_db.inc');
 include_once($path_to_root . '/includes/db/manufacturing_db.inc');
-include_once($path_to_root.'/inventory/includes/db/stock_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
@@ -209,7 +208,7 @@ function print_stock_check() {
 	$rep->Info($params, $cols, $headers, $aligns);
 	$rep->NewPage();
 
-	$res = get_inventory_stock_check_report_items($category, $location, $like);
+	$res = \Notrinos\Reporting\StockReportQueries::get_inventory_stock_check_report_items($category, $location, $like);
 	$availability = get_inventory_availability_maps($category, $location, $like);
 	$catt = '';
 	while ($trans=db_fetch($res)) {

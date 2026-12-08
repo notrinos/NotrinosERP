@@ -22,7 +22,7 @@
  * @return mixed False when the shared-record fence refuses the target record.
  */
 function update_attachment($selected_id, $type_no, $trans_no, $description, $tran_date = '') {
-	require_once dirname(dirname(__DIR__)).'/tracking/includes/tracking_shared_record_authority.inc';
+	require_once dirname(dirname(__DIR__)).'/includes/tracking/tracking_shared_record_authority.inc';
 	if ($tran_date === '')
 		$tran_date = date2sql(Today());
 	return dimension_shared_record_bound_write($type_no, $trans_no, function() use ($selected_id, $type_no, $trans_no, $description, $tran_date) {
@@ -97,7 +97,7 @@ function get_sql_for_attached_documents($type, $id_no) {
 }
 
 function move_trans_attachments($type, $trans_from, $trans_to) {
-	require_once dirname(dirname(__DIR__)).'/tracking/includes/tracking_shared_record_authority.inc';
+	require_once dirname(dirname(__DIR__)).'/includes/tracking/tracking_shared_record_authority.inc';
 	return dimension_shared_record_bound_write($type, $trans_to, function() use ($type, $trans_from, $trans_to) {
 	$sql = "UPDATE ".TB_PREF."attachments SET trans_no=".db_escape($trans_to)." WHERE type_no=".db_escape($type)." AND trans_no=".db_escape($trans_from);
 	db_query($sql, 'cannot move atachments');

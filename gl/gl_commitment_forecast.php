@@ -16,7 +16,7 @@
  * reservations and the free funds. Part 2 observes the purchase orders into the commitment register (advisory evidence; a
  * cancelled order releases its remaining commitment once). Part 3 shows the reservation mode (separately activated) and the
  * claims. Part 4 lists, proposes and decides forecast versions and shows the forecast of one scope. The page owns no logic:
- * everything is decided by `tracking/includes/tracking_commitment.inc` and `tracking_forecast.inc`.
+ * everything is decided by `includes/tracking/tracking_commitment.inc` and `tracking_forecast.inc`.
  */
 $page_security = 'SA_BUDGETENTRY';
 $path_to_root = '..';
@@ -26,7 +26,7 @@ include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/includes/ui.inc');
 include_once($path_to_root.'/gl/includes/gl_db.inc');
 include_once($path_to_root.'/admin/db/fiscalyears_db.inc');
-include_once($path_to_root.'/tracking/includes/tracking_commitment.inc');
+include_once($path_to_root.'/includes/tracking/tracking_commitment.inc');
 
 page(_($help_context = 'Commitments, Reservations and Forecast'));
 

@@ -24,7 +24,7 @@ include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/hrm/includes/hrm_constants.inc');
 include_once($path_to_root.'/hrm/includes/hrm_db.inc');
-include_once($path_to_root.'/hrm/includes/db/hrm_report_queries_db.inc');
+include_once($path_to_root.'/hrm/includes/db/payslip_db.inc');
 
 /**
  * Print department cost report.
@@ -66,7 +66,7 @@ function print_department_cost_report() {
     $rep->Info(array(0 => $comments), $cols, $headers, $aligns);
     $rep->NewPage();
 
-    $res = get_department_cost_report_rows($month_start, $month_end, $department_id);
+    $res = \Notrinos\Hrm\HrmReportQueries::get_department_cost_report_rows($month_start, $month_end, $department_id);
     $dec = user_price_dec();
 
     if (!$res || db_num_rows($res) == 0) {

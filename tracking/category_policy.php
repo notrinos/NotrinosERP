@@ -29,7 +29,7 @@ page($_SESSION['page_title']);
 
 include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/ui.inc');
-include_once($path_to_root.'/tracking/includes/tracking_category_policy.inc');
+include_once($path_to_root.'/includes/tracking/tracking_category_policy.inc');
 
 //-------------------------------------------------------------------------------------------------
 

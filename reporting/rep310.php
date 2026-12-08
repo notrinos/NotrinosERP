@@ -19,7 +19,6 @@ include_once($path_to_root.'/includes/banking.inc');
 include_once($path_to_root.'/gl/includes/gl_db.inc');
 include_once($path_to_root.'/inventory/includes/db/items_category_db.inc');
 include_once($path_to_root.'/purchasing/includes/db/suppliers_entity.inc');
-include_once($path_to_root.'/inventory/includes/db/stock_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
@@ -78,7 +77,7 @@ function print_inventory_purchase() {
 	$rep->Info($params, $cols, $headers, $aligns);
 	$rep->NewPage();
 
-	$res = get_inventory_movement_detailed_report_transactions($category, $location, $fromsupp, $item, $from, $to);
+	$res = \Notrinos\Reporting\StockReportQueries::get_inventory_movement_detailed_report_transactions($category, $location, $fromsupp, $item, $from, $to);
 	$catt = '';
 	$stock_description = '';
 	$stock_id = '';
@@ -97,7 +96,7 @@ function print_inventory_purchase() {
 		$rate = get_exchange_rate_from_home_currency($curr, sql2date($trans['tran_date']));
 		$trans['price'] *= $rate;
 		//$rep->NewLine();
-		$trans['supp_reference'] = get_stock_movement_report_supplier_reference($trans['supplier_id'], $trans['stock_id'], $trans['tran_date']);
+		$trans['supp_reference'] = \Notrinos\Reporting\StockReportQueries::get_stock_movement_report_supplier_reference($trans['supplier_id'], $trans['stock_id'], $trans['tran_date']);
 
 		if ($fromsupp == ALL_TEXT) {
 			$rep->TextCol(0, 1, $trans['stock_id']);

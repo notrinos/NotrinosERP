@@ -17,7 +17,6 @@ include_once($path_to_root . '/includes/session.inc');
 include_once($path_to_root . '/includes/date_functions.inc');
 include_once($path_to_root . '/includes/data_checks.inc');
 include_once($path_to_root . '/includes/db/crm_contacts_db.inc');
-include_once($path_to_root.'/purchasing/includes/db/supplier_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
@@ -66,7 +65,7 @@ function print_remittances() {
 		else
 			$types = array(ST_BANKPAYMENT, ST_SUPPAYMENT, ST_SUPPCREDIT);
 		foreach ($types as $j) {
-			$myrow = get_supplier_remittance_report_row($j, $i);
+			$myrow = \Notrinos\Reporting\SupplierReportQueries::get_supplier_remittance_report_row($j, $i);
 			if (!$myrow)
 				continue;
 			if ($currency != ALL_TEXT && $myrow['curr_code'] != $currency)

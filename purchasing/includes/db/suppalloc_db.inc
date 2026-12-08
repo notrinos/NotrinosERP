@@ -11,7 +11,7 @@
 ***********************************************************************/
 require_once __DIR__.'/purchase_document_tracking_db.inc';
 
-require_once __DIR__.'/../../../tracking/includes/tracking_financial_reference_writer.inc';
+require_once __DIR__.'/../../../includes/tracking/tracking_financial_reference_writer.inc';
 
 function add_supp_allocation($amount, $trans_type_from, $trans_no_from, $trans_type_to, $trans_no_to, $person_id, $date_) {
 	$sql = "INSERT INTO ".TB_PREF."supp_allocations (

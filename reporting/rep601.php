@@ -16,7 +16,6 @@ include_once($path_to_root . '/includes/session.inc');
 include_once($path_to_root . '/includes/date_functions.inc');
 include_once($path_to_root . '/includes/data_checks.inc');
 include_once($path_to_root . '/gl/includes/gl_db.inc');
-include_once($path_to_root.'/gl/includes/db/financial_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
@@ -61,7 +60,7 @@ function print_bank_transactions() {
 
 	if ($orientation == 'L')
 		recalculate_cols($cols);
-	$result = get_bank_statement_report_accounts($acc);
+	$result = \Notrinos\Reporting\FinancialReportQueries::get_bank_statement_report_accounts($acc);
 	while ($account=db_fetch($result)) {
 		$act = $account['bank_account_name'].' - '.$account['bank_curr_code'].' - '.$account['bank_account_number'];
 		$params =   array( 	0 => $comments,
@@ -76,7 +75,7 @@ function print_bank_transactions() {
 
 		$prev_balance = get_balance_before_for_bank_account($account['id'], $from);
 
-		$trans = get_bank_statement_report_transactions($from, $to, $account['id']);
+		$trans = \Notrinos\Reporting\FinancialReportQueries::get_bank_statement_report_transactions($from, $to, $account['id']);
 
 		$rows = db_num_rows($trans);
 		if ($prev_balance != 0.0 || $rows != 0) {

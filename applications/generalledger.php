@@ -35,7 +35,8 @@ class GeneralLedgerApp extends application {
 		$this->add_lapp_function(1, _('Bank Account &Inquiry'), 'gl/inquiry/bank_inquiry.php?', 'SA_BANKTRANSVIEW', MENU_INQUIRY);
 		$this->add_lapp_function(1, _('Ta&x Inquiry'), 'gl/inquiry/tax_inquiry.php?', 'SA_TAXREP', MENU_INQUIRY);
 		// DIM-UX-002: the Overview of the Cost & Profit Tracking pages that live in this menu and in Cost & Profit Tracking.
-		$this->add_lapp_function(1, _('Cost & Profit &Tracking Overview'), 'tracking/overview.php?', 'SA_DIMTRANSVIEW', MENU_INQUIRY, MENU_PROFILE_STANDARD);
+		if (module_enabled('tracking'))
+			$this->add_lapp_function(1, _('Cost & Profit &Tracking Overview'), 'tracking/overview.php?', 'SA_DIMTRANSVIEW', MENU_INQUIRY, MENU_PROFILE_STANDARD);
 
 		$this->add_rapp_function(1, _('Trial &Balance'), 'gl/inquiry/gl_trial_balance.php?', 'SA_GLANALYTIC', MENU_INQUIRY);
 		$this->add_rapp_function(1, _('Balance &Sheet Drilldown'), 'gl/inquiry/balance_sheet.php?', 'SA_GLANALYTIC', MENU_INQUIRY);

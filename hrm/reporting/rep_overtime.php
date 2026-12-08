@@ -21,7 +21,6 @@ include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/hrm/includes/hrm_constants.inc');
 include_once($path_to_root.'/hrm/includes/hrm_db.inc');
-include_once($path_to_root.'/hrm/includes/db/hrm_report_queries_db.inc');
 include_once($path_to_root.'/hrm/includes/hrm_security.inc');
 include_once($path_to_root.'/hrm/includes/db/employee_person_worker_db.inc');
 
@@ -76,7 +75,7 @@ function print_overtime_report() {
     $rep->NewPage();
 
     $dec = user_qty_dec();
-    $res = get_overtime_report_rows($year, $from_month, $to_month, $employee_id, $department_id);
+    $res = \Notrinos\Hrm\HrmReportQueries::get_overtime_report_rows($year, $from_month, $to_month, $employee_id, $department_id);
 
     if (!$res || db_num_rows($res) == 0) {
         $rep->TextCol(0, 3, _('No overtime rows found for selected criteria.'));

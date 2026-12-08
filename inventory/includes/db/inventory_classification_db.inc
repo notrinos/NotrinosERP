@@ -22,8 +22,8 @@
  *
  * PHP 5.6 compatible.
  */
-require_once __DIR__.'/../../../tracking/includes/tracking_source_revision.inc';
-require_once __DIR__.'/../../../tracking/includes/tracking_category_policy.inc';
+require_once __DIR__.'/../../../includes/tracking/tracking_source_revision.inc';
+require_once __DIR__.'/../../../includes/tracking/tracking_category_policy.inc';
 
 // Transaction type codes come from the one registry; it has no dependencies, so focused harnesses load it too.
 require_once __DIR__.'/../../../includes/transaction_types.inc';

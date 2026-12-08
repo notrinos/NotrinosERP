@@ -17,7 +17,6 @@ include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/gl/includes/gl_db.inc');
 include_once($path_to_root.'/includes/ui/ui_view.inc');
-include_once($path_to_root.'/gl/includes/db/financial_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
@@ -64,7 +63,7 @@ function print_audit_trail() {
 	$rep->Info($params, $cols, $headers, $aligns);
 	$rep->NewPage();
 
-	$trans = get_audit_trail_report_transactions($from, $to, $systype, $user);
+	$trans = \Notrinos\Reporting\FinancialReportQueries::get_audit_trail_report_transactions($from, $to, $systype, $user);
 
 	$tot_amount = 0;
 	while ($myrow=db_fetch($trans)) {

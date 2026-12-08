@@ -17,7 +17,6 @@ include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/sales/includes/sales_db.inc');
 include_once($path_to_root.'/includes/db/crm_contacts_db.inc');
-include_once($path_to_root.'/sales/includes/db/customer_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
@@ -56,7 +55,7 @@ function print_statements() {
 	if ($orientation == 'L')
 		recalculate_cols($cols);
 
-	$result = get_customer_statement_report_customers($customer);
+	$result = \Notrinos\Reporting\CustomerReportQueries::get_customer_statement_report_customers($customer);
 
 	while ($myrow=db_fetch($result)) {
 		if ($currency != ALL_TEXT && $myrow['curr_code'] != $currency)
@@ -66,7 +65,7 @@ function print_statements() {
 
 		$myrow['order_'] = '';
 
-		$TransResult = get_customer_statement_report_transactions($myrow['debtor_no'], $date, $show_also_allocated);
+		$TransResult = \Notrinos\Reporting\CustomerReportQueries::get_customer_statement_report_transactions($myrow['debtor_no'], $date, $show_also_allocated);
 		$baccount = get_default_bank_account($myrow['curr_code']);
 		$params['bankaccount'] = $baccount['id'];
 		if (db_num_rows($TransResult) == 0)

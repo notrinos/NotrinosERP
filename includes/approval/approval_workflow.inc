@@ -190,8 +190,8 @@ class ApprovalWorkflow {
 	 */
 	public function observeDimensionReferences($id, $locked = false)
 	{
-		require_once dirname(dirname(__DIR__)).'/tracking/includes/tracking_lifecycle_db.inc';
-		require_once dirname(dirname(__DIR__)).'/tracking/includes/tracking_reference_registry.inc';
+		require_once dirname(dirname(__DIR__)).'/includes/tracking/tracking_lifecycle_db.inc';
+		require_once dirname(dirname(__DIR__)).'/includes/tracking/tracking_reference_registry.inc';
 		$result = array('approval_drafts'=>'unknown', 'approval_actions'=>'unknown');
 		if (!dimension_lifecycle_authorized() || !dimension_lifecycle_valid_id($id)
 			|| !defined('ST_JOURNAL') || !defined('ST_BANKPAYMENT') || !defined('ST_BANKDEPOSIT')) return $result;
@@ -205,13 +205,21 @@ class ApprovalWorkflow {
 			$suffix = ' LOCK IN SHARE MODE';
 		}
 		// B04: HRM approval families are decoded by the HRM-owned minimized authority.
-		require_once dirname(dirname(__DIR__)).'/hrm/includes/db/hrm_tracking_retained_evidence_db.inc';
-		$hrm_types = hrm_dimension_approval_family_types();
-		$hrm = $hrm_types ? implode(',', $hrm_types) : '0';
+		$hrm_authority = dirname(dirname(__DIR__)).'/hrm/includes/db/hrm_tracking_retained_evidence_db.inc';
+		$hrm_types = array();
+		if (is_file($hrm_authority)) {
+			require_once $hrm_authority;
+			$hrm_types = hrm_dimension_approval_family_types();
+		}
+		$hrm = $hrm_types ? implode(',', $hrm_types) : 'NULL';
 		// B05: the payroll family is decoded by the payroll-owned minimized authority.
-		require_once dirname(dirname(__DIR__)).'/hrm/includes/db/pay_tracking_reference_authority_db.inc';
-		$pay_types = pay_dimension_approval_family_types();
-		$pay = $pay_types ? implode(',', $pay_types) : '0';
+		$payroll_authority = dirname(dirname(__DIR__)).'/hrm/includes/db/pay_tracking_reference_authority_db.inc';
+		$pay_types = array();
+		if (is_file($payroll_authority)) {
+			require_once $payroll_authority;
+			$pay_types = pay_dimension_approval_family_types();
+		}
+		$pay = $pay_types ? implode(',', $pay_types) : 'NULL';
 		$queries = array(
 			'approval_drafts'=>'SELECT CASE WHEN trans_type IN ('.$types.') THEN 1 WHEN trans_type IN ('.$hrm.') THEN 2 WHEN trans_type IN ('.$pay.') THEN 3 ELSE 0 END AS supported,'
 				.' CASE WHEN trans_type IN ('.$types.') THEN trans_type ELSE NULL END AS source_type,'

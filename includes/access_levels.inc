@@ -25,9 +25,9 @@
 	by extensions 
 */
 // DIM-NAM-002: the module terms (Cost & Profit Tracking) are available to every page that loads the security areas.
-include_once(dirname(__DIR__).'/tracking/includes/tracking_terms.inc');
+include_once(dirname(__DIR__).'/includes/tracking/tracking_terms.inc');
 // DIM-NAM-003: the company name of each tracking category, for forms, views and report parameters.
-include_once(dirname(__DIR__).'/tracking/includes/tracking_axis_label.inc');
+include_once(dirname(__DIR__).'/includes/tracking/tracking_axis_label.inc');
 
 define('SS_SADMIN',	1<<8);	// site admin
 define('SS_SETUP',	2<<8);	// company level setup

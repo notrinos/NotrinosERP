@@ -16,7 +16,6 @@ include_once($path_to_root . '/includes/session.inc');
 include_once($path_to_root . '/includes/date_functions.inc');
 include_once($path_to_root . '/includes/data_checks.inc');
 include_once($path_to_root . '/gl/includes/gl_db.inc');
-include_once($path_to_root.'/manufacturing/includes/db/production_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
@@ -55,7 +54,7 @@ function print_bill_of_material() {
 	$rep->Info($params, $cols, $headers, $aligns);
 	$rep->NewPage();
 
-	$res = get_bill_of_materials_report_rows($frompart, $topart);
+	$res = \Notrinos\Reporting\ProductionReportQueries::get_bill_of_materials_report_rows($frompart, $topart);
 	$parent = '';
 	while ($trans=db_fetch($res)) {
 		if ($parent != $trans['parent']) {

@@ -18,7 +18,6 @@ include_once($path_to_root . '/includes/data_checks.inc');
 include_once($path_to_root . '/sales/includes/db/debtors_master_entity.inc');
 include_once($path_to_root . '/sales/includes/sales_db.inc');
 include_once($path_to_root . '/inventory/includes/db/items_category_db.inc');
-include_once($path_to_root.'/sales/includes/db/customer_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
@@ -91,7 +90,7 @@ function print_order_status_list() {
 	$orderno = 0;
 	$grand_total = 0;
 
-	$result = get_sales_order_status_report_rows($from, $to, $category, $location, $backorder);
+	$result = \Notrinos\Reporting\CustomerReportQueries::get_sales_order_status_report_rows($from, $to, $category, $location, $backorder);
 	while ($myrow=db_fetch($result)) {
 		$rep->NewLine(0, 2, false, $orderno);
 		if ($orderno != $myrow['order_no']) {

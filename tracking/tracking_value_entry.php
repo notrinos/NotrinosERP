@@ -17,10 +17,10 @@ include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/data_checks.inc');
 
 include_once($path_to_root.'/admin/db/tags_db.inc');
-include_once($path_to_root.'/tracking/includes/tracking_values_db.inc');
+include_once($path_to_root.'/includes/tracking/tracking_values_db.inc');
 include_once($path_to_root.'/tracking/includes/tracking_values_ui.inc');
-include_once($path_to_root.'/tracking/includes/tracking_inquiry.inc');
-include_once($path_to_root.'/tracking/includes/tracking_category_policy.inc');
+include_once($path_to_root.'/includes/tracking/tracking_inquiry.inc');
+include_once($path_to_root.'/includes/tracking/tracking_category_policy.inc');
 include_once($path_to_root.'/tracking/includes/tracking_business_mode.inc');
 
 $js = '';

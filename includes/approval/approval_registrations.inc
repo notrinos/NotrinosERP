@@ -27,7 +27,7 @@
 include_once($path_to_root . '/includes/approval/registrations/sales_approval.inc');
 
 /**
- * Returns the approval files that load on first use, in the order the bootstrap loaded them before.
+ * Returns the shared approval files that load on first use.
  *
  * @return string[] Paths relative to the application root
  */
@@ -38,7 +38,6 @@ function approval_deferred_registration_files()
 		'includes/approval/registrations/inventory_approval.inc',
 		'includes/approval/registrations/manufacturing_approval.inc',
 		'includes/approval/registrations/purchasing_approval.inc',
-		'includes/approval/registrations/hrm_approval.inc',
 		'includes/approval/approval_delegation.inc',
 		'includes/approval/approval_escalation.inc',
 	);
@@ -64,4 +63,9 @@ function approval_registrations_load()
 
 	foreach (approval_deferred_registration_files() as $relative_path)
 		include_once($path_to_root . '/' . $relative_path);
+
+	require_once($path_to_root.'/includes/module_registry.inc');
+	foreach (module_registry() as $module)
+		if ($module['approvals'] !== null && module_enabled($module['id']))
+			include_once($module['approvals']);
 }

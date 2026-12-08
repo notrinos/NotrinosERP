@@ -13,10 +13,13 @@ $page_security = 'SA_DIMENSIONREP';
 $path_to_root='..';
 
 include_once($path_to_root . '/includes/session.inc');
+if (!module_enabled('tracking')) {
+	http_response_code(404);
+	exit;
+}
 include_once($path_to_root . '/includes/date_functions.inc');
 include_once($path_to_root . '/includes/data_checks.inc');
 include_once($path_to_root . '/gl/includes/gl_db.inc');
-include_once($path_to_root.'/tracking/includes/tracking_report_queries_db.inc');
 
 //----------------------------------------------------------------------------------------------------
 
@@ -88,7 +91,7 @@ function print_dimension_summary() {
 	// statement per Dimension; the figure is the as-posted balance of the legacy YTD reader (same OR-of-axes counting, once per posting).
 	$balances = array();
 	if ($showbal) {
-		include_once($path_to_root . '/tracking/includes/tracking_inquiry.inc');
+		include_once($path_to_root . '/includes/tracking/tracking_inquiry.inc');
 		$balances = dimension_inquiry_net_balances((int)$fromdim, (int)$todim, date2sql($fiscal_start), date2sql($as_of));
 		if ($balances === false) {
 			display_error(_('The net GL balance could not be calculated.'));
@@ -96,7 +99,7 @@ function print_dimension_summary() {
 		}
 	}
 
-	$res = get_tracking_summary_report_values($fromdim, $todim);
+	$res = \Notrinos\Tracking\TrackingReportQueries::get_tracking_summary_report_values($fromdim, $todim);
 	while ($trans=db_fetch($res)) {
 		$rep->TextCol(0, 1, $trans['reference']);
 		$rep->TextCol(1, 2, $trans['name']);

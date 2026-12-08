@@ -130,17 +130,19 @@ if (isset($_GET['sel_app'])) {
 	$dashboard->addWidget(DA_FIXEDASSETS, 501, WIDGET_HALF);
 	$dashboard->addWidget(DA_FIXEDASSETS, 502, WIDGET_HALF);
 
-	$dashboard->addDashboard(dimension_term_module_name(), DA_DIMENSIONS);
-	$dashboard->addWidgetWithClass(DA_DIMENSIONS, 611, WIDGET_QUARTER, 'widget-small-stat');
-	$dashboard->addWidgetWithClass(DA_DIMENSIONS, 612, WIDGET_QUARTER, 'widget-small-stat');
-	$dashboard->addWidgetWithClass(DA_DIMENSIONS, 613, WIDGET_QUARTER, 'widget-small-stat');
-	$dashboard->addWidgetWithClass(DA_DIMENSIONS, 614, WIDGET_QUARTER, 'widget-small-stat');
-	$dashboard->addWidget(DA_DIMENSIONS, 601, WIDGET_HALF);
-	$dashboard->addWidget(DA_DIMENSIONS, 602, WIDGET_HALF);
-	// DIM-BUD-004: budget overrun alerts at the company thresholds (each widget checks the Dimension view area and the funds-position rule).
-	$dashboard->addWidgetWithClass(DA_DIMENSIONS, 621, WIDGET_QUARTER, 'widget-small-stat');
-	$dashboard->addWidgetWithClass(DA_DIMENSIONS, 622, WIDGET_QUARTER, 'widget-small-stat');
-	$dashboard->addWidget(DA_DIMENSIONS, 623, WIDGET_HALF);
+	if (module_enabled('tracking')) {
+		$dashboard->addDashboard(dimension_term_module_name(), DA_DIMENSIONS);
+		$dashboard->addWidgetWithClass(DA_DIMENSIONS, 611, WIDGET_QUARTER, 'widget-small-stat');
+		$dashboard->addWidgetWithClass(DA_DIMENSIONS, 612, WIDGET_QUARTER, 'widget-small-stat');
+		$dashboard->addWidgetWithClass(DA_DIMENSIONS, 613, WIDGET_QUARTER, 'widget-small-stat');
+		$dashboard->addWidgetWithClass(DA_DIMENSIONS, 614, WIDGET_QUARTER, 'widget-small-stat');
+		$dashboard->addWidget(DA_DIMENSIONS, 601, WIDGET_HALF);
+		$dashboard->addWidget(DA_DIMENSIONS, 602, WIDGET_HALF);
+		// DIM-BUD-004: budget overrun alerts at the company thresholds (each widget checks the Dimension view area and the funds-position rule).
+		$dashboard->addWidgetWithClass(DA_DIMENSIONS, 621, WIDGET_QUARTER, 'widget-small-stat');
+		$dashboard->addWidgetWithClass(DA_DIMENSIONS, 622, WIDGET_QUARTER, 'widget-small-stat');
+		$dashboard->addWidget(DA_DIMENSIONS, 623, WIDGET_HALF);
+	}
 
 	$dashboard->addDashboard(_('General Ledger'), DA_GL);
 	$dashboard->addWidgetWithClass(DA_GL, 711, WIDGET_QUARTER, 'widget-small-stat');
