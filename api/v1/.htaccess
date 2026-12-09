@@ -1,0 +1,7 @@
+# Keep the original resource path and query string when passing requests to the controller.
+CGIPassAuth On
+AcceptPathInfo Off
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^[a-z][a-z-]*$ index.php [END]
+</IfModule>

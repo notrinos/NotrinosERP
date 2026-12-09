@@ -47,6 +47,8 @@ require_once __DIR__.'/tracking_lifecycle_db.inc';
  * Re-reviewed 2026-12-08: the CSV pages use their data includes for export and preview reads. The fenced writers
  * and Dimension storage are unchanged.
  * Re-reviewed 2026-12-08: both importers load the same classification functions from their shared core location.
+ * Re-reviewed 2026-12-09: customer and item imports share CSV parsing, preview scope and download formatting.
+ * Re-reviewed 2026-12-09: the prohibited-field message is UTF-8 again and the item preview shows it on the row.
  * Digest = sha256 over the sorted lines "<relative path>\0<sha256 of the file with CR removed>\n" of every
  * file below the package directory except documentation, translation, image and csv files.
  *
@@ -57,10 +59,10 @@ function dimension_extension_reviews()
     return array(
         'dummy_extension_store'=>array('digest'=>'b6b682429f04b55d4ba4ac9fbff9aa6d5c5eea129e4b622ae70b2b8a229f8270',
             'storage'=>'none', 'writers'=>'none', 'tables'=>array(), 'session_classes'=>array()),
-        'import_export_customer'=>array('digest'=>'a71cfe59b8cde31dcbb8ac157f8a32d053d7d34ec0dc3f2f1fb9684a7c8734bf',
+        'import_export_customer'=>array('digest'=>'cd895afc2a7c18e78d604d40a89687babe7bdb0d9f98265d6edb9734db6408c7',
             'storage'=>'none', 'writers'=>'core: add_customer/update_customer (B02 fenced debtors_master writer); crm contact helpers; raw UPDATE of non-Dimension debtors_master columns only',
             'tables'=>array(), 'session_classes'=>array()),
-        'import_export_item'=>array('digest'=>'c766c9a34bd55d9b37ddf8329b22a1f201bc482ce3bb673b5b527b13d48d2c87',
+        'import_export_item'=>array('digest'=>'db53c6b3438d3a80394ee1cdb7088eae2fcaf7d34dc9863b6395fc90c70e2102',
             'storage'=>'none', 'writers'=>'core: add_item/update_item, item_codes_entity, item price helpers; dimension_composite_metadata_write for purch_data and bom',
             'tables'=>array(), 'session_classes'=>array()),
         'reftest_a'=>array('digest'=>'dd16c8ef5f21927e01597b92e8e9d3dcd913ed9688fa4340d923a99869e13524',

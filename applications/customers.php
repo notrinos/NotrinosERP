@@ -30,6 +30,7 @@ class CustomersApp extends application {
 			$this->add_lapp_function(0, _('&Return (RMA) Entry'), 'sales/sales_rma_entry.php?New=1', 'SA_SALESRETURN', MENU_TRANSACTION);
 		$this->add_lapp_function(0, _('Sales &Quotation Entry'), 'sales/sales_order_entry.php?NewQuotation=Yes', 'SA_SALESQUOTE', MENU_TRANSACTION);
 		$this->add_lapp_function(0, _('Sales &Order Entry'), 'sales/sales_order_entry.php?NewOrder=Yes', 'SA_SALESORDER', MENU_TRANSACTION);
+		$this->add_lapp_function(0, _('Project timesheets'), 'sales/project_timesheets.php', 'SA_PROJECTTIMESHEET', MENU_TRANSACTION, MENU_PROFILE_ADVANCED);
 		$this->add_lapp_function(0, _('Direct &Delivery'), 'sales/sales_order_entry.php?NewDelivery=0', 'SA_SALESDELIVERY', MENU_TRANSACTION);
 		$this->add_lapp_function(0, _('Direct &Invoice'), 'sales/sales_order_entry.php?NewInvoice=0', 'SA_SALESINVOICE', MENU_TRANSACTION);
 		$this->add_lapp_function(0, '','');

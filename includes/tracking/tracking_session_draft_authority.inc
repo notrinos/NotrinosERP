@@ -97,7 +97,7 @@ function dimension_session_draft_ignored_keys()
  */
 function dimension_session_draft_opaque_keys()
 {
-    return array('customer_csv_preview'=>true, 'csv_import_file'=>true);
+    return array('customer_csv_preview'=>true, 'item_csv_preview'=>true, 'csv_import_file'=>true);
 }
 
 /** Reviewed key prefixes of protected evidence or security state that never holds a draft coordinate. */

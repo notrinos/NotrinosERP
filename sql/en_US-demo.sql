@@ -1072,6 +1072,31 @@ CREATE TABLE `0_dimensions` (
 
 -- Data of table `0_dimensions` --
 
+CREATE TABLE IF NOT EXISTS `0_project_timesheets` (
+  `id` int unsigned NOT NULL AUTO_INCREMENT,
+  `entry_key` char(32) NOT NULL,
+  `user_id` int NOT NULL,
+  `work_date` date NOT NULL,
+  `dimension_id` int NOT NULL,
+  `debtor_no` int NOT NULL,
+  `branch_code` int NOT NULL,
+  `stock_id` varchar(20) NOT NULL,
+  `description` varchar(200) NOT NULL,
+  `hours` decimal(6,2) NOT NULL,
+  `hourly_cost` decimal(16,4) NOT NULL,
+  `cost_currency` char(3) NOT NULL,
+  `hourly_price` decimal(16,4) NOT NULL,
+  `billing_currency` char(3) NOT NULL,
+  `order_no` int DEFAULT NULL,
+  `draft_id` int DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `user_entry` (`user_id`, `entry_key`),
+  KEY `project_date` (`dimension_id`, `work_date`),
+  UNIQUE KEY `order_source` (`order_no`),
+  UNIQUE KEY `draft_source` (`draft_id`),
+  CONSTRAINT `0_project_timesheet_project` FOREIGN KEY (`dimension_id`) REFERENCES `0_dimensions` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
 -- Structure of table `0_dimension_category_policies` --
 
 DROP TABLE IF EXISTS `0_dimension_category_policies`;

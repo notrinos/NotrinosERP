@@ -85,7 +85,7 @@ function dimension_reference_recheck_owners()
         'purch_order_template_lines'=>array(), 'purch_order_templates'=>array(), 'purch_orders'=>array(), 'purch_requisition_lines'=>array(),
         'purch_requisitions'=>array('dimension_id','dimension2_id'), 'purch_rfq'=>array('dimension_id','dimension2_id'), 'purch_rfq_items'=>array(),
         'purch_rfq_vendor_lines'=>array(), 'purch_rfq_vendors'=>array(), 'quality_inspections'=>array(),
-        'quick_entry_lines'=>array('dimension_id','dimension2_id'), 'recall_campaigns'=>array(), 'sales_agreement_lines'=>array(),
+        'project_timesheets'=>array('dimension_id'), 'quick_entry_lines'=>array('dimension_id','dimension2_id'), 'recall_campaigns'=>array(), 'sales_agreement_lines'=>array(),
         'sales_agreements'=>array('dimension_id','dimension2_id'), 'sales_commission_entries'=>array(), 'sales_commission_plans'=>array(),
         'sales_coupons'=>array(), 'sales_discount_programs'=>array(), 'sales_order_details'=>array(), 'sales_orders'=>array(), 'sales_pos'=>array(),
         'sales_pricelist_rules'=>array(), 'sales_pricelists'=>array(), 'sales_quotation_template_lines'=>array(), 'sales_quotation_templates'=>array(),
@@ -105,7 +105,7 @@ function dimension_reference_recheck_owners()
 /** Owners whose canonical schema has no retained custom_data column. */
 function dimension_reference_recheck_scalar_only()
 {
-    return array('quick_entry_lines', 'warranty_provision_log', 'attendance', 'departments', 'hrm_assignments',
+    return array('project_timesheets', 'quick_entry_lines', 'warranty_provision_log', 'attendance', 'departments', 'hrm_assignments',
         'hrm_organization_units', 'overtime');
 }
 
@@ -167,6 +167,8 @@ function dimension_reference_recheck_schema($columns, $scalar, $retained)
  */
 function dimension_reference_recheck_owner($table, $columns, $scalar, $retained, $id)
 {
+    // Pre-1.2 companies have no project time rows. A partially installed table remains unknown.
+    if ($table === 'project_timesheets' && $columns === array()) return 'unused';
     if (!dimension_reference_recheck_schema($columns, $scalar, $retained)) return 'unknown';
     if (count($scalar)) {
         $conditions = array();

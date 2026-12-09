@@ -5,6 +5,7 @@ namespace Notrinos\Banking;
 use DOMDocument;
 use DOMXPath;
 use InvalidArgumentException;
+use Notrinos\Import\CsvExchange;
 
 /** Read posted bank statement entries for reconciliation in an existing bank account. */
 final class BankStatementImport
@@ -75,13 +76,13 @@ final class BankStatementImport
         try {
             fwrite($stream, $contents);
             rewind($stream);
-            $columns = array_map(static fn ($value) => strtolower(trim((string)$value)), fgetcsv($stream, 0, ',', '"', ''));
+            $columns = array_map(static fn ($value) => strtolower(trim((string)$value)), CsvExchange::header($stream, ',', ''));
             $fields = array_flip($columns);
             if (!isset($fields['date'], $fields['amount']) || count($fields) !== count($columns)) {
                 throw new InvalidArgumentException('CSV requires unique Date and Amount column headings.');
             }
             $entries = [];
-            while (($row = fgetcsv($stream, 0, ',', '"', '')) !== false) {
+            while (($row = CsvExchange::row($stream, ',', '')) !== false) {
                 if ($row === [null]) {
                     continue;
                 }

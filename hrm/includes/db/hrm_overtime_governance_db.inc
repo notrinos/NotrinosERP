@@ -251,10 +251,11 @@ function hrm_tim_002_process_csv_import($tmp_path,$original_name,$connector_key,
 
     // Parse/normalize before reserving immutable batch custody. No application state is mutated here.
     $fh=fopen($tmp_path,'rb');if(!$fh){$error='import_open_failed';return false;}
-    $header=fgetcsv($fh);$expected=array('source_item_id','assignment_id','event_kind','event_time_local','timezone_name','utc_offset_minutes');
+    require_once dirname(__DIR__, 3).'/src/Import/CsvExchange.php';
+    $header=\Notrinos\Import\CsvExchange::header($fh, ',');$expected=array('source_item_id','assignment_id','event_kind','event_time_local','timezone_name','utc_offset_minutes');
     if($header!==$expected){fclose($fh);$error='import_header_invalid';return false;}
     $rows=array();$seen=array();$line=1;
-    while(($r=fgetcsv($fh))!==false){
+    while(($r=\Notrinos\Import\CsvExchange::row($fh))!==false){
         $line++;
         if(count($r)!==6){$rows[]=array('line'=>$line,'error'=>'malformed_row','raw'=>$r);continue;}
         $key=hrm_tim_002_source_key(trim($r[0]),128);$payload=hash('sha256',json_encode($r,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE));

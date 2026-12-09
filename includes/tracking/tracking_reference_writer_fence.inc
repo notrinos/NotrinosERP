@@ -84,6 +84,15 @@ function dimension_writer_reference_id($value)
     return $integer >= 0 && (string)$integer === $value ? $integer : false;
 }
 
+/** Read and lock one master in the writer's transaction. Null means no such master. */
+function dimension_writer_lock_master($id)
+{
+    $id = dimension_writer_reference_id($id);
+    if (!$id) return false;
+    $rows = db_query('SELECT id, type_, closed FROM '.TB_PREF.'dimensions WHERE id='.$id.' FOR UPDATE');
+    return $rows ? (db_fetch($rows) ?: null) : false;
+}
+
 /** Validate an exact native stock identity without numeric coercion or truncation. */
 function dimension_writer_stock_id($value)
 {
@@ -312,10 +321,8 @@ function dimension_ordinary_master_write($owner, $key, $next, $callback, $partia
         sort($locks, SORT_NUMERIC);
         $masters = array();
         foreach ($locks as $id) {
-            $rows = db_query('SELECT id, type_, closed FROM '.TB_PREF.'dimensions'
-                .' WHERE id='.$id.' FOR UPDATE');
-            if (!$rows) { cancel_transaction(); return false; }
-            $masters[$id] = db_fetch($rows); // False is allowed only for an existing orphan.
+            $masters[$id] = dimension_writer_lock_master($id);
+            if ($masters[$id] === false) { cancel_transaction(); return false; }
         }
         foreach ($columns as $column=>$axis) {
             $id = $new[$column];

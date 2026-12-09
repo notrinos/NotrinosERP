@@ -1,0 +1,469 @@
+{
+  "openapi": "3.0.3",
+  "info": {"title": "NotrinosERP REST API", "version": "1.0", "description": "Read-only business data in the company assigned to the bearer key."},
+  "servers": [{"url": "."}],
+  "security": [{"integrationKey": []}],
+  "paths": {
+    "/customers": {
+      "get": {
+        "operationId": "listCustomers",
+        "summary": "List customer identity, sales reference and currency.",
+        "x-required-security-area": "SA_CUSTOMER",
+        "parameters": [{"$ref": "#/components/parameters/Limit"}, {"$ref": "#/components/parameters/Cursor"}],
+        "responses": {
+          "200": {"description": "Page of records", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CustomersPage"}}}},
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "405": {"$ref": "#/components/responses/Status405"},
+          "426": {"$ref": "#/components/responses/Status426"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        }
+      }
+    },
+    "/suppliers": {
+      "get": {
+        "operationId": "listSuppliers",
+        "summary": "List supplier identity, procurement reference and currency.",
+        "x-required-security-area": "SA_SUPPLIER",
+        "parameters": [{"$ref": "#/components/parameters/Limit"}, {"$ref": "#/components/parameters/Cursor"}],
+        "responses": {
+          "200": {"description": "Page of records", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SuppliersPage"}}}},
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "405": {"$ref": "#/components/responses/Status405"},
+          "426": {"$ref": "#/components/responses/Status426"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        }
+      }
+    },
+    "/items": {
+      "get": {
+        "operationId": "listItems",
+        "summary": "List stock, manufactured and service items.",
+        "x-required-security-area": "SA_ITEM",
+        "parameters": [{"$ref": "#/components/parameters/Limit"}, {"$ref": "#/components/parameters/Cursor"}],
+        "responses": {
+          "200": {"description": "Page of records", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ItemsPage"}}}},
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "405": {"$ref": "#/components/responses/Status405"},
+          "426": {"$ref": "#/components/responses/Status426"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        }
+      }
+    },
+    "/prices": {
+      "get": {
+        "operationId": "listPrices",
+        "summary": "List saved sales prices by item, sales type and currency.",
+        "x-required-security-area": "SA_SALESPRICE",
+        "parameters": [{"$ref": "#/components/parameters/Limit"}, {"$ref": "#/components/parameters/Cursor"}],
+        "responses": {
+          "200": {"description": "Page of records", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PricesPage"}}}},
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "405": {"$ref": "#/components/responses/Status405"},
+          "426": {"$ref": "#/components/responses/Status426"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        }
+      }
+    },
+    "/stock-levels": {
+      "get": {
+        "operationId": "listStockLevels",
+        "summary": "List current on-hand quantities by stock item and location.",
+        "x-required-security-area": "SA_ITEMSSTATVIEW",
+        "parameters": [{"$ref": "#/components/parameters/Limit"}, {"$ref": "#/components/parameters/Cursor"}],
+        "responses": {
+          "200": {"description": "Page of records", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StockLevelsPage"}}}},
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "405": {"$ref": "#/components/responses/Status405"},
+          "426": {"$ref": "#/components/responses/Status426"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        }
+      }
+    },
+    "/sales-orders": {
+      "get": {
+        "operationId": "listSalesOrders",
+        "summary": "List sales orders and quotations.",
+        "x-required-security-area": "SA_SALESTRANSVIEW",
+        "parameters": [{"$ref": "#/components/parameters/Limit"}, {"$ref": "#/components/parameters/Cursor"}],
+        "responses": {
+          "200": {"description": "Page of records", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SalesOrdersPage"}}}},
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "405": {"$ref": "#/components/responses/Status405"},
+          "426": {"$ref": "#/components/responses/Status426"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        }
+      }
+    },
+    "/sales-documents": {
+      "get": {
+        "operationId": "listSalesDocuments",
+        "summary": "List posted customer invoices, credit notes and deliveries.",
+        "x-required-security-area": "SA_SALESTRANSVIEW",
+        "parameters": [{"$ref": "#/components/parameters/Limit"}, {"$ref": "#/components/parameters/Cursor"}],
+        "responses": {
+          "200": {"description": "Page of records", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SalesDocumentsPage"}}}},
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "405": {"$ref": "#/components/responses/Status405"},
+          "426": {"$ref": "#/components/responses/Status426"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        }
+      }
+    },
+    "/purchase-orders": {
+      "get": {
+        "operationId": "listPurchaseOrders",
+        "summary": "List purchase orders.",
+        "x-required-security-area": "SA_SUPPTRANSVIEW",
+        "parameters": [{"$ref": "#/components/parameters/Limit"}, {"$ref": "#/components/parameters/Cursor"}],
+        "responses": {
+          "200": {"description": "Page of records", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PurchaseOrdersPage"}}}},
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "405": {"$ref": "#/components/responses/Status405"},
+          "426": {"$ref": "#/components/responses/Status426"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        }
+      }
+    },
+    "/purchase-receipts": {
+      "get": {
+        "operationId": "listPurchaseReceipts",
+        "summary": "List posted supplier receipts.",
+        "x-required-security-area": "SA_SUPPTRANSVIEW",
+        "parameters": [{"$ref": "#/components/parameters/Limit"}, {"$ref": "#/components/parameters/Cursor"}],
+        "responses": {
+          "200": {"description": "Page of records", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PurchaseReceiptsPage"}}}},
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "405": {"$ref": "#/components/responses/Status405"},
+          "426": {"$ref": "#/components/responses/Status426"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        }
+      }
+    },
+    "/purchase-documents": {
+      "get": {
+        "operationId": "listPurchaseDocuments",
+        "summary": "List posted supplier invoices and credit notes.",
+        "x-required-security-area": "SA_SUPPTRANSVIEW",
+        "parameters": [{"$ref": "#/components/parameters/Limit"}, {"$ref": "#/components/parameters/Cursor"}],
+        "responses": {
+          "200": {"description": "Page of records", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PurchaseDocumentsPage"}}}},
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "405": {"$ref": "#/components/responses/Status405"},
+          "426": {"$ref": "#/components/responses/Status426"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        }
+      }
+    },
+    "/customer-payments": {
+      "get": {
+        "operationId": "listCustomerPayments",
+        "summary": "List posted receipts in customer currency.",
+        "x-required-security-area": "SA_SALESTRANSVIEW",
+        "parameters": [{"$ref": "#/components/parameters/Limit"}, {"$ref": "#/components/parameters/Cursor"}],
+        "responses": {
+          "200": {"description": "Page of records", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CustomerPaymentsPage"}}}},
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "405": {"$ref": "#/components/responses/Status405"},
+          "426": {"$ref": "#/components/responses/Status426"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        }
+      }
+    },
+    "/supplier-payments": {
+      "get": {
+        "operationId": "listSupplierPayments",
+        "summary": "List posted payments in supplier currency.",
+        "x-required-security-area": "SA_SUPPTRANSVIEW",
+        "parameters": [{"$ref": "#/components/parameters/Limit"}, {"$ref": "#/components/parameters/Cursor"}],
+        "responses": {
+          "200": {"description": "Page of records", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SupplierPaymentsPage"}}}},
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "405": {"$ref": "#/components/responses/Status405"},
+          "426": {"$ref": "#/components/responses/Status426"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        }
+      }
+    },
+    "/gl-journals": {
+      "get": {
+        "operationId": "listGlJournals",
+        "summary": "List posted journal lines in company currency.",
+        "x-required-security-area": "SA_GLTRANSVIEW",
+        "parameters": [{"$ref": "#/components/parameters/Limit"}, {"$ref": "#/components/parameters/Cursor"}],
+        "responses": {
+          "200": {"description": "Page of records", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/GlJournalsPage"}}}},
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "405": {"$ref": "#/components/responses/Status405"},
+          "426": {"$ref": "#/components/responses/Status426"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        }
+      }
+    },
+    "/employees": {
+      "get": {
+        "operationId": "listEmployees",
+        "summary": "List names and working identifiers when HRM is available.",
+        "x-required-security-area": "SA_EMPLOYEE",
+        "parameters": [{"$ref": "#/components/parameters/Limit"}, {"$ref": "#/components/parameters/Cursor"}],
+        "responses": {
+          "200": {"description": "Page of records", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EmployeesPage"}}}},
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "405": {"$ref": "#/components/responses/Status405"},
+          "426": {"$ref": "#/components/responses/Status426"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {"integrationKey": {"type": "http", "scheme": "bearer", "description": "A 256-bit integration key encoded as lowercase hexadecimal."}},
+    "parameters": {
+      "Limit": {"name": "limit", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 100, "default": 50}},
+      "Cursor": {"name": "cursor", "in": "query", "description": "The next_cursor from the previous page of this collection.", "schema": {"type": "string", "maxLength": 512}}
+    },
+    "responses": {
+      "Status400": {"description": "Invalid request", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+      "Status401": {"description": "A valid bearer key is required", "headers": {"WWW-Authenticate": {"schema": {"type": "string"}}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+      "Status403": {"description": "The company role or integration scope denies access", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+      "Status404": {"description": "Collection unavailable", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+      "Status405": {"description": "Only GET is allowed", "headers": {"Allow": {"schema": {"type": "string", "enum": ["GET"]}}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+      "Status426": {"description": "HTTPS required", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+      "Status429": {"description": "Integration rate limit reached", "headers": {"Retry-After": {"schema": {"type": "integer", "minimum": 1}}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+      "Status503": {"description": "API unavailable", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+    },
+    "schemas": {
+      "Error": {"type": "object", "required": ["error"], "additionalProperties": false, "properties": {"error": {"type": "string"}}},
+      "Continuation": {"type": "string", "nullable": true, "description": "Use as cursor until this value is null."},
+      "CustomersPage": {"type": "object", "required": ["data", "next_cursor"], "additionalProperties": false, "properties": {
+        "data": {"type": "array", "maxItems": 100, "items": {
+          "type": "object", "required": ["id", "reference", "name", "currency", "inactive"], "additionalProperties": false, "properties": {
+            "id": {"type": "integer", "format": "int64"},
+            "reference": {"type": "string"},
+            "name": {"type": "string"},
+            "currency": {"type": "string"},
+            "inactive": {"type": "boolean"}
+          }
+        }},
+        "next_cursor": {"$ref": "#/components/schemas/Continuation"}
+      }},
+      "SuppliersPage": {"type": "object", "required": ["data", "next_cursor"], "additionalProperties": false, "properties": {
+        "data": {"type": "array", "maxItems": 100, "items": {
+          "type": "object", "required": ["id", "reference", "name", "currency", "inactive"], "additionalProperties": false, "properties": {
+            "id": {"type": "integer", "format": "int64"},
+            "reference": {"type": "string"},
+            "name": {"type": "string"},
+            "currency": {"type": "string", "nullable": true},
+            "inactive": {"type": "boolean"}
+          }
+        }},
+        "next_cursor": {"$ref": "#/components/schemas/Continuation"}
+      }},
+      "ItemsPage": {"type": "object", "required": ["data", "next_cursor"], "additionalProperties": false, "properties": {
+        "data": {"type": "array", "maxItems": 100, "items": {
+          "type": "object", "required": ["code", "description", "unit", "category_id", "inactive"], "additionalProperties": false, "properties": {
+            "code": {"type": "string"},
+            "description": {"type": "string"},
+            "unit": {"type": "string"},
+            "category_id": {"type": "integer", "format": "int64"},
+            "inactive": {"type": "boolean"}
+          }
+        }},
+        "next_cursor": {"$ref": "#/components/schemas/Continuation"}
+      }},
+      "PricesPage": {"type": "object", "required": ["data", "next_cursor"], "additionalProperties": false, "properties": {
+        "data": {"type": "array", "maxItems": 100, "items": {
+          "type": "object", "required": ["id", "item_code", "sales_type_id", "currency", "price"], "additionalProperties": false, "properties": {
+            "id": {"type": "integer", "format": "int64"},
+            "item_code": {"type": "string"},
+            "sales_type_id": {"type": "integer", "format": "int64"},
+            "currency": {"type": "string"},
+            "price": {"type": "string", "description": "Number serialized as a string."}
+          }
+        }},
+        "next_cursor": {"$ref": "#/components/schemas/Continuation"}
+      }},
+      "StockLevelsPage": {"type": "object", "required": ["data", "next_cursor"], "additionalProperties": false, "properties": {
+        "data": {"type": "array", "maxItems": 100, "items": {
+          "type": "object", "required": ["item_code", "location_code", "on_hand"], "additionalProperties": false, "properties": {
+            "item_code": {"type": "string"},
+            "location_code": {"type": "string"},
+            "on_hand": {"type": "string", "description": "Number serialized as a string."}
+          }
+        }},
+        "next_cursor": {"$ref": "#/components/schemas/Continuation"}
+      }},
+      "SalesOrdersPage": {"type": "object", "required": ["data", "next_cursor"], "additionalProperties": false, "properties": {
+        "data": {"type": "array", "maxItems": 100, "items": {
+          "type": "object", "required": ["number", "type", "customer_id", "reference", "date", "total"], "additionalProperties": false, "properties": {
+            "number": {"type": "integer", "format": "int64"},
+            "type": {"type": "integer", "format": "int64"},
+            "customer_id": {"type": "integer", "format": "int64"},
+            "reference": {"type": "string"},
+            "date": {"type": "string", "format": "date", "nullable": true},
+            "total": {"type": "string", "description": "Number serialized as a string."}
+          }
+        }},
+        "next_cursor": {"$ref": "#/components/schemas/Continuation"}
+      }},
+      "SalesDocumentsPage": {"type": "object", "required": ["data", "next_cursor"], "additionalProperties": false, "properties": {
+        "data": {"type": "array", "maxItems": 100, "items": {
+          "type": "object", "required": ["number", "type", "customer_id", "reference", "date", "total"], "additionalProperties": false, "properties": {
+            "number": {"type": "integer", "format": "int64"},
+            "type": {"type": "integer", "format": "int64"},
+            "customer_id": {"type": "integer", "format": "int64"},
+            "reference": {"type": "string"},
+            "date": {"type": "string", "format": "date", "nullable": true},
+            "total": {"type": "string", "description": "Number serialized as a string."}
+          }
+        }},
+        "next_cursor": {"$ref": "#/components/schemas/Continuation"}
+      }},
+      "PurchaseOrdersPage": {"type": "object", "required": ["data", "next_cursor"], "additionalProperties": false, "properties": {
+        "data": {"type": "array", "maxItems": 100, "items": {
+          "type": "object", "required": ["number", "type", "supplier_id", "reference", "date", "total"], "additionalProperties": false, "properties": {
+            "number": {"type": "integer", "format": "int64"},
+            "type": {"type": "integer", "format": "int64"},
+            "supplier_id": {"type": "integer", "format": "int64"},
+            "reference": {"type": "string"},
+            "date": {"type": "string", "format": "date", "nullable": true},
+            "total": {"type": "string", "description": "Number serialized as a string."}
+          }
+        }},
+        "next_cursor": {"$ref": "#/components/schemas/Continuation"}
+      }},
+      "PurchaseReceiptsPage": {"type": "object", "required": ["data", "next_cursor"], "additionalProperties": false, "properties": {
+        "data": {"type": "array", "maxItems": 100, "items": {
+          "type": "object", "required": ["number", "type", "supplier_id", "reference", "date", "order_number"], "additionalProperties": false, "properties": {
+            "number": {"type": "integer", "format": "int64"},
+            "type": {"type": "integer", "format": "int64"},
+            "supplier_id": {"type": "integer", "format": "int64"},
+            "reference": {"type": "string"},
+            "date": {"type": "string", "format": "date", "nullable": true},
+            "order_number": {"type": "integer", "format": "int64", "nullable": true}
+          }
+        }},
+        "next_cursor": {"$ref": "#/components/schemas/Continuation"}
+      }},
+      "PurchaseDocumentsPage": {"type": "object", "required": ["data", "next_cursor"], "additionalProperties": false, "properties": {
+        "data": {"type": "array", "maxItems": 100, "items": {
+          "type": "object", "required": ["number", "type", "supplier_id", "reference", "date", "total"], "additionalProperties": false, "properties": {
+            "number": {"type": "integer", "format": "int64"},
+            "type": {"type": "integer", "format": "int64"},
+            "supplier_id": {"type": "integer", "format": "int64"},
+            "reference": {"type": "string"},
+            "date": {"type": "string", "format": "date", "nullable": true},
+            "total": {"type": "string", "description": "Number serialized as a string."}
+          }
+        }},
+        "next_cursor": {"$ref": "#/components/schemas/Continuation"}
+      }},
+      "CustomerPaymentsPage": {"type": "object", "required": ["data", "next_cursor"], "additionalProperties": false, "properties": {
+        "data": {"type": "array", "maxItems": 100, "items": {
+          "type": "object", "required": ["number", "type", "customer_id", "reference", "date", "amount", "discount"], "additionalProperties": false, "properties": {
+            "number": {"type": "integer", "format": "int64"},
+            "type": {"type": "integer", "format": "int64"},
+            "customer_id": {"type": "integer", "format": "int64"},
+            "reference": {"type": "string"},
+            "date": {"type": "string", "format": "date", "nullable": true},
+            "amount": {"type": "string", "description": "Number serialized as a string."},
+            "discount": {"type": "string", "description": "Number serialized as a string."}
+          }
+        }},
+        "next_cursor": {"$ref": "#/components/schemas/Continuation"}
+      }},
+      "SupplierPaymentsPage": {"type": "object", "required": ["data", "next_cursor"], "additionalProperties": false, "properties": {
+        "data": {"type": "array", "maxItems": 100, "items": {
+          "type": "object", "required": ["number", "type", "supplier_id", "reference", "date", "amount", "discount"], "additionalProperties": false, "properties": {
+            "number": {"type": "integer", "format": "int64"},
+            "type": {"type": "integer", "format": "int64"},
+            "supplier_id": {"type": "integer", "format": "int64"},
+            "reference": {"type": "string"},
+            "date": {"type": "string", "format": "date", "nullable": true},
+            "amount": {"type": "string", "description": "Number serialized as a string."},
+            "discount": {"type": "string", "description": "Number serialized as a string."}
+          }
+        }},
+        "next_cursor": {"$ref": "#/components/schemas/Continuation"}
+      }},
+      "GlJournalsPage": {"type": "object", "required": ["data", "next_cursor"], "additionalProperties": false, "properties": {
+        "data": {"type": "array", "maxItems": 100, "items": {
+          "type": "object", "required": ["line_id", "number", "date", "account_code", "amount"], "additionalProperties": false, "properties": {
+            "line_id": {"type": "integer", "format": "int64"},
+            "number": {"type": "integer", "format": "int64"},
+            "date": {"type": "string", "format": "date", "nullable": true},
+            "account_code": {"type": "string"},
+            "amount": {"type": "string", "description": "Number serialized as a string."}
+          }
+        }},
+        "next_cursor": {"$ref": "#/components/schemas/Continuation"}
+      }},
+      "EmployeesPage": {"type": "object", "required": ["data", "next_cursor"], "additionalProperties": false, "properties": {
+        "data": {"type": "array", "maxItems": 100, "items": {
+          "type": "object", "required": ["id", "code", "name", "inactive"], "additionalProperties": false, "properties": {
+            "id": {"type": "integer", "format": "int64"},
+            "code": {"type": "string"},
+            "name": {"type": "string"},
+            "inactive": {"type": "boolean"}
+          }
+        }},
+        "next_cursor": {"$ref": "#/components/schemas/Continuation"}
+      }}
+    }
+  }
+}

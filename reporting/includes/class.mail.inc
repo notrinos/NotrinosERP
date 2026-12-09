@@ -5,7 +5,7 @@
 	Version:        1.0
 	last modified:  2004-05-14
 
-	Autor:          Daniel Käfer
+	Autor:          Daniel KÃ¤fer
 	Homepage:       http://www.danielkaefer.de
 
 	Leave this header in this file!
