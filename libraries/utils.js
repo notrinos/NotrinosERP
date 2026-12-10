@@ -195,13 +195,15 @@ JsHttpRequest._request = function(trigger, form, tout, retry) {
 				set_mark();
 
 				Behaviour.apply();
+				bindFormFieldLabels();
+				var invalidField = updateFormFieldErrors(form);
 
-				if (errors.length>0)
+				if (errors.length>0 && !invalidField)
 					window.scrollTo(0,0);
 				//document.getElementById('msgbox').scrollI/ntoView(true);
 				// Restore focus if we've just lost focus because of DOM element refresh
 				if(!newwin) {
-					setFocus();
+					setFocus(invalidField || undefined);
 				}
 			}
 			else {
@@ -326,6 +328,105 @@ function goBack(deep) {
 		window.close();
 	else
 		window.history.go(deep || -1);
+}
+
+let nextFormFieldId = 0;
+const formFieldErrors = new Map();
+
+/** Find a labelable control by its posted name, preferring the relevant form or row. */
+function findFormField(name, scope, visibleOnly) {
+	const controls = [...document.getElementsByName(name), ...document.getElementsByName(name + '[]'),
+		document.getElementById(name)];
+	return controls.find(control => control && scope.contains(control)
+		&& control.matches('input:not([type="hidden"]), textarea, select')
+		&& (!visibleOnly || (!control.disabled && visibleFormField(control).getClientRects().length)));
+}
+
+/** Return the keyboard target for a native field or its enhanced select. */
+function visibleFormField(control) {
+	const widget = control.nextElementSibling;
+	return widget?.matches('.select2-container') ? widget.querySelector('.select2-selection[role="combobox"]') || control : control;
+}
+
+/** Allocate IDs only for controls and labels that need an association. */
+function formFieldId(element) {
+	if (!element.id) {
+		let id;
+		do { id = 'form-field-' + ++nextFormFieldId; }
+		while (document.getElementById(id));
+		element.id = id;
+	}
+	return element.id;
+}
+
+/** Keep the visible label attached when a legacy form or select is replaced by Ajax. */
+function bindFormFieldLabels() {
+	for (const label of document.querySelectorAll('label[data-label-field]')) {
+		const name = label.dataset.labelField;
+		const form = label.closest('form') || document;
+		const row = label.closest('.filter-field, .form-group, tr') || form;
+		const control = findFormField(name, row) || findFormField(name, form);
+		if (!control) continue;
+		const id = formFieldId(control);
+		const uniqueTarget = document.getElementById(id) === control;
+		if (uniqueTarget) label.htmlFor = id;
+		const target = visibleFormField(control);
+		if (target !== control || !uniqueTarget) {
+			const ids = (target.getAttribute('aria-labelledby') || '').split(/\s+/)
+				.filter(id => id && (!id.startsWith('form-field-') || document.getElementById(id)));
+			const labelId = formFieldId(label);
+			if (!ids.includes(labelId)) target.setAttribute('aria-labelledby', [labelId, ...ids].join(' '));
+		}
+	}
+}
+
+/** Present the server's current validation messages beside their controls and preserve other descriptions. */
+function updateFormFieldErrors(form) {
+	for (const [control, {message, invalid}] of formFieldErrors) {
+		message.remove();
+		if (control.getAttribute('aria-invalid') === 'true') {
+			if (invalid === null) control.removeAttribute('aria-invalid');
+			else control.setAttribute('aria-invalid', invalid);
+		}
+		const ids = (control.getAttribute('aria-describedby') || '').split(/\s+/)
+			.filter(id => id && id !== message.id);
+		if (ids.length) control.setAttribute('aria-describedby', ids.join(' '));
+		else control.removeAttribute('aria-describedby');
+	}
+	formFieldErrors.clear();
+	const seenAlerts = new Set();
+	for (const alert of document.querySelectorAll('#msgbox > .alert')) {
+		if (!alert.querySelector('[data-error-field]')) continue;
+		if (seenAlerts.has(alert.innerHTML)) alert.remove();
+		else seenAlerts.add(alert.innerHTML);
+	}
+	const seenMessages = new Set();
+	let firstField;
+	for (const error of document.querySelectorAll('#msgbox [data-error-field]')) {
+		const messageKey = JSON.stringify([error.dataset.errorField, error.textContent]);
+		if (seenMessages.has(messageKey)) continue;
+		seenMessages.add(messageKey);
+		const control = findFormField(error.dataset.errorField, form?.isConnected ? form : document, true);
+		if (!control) continue;
+		const target = visibleFormField(control);
+		if (formFieldErrors.has(target)) {
+			formFieldErrors.get(target).message.append(' ', error.textContent);
+			continue;
+		}
+		const anchor = control.closest('.list_container, .form-input-affix, label') || control;
+		const message = document.createElement('span');
+		message.className = 'field-error';
+		message.textContent = error.textContent;
+		anchor.after(message);
+		for (const field of new Set([control, target])) {
+			const describedBy = field.getAttribute('aria-describedby');
+			formFieldErrors.set(field, {message, invalid: field.getAttribute('aria-invalid')});
+			field.setAttribute('aria-invalid', 'true');
+			field.setAttribute('aria-describedby', [describedBy, formFieldId(message)].filter(Boolean).join(' '));
+		}
+		firstField ||= target;
+	}
+	return firstField;
 }
 
 function setFocus(name, byId) {

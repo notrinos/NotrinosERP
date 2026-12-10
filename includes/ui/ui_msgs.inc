@@ -14,6 +14,13 @@ function display_error($msg) {
 	fa_trigger_error($msg, E_USER_ERROR);
 }
 
+/** Display a plain-text validation error beside the named control and in the page summary. */
+function display_field_error($name, $message) {
+	display_error("<span data-error-field='".html_attribute_escape($name)."'>"
+		.htmlspecialchars($message, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', false)."</span>");
+	set_focus($name);
+}
+
 function display_notification($msg) {
 	fa_trigger_error($msg, E_USER_NOTICE);
 }

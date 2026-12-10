@@ -134,12 +134,25 @@ class renderer {
 	 */
 	function render_help_button($selected_application_id) {
 		global $path_to_root, $SysPrefs;
+		$script = page_security_requested_script();
+		if ($script === 'admin/user_guide.php' && $SysPrefs->help_base_url == null)
+			return;
+		echo "<div class='modern-page-title-actions'>";
+		if ($script !== 'admin/user_guide.php') {
+			$target = \Notrinos\Navigation\ModuleGuides::target($script, $selected_application_id, isset($_GET['FixedAsset']));
+			$local_help = html_specials_encode($path_to_root.'/'.$target);
+			$label = html_specials_encode(_('Help'));
+			echo "<a class='modern-topbar-link' aria-label='".$label."' href='".$local_help."'>".$this->icon_label('book', $label)."</a>";
+		}
 		if ($SysPrefs->help_base_url != null) {
 			$href = help_url();
-			echo "<div class='modern-page-title-actions'>";
-			echo "<a class='modern-topbar-link' target='_blank' onclick=\"javascript:openWindow(this.href,this.target); return false;\" href='".$href."'>".$this->icon_label('help-circle', _('Help'))."</a>";
-			echo "</div>";
+			$popup = $SysPrefs->use_popup_windows
+				? ' onclick="if (typeof openWindow === \'function\') { openWindow(this.href, this.target); return false; }"' : '';
+			$label = html_specials_encode(_('Online Help'));
+			echo "<a class='modern-topbar-link' aria-label='".$label."' target='_blank' rel='noopener'".$popup." href='".$href."'>"
+				.$this->icon_label('help-circle', $label)."</a>";
 		}
+		echo "</div>";
 	}
 
 	/**
@@ -374,7 +387,7 @@ class renderer {
 				continue;
 
 			echo "<section class='modern-module-group is-expanded'>";
-			echo "<button class='modern-module-toggle' type='button'>";
+			echo "<button class='modern-module-toggle' type='button' aria-expanded='true'>";
 			echo "<span class='modern-module-title'>".$module->name."</span>";
 			echo $this->icon_svg('chevron-down', 'modern-icon modern-toggle-icon');
 			echo "</button>";
@@ -511,7 +524,7 @@ class renderer {
 			echo "<a class='modern-skip-link' href='#modern-main-content'>"._('Skip to main content')."</a>";
 			echo "<header class='modern-topbar'>";
 			echo "<div class='modern-topbar-left'>";
-			echo "<button id='modern-sidebar-toggle' class='modern-sidebar-toggle' type='button' aria-label='"._('Toggle navigation')."'>".$this->icon_svg('menu', 'modern-icon modern-toggle-icon')."</button>";
+			echo "<button id='modern-sidebar-toggle' class='modern-sidebar-toggle' type='button' aria-label='"._('Toggle navigation')."' aria-controls='modern-sidebar'>".$this->icon_svg('menu', 'modern-icon modern-toggle-icon')."</button>";
 			$this->render_topbar_branding($branding_details);
 			echo "</div>";
 			echo "<div class='modern-topbar-center'>";

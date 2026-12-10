@@ -339,19 +339,16 @@ function check_data() {
 	$min = 1 / pow(10, $dec);
 	if (!check_num('qty',$min)) {
 		$min = number_format2($min, $dec);
-		display_error(_('The quantity of the order item must be numeric and not less than ').$min);
-		set_focus('qty');
+		display_field_error('qty', _('The quantity of the order item must be numeric and not less than ').$min);
 		return false;
 	}
 
 	if (!check_num('price', 0)) {
-		display_error(_('The price entered must be numeric and not less than zero.'));
-		set_focus('price');
+		display_field_error('price', _('The price entered must be numeric and not less than zero.'));
 		return false;	   
 	}
 	if ($_SESSION['PO']->trans_type == ST_PURCHORDER && !is_date($_POST['req_del_date'])) {
-		display_error(_('The date entered is in an invalid format.'));
-		set_focus('req_del_date');
+		display_field_error('req_del_date', _('The date entered is in an invalid format.'));
 		return false;    	 
 	}
 	 
@@ -449,34 +446,29 @@ function handle_add_new_item() {
 
 function can_commit() {
 	if (!get_post('supplier_id')) {
-		display_error(_('There is no supplier selected.'));
-		set_focus('supplier_id');
+		display_field_error('supplier_id', _('There is no supplier selected.'));
 		return false;
 	}
 	if ($_SESSION['PO']->trans_type == ST_PURCHORDER) {
 		foreach (array(1 => array('dimension', '_classification_unassigned_1'),
 			2 => array('dimension2', '_classification_unassigned_2')) as $axis => $fields) {
 			if ((int)get_post($fields[0], 0) > 0 && get_post($fields[1], 0)) {
-				display_error(_('A header category cannot be both selected and explicitly unassigned.'));
-				set_focus($fields[0]);
+				display_field_error($fields[0], _('A header category cannot be both selected and explicitly unassigned.'));
 				return false;
 			}
 		}
 	}
 	if (!is_date($_POST['OrderDate'])) {
-		display_error(_('The entered order date is invalid.'));
-		set_focus('OrderDate');
+		display_field_error('OrderDate', _('The entered order date is invalid.'));
 		return false;
 	} 
 	if (($_SESSION['PO']->trans_type == ST_SUPPRECEIVE || $_SESSION['PO']->trans_type == ST_SUPPINVOICE) 
 		&& !is_date_in_fiscalyear($_POST['OrderDate'])) {
-		display_error(_('The entered date is out of fiscal year or is closed for further data entry.'));
-		set_focus('OrderDate');
+		display_field_error('OrderDate', _('The entered date is out of fiscal year or is closed for further data entry.'));
 		return false;
 	}
 	if (($_SESSION['PO']->trans_type==ST_SUPPINVOICE) && !is_date($_POST['due_date'])) {
-		display_error(_('The entered due date is invalid.'));
-		set_focus('due_date');
+		display_field_error('due_date', _('The entered due date is invalid.'));
 		return false;
 	} 
 	if (!$_SESSION['PO']->order_no) {
@@ -487,23 +479,19 @@ function can_commit() {
 		}
 	}
 	if ($_SESSION['PO']->trans_type == ST_SUPPINVOICE && trim(get_post('supp_ref')) == false) {
-		display_error(_("You must enter a supplier's invoice reference."));
-		set_focus('supp_ref');
+		display_field_error('supp_ref', _("You must enter a supplier's invoice reference."));
 		return false;
 	}
 	if ($_SESSION['PO']->trans_type==ST_SUPPINVOICE && is_reference_already_there($_SESSION['PO']->supplier_id, get_post('supp_ref'), $_SESSION['PO']->order_no)) {
-		display_error(_('This invoice number has already been entered. It cannot be entered again.') . ' (' . get_post('supp_ref') . ')');
-		set_focus('supp_ref');
+		display_field_error('supp_ref', _('This invoice number has already been entered. It cannot be entered again.') . ' (' . get_post('supp_ref') . ')');
 		return false;
 	}
 	if ($_SESSION['PO']->trans_type == ST_PURCHORDER && get_post('delivery_address') == '') {
-		display_error(_('There is no delivery address specified.'));
-		set_focus('delivery_address');
+		display_field_error('delivery_address', _('There is no delivery address specified.'));
 		return false;
 	} 
 	if (get_post('StkLocation') == '') {
-		display_error(_('There is no location specified to move any items into.'));
-		set_focus('StkLocation');
+		display_field_error('StkLocation', _('There is no location specified to move any items into.'));
 		return false;
 	} 
 	if (!db_has_currency_rates($_SESSION['PO']->curr_code, $_POST['OrderDate'], true))
@@ -513,21 +501,18 @@ function can_commit() {
 		return false;
 	}
 	if (floatcmp(input_num('prep_amount'), $_SESSION['PO']->get_trans_total()) > 0) {
-		display_error(_('Required prepayment is greater than total invoice value.'));
-		set_focus('prep_amount');
+		display_field_error('prep_amount', _('Required prepayment is greater than total invoice value.'));
 		return false;
 	}
 
 	if ($_SESSION['PO']->trans_type == ST_PURCHORDER && (int)get_post('agreement_id') > 0) {
 		$agreement = get_purch_agreement((int)get_post('agreement_id'));
 		if (!$agreement || $agreement['status'] !== 'active') {
-			display_error(_('The selected purchase agreement is not active.'));
-			set_focus('agreement_id');
+			display_field_error('agreement_id', _('The selected purchase agreement is not active.'));
 			return false;
 		}
 		if ((int)$agreement['supplier_id'] !== (int)get_post('supplier_id')) {
-			display_error(_('The selected purchase agreement belongs to a different supplier.'));
-			set_focus('agreement_id');
+			display_field_error('agreement_id', _('The selected purchase agreement belongs to a different supplier.'));
 			return false;
 		}
 		if ($_SESSION['PO']->order_no == 0) {

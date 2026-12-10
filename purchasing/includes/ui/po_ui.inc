@@ -769,7 +769,7 @@ function po_item_controls(&$order, &$rowcounter, $line_no=-1) {
 		hidden('qty', 1);
 	}
 	else
-		qty_cells(null, 'qty', null, null, null, $dec);
+		qty_cells(null, 'qty', null, null, null, $dec, _('Quantity'));
 
 	if (!$new)
 		qty_cell($qty_rcvd, false, $dec);
@@ -782,7 +782,7 @@ function po_item_controls(&$order, &$rowcounter, $line_no=-1) {
 		hidden('price', $_POST['price']);
 	}	
 	else	
-		amount_cells(null, 'price', null, null, null, $dec2);
+		amount_cells(null, 'price', null, null, null, $dec2, _('Price'));
 
 	$line_total = round(input_num('qty') * input_num('price'),  user_price_dec());
 	amount_cell($line_total, false, '','line_total');

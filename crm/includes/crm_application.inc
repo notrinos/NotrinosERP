@@ -27,6 +27,17 @@
  * This module can be enabled/disabled via Company Setup → Optional Modules → CRM.
  */
 class CrmApp extends application {
+	/** Return the read-only guide to the CRM workflows and their page areas. */
+	function module_user_guide() {
+		return [_('CRM'), _('Record prospects and follow their progress through the sales pipeline.'), [
+			[_('New Lead'), 'crm/transactions/lead_entry.php', 'SA_CRM_LEAD',
+				_('Enter the prospect and the source of the enquiry.')],
+			[_('Schedule Activity'), 'crm/transactions/schedule_activity.php', 'SA_CRM_ACTIVITY',
+				_('Assign a follow-up so the person responsible knows when to contact the prospect.')],
+			[_('Pipeline View'), 'crm/inquiry/pipeline_view.php', 'SA_CRM_PIPELINE',
+				_('Review open opportunities by stage and follow up on stalled deals.')],
+		]];
+	}
 
 	function __construct() {
 		global $SysPrefs;

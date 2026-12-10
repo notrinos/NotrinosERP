@@ -50,23 +50,40 @@
 
 	function bindSidebarToggle() {
 		var toggleButton = document.getElementById('modern-sidebar-toggle');
-		if (toggleButton) {
-			toggleButton.addEventListener('click', function () {
-				toggleSidebar();
-			});
+		var shell = getAppShell();
+		if (!toggleButton || !shell) {
+			return;
 		}
+
+		function updateExpanded() {
+			var expanded = isMobileLayout() ? shell.classList.contains('modern-sidebar-open')
+				: !shell.classList.contains('modern-sidebar-collapsed');
+			toggleButton.setAttribute('aria-expanded', String(expanded));
+		}
+
+		function closeMobileSidebar() {
+			shell.classList.remove('modern-sidebar-open');
+			updateExpanded();
+			toggleButton.focus();
+		}
+
+		toggleButton.addEventListener('click', function () {
+			toggleSidebar();
+			updateExpanded();
+		});
+		document.addEventListener('keydown', function (event) {
+			if (event.key === 'Escape' && shell.classList.contains('modern-sidebar-open')) {
+				closeMobileSidebar();
+			}
+		});
 
 		var overlay = document.getElementById('modern-sidebar-overlay');
 		if (overlay) {
-			overlay.addEventListener('click', function () {
-				var appShell = getAppShell();
-				if (appShell) {
-					appShell.classList.remove('modern-sidebar-open');
-				}
-			});
+			overlay.addEventListener('click', closeMobileSidebar);
 		}
 
 		applyStoredSidebarCollapsedState();
+		updateExpanded();
 
 		window.addEventListener('resize', function () {
 			var appShell = getAppShell();
@@ -81,6 +98,7 @@
 				appShell.classList.remove('modern-sidebar-open');
 				applyStoredSidebarCollapsedState();
 			}
+			updateExpanded();
 		});
 	}
 
@@ -90,7 +108,7 @@
 			groupToggles[i].addEventListener('click', function () {
 				var parentNode = this.parentNode;
 				if (parentNode) {
-					parentNode.classList.toggle('is-expanded');
+					this.setAttribute('aria-expanded', String(parentNode.classList.toggle('is-expanded')));
 				}
 			});
 		}
@@ -205,7 +223,7 @@
 						return;
 					}
 
-					if (e.target === checkbox) {
+					if (e.target === checkbox || e.target.closest('label')?.control === checkbox) {
 						return;
 					}
 
@@ -213,23 +231,6 @@
 					checkbox.dispatchEvent(new Event('change', { bubbles: true }));
 					checkbox.dispatchEvent(new Event('input', { bubbles: true }));
 				});
-
-				row.addEventListener('keydown', function (e) {
-					if (e.target !== row) {
-						return;
-					}
-
-					if (e.key === ' ' || e.key === 'Enter') {
-						e.preventDefault();
-						checkbox.checked = !checkbox.checked;
-						checkbox.dispatchEvent(new Event('change', { bubbles: true }));
-						checkbox.dispatchEvent(new Event('input', { bubbles: true }));
-					}
-				});
-
-				if (!row.hasAttribute('tabindex')) {
-					row.setAttribute('tabindex', '0');
-				}
 			})(checkboxRows[i]);
 		}
 	}

@@ -479,7 +479,7 @@ function array_selector($name, $selected_id, $items, $options=null) {
 //----------------------------------------------------------------------------------------------
 
 function array_selector_row($label, $name, $selected_id, $items, $options=null) {
-	echo "<tr><td class='label'>".$label."</td>\n<td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>\n<td>";
 	echo array_selector($name, $selected_id, $items, $options);
 	echo "</td></tr>\n";
 }
@@ -570,7 +570,7 @@ function supplier_list($name, $selected_id=null, $spec_option=false, $submit_on_
 }
 
 function supplier_list_cells($label, $name, $selected_id=null, $all_option=false, $submit_on_change=false, $all=false, $editkey=false) {
-	filter_cell_open($label);
+	filter_cell_open($label, '', $name);
 	echo supplier_list($name, $selected_id, $all_option, $submit_on_change, $all, $editkey, array('cells'=>true));
 	filter_cell_close();
 }
@@ -578,13 +578,13 @@ function supplier_list_cells($label, $name, $selected_id=null, $all_option=false
 function supplier_list_row($label, $name, $selected_id=null, $all_option=false, $submit_on_change=false, $all=false, $editkey=false) {
 	if (ui_current_table_mode() != 'table') {
 		echo "<div class='form-group'>";
-		echo "<label class='form-label'>".$label."</label>";
+		echo form_field_label($label, $name, "class='form-label'");
 		echo "<div class='form-control-wrap'>";
 		echo supplier_list($name, $selected_id, $all_option, $submit_on_change, $all, $editkey, array('cells'=>true));
 		echo "</div></div>\n";
 		return;
 	}
-	echo "<tr><td class='label'>".$label."</td><td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td><td>";
 	echo supplier_list($name, $selected_id, $all_option, $submit_on_change, $all, $editkey);
 	echo "</td></tr>\n";
 }
@@ -624,7 +624,7 @@ function customer_list($name, $selected_id=null, $spec_option=false, $submit_on_
 }
 
 function customer_list_cells($label, $name, $selected_id=null, $all_option=false, $submit_on_change=false, $show_inactive=false, $editkey=false) {
-	filter_cell_open($label);
+	filter_cell_open($label, '', $name);
 	echo customer_list($name, $selected_id, $all_option, $submit_on_change, $show_inactive, $editkey, array('cells'=>true));
 	filter_cell_close();
 }
@@ -632,13 +632,13 @@ function customer_list_cells($label, $name, $selected_id=null, $all_option=false
 function customer_list_row($label, $name, $selected_id=null, $all_option=false, $submit_on_change=false, $show_inactive=false, $editkey=false) {
 	if (ui_current_table_mode() != 'table') {
 		echo "<div class='form-group'>";
-		echo "<label class='form-label'>".$label."</label>";
+		echo form_field_label($label, $name, "class='form-label'");
 		echo "<div class='form-control-wrap'>";
 		echo customer_list($name, $selected_id, $all_option, $submit_on_change, $show_inactive, $editkey, array('cells'=>true));
 		echo "</div></div>\n";
 		return;
 	}
-	echo "<tr><td class='label'>".$label."</td><td nowrap>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td><td nowrap>";
 	echo customer_list($name, $selected_id, $all_option, $submit_on_change, $show_inactive, $editkey);
 	echo "</td>\n</tr>\n";
 }
@@ -670,7 +670,7 @@ function customer_branches_list($customer_id, $name, $selected_id=null, $spec_op
 //------------------------------------------------------------------------------------------------
 
 function customer_branches_list_cells($label, $customer_id, $name, $selected_id=null, $all_option=true, $enabled=true, $submit_on_change=false, $editkey=false) {
-	filter_cell_open($label);
+	filter_cell_open($label, '', $name);
 	echo customer_branches_list($customer_id, $name, $selected_id, $all_option, $enabled, $submit_on_change, $editkey);
 	filter_cell_close();
 }
@@ -678,13 +678,13 @@ function customer_branches_list_cells($label, $customer_id, $name, $selected_id=
 function customer_branches_list_row($label, $customer_id, $name, $selected_id=null, $all_option=true, $enabled=true, $submit_on_change=false, $editkey=false) {
 	if (ui_current_table_mode() != 'table') {
 		echo "<div class='form-group'>";
-		echo "<label class='form-label'>".$label."</label>";
+		echo form_field_label($label, $name, "class='form-label'");
 		echo "<div class='form-control-wrap'>";
 		echo customer_branches_list($customer_id, $name, $selected_id, $all_option, $enabled, $submit_on_change, $editkey);
 		echo "</div></div>\n";
 		return;
 	}
-	echo "<tr><td class='label'>".$label."</td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>";
 	customer_branches_list_cells(null, $customer_id, $name, $selected_id, $all_option, $enabled, $submit_on_change, $editkey);
 	echo "</tr>";
 }
@@ -704,7 +704,7 @@ function locations_list($name, $selected_id=null, $all_option=false, $submit_on_
 }
 
 function locations_list_cells($label, $name, $selected_id=null, $all_option=false, $submit_on_change=false, $fixed_asset=false) {
-	filter_cell_open($label);
+	filter_cell_open($label, '', $name);
 	echo locations_list($name, $selected_id, $all_option, $submit_on_change, $fixed_asset);
 	filter_cell_close();
 }
@@ -712,13 +712,13 @@ function locations_list_cells($label, $name, $selected_id=null, $all_option=fals
 function locations_list_row($label, $name, $selected_id=null, $all_option=false, $submit_on_change=false, $fixed_asset=false) {
 	if (ui_current_table_mode() != 'table') {
 		echo "<div class='form-group'>";
-		echo "<label class='form-label'>".$label."</label>";
+		echo form_field_label($label, $name, "class='form-label'");
 		echo "<div class='form-control-wrap'>";
 		echo locations_list($name, $selected_id, $all_option, $submit_on_change, $fixed_asset);
 		echo "</div></div>\n";
 		return;
 	}
-	echo "<tr><td class='label'>".$label."</td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>";
 	locations_list_cells(null, $name, $selected_id, $all_option, $submit_on_change, $fixed_asset);
 	echo "</tr>\n";
 }
@@ -740,7 +740,7 @@ function currencies_list($name, $selected_id=null, $submit_on_change=false, $exc
 }
 
 function currencies_list_cells($label, $name, $selected_id=null, $submit_on_change=false) {
-	filter_cell_open($label);
+	filter_cell_open($label, '', $name);
 	echo currencies_list($name, $selected_id, $submit_on_change);
 	filter_cell_close();
 }
@@ -748,13 +748,13 @@ function currencies_list_cells($label, $name, $selected_id=null, $submit_on_chan
 function currencies_list_row($label, $name, $selected_id=null, $submit_on_change=false) {
 	if (ui_current_table_mode() != 'table') {
 		echo "<div class='form-group'>";
-		echo "<label class='form-label'>".$label."</label>";
+		echo form_field_label($label, $name, "class='form-label'");
 		echo "<div class='form-control-wrap'>";
 		echo currencies_list($name, $selected_id, $submit_on_change);
 		echo "</div></div>\n";
 		return;
 	}
-	echo "<tr><td class='label'>".$label."</td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>";
 	currencies_list_cells(null, $name, $selected_id, $submit_on_change);
 	echo "</tr>\n";
 }
@@ -782,13 +782,13 @@ function _format_fiscalyears($row) {
 }
 
 function fiscalyears_list_cells($label, $name, $selected_id=null) {
-	filter_cell_open($label);
+	filter_cell_open($label, '', $name);
 	echo fiscalyears_list($name, $selected_id);
 	filter_cell_close();
 }
 
 function fiscalyears_list_row($label, $name, $selected_id=null) {
-	echo "<tr><td class='label'>".$label."</td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>";
 	fiscalyears_list_cells(null, $name, $selected_id);
 	echo "</tr>\n";
 }
@@ -837,7 +837,7 @@ function years_list($name, $selected_id=null, $submit_on_change=false) {
  * @return void
  */
 function years_list_cells($label, $name, $selected_id=null) {
-	filter_cell_open($label);
+	filter_cell_open($label, '', $name);
 	echo years_list($name, $selected_id);
 	filter_cell_close();
 }
@@ -875,7 +875,7 @@ function months_list($name, $selected_id=null, $submit_on_change=false) {
  * @return void
  */
 function months_list_cells($label, $name, $selected_id=null, $submit_on_change=false) {
-	filter_cell_open($label);
+	filter_cell_open($label, '', $name);
 	echo months_list($name, $selected_id, $submit_on_change);
 	filter_cell_close();
 }
@@ -936,7 +936,7 @@ function dimensions_history_list($name, $selected_id=null, $no_option=false, $sh
 }
 
 function dimensions_history_list_cells($label, $name, $selected_id=null, $no_option=false, $showname=null, $submit_on_change=false) {
-	filter_cell_open($label);
+	filter_cell_open($label, '', $name);
 	echo dimensions_history_list($name, $selected_id, $no_option, $showname, $submit_on_change);
 	filter_cell_close();
 }
@@ -944,20 +944,20 @@ function dimensions_history_list_cells($label, $name, $selected_id=null, $no_opt
 function dimensions_history_list_row($label, $name, $selected_id=null, $no_option=false, $showname=null, $submit_on_change=false) {
 	if (ui_current_table_mode() != 'table') {
 		echo "<div class='form-group'>";
-		echo "<label class='form-label'>".$label."</label>";
+		echo form_field_label($label, $name, "class='form-label'");
 		echo "<div class='form-control-wrap'>";
 		echo dimensions_history_list($name, $selected_id, $no_option, $showname, $submit_on_change);
 		echo "</div></div>\n";
 		return;
 	}
-	echo "<tr><td class='label'>".$label."</td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>";
 	echo "<td>";
 	echo dimensions_history_list($name, $selected_id, $no_option, $showname, $submit_on_change);
 	echo "</td></tr>\n";
 }
 
 function dimensions_list_cells($label, $name, $selected_id=null, $no_option=false, $showname=null, $showclosed=false, $showtype=0, $submit_on_change=false, $retained_id=0) {
-	filter_cell_open($label);
+	filter_cell_open($label, '', $name);
 	echo dimensions_list($name, $selected_id, $no_option, $showname, $submit_on_change, $showclosed, $showtype, $retained_id);
 	filter_cell_close();
 }
@@ -965,13 +965,13 @@ function dimensions_list_cells($label, $name, $selected_id=null, $no_option=fals
 function dimensions_list_row($label, $name, $selected_id=null, $no_option=false, $showname=null, $showclosed=false, $showtype=0, $submit_on_change=false, $retained_id=0) {
 	if (ui_current_table_mode() != 'table') {
 		echo "<div class='form-group'>";
-		echo "<label class='form-label'>".$label."</label>";
+		echo form_field_label($label, $name, "class='form-label'");
 		echo "<div class='form-control-wrap'>";
 		echo dimensions_list($name, $selected_id, $no_option, $showname, $submit_on_change, $showclosed, $showtype, $retained_id);
 		echo "</div></div>\n";
 		return;
 	}
-	echo "<tr><td class='label'>".$label."</td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>";
 	dimensions_list_cells(null, $name, $selected_id, $no_option, $showname, $showclosed, $showtype, $submit_on_change, $retained_id);
 	echo "</tr>\n";
 }
@@ -1025,13 +1025,13 @@ function stock_items_list_cells($label, $name, $selected_id=null, $all_option=fa
 
 	if (ui_current_table_mode() == 'table') {
 		if ($label != null)
-			echo "<td>".$label."</td>\n";
+			echo "<td>".form_field_label($label, $name)."</td>\n";
 		echo stock_items_list($name, $selected_id, $all_option, $submit_on_change,
 			array_merge(array('cells'=>true, 'show_inactive'=>$all), $opts), $editkey);
 		return;
 	}
 
-	filter_cell_open($label);
+	filter_cell_open($label, '', $name);
 	echo stock_items_list($name, $selected_id, $all_option, $submit_on_change,
 		array_merge(array('cells'=>true, 'show_inactive'=>$all), $opts), $editkey);
 	filter_cell_close();
@@ -1086,7 +1086,7 @@ function sales_items_list($name, $selected_id=null, $all_option=false, $submit_o
 }
 
 function sales_items_list_cells($label, $name, $selected_id=null, $all_option=false, $submit_on_change=false, $editkey=false) {
-	filter_cell_open($label);
+	filter_cell_open($label, '', $name);
 	echo sales_items_list($name, $selected_id, $all_option, $submit_on_change,
 		'', array('cells'=>true, 'max'=>50), $editkey); // maximum is set to 50 and not default 255.
 	filter_cell_close();
@@ -1100,7 +1100,7 @@ function sales_kits_list($name, $selected_id=null, $all_option=false, $submit_on
 function sales_local_items_list_row($label, $name, $selected_id=null, $all_option=false, $submit_on_change=false) {
 	echo "<tr>";
 	if ($label != null)
-		echo "<td class='label'>".$label."</td>\n";
+		echo "<td class='label'>".form_field_label($label, $name)."</td>\n";
 	echo "<td>";
 	echo sales_items_list($name, $selected_id, $all_option, $submit_on_change,
 		'local', array('cells'=>false, 'editable' => false));
@@ -1120,7 +1120,7 @@ function stock_manufactured_items_list_cells($label, $name, $selected_id=null, $
 }
 
 function stock_manufactured_items_list_row($label, $name, $selected_id=null, $all_option=false, $submit_on_change=false) {
-	echo "<tr><td class='label'>".$label."</td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>";
 	stock_manufactured_items_list_cells(null, $name, $selected_id, $all_option, $submit_on_change);
 	echo "</tr>\n";
 }
@@ -1172,7 +1172,7 @@ function stock_item_types_list_row($label, $name, $selected_id=null, $enabled=tr
 
 	echo "<tr>";
 	if ($label != null)
-		echo "<td class='label'>".$label."</td>\n";
+		echo "<td class='label'>".form_field_label($label, $name)."</td>\n";
 	echo "<td>";
 
 	echo array_selector($name, $selected_id, $stock_types, 
@@ -1189,7 +1189,7 @@ function stock_units_list_row($label, $name, $value=null, $enabled=true) {
 	}
 	echo "<tr>";
 	if ($label != null)
-		echo "<td class='label'>".$label."</td>\n";
+		echo "<td class='label'>".form_field_label($label, $name)."</td>\n";
 	echo "<td>";
 
 	echo array_selector($name, $value, $units, array( 'disabled' => !$enabled) );
@@ -1285,13 +1285,13 @@ function tax_types_list($name, $selected_id=null, $none_option=false, $submit_on
 }
 
 function tax_types_list_cells($label, $name, $selected_id=null, $none_option=false, $submit_on_change=false) {
-	filter_cell_open($label);
+	filter_cell_open($label, '', $name);
 	echo tax_types_list($name, $selected_id, $none_option, $submit_on_change);
 	filter_cell_close();
 }
 
 function tax_types_list_row($label, $name, $selected_id=null, $none_option=false, $submit_on_change=false) {
-	echo "<tr><td class='label'>".$label."</td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>";
 	tax_types_list_cells(null, $name, $selected_id, $none_option, $submit_on_change);
 	echo "</tr>\n";
 }
@@ -1312,13 +1312,13 @@ function tax_groups_list($name, $selected_id=null, $none_option=false, $submit_o
 }
 
 function tax_groups_list_cells($label, $name, $selected_id=null, $none_option=false, $submit_on_change=false) {
-	filter_cell_open($label);
+	filter_cell_open($label, '', $name);
 	echo tax_groups_list($name, $selected_id, $none_option, $submit_on_change);
 	filter_cell_close();
 }
 
 function tax_groups_list_row($label, $name, $selected_id=null, $none_option=false, $submit_on_change=false) {
-	echo "<tr><td class='label'>".$label."</td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>";
 	tax_groups_list_cells(null, $name, $selected_id, $none_option, $submit_on_change);
 	echo "</tr>\n";
 }
@@ -1334,13 +1334,13 @@ function item_tax_types_list($name, $selected_id=null, $show_inactive=false) {
 }
 
 function item_tax_types_list_cells($label, $name, $selected_id=null, $show_inactive=false) {
-	filter_cell_open($label);
+	filter_cell_open($label, '', $name);
 	echo item_tax_types_list($name, $selected_id, $show_inactive);
 	filter_cell_close();
 }
 
 function item_tax_types_list_row($label, $name, $selected_id=null, $show_inactive=false) {
-	echo "<tr><td class='label'>".$label."</td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>";
 	item_tax_types_list_cells(null, $name, $selected_id, $show_inactive);
 	echo "</tr>\n";
 }
@@ -1354,7 +1354,7 @@ function shippers_list($name, $selected_id=null) {
 }
 
 function shippers_list_cells($label, $name, $selected_id=null) {
-	filter_cell_open($label);
+	filter_cell_open($label, '', $name);
 	echo shippers_list($name, $selected_id);
 	filter_cell_close();
 }
@@ -1362,13 +1362,13 @@ function shippers_list_cells($label, $name, $selected_id=null) {
 function shippers_list_row($label, $name, $selected_id=null) {
 	if (ui_current_table_mode() != 'table') {
 		echo "<div class='form-group'>";
-		echo "<label class='form-label'>".$label."</label>";
+		echo form_field_label($label, $name, "class='form-label'");
 		echo "<div class='form-control-wrap'>";
 		echo shippers_list($name, $selected_id);
 		echo "</div></div>\n";
 		return;
 	}
-	echo "<tr><td class='label'>".$label."</td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>";
 	shippers_list_cells(null, $name, $selected_id);
 	echo "</tr>\n";
 }
@@ -1384,7 +1384,7 @@ function sales_persons_list($name, $selected_id=null, $spec_opt=false) {
 }
 
 function sales_persons_list_cells($label, $name, $selected_id=null, $spec_opt=false) {
-	filter_cell_open($label);
+	filter_cell_open($label, '', $name);
 	echo sales_persons_list($name, $selected_id, $spec_opt);
 	filter_cell_close();
 }
@@ -1392,13 +1392,13 @@ function sales_persons_list_cells($label, $name, $selected_id=null, $spec_opt=fa
 function sales_persons_list_row($label, $name, $selected_id=null, $spec_opt=false) {
 	if (ui_current_table_mode() != 'table') {
 		echo "<div class='form-group'>";
-		echo "<label class='form-label'>".$label."</label>";
+		echo form_field_label($label, $name, "class='form-label'");
 		echo "<div class='form-control-wrap'>";
 		echo sales_persons_list($name, $selected_id, $spec_opt);
 		echo "</div></div>\n";
 		return;
 	}
-	echo "<tr><td class='label'>".$label."</td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>";
 	sales_persons_list_cells(null, $name, $selected_id, $spec_opt);
 	echo "</tr>\n";
 }
@@ -1413,13 +1413,13 @@ function sales_areas_list($name, $selected_id=null, $special_option=false) {
 }
 
 function sales_areas_list_cells($label, $name, $selected_id=null, $special_option=false) {
-	filter_cell_open($label);
+	filter_cell_open($label, '', $name);
 	echo sales_areas_list($name, $selected_id, $special_option);
 	filter_cell_close();
 }
 
 function sales_areas_list_row($label, $name, $selected_id=null, $special_option=false) {
-	echo "<tr><td class='label'>".$label."</td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>";
 	sales_areas_list_cells(null, $name, $selected_id, $special_option);
 	echo "</tr>\n";
 }
@@ -1435,13 +1435,13 @@ function sales_groups_list($name, $selected_id=null, $special_option=false) {
 }
 
 function sales_groups_list_cells($label, $name, $selected_id=null, $special_option=false) {
-	filter_cell_open($label);
+	filter_cell_open($label, '', $name);
 	echo sales_groups_list($name, $selected_id, $special_option);
 	filter_cell_close();
 }
 
 function sales_groups_list_row($label, $name, $selected_id=null, $special_option=false) {
-	echo "<tr><td class='label'>".$label."</td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>";
 	sales_groups_list_cells(null, $name, $selected_id, $special_option);
 	echo "</tr>\n";
 }
@@ -1464,13 +1464,13 @@ function templates_list($name, $selected_id=null, $special_option=false) {
 }
 
 function templates_list_cells($label, $name, $selected_id=null, $special_option=false) {
-	filter_cell_open($label);
+	filter_cell_open($label, '', $name);
 	echo templates_list($name, $selected_id, $special_option);
 	filter_cell_close();
 }
 
 function templates_list_row($label, $name, $selected_id=null, $special_option=false) {
-	echo "<tr><td class='label'>".$label."</td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>";
 	templates_list_cells(null, $name, $selected_id, $special_option);
 	echo "</tr>\n";
 }
@@ -1483,13 +1483,13 @@ function workorders_list($name, $selected_id=null) {
 }
 
 function workorders_list_cells($label, $name, $selected_id=null) {
-	filter_cell_open($label);
+	filter_cell_open($label, '', $name);
 	echo workorders_list($name, $selected_id);
 	filter_cell_close();
 }
 
 function workorders_list_row($label, $name, $selected_id=null) {
-	echo "<tr><td class='label'>".$label."</td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>";
 	workorders_list_cells(null, $name, $selected_id);
 	echo "</tr>\n";
 }
@@ -1502,13 +1502,13 @@ function payment_terms_list($name, $selected_id=null) {
 }
 
 function payment_terms_list_cells($label, $name, $selected_id=null) {
-	filter_cell_open($label);
+	filter_cell_open($label, '', $name);
 	echo payment_terms_list($name, $selected_id);
 	filter_cell_close();
 }
 
 function payment_terms_list_row($label, $name, $selected_id=null) {
-	echo "<tr><td class='label'>".$label."</td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>";
 	payment_terms_list_cells(null, $name, $selected_id);
 	echo "</tr>\n";
 }
@@ -1521,13 +1521,13 @@ function credit_status_list($name, $selected_id=null) {
 }
 
 function credit_status_list_cells($label, $name, $selected_id=null) {
-	filter_cell_open($label);
+	filter_cell_open($label, '', $name);
 	echo credit_status_list($name, $selected_id);
 	filter_cell_close();
 }
 
 function credit_status_list_row($label, $name, $selected_id=null) {
-	echo "<tr><td class='label'>".$label."</td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>";
 	credit_status_list_cells(null, $name, $selected_id);
 	echo "</tr>\n";
 }
@@ -1546,7 +1546,7 @@ function sales_types_list($name, $selected_id=null, $submit_on_change=false, $sp
 }
 
 function sales_types_list_cells($label, $name, $selected_id=null, $submit_on_change=false, $special_option=false) {
-	filter_cell_open($label);
+	filter_cell_open($label, '', $name);
 	echo sales_types_list($name, $selected_id, $submit_on_change, $special_option);
 	filter_cell_close();
 }
@@ -1554,13 +1554,13 @@ function sales_types_list_cells($label, $name, $selected_id=null, $submit_on_cha
 function sales_types_list_row($label, $name, $selected_id=null, $submit_on_change=false, $special_option=false) {
 	if (ui_current_table_mode() != 'table') {
 		echo "<div class='form-group'>";
-		echo "<label class='form-label'>".$label."</label>";
+		echo form_field_label($label, $name, "class='form-label'");
 		echo "<div class='form-control-wrap'>";
 		echo sales_types_list($name, $selected_id, $submit_on_change, $special_option);
 		echo "</div></div>\n";
 		return;
 	}
-	echo "<tr><td class='label'>".$label."</td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>";
 	sales_types_list_cells(null, $name, $selected_id, $submit_on_change, $special_option);
 	echo "</tr>\n";
 }
@@ -1586,7 +1586,7 @@ function bank_reconciliation_list($account, $name, $selected_id=null, $submit_on
 }
 
 function bank_reconciliation_list_cells($label, $account, $name, $selected_id=null, $submit_on_change=false, $special_option=false) {
-	filter_cell_open($label);
+	filter_cell_open($label, '', $name);
 	echo bank_reconciliation_list($account, $name, $selected_id, $submit_on_change, $special_option);
 	filter_cell_close();
 }
@@ -1606,13 +1606,13 @@ function workcenter_list($name, $selected_id=null, $all_option=false) {
 
 function workcenter_list_cells($label, $name, $selected_id=null, $all_option=false) {
 	default_focus($name);
-	filter_cell_open($label);
+	filter_cell_open($label, '', $name);
 	echo workcenter_list($name, $selected_id, $all_option);
 	filter_cell_close();
 }
 
 function workcenter_list_row($label, $name, $selected_id=null, $all_option=false) {
-	echo "<tr><td class='label'>".$label."</td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>";
 	workcenter_list_cells(null, $name, $selected_id, $all_option);
 	echo "</tr>\n";
 }
@@ -1634,7 +1634,7 @@ function bank_accounts_list($name, $selected_id=null, $submit_on_change=false, $
 }
 
 function bank_accounts_list_cells($label, $name, $selected_id=null, $submit_on_change=false) {
-	filter_cell_open($label);
+	filter_cell_open($label, '', $name);
 	echo bank_accounts_list($name, $selected_id, $submit_on_change);
 	filter_cell_close();
 }
@@ -1642,13 +1642,13 @@ function bank_accounts_list_cells($label, $name, $selected_id=null, $submit_on_c
 function bank_accounts_list_row($label, $name, $selected_id=null, $submit_on_change=false) {
 	if (ui_current_table_mode() != 'table') {
 		echo "<div class='form-group'>";
-		echo "<label class='form-label'>".$label."</label>";
+		echo form_field_label($label, $name, "class='form-label'");
 		echo "<div class='form-control-wrap'>";
 		echo bank_accounts_list($name, $selected_id, $submit_on_change);
 		echo "</div></div>\n";
 		return;
 	}
-	echo "<tr><td class='label'>".$label."</td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>";
 	bank_accounts_list_cells(null, $name, $selected_id, $submit_on_change);
 	echo "</tr>\n";
 }
@@ -1662,7 +1662,7 @@ function cash_accounts_list_row($label, $name, $selected_id=null, $submit_on_cha
 		WHERE account_type=".BT_CASH;
 
 	if ($label != null)
-		echo "<tr><td class='label'>".$label."</td>\n";
+		echo "<tr><td class='label'>".form_field_label($label, $name)."</td>\n";
 	echo "<td>";
 	echo combo_input($name, $selected_id, $sql, 'id', 'bank_account_name',
 		array(
@@ -1683,7 +1683,7 @@ function pos_list_row($label, $name, $selected_id=null, $spec_option=false, $sub
 	default_focus($name);
 	echo '<tr>';
 	if ($label != null)
-		echo "<td class='label'>".$label."</td>\n";
+		echo "<td class='label'>".form_field_label($label, $name)."</td>\n";
 	echo "<td>";
 
 	echo combo_input($name, $selected_id, $sql, 'id', 'pos_name',
@@ -1720,7 +1720,7 @@ function sale_payment_list($name, $category, $selected_id=null, $submit_on_chang
 }
 
 function sale_payment_list_cells($label, $name, $category, $selected_id=null, $submit_on_change=true, $prepayments=true) {
-	filter_cell_open($label);
+	filter_cell_open($label, '', $name);
 	echo sale_payment_list($name, $category, $selected_id, $submit_on_change, $prepayments);
 	filter_cell_close();
 }
@@ -1756,13 +1756,13 @@ function class_list($name, $selected_id=null, $submit_on_change=false) {
 }
 
 function class_list_cells($label, $name, $selected_id=null, $submit_on_change=false) {
-	filter_cell_open($label);
+	filter_cell_open($label, '', $name);
 	echo class_list($name, $selected_id, $submit_on_change);
 	filter_cell_close();
 }
 
 function class_list_row($label, $name, $selected_id=null, $submit_on_change=false) {
-	echo "<tr><td class='label'>".$label."</td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>";
 	class_list_cells(null, $name, $selected_id, $submit_on_change);
 	echo "</tr>\n";
 }
@@ -1786,13 +1786,13 @@ function stock_categories_list($name, $selected_id=null, $spec_opt=false, $submi
 }
 
 function stock_categories_list_cells($label, $name, $selected_id=null, $spec_opt=false, $submit_on_change=false, $fixed_asset=false) {
-	filter_cell_open($label);
+	filter_cell_open($label, '', $name);
 	echo stock_categories_list($name, $selected_id, $spec_opt, $submit_on_change, $fixed_asset);
 	filter_cell_close();
 }
 
 function stock_categories_list_row($label, $name, $selected_id=null, $spec_opt=false, $submit_on_change=false, $fixed_asset=false) {
-	echo "<tr><td class='label'>".$label."</td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>";
 	stock_categories_list_cells(null, $name, $selected_id, $spec_opt, $submit_on_change, $fixed_asset);
 	echo "</tr>\n";
 }
@@ -1820,7 +1820,7 @@ function fixed_asset_classes_list($name, $selected_id=null, $spec_opt=false, $su
 }
 
 function fixed_asset_classes_list_row($label, $name, $selected_id=null, $spec_opt=false, $submit_on_change=false) {
-	echo "<tr><td class='label'>".$label."</td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>";
 	echo "<td>";
 	echo fixed_asset_classes_list($name, $selected_id, $spec_opt, $submit_on_change);
 	echo "</td></tr>\n";
@@ -1842,13 +1842,13 @@ function gl_account_types_list($name, $selected_id=null, $all_option=false, $all
 }
 
 function gl_account_types_list_cells($label, $name, $selected_id=null, $all_option=false, $all=false) {
-	filter_cell_open($label);
+	filter_cell_open($label, '', $name);
 	echo gl_account_types_list($name, $selected_id, $all_option, $all);
 	filter_cell_close();
 }
 
 function gl_account_types_list_row($label, $name, $selected_id=null, $all_option=false,	$all=false) {
-	echo "<tr><td class='label'>".$label."</td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>";
 	gl_account_types_list_cells(null, $name, $selected_id, $all_option, $all);
 	echo "</tr>\n";
 }
@@ -1893,13 +1893,13 @@ function _format_account($row) {
 }
 
 function gl_all_accounts_list_cells($label, $name, $selected_id=null, $skip_bank_accounts=false, $cells=false, $all_option=false, $submit_on_change=false, $all=false, $type_id=false) {
-	filter_cell_open($label);
+	filter_cell_open($label, '', $name);
 	echo gl_all_accounts_list($name, $selected_id, $skip_bank_accounts, $cells, $all_option, $submit_on_change, $all, $type_id);
 	filter_cell_close();
 }
 
 function gl_all_accounts_list_row($label, $name, $selected_id=null, $skip_bank_accounts=false, $cells=false, $all_option=false, $submit_on_change=false, $all=false, $type_id=false) {
-	echo "<tr><td class='label'>".$label."</td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>";
 	gl_all_accounts_list_cells(null, $name, $selected_id, $skip_bank_accounts, $cells, $all_option, $submit_on_change, $all, $type_id);
 	echo "</tr>\n";
 }
@@ -1917,13 +1917,13 @@ function yesno_list($name, $selected_id=null, $name_yes='', $name_no='', $submit
 }
 
 function yesno_list_cells($label, $name, $selected_id=null, $name_yes='', $name_no='', $submit_on_change=false) {
-	filter_cell_open($label);
+	filter_cell_open($label, '', $name);
 	echo yesno_list($name, $selected_id, $name_yes, $name_no, $submit_on_change);
 	filter_cell_close();
 }
 
 function yesno_list_row($label, $name, $selected_id=null, $name_yes='', $name_no='', $submit_on_change=false) {
-	echo "<tr><td class='label'>".$label."</td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>";
 	yesno_list_cells(null, $name, $selected_id, $name_yes, $name_no, $submit_on_change);
 	echo "</tr>\n";
 }
@@ -1943,13 +1943,13 @@ function languages_list($name, $selected_id=null, $all_option=false) {
 }
 
 function languages_list_cells($label, $name, $selected_id=null, $all_option=false) {
-	filter_cell_open($label);
+	filter_cell_open($label, '', $name);
 	echo languages_list($name, $selected_id, $all_option);
 	filter_cell_close();
 }
 
 function languages_list_row($label, $name, $selected_id=null, $all_option=false) {
-	echo "<tr><td class='label'>".$label."</td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>";
 	languages_list_cells(null, $name, $selected_id, $all_option);
 	echo "</tr>\n";
 }
@@ -1963,13 +1963,13 @@ function bank_account_types_list($name, $selected_id=null) {
 }
 
 function bank_account_types_list_cells($label, $name, $selected_id=null) {
-	filter_cell_open($label);
+	filter_cell_open($label, '', $name);
 	echo bank_account_types_list($name, $selected_id);
 	filter_cell_close();
 }
 
 function bank_account_types_list_row($label, $name, $selected_id=null) {
-	echo "<tr><td class='label'>".$label."</td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>";
 	bank_account_types_list_cells(null, $name, $selected_id);
 	echo "</tr>\n";
 }
@@ -1989,7 +1989,7 @@ function payment_person_types_list($name, $selected_id=null, $submit_on_change=f
 }
 
 function payment_person_types_list_cells($label, $name, $selected_id=null, $related=null) {
-	filter_cell_open($label);
+	filter_cell_open($label, '', $name);
 	echo payment_person_types_list($name, $selected_id, $related);
 	filter_cell_close();
 }
@@ -1997,13 +1997,13 @@ function payment_person_types_list_cells($label, $name, $selected_id=null, $rela
 function payment_person_types_list_row($label, $name, $selected_id=null, $related=null) {
 	if (ui_current_table_mode() != 'table') {
 		echo "<div class='form-group'>";
-		echo "<label class='form-label'>".$label."</label>";
+		echo form_field_label($label, $name, "class='form-label'");
 		echo "<div class='form-control-wrap'>";
 		echo payment_person_types_list($name, $selected_id, $related);
 		echo "</div></div>\n";
 		return;
 	}
-	echo "<tr><td class='label'>".$label."</td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>";
 	payment_person_types_list_cells(null, $name, $selected_id, $related);
 	echo "</tr>\n";
 }
@@ -2018,7 +2018,7 @@ function wo_types_list($name, $selected_id=null) {
 }
 
 function wo_types_list_row($label, $name, $selected_id=null) {
-	echo "<tr><td class='label'>".$label."</td><td>\n";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td><td>\n";
 	echo wo_types_list($name, $selected_id);
 	echo "</td></tr>\n";
 }
@@ -2028,7 +2028,7 @@ function wo_types_list_row($label, $name, $selected_id=null) {
 function dateformats_list_row($label, $name, $value=null) {
 	global $SysPrefs;
 
-	echo "<tr><td class='label'>".$label."</td>\n<td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>\n<td>";
 	echo array_selector($name, $value, $SysPrefs->dateformats);
 	echo "</td></tr>\n";
 }
@@ -2036,7 +2036,7 @@ function dateformats_list_row($label, $name, $value=null) {
 function dateseps_list_row($label, $name, $value=null) {
 	global $SysPrefs;
 
-	echo "<tr><td class='label'>".$label."</td>\n<td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>\n<td>";
 	echo array_selector($name, $value, $SysPrefs->dateseps);
 	echo "</td></tr>\n";
 }
@@ -2044,7 +2044,7 @@ function dateseps_list_row($label, $name, $value=null) {
 function thoseps_list_row($label, $name, $value=null) {
 	global $SysPrefs;
 
-	echo "<tr><td class='label'>".$label."</td>\n<td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>\n<td>";
 	echo array_selector( $name, $value, $SysPrefs->thoseps );
 	echo "</td></tr>\n";
 }
@@ -2052,7 +2052,7 @@ function thoseps_list_row($label, $name, $value=null) {
 function decseps_list_row($label, $name, $value=null) {
 	global $SysPrefs;
 
-	echo "<tr><td class='label'>".$label."</td>\n<td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>\n<td>";
 	echo array_selector( $name, $value, $SysPrefs->decseps );
 	echo "</td></tr>\n";
 }
@@ -2069,7 +2069,7 @@ function themes_list_row($label, $name, $value=null) {
 	}
 	ksort($themes);
 
-	echo "<tr><td class='label'>".$label."</td>\n<td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>\n<td>";
 	echo array_selector( $name, $value, $themes );
 	echo "</td></tr>\n";
 }
@@ -2081,7 +2081,7 @@ function pagesizes_list_row($label, $name, $value=null) {
 	foreach ($SysPrefs->pagesizes as $pz)
 		$items[$pz] = $pz;
 
-	echo "<tr><td class='label'>".$label."</td>\n<td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>\n<td>";
 	echo array_selector( $name, $value, $items );
 	echo "</td></tr>\n";
 }
@@ -2102,13 +2102,13 @@ function systypes_list($name, $value=null, $spec_opt=false, $submit_on_change=fa
 }
 
 function systypes_list_cells($label, $name, $value=null, $submit_on_change=false, $exclude=array()) {
-	filter_cell_open($label);
+	filter_cell_open($label, '', $name);
 	echo systypes_list($name, $value, false, $submit_on_change, $exclude);
 	filter_cell_close();
 }
 
 function systypes_list_row($label, $name, $value=null, $submit_on_change=false, $exclude=array()) {
-	echo "<tr><td class='label'>".$label."</td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>";
 	systypes_list_cells(null, $name, $value, $submit_on_change, $exclude);
 	echo "</tr>\n";
 }
@@ -2116,7 +2116,7 @@ function systypes_list_row($label, $name, $value=null, $submit_on_change=false, 
 function journal_types_list_cells($label, $name, $value=null, $submit_on_change=false) {
 	global $systypes_array;
 
-	filter_cell_open($label);
+	filter_cell_open($label, '', $name);
 
 	$items = $systypes_array;
 
@@ -2137,7 +2137,7 @@ function journal_types_list_cells($label, $name, $value=null, $submit_on_change=
 
 function cust_allocations_list_cells($label, $name, $selected=null, $submit_on_change=false) {
 
-	filter_cell_open($label);
+	filter_cell_open($label, '', $name);
 	$allocs = array(
 		ALL_TEXT=>_('All Types'),
 		'1'=> _('Sales Invoices'),
@@ -2186,7 +2186,7 @@ function supp_transactions_list_cell($name, $selected=null, $submit_on_change=fa
 }
 
 function policy_list_cells($label, $name, $selected=null) {
-	filter_cell_open($label);
+	filter_cell_open($label, '', $name);
 	echo array_selector($name, $selected, 
 				array('' => _('Automatically put balance on back order'),
 					'CAN' => _('Cancel any quantites not delivered')) );
@@ -2194,13 +2194,13 @@ function policy_list_cells($label, $name, $selected=null) {
 }
 
 function policy_list_row($label, $name, $selected=null) {
-	echo "<tr><td class='label'>".$label."</td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>";
 	policy_list_cells(null, $name, $selected);
 	echo "</tr>\n";
 }
 
 function credit_type_list_cells($label, $name, $selected=null, $submit_on_change=false) {
-	filter_cell_open($label);
+	filter_cell_open($label, '', $name);
 	echo array_selector($name, $selected, 
 			array( 'Return' => _('Items Returned to Inventory Location'),
 				'WriteOff' => _('Items Written Off')),
@@ -2209,7 +2209,7 @@ function credit_type_list_cells($label, $name, $selected=null, $submit_on_change
 }
 
 function credit_type_list_row($label, $name, $selected=null, $submit_on_change=false) {
-	echo "<tr><td class='label'>".$label."</td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>";
 	credit_type_list_cells(null, $name, $selected, $submit_on_change);
 	echo "</tr>\n";
 }
@@ -2231,13 +2231,13 @@ function number_list($name, $selected, $from, $to, $no_option=false, $submit_on_
 }
 
 function number_list_cells($label, $name, $selected, $from, $to, $no_option=false, $submit_on_change=false, $adclass=array()) {
-	filter_cell_open($label);
+	filter_cell_open($label, '', $name);
 	echo number_list($name, $selected, $from, $to, $no_option, $submit_on_change, $adclass);
 	filter_cell_close();
 }
 
 function number_list_row($label, $name, $selected, $from, $to, $no_option=false, $submit_on_change=false, $adclass=array()) {
-	echo "<tr><td class='label'>".$label."</td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>";
 	echo number_list_cells(null, $name, $selected, $from, $to, $no_option, $submit_on_change, $adclass);
 	echo "</tr>\n";
 }
@@ -2252,7 +2252,7 @@ function print_profiles_list_row($label, $name, $selected_id=null, $spec_opt=fal
 
 	echo "<tr>";
 	if ($label != null)
-		echo "<td class='label'>".$label."</td>\n";
+		echo "<td class='label'>".form_field_label($label, $name)."</td>\n";
 	echo "<td>";
 
 	echo array_selector($name, $selected_id, $profiles, 
@@ -2301,7 +2301,7 @@ function quick_entries_list($name, $selected_id=null, $type=null, $submit_on_cha
 }
 
 function quick_entries_list_cells($label, $name, $selected_id, $type, $submit_on_change=false) {
-	filter_cell_open($label);
+	filter_cell_open($label, '', $name);
 	echo quick_entries_list($name, $selected_id, $type, $submit_on_change);
 	filter_cell_close();
 }
@@ -2309,13 +2309,13 @@ function quick_entries_list_cells($label, $name, $selected_id, $type, $submit_on
 function quick_entries_list_row($label, $name, $selected_id, $type, $submit_on_change=false) {
 	if (ui_current_table_mode() != 'table') {
 		echo "<div class='form-group'>";
-		echo "<label class='form-label'>".$label."</label>";
+		echo form_field_label($label, $name, "class='form-label'");
 		echo "<div class='form-control-wrap'>";
 		echo quick_entries_list($name, $selected_id, $type, $submit_on_change);
 		echo "</div></div>\n";
 		return;
 	}
-	echo "<tr><td class='label'>".$label."</td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>";
 	quick_entries_list_cells(null, $name, $selected_id, $type, $submit_on_change);
 	echo "</tr>\n";
 }
@@ -2324,7 +2324,7 @@ function quick_entries_list_row($label, $name, $selected_id, $type, $submit_on_c
 function quick_actions_list_row($label, $name, $selected_id=null, $submit_on_change=false) {
 	global $quick_actions;
 	
-	echo "<tr><td class='label'>".$label."</td><td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td><td>";
 	echo array_selector($name, $selected_id, $quick_actions, 
 		array( 
 			'select_submit'=> $submit_on_change
@@ -2335,7 +2335,7 @@ function quick_actions_list_row($label, $name, $selected_id=null, $submit_on_cha
 function quick_entry_types_list_row($label, $name, $selected_id=null, $submit_on_change=false) {
 	global $quick_entry_types;
 		
-	echo "<tr><td class='label'>".$label."</td><td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td><td>";
 	echo array_selector($name, $selected_id, $quick_entry_types, 
 		array( 
 			'select_submit'=> $submit_on_change
@@ -2350,7 +2350,7 @@ function record_status_list_row($label, $name) {
 function class_types_list_row($label, $name, $selected_id=null, $submit_on_change=false) {
 	global $class_types;
 	
-	echo "<tr><td class='label'>".$label."</td><td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td><td>";
 	echo array_selector($name, $selected_id, $class_types, array('select_submit'=> $submit_on_change));
 	echo "</td></tr>\n";
 }
@@ -2371,13 +2371,13 @@ function security_roles_list($name, $selected_id=null, $new_item=false, $submit_
 }
 
 function security_roles_list_cells($label, $name, $selected_id=null, $new_item=false, $submit_on_change=false, $show_inactive=false) {
-	filter_cell_open($label);
+	filter_cell_open($label, '', $name);
 	echo security_roles_list($name, $selected_id, $new_item, $submit_on_change, $show_inactive);
 	filter_cell_close();
 }
 
 function security_roles_list_row($label, $name, $selected_id=null, $new_item=false, $submit_on_change=false, $show_inactive=false) {
-	echo "<tr><td class='label'>".$label."</td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>";
 	security_roles_list_cells(null, $name, $selected_id, $new_item, $submit_on_change, $show_inactive);
 	echo "</tr>\n";
 }
@@ -2401,7 +2401,7 @@ function tab_list_row($label, $name, $selected_id=null, $none_label=false) {
 		$tabs[$app->id] = access_string($app->name, true);
 	}
 	echo "<tr>\n";
-	echo "<td class='label'>".$label."</td><td>\n";
+	echo "<td class='label'>".form_field_label($label, $name)."</td><td>\n";
 	echo array_selector($name, $selected_id, $tabs);
 	echo "</td></tr>\n";
 }
@@ -2431,13 +2431,13 @@ function tag_list($name, $height, $type, $multi=false, $all=false, $spec_opt=fal
 }
 
 function tag_list_cells($label, $name, $height, $type, $mult=false, $all=false, $spec_opt=false) {
-	filter_cell_open($label);
+	filter_cell_open($label, '', $name);
 	echo tag_list($name, $height, $type, $mult, $all, $spec_opt);
 	filter_cell_close();
 }
 
 function tag_list_row($label, $name, $height, $type, $mult=false, $all=false, $spec_opt=false) {
-	echo "<tr><td class='label'>".$label."</td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>";
 	tag_list_cells(null, $name, $height, $type, $mult, $all, $spec_opt);
 	echo "</tr>\n";	
 }
@@ -2519,7 +2519,7 @@ function crm_category_types_list($name, $selected_id=null, $filter=array(), $sub
 }
 
 function crm_category_types_list_row($label, $name, $selected_id=null, $filter=array(), $submit_on_change=true) {
-	echo "<tr><td class='label'>".$label."</td><td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td><td>";
 	echo crm_category_types_list($name, $selected_id, $filter, $submit_on_change);
 	echo "</td></tr>\n";
 }
@@ -2527,7 +2527,7 @@ function crm_category_types_list_row($label, $name, $selected_id=null, $filter=a
 function payment_type_list_row($label, $name, $selected_id=null, $submit_on_change=false) {
 	global $pterm_types;
 	
-	echo "<tr><td class='label'>".$label."</td><td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td><td>";
 	echo array_selector($name, $selected_id, $pterm_types, 
 		array( 
 			'select_submit'=> $submit_on_change
@@ -2558,7 +2558,7 @@ function coa_list_row($label, $name, $value=null) {
 	}
 	ksort($coas);
 
-	echo "<tr><td class='label'>".$label."</td>\n<td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>\n<td>";
 	echo array_selector( $name, $value, $coas );
 	echo "</td></tr>\n";
 }
@@ -2586,13 +2586,13 @@ function tax_algorithm_list($name, $value=null, $submit_on_change=false) {
 }
 
 function tax_algorithm_list_cells($label, $name, $value=null, $submit_on_change=false) {
-	filter_cell_open($label);
+	filter_cell_open($label, '', $name);
 	echo tax_algorithm_list($name, $value, $submit_on_change);
 	filter_cell_close();
 }
 
 function tax_algorithm_list_row($label, $name, $value=null, $submit_on_change=false) {
-	echo "<tr><td class='label'>".$label."</td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>";
 	tax_algorithm_list_cells(null, $name, $value, $submit_on_change);
 	echo "</tr>\n";
 }
@@ -2620,7 +2620,7 @@ function refline_list($name, $type, $value=null, $spec_option=false) {
 function refline_list_row($label, $name, $type, $selected_id=null, $spec_option=false) {
 	echo "<tr>";
 	if ($label != null)
-		echo "<td class='label'>".$label."</td>\n";
+		echo "<td class='label'>".form_field_label($label, $name)."</td>\n";
 	echo "<td>";
 
 	echo refline_list($name, $type, $selected_id, $spec_option);
@@ -2659,13 +2659,13 @@ function subledger_list($name, $account, $selected_id=null) {
 }
 
 function subledger_list_cells($label, $name, $account, $selected_id=null) {
-	filter_cell_open($label);
+	filter_cell_open($label, '', $name);
 	echo subledger_list($name, $account, $selected_id);
 	filter_cell_close();
 }
 
 function subledger_list_row($label, $name, $selected_id=null, $all_option=false, $submit_on_change=false, $show_inactive=false, $editkey=false) {
-	echo "<tr><td class='label'>".$label."</td><td nowrap>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td><td nowrap>";
 	echo subledger_list($name, $account, $selected_id);
 	echo "</td>\n</tr>\n";
 }
@@ -2673,7 +2673,7 @@ function subledger_list_row($label, $name, $selected_id=null, $all_option=false,
 function accounts_type_list_row($label, $name, $selected_id=null) {
 	echo "<tr>";
 	if ($label != null)
-		echo "<td class='label'>".$label."</td>\n";
+		echo "<td class='label'>".form_field_label($label, $name)."</td>\n";
 	echo "<td>";
 	$sel = array(_('Numeric'), _('Alpha Numeric'), _('ALPHA NUMERIC'));
 	echo array_selector($name, $selected_id, $sel); 
@@ -2684,7 +2684,7 @@ function marital_status_list_row($label, $name, $selected=null, $submit_on_chang
 
 	echo "<tr>";
 	if ($label != null)
-		echo "<td class='label'>".$label."</td>\n";
+		echo "<td class='label'>".form_field_label($label, $name)."</td>\n";
 	echo "<td>\n";
 	$status = array(
 		'0'=>_('Single'),
@@ -2711,7 +2711,7 @@ function departments_list($name, $selected_id=null, $submit_on_change=false, $sp
 }
 
 function departments_list_cells($label, $name, $selected_id=null, $submit_on_change=false, $spec_opt=true) {
-	filter_cell_open($label);
+	filter_cell_open($label, '', $name);
 	echo departments_list($name, $selected_id, $submit_on_change, $spec_opt);
 	filter_cell_close();
 }
@@ -2719,7 +2719,7 @@ function departments_list_cells($label, $name, $selected_id=null, $submit_on_cha
 function departments_list_row($label, $name, $selected_id=null, $submit_on_change=false, $spec_opt=true) {
 	echo "<tr>";
 	if ($label != null)
-		echo "<td class='label'>".$label."</td>\n";
+		echo "<td class='label'>".form_field_label($label, $name)."</td>\n";
 	echo "<td>";
 	echo departments_list($name, $selected_id, $submit_on_change, $spec_opt);
 	echo "</td></tr>\n";
@@ -2759,7 +2759,7 @@ function _format_employee_list($row) {
 }
 
 function employees_list_cells($label, $name, $selected_id=null, $all_option=false, $submit_on_change=false, $all=false, $editkey=false, $opts=array()) {
-	filter_cell_open($label);
+	filter_cell_open($label, '', $name);
 	echo employees_list($name, $selected_id, $all_option, $submit_on_change,
 		array_merge(array('cells'=>true, 'show_inactive'=>$all), $opts), $editkey);
 	filter_cell_close();
@@ -2769,7 +2769,7 @@ function employees_list_row($label, $name, $selected_id=null, $all_option=false,
 	if (ui_current_table_mode() != 'table') {
 		echo "<div class='form-group'>";
 		if ($label != null)
-			echo "<label class='form-label'>".$label."</label>";
+			echo form_field_label($label, $name, "class='form-label'");
 		echo "<div class='form-control-wrap'>";
 		echo employees_list($name, $selected_id, $all_option, $submit_on_change,
 			array_merge(array('cells'=>false, 'search_box'=>false, 'show_inactive'=>$all), $opts), $editkey);
@@ -2778,7 +2778,7 @@ function employees_list_row($label, $name, $selected_id=null, $all_option=false,
 	}
 	echo "<tr>";
 	if ($label != null)
-		echo "<td class='label'>".$label."</td>\n";
+		echo "<td class='label'>".form_field_label($label, $name)."</td>\n";
 	
 	echo "<td>";
 	echo employees_list($name, $selected_id, $all_option, $submit_on_change,
@@ -2800,7 +2800,7 @@ function positions_list($name, $selected_id=null, $submit_on_change=false, $spec
 }
 
 function positions_list_cells($label, $name, $selected_id=null, $submit_on_change=false, $spec_opt=true) {
-	filter_cell_open($label);
+	filter_cell_open($label, '', $name);
 	echo positions_list($name, $selected_id, $submit_on_change, $spec_opt);
 	filter_cell_close();
 }
@@ -2808,7 +2808,7 @@ function positions_list_cells($label, $name, $selected_id=null, $submit_on_chang
 function positions_list_row($label, $name, $selected_id=null, $submit_on_change=false, $spec_opt=true) {
 	echo "<tr>";
 	if ($label != null)
-		echo "<td class='label'>".$label."</td>\n";
+		echo "<td class='label'>".form_field_label($label, $name)."</td>\n";
 	echo "<td>";
 	echo positions_list($name, $selected_id, $submit_on_change, $spec_opt);
 	echo "</td></tr>\n";
@@ -2820,7 +2820,7 @@ function grades_list_row($label, $name, $selected_id=null, $spec_option=false, $
 
 	echo "<tr>";
 	if(!empty($label))
-		echo "<td class='label'>".$label."</td>\n";
+		echo "<td class='label'>".form_field_label($label, $name)."</td>\n";
 	echo "<td>";
 	echo combo_input($name, $selected_id, $sql, 'grade_id', 'grade_name',
 		array(
@@ -2839,7 +2839,7 @@ function job_classes_list_row($label, $name, $selected_id=null, $spec_opt=false,
 	echo "<tr>";
 
 	if(!empty($label))
-		echo "<td class='label'>".$label."</td>\n";
+		echo "<td class='label'>".form_field_label($label, $name)."</td>\n";
 	echo "<td>";
 	echo combo_input($name, $selected_id, $sql, 'job_class_id', 'class_name',
 		array(
@@ -2863,7 +2863,7 @@ function weekdays_list_row($label, $name, $selected_id=null, $submit_on_change=f
 		7=>_('Sunday')
 	);
 
-	echo "<tr><td class='label'>".$label."</td><td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td><td>";
 	echo array_selector($name, $selected_id, $days, 
 		array( 
 			'select_submit'=> $submit_on_change,
@@ -2887,7 +2887,7 @@ function users_list($name, $selected_id=null, $submit_on_change=false, $spec_opt
 }
 
 function users_list_cells($label, $name, $selected_id=null, $submit_on_change=false, $spec_opt=true) {
-	filter_cell_open($label);
+	filter_cell_open($label, '', $name);
 	echo users_list($name, $selected_id, $submit_on_change, $spec_opt);
 	filter_cell_close();
 }
@@ -2895,7 +2895,7 @@ function users_list_cells($label, $name, $selected_id=null, $submit_on_change=fa
 function users_list_row($label, $name, $selected_id=null, $submit_on_change=false, $spec_opt=true) {
 	echo "<tr>";
 	if ($label != null)
-		echo "<td class='label'>".$label."</td>\n";
+		echo "<td class='label'>".form_field_label($label, $name)."</td>\n";
 	echo "<td>";
 	echo users_list($name, $selected_id, $submit_on_change, $spec_opt);
 	echo "</td></tr>\n";
@@ -2906,7 +2906,7 @@ function collations_list_row($label, $name, $selected_id=null) {
 
 	echo "<tr>";
 	if ($label != null)
-		echo "<td class='label'>".$label."</td>\n";
+		echo "<td class='label'>".form_field_label($label, $name)."</td>\n";
 	echo "<td>";
 
 	echo array_selector($name, $selected_id, $supported_collations, 

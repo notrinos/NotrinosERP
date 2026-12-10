@@ -163,7 +163,7 @@ function fmt_errors() {
 function error_box() {
 	global $before_box;
 	
-	echo "<div id='msgbox'>";
+	echo "<div id='msgbox' aria-live='polite' aria-atomic='true'>";
 
 	// Necessary restart instead of get_contents/clean calls due to a bug in php 4.3.2
 	$before_box = ob_get_clean(); // save html content before error box 

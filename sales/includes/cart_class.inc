@@ -29,6 +29,7 @@ class Cart {
 	public $trans_no = array();// array (num1=>ver1,..) or 0 for new
 	public $so_type = 0;		// for sales order: simple=0 template=1
 	public $cart_id;		// used to detect multi-tab edition conflits
+	public $editor_revision = 0;	// Orders use this to reject stale editor requests.
 	public $line_items;  //array of objects of class line_details
 
 	public $src_docs = array();	// array of arrays(num1=>ver1,...) or 0 for no src

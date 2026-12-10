@@ -279,17 +279,20 @@ function end_table($breaks=0) {
  *
  * @param string|null $label The label text or null for no label
  * @param string $params Extra HTML attributes for the label cell (table mode only)
+ * @param string|null $field_name Posted name of the control the label identifies
  * @return void
  */
-function filter_cell_open($label = null, $params = '') {
+function filter_cell_open($label = null, $params = '', $field_name = null) {
 	if (ui_current_table_mode() != 'table') {
 		echo "<div class='filter-field'>\n";
-		if ($label != null)
+		if ($field_name !== null)
+			echo form_field_label($label, $field_name, "class='filter-label'")."\n";
+		elseif ($label != null)
 			echo "<label class='filter-label'>".$label."</label>\n";
 		return;
 	}
 	if ($label != null)
-		echo "<td ".$params.">".$label."</td>\n";
+		echo "<td ".$params.">".($field_name === null ? $label : form_field_label($label, $field_name))."</td>\n";
 	echo "<td nowrap>\n";
 }
 

@@ -12,6 +12,11 @@
 include_once(dirname(__DIR__, 2).'/includes/tracking/tracking_terms.inc');
 
 class DimensionsApp extends application {
+	/** Return the existing guide only for roles allowed to read it. */
+	function module_user_guide() {
+		return user_check_access('SA_DIMTRANSVIEW') ? 'tracking/user_guide.php' : null;
+	}
+
 	function __construct() {
 		$dim = (int)get_company_pref('use_dimension');
 		// DIM-LFC-002: the application stays reachable even when no axis is enabled for new events.

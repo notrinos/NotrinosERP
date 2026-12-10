@@ -6,7 +6,8 @@ document.addEventListener('keydown', function (event) {
 	}
 
 	var action = event.target.name === 'checkout_scan'
-		? '#items_table [name="ScanItem"]' : '#items_table [name="AddItem"], #items_table [name="EnterLine"]';
+		? '#items_table [name="ScanItem"]'
+		: '#items_table [name="AddItem"], #items_table [name="EnterLine"], [data-sales-order-pilot] #items_table [name="UpdateItem"]';
 	var addLine = document.querySelector(action);
 	if (addLine && !addLine.disabled && addLine.form === event.target.form) {
 		event.preventDefault();

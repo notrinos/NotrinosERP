@@ -639,14 +639,14 @@ function sales_order_item_controls(&$order, &$rowcounter, $line_no=-1) {
 		hidden('qty', 1);
 	}
 	else 
-		qty_cells(null, 'qty', $_POST['qty'], null, null, $dec);
+		qty_cells(null, 'qty', $_POST['qty'], null, null, $dec, _('Quantity'));
 
 	if ($order->trans_no!=0)
 		qty_cell($line_no==-1 ? 0 :$order->line_items[$line_no]->qty_done, false, $dec);
 
 	label_cell($units, '', 'units');
-	amount_cells(null, 'price');
-	small_amount_cells(null, 'Disc', percent_format($_POST['Disc']), null, null, user_percent_dec());
+	amount_cells(null, 'price', field_label: _('Price'));
+	small_amount_cells(null, 'Disc', percent_format($_POST['Disc']), null, null, user_percent_dec(), _('Discount percent'));
 	$line_total = input_num('qty') * input_num('price') * (1 - input_num('Disc') / 100);
 	amount_cell($line_total, false, '','line_total');
 

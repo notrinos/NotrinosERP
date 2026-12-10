@@ -625,5 +625,8 @@ function setHotKeys() {
 
 Behaviour.register(inserts);
 
-Behaviour.addLoadEvent(setFocus);
+Behaviour.addLoadEvent(function () {
+	bindFormFieldLabels();
+	setFocus(updateFormFieldErrors());
+});
 Behaviour.addLoadEvent(setHotKeys);

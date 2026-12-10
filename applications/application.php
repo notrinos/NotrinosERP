@@ -184,6 +184,15 @@ class application {
 		$this->modules = array();
 		$this->menu_profile = menu_profile_current();
 	}
+
+	/**
+	 * Return this application's guide, a local path to an existing guide, or null for the built-in catalog.
+	 *
+	 * @return array|string|null
+	 */
+	function module_user_guide() {
+		return null;
+	}
 	
 	function add_module($name, $icon = null) {
 		$module = new module($name, $icon);

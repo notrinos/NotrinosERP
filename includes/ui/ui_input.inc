@@ -423,7 +423,7 @@ function check_cells($label, $name, $value=null, $submit_on_change=false, $title
 		return;
 	}
 	if ($label != null)
-		echo "<td>".$label."</td>\n";
+		echo "<td>".form_field_label($label, $name)."</td>\n";
 	echo "<td ".$params.">";
 	echo check(null, $name, $value, $submit_on_change, $title);
 	echo '</td>';
@@ -432,14 +432,14 @@ function check_cells($label, $name, $value=null, $submit_on_change=false, $title
 function check_row($label, $name, $value=null, $submit_on_change=false, $title=false) {
 	if (ui_current_table_mode() != 'table') {
 		echo "<div class='form-group inline form-check-row'>";
-		echo "<span class='form-label'>".$label."</span>";
+		echo form_field_label($label, $name, "class='form-label'");
 		echo "<span class='form-control-wrap'>";
 		echo checkbox(null, $name, $value, $submit_on_change, $title);
 		echo "</span></div>\n";
 		return;
 	}
 
-	echo "<tr><td class='label'>".$label."</td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>";
 	echo check_cells(NULL, $name, $value, $submit_on_change, $title);
 	echo "</tr>\n";
 }
@@ -565,6 +565,14 @@ function text_input($name, $value=null, $size='', $max='', $title='', $params=''
 	return "<input ".$params." type='text' name='".$name."' size='".$size."' maxlength='".$max."' value='".$value."'".($title ? " title='".$title."'" : '').">";
 }
 
+/** Associate a visible label with its named control when the form is rendered or refreshed. */
+function form_field_label($label, $name, $params='') {
+	if ($label === null || $label === '')
+		return '';
+
+	return "<label data-label-field='".html_attribute_escape($name)."' ".$params.">".$label."</label>";
+}
+
 /**
  * Determine whether a post label is plain text and can be rendered inside an input affix.
  *
@@ -619,7 +627,7 @@ function text_cells($label, $name, $value=null, $size='', $max='', $title=false,
 
 	default_focus($name);
 	if ($label != null)
-		label_cell($label, $labparams);
+		label_cell(form_field_label($label, $name), $labparams);
 	echo '<td>';
 
 	echo input_with_post_label(text_input($name, $value, $size, $max, $title, $inparams), $post_label);
@@ -645,7 +653,7 @@ function text_cells_ex($label, $name, $size, $max=null, $init=null, $title=null,
 	if (ui_current_table_mode() != 'table') {
 		echo "<div class='filter-field'>\n";
 		if ($label != null)
-			echo "<label class='filter-label'>".$label."</label>\n";
+			echo form_field_label($label, $name, "class='filter-label'")."\n";
 		$placeholder_attr = ($label != null) ? " placeholder=\"" . htmlspecialchars(trim($label), ENT_QUOTES) . "\"" : '';
 		$class = $submit_on_change ? 'class="searchbox"' : '';
 		echo input_with_post_label("<input $class type=\"text\" name=\"$name\" size=\"$size\" maxlength=\"$max\" value=\"" . $_POST[$name]. "\"".$placeholder_attr.($title ? " title='$title'": '')." >", $post_label);
@@ -655,7 +663,7 @@ function text_cells_ex($label, $name, $size, $max=null, $init=null, $title=null,
 	}
 
 	if ($label != null)
-		label_cell($label, $labparams);
+		label_cell(form_field_label($label, $name), $labparams);
 
 	echo '<td>';
 	$class = $submit_on_change ? 'class="searchbox"' : '';
@@ -674,7 +682,7 @@ function text_row($label, $name, $value, $size, $max, $title=null, $params='', $
 		return;
 	}
 
-	echo "<tr><td class='label'>".$label."</td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>";
 	text_cells(null, $name, $value, $size, $max, $title, $params, $post_label);
 
 	echo "</tr>\n";
@@ -702,7 +710,7 @@ function text_row_ex($label, $name, $size, $max=null, $title=null, $value=null, 
 		return;
 	}
 
-	echo "<tr><td class='label'>".$label."</td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>";
 	text_cells_ex(null, $name, $size, $max, $value, $title, $params, $post_label);
 
 	echo "</tr>\n";
@@ -807,7 +815,7 @@ function date_cells($label, $name, $title=null, $check=null, $inc_days=0, $inc_m
 		$post_label = '';
 
 	if ($label != null)
-		label_cell($label, $params);
+		label_cell(form_field_label($label, $name), $params);
 
 	echo "<td><div class='date_box'>";
 	
@@ -832,7 +840,7 @@ function date_row($label, $name, $title=null, $check=null, $inc_days=0, $inc_mon
 		return;
 	}
 
-	echo "<tr><td class='label'>".$label."</td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>";
 	date_cells(null, $name, $title, $check, $inc_days, $inc_months, 
 		$inc_years, $params, $submit_on_change);
 	echo "</tr>\n";
@@ -849,7 +857,7 @@ function password_row($label, $name, $value) {
 		return;
 	}
 
-	echo "<tr><td class='label'>".$label."</td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>";
 	label_cell("<input type='password' name='".$name."' size=32 maxlength=32 value='".$value."' >");
 	echo "</tr>\n";
 }	
@@ -866,13 +874,13 @@ function file_row($label, $name, $id = '') {
 		if ($id != '')
 			$id = "id='".$id."'";
 		echo "<div class='form-group'>";
-		echo "<label class='form-label'>".$label."</label>";
+		echo form_field_label($label, $name, "class='form-label'");
 		echo "<input type='file' name='".$name."' ".$id." >";
 		echo "</div>\n";
 		return;
 	}
 
-	echo "<tr><td class='label'>".$label."</td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>";
 	file_cells(null, $name, $id);
 	echo "</tr>\n";
 }	
@@ -920,7 +928,7 @@ function ref_cells($label, $name, $title=null, $init=null, $params=null, $submit
 			$list = '';
 
 		if (isset($label))
-			label_cell($label, $params);
+			label_cell(form_field_label($label, $name), $params);
 
 		label_cell($list."<input name='".$name."' ".(check_edit_access($name) ? '' : 'disabled ')."value='".@$_POST[$name]."' size=16 maxlength=35>");
 	}
@@ -933,14 +941,14 @@ function ref_cells($label, $name, $title=null, $init=null, $params=null, $submit
 function ref_row($label, $name, $title=null, $init=null, $submit_on_change=false, $type=null, $context=null) {
 	if (ui_current_table_mode() != 'table') {
 		echo "<div class='form-group reference-row'>";
-		echo "<label class='form-label'>".$label."</label>";
+		echo form_field_label($label, $name, "class='form-label'");
 		echo "<div class='form-control-wrap'>";
 		ref_cells(null, $name, $title, $init, null, $submit_on_change, $type, $context);
 		echo "</div></div>\n";
 		return;
 	}
 
-	echo "<tr><td class='label'>".$label."</td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>";
 	ref_cells(null, $name, $title, $init, null, $submit_on_change, $type, $context);
 	echo "</tr>\n";
 }
@@ -964,7 +972,7 @@ function percent_row($label, $name, $init=null) {
 	small_amount_row($label, $name, $_POST[$name], null, '%', user_percent_dec());
 }
 
-function amount_cells_ex($label, $name, $size, $max=null, $init=null, $params=null, $post_label=null, $dec=null) {
+function amount_cells_ex($label, $name, $size, $max=null, $init=null, $params=null, $post_label=null, $dec=null, $field_label=null) {
 	global $Ajax;
 
 	if (!isset($dec))
@@ -975,6 +983,7 @@ function amount_cells_ex($label, $name, $size, $max=null, $init=null, $params=nu
 		else
 			$_POST[$name] = '';
 	}
+	$accessible_name = $field_label === null ? '' : " aria-label='".html_attribute_escape($field_label)."'";
 
 	if (ui_current_table_mode() != 'table') {
 		if ($label != null) {
@@ -983,7 +992,7 @@ function amount_cells_ex($label, $name, $size, $max=null, $init=null, $params=nu
 			echo "<label for='".$name."' ".$params.">".$label."</label>";
 		}
 		echo "<div class='form-control-wrap amount'>";
-		echo input_with_post_label("<input class='amount' type=\"text\" id=\"$name\" name=\"$name\" size=\"$size\" maxlength=\"$max\" dec=\"$dec\" value=\"" . $_POST[$name]. "\">", $post_label, '_'.$name.'_label');
+		echo input_with_post_label("<input class='amount' type=\"text\" id=\"$name\" name=\"$name\" size=\"$size\" maxlength=\"$max\" dec=\"$dec\" value=\"" . $_POST[$name]. "\"$accessible_name>", $post_label, '_'.$name.'_label');
 		if ($post_label && post_label_is_inline_text($post_label))
 			$Ajax->addUpdate($name, '_'.$name.'_label', $post_label);
 		echo "</div>\n";
@@ -995,7 +1004,7 @@ function amount_cells_ex($label, $name, $size, $max=null, $init=null, $params=nu
 	if ($label != null) {
 		if ($params == null)
 			$params = "class='label'";
-		label_cell($label, $params);
+		label_cell(form_field_label($label, $name), $params);
 	}
 	if (!isset($max))
 		$max = $size;
@@ -1005,7 +1014,7 @@ function amount_cells_ex($label, $name, $size, $max=null, $init=null, $params=nu
 	else
 		echo "<td align='right'>";
 
-	echo input_with_post_label("<input class='amount' type=\"text\" name=\"$name\" size=\"$size\" maxlength=\"$max\" dec=\"$dec\" value=\"" . $_POST[$name]. "\">", $post_label, '_'.$name.'_label');
+	echo input_with_post_label("<input class='amount' type=\"text\" name=\"$name\" size=\"$size\" maxlength=\"$max\" dec=\"$dec\" value=\"" . $_POST[$name]. "\"$accessible_name>", $post_label, '_'.$name.'_label');
 
 	if ($post_label && post_label_is_inline_text($post_label))
 		$Ajax->addUpdate($name, '_'.$name.'_label', $post_label);
@@ -1017,17 +1026,17 @@ function amount_cells_ex($label, $name, $size, $max=null, $init=null, $params=nu
 
 //-----------------------------------------------------------------------------------
 
-function amount_cells($label, $name, $init=null, $params=null, $post_label=null, $dec=null) {
+function amount_cells($label, $name, $init=null, $params=null, $post_label=null, $dec=null, $field_label=null) {
 	if (ui_current_table_mode() != 'table') {
 		if ($label != null)
 			echo "<label class='form-label' for='".$name."'>".$label."</label>";
 		echo "<div class='form-control-wrap amount'>";
-		amount_cells_ex(null, $name, 15, 15, $init, $params, $post_label, $dec);
+		amount_cells_ex(null, $name, 15, 15, $init, $params, $post_label, $dec, $field_label);
 		echo "</div>\n";
 		return;
 	}
 
-	amount_cells_ex($label, $name, 15, 15, $init, $params, $post_label, $dec);
+	amount_cells_ex($label, $name, 15, 15, $init, $params, $post_label, $dec, $field_label);
 }
 
 //JAM  Allow entered unit prices to be fractional
@@ -1055,7 +1064,7 @@ function small_amount_row($label, $name, $init=null, $params=null, $post_label=n
 	if (ui_current_table_mode() != 'table') {
 		echo "<div class='form-group amount'>";
 		if ($label != null)
-			echo "<label class='form-label'>".$label."</label>";
+			echo form_field_label($label, $name, "class='form-label'");
 		echo "<div class='form-control-wrap amount'>";
 		small_amount_cells(null, $name, $init, $params, $post_label, $dec);
 		echo "</div></div>\n";
@@ -1069,11 +1078,11 @@ function small_amount_row($label, $name, $init=null, $params=null, $post_label=n
 
 //-----------------------------------------------------------------------------------
 
-function qty_cells($label, $name, $init=null, $params=null, $post_label=null, $dec=null) {
+function qty_cells($label, $name, $init=null, $params=null, $post_label=null, $dec=null, $field_label=null) {
 	if (!isset($dec))
 		$dec = user_qty_dec();
 
-	amount_cells_ex($label, $name, 15, 15, $init, $params, $post_label, $dec);
+	amount_cells_ex($label, $name, 15, 15, $init, $params, $post_label, $dec, $field_label);
 }
 
 function qty_row($label, $name, $init=null, $params=null, $post_label=null, $dec=null) {
@@ -1099,7 +1108,7 @@ function small_qty_row($label, $name, $init=null, $params=null, $post_label=null
 	if (ui_current_table_mode() != 'table') {
 		echo "<div class='form-group qty'>";
 		if ($label != null)
-			echo "<label class='form-label'>".$label."</label>";
+			echo form_field_label($label, $name, "class='form-label'");
 		echo "<div class='form-control-wrap'>";
 		small_amount_cells(null, $name, $init, $params, $post_label, $dec);
 		echo "</div></div>\n";
@@ -1113,8 +1122,8 @@ function small_qty_row($label, $name, $init=null, $params=null, $post_label=null
 
 //-----------------------------------------------------------------------------------
 
-function small_amount_cells($label, $name, $init=null, $params=null, $post_label=null, $dec=null) {
-	amount_cells_ex($label, $name, 7, 12, $init, $params, $post_label, $dec);
+function small_amount_cells($label, $name, $init=null, $params=null, $post_label=null, $dec=null, $field_label=null) {
+	amount_cells_ex($label, $name, 7, 12, $init, $params, $post_label, $dec, $field_label);
 }
 
 //-----------------------------------------------------------------------------------
@@ -1132,7 +1141,7 @@ function textarea_cells($label, $name, $value, $cols, $rows, $max=255, $title=nu
 
 	default_focus($name);
 	if ($label != null)
-		echo "<td $params>".$label."</td>\n";
+		echo "<td $params>".form_field_label($label, $name)."</td>\n";
 	if ($value == null)
 		$value = (!isset($_POST[$name]) ? "" : $_POST[$name]);
 	echo "<td><textarea name='$name' cols='$cols' rows='$rows'"
@@ -1156,7 +1165,7 @@ function textarea_row($label, $name, $value, $cols, $rows, $max=255, $title=null
 		return;
 	}
 
-	echo "<tr><td class='label'>".$label."</td>";
+	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>";
 	textarea_cells(null, $name, $value, $cols, $rows, $max, $title, $params);
 	echo "</tr>\n";
 }

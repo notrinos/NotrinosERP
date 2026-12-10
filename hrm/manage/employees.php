@@ -572,11 +572,9 @@ if (isset($_POST['submit_confirmation'])) {
 		$effective_user = trim((string)get_post('confirmation_effective_date'));
 		$reason = trim((string)get_post('confirmation_reason'));
 		if ($effective_user === '' || !is_date($effective_user)) {
-			display_error(_('Confirmation effective date is not in a valid format.'));
-			set_focus('confirmation_effective_date');
+			display_field_error('confirmation_effective_date', _('Confirmation effective date is not in a valid format.'));
 		} elseif ($reason === '' || strlen(strip_tags($reason)) > 500) {
-			display_error(_('Confirmation reason is required and must not exceed 500 characters.'));
-			set_focus('confirmation_reason');
+			display_field_error('confirmation_reason', _('Confirmation reason is required and must not exceed 500 characters.'));
 		} else {
 			if (in_array($status_code, array('rejected','cancelled'), true))
 				hrm_lifecycle_confirmation_browser_forget_idempotency_key($employee_code);
@@ -621,14 +619,11 @@ if (isset($_POST['submit_probation_schedule'])) {
 		$effective_user = trim((string)get_post('probation_schedule_effective_date'));
 		$reason = trim((string)get_post('probation_schedule_reason'));
 		if ($effective_user === '' || !is_date($effective_user)) {
-			display_error(_('Probation end date request is not in a valid format.'));
-			set_focus('probation_schedule_effective_date');
+			display_field_error('probation_schedule_effective_date', _('Probation end date request is not in a valid format.'));
 		} elseif (date_comp($effective_user, Today()) <= 0) {
-			display_error(_('Probation end date request must be in the future.'));
-			set_focus('probation_schedule_effective_date');
+			display_field_error('probation_schedule_effective_date', _('Probation end date request must be in the future.'));
 		} elseif ($reason === '' || strlen(strip_tags($reason)) > 500) {
-			display_error(_('Probation Schedule reason is required and must not exceed 500 characters.'));
-			set_focus('probation_schedule_reason');
+			display_field_error('probation_schedule_reason', _('Probation Schedule reason is required and must not exceed 500 characters.'));
 		} else {
 			if (in_array($status_code, array('rejected','cancelled'), true))
 				hrm_lifecycle_probation_schedule_browser_forget_idempotency_key($employee_code);
@@ -676,67 +671,56 @@ if (isset($_POST['addupdate'])) {
 
 	if (empty(trim(get_post('NewEmpID')))) {
 		$input_error = 1;
-		display_error(_('Employee ID must be entered.'));
-		set_focus('NewEmpID');
+		display_field_error('NewEmpID', _('Employee ID must be entered.'));
 	}
 	elseif (empty(trim(get_post('first_name')))) {
 		$input_error = 1;
-		display_error(_('Employee first name must be entered.'));
-		set_focus('first_name');
+		display_field_error('first_name', _('Employee first name must be entered.'));
 	}
 	elseif (empty(trim(get_post('last_name')))) {
 		$input_error = 1;
-		display_error(_('Employee last name must be entered.'));
-		set_focus('last_name');
+		display_field_error('last_name', _('Employee last name must be entered.'));
 	}
 	elseif (strstr($_POST['NewEmpID'], ' ') || strstr($_POST['NewEmpID'], "'")
 		|| strstr($_POST['NewEmpID'], '+') || strstr($_POST['NewEmpID'], '"')
 		|| strstr($_POST['NewEmpID'], '&') || strstr($_POST['NewEmpID'], "\t")) {
 		$input_error = 1;
-		display_error(_('The employee ID cannot contain any of the following characters — & + OR a space OR quotes.'));
-		set_focus('NewEmpID');
+		display_field_error('NewEmpID', _('The employee ID cannot contain any of the following characters — & + OR a space OR quotes.'));
 	}
 	elseif ($new_employee && key_in_foreign_table($_POST['NewEmpID'], 'employees', 'employee_id')) {
 		$input_error = 1;
-		display_error(_('Duplicated employee ID found.'));
-		set_focus('NewEmpID');
+		display_field_error('NewEmpID', _('Duplicated employee ID found.'));
 	}
 	elseif (!check_num('dependents_no', 0)) {
 		$input_error = 1;
-		display_error(_('Number of dependents must be a positive integer.'));
-		set_focus('dependents_no');
+		display_field_error('dependents_no', _('Number of dependents must be a positive integer.'));
 	}
 	$email = get_post('email', '');
 	if (!empty($email) && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
 		$input_error = 1;
-		display_error(_('Work email address is invalid.'));
-		set_focus('email');
+		display_field_error('email', _('Work email address is invalid.'));
 	}
 	$personal_email = get_post('personal_email', '');
 	if (!empty($personal_email) && !filter_var($personal_email, FILTER_VALIDATE_EMAIL)) {
 		$input_error = 1;
-		display_error(_('Personal email address is invalid.'));
-		set_focus('personal_email');
+		display_field_error('personal_email', _('Personal email address is invalid.'));
 	}
 
 	// Validate date fields
 	$birth_date = get_post('birth_date', '');
 	if (!empty($birth_date) && !is_date($birth_date)) {
 		$input_error = 1;
-		display_error(_('Birth date is not in a valid format.'));
-		set_focus('birth_date');
+		display_field_error('birth_date', _('Birth date is not in a valid format.'));
 	} elseif (!empty($birth_date) && date_comp($birth_date, Today()) > 0) {
 		$input_error = 1;
-		display_error(_('Birth date cannot be in the future.'));
-		set_focus('birth_date');
+		display_field_error('birth_date', _('Birth date cannot be in the future.'));
 	}
 
 	if ($new_employee) {
 		$hire_date = get_post('hire_date', '');
 		if (!empty($hire_date) && !is_date($hire_date)) {
 			$input_error = 1;
-			display_error(_('Hire date is not in a valid format.'));
-			set_focus('hire_date');
+			display_field_error('hire_date', _('Hire date is not in a valid format.'));
 		}
 	}
 
@@ -744,8 +728,7 @@ if (isset($_POST['addupdate'])) {
 		$passport_expiry = get_post('passport_expiry', '');
 		if (!empty($passport_expiry) && !is_date($passport_expiry)) {
 			$input_error = 1;
-			display_error(_('Passport expiry date is not in a valid format.'));
-			set_focus('passport_expiry');
+			display_field_error('passport_expiry', _('Passport expiry date is not in a valid format.'));
 		}
 	}
 

@@ -13,6 +13,37 @@ $page_security = 'SA_ITEM';
 $path_to_root = '../..';
 include($path_to_root.'/includes/session.inc');
 include($path_to_root.'/reporting/includes/tcpdf.php');
+include_once($path_to_root.'/inventory/includes/db/stock_master_entity.inc');
+
+use Notrinos\Navigation\SessionEntryDraft;
+
+$item_editor = !isset($_GET['FixedAsset']) && !get_post('fixed_asset') && empty($_REQUEST['popup']);
+$item_draft_fields = array('NewStockID', 'description', 'long_description', 'category_id', 'tax_type_id', 'mb_flag', 'units',
+	'editable', 'no_sale', 'no_purchase', 'dimension_id', 'dimension2_id', 'sales_account', 'inventory_account',
+	'cogs_account', 'adjustment_account', 'wip_account', 'inactive', 'track_by', 'serial_no_prefix', 'batch_no_prefix',
+	'warranty_days', 'shelf_life_days', 'has_expiry_date', 'quality_inspection_required', 'item_weight', 'item_volume',
+	'storage_category_id', 'abc_class');
+$item_draft = $_SESSION['item_settings_draft'] ?? null;
+$resume_item = $item_editor && SessionEntryDraft::isResume($item_draft);
+if (isset($_SERVER['HTTP_X_ENTRY_DRAFT'])) {
+	if (!$item_editor || !is_string(get_post('stock_id')))
+		SessionEntryDraft::finish(400);
+	SessionEntryDraft::requireSave($item_draft, $page_security, get_post('stock_id'));
+}
+$draft_item_code = $resume_item ? $item_draft['record'] : (isset($_GET['stock_id']) ? $_GET['stock_id'] : get_post('stock_id'));
+$draft_item_row = $item_editor && is_string($draft_item_code) && $draft_item_code !== ''
+	? stock_master_entity::find($draft_item_code) : null;
+$draft_item_version = $draft_item_row ? hash('sha256', serialize($draft_item_row)) : '';
+if (isset($_SERVER['HTTP_X_ENTRY_DRAFT'])) {
+	if ($item_draft['version'] !== $draft_item_version || ($draft_item_code !== '' && !$draft_item_row))
+		SessionEntryDraft::finish(409);
+	$item_draft['values'] = SessionEntryDraft::capture($item_draft_fields);
+	++$item_draft['revision'];
+	$_SESSION['item_settings_draft'] = $item_draft;
+	SessionEntryDraft::finish(204, $item_draft['revision']);
+}
+if ($item_editor)
+	SessionEntryDraft::loadAssets($path_to_root);
 
 $js = '';
 if ($SysPrefs->use_popup_windows)
@@ -45,7 +76,12 @@ include_once($path_to_root.'/inventory/includes/db/serial_batch_db.inc');
 include_once($path_to_root.'/inventory/warehouse/includes/warehouse_ui.inc');
 include_once($path_to_root.'/taxes/db/item_tax_types_entity.inc');
 
-$new_item = get_post('stock_id') == '' || get_post('cancel') || get_post('clone');
+if ($item_editor && isset($_POST['_entry_draft_key']) && isset($_POST['addupdate'])
+	&& (!SessionEntryDraft::isCurrent($item_draft) || $item_draft['record'] !== $draft_item_code
+		|| $item_draft['version'] !== $draft_item_version)) {
+	unset($_POST['addupdate'], $_FILES['pic']);
+	display_error(_('The item changed while this form was open. Reopen the item before saving.'));
+}
 
 //------------------------------------------------------------------------------------
 
@@ -94,6 +130,24 @@ function show_image($stock_id) {
 
 if (isset($_GET['stock_id']))
 	$_POST['stock_id'] = $_GET['stock_id'];
+
+if ($resume_item) {
+	$_POST['stock_id'] = $draft_item_code;
+	if ($item_draft['version'] !== $draft_item_version || ($draft_item_code !== '' && !$draft_item_row)) {
+		$item_draft['values'] = array();
+		if (!$draft_item_row)
+			$_POST['stock_id'] = '';
+		display_warning(_('The item changed. Reloaded the current item settings.'));
+	} else {
+		if ($draft_item_row)
+			set_edit($draft_item_code);
+		$_POST = array_replace($_POST, $item_draft['values']);
+		if ($draft_item_row)
+			$_POST['NewStockID'] = $draft_item_code;
+	}
+}
+
+$new_item = get_post('stock_id') == '' || get_post('cancel') || get_post('clone');
 
 $stock_id = get_post('stock_id');
 if (list_updated('stock_id')) {
@@ -219,61 +273,50 @@ if (isset($_POST['addupdate'])) {
 		$input_error = 1;
 	if (strlen($_POST['description']) == 0) {
 		$input_error = 1;
-		display_error( _('The item name must be entered.'));
-		set_focus('description');
+		display_field_error('description', _('The item name must be entered.'));
 	} 
 	elseif (strlen($_POST['long_description']) > 255) {
 		$input_error = 1;
-		display_error(_('The item description is too long. Maximum length is 255 characters.'));
-		set_focus('long_description');
+		display_field_error('long_description', _('The item description is too long. Maximum length is 255 characters.'));
 	}
 	elseif (strlen($_POST['NewStockID']) == 0) {
 		$input_error = 1;
-		display_error( _('The item code cannot be empty'));
-		set_focus('NewStockID');
+		display_field_error('NewStockID', _('The item code cannot be empty'));
 	}
 	elseif (strstr($_POST['NewStockID'], ' ') || strstr($_POST['NewStockID'],"'") || strstr($_POST['NewStockID'], '+') || strstr($_POST['NewStockID'], "\"") || strstr($_POST['NewStockID'], '&') || strstr($_POST['NewStockID'], "\t")) {
 		$input_error = 1;
-		display_error( _('The item code cannot contain any of the following characters -  & + OR a space OR quotes'));
-		set_focus('NewStockID');
+		display_field_error('NewStockID', _('The item code cannot contain any of the following characters -  & + OR a space OR quotes'));
 	}
 	elseif ($new_item && db_num_rows(get_item_kit($_POST['NewStockID']))) {
 		$input_error = 1;
-		display_error( _('This item code is already assigned to stock item or sale kit.'));
-		set_focus('NewStockID');
+		display_field_error('NewStockID', _('This item code is already assigned to stock item or sale kit.'));
 	}
 
 	$storage_category_id = get_post('storage_category_id', '');
 	$abc_class = get_post('abc_class', '');
 	if (!get_post('fixed_asset') && isset($_POST['storage_category_id']) && is_array($_POST['storage_category_id'])) {
 		$input_error = 1;
-		display_error(_('Storage category must be a valid selection.'));
-		set_focus('storage_category_id');
+		display_field_error('storage_category_id', _('Storage category must be a valid selection.'));
 	}
 	elseif (!get_post('fixed_asset') && isset($_POST['abc_class']) && is_array($_POST['abc_class'])) {
 		$input_error = 1;
-		display_error(_('ABC class must be a valid selection.'));
-		set_focus('abc_class');
+		display_field_error('abc_class', _('ABC class must be a valid selection.'));
 	}
 	elseif (!get_post('fixed_asset') && $storage_category_id !== '' && $storage_category_id != -1 && $storage_category_id != 0 && (!is_scalar($storage_category_id) || !preg_match('/^\d+$/', trim((string)$storage_category_id)))) {
 		$input_error = 1;
-		display_error(_('Storage category must be a valid selection.'));
-		set_focus('storage_category_id');
+		display_field_error('storage_category_id', _('Storage category must be a valid selection.'));
 	}
 	elseif (!get_post('fixed_asset') && $abc_class !== '' && !in_array($abc_class, array('A', 'B', 'C'), true)) {
 		$input_error = 1;
-		display_error(_('ABC class must be a valid selection.'));
-		set_focus('abc_class');
+		display_field_error('abc_class', _('ABC class must be a valid selection.'));
 	}
 	elseif (!get_post('fixed_asset') && get_post('item_weight') !== '' && input_num('item_weight') < 0) {
 		$input_error = 1;
-		display_error(_('Item weight must be a non-negative number.'));
-		set_focus('item_weight');
+		display_field_error('item_weight', _('Item weight must be a non-negative number.'));
 	}
 	elseif (!get_post('fixed_asset') && get_post('item_volume') !== '' && input_num('item_volume') < 0) {
 		$input_error = 1;
-		display_error(_('Item volume must be a non-negative number.'));
-		set_focus('item_volume');
+		display_field_error('item_volume', _('Item volume must be a non-negative number.'));
 	}
 	
 	if (get_post('fixed_asset')) {
@@ -289,13 +332,11 @@ if (isset($_POST['addupdate'])) {
 	$track_by = normalize_tracking_mode(get_post('track_by', 'none'));
 	if ($track_by === false) {
 		$input_error = 1;
-		display_error(_('Tracking mode must be a valid selection.'));
-		set_focus('track_by');
+		display_field_error('track_by', _('Tracking mode must be a valid selection.'));
 	}
 	elseif (get_post('fixed_asset') && $track_by !== 'none') {
 		$input_error = 1;
-		display_error(_('Fixed asset items cannot use serial or batch tracking.'));
-		set_focus('fixed_asset');
+		display_field_error('fixed_asset', _('Fixed asset items cannot use serial or batch tracking.'));
 	}
 	elseif (!get_post('fixed_asset')) {
 		$serial_no_prefix = null;
@@ -309,15 +350,13 @@ if (isset($_POST['addupdate'])) {
 			$prefix_error = normalize_tracking_prefix(get_post('serial_no_prefix'), 20, 'Serial No Prefix', $serial_no_prefix);
 			if ($prefix_error !== null) {
 				$input_error = 1;
-				display_error(_($prefix_error));
-				set_focus('serial_no_prefix');
+				display_field_error('serial_no_prefix', _($prefix_error));
 			}
 			else {
 				$warranty_error = normalize_tracking_non_negative_int(get_post('warranty_days'), 'Warranty Days', $warranty_days);
 				if ($warranty_error !== null) {
 					$input_error = 1;
-					display_error(_($warranty_error));
-					set_focus('warranty_days');
+					display_field_error('warranty_days', _($warranty_error));
 				}
 			}
 		}
@@ -326,15 +365,13 @@ if (isset($_POST['addupdate'])) {
 			$prefix_error = normalize_tracking_prefix(get_post('batch_no_prefix'), 20, 'Batch No Prefix', $batch_no_prefix);
 			if ($prefix_error !== null) {
 				$input_error = 1;
-				display_error(_($prefix_error));
-				set_focus('batch_no_prefix');
+				display_field_error('batch_no_prefix', _($prefix_error));
 			}
 			else {
 				$shelf_life_error = normalize_tracking_non_negative_int(get_post('shelf_life_days'), 'Shelf Life (days)', $shelf_life_days);
 				if ($shelf_life_error !== null) {
 					$input_error = 1;
-					display_error(_($shelf_life_error));
-					set_focus('shelf_life_days');
+					display_field_error('shelf_life_days', _($shelf_life_error));
 				}
 			}
 		}
@@ -352,8 +389,7 @@ if (isset($_POST['addupdate'])) {
 		if ($existing && isset($existing['track_by']) && $existing['track_by'] !== $track_by) {
 			if (item_has_stock_movements($_POST['NewStockID'])) {
 				$input_error = 1;
-				display_error(_('Cannot change tracking mode for an item that already has stock movements.'));
-				set_focus('track_by');
+				display_field_error('track_by', _('Cannot change tracking mode for an item that already has stock movements.'));
 			}
 		}
 	}
@@ -729,6 +765,11 @@ function item_settings(&$stock_id, $new_item) {
 
 //-------------------------------------------------------------------------------------------- 
 
+if ($item_editor) {
+	$item_draft = SessionEntryDraft::open(empty($saved) ? $item_draft : null, $resume_item);
+	SessionEntryDraft::start($item_draft, array_merge($item_draft_fields, array('stock_id')),
+		array('NewStockID', 'description', 'item_weight', 'warranty_days', 'shelf_life_days'));
+}
 start_form(true);
 
 if (db_has_stock_items()) {
@@ -827,7 +868,20 @@ hidden('fixed_asset', get_post('fixed_asset'));
 if (get_post('fixed_asset'))
 	hidden('mb_flag', 'F');
 
+if ($item_editor) {
+	if ($item_draft['record'] !== $stock_id || get_post('cancel') || get_post('clone') || !empty($saved)) {
+		$item_draft['values'] = array();
+	}
+	$item_draft['record'] = (string)$stock_id;
+	if ($stock_id !== $draft_item_code || !empty($saved))
+		$draft_item_row = $stock_id ? stock_master_entity::find($stock_id) : null;
+	$item_draft['version'] = $draft_item_row ? hash('sha256', serialize($draft_item_row)) : '';
+	$_SESSION['item_settings_draft'] = $item_draft;
+	hidden('_entry_draft_key', $item_draft['key']);
+}
 end_form();
+if ($item_editor)
+	echo '</div>';
 
 end_page(@$_REQUEST['popup']);
 

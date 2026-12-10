@@ -51,6 +51,7 @@
 		width: min(88vw, 320px);
 		height: calc(100vh - 56px);
 		transform: translateX(-105%);
+		visibility: hidden;
 		transition: transform var(--modern-transition);
 		z-index: 80;
 	}
@@ -63,6 +64,7 @@
 
 	.modern-sidebar-open .modern-sidebar {
 		transform: translateX(0);
+		visibility: visible;
 	}
 
 	.modern-sidebar-overlay {

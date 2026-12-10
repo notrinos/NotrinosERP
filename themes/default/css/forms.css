@@ -8,6 +8,18 @@ textarea {
 	max-width: 100%;
 }
 
+.modern-main-content .field-error {
+	display: block;
+	margin-top: 4px;
+	color: #a32222;
+	white-space: normal;
+	font-weight: 600;
+}
+
+.modern-main-content [aria-invalid='true'] {
+	border-color: #a32222;
+}
+
 .form-table {
 	display: grid;
 	gap: 10px;
@@ -231,6 +243,12 @@ textarea {
 	border-color: var(--modern-color-primary);
 	outline: none;
 	box-shadow: 0 0 0 2px var(--modern-color-primary-50);
+}
+
+.filter-bar .filter-field :is(select, input[type='text']):focus-visible,
+.filter-bar .form-control-wrap.date:has(input:focus-visible) {
+	outline: 2px solid #17458a;
+	outline-offset: 2px;
 }
 
 .filter-bar .filter-field .select2-container {

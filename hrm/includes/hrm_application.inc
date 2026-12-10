@@ -10,6 +10,17 @@
 	See the License here <http://www.gnu.org/licenses/gpl-3.0.html>.
 ***********************************************************************/
 class HrmApp extends application {
+	/** Return the read-only guide to employee management and self service. */
+	function module_user_guide() {
+		return [_('Human Resources'), _('Maintain employee records and use the authorized HR and payroll workflows.'), [
+			[_('Manage Employees'), 'hrm/manage/employees.php', 'SA_EMPLOYEE',
+				_('Open the employee record to maintain the employment details your role can edit.')],
+			[_('Employee Directory'), 'hrm/inquiry/employee_directory.php', 'SA_EMPLOYEEREP',
+				_('Find an employee by name or department.')],
+			[_('Employee Self Service'), 'hrm/ess/dashboard.php', 'SA_HRM_ESS_VIEW_SELF',
+				_('Open your own employee workspace to see the requests and records available to you.')],
+		]];
+	}
 	function __construct() {
 		parent::__construct('hrm', _($this->help_context = '&Human Resources'));
 

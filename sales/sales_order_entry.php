@@ -39,6 +39,8 @@ include_once($path_to_root . '/sales/includes/db/sales_discount_db.inc');
 include_once($path_to_root . '/sales/includes/db/sales_credit_control_db.inc');
 include_once($path_to_root . '/sales/includes/ui/sales_order_entry_cart.inc');
 
+use Notrinos\Sales\SalesOrderEditor;
+
 set_page_security( @$_SESSION['Items']->trans_type,
 	array(	ST_SALESORDER=>'SA_SALESORDER',
 			ST_SALESQUOTE => 'SA_SALESQUOTE',
@@ -59,6 +61,8 @@ set_page_security( @$_SESSION['Items']->trans_type,
 			'AddedDI' => 'SA_SALESINVOICE'
 			)
 );
+
+SalesOrderEditor::prepareRequest();
 
 $start_checkout = isset($_GET['PointOfSale']);
 $checkout_receipt = isset($_GET['AddedDI'], $_GET['PointOfSaleReceipt']);
@@ -127,6 +131,20 @@ if (!$is_post_action) {
 		$_SESSION['page_title'] = _($help_context = 'New Sales Order Entry');
 		create_cart(ST_SALESORDER, 0);
 	}
+	elseif (isset($_GET['ResumeOrder'])) {
+		$_SESSION['page_title'] = _('Sales Order Entry');
+		if (!is_string($_GET['ResumeOrder']) || !SalesOrderEditor::active()
+			|| $_GET['ResumeOrder'] !== (string) $_SESSION['Items']->cart_id
+			|| page_security_request_is_refused('SA_SALESORDER')) {
+			http_response_code(409);
+			page(_('Sales Order Entry'));
+			display_error(_('This Sales order draft is no longer open in your session.'));
+			submenu_option(_('Enter a New Sales Order'), '/sales/sales_order_entry.php?NewOrder=Yes');
+			display_footer_exit();
+		}
+		header('Cache-Control: no-store');
+		copy_from_cart();
+	}
 	elseif (isset($_GET['NewQuotation'])) {
 		$_SESSION['page_title'] = _($help_context = 'New Sales Quotation Entry');
 		create_cart(ST_SALESQUOTE, 0);
@@ -136,6 +154,11 @@ if (!$is_post_action) {
 		create_cart(ST_SALESQUOTE, $_GET['NewQuoteToSalesOrder']);
 	}
 }
+
+$sales_order_editor = SalesOrderEditor::active() && !$checkout_receipt
+	&& !isset($_GET['AddedID']) && !isset($_GET['UpdatedID']);
+if ($sales_order_editor)
+	SalesOrderEditor::loadAssets($path_to_root);
 
 if ($checkout_receipt)
 	$_SESSION['page_title'] = _($help_context = 'Point of Sale');
@@ -424,8 +447,7 @@ function can_process() {
 		}
 		$term = payment_terms_entity::find(get_post('payment'));
 		if (empty($term['cash_sale']) || !empty($term['inactive'])) {
-			display_error(_('Choose an active cash payment term to complete this sale.'));
-			set_focus('payment');
+			display_field_error('payment', _('Choose an active cash payment term to complete this sale.'));
 			return false;
 		}
 		$order->payment_terms = $term;
@@ -434,28 +456,23 @@ function can_process() {
 	copy_to_cart();
 
 	if (!get_post('customer_id')) {
-		display_error(_('There is no customer selected.'));
-		set_focus('customer_id');
+		display_field_error('customer_id', _('There is no customer selected.'));
 		return false;
 	} 
 	if (!get_post('branch_id')) {
-		display_error(_('This customer has no branch defined.'));
-		set_focus('branch_id');
+		display_field_error('branch_id', _('This customer has no branch defined.'));
 		return false;
 	}
 	if(!branch_in_foreign_table(get_post('customer_id'), get_post('branch_id'), 'cust_branch')) {
-        display_error(_('The selected branch is not a branch of the selected customer.'));
-        set_focus('branch_id');
+        display_field_error('branch_id', _('The selected branch is not a branch of the selected customer.'));
         return false;
     }
 	if (!is_date($_POST['OrderDate'])) {
-		display_error(_('The entered date is invalid.'));
-		set_focus('OrderDate');
+		display_field_error('OrderDate', _('The entered date is invalid.'));
 		return false;
 	}
 	if ($_SESSION['Items']->trans_type!=ST_SALESORDER && $_SESSION['Items']->trans_type!=ST_SALESQUOTE && !is_date_in_fiscalyear($_POST['OrderDate'])) {
-		display_error(_('The entered date is out of fiscal year or is closed for further data entry.'));
-		set_focus('OrderDate');
+		display_field_error('OrderDate', _('The entered date is out of fiscal year or is closed for further data entry.'));
 		return false;
 	}
 	if (count($_SESSION['Items']->line_items) == 0)	{
@@ -469,42 +486,33 @@ function can_process() {
 	}
 	if ($_SESSION['Items']->payment_terms['cash_sale'] == 0) {
 		if (!$_SESSION['Items']->is_started() && ($_SESSION['Items']->payment_terms['days_before_due'] == -1) && ((input_num('prep_amount')<=0) || input_num('prep_amount')>$_SESSION['Items']->get_trans_total())) {
-			display_error(_('Pre-payment required have to be positive and less than total amount.'));
-			set_focus('prep_amount');
+			display_field_error('prep_amount', _('Pre-payment required have to be positive and less than total amount.'));
 			return false;
 		}
 		if (strlen($_POST['deliver_to']) <= 1) {
-			display_error(_('You must enter the person or company to whom delivery should be made to.'));
-			set_focus('deliver_to');
+			display_field_error('deliver_to', _('You must enter the person or company to whom delivery should be made to.'));
 			return false;
 		}
 		if ($_SESSION['Items']->trans_type != ST_SALESQUOTE && strlen($_POST['delivery_address']) <= 1) {
-			display_error( _('You should enter the street address in the box provided. Orders cannot be accepted without a valid street address.'));
-			set_focus('delivery_address');
+			display_field_error('delivery_address', _('You should enter the street address in the box provided. Orders cannot be accepted without a valid street address.'));
 			return false;
 		}
 		if ($_POST['freight_cost'] == '')
 			$_POST['freight_cost'] = price_format(0);
 
 		if (!check_num('freight_cost',0)) {
-			display_error(_('The shipping cost entered is expected to be numeric.'));
-			set_focus('freight_cost');
+			display_field_error('freight_cost', _('The shipping cost entered is expected to be numeric.'));
 			return false;
 		}
 		if (!is_date($_POST['delivery_date'])) {
-			if ($_SESSION['Items']->trans_type==ST_SALESQUOTE)
-				display_error(_('The Valid date is invalid.'));
-			else	
-				display_error(_('The delivery date is invalid.'));
-			set_focus('delivery_date');
+			display_field_error('delivery_date', $_SESSION['Items']->trans_type == ST_SALESQUOTE
+				? _('The Valid date is invalid.') : _('The delivery date is invalid.'));
 			return false;
 		}
 		if (date1_greater_date2($_POST['OrderDate'], $_POST['delivery_date'])) {
-			if ($_SESSION['Items']->trans_type==ST_SALESQUOTE)
-				display_error(_('The requested valid date is before the date of the quotation.'));
-			else	
-				display_error(_('The requested delivery date is before the date of the order.'));
-			set_focus('delivery_date');
+			display_field_error('delivery_date', $_SESSION['Items']->trans_type == ST_SALESQUOTE
+				? _('The requested valid date is before the date of the quotation.')
+				: _('The requested delivery date is before the date of the order.'));
 			return false;
 		}
 	}
@@ -515,8 +523,7 @@ function can_process() {
 		}	
 	}	
 	if (!$Refs->is_valid($_POST['ref'], $_SESSION['Items']->trans_type)) {
-		display_error(_('You must enter a reference.'));
-		set_focus('ref');
+		display_field_error('ref', _('You must enter a reference.'));
 		return false;
 	}
 	if (!db_has_currency_rates($_SESSION['Items']->customer_currency, $_POST['OrderDate']))
@@ -572,7 +579,8 @@ if (isset($_POST['ProcessOrder']) && can_process()) {
         }
         if($approval_result['status']==='pending') {
             display_notification_centered(_('Sales order submitted for approval.'));
-            hyperlink($path_to_root.'/admin/approval_view_draft.php?draft_id='.(int)$approval_result['draft_id'],_('Review Sales order draft'));
+            hyperlink_no_params($path_to_root.'/admin/approval_view_draft.php?draft_id='.(int)$approval_result['draft_id'],_('Review Sales order draft'));
+            processing_end();
             display_footer_exit();
         }
         new_doc_date($_SESSION['Items']->document_date);processing_end();
@@ -660,19 +668,20 @@ function check_item_data() {
 		set_focus('stock_id_edit');
 		return false;
 	}
-	elseif (!check_num('qty', 0) || !check_num('Disc', 0, 100)) {
-		display_error( _('The item could not be updated because you are attempting to set the quantity ordered to less than 0, or the discount percent to more than 100.'));
-		set_focus('qty');
+	elseif (!check_num('qty', 0)) {
+		display_field_error('qty', _('Enter a quantity of zero or greater.'));
+		return false;
+	}
+	elseif (!check_num('Disc', 0, 100)) {
+		display_field_error('Disc', _('Enter a discount from 0 to 100 percent.'));
 		return false;
 	}
 	elseif (!check_num('price', 0) && (!$SysPrefs->allow_negative_prices() || $is_inventory_item)) {
-		display_error( _('Price for inventory item must be entered and can not be less than 0'));
-		set_focus('price');
+		display_field_error('price', _('Price for inventory item must be entered and can not be less than 0'));
 		return false;
 	}
 	elseif (isset($_POST['LineNo']) && isset($_SESSION['Items']->line_items[$_POST['LineNo']]) && !check_num('qty', $_SESSION['Items']->line_items[$_POST['LineNo']]->qty_done)) {
-		set_focus('qty');
-		display_error(_('You attempting to make the quantity ordered a quantity less than has already been delivered. The quantity delivered cannot be modified retrospectively.'));
+		display_field_error('qty', _('You attempting to make the quantity ordered a quantity less than has already been delivered. The quantity delivered cannot be modified retrospectively.'));
 		return false;
 	}
 
@@ -926,6 +935,8 @@ else {
 	$porder = _('Place Order');
 	$corder = _('Commit Order Changes');
 }
+if ($sales_order_editor)
+	SalesOrderEditor::start($path_to_root);
 start_form();
 
 hidden('cart_id');
@@ -1149,15 +1160,16 @@ if ($customer_error == '') {
 	}
 
 	display_delivery_details($_SESSION['Items']);
+	$order_submit = $sales_order_editor ? 'default nonajax' : 'default';
 
 	if ($_SESSION['Items']->trans_no == 0) {
 
-		submit_center_first('ProcessOrder', $porder,  _('Check entered data and save document'), 'default');
+		submit_center_first('ProcessOrder', $porder,  _('Check entered data and save document'), $order_submit);
 		submit_center_last('CancelOrder', $cancelorder, _('Cancels document entry or removes sales order when editing an old document'));
 		submit_js_confirm('CancelOrder', _('You are about to void this Document.\nDo you want to continue?'));
 	}
 	else {
-		submit_center_first('ProcessOrder', $corder, _('Validate changes and update document'), 'default');
+		submit_center_first('ProcessOrder', $corder, _('Validate changes and update document'), $order_submit);
 		submit_center_last('CancelOrder', $cancelorder, _('Cancels document entry or removes sales order when editing an old document'));
 		if ($_SESSION['Items']->trans_type==ST_SALESORDER)
 			submit_js_confirm('CancelOrder', _('You are about to cancel undelivered part of this order.\nDo you want to continue?'));
@@ -1169,4 +1181,6 @@ else
 	display_error($customer_error);
 
 end_form();
+if ($sales_order_editor)
+	echo '</div></div>';
 end_page();
