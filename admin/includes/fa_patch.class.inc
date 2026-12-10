@@ -1,4 +1,5 @@
 <?php
+use Notrinos\Security\AreaCode;
 /**********************************************************************
 	Copyright (C) NotrinosERP.
 	Released under the terms of the GNU General Public License, GPL, 
@@ -108,7 +109,7 @@ class fa_patch {
 
 					foreach($add as $area) {
 						$role['areas'][] = $security_areas[$area][0];
-						$role['sections'][] = $security_areas[$area][0]&~0xff;
+						$role['sections'][] = AreaCode::section($security_areas[$area][0]);
 					}
 					sort($role['areas']);
 					update_security_role($role['id'], $role['role'], $role['description'], array_values($role['sections']), array_values($role['areas']));

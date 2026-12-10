@@ -1,4 +1,7 @@
 <?php
+use Notrinos\Security\AreaCode;
+
+require_once dirname(__DIR__, 2).'/src/Security/AreaCode.php';
 /**********************************************************************
 	Copyright (C) NotrinosERP.
 	Released under the terms of the GNU General Public License, GPL,
@@ -203,7 +206,7 @@ function report_access_result($allowed, $state, $reason, $fields = array())
  * Return the exact code/section of one reviewed security area.
  *
  * @param string $security_area
- * @param int $code
+ * @param int|string $code
  * @param int $section
  * @return bool
  */
@@ -214,11 +217,9 @@ function report_access_area_code($security_area, &$code, &$section)
 	if (!isset($GLOBALS['security_areas']) || !is_array($GLOBALS['security_areas'])
 		|| !is_string($security_area) || !isset($GLOBALS['security_areas'][$security_area][0]))
 		return false;
-	$code = (int)$GLOBALS['security_areas'][$security_area][0];
-	if ($code <= 0)
-		return false;
-	$section = $code & ~0xff;
-	return true;
+	$code = $GLOBALS['security_areas'][$security_area][0];
+	$section = AreaCode::section($code);
+	return $section !== null;
 }
 
 /**

@@ -60,6 +60,18 @@ set_page_security( @$_SESSION['Items']->trans_type,
 			)
 );
 
+$start_checkout = isset($_GET['PointOfSale']);
+$checkout_receipt = isset($_GET['AddedDI'], $_GET['PointOfSaleReceipt']);
+$checkout_post = $_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_SESSION['Items']->point_of_sale);
+if ($start_checkout || $checkout_receipt || $checkout_post) {
+	$page_security = user_check_access('SA_SALESINVOICE') ? 'SA_POSSALE' : 'SA_DENIED';
+	if (page_security_request_is_refused($page_security)) {
+		page(_('Access denied'));
+		end_page();
+		exit;
+	}
+}
+
 add_js_file('order_line_entry.js');
 $js = '';
 
@@ -80,7 +92,12 @@ if (empty($_SESSION['page_title'])) {
 }
 
 if (!$is_post_action) {
-	if (isset($_GET['NewDelivery']) && is_numeric($_GET['NewDelivery'])) {
+	if ($start_checkout) {
+		$_SESSION['page_title'] = _($help_context = 'Point of Sale');
+		create_cart(ST_SALESINVOICE, 0);
+		$_SESSION['Items']->point_of_sale = true;
+	}
+	elseif (isset($_GET['NewDelivery']) && is_numeric($_GET['NewDelivery'])) {
 
 		$_SESSION['page_title'] = _($help_context = 'Direct Sales Delivery');
 		create_cart(ST_CUSTDELIVERY, $_GET['NewDelivery']);
@@ -120,7 +137,31 @@ if (!$is_post_action) {
 	}
 }
 
+if ($checkout_receipt)
+	$_SESSION['page_title'] = _($help_context = 'Point of Sale');
 page($_SESSION['page_title'], false, false, '', $js);
+
+if ($start_checkout || $checkout_post) {
+	if ($checkout_post && (string) get_post('cart_id') !== (string) $_SESSION['Items']->cart_id) {
+		display_error(_('This checkout is no longer open. Start a new sale.'));
+		display_footer_exit();
+	}
+	$current_point = sales_points_entity::find_with_details(user_pos());
+	if (empty($current_point['cash_sale']) || !empty($current_point['inactive'])
+		|| empty($current_point['pos_account']) || empty($current_point['bank_account_name'])
+		|| empty($current_point['location_name'])
+		|| $current_point['id'] !== $_SESSION['Items']->pos['id']
+		|| $current_point['pos_account'] !== $_SESSION['Items']->pos['pos_account']
+		|| $current_point['pos_location'] !== $_SESSION['Items']->pos['pos_location']) {
+		display_error(_('Open a new sale from an active cash sales point with a stock location and cash account.'));
+		display_footer_exit();
+	}
+	$_SESSION['Items']->set_location($current_point['pos_location'], $current_point['location_name']);
+	$_POST['Location'] = $current_point['pos_location'];
+	$_POST['freight_cost'] = price_format(0);
+	if ($start_checkout)
+		set_focus('checkout_scan');
+}
 
 // Phase 2: Apply quotation template if requested
 if (isset($_POST['apply_template']) && (int)get_post('quote_template_id') > 0
@@ -331,7 +372,9 @@ elseif (isset($_GET['AddedDI'])) {
 
 	display_note(get_gl_view_str(ST_SALESINVOICE, $invoice, _('View the GL &Journal Entries for this Invoice')), 0, 1);
 
-	if ((isset($_GET['Type']) && $_GET['Type'] == 1))
+	if ($checkout_receipt)
+		submenu_option(_('Start &Next Sale'), '/sales/sales_order_entry.php?PointOfSale=1');
+	elseif ((isset($_GET['Type']) && $_GET['Type'] == 1))
 		submenu_option(_('Enter a &New Template Invoice'), '/sales/inquiry/sales_orders_view.php?InvoiceTemplates=Yes');
 	else
 		submenu_option(_('Enter a &New Direct Invoice'), '/sales/sales_order_entry.php?NewInvoice=0');
@@ -343,8 +386,13 @@ elseif (isset($_GET['AddedDI'])) {
 
 	display_footer_exit();
 }
-else
+else {
+	if (empty($_SESSION['Items'])) {
+		display_error(_('This sales document is no longer open. Start a new document.'));
+		display_footer_exit();
+	}
 	check_edit_conflicts(get_post('cart_id'));
+}
 
 //-----------------------------------------------------------------------------
 
@@ -360,6 +408,28 @@ function line_start_focus() {
 function can_process() {
 
 	global $Refs, $SysPrefs;
+
+	if (!empty($_SESSION['Items']->point_of_sale)) {
+		$order = $_SESSION['Items'];
+		if ((int) get_post('customer_id') !== (int) $order->customer_id
+			|| (int) get_post('branch_id') !== (int) $order->Branch
+			|| (int) get_post('sales_type') !== (int) $order->sales_type) {
+			display_error(_('Review the customer, branch, and price list before completing the sale.'));
+			return false;
+		}
+		$customer = get_customer_to_order($order->customer_id);
+		if (!$customer || !empty($customer['inactive']) || !empty($customer['dissallow_invoices'])) {
+			display_error(_('Select an active customer whose account permits invoices.'));
+			return false;
+		}
+		$term = payment_terms_entity::find(get_post('payment'));
+		if (empty($term['cash_sale']) || !empty($term['inactive'])) {
+			display_error(_('Choose an active cash payment term to complete this sale.'));
+			set_focus('payment');
+			return false;
+		}
+		$order->payment_terms = $term;
+	}
 
 	copy_to_cart();
 
@@ -559,6 +629,7 @@ if (isset($_POST['ProcessOrder']) && can_process()) {
 		}
 		$trans_no = key($_SESSION['Items']->trans_no);
 		$trans_type = $_SESSION['Items']->trans_type;
+		$receipt_query = $_SESSION['Items']->point_of_sale ? '&PointOfSaleReceipt=1' : '';
 		new_doc_date($_SESSION['Items']->document_date);
 		processing_end();
 		if ($modified) {
@@ -572,7 +643,7 @@ if (isset($_POST['ProcessOrder']) && can_process()) {
 		elseif ($trans_type == ST_SALESQUOTE)
 			meta_forward($_SERVER['PHP_SELF'], 'AddedQU='.$trans_no);
 		elseif ($trans_type == ST_SALESINVOICE)
-			meta_forward($_SERVER['PHP_SELF'], 'AddedDI='.$trans_no.'&Type='.$so_type);
+			meta_forward($_SERVER['PHP_SELF'], 'AddedDI='.$trans_no.'&Type='.$so_type.$receipt_query);
 		else
 			meta_forward($_SERVER['PHP_SELF'], 'AddedDN='.$trans_no.'&Type='.$so_type);
 	}	
@@ -700,11 +771,55 @@ function handle_new_item() {
 	line_start_focus();
 }
 
+/** Add one unit at the native price for the scanned item code, alias, or kit. */
+function handle_checkout_scan(Cart $order) {
+	global $Ajax;
+	$code = trim((string) get_post('checkout_scan'));
+	set_focus('checkout_scan');
+	if (!$order->customer_id || !$order->Branch
+		|| (int) get_post('customer_id') !== (int) $order->customer_id
+		|| (int) get_post('branch_id') !== (int) $order->Branch) {
+		display_error(_('Select a customer and branch before scanning items.'));
+		return;
+	}
+	if (!is_date(get_post('OrderDate'))) {
+		display_error(_('The entered date is invalid.'));
+		return;
+	}
+	$items = get_item_kit($code);
+	$description = '';
+	while ($item = db_fetch($items)) {
+		$stock = stock_master_entity::find($item['stock_id']);
+		if (!empty($item['inactive']) || !$stock || $stock['inactive'] || $stock['no_sale'] || $stock['mb_flag'] === 'F') {
+			$description = '';
+			break;
+		}
+		$description = $item['description'];
+	}
+	if ($description === '') {
+		display_error(_('No active sales item matches this code.'));
+		return;
+	}
+	$price = get_kit_price($code, $order->customer_currency, $order->sales_type, $order->price_factor, get_post('OrderDate'));
+	if ($price <= 0) {
+		display_error(_('This item has no positive checkout price. Use the item line to enter its price.'));
+		return;
+	}
+	add_to_order($order, $code, 1, $price, $order->default_discount, $description);
+	unset($_POST['checkout_scan']);
+	page_modified();
+	$Ajax->activate('items_table');
+}
+
 //--------------------------------------------------------------------------------
 
 function  handle_cancel_order() {
 	global $path_to_root, $Ajax;
 
+	if ($_SESSION['Items']->point_of_sale) {
+		processing_end();
+		meta_forward($_SERVER['PHP_SELF'], 'PointOfSale=1');
+	}
 	if ($_SESSION['Items']->trans_type == ST_CUSTDELIVERY) {
 		display_notification(_('Direct delivery entry has been cancelled as requested.'), 1);
 		submenu_option(_('Enter a New Sales Delivery'),	'/sales/sales_order_entry.php?NewDelivery=1');
@@ -759,7 +874,9 @@ if ($id!=-1)
 if (isset($_POST['UpdateItem']))
 	handle_update_item();
 
-if (isset($_POST['AddItem']))
+if (isset($_POST['ScanItem']) && $_SESSION['Items']->point_of_sale)
+	handle_checkout_scan($_SESSION['Items']);
+elseif (isset($_POST['AddItem']))
 	handle_new_item();
 
 if (isset($_POST['CancelItemChanges']))
@@ -780,6 +897,11 @@ if ($_SESSION['Items']->trans_type == ST_SALESINVOICE) {
 	$deliverydetails = _('Enter Delivery Details and Confirm Invoice');
 	$cancelorder = _('Cancel Invoice');
 	$porder = _('Place Invoice');
+	if ($_SESSION['Items']->point_of_sale) {
+		$orderitems = _('Checkout Items');
+		$porder = _('Complete Cash Sale');
+		$cancelorder = _('Cancel Sale');
+	}
 }
 elseif ($_SESSION['Items']->trans_type == ST_CUSTDELIVERY) {
 	$idate = _('Delivery Date:');

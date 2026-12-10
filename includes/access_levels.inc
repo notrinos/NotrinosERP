@@ -1,4 +1,7 @@
 <?php
+use Notrinos\Security\AreaCode;
+
+require_once dirname(__DIR__).'/src/Security/AreaCode.php';
 /**********************************************************************
     Copyright (C) NotrinosERP.
     Released under the terms of the GNU General Public License, GPL,
@@ -16,13 +19,11 @@
 	section type inside near every NotrinosERP module.
 
 	Section codes 0-99 are reserved for core NotrinosERP functionalities.
-	Every security section can contain up to 256 different areas.
+	A section supports indices through 65535. Historical area codes are preserved.
 	External modules can extend security roles system by adding rows to 
 	$security_sections and $security_areas using section codes >=100.
-	Security areas and sections created by extension modules/plugins
-	have dynamically assigned 3-byte integer codes. The highest byte is zero
-	for sections/areas defined in this file, and extid+1 for those defined 
-	by extensions 
+	Sections contributed by extensions keep the historical extension namespace.
+	Each area uses its section and the corresponding area index.
 */
 // DIM-NAM-002: the module terms (Cost & Profit Tracking) are available to every page that loads the security areas.
 include_once(dirname(__DIR__).'/includes/tracking/tracking_terms.inc');
@@ -176,6 +177,7 @@ $security_areas =array(
 	'SA_PROJECTTIMESHEET' => array(SS_SALES|14, _('Record project timesheets')), // no automatic role grant
 	'SA_SALESDELIVERY' => array(SS_SALES|4, _('Sales deliveries edition')),
 	'SA_SALESINVOICE' => array(SS_SALES|5, _('Sales invoices edition')),
+	'SA_POSSALE' => array(AreaCode::encode(SS_SALES, 256), _('Point of Sale checkout')), // no automatic role grant
 	'SA_SALESCREDITINV' => array(SS_SALES|6, _('Sales credit notes against invoice')),
 	'SA_SALESCREDIT' => array(SS_SALES|7, _('Sales freehand credit notes')),
 	'SA_SALESPAYMNT' => array(SS_SALES|8, _('Customer payments entry')),
@@ -638,10 +640,11 @@ if (!@$SysPrefs->allow_gl_reopen)
 	. on any page with non-standard security areas
 	. in security roles editor
 	The call should be placed between session.inc inclusion and page() call.
-	Up to 155 security sections and 155 security areas for any extension can be installed.
+	Extension section numbers retain the historical allocation.
 */
 function add_access_extensions() {
 	global $security_areas, $security_sections, $installed_extensions;
+	$registered_codes = array_fill_keys(array_column($security_areas, 0), true);
 
 	foreach($installed_extensions as $extid => $ext) {
 		$accext = hook_invoke($ext['package'], 'install_access', $dummy);
@@ -655,13 +658,19 @@ function add_access_extensions() {
 		
 		$trans = array();
 		foreach($extsections as $code =>$name) {
+			if ($scode > 255)
+				break;
 			$trans[$code] = $scode<<8;
 			// reassign section codes
 			$security_sections[$trans[$code]|$extcode] = $name;
 			$scode++;
 		}
 		foreach($extareas as $code => $area) {
-			$section = $area[0]&0xff00;
+			$index = $acode++;
+			$registered_section = AreaCode::section($area[0]);
+			if ($registered_section === null || isset($security_areas[$code]) || $index > 65535)
+				continue;
+			$section = $registered_section & 0xff00;
 			// extension modules:
 			// if area belongs to nonstandard section
 			// use translated section codes and
@@ -670,7 +679,10 @@ function add_access_extensions() {
 				$section = $trans[$section];
 				// otherwise assign next available
 				// area code >99
-			$area[0] = $extcode | $section | ($acode++);
+			$area[0] = AreaCode::encode($extcode | $section, $index);
+			if (isset($registered_codes[$area[0]]))
+				continue;
+			$registered_codes[$area[0]] = true;
 			$security_areas[$code] = $area;
 		}
 	}

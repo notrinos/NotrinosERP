@@ -85,8 +85,19 @@ function prepare_native_sales_order($cart)
 function collect_native_sales_order_data($snapshot)
 {
     $data=collect_sales_cart_data($snapshot['cart']);
+    $version = $snapshot['native_version'] ?? 2;
+    // New drafts carry database dates so the checker can use a different display format.
+    if ($version === 2) {
+        foreach (array('document_date', 'due_date', 'validity_date') as $field) {
+            if ($data[$field] !== null && $data[$field] !== '') {
+                if (!is_date($data[$field]))
+                    throw new RuntimeException('Native Sales order date is invalid.');
+                $data[$field] = date2sql($data[$field]);
+            }
+        }
+    }
     $components=array($snapshot['source'],$snapshot['masters'],$snapshot['dimensions'],$snapshot['parents']);
-    $data['native_sales_order']=array('version'=>1,'company_sha256'=>sales_order_source_context(true),
+    $data['native_sales_order']=array('version'=>$version,'company_sha256'=>sales_order_source_context(true),
         'source_sha256'=>hash('sha256',json_encode($components)),
         'header_payload'=>$snapshot['header_payload'],'line_payloads'=>$snapshot['line_payloads'],'dimensions'=>$snapshot['dimensions']);return $data;
 }
@@ -99,7 +110,8 @@ function native_sales_order_envelope_authorized($data)
     return sales_order_source_context() && is_array($data) && isset($data['company'],$data['company_prefix'],$data['company_sha256'],$data['native_sales_order'],$data['agreement_id'])
         && (string)$data['company']===(string)$user->cur_con && $data['company_prefix']===$db_connections[$user->cur_con]['tbpref']
         && $data['company_sha256']===sales_order_source_context(true) && is_array($data['native_sales_order'])
-        && isset($data['native_sales_order']['version'],$data['native_sales_order']['company_sha256']) && $data['native_sales_order']['version']===1
+        && isset($data['native_sales_order']['version'],$data['native_sales_order']['company_sha256'])
+        && in_array($data['native_sales_order']['version'], array(1, 2), true)
         && $data['native_sales_order']['company_sha256']===sales_order_source_context(true) && (int)$data['trans_type']===ST_SALESORDER;
 }
 
@@ -110,7 +122,19 @@ function restore_native_sales_order_snapshot($data)
     if(!native_sales_order_envelope_authorized($data))throw new RuntimeException('Sales order company/source envelope is unavailable.');
     if(!class_exists('Cart'))include_once($path_to_root.'/sales/includes/cart_class.inc');
     if(!function_exists('add_sales_order'))include_once($path_to_root.'/sales/includes/sales_db.inc');
-    $cart=restore_sales_cart_from_data($data);$snapshot=prepare_native_sales_order($cart);
+    $version = $data['native_sales_order']['version'];
+    $cart_data = $data;
+    if ($version === 2) {
+        foreach (array('document_date', 'due_date', 'validity_date') as $field) {
+            if (isset($cart_data[$field]) && $cart_data[$field] !== '') {
+                if (dimension_source_revision_date($cart_data[$field]) === false)
+                    throw new RuntimeException('Stored Sales order date is invalid.');
+                $cart_data[$field] = sql2date($cart_data[$field]);
+            }
+        }
+    }
+    $cart=restore_sales_cart_from_data($cart_data);$snapshot=prepare_native_sales_order($cart);
+    $snapshot['native_version'] = $version;
     $expected=sales_classification_without_approval_envelope($data);
     $actual=json_decode(json_encode(collect_native_sales_order_data($snapshot)),true);
     $expected=json_decode(json_encode($expected),true);

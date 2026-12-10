@@ -63,11 +63,7 @@ function break_glass_drill_role_has_sa_users($areas)
     global $security_areas;
     if (!isset($security_areas['SA_USERS'][0]) || !is_string($areas))
         return false;
-    $required = (int)$security_areas['SA_USERS'][0];
-    foreach (explode(';', $areas) as $area)
-        if ($area !== '' && (int)$area === $required)
-            return true;
-    return false;
+    return in_array((string) $security_areas['SA_USERS'][0], explode(';', $areas), true);
 }
 
 /** Lock and verify a distinct active reviewer with SA_USERS authority. */

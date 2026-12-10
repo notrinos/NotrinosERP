@@ -1,4 +1,7 @@
 <?php
+use Notrinos\Security\AreaCode;
+
+require_once dirname(__DIR__, 3).'/src/Security/AreaCode.php';
 /** Session-bound employee search controls using the existing combo and Select2 UI. */
 include_once($path_to_root.'/hrm/includes/db/employee_selector_search_db.inc');
 include_once($path_to_root.'/reporting/includes/report_artifact_security.inc');
@@ -11,9 +14,7 @@ function hrm_employee_selector_refresh_access($area)
     if (!report_artifact_has_fresh_permission($area)) return false;
     $role = get_security_role($_SESSION['wa_current_user']->access);
     if (!$role || !empty($role['inactive'])) return false;
-    $_SESSION['wa_current_user']->role_set = array();
-    foreach ($role['areas'] as $code)
-        if (in_array($code & ~0xff, $role['sections'])) $_SESSION['wa_current_user']->role_set[] = $code;
+    $_SESSION['wa_current_user']->role_set = AreaCode::enabled($role['areas'], $role['sections']);
     return user_check_access($area);
 }
 

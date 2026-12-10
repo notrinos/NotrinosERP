@@ -1,4 +1,5 @@
 <?php
+use Notrinos\Security\AreaCode;
 /**
  * S39 staged standalone native producer V1, default-disabled.
  * Every authority entry owns a top-level transaction. Member result/progress
@@ -490,7 +491,7 @@ function pay_glb_001_native_producer_abort($operation_id,$reason_code,&$error=nu
     $role=db_query_single_row('SELECT areas,sections,inactive FROM '.TB_PREF.'security_roles WHERE id='.(int)$_SESSION['wa_current_user']->access.' LIMIT 2 FOR UPDATE');
     $area=isset($security_areas['SA_HRM_RECOVER_PAY_CORE_RESULT'][0])?$security_areas['SA_HRM_RECOVER_PAY_CORE_RESULT'][0]:null;
     if (!$role || $area===null || (int)$role['inactive']!==0 || !in_array((string)$area,explode(';',$role['areas']),true)
-        || !in_array((string)($area & ~0xff),explode(';',$role['sections']),true)) {
+        || !in_array((string)AreaCode::section($area),explode(';',$role['sections']),true)) {
         pay_glb_001_native_producer_finish(false,$error);$error='native_producer_current_recovery_permission_required';return false;
     }
     $start=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_glb_001_native_command_receipts WHERE command_receipt_id='.(int)$operation_id.' AND command_domain=\'native.start\' LIMIT 2 FOR UPDATE');

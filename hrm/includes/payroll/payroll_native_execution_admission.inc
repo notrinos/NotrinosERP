@@ -1,4 +1,5 @@
 <?php
+use Notrinos\Security\AreaCode;
 /**
  * S39 execution-purpose admission over deployment-pinned private custody.
  * Read leases never authorize calculation. No grant writer, default grant,
@@ -57,7 +58,7 @@ function pay_glb_001_native_execution_lock_principal(array $principal,$purpose='
     if (!isset($profiles[$purpose])) return false;
     foreach ($profiles[$purpose] as $token)
         if (!isset($security_areas[$token][0]) || !in_array((string)$security_areas[$token][0],$areas,true)
-            || !in_array((string)($security_areas[$token][0] & ~0xff),$sections,true)) return false;
+            || !in_array((string)AreaCode::section($security_areas[$token][0]),$sections,true)) return false;
     return true;
 }
 

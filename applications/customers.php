@@ -32,6 +32,8 @@ class CustomersApp extends application {
 		$this->add_lapp_function(0, _('Sales &Order Entry'), 'sales/sales_order_entry.php?NewOrder=Yes', 'SA_SALESORDER', MENU_TRANSACTION);
 		$this->add_lapp_function(0, _('Project timesheets'), 'sales/project_timesheets.php', 'SA_PROJECTTIMESHEET', MENU_TRANSACTION, MENU_PROFILE_ADVANCED);
 		$this->add_lapp_function(0, _('Direct &Delivery'), 'sales/sales_order_entry.php?NewDelivery=0', 'SA_SALESDELIVERY', MENU_TRANSACTION);
+		if (isset($_SESSION['wa_current_user']) && user_check_access('SA_SALESINVOICE'))
+			$this->add_lapp_function(0, _('Point of &Sale'), 'sales/sales_order_entry.php?PointOfSale=1', 'SA_POSSALE', MENU_TRANSACTION);
 		$this->add_lapp_function(0, _('Direct &Invoice'), 'sales/sales_order_entry.php?NewInvoice=0', 'SA_SALESINVOICE', MENU_TRANSACTION);
 		$this->add_lapp_function(0, '','');
 		$this->add_lapp_function(0, _('&Delivery Against Sales Orders'), 'sales/inquiry/sales_orders_view.php?OutstandingOnly=1', 'SA_SALESDELIVERY', MENU_TRANSACTION);

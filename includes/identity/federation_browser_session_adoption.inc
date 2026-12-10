@@ -1,4 +1,7 @@
 <?php
+use Notrinos\Security\AreaCode;
+
+require_once dirname(__DIR__, 2).'/src/Security/AreaCode.php';
 /**
  * PAY-SEC-004 federated browser/PHP session adoption command.
  *
@@ -92,13 +95,8 @@ function federation_browser_session_adoption_custody_valid($row,$request)
 function federation_browser_session_adoption_role_set($row)
 {
     if(!is_array($row))return false;
-    $sections=array();foreach(explode(';',(string)$row['role_sections']) as $section)
-        if($section!=='')$sections[]=(int)$section;
-    $areas=array();foreach(explode(';',(string)$row['role_areas']) as $area){
-        if($area==='')continue;$code=(int)$area;
-        if(in_array($code&~0xff,$sections,true))$areas[]=$code;
-    }
-    return $areas;
+    return array_map([AreaCode::class, 'normalize'], AreaCode::enabled(
+        explode(';', (string) $row['role_areas']), explode(';', (string) $row['role_sections'])));
 }
 
 /**

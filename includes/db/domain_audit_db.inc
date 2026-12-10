@@ -1,4 +1,7 @@
 <?php
+use Notrinos\Security\AreaCode;
+
+require_once dirname(__DIR__, 2).'/src/Security/AreaCode.php';
 /**********************************************************************
     Copyright (C) NotrinosERP.
     Released under the terms of the GNU General Public License, GPL,
@@ -303,9 +306,11 @@ function domain_audit_current_security_context($company) {
     $role_set = array();
     if (is_object($user) && isset($user->role_set) && is_array($user->role_set)) {
         foreach ($user->role_set as $area) {
-            $role_set[] = (int)$area;
+            $code = AreaCode::normalize($area);
+            if ($code !== null)
+                $role_set[] = $code;
         }
-        sort($role_set, SORT_NUMERIC);
+        sort($role_set, SORT_NATURAL);
     }
     return array(
         'actor_user_id' => is_object($user) && isset($user->user) ? (int)$user->user : 0,

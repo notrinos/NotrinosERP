@@ -1,10 +1,12 @@
 <?php
+use Notrinos\Security\AreaCode;
 /**
  * S23: deployment-owned admission reader. No approval writer or default grants.
  * Pins are supplied ONLY by trusted company configuration. Files reside under
  * the existing PAY-AUD private root, outside every served document root.
  * Deployers must protect configuration, directory ACLs and retained revisions.
  */
+require_once dirname(__DIR__, 3).'/src/Security/AreaCode.php';
 require_once __DIR__.'/payroll_global_legal_entity_bridge.inc';
 // The bootstrapped caller loads session_registry, security_db and domain_audit_db.
 // Missing existing infrastructure denies; do not create signing keys on a read.
@@ -47,7 +49,7 @@ function pay_glb_001_current_principal($purpose='read')
     foreach ($required as $area) {
         if (!isset($security_areas[$area][0]) || !user_check_access($area) ||
             !in_array((string)$security_areas[$area][0], array_map('strval',$role['areas']),true) ||
-            !in_array((string)($security_areas[$area][0] & ~0xff),
+            !in_array((string)AreaCode::section($security_areas[$area][0]),
                 array_map('strval',$role['sections']),true)) return false;
     }
     return array('company_id'=>$user->company,'actor_user_id'=>(int)$user->user);

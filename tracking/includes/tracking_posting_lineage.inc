@@ -83,10 +83,8 @@ function dimension_posting_link_schema_ready($refresh = false)
 		return false;
 	if ($state === 'absent')
 		return 'absent';
-	foreach (array_keys(dimension_posting_link_schema_columns()) as $column)
-		if (!dimension_source_revision_column_available('dimension_posting_links', $column))
-			return 'partial';
-	return true;
+	return dimension_source_revision_columns_available('dimension_posting_links',
+		array_keys(dimension_posting_link_schema_columns())) ? true : 'partial';
 }
 
 /**

@@ -1,4 +1,7 @@
 <?php
+use Notrinos\Security\AreaCode;
+
+require_once dirname(__DIR__).'/src/Security/AreaCode.php';
 /**********************************************************************
     Copyright (C) NotrinosERP.
     Released under the terms of the GNU General Public License, GPL,
@@ -116,11 +119,7 @@ class current_user {
 					$role = get_security_role($this->access);
 					if (!$role) 
 						return false;
-					foreach( $role['areas'] as $code ) {
-						// filter only area codes for enabled security sections
-						if (in_array($code&~0xff, $role['sections'])) 
-							$this->role_set[] = $code;
-					}
+					$this->role_set = AreaCode::enabled($role['areas'], $role['sections']);
 				}
 				$this->name = $myrow['real_name'];
 				$this->pos = $myrow['pos'];
@@ -168,18 +167,13 @@ class current_user {
 			return true;
 		if ($sec_area === 'SA_DENIED' || $sec_area === '') 
 			return false;
+		if (!is_int($sec_area) && !is_string($sec_area))
+			return false;
 
-		if (is_numeric($sec_area)) {
-			$code = (int)$sec_area;
-		} else {
-			if (!isset($security_areas[$sec_area]) || !isset($security_areas[$sec_area][0]))
-				return false;
-
-			$code = $security_areas[$sec_area][0];
-		}
-
-		// only first registered company has site admin privileges
-		return $code && in_array($code, $this->role_set) && ($this->company == 0 || (($code&~0xff) != SS_SADMIN));
+		$code = $security_areas[$sec_area][0] ?? $sec_area;
+		$section = \Notrinos\Security\AreaCode::section($code);
+		return $section !== null && is_array($this->role_set) && in_array($code, $this->role_set)
+			&& ($this->company == 0 || $section !== SS_SADMIN);
 	}
 
 	function can_access_page($page_level) {

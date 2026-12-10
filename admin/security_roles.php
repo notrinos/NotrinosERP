@@ -1,4 +1,5 @@
 <?php
+use Notrinos\Security\AreaCode;
 /**********************************************************************
 	Copyright (C) NotrinosERP.
 	Released under the terms of the GNU General Public License, GPL, 
@@ -31,7 +32,11 @@ $new_role = get_post('role')=='' || get_post('cancel') || get_post('clone');
 // unique extension number, with order inside sections preserved.
 //
 function comp_areas($area1, $area2) {
-	$sec_comp = ($area1[0]&0xff00)-($area2[0]&0xff00);
+	$first = AreaCode::section($area1[0]);
+	$second = AreaCode::section($area2[0]);
+	$sec_comp = ($first & 0xff00) <=> ($second & 0xff00);
+	if ($sec_comp === 0 && ($first & 0xff00) >= (100 << 8))
+		$sec_comp = $first <=> $second;
 	return $sec_comp == 0 ? ($area1[2]-$area2[2]) : $sec_comp;
 }
 
@@ -87,11 +92,13 @@ if (get_post('addupdate')) {
 		$areas = array();
 		foreach($_POST as $p =>$val) {
 			if (substr($p,0,4) == 'Area' && $val == 1) {
-				$a = substr($p, 4);
-				if (($a&~0xffff) && (($a&0xff00)<(99<<8))) {
-					$sections[] = $a&~0xff;	// add extended section for plugins
-				}
-				$areas[] = (int)$a;
+				$code = AreaCode::normalize(substr($p, 4));
+				if ($code === null)
+					continue;
+				$section = AreaCode::section($code);
+				if (($section >> 16) && (($section & 0xff00) < (100 << 8)))
+					$sections[] = $section; // plug-ins can extend a core section
+				$areas[] = $code;
 			}
 			if (substr($p,0,7) == 'Section' && $val == 1)
 				$sections[] = (int)substr($p, 7);
@@ -204,14 +211,15 @@ $ext = $sec = $m = -1;
 foreach(sort_areas($security_areas) as $area =>$parms ) {
 	// system setup areas are accessable only for site admins i.e. 
 	// admins of first registered company
-	if (user_company() && (($parms[0]&0xff00) == SS_SADMIN)) continue;
-		
-	$newsec = ($parms[0]>>8)&0xff;
-	$newext  = $parms[0]>>16;
+	$section = AreaCode::section($parms[0]);
+	if (user_company() && (($section & 0xff00) === SS_SADMIN)) continue;
+
+	$newsec = ($section >> 8) & 0xff;
+	$newext = $section >> 16;
 	if ($newsec != $sec || (($newext != $ext) && ($newsec>99))) { // features set selection
 		$ext = $newext; 
 		$sec = $newsec;
-		$m = $parms[0] & ~0xff;
+		$m = $newsec < 100 ? $section & 0xff00 : $section;
 		label_row($security_sections[$m].':', checkbox( null, 'Section'.$m, null, true, _('On/off set of features')), "class='tableheader2'", "class='tableheader' align='right'");
 	}
 	if (check_value('Section'.$m)) {

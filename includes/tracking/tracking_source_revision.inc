@@ -132,8 +132,9 @@ function dimension_source_revision_table_state($table = null, $refresh = false)
 		return 'unknown';
 	if (isset($states[$table]))
 		return $states[$table];
+	$name = "'".db_escape_function(TB_PREF.$table)."'";
 	$result = db_query('SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE()'
-		." AND BINARY TABLE_NAME=BINARY '".db_escape_function(TB_PREF.$table)."' AND TABLE_TYPE='BASE TABLE'");
+		.' AND TABLE_NAME='.$name.' AND BINARY TABLE_NAME=BINARY '.$name." AND TABLE_TYPE='BASE TABLE'");
 	if (!$result)
 		return $states[$table] = 'unknown';
 	$row = db_fetch_row($result);
@@ -141,25 +142,35 @@ function dimension_source_revision_table_state($table = null, $refresh = false)
 }
 
 /**
- * Check that one exact physical column exists in the active company schema.
+ * Verify the exact required columns with one metadata read in the active company schema.
  *
  * @param string $table Unprefixed table name
  * @param string $column Exact column name
  * @return bool
  */
-function dimension_source_revision_column_available($table, $column)
+function dimension_source_revision_columns_available($table, array $columns)
 {
 	if (dimension_source_revision_table_state($table) !== 'available')
 		return false;
-	if (!is_string($column) || !preg_match('/^[a-z][a-z0-9_]*$/D', $column))
-		return false;
-	$result = db_query('SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE()'
-		." AND BINARY TABLE_NAME=BINARY '".db_escape_function(TB_PREF.$table)."'"
-		." AND BINARY COLUMN_NAME=BINARY '".db_escape_function($column)."'");
+	$name = "'".db_escape_function(TB_PREF.$table)."'";
+	// The plain equality lets MariaDB open one table definition. Keep the binary predicate for exact identity.
+	$result = db_query('SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE()'
+		.' AND TABLE_NAME='.$name.' AND BINARY TABLE_NAME=BINARY '.$name);
 	if (!$result)
 		return false;
-	$row = db_fetch_row($result);
-	return $row && (int)$row[0] === 1;
+	$available = array();
+	while ($row = db_fetch_row($result))
+		$available[$row[0]] = true;
+	foreach ($columns as $column)
+		if (!is_string($column) || !preg_match('/^[a-z][a-z0-9_]*$/D', $column) || !isset($available[$column]))
+			return false;
+	return true;
+}
+
+/** Check one exact physical column in the active company schema. */
+function dimension_source_revision_column_available($table, $column)
+{
+	return dimension_source_revision_columns_available($table, array($column));
 }
 
 /**
@@ -178,10 +189,8 @@ function dimension_source_revision_schema_ready($refresh = false)
 		return false;
 	if ($state === 'absent')
 		return 'absent';
-	foreach (array_keys(dimension_source_revision_schema_columns()) as $column)
-		if (!dimension_source_revision_column_available('dimension_source_revisions', $column))
-			return 'partial';
-	return true;
+	return dimension_source_revision_columns_available('dimension_source_revisions',
+		array_keys(dimension_source_revision_schema_columns())) ? true : 'partial';
 }
 
 /**

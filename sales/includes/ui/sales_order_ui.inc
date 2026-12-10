@@ -181,6 +181,14 @@ function display_order_summary($title, &$order, $editable_items=false) {
 	display_heading($title);
 
 	div_start('items_table');
+	if ($order->point_of_sale) {
+		start_table(TABLESTYLE2);
+		start_row();
+		text_cells(_('Scan or enter item code:'), 'checkout_scan', '', 26, 50);
+		submit_cells('ScanItem', _('Add Scanned Item'), '', '', true);
+		end_row();
+		end_table(1);
+	}
 	start_table(TABLESTYLE);
 
 	$th = array(_('Item Code'), _('Item Description'), _('Quantity'), _('Delivered'), _('Unit'), $order->tax_included ? _('Price after Tax') : _('Price before Tax'), _('Discount %'), _('Total'), '');
@@ -251,11 +259,15 @@ function display_order_summary($title, &$order, $editable_items=false) {
 	$colspan = 6;
 	if ($order->trans_no != 0)
 		++$colspan;
-	start_row();
-	label_cell(_('Shipping Charge'), "colspan=$colspan align=right");
-	small_amount_cells(null, 'freight_cost', price_format(get_post('freight_cost', 0)));
-	label_cell('', 'colspan=2');
-	end_row();
+	if ($order->point_of_sale)
+		hidden('freight_cost', price_format(0));
+	else {
+		start_row();
+		label_cell(_('Shipping Charge'), "colspan=$colspan align=right");
+		small_amount_cells(null, 'freight_cost', price_format(get_post('freight_cost', 0)));
+		label_cell('', 'colspan=2');
+		end_row();
+	}
 	$display_sub_total = price_format($total + input_num('freight_cost'));
 	label_row(_('Sub-total'), $display_sub_total, "colspan=$colspan align=right","align=right", 2);
 	$taxes = $order->get_taxes(input_num('freight_cost'));
@@ -425,7 +437,7 @@ function display_order_header(&$order, $editable, $date_text) {
 			$Ajax->activate('items_table');
 			$Ajax->activate('delivery');
 		}
-		$paymcat = !$order->pos['cash_sale'] ? PM_CREDIT : (!$order->pos['credit_sale'] ? PM_CASH : PM_ANY);
+		$paymcat = !$order->pos['cash_sale'] ? PM_CREDIT : (!$order->pos['credit_sale'] || $order->point_of_sale ? PM_CASH : PM_ANY);
 		// all terms are available for SO
 		$is_order = in_array($order->trans_type, array(ST_SALESQUOTE, ST_SALESORDER));
 		sale_payment_list_cells(_('Payment:'), 'payment', $is_order ? PM_ANY : $paymcat, null, true, $is_order);
@@ -517,6 +529,10 @@ function display_order_header(&$order, $editable, $date_text) {
 		$Ajax->activate('items_table');
 	}
 
+	if ($order->point_of_sale) {
+		$order->set_location($order->pos['pos_location'], $order->pos['location_name']);
+		$_POST['Location'] = $order->Location;
+	}
 	return $customer_error;
 }
 
@@ -657,14 +673,20 @@ function display_delivery_details(&$order) {
 
 	div_start('delivery');	
 
-	if ($order->payment_terms['cash_sale']) {	// Direct payment sale
+	if ($order->point_of_sale || $order->payment_terms['cash_sale']) {	// Direct payment sale
 		$Ajax->activate('items_table');
 		display_heading(_('Cash payment'));
 		start_table(TABLESTYLE2);
 
-		locations_list_row(_('Deliver from Location:'), 'Location', null, false, true);
-		if (list_updated('Location'))
-			$Ajax->activate('items_table');
+		if ($order->point_of_sale) {
+			label_row(_('Stock Location:'), $order->location_name);
+			hidden('Location', $order->Location);
+		}
+		else {
+			locations_list_row(_('Deliver from Location:'), 'Location', null, false, true);
+			if (list_updated('Location'))
+				$Ajax->activate('items_table');
+		}
 		label_row(_('Cash account:'), $order->pos['bank_account_name']);
 		textarea_row(_('Comments:'), 'Comments', $order->Comments, 31, 5);
 		end_table();

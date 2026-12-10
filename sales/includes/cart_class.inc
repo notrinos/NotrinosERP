@@ -68,6 +68,7 @@ class Cart {
 	public $price_factor;	 // ditto for price calculations
 
 	public	$pos;			// user assigned POS
+	public $point_of_sale = false;
 	public $cash_account;
 	public $account_name;
 	public $cash_discount;	// not used as of FA 2.1

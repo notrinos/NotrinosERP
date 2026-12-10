@@ -2,6 +2,7 @@
 
 namespace Notrinos\Api;
 
+use Notrinos\Security\AreaCode;
 use PDO;
 use RuntimeException;
 
@@ -40,8 +41,8 @@ final class IntegrationAccess
         if (!$code || !in_array($area, $grant['areas'], true)) {
             return false;
         }
-        $section = $code & ~0xff;
-        if ($section === SS_SADMIN && $grant['company'] !== 0) {
+        $section = AreaCode::section($code);
+        if ($section === null || ($section === SS_SADMIN && $grant['company'] !== 0)) {
             return false;
         }
         $statement = $db->prepare(ReadCatalog::tableNames(

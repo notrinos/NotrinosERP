@@ -1,4 +1,5 @@
 <?php
+use Notrinos\Security\AreaCode;
 /** CLI-only bounded PAY-CORE-009 resume command. */
 require_once(__DIR__.'/../includes/cli_command_helpers.inc');
 if (PHP_SAPI !== 'cli') {
@@ -48,11 +49,7 @@ $cu->loginname=(string)$user['login_id'];
 $cu->username=$cu->loginname;
 $cu->name=(string)$user['real_name'];
 $cu->logged=true;
-$cu->role_set=array();
-foreach($role['areas'] as $code){
-	$code=(int)$code;
-	if(in_array($code&~0xff,$role['sections']))$cu->role_set[]=$code;
-}
+$cu->role_set = array_map([AreaCode::class, 'normalize'], AreaCode::enabled($role['areas'], $role['sections']));
 $_SESSION['wa_current_user']=$cu;
 if(!user_check_access('SA_HRM_EXECUTE_PAY_CORE_RUN'))cli_command_exit(false,'execute_access_denied');
 $error=null;$result=hrm_pay_core_009_run_chunk($run_id,'cli',$chunk,$error);if($result===false)cli_command_exit(false,'resume_failed',array('reason'=>(string)$error));
