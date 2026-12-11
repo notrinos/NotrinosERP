@@ -30,7 +30,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($action, ['activate', 'dea
 page(_($help_context = 'Payroll-Pro'));
 $active = PayrollPro::countryPacksEnabled() && PayrollPro::apiEnabled();
 display_note($active ? _('Payroll-Pro is active for this company.') : _('Payroll-Pro is inactive for this company.'));
-display_note(_('Payroll-Pro adds signed country-pack governance and the machine payroll API. Deactivation retains payroll data, audit history and country-pack bindings.'));
+display_note(_('Payroll-Pro adds staged native payroll, advanced payroll governance, signed country packs and the machine payroll API. Deactivation retains payroll data, audit history and country-pack bindings.'));
 start_form();
 hidden('_token', ensure_csrf_token());
 hidden('payroll_pro_action', $active ? 'deactivate' : 'activate');

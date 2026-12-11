@@ -255,6 +255,17 @@ function pay_dimension_reference_observe($id, $columns)
             if ($state !== 'unused') $receipts = 'unknown';
             if (db_error_no()) return $result;
         }
+        // A fresh Core company has no native receipt store. Partial schemas and retained
+        // companies must still account for every receipt before a Tracking value is released.
+        $nativeTables = pay_dimension_native_receipt_tables();
+        if ($receipts === 'unknown' && !array_filter(array_intersect_key($columns, $nativeTables))) {
+            $names = array();
+            foreach (array_keys($nativeTables) as $table) $names[] = "'".TB_PREF.$table."'";
+            $core = db_query("SELECT 1 FROM ".TB_PREF."sys_prefs WHERE name='payroll_pro' AND value='core'"
+                ." AND NOT EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE()"
+                ." AND TABLE_NAME IN (".implode(', ', $names).")) LOCK IN SHARE MODE");
+            if ($core && db_num_rows($core) === 1) $receipts = 'unused';
+        }
         $result['pay_glb_001_native_receipts'] = $receipts;
     } catch (Exception $exception) {
         return array_fill_keys(pay_dimension_reference_owner_names(), 'unknown');

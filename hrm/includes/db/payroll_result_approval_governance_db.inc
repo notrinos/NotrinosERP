@@ -8,6 +8,7 @@
  */
 require_once(__DIR__.'/../../../includes/db/query_rows.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
+require_once(__DIR__.'/../../../src/Payroll/PayrollPro.php');
 include_once(dirname(dirname(__FILE__)).'/payroll/payroll_result_approval_contract.inc');
 include_once(dirname(__FILE__).'/payroll_result_approval_schema_db.inc');
 include_once(dirname(__FILE__).'/payroll_db.inc');
@@ -61,8 +62,37 @@ function hrm_pay_core_010_state_for_scope(array $scope,$for_update=false,&$error
     if(!in_array($r['to_state'],hrm_pay_core_010_states(),true)||!is_sha256_hex($r['transition_sha256'])){$error='cutover_state_invalid';return false;}
     return array('state'=>$r['to_state'],'sequence_no'=>(int)$r['sequence_no'],'transition_id'=>(int)$r['transition_id'],'transition_sha256'=>$r['transition_sha256'],'actor_id'=>(int)$r['actor_id'],'parity_id'=>$r['parity_id']===null?null:(int)$r['parity_id'])+$s;
 }
-function hrm_pay_core_010_state_for_period($period_id,$for_update=false,&$error=null){$p=hrm_pay_core_010_period_scope($period_id,$for_update,$error);if($p===false)return false;return hrm_pay_core_010_state_for_scope(array('payroll_group_id'=>$p['payroll_group_id'],'legal_entity_id'=>$p['legal_entity_id']),$for_update,$error);}
-function hrm_pay_core_010_legacy_writer_allowed($period_id,&$error=null){$error=null;if(!hrm_pay_core_010_table_ready())return true;$s=hrm_pay_core_010_state_for_period($period_id,false,$error);if($s===false)return false;if($s['state']==='active_new'){$error='pay_core_010_active_new_denies_legacy_writer';return false;}return true;}
+/** Resolve the result writer while preserving existing and retained company cutover controls. */
+function hrm_pay_core_010_state_for_period($period_id, $for_update=false, &$error=null)
+{
+    $error = null;
+    $legacy = array('state' => 'legacy', 'sequence_no' => 0, 'transition_sha256' => null);
+    $periodQuery = 'SELECT period_id FROM '.TB_PREF.'payroll_periods WHERE period_id='.(int)$period_id;
+    $lock = $for_update ? ' FOR UPDATE' : '';
+    if (!hrm_pay_core_010_table_ready()) {
+        if (\Notrinos\Payroll\PayrollPro::coreWithoutResultGovernance()
+            && hrm_pay_core_010_one($periodQuery.$lock)) return $legacy;
+        $error = 'result_governance_schema_unavailable';
+        return false;
+    }
+    $period = hrm_pay_core_010_period_scope($period_id, $for_update, $error);
+    if ($period === false) {
+        if ($error !== 'period_scope_ambiguous_or_missing') return false;
+        // A run opened in Core keeps its original writer after package installation.
+        // A conversion receipt or an existing cutover always requires full scope verification.
+        $sql = $periodQuery." AND EXISTS (SELECT 1 FROM ".TB_PREF."hrm_pay_core_009_runs"
+            ." WHERE payroll_period_id=".(int)$period_id." AND country_pack_check='core')"
+            ." AND NOT EXISTS (SELECT 1 FROM ".TB_PREF."hrm_payroll_legacy_period_conversion_receipts"
+            ." WHERE legacy_period_id=".(int)$period_id.")"
+            ." AND NOT EXISTS (SELECT 1 FROM ".TB_PREF."hrm_pay_core_010_cutover_transitions)";
+        if (!hrm_pay_core_010_one($sql.$lock)) return false;
+        $error = null;
+        return $legacy;
+    }
+    return hrm_pay_core_010_state_for_scope(array('payroll_group_id' => $period['payroll_group_id'],
+        'legal_entity_id' => $period['legal_entity_id']), $for_update, $error);
+}
+function hrm_pay_core_010_legacy_writer_allowed($period_id,&$error=null){$error=null;$s=hrm_pay_core_010_state_for_period($period_id,false,$error);if($s===false)return false;if($s['state']==='active_new'){$error='pay_core_010_active_new_denies_legacy_writer';return false;}return true;}
 
 /** Return exact current, integrity-verified, unsuperseded PAY-CORE results for one governed period/group. */
 function hrm_pay_core_010_result_set_for_period($period_id,$for_update=false,&$error=null)
@@ -640,7 +670,11 @@ function hrm_pay_core_010_record_usage($period_id,$consumer,$source,&$error=null
 }
 function hrm_pay_core_010_record_legacy_writer_usage($period_id,$consumer,&$error=null){
 	$error=null;
-	if(!hrm_pay_core_010_table_ready())return true;
+	if (!hrm_pay_core_010_table_ready()) {
+        if (\Notrinos\Payroll\PayrollPro::coreWithoutResultGovernance()) return true;
+        $error = 'result_governance_schema_unavailable';
+        return false;
+    }
 	$actor=current_user_id_or_zero();
 	if($actor<=0){
 		$error='legacy_usage_actor_missing';

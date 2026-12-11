@@ -1,16 +1,18 @@
 <?php
+use Notrinos\Security\AreaCode;
 /**
  * Official NotrinosERP 1.1.0 to 1.2.0 release upgrade, one company per run from the Software Upgrade screen.
  *
  * It carries every database change made after the 1.1.0 release, so an upgraded company has the schema and seed rows
- * of a fresh 1.2.0 install (tests/php/test_release_1_2_0_upgrade_mariadb.php compares the two):
+ * of a fresh 1.2.0 install with Payroll-Pro active (tests/php/test_release_1_2_0_upgrade_mariadb.php compares the two):
  *  - every text table and column moves to utf8mb4 with the company collation (includes/db/database_charset.inc);
- *  - upgrade_1_2_0.sql adds the 23 new tables, two columns and one index and changes ten column definitions;
+ *  - upgrade_1_2_0.sql adds the 23 new tables, three columns and one index and changes ten column definitions;
  *  - the payroll host-adapter digest that the 1.1.0 fresh install stored with two characters missing is corrected;
  *  - the foreign keys of sql/install_constraints.php that the company lacks are added, the core ledger keys (decision
  *    D-16) among them, after a check that no row lacks its parent;
  *  - roles that can edit security roles get the areas and sections a fresh install gives the System Administrator;
  *  - CRM contracts of existing customers are copied into Sales Agreements of type Contract (decision D-17).
+ *  - existing companies keep their Payroll-Pro schema and enter the release with the package active (decision D-07).
  *
  * Release packaging: ship this file and upgrade_1_2_0.sql in sql/ with no other upgrade_*.php there, and set
  * $db_version and $src_version in version.php and version_id in sql/en_US-new.sql and sql/en_US-demo.sql to 1.2.0.
@@ -27,6 +29,7 @@ class fa_patch_release_1_2_0 extends fa_patch
     private $schema_started = false;
     private $missing_constraints = array();
     private $new_tables = array();
+    private $renamed_payroll_tables = array();
 
     /**
      * Areas a fresh install has given the System Administrator since 1.1.0. None is marked "no automatic role grant"
@@ -262,6 +265,83 @@ class fa_patch_release_1_2_0 extends fa_patch
     }
 
     /**
+     * Restore domain identifiers that the 1.1.0 installer expanded inside PAY-CORE-010 and TT80 names.
+     * Every rename operates on existing rows in place under the release lock and its security backup.
+     * Reject mixed source/destination tables before changing any name.
+     */
+    function repair_payroll_identifiers()
+    {
+        $prefix = $this->companies[$this->cur_company]['tbpref'];
+        $legacy = \Notrinos\Payroll\PayrollPro::hasLegacyPrefixTables($prefix);
+        if ($legacy === null) return $this->log_error('Cannot inspect the historical payroll table names.');
+        if (!$legacy) return true;
+        $legacyName = static fn($name) => str_replace('0_', $prefix, $name);
+        $canonicalName = static fn($name) => db_import_company_prefix($name, $prefix);
+        $quote = static fn($name) => '`'.str_replace('`', '``', $name).'`';
+        $physical = db_query('SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE()');
+        if (!$physical) return $this->log_error('Cannot inspect the installed payroll table names.');
+        $tables = array();
+        while ($row = db_fetch_row($physical)) $tables[$row[0]] = true;
+
+        // Read definitions from the full runtime distribution, also when the upgrade runs from a private backup root.
+        $package = \Notrinos\Payroll\PayrollPro::schemaFile();
+        $schema = is_readable($package) ? file_get_contents($package) : false;
+        if (!$schema) return $this->log_error('The Payroll-Pro schema is required to repair the earlier company prefix.');
+        preg_match_all('/^CREATE TABLE(?: IF NOT EXISTS)? `(0_hrm_pay_(?:core_010_\w+|fil_001_tt80_\w+|glb_001_native_executions))` \((.*?)^\) ENGINE/ms',
+            $schema, $definitions, PREG_SET_ORDER);
+        if (count($definitions) !== 13) return $this->log_error('Cannot verify the payroll identifier repair definitions.');
+        $renames = $changes = $triggers = $protected = array();
+        foreach ($definitions as $definition) {
+            list(, $name, $body) = $definition;
+            $old = $legacyName($name);
+            $new = $canonicalName($name);
+            if (!isset($tables[$old]) || ($old !== $new && isset($tables[$new])))
+                return $this->log_error('Payroll identifier repair requires a single complete source for '.$new.'.');
+            if ($old !== $new) $renames[$old] = $new;
+            preg_match_all('/^\s*`(\w+)`/m', $body, $columns);
+            preg_match_all('/^\s*(?:UNIQUE )?KEY `(\w+)`/m', $body, $indexes);
+            $alter = array();
+            foreach (array('COLUMN'=>$columns[1], 'INDEX'=>$indexes[1]) as $kind=>$names) {
+                foreach ($names as $identifier) {
+                    $previous = $legacyName($identifier);
+                    if ($previous !== $identifier)
+                        $alter[] = 'RENAME '.$kind.' '.$quote($previous).' TO '.$quote($identifier);
+                }
+            }
+            if ($alter) $changes[] = 'ALTER TABLE '.$quote($new).' '.implode(', ', $alter);
+        }
+        preg_match_all('/^CREATE TRIGGER `(0_\w+)` BEFORE (UPDATE|DELETE) ON `(0_\w+)` FOR EACH ROW (SIGNAL [^;\r\n]+);$/m',
+            str_replace("\r\n", "\n", $schema), $definitions, PREG_SET_ORDER);
+        foreach ($definitions as $definition) {
+            list($sql, $name, $event, $table, $body) = $definition;
+            if (!isset($renames[$legacyName($table)])) continue;
+            $protected[$legacyName($table)][$event] = true;
+            $old = $legacyName($name);
+            $new = $canonicalName($name);
+            $guard = $old === $new ? $prefix.'payroll_guard_'.substr(hash('sha256', $new), 0, 16) : $new;
+            // Install the immutable guard before removing the old one, including when only its message changed.
+            $triggers[] = 'CREATE TRIGGER '.$quote($guard).' BEFORE '.$event.' ON '.$quote($canonicalName($table)).' FOR EACH ROW '.$body;
+            $triggers[] = 'DROP TRIGGER '.$quote($old);
+            if ($guard !== $new) {
+                $triggers[] = rtrim($canonicalName($sql), ';');
+                $triggers[] = 'DROP TRIGGER '.$quote($guard);
+            }
+        }
+        foreach ($renames as $old => $new) {
+            if (!isset($protected[$old]['UPDATE'], $protected[$old]['DELETE']))
+                return $this->log_error('Both immutable payroll history guards are required for '.$new.'.');
+        }
+        $names = array();
+        foreach ($renames as $old=>$new) $names[] = $quote($old).' TO '.$quote($new);
+        if (!db_query('RENAME TABLE '.implode(', ', $names))) return $this->log_error('Could not rename the payroll history tables.');
+        $this->renamed_payroll_tables = $renames;
+        foreach (array_merge($changes, $triggers) as $statement) {
+            if (!db_query($statement)) return $this->log_error('Could not restore a payroll schema identifier. The security backup is required.');
+        }
+        return true;
+    }
+
+    /**
      * After the security backup: text collation, release SQL, then the missing foreign keys with checks on.
      *
      * @param int $company Company index.
@@ -274,6 +354,7 @@ class fa_patch_release_1_2_0 extends fa_patch
         if (!$this->backup_created || !$this->backup)
             return $this->log_error('The 1.2.0 schema changes need a completed security backup.');
         $this->schema_started = true;
+        if (!$this->repair_payroll_identifiers()) return false;
         if (!function_exists('db_convert_tables_to_utf8mb4'))
             require_once($path_to_root.'/includes/db/database_charset.inc');
         list($converted, $failed) = db_convert_tables_to_utf8mb4($this->companies[$company]['tbpref']);
@@ -303,7 +384,7 @@ class fa_patch_release_1_2_0 extends fa_patch
     /**
      * Correct the payroll host-adapter digest that the 1.1.0 fresh install stored with two characters missing (the
      * 1.1.0 upgrade stored the full one). The row is protected by its update trigger, so the trigger is dropped for
-     * this one statement and created again with the same body, as sql/en_US-new.sql defines it.
+     * this one statement and created again with the same body, as sql/payroll_pro.sql defines it.
      *
      * @return bool
      */
@@ -346,10 +427,10 @@ class fa_patch_release_1_2_0 extends fa_patch
         }
         $sections = array_map('strval', $this->administrator_section_codes());
         foreach ($areas as $area)
-            $sections[] = (string)($area & ~0xff);
+            $sections[] = (string)AreaCode::section($area);
         $sections = array_values(array_unique($sections));
         $role_area = (string)$security_areas['SA_SECROLES'][0];
-        $role_section = (string)($security_areas['SA_SECROLES'][0] & ~0xff);
+        $role_section = (string)AreaCode::section($security_areas['SA_SECROLES'][0]);
 
         $result = db_query('SELECT id, role, sections, areas FROM '.TB_PREF.'security_roles ORDER BY id');
         if (!$result)
@@ -495,6 +576,16 @@ class fa_patch_release_1_2_0 extends fa_patch
         if ($this->schema_started) {
             cancel_transaction();
             $ok = db_query('SET FOREIGN_KEY_CHECKS=0');
+            if ($this->renamed_payroll_tables) {
+                $pairs = array();
+                foreach ($this->renamed_payroll_tables as $old => $new)
+                    $pairs[] = '`'.str_replace('`','``',$new).'` TO `'.str_replace('`','``',$old).'`';
+                if (!db_query('RENAME TABLE '.implode(', ', $pairs))) {
+                    db_query('SET FOREIGN_KEY_CHECKS=1');
+                    return $this->log_error('Cannot restore the original payroll table names from the security backup.');
+                }
+                $this->renamed_payroll_tables = array();
+            }
             foreach (array_reverse($this->new_tables) as $table)
                 $ok = db_query('DROP TABLE IF EXISTS '.$this->physical_name($table)) && $ok;
             $ok = db_query('SET FOREIGN_KEY_CHECKS=1') && $ok;

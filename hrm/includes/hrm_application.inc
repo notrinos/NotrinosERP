@@ -76,7 +76,8 @@ class HrmApp extends application {
 		$this->add_lapp_function(1, _('Pa&yslip History'),         'hrm/inquiry/payslip_inquiry.php?',                    'SA_PAYSLIPINQUIRY',   MENU_INQUIRY);
 		$this->add_lapp_function(1, _('Payroll &Summary'),          'hrm/inquiry/payroll_summary.php?',                    'SA_PAYROLLSUMMARY',   MENU_INQUIRY);
 		$this->add_lapp_function(1, _('Head&count'),               'hrm/inquiry/headcount.php?',                           'SA_HRMREPORTS',       MENU_INQUIRY, MENU_PROFILE_ADVANCED);
-		$this->add_lapp_function(1, _('Payroll &Operations'),       'hrm/inquiry/payroll_operations.php?',                  'SA_HRMREPORTS',       MENU_INQUIRY, MENU_PROFILE_ADVANCED);
+		if (isset($_SESSION['wa_current_user']->company) && \Notrinos\Payroll\PayrollPro::nativePayrollEnabled())
+			$this->add_lapp_function(1, _('Payroll &Operations'),       'hrm/inquiry/payroll_operations.php?',                  'SA_HRMREPORTS',       MENU_INQUIRY, MENU_PROFILE_ADVANCED);
 		if (\Notrinos\Core\AssistiveFeatures::enabled()) {
 			require_once __DIR__.'/payroll/payroll_assistant_operational_contract.inc';
 			if (!pay_ai_001_force_disabled() && !pay_ai_001_company_opted_out())

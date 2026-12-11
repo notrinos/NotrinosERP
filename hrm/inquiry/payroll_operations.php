@@ -2,6 +2,11 @@
 /** Authenticated minimum-data payroll operations page; no business write, drilldown or export. */
 $page_security='SA_HRMREPORTS';$path_to_root='../..';
 include($path_to_root.'/includes/session.inc');
+if (!\Notrinos\Payroll\PayrollPro::nativePayrollEnabled()) {
+    http_response_code(404);
+    header('Cache-Control: no-store');
+    exit;
+}
 include_once($path_to_root.'/includes/ui.inc');
 include_once($path_to_root.'/hrm/includes/db/payroll_native_reader_db.inc');
 header('Cache-Control: no-store, private, max-age=0');header('Pragma: no-cache');

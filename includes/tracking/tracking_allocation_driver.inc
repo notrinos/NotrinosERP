@@ -238,7 +238,7 @@ function dimension_driver_check_dimensions($ids, $axis)
  */
 function dimension_driver_payroll_source_verified($sha)
 {
-	if (!is_string($sha) || !preg_match('/^[a-f0-9]{64}$/D', $sha))
+	if (!is_string($sha) || !preg_match('/^[a-f0-9]{64}$/D', $sha) || !db_table_exists('hrm_pay_core_010_approvals'))
 		return false;
 	$rows = db_query('SELECT approval_id FROM '.TB_PREF.'hrm_pay_core_010_approvals WHERE result_set_sha256='.db_escape($sha)
 		." AND LOWER(decision_token)='approved' LIMIT 1");

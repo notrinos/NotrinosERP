@@ -251,6 +251,16 @@ function write_lang() {
 }
 
 /**
+ * Expand the install prefix at an identifier boundary, including the fk_0_ ledger constraint convention.
+ * Domain names such as hrm_pay_core_010_approvals and tt80_person_fact_id keep their original spelling.
+ */
+function db_import_company_prefix($sql, $prefix) {
+    return $prefix === '0_' ? $sql : preg_replace_callback('/(?<![a-zA-Z0-9])0_/', static function () use ($prefix) {
+        return $prefix;
+    }, $sql);
+}
+
+/**
  * Returns post-import constraint queries for installation SQL files.
  *
  * @param string $filename Imported SQL file path.
@@ -274,7 +284,7 @@ function db_get_import_constraint_queries($filename, $connection, $init) {
 	$constraint_queries = array();
 	foreach ($constraint_map[$basename] as $constraint_query) {
 		if ($init)
-			$constraint_query = str_replace('0_', $connection['tbpref'], $constraint_query);
+			$constraint_query = db_import_company_prefix($constraint_query, $connection['tbpref']);
 
 		$constraint_queries[] = array($constraint_query, 1);
 	}
@@ -422,8 +432,17 @@ function db_execute_optional_import_query($sql) {
 		$protect - protect users/roles 
 		$return_errors - return errors instead of display them
 */
-function db_import($filename, $connection, $force=true, $init=true, $protect=false, $return_errors=false) {
+function db_import($filename, $connection, $force=true, $init=true, $protect=false, $return_errors=false, $preserve_existing_triggers=false) {
 	global $db, $SysPrefs;
+
+    // Optional packages can overlap an older company's existing payroll history.
+    // Keep its immutability triggers in place throughout the installation.
+    $existing_triggers = array();
+    if ($preserve_existing_triggers) {
+        $result = db_query('SELECT TRIGGER_NAME FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA=DATABASE()');
+        if (!$result) return $return_errors ? array(array('Cannot read installed triggers', 0)) : false;
+        while ($row = db_fetch_assoc($result)) $existing_triggers[$row['TRIGGER_NAME']] = true;
+    }
 
 	$trail = $SysPrefs->sql_trail;
 	$SysPrefs->sql_trail = false;
@@ -515,7 +534,7 @@ function db_import($filename, $connection, $force=true, $init=true, $protect=fal
 		if ($query_table == '')
 			$line = ltrim($line);
 		if ($init)
-			$line = str_replace('0_', $connection['tbpref'], $line);
+			$line = db_import_company_prefix($line, $connection['tbpref']);
 
 		if ($query_table == '') {	// check if line begins with one of allowed queries
 			foreach($allowed_commands as $cmd => $table) {
@@ -564,8 +583,11 @@ function db_import($filename, $connection, $force=true, $init=true, $protect=fal
 
 			list($normalized_query, $inline_constraint_queries) = db_strip_create_table_constraints($table_query[0]);
 			if (preg_match('/^\s*CREATE\s+(?:DEFINER\s*=\s*\S+\s+)?TRIGGER\s+`([^`]+)`/i', $normalized_query, $trigger_match)) {
+                if ($preserve_existing_triggers && isset($existing_triggers[$trigger_match[1]]))
+                    continue;
 				$trigger_name = '`'.str_replace('`', '``', $trigger_match[1]).'`';
-				$imported_trigger_drops[] = array('DROP TRIGGER IF EXISTS '.$trigger_name, $table_query[1]);
+				if (!$preserve_existing_triggers)
+					$imported_trigger_drops[] = array('DROP TRIGGER IF EXISTS '.$trigger_name, $table_query[1]);
 			}
 			if (preg_match('/^\s*CREATE\s+(?:DEFINER\s*=\s*\S+\s+)?(?:TRIGGER|PROCEDURE|FUNCTION)\b/i', $normalized_query)) {
 				$object_queries[] = array($normalized_query, $table_query[1]);

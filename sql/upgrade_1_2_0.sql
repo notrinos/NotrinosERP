@@ -448,3 +448,7 @@ ALTER TABLE `0_sales_orders` MODIFY COLUMN `template_id` int(11) DEFAULT 0, MODI
 ALTER TABLE `0_sales_quotation_template_lines` MODIFY COLUMN `line_type` enum('product','section','note','optional') DEFAULT 'product', MODIFY COLUMN `stock_id` varchar(20) DEFAULT '', MODIFY COLUMN `quantity` double DEFAULT 1, MODIFY COLUMN `discount_percent` double DEFAULT 0, MODIFY COLUMN `is_optional` tinyint(1) DEFAULT 0, MODIFY COLUMN `sort_order` int(11) DEFAULT 0;
 ALTER TABLE `0_sales_quotation_templates` MODIFY COLUMN `validity_days` int(11) DEFAULT 30, MODIFY COLUMN `sales_type` int(11) DEFAULT 0, MODIFY COLUMN `default_payment_terms` int(11) DEFAULT 0, MODIFY COLUMN `default_ship_via` int(11) DEFAULT 0, MODIFY COLUMN `inactive` tinyint(1) DEFAULT 0;
 ALTER TABLE `0_wh_scrap` MODIFY COLUMN `from_loc_id` int(11) DEFAULT NULL;
+
+-- A 1.1.0 company ships with the Payroll-Pro schema and keeps its existing installation.
+ALTER TABLE `0_hrm_pay_core_009_runs` ADD COLUMN `country_pack_check` enum('snapshot','core') CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'snapshot' AFTER `created_at`;
+INSERT INTO `0_sys_prefs` (`name`, `category`, `type`, `length`, `value`) VALUES ('payroll_pro', 'setup.company', 'varchar', 8, 'active');

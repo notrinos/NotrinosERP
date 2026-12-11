@@ -8,6 +8,7 @@ use Notrinos\Security\AreaCode;
  */
 require_once dirname(__DIR__, 3).'/src/Security/AreaCode.php';
 require_once __DIR__.'/payroll_global_legal_entity_bridge.inc';
+require_once dirname(__DIR__, 3).'/src/Payroll/PayrollPro.php';
 // The bootstrapped caller loads session_registry, security_db and domain_audit_db.
 // Missing existing infrastructure denies; do not create signing keys on a read.
 
@@ -26,6 +27,7 @@ function pay_glb_001_current_principal($purpose='read')
         $user->cur_con !== $user->company || user_company() !== $user->company ||
         !ctype_digit((string)$user->user) || (int)$user->user <= 0 ||
         session_registry_validate_current_session() !== true) return false;
+    if ($purpose !== 'read' && !\Notrinos\Payroll\PayrollPro::connectionAllowsFeatures()) return false;
     $role = get_security_role($user->access);
     if (!is_array($role) || !isset($role['areas'],$role['sections']) ||
         !is_array($role['areas']) || !is_array($role['sections']) ||
