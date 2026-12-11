@@ -4,6 +4,11 @@ require_once(__DIR__.'/../../includes/value_helpers.inc');
 $page_security='SA_HRM_VIEW_PAY_CTRY_UPDATE';
 $path_to_root='../..';
 include($path_to_root.'/includes/session.inc');
+if (!\Notrinos\Payroll\PayrollPro::countryPacksEnabled()) {
+    http_response_code(404);
+    header('Cache-Control: no-store');
+    exit;
+}
 include_once($path_to_root.'/includes/ui.inc');
 include_once($path_to_root.'/hrm/includes/db/payroll_regulatory_update_notification_db.inc');
 page(_('Regulatory Country-Pack Updates'));

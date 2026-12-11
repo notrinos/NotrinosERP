@@ -24,13 +24,13 @@ $path_to_root = '..';
 include($path_to_root . '/includes/db_pager.inc');
 include_once($path_to_root . '/includes/session.inc');
 
+use Notrinos\Navigation\SessionEntryDraft;
+
 $js = '';
 if (user_use_date_picker())
 	$js .= get_js_date_picker();
 if ($SysPrefs->use_popup_windows)
 	$js .= get_js_open_window(900, 600);
-
-page(_($help_context = 'Approval Dashboard'), false, false, '', $js);
 
 include_once($path_to_root . '/includes/ui.inc');
 include_once($path_to_root . '/includes/date_functions.inc');
@@ -51,6 +51,80 @@ include_once($path_to_root . '/includes/approval/approval_escalation.inc');
 $current_user_id = $_SESSION['wa_current_user']->user;
 $current_role_id = $_SESSION['wa_current_user']->access;
 
+$decision_comments = $_SESSION['approval_dashboard_comments'] ?? null;
+$resume_decision = SessionEntryDraft::isResume($decision_comments);
+$decision_actions = array('approve' => 'QuickApprove', 'reject' => 'QuickReject',
+	'cancel' => 'CancelDraft', 'delegate' => 'DelegateDraft');
+
+// A comment draft belongs to an actionable decision on the current level.
+$can_draft_decision = static function ($draft, string $action) use ($current_user_id, $decision_actions): bool {
+	if (!$draft || approval_draft_requires_native_reader($draft) || !isset($decision_actions[$action])
+		|| (int)$draft['status'] !== APPROVAL_STATUS_PENDING)
+		return false;
+	if ($action === 'cancel')
+		return (int)$draft['submitted_by'] === (int)$current_user_id;
+	if ($action === 'approve' && (int)$draft['submitted_by'] === (int)$current_user_id) {
+		$config = ApprovalWorkflow::getTypeConfig($draft['trans_type']);
+		if (!$draft['allow_self_approve'] || !empty($config['independent_approval']))
+			return false;
+	}
+	return get_approval_workflow_service()->canActOnDraft((int)$draft['id']);
+};
+
+if (isset($_SERVER['HTTP_X_ENTRY_DRAFT'])) {
+	$draft_id = get_post('action_draft_id');
+	if (!is_string($draft_id))
+		SessionEntryDraft::finish(400);
+	SessionEntryDraft::requireSave($decision_comments, $page_security, $draft_id);
+	$draft = get_approval_draft((int)$draft_id);
+	if (!$can_draft_decision($draft, $decision_comments['action'])
+		|| (int)$draft['current_level'] !== $decision_comments['level'])
+		SessionEntryDraft::finish(409);
+	$decision_comments['values'] = SessionEntryDraft::capture(array('action_comments'));
+	++$decision_comments['revision'];
+	$_SESSION['approval_dashboard_comments'] = $decision_comments;
+	SessionEntryDraft::finish(204, $decision_comments['revision']);
+}
+
+SessionEntryDraft::loadAssets($path_to_root);
+page(_($help_context = 'Approval Dashboard'), false, false, '', $js);
+
+if ($resume_decision) {
+	$draft = get_approval_draft((int)$decision_comments['record']);
+	if ($can_draft_decision($draft, $decision_comments['action'])
+		&& (int)$draft['current_level'] === $decision_comments['level']) {
+		$_POST['action_draft_id'] = $decision_comments['record'];
+		$_POST['action_type'] = $decision_comments['action'];
+		$_POST['dashboard_tab'] = $decision_comments['tab'];
+		$_POST = array_replace($_POST, $decision_comments['values']);
+	} else {
+		display_note(_('This decision is no longer available.'));
+		unset($_SESSION['approval_dashboard_comments']);
+	}
+}
+
+if (isset($_POST['CancelAction'])) {
+	if (SessionEntryDraft::isCurrent($decision_comments))
+		unset($_SESSION['approval_dashboard_comments']);
+	$Ajax->activate('_page_body');
+}
+
+foreach ($decision_actions as $decision_type => $decision_submit) {
+	if (!isset($_POST[$decision_submit], $_POST['_entry_draft_key']))
+		continue;
+	$draft_id = (int)get_post('action_draft_id');
+	$draft = get_approval_draft($draft_id);
+	if (!SessionEntryDraft::isCurrent($decision_comments) || (string)$draft_id !== $decision_comments['record']
+		|| $decision_type !== $decision_comments['action'] || !$can_draft_decision($draft, $decision_type)
+		|| (int)$draft['current_level'] !== $decision_comments['level']) {
+		unset($_POST[$decision_submit]);
+		display_error(_('This approval decision changed while the form was open. Reopen it before continuing.'));
+	} else {
+		// Restore the confirmation and comments if the native action reports an error.
+		$_POST['action_type'] = $decision_type;
+	}
+}
+
 // =====================================================
 // Handle approval/rejection actions
 // =====================================================
@@ -66,6 +140,7 @@ if (isset($_POST['QuickApprove'])) {
 		if ($result['status'] === 'error') {
 			display_error($result['message']);
 		} else {
+			unset($_POST['action_type'], $_SESSION['approval_dashboard_comments']);
 			display_notification($result['message']);
 		}
 		$Ajax->activate('_page_body');
@@ -83,6 +158,7 @@ if (isset($_POST['QuickReject'])) {
 		if ($result['status'] === 'error') {
 			display_error($result['message']);
 		} else {
+			unset($_POST['action_type'], $_SESSION['approval_dashboard_comments']);
 			display_notification($result['message']);
 		}
 		$Ajax->activate('_page_body');
@@ -100,6 +176,7 @@ if (isset($_POST['CancelDraft'])) {
 		if ($result['status'] === 'error') {
 			display_error($result['message']);
 		} else {
+			unset($_POST['action_type'], $_SESSION['approval_dashboard_comments']);
 			display_notification($result['message']);
 		}
 		$Ajax->activate('_page_body');
@@ -117,6 +194,7 @@ if (isset($_POST['DelegateDraft'])) {
 		if ($result['status'] === 'error') {
 			display_error($result['message']);
 		} else {
+			unset($_POST['action_type'], $_SESSION['approval_dashboard_comments']);
 			display_notification($result['message']);
 		}
 		$Ajax->activate('_page_body');
@@ -261,6 +339,8 @@ if ($approve_id > 0 || $reject_id > 0 || $cancel_id > 0 || $delegate_id > 0) {
 	// Show confirmation dialog with comments field
 	$_POST['action_draft_id'] = $action_draft_id;
 	$_POST['action_type'] = $action_type;
+	unset($_POST['action_comments'], $_POST['_entry_draft_key']);
+	$Ajax->activate('_page_body');
 }
 
 // =====================================================
@@ -278,7 +358,7 @@ $counts['my_pending'] = $my_pending_count;
 display_approval_summary_cards($counts);
 
 // --- Action confirmation dialog ---
-if (get_post('action_draft_id') > 0 && get_post('action_type') != '') {
+if (get_post('action_draft_id') > 0 && is_string(get_post('action_type')) && get_post('action_type') !== '') {
 	$action_draft_id = (int)get_post('action_draft_id');
 	$action_type = get_post('action_type');
 	$action_draft = get_approval_draft($action_draft_id);
@@ -287,7 +367,7 @@ if (get_post('action_draft_id') > 0 && get_post('action_type') != '') {
 		display_note(_('Native payroll details require the admitted payroll review.'));
 	}
 
-	if ($action_draft) {
+	if ($can_draft_decision($action_draft, $action_type)) {
 		$action_label = $action_type === 'approve' ? _('Approve')
 			: ($action_type === 'reject' ? _('Reject')
 			: ($action_type === 'delegate' ? _('Delegate')
@@ -307,7 +387,17 @@ if (get_post('action_draft_id') > 0 && get_post('action_type') != '') {
 			. " | " . _('Type') . ": <strong>" . get_trans_type_label((int)$action_draft['trans_type']) . "</strong>"
 			. "</p>\n";
 
+		$decision_comments = SessionEntryDraft::open($decision_comments, $resume_decision);
+		$decision_comments['record'] = (string)$action_draft_id;
+		$decision_comments['level'] = (int)$action_draft['current_level'];
+		$decision_comments['action'] = $action_type;
+		$decision_comments['tab'] = $active_tab;
+		$_SESSION['approval_dashboard_comments'] = $decision_comments;
+		SessionEntryDraft::start($decision_comments, array('action_draft_id', 'action_comments'), array());
+		hidden('_entry_draft_key', $decision_comments['key']);
 		hidden('action_draft_id', $action_draft_id);
+		if (max($approve_id, $reject_id, $cancel_id, $delegate_id) > 0)
+			set_focus('action_comments');
 
 		start_table(TABLESTYLE2);
 
@@ -325,9 +415,9 @@ if (get_post('action_draft_id') > 0 && get_post('action_type') != '') {
 				echo array_selector('delegate_to_user', '', $delegate_options);
 				echo "</td></tr>\n";
 			}
-			textarea_row(_('Reason') . ':', 'action_comments', '', 50, 3);
+			textarea_row(_('Reason') . ':', 'action_comments', null, 50, 3);
 		} else {
-			textarea_row($action_label . ' ' . _('Comments') . ':', 'action_comments', '', 50, 3);
+			textarea_row($action_label . ' ' . _('Comments') . ':', 'action_comments', null, 50, 3);
 		}
 
 		end_table(1);
@@ -350,7 +440,7 @@ if (get_post('action_draft_id') > 0 && get_post('action_type') != '') {
 			submit_center_last('CancelAction', _('Cancel Action'), '', 'cancel');
 		}
 
-		echo "</div>\n";
+		echo "</div></div>\n";
 	}
 }
 
@@ -366,9 +456,10 @@ $tabs = array(
 foreach ($tabs as $tab_key => $tab_label) {
 	$is_active = ($active_tab === $tab_key);
 	$tab_class = $is_active ? 'approval-tab-button is-active' : 'approval-tab-button';
+	$tab_current = $is_active ? " aria-current='true'" : '';
 
 	$btn_name = 'Tab' . str_replace('_', '', ucwords($tab_key, '_'));
-	echo "<input type='submit' class='{$tab_class}' name='{$btn_name}' value='{$tab_label}'>\n";
+	echo "<input type='submit' class='{$tab_class}' name='{$btn_name}' value='".html_attribute_escape($tab_label)."'{$tab_current}>\n";
 }
 
 echo "</div>\n";
@@ -390,10 +481,8 @@ echo array_selector('filter_trans_type', get_post('filter_trans_type'), $type_op
 filter_cell_close();
 
 if ($active_tab !== 'activity') {
-	date_cells(_('From:'), 'filter_from_date', '', null, 0, 0, 0,
-		array('select_submit' => true));
-	date_cells(_('To:'), 'filter_to_date', '', null, 0, 0, 0,
-		array('select_submit' => true));
+	date_cells(_('From:'), 'filter_from_date', '', null, 0, 0, 1001);
+	date_cells(_('To:'), 'filter_to_date', '', null, 0, 0, 1001);
 }
 
 if ($active_tab === 'my_submissions') {

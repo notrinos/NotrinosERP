@@ -24,7 +24,7 @@
 
             mountDraft() {
                 const root = this.$root;
-                const form = root.querySelector('form');
+                const form = root.closest('form') || root.querySelector('form');
                 if (!form) return;
                 const fields = new Set(root.dataset.draftFields.split(' '));
                 const enterFields = new Set(root.dataset.enterFields.split(' '));
@@ -62,6 +62,8 @@
                         for (const control of form.querySelectorAll('input[type=checkbox][name]')) {
                             if (isDraftField(control.name) && !control.checked) values[control.name] = '0';
                         }
+                        // htmx also reads the ancestor form for POST. Send only the draft fields.
+                        root.setAttribute('hx-params', Object.keys(values).join(','));
                         changed = false;
                         pending = true;
                         setStatus('Saving');

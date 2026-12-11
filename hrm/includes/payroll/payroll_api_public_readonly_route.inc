@@ -43,6 +43,12 @@ function pay_api_001_public_route_headers_from_server($server)
     foreach (array('HTTP_AUTHORIZATION','REDIRECT_HTTP_AUTHORIZATION') as $key) if (isset($server[$key]) && (string)$server[$key] !== '') $auth[] = (string)$server[$key];
     if (count($auth) > 1) return false;
     if (count($auth) === 1) $headers['Authorization'] = $auth[0];
+    elseif (isset($server['PHP_AUTH_USER'], $server['PHP_AUTH_PW'])
+        && is_string($server['PHP_AUTH_USER']) && is_string($server['PHP_AUTH_PW'])
+        && strlen($server['PHP_AUTH_USER']) <= 128 && strlen($server['PHP_AUTH_PW']) <= 4096) {
+        // Apache's PHP module can supply parsed Basic credentials without the original header.
+        $headers['Authorization'] = 'Basic '.base64_encode($server['PHP_AUTH_USER'].':'.$server['PHP_AUTH_PW']);
+    }
     if (isset($server['HTTP_X_REQUEST_ID']) && (string)$server['HTTP_X_REQUEST_ID'] !== '') $headers['X-Request-Id'] = (string)$server['HTTP_X_REQUEST_ID'];
     return $headers;
 }

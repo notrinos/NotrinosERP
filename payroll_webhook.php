@@ -33,8 +33,9 @@ $headers=pay_api_001_webhook_inbound_headers_from_server($pay_api_001_inbound_ra
 if($request===false||$headers===false)pay_api_001_webhook_inbound_respond(400,array('accepted'=>false));
 
 include_once($path_to_root.'/includes/session.inc');
-include_once($path_to_root.'/hrm/includes/db/payroll_api_webhook_inbound_db.inc');
 if(!isset($db_connections[$request['company_id']])||!set_global_connection($request['company_id']))pay_api_001_webhook_inbound_respond(401,array('accepted'=>false));
+if (!\Notrinos\Payroll\PayrollPro::apiEnabled()) pay_api_001_webhook_inbound_respond(401, array('accepted'=>false));
+include_once($path_to_root.'/hrm/includes/db/payroll_api_webhook_inbound_db.inc');
 if(isset($_SESSION['language'])&&is_object($_SESSION['language']))db_set_encoding($_SESSION['language']->encoding);
 if(!pay_api_001_webhook_inbound_route_enabled())pay_api_001_webhook_inbound_respond(503,array('accepted'=>false));
 $resolver=isset($GLOBALS['pay_api_001_webhook_secret_resolver'])?$GLOBALS['pay_api_001_webhook_secret_resolver']:null;

@@ -24,10 +24,11 @@ $headers = pay_api_001_public_route_headers_from_server($pay_api_001_raw_server)
 if ($request === false || $headers === false) pay_api_001_public_route_respond(400);
 
 include_once($path_to_root.'/includes/session.inc');
-include_once($path_to_root.'/hrm/includes/db/payroll_api_http_runtime_db.inc');
-include_once($path_to_root.'/hrm/includes/db/payroll_api_business_read_db.inc');
 
 if (!isset($db_connections[$request['company_id']]) || !set_global_connection($request['company_id'])) pay_api_001_public_route_respond(401);
+if (!\Notrinos\Payroll\PayrollPro::apiEnabled()) pay_api_001_public_route_respond(401);
+include_once($path_to_root.'/hrm/includes/db/payroll_api_http_runtime_db.inc');
+include_once($path_to_root.'/hrm/includes/db/payroll_api_business_read_db.inc');
 if (isset($_SESSION['language']) && is_object($_SESSION['language'])) db_set_encoding($_SESSION['language']->encoding);
 if (!pay_api_001_public_readonly_http_route_enabled()) pay_api_001_public_route_respond(503);
 $error = null;

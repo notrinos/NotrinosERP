@@ -23,7 +23,7 @@ require_once(__DIR__.'/../../../includes/attachment_service.inc');
 // TAB 1: PERSONAL INFORMATION
 //======================================================================
 /** Render the employee personal and restricted identity sections. */
-function tab_personal($employee_id, $new_employee) {
+function tab_personal($employee_id, $new_employee, array $entry_values = array()) {
 	global $path_to_root, $SysPrefs;
 
 	start_outer_table(TABLESTYLE2);
@@ -34,16 +34,17 @@ function tab_personal($employee_id, $new_employee) {
 	table_section_title(_('Identity'));
 
 	if ($new_employee) {
+		$_POST = array_replace($_POST, $entry_values);
 		text_row(_('Employee ID:'), 'NewEmpID', null, 42, 20);
 		$_POST['inactive'] = 0;
 	} else {
 		// Reload employee data if:
 		// 1. NewEmpID differs from employee_id (different employee selected), OR
-		// 2. Add/Update button was just clicked, OR
-		// 3. NewEmpID is set but form data is empty (switching back from another tab)
-		if (get_post('NewEmpID') != get_post('employee_id') || get_post('addupdate') || (get_post('NewEmpID') && empty(get_post('first_name')))) {
+		// 2. NewEmpID is set but form data is absent (switching back from another tab).
+		if (get_post('NewEmpID') != get_post('employee_id') || (get_post('NewEmpID') && !isset($_POST['first_name']))) {
 			set_edit(get_post('employee_id'));
 		}
+		$_POST = array_replace($_POST, $entry_values);
 		label_row(_('Employee ID:'), get_post('NewEmpID'));
 		hidden('NewEmpID', get_post('NewEmpID'));
 		// Only set focus on initial load, not after form submission (let validation handle focus)

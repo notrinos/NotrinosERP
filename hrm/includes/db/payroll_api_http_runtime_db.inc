@@ -53,7 +53,7 @@ function pay_api_001_preroute_read_request($method,$transport_secure,$headers,$q
 {
     $error=null;
     $env=pay_api_001_http_preroute_envelope($method,$transport_secure,$headers,$query,$path,$company_id,$resource_key,$contract_version,$object_scope_type,$object_scope_key,$limit,$cursor_sha256);
-    if(empty($env['allowed'])){$error=$env['code'];return $env;}
+    if (empty($env['allowed'])) return $env;
     $request_time=$unix_time===null?null:pay_api_001_uint_value($unix_time,true,PHP_INT_MAX);
     if($unix_time!==null&&$request_time===false){$error='request_clock_invalid';return false;}
     $occurred=$request_time===null?pay_api_001_runtime_now():gmdate('Y-m-d H:i:s',$request_time);

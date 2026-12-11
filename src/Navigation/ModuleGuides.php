@@ -18,7 +18,8 @@ final class ModuleGuides
             $fixedAsset && in_array($folder, ['sales', 'purchasing', 'inventory'], true) => 'assets',
             $script === 'admin/dashboard.php' => $application,
             in_array($script, ['admin/notrinos_store.php', 'admin/inst_module.php', 'admin/inst_theme.php',
-                'admin/inst_chart.php', 'admin/inst_lang.php', 'admin/pay_ctry_packs.php', 'admin/pay_ctry_trust.php'], true) => 'store',
+                'admin/inst_chart.php', 'admin/inst_lang.php', 'admin/pay_ctry_packs.php', 'admin/pay_ctry_trust.php',
+                'admin/payroll_pro.php'], true) => 'store',
             default => match ($folder) {
                 'sales' => 'orders',
                 'purchasing' => 'AP',
@@ -111,6 +112,8 @@ final class ModuleGuides
                     _('Grant the access areas a role needs and enable their sections.')],
                 [_('User Accounts Setup'), 'admin/users.php', 'SA_USERS',
                     _('Assign each user the appropriate role for the company.')],
+                [_('Approval Dashboard'), 'admin/approval_dashboard.php', 'SA_APPROVALDASHBOARD',
+                    _('Open a pending decision to enter comments. Reload the same browser tab to recover the saved comments, then confirm the decision when you are ready.')],
             ]],
             'store' => [_('App Store'), _('Review available packages and manage packages already installed in the ERP.'), [
                 [_('Browse Packages'), 'admin/notrinos_store.php', 'SA_CREATEMODULES',

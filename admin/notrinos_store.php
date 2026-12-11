@@ -9,6 +9,8 @@
 	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 	See the License here <http://www.gnu.org/licenses/gpl-3.0.html>.
 ***********************************************************************/
+use Notrinos\Payroll\PayrollPro;
+
 $page_security = 'SA_OPEN';
 $path_to_root = '..';
 
@@ -24,7 +26,8 @@ include_once($path_to_root.'/includes/ui.inc');
 
 $can_manage_packages = $_SESSION['wa_current_user']->can_access('SA_CREATEMODULES');
 $can_manage_languages = $_SESSION['wa_current_user']->can_access('SA_CREATELANGUAGE');
-$can_manage_country_packs = (int)user_company() === 0 && $_SESSION['wa_current_user']->can_access('SA_PAY_CTRY_INSTALL');
+$can_manage_country_packs = (int)user_company() === 0 && PayrollPro::countryPacksEnabled()
+	&& $_SESSION['wa_current_user']->can_access('SA_PAY_CTRY_INSTALL');
 
 if (!$can_manage_packages && !$can_manage_languages && !$can_manage_country_packs) {
 	display_error(_('The security settings on your account do not permit you to access this function.'));
@@ -75,6 +78,9 @@ notrinos_store_render_summary_card($summary['free'], _('Free packages'));
 echo "</div>";
 
 echo "<div class='notrinos-store-links'>";
+if ($can_manage_packages && PayrollPro::available()) {
+	echo "<a href='payroll_pro.php'>"._('Manage Payroll-Pro')."</a>";
+}
 if ($can_manage_country_packs) {
 	echo "<a href='pay_ctry_packs.php'>"._('Verify signed country packs')."</a>";
 }

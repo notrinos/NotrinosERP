@@ -1,7 +1,7 @@
 <?php
 $page_security='SA_PAY_CTRY_TRUST';$path_to_root='..';
 include_once($path_to_root.'/includes/session.inc');
-if (!module_installed('hrm')) {
+if (!\Notrinos\Payroll\PayrollPro::countryPacksEnabled()) {
     http_response_code(404);
     header('Cache-Control: no-store');
     exit;

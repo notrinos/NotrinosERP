@@ -13,10 +13,10 @@ $pay_ctry_002_runtime_root = isset($path_to_root) ? $path_to_root : dirname(dirn
 if (!function_exists('pay_ctry_002_validate_runtime_snapshot')) include_once($pay_ctry_002_runtime_root.'/hrm/includes/payroll/payroll_country_activation_contract.inc');
 if (!function_exists('current_user_id_or_zero')) include_once($pay_ctry_002_runtime_root.'/hrm/includes/db/payroll_country_activation_db.inc');
 unset($pay_ctry_002_runtime_root);
+require_once dirname(__DIR__, 3).'/src/Payroll/PayrollPro.php';
 
 function pay_ctry_002_runtime_tables_ready()
 {
-    if (!function_exists('hrm_migration_table_exists')) return false;
     foreach (array('pay_ctry_activation_bindings','pay_ctry_activation_suspensions','pay_ctry_activation_outbox','pay_ctry_activation_delivery_attempts','pay_ctry_activation_run_bindings','pay_ctry_activation_revocations') as $table)
         if (!hrm_migration_table_exists($table)) return false;
     return true;
@@ -86,6 +86,10 @@ function pay_ctry_002_runtime_resolution_for_update($company,$legal_entity_id=nu
 {
     $error=null;$company=(int)$company;$now_epoch=$now_epoch===null?time():(int)$now_epoch;$date=$effective_date===null?gmdate('Y-m-d',$now_epoch):(string)$effective_date;
     if($company<0||!pay_ctry_002_iso_date($date)){$error='runtime_scope_invalid';return false;}
+    if (\Notrinos\Payroll\PayrollPro::coreWithoutCountryBindings()) {
+        return array('status'=>'legacy','company_id'=>$company,'scope_type'=>'company','legal_entity_id'=>null,
+            'payroll_scope_key'=>null,'binding_id'=>null,'activation_id'=>null,'adapter_available'=>true);
+    }
     if(!pay_ctry_002_runtime_tables_ready()){$error='runtime_schema_not_ready';return false;}
     $binding=pay_ctry_002_runtime_binding_for_update($company,$legal_entity_id,$payroll_scope_key,$date,$for_update);
     if($binding===false){$error='runtime_binding_lookup_failed';return false;}
@@ -223,7 +227,20 @@ function pay_ctry_002_hard_revoke_activation($binding_id,$reason,$action_hash,$n
 /** Capture a run's exact runtime decision before any run item is created. */
 function pay_ctry_002_capture_run_binding($run_id,$company,$legal_entity_id,$from_date,$to_date,$actor,&$error=null)
 {
-    $error=null;if(!pay_ctry_002_runtime_tables_ready()){$error='run_guard_schema_not_ready';return false;}$resolved=pay_ctry_002_runtime_resolution_for_update($company,$legal_entity_id,null,$from_date,time(),true,$error);if($resolved===false)return false;
+    $error = null;
+    if (\Notrinos\Payroll\PayrollPro::coreWithoutCountryBindings()) {
+        $resolved = pay_ctry_002_runtime_resolution_for_update($company, $legal_entity_id, null, $from_date, time(), true, $error);
+        if ($resolved === false || $resolved['status'] !== 'legacy') {
+            return false;
+        }
+        if (!db_query('UPDATE '.TB_PREF."hrm_pay_core_009_runs SET country_pack_check='core' WHERE run_id=".(int)$run_id)) {
+            $error = 'run_binding_insert_failed';
+            return false;
+        }
+        return array('resolution_state'=>'legacy');
+    }
+    $resolved = pay_ctry_002_runtime_resolution_for_update($company, $legal_entity_id, null, $from_date, time(), true, $error);
+    if ($resolved === false) return false;
     $state=(string)$resolved['status'];
     if($state==='governed'&&!isset($resolved['adapter_available'])){
       $error='country_pack_runtime_adapter_unavailable';
@@ -262,6 +279,20 @@ function pay_ctry_002_capture_run_binding($run_id,$company,$legal_entity_id,$fro
 function pay_ctry_002_assert_run_binding_current($run_id,$for_update=true,&$error=null)
 {
     $error=null;
+    if (db_column_exists('hrm_pay_core_009_runs', 'country_pack_check')) {
+        $run = db_query_single_row('SELECT legal_entity_id, from_date, country_pack_check FROM '.TB_PREF
+            .'hrm_pay_core_009_runs WHERE run_id='.(int)$run_id.' LIMIT 2'.($for_update ? ' FOR UPDATE' : ''));
+        if (is_array($run) && $run['country_pack_check'] === 'core') {
+            $current = pay_ctry_002_runtime_resolution_for_update((int)user_company(), (int)$run['legal_entity_id'],
+                null, $run['from_date'], time(), $for_update, $error);
+            if ($current === false) return false;
+            if ($current['status'] !== 'legacy') {
+                $error = 'open_run_binding_changed';
+                return false;
+            }
+            return array('resolution_state'=>'legacy');
+        }
+    }
     if(!pay_ctry_002_runtime_tables_ready()){
       $error='run_guard_schema_not_ready';
       return false;

@@ -14,7 +14,7 @@ class HrmApp extends application {
 	function module_user_guide() {
 		return [_('Human Resources'), _('Maintain employee records and use the authorized HR and payroll workflows.'), [
 			[_('Manage Employees'), 'hrm/manage/employees.php', 'SA_EMPLOYEE',
-				_('Open the employee record to maintain the employment details your role can edit.')],
+				_('On the Personal tab, press Enter to move through the name fields. Reload the same browser tab to recover the saved employee ID, names and work email. Use Update Employee or Submit Employee Hire for Approval to finish.')],
 			[_('Employee Directory'), 'hrm/inquiry/employee_directory.php', 'SA_EMPLOYEEREP',
 				_('Find an employee by name or department.')],
 			[_('Employee Self Service'), 'hrm/ess/dashboard.php', 'SA_HRM_ESS_VIEW_SELF',

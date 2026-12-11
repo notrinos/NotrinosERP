@@ -715,7 +715,8 @@ if (!defined('FA_LOGOUT_PHP_FILE')){
 
 	// Check for extension and module changes after SysPrefs are loaded from DB,
 	// so init() has access to use_manufacturing, use_fixed_assets and the module switches.
-	$installed_extensions_signature = md5(serialize(array($installed_extensions, array_keys(module_registry()))));
+	$installed_extensions_signature = md5(serialize(array($installed_extensions, array_keys(module_registry()),
+		get_company_pref('payroll_pro'), \Notrinos\Payroll\PayrollPro::available())));
 	if (!isset($_SESSION['installed_extensions_signature'])
 		|| $_SESSION['installed_extensions_signature'] !== $installed_extensions_signature) {
 		$_SESSION['installed_extensions_signature'] = $installed_extensions_signature;

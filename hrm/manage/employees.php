@@ -20,7 +20,34 @@ $path_to_root  = '../..';
 
 include_once($path_to_root.'/includes/db_pager.inc');
 include_once($path_to_root.'/includes/session.inc');
+include_once($path_to_root.'/hrm/includes/db/employee_db.inc');
 include($path_to_root.'/reporting/includes/tcpdf.php');
+
+use Notrinos\Navigation\SessionEntryDraft;
+
+$employee_editor = empty($_REQUEST['popup']);
+$employee_draft_fields = array('NewEmpID', 'first_name', 'middle_name', 'last_name', 'email');
+$employee_draft = $_SESSION['employee_personal_draft'] ?? null;
+$resume_employee = $employee_editor && SessionEntryDraft::isResume($employee_draft);
+// Bind the draft to the employee projection it was opened against.
+$employee_entry_version = static function (string $employee_id): string {
+	return $employee_id === '' ? '' : hash('sha256', serialize(get_employee_by_code($employee_id)));
+};
+if (isset($_SERVER['HTTP_X_ENTRY_DRAFT'])) {
+	$record = get_post('employee_id');
+	if (!$employee_editor || !is_string($record))
+		SessionEntryDraft::finish(400);
+	SessionEntryDraft::requireSave($employee_draft, $page_security, $record);
+	if ($employee_draft['version'] !== $employee_entry_version($record))
+		SessionEntryDraft::finish(409);
+	$editable_fields = $record === '' ? $employee_draft_fields : array_slice($employee_draft_fields, 1);
+	$employee_draft['values'] = SessionEntryDraft::capture($editable_fields);
+	++$employee_draft['revision'];
+	$_SESSION['employee_personal_draft'] = $employee_draft;
+	SessionEntryDraft::finish(204, $employee_draft['revision']);
+}
+if ($employee_editor)
+	SessionEntryDraft::loadAssets($path_to_root);
 
 // ---------------------------------------------------------------------------
 // Designer bootstrap — load the Visual Formula Designer when available.
@@ -431,12 +458,15 @@ function record_employee_salary_element_history($employee, $old_amount, $new_amo
 // HANDLE EMPLOYEE ID SELECTION / NAVIGATION
 //======================================================================
 
-if (isset($_GET['employee_no']))
+if ($resume_employee) {
+	$_POST['employee_id'] = $employee_draft['record'];
+	$_POST['_tabs_sel'] = 'tab_personal';
+} elseif (isset($_GET['employee_no']))
 	$_POST['employee_id'] = $_GET['employee_no'];
 elseif (isset($_GET['employee_id']))
 	$_POST['employee_id'] = $_GET['employee_id'];
 
-if (isset($_GET['_tabs_sel']))
+if (!$resume_employee && isset($_GET['_tabs_sel']))
 	$_POST['_tabs_sel'] = $_GET['_tabs_sel'];
 
 $employee_id = get_post('employee_id');
@@ -475,6 +505,17 @@ $new_employee = get_post('employee_id') == '' || get_post('cancel');
 
 if (!$new_employee && empty(get_post('NewEmpID')))
 	set_edit($employee_id);
+
+$employee_entry_finished = get_post('cancel') || list_updated('employee_id');
+if ($employee_editor && isset($_POST['_entry_draft_key'], $_POST['addupdate'])
+	&& (!SessionEntryDraft::isCurrent($employee_draft) || $employee_draft['record'] !== $employee_id
+		|| ($employee_id !== '' && get_post('NewEmpID') !== $employee_id)
+		|| $employee_draft['version'] !== $employee_entry_version($employee_id))) {
+	unset($_POST['addupdate'], $_FILES['pic']);
+	$employee_editor = false;
+	display_error(_('The employee record changed while this form was open. Reopen it before saving.'));
+	$Ajax->activate('_page_body');
+}
 
 //======================================================================
 // HANDLE IMAGE UPLOAD
@@ -763,12 +804,15 @@ if (isset($_POST['addupdate'])) {
 			if (!update_employee($_POST['NewEmpID'], $data)) {
 				display_error(_('Could not update this employee or append required audit evidence.'));
 			} else {
+				$employee_entry_finished = true;
 				if (check_value('del_image'))
 					del_image($_POST['NewEmpID']);
 
 
 				// Fire hook
 				hrm_fire_hook('on_employee_updated', $_POST['NewEmpID'], $old_emp, $data);
+				if (get_post('_tabs_sel', 'tab_personal') === 'tab_personal')
+					set_edit($_POST['NewEmpID']);
 
 				set_focus('employee_id');
 				$Ajax->activate('employee_id');
@@ -790,6 +834,7 @@ if (isset($_POST['addupdate'])) {
 			if ($hire_result === false) {
 				display_error(_('Employee Hire could not be submitted for approval. No employee record or pre-approval photo was created.'));
 			} else {
+				$employee_entry_finished = true;
 				display_notification(_('Employee Hire has been submitted for approval. The employee will be created only after final checker approval.'));
 				$_POST['employee_id'] = '';
 				$_POST['NewEmpID'] = '';
@@ -811,6 +856,7 @@ if (isset($_POST['delete'])) {
 		display_error(_('Cannot delete this employee — there are transactions linked to this employee.'));
 	} else {
 		if (delete_employee($emp_id)) {
+			$employee_entry_finished = true;
 			del_image($emp_id);
 			display_notification(_('Employee has been deleted.'));
 			$_POST['employee_id'] = '';
@@ -876,10 +922,34 @@ $tabs = array(
 
 tabbed_content_start('tabs', $tabs);
 
+$employee_entry_values = array();
+if ($employee_entry_finished) {
+	unset($_SESSION['employee_personal_draft']);
+	$employee_draft = null;
+}
 switch (get_post('_tabs_sel')) {
 	default:
 	case 'tab_personal':
-		tab_personal($employee_id, $new_employee);
+		if ($employee_editor) {
+			$version = $employee_entry_version((string)$employee_id);
+			if ($resume_employee && $employee_draft['version'] !== $version) {
+				display_error(_('The saved draft was based on an earlier employee record.'));
+				$resume_employee = false;
+				$employee_draft = null;
+			}
+			$employee_draft = SessionEntryDraft::open($employee_draft, $resume_employee);
+			$employee_draft['record'] = (string)$employee_id;
+			$employee_draft['version'] = $version;
+			$_SESSION['employee_personal_draft'] = $employee_draft;
+			$employee_entry_values = $resume_employee ? $employee_draft['values'] : array();
+			SessionEntryDraft::start($employee_draft, array_merge($employee_draft_fields, array('employee_id')),
+				array('NewEmpID', 'first_name', 'middle_name', 'last_name'));
+			hidden('_entry_draft_key', $employee_draft['key']);
+			display_note(_('Employee ID, names and work email are saved in this session as you type.'));
+		}
+		tab_personal($employee_id, $new_employee, $employee_entry_values);
+		if ($employee_editor)
+			echo '</div>';
 		break;
 	case 'tab_employment':
 		tab_employment($employee_id, $new_employee);
