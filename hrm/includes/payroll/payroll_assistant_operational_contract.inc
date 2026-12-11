@@ -40,7 +40,8 @@ function pay_ai_001_external_provider_execution_allowed()
 /** @return bool */
 function pay_ai_001_force_disabled()
 {
-    return defined('PAY_AI_001_FORCE_DISABLED') && PAY_AI_001_FORCE_DISABLED === true;
+    return !\Notrinos\Core\AssistiveFeatures::enabled()
+        || (defined('PAY_AI_001_FORCE_DISABLED') && PAY_AI_001_FORCE_DISABLED === true);
 }
 
 /** @return bool */

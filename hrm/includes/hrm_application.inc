@@ -77,7 +77,11 @@ class HrmApp extends application {
 		$this->add_lapp_function(1, _('Payroll &Summary'),          'hrm/inquiry/payroll_summary.php?',                    'SA_PAYROLLSUMMARY',   MENU_INQUIRY);
 		$this->add_lapp_function(1, _('Head&count'),               'hrm/inquiry/headcount.php?',                           'SA_HRMREPORTS',       MENU_INQUIRY, MENU_PROFILE_ADVANCED);
 		$this->add_lapp_function(1, _('Payroll &Operations'),       'hrm/inquiry/payroll_operations.php?',                  'SA_HRMREPORTS',       MENU_INQUIRY, MENU_PROFILE_ADVANCED);
-		$this->add_lapp_function(1, _('Assistive Headcount &Review'), 'hrm/inquiry/pay_ai_assistant.php?', 'SA_HRMREPORTS', MENU_INQUIRY, MENU_PROFILE_ADVANCED);
+		if (\Notrinos\Core\AssistiveFeatures::enabled()) {
+			require_once __DIR__.'/payroll/payroll_assistant_operational_contract.inc';
+			if (!pay_ai_001_force_disabled() && !pay_ai_001_company_opted_out())
+				$this->add_lapp_function(1, _('Assistive Headcount &Review'), 'hrm/inquiry/pay_ai_assistant.php?', 'SA_HRMREPORTS', MENU_INQUIRY, MENU_PROFILE_ADVANCED);
+		}
 
 		$this->add_rapp_function(1, _('Employee &Directory'),       'hrm/inquiry/employee_directory.php?',                 'SA_EMPLOYEEREP',      MENU_INQUIRY);
 		$this->add_rapp_function(1, _('Employee &History'),         'hrm/inquiry/employee_history.php?',                   'SA_EMPHISTORY',       MENU_INQUIRY, MENU_PROFILE_STANDARD);

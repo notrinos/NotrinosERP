@@ -27,7 +27,6 @@ if (file_exists(dirname(__FILE__) . '/../AI/AIAssistantAdapter.php')) {
     require_once dirname(__FILE__) . '/../AI/AIAssistantAdapter.php';
     require_once dirname(__FILE__) . '/../AI/AIResult.php';
     require_once dirname(__FILE__) . '/../AI/RuleBasedProvider.php';
-    require_once dirname(__FILE__) . '/../AI/ExternalLLMProvider.php';
 }
 
 /**
@@ -61,13 +60,12 @@ class FormulaDesigner_API_DesignerAIApi
 
         $action = isset($_REQUEST['action']) ? (string)$_REQUEST['action'] : '';
 
-        // Initialize AI assistant
-        FormulaDesigner_AI_AIAssistantAdapter::initialize();
-
         // Check if AI features are enabled
         if (!FormulaDesigner_AI_AIAssistantAdapter::isEnabled()) {
             self::respondError('AI features are currently disabled.', 403);
         }
+
+        FormulaDesigner_AI_AIAssistantAdapter::initialize(new FormulaDesigner_AI_RuleBasedProvider());
 
         switch ($action) {
             case 'nl_to_formula':

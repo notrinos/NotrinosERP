@@ -82,7 +82,7 @@ function pay_ai_001_execute_deterministic_assistance($database_version, $capabil
 {
     $error = null;
     if (!pay_ai_001_deterministic_runtime_allowed_for_database_version($database_version)) { $error = 'assistive_runtime_not_accepted'; return false; }
-    if (version_compare((string)$database_version, '1.0.934', '>=') && !pay_ai_001_operational_runtime_allowed_for_database_version($database_version)) {
+    if (pay_ai_001_force_disabled() || pay_ai_001_company_opted_out()) {
         $error = pay_ai_001_company_opted_out() ? 'assistive_company_opted_out' : 'assistive_runtime_globally_disabled';
         return false;
     }

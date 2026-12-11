@@ -46,8 +46,8 @@ display_note(_('This screen compares only the total active headcount from the he
 start_form(); hidden('_token', ensure_csrf_token()); hidden('pai_action', 'analyze');
 start_table(TABLESTYLE2);
 echo '<tr><td>'._('Capability:').'</td><td><select name="capability"><option value="anomaly_ranking">'._('Anomaly ranking').'</option><option value="variance_explanation">'._('Variance explanation').'</option></select></td></tr>';
-date_row(_('Current as-at date:'), 'current_date', isset($_POST['current_date']) ? $_POST['current_date'] : Today());
-date_row(_('Baseline as-at date:'), 'baseline_date', isset($_POST['baseline_date']) ? $_POST['baseline_date'] : add_days(Today(), -30));
+date_row(_('Current as-at date:'), 'current_date');
+date_row(_('Baseline as-at date:'), 'baseline_date', null, null, -30);
 end_table(1); submit_center('run_pay_ai_assistant', _('Run Assistive Analysis')); end_form();
 
 if (is_array($analysis)) {

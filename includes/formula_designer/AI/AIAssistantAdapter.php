@@ -104,7 +104,7 @@ class FormulaDesigner_AI_AIAssistantAdapter
      */
     public static function isEnabled()
     {
-        return self::$enabled;
+        return self::$enabled && \Notrinos\Core\AssistiveFeatures::enabled();
     }
 
     /**
@@ -114,7 +114,7 @@ class FormulaDesigner_AI_AIAssistantAdapter
      */
     public static function isAvailable()
     {
-        if (!self::$enabled) {
+        if (!self::isEnabled()) {
             return false;
         }
         return self::getProvider()->isAvailable();
@@ -369,9 +369,9 @@ class FormulaDesigner_AI_AIAssistantAdapter
      */
     private static function ensureAvailable()
     {
-        if (!self::$enabled) {
+        if (!self::isEnabled()) {
             throw new RuntimeException(
-                'AI features are currently disabled. Enable them in the designer settings.'
+                'AI features are currently disabled.'
             );
         }
 

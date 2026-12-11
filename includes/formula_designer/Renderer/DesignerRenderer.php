@@ -93,7 +93,9 @@ class FormulaDesigner_Renderer_DesignerRenderer
         $parts[] = $this->renderFunctionPalette($function_sections, $function_api_url);
         $parts[] = $this->renderPropertyPanel();
         $parts[] = $this->renderTemplateBrowser();
-        $parts[] = $this->renderAIPanel();
+        if (\Notrinos\Core\AssistiveFeatures::enabled()) {
+            $parts[] = $this->renderAIPanel();
+        }
         $parts[] = '</div>';
         $parts[] = $editor_renderer->renderSourceTextarea(
             $textarea_name,
@@ -149,9 +151,11 @@ class FormulaDesigner_Renderer_DesignerRenderer
         $parts[] = '<div class="fd-toolbar-group fd-toolbar-group--templates">';
         $parts[] = '<button type="button" class="fd-toolbar-action fd-toolbar-action--template" data-action="toggle-template-browser" aria-label="Browse templates and favorites" title="Templates &amp; Favorites">📋</button>';
         $parts[] = '</div>';
-        $parts[] = '<div class="fd-toolbar-group fd-toolbar-group--ai">';
-        $parts[] = '<button type="button" class="fd-toolbar-action fd-toolbar-action--ai" data-action="toggle-ai-panel" aria-label="Open AI assistant" title="AI Formula Assistant">🤖 AI</button>';
-        $parts[] = '</div>';
+        if (\Notrinos\Core\AssistiveFeatures::enabled()) {
+            $parts[] = '<div class="fd-toolbar-group fd-toolbar-group--ai">';
+            $parts[] = '<button type="button" class="fd-toolbar-action fd-toolbar-action--ai" data-action="toggle-ai-panel" aria-label="Open AI assistant" title="AI Formula Assistant">🤖 AI</button>';
+            $parts[] = '</div>';
+        }
         $parts[] = '<div class="fd-toolbar-group fd-toolbar-group--zoom">';
         $parts[] = '<button type="button" class="fd-toolbar-action" data-action="zoom-out" aria-label="Zoom out">-</button>';
         $parts[] = '<button type="button" class="fd-toolbar-action fd-toolbar-action--ghost" data-action="reset-zoom" aria-label="Reset zoom">';
