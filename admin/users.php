@@ -31,13 +31,14 @@ function can_process($new) {
 		set_focus('login_id');
 		return false;
 	}
-	if ($new || (!$new && ($_POST['password'] != ''))) {
-		if (strlen($_POST['password']) < 4) {
+	$password = get_post('password');
+	if ($new || $password !== '') {
+		if (!is_string($password) || strlen($password) < 4) {
 			display_error( _('The password entered must be at least 4 characters long.'));
 			set_focus('password');
 			return false;
 		}
-		if (strstr($_POST['password'], $_POST['login_id']) != false) {
+		if (strstr($password, $_POST['login_id']) != false) {
 			display_error( _('The password cannot contain the user login.'));
 			set_focus('password');
 			return false;
@@ -83,11 +84,15 @@ function user_inactive_control_cell($id, $value) {
 
 if (($Mode=='ADD_ITEM' || $Mode=='UPDATE_ITEM') && check_csrf_token()) {
 
-	if (can_process($Mode == 'ADD_ITEM')) {
-		if ($selected_id != -1) {
+	$is_new_user = $selected_id == -1;
+	if (can_process($is_new_user)) {
+		if ($is_new_user !== ($Mode == 'ADD_ITEM')) {
+			display_error(_('The selected user does not match the requested action. Please reload the page.'));
+		}
+		elseif (!$is_new_user) {
 			$updated = update_user_prefs($selected_id, get_post(array('login_id', 'real_name', 'phone', 'email', 'role_id', 'language', 'print_profile', 'rep_popup' => 0, 'pos')));
 
-			if ($updated && $_POST['password'] != '')
+			if ($updated && get_post('password') !== '')
 				$updated = administrator_reset_user_password(user_company(), $selected_id, $_POST['login_id'], $_POST['password']) !== false;
 
 			if ($updated) {
