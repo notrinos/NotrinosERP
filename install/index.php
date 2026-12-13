@@ -130,7 +130,7 @@ function do_install() {
 	if (!install_database_reset_confirmed($_SESSION['inst_set']))
 		return false;
 	$coa = $_SESSION['inst_set']['coa'];
-	if (!is_file($path_to_root.'/sql/'.$coa) || !is_readable($path_to_root.'/sql/'.$coa)) {
+	if (!company_chart_available($coa)) {
 		display_error(_('The selected chart of accounts SQL file cannot be read.'));
 		return false;
 	}
@@ -173,11 +173,10 @@ function do_install() {
 			display_error(_('Cannot initialize protected audit signing for this new company.'));
 			return false;
 		}
-		$admin = get_user_by_login('admin');
-		update_user_prefs($admin['id'], array(
-			'language' => $con['lang'], 
-			'password' => md5($con['pass']),
-			'login_id' => $con['admin']));
+		if (!initialize_company_administrator($_POST['pass'], $con['admin'], $con['lang'])) {
+			display_error(_('Cannot initialize the company administrator.'));
+			return false;
+		}
 
 		if (!copy($path_to_root.'/config.default.php', $path_to_root.'/config.php')) {
 			display_error(_("Cannot save system configuration file 'config.php'."));
@@ -300,15 +299,15 @@ elseif (isset($_POST['set_admin'])) {
 		display_error(_('Company name cannot be empty.'));
 		set_focus('name');
 	}
-	elseif (get_post('admin') == '') {
+	elseif (!is_string(get_post('admin')) || trim(get_post('admin')) === '') {
 		display_error(_('Company admin name cannot be empty.'));
 		set_focus('admin');
 	}
-	elseif (get_post('pass') == '') {
+	elseif (!is_string(get_post('pass')) || trim(get_post('pass')) === '') {
 		display_error(_('Company admin password cannot be empty.'));
 		set_focus('pass');
 	}
-	elseif (get_post('pass') != get_post('repass')) {
+	elseif (get_post('pass') !== get_post('repass')) {
 		display_error(_('Company admin passwords differ.'));
 		unset($_POST['pass'],$_POST['repass']);
 		set_focus('pass');
@@ -317,7 +316,6 @@ elseif (isset($_POST['set_admin'])) {
 
 		$_SESSION['inst_set'] = array_merge($_SESSION['inst_set'], array(
 			'coa' => $_POST['coa'],
-			'pass' => $_POST['pass'],
 			'name' => $_POST['name'],
 			'admin' => $_POST['admin'],
 			'lang' => $_POST['lang']
@@ -405,8 +403,8 @@ switch(@$_POST['Page']) {
 		start_table(TABLESTYLE);
 		text_row_ex(_('Company Name:'), 'name', 30);
 		text_row_ex(_('Admin Login:'), 'admin', 30);
-		password_row(_('Admin Password:'), 'pass', @$_POST['pass']);
-		password_row(_('Reenter Password:'), 'repass', @$_POST['repass']);
+		password_row(_('Admin Password:'), 'pass', '');
+		password_row(_('Reenter Password:'), 'repass', '');
 		coa_list_row(_('Select Chart of Accounts:'), 'coa');
 		languages_list_row(_('Select Default Language:'), 'lang');
 		end_table(1);

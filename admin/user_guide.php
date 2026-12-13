@@ -25,39 +25,41 @@ if ($guide !== null && $current === null)
 	http_response_code(404);
 
 $help_context = 'Help';
-page($current ? sprintf(_('%s User Guide'), $current[0]) : _('User Guides'));
+$translate = ModuleGuides::translator();
+page($current ? sprintf($translate(_('%s User Guide')), $translate($current[0])) : $translate(_('User Guides')));
 
 if ($guide !== null && $current === null)
-	display_note(_('This guide is unavailable for the current company.'));
+	display_note($translate(_('This guide is unavailable for the current company.')));
 
 if ($current) {
-	display_note(html_specials_encode($current[1]));
-	echo '<h3>'._('Workflow').'</h3><ul>';
+	display_note(html_specials_encode($translate($current[1])));
+	echo '<h3>'.html_specials_encode($translate(_('Workflow'))).'</h3><ul>';
 	foreach ($current[2] as [$label, $target, $areas, $instruction]) {
-		$link = html_specials_encode($label);
+		$link = html_specials_encode($translate($label));
 		if (!array_filter((array)$areas, static fn($area) => !user_check_access($area))) {
 			$href = $path_to_root.'/'.$target.(strpos($target, '?') === false ? '?' : '&').'sel_app='.rawurlencode($guide);
 			$link = "<a href='".html_specials_encode($href)."'>".$link.'</a>';
 		}
-		echo '<li><strong>'.$link.'</strong><p>'.html_specials_encode($instruction).'</p></li>';
+		echo '<li><strong>'.$link.'</strong><p>'.html_specials_encode($translate($instruction)).'</p></li>';
 	}
 	echo '</ul>';
 } else {
-	display_note(_('Choose an application to see its workflow and links to the pages you can open.'));
+	display_note($translate(_('Choose an application to see its workflow and links to the pages you can open.')));
 }
 
-echo '<h3>'._('Application guides').'</h3><ul>';
+echo '<h3>'.html_specials_encode($translate(_('Application guides'))).'</h3><ul>';
 foreach ($applications as $application_id => $application) {
 	if (!isset($guides[$application_id]))
 		continue;
 	$module_guide = $guides[$application_id];
 	if (is_string($module_guide)) {
 		echo "<li><a href='".html_specials_encode($path_to_root.'/'.$module_guide)."'>"
-			.html_specials_encode(access_string($application->name, true)).'</a></li>';
+			.html_specials_encode($translate(access_string($application->name, true))).'</a></li>';
 	} elseif ($application_id === $guide && $current) {
-		echo "<li aria-current='page'>".html_specials_encode($current[0]).'</li>';
+		echo "<li aria-current='page'>".html_specials_encode($translate($current[0])).'</li>';
 	} else {
-		echo "<li><a href='user_guide.php?guide=".rawurlencode($application_id)."'>".html_specials_encode($module_guide[0]).'</a></li>';
+		echo "<li><a href='user_guide.php?guide=".rawurlencode($application_id)."'>"
+			.html_specials_encode($translate($module_guide[0])).'</a></li>';
 	}
 }
 echo '</ul>';

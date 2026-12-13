@@ -562,7 +562,18 @@ function void_gl_trans($type, $trans_id, $nested=false) {
 
 function clear_gl_trans($type, $trans_id, $nested=false) {
     return dimension_financial_reference_group('gl_trans',$type,$trans_id,function($row) {
-        foreach (array('warranty_provision_log'=>'gl_trans_id','hrm_pay_gl_001_gl_posting_lines'=>'gl_counter') as $owner=>$column) {
+        $owners = array('warranty_provision_log'=>'gl_trans_id');
+        $journal_links = db_query('SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE()'
+            ." AND TABLE_NAME='".TB_PREF."hrm_pay_gl_001_gl_posting_lines'");
+        if (!$journal_links) return false;
+        if (db_num_rows($journal_links)) {
+            $owners['hrm_pay_gl_001_gl_posting_lines'] = 'gl_counter';
+        } else {
+            // Only a fresh Core installation may omit the advanced journal links.
+            $cutovers = db_query('SELECT 1 FROM '.TB_PREF.'hrm_pay_gl_001_cutovers LIMIT 1');
+            if (!$cutovers || db_num_rows($cutovers) || !\Notrinos\Payroll\PayrollPro::coreWithoutResultGovernance()) return false;
+        }
+        foreach ($owners as $owner=>$column) {
             $rows=db_query('SELECT '.$column.' FROM '.TB_PREF.$owner.' WHERE '.$column.'='.(int)$row['counter'].' FOR UPDATE');
             if (!$rows || db_fetch_row($rows)) return false;
         }

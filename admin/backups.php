@@ -16,6 +16,14 @@ include_once($path_to_root.'/includes/session.inc');
 include_once($path_to_root.'/includes/ui.inc');
 include_once($path_to_root.'/admin/db/maintenance_db.inc');
 
+/** Keep the session's HTML formatter out of SQL previews and binary downloads. */
+function prepare_backup_response() {
+	while (ob_get_level())
+		ob_end_clean();
+	header('Cache-Control: private, no-store, max-age=0');
+	header('X-Content-Type-Options: nosniff');
+}
+
 if (get_post('view')) {
 	if (!get_post('backups'))
 		display_error(_('Select backup file first.'));
@@ -24,16 +32,24 @@ if (get_post('view')) {
 		if (in_ajax()) 
 			$Ajax->popup($filename);
 		else {
+			prepare_backup_response();
 			header('Content-type: text/plain');
-			header('Content-Length: '.filesize($filename));
 			header('Content-Disposition: inline; filename='.basename($filename));
 
 			if (substr($filename, -3, 3) == '.gz')
 				header('Content-Encoding: gzip');
-			if (substr($filename, -4, 4) == '.zip')
-				echo db_unzip('', $filename);
-			else
+			if (str_ends_with(strtolower($filename), '.zip')) {
+				$sql = db_unzip('', $filename);
+				if ($sql === false) {
+					http_response_code(422);
+					exit(_('The ZIP backup could not be read.'));
+				}
+				header('Content-Length: '.strlen($sql));
+				echo $sql;
+			} else {
+				header('Content-Length: '.filesize($filename));
 				readfile($filename);
+			}
 			exit();
 		}
 	}
@@ -101,7 +117,7 @@ function get_backup_file_combo() {
 function compress_list_row($label, $name, $value=null) {
 	$ar_comps = array('no'=>_('No'));
 
-	if (function_exists('gzcompress'))
+	if (class_exists('ZipArchive'))
 		$ar_comps['zip'] = 'zip';
 	if (function_exists('gzopen'))
 		$ar_comps['gzip'] = 'gzip';
@@ -117,6 +133,7 @@ function download_file($filename) {
 		return false;
 	}
 	$saveasname = basename($filename);
+	prepare_backup_response();
 	header('Content-type: application/octet-stream');
 	header('Content-Length: '.filesize($filename));
 	header('Content-Disposition: attachment; filename="'.$saveasname.'"');

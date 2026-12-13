@@ -39,6 +39,7 @@ class GeneralLedgerApp extends application {
 			$this->add_lapp_function(1, _('Cost & Profit &Tracking Overview'), 'tracking/overview.php?', 'SA_DIMTRANSVIEW', MENU_INQUIRY, MENU_PROFILE_STANDARD);
 
 		$this->add_rapp_function(1, _('Trial &Balance'), 'gl/inquiry/gl_trial_balance.php?', 'SA_GLANALYTIC', MENU_INQUIRY);
+		$this->add_rapp_function(1, _('&Group Trial Balance'), 'gl/inquiry/group_trial_balance.php?', 'SA_GL_CONSOLIDATION', MENU_INQUIRY, MENU_PROFILE_STANDARD);
 		$this->add_rapp_function(1, _('Balance &Sheet Drilldown'), 'gl/inquiry/balance_sheet.php?', 'SA_GLANALYTIC', MENU_INQUIRY);
 		$this->add_rapp_function(1, _('&Profit and Loss Drilldown'), 'gl/inquiry/profit_loss.php?', 'SA_GLANALYTIC', MENU_INQUIRY);
 		$this->add_rapp_function(1, _('Banking &Reports'), 'reporting/reports_main.php?Class=5', 'SA_BANKREP', MENU_REPORT);

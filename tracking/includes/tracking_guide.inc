@@ -20,8 +20,7 @@ include_once(dirname(__DIR__, 2).'/includes/tracking/tracking_terms.inc');
  *  - it writes nothing and reads no company figure (no query, no preference);
  *  - it never grants access: a topic shows a link only for a page the user can open, using the same view decision as the home page,
  *    and the target page still performs its own check;
- *  - every sentence is wrapped in `_()` so a translation of the application translates the guide with it. The only language shipped
- *    with this release is English (`lang/installed_languages.inc`), so the guide ships in English; no machine translation was produced.
+ *  - every sentence is wrapped in `_()` and covered by the bundled Vietnamese guide catalog.
  *
  * The contract suite proves that every page of the hub catalog has a topic, that every topic that names a page names a real one, and
  * that the guide states the rules the figures depend on (revenue and costs signs, whole-month budget, held-back allocation, advisory
@@ -300,48 +299,52 @@ function dimension_guide_page_states($view)
  *
  * @param array $topics Result of dimension_guide_catalog()
  * @param array $states Result of dimension_guide_page_states()
+ * @param callable|null $translate Optional translation fallback for visible guide text.
  * @return void
  */
-function display_dimension_guide($topics, $states)
+function display_dimension_guide($topics, $states, $translate = null)
 {
 	global $path_to_root;
 	$h = function ($text) { return htmlspecialchars($text, ENT_QUOTES, 'UTF-8'); };
+	$translate = $translate ?? static fn($text) => $text;
+	$label = static fn($text) => $h($translate($text));
 
-	display_heading2(_('In this guide'));
+	display_heading2($label(_('In this guide')));
 	echo '<ul>';
 	foreach ($topics as $topic)
-		echo "<li><a href='#guide_".$h($topic['id'])."'>".$h($topic['title']).'</a></li>';
+		echo "<li><a href='#guide_".$h($topic['id'])."'>".$label($topic['title']).'</a></li>';
 	echo "</ul>\n";
 
 	foreach ($topics as $topic) {
 		echo "<a name='guide_".$h($topic['id'])."'></a>";
-		display_heading2($h($topic['title']));
-		echo '<p>'.$h($topic['summary'])."</p>\n";
+		display_heading2($label($topic['title']));
+		echo '<p>'.$label($topic['summary'])."</p>\n";
 		if (isset($states[$topic['id']])) {
 			$state = $states[$topic['id']];
 			if ($state['state'] === 'open' || $state['state'] === 'partial') {
-				echo "<p><a href='".$path_to_root.'/'.$h($state['url'])."'><b>".$h(sprintf(_('Open %s'), $state['title'])).'</b></a>';
+				echo "<p><a href='".$path_to_root.'/'.$h($state['url'])."'><b>"
+					.$h(sprintf($translate(_('Open %s')), $translate($state['title']))).'</b></a>';
 				if ($state['state'] === 'partial')
-					echo ' - '.$h(sprintf(_('To see figures you also need: %s.'), implode('; ', $state['missing'])));
+					echo ' - '.$h(sprintf($translate(_('To see figures you also need: %s.')), implode('; ', array_map($translate, $state['missing']))));
 				echo "</p>\n";
 			}
 			elseif ($state['state'] === 'denied')
-				echo '<p><i>'.$h(_('This page is not in your role.')).'</i></p>'."\n";
+				echo '<p><i>'.$label(_('This page is not in your role.')).'</i></p>'."\n";
 			else
-				echo '<p><i>'.$h(_('This page is switched off for new entries.')).'</i></p>'."\n";
+				echo '<p><i>'.$label(_('This page is switched off for new entries.')).'</i></p>'."\n";
 			if ($state['held'])
-				echo '<p><b>'.$h(_('Held back from the first release: it posts to the ledger and awaits a second pilot.')).'</b></p>'."\n";
+				echo '<p><b>'.$label(_('Held back from the first release: it posts to the ledger and awaits a second pilot.')).'</b></p>'."\n";
 		}
 		if (count($topic['use'])) {
-			echo '<b>'.$h(_('How to use it')).'</b><ol>';
+			echo '<b>'.$label(_('How to use it')).'</b><ol>';
 			foreach ($topic['use'] as $line)
-				echo '<li>'.$h($line).'</li>';
+				echo '<li>'.$label($line).'</li>';
 			echo "</ol>\n";
 		}
 		if (count($topic['watch'])) {
-			echo '<b>'.$h(_('Read it carefully')).'</b><ul>';
+			echo '<b>'.$label(_('Read it carefully')).'</b><ul>';
 			foreach ($topic['watch'] as $line)
-				echo '<li>'.$h($line).'</li>';
+				echo '<li>'.$label($line).'</li>';
 			echo "</ul>\n";
 		}
 		foreach (array('terms', 'questions') as $kind) {
@@ -349,7 +352,7 @@ function display_dimension_guide($topics, $states)
 				continue;
 			echo '<dl>';
 			foreach ($topic[$kind] as $term => $text)
-				echo '<dt><b>'.$h($term).'</b></dt><dd>'.$h($text).'</dd>';
+				echo '<dt><b>'.$label($term).'</b></dt><dd>'.$label($text).'</dd>';
 			echo "</dl>\n";
 		}
 	}

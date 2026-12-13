@@ -36,6 +36,8 @@ class CrmApp extends application {
 				_('Assign a follow-up so the person responsible knows when to contact the prospect.')],
 			[_('Pipeline View'), 'crm/inquiry/pipeline_view.php', 'SA_CRM_PIPELINE',
 				_('Review open opportunities by stage and follow up on stalled deals.')],
+			[_('Service Tickets'), 'crm/manage/service_tickets.php', 'SA_CRM_SERVICETICKETS',
+				_('Open a ticket for a customer, assign it to an agent and record progress or the resolution in its history.')],
 		]];
 	}
 
@@ -53,6 +55,7 @@ class CrmApp extends application {
 		$this->add_lapp_function(0, _('New &Opportunity'),             'crm/transactions/opportunity_entry.php?',             'SA_CRM_OPPORTUNITY',  MENU_TRANSACTION);
 		$this->add_lapp_function(0, _('&Schedule Activity'),           'crm/transactions/schedule_activity.php?',             'SA_CRM_ACTIVITY',     MENU_TRANSACTION);
 		$this->add_lapp_function(0, _('&Convert Lead'),                'crm/transactions/convert_lead.php?',                  'SA_CRM_LEAD',         MENU_TRANSACTION);
+		$this->add_lapp_function(0, _('Service &Tickets'), 'crm/manage/service_tickets.php?', 'SA_CRM_SERVICETICKETS', MENU_TRANSACTION);
 
 		$this->add_rapp_function(0, _('New C&ampaign'),                'crm/transactions/campaign_entry.php?',                'SA_CRM_CAMPAIGN',     MENU_TRANSACTION, MENU_PROFILE_STANDARD);
 		if ($use_sales_agreements)

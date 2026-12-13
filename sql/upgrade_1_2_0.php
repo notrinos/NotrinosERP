@@ -1,4 +1,6 @@
 <?php
+use Notrinos\Core\Audit\ArchivedBusinessRow;
+use Notrinos\Payroll\RunHistory;
 use Notrinos\Security\AreaCode;
 /**
  * Official NotrinosERP 1.1.0 to 1.2.0 release upgrade, one company per run from the Software Upgrade screen.
@@ -13,6 +15,7 @@ use Notrinos\Security\AreaCode;
  *  - roles that can edit security roles get the areas and sections a fresh install gives the System Administrator;
  *  - CRM contracts of existing customers are copied into Sales Agreements of type Contract (decision D-17).
  *  - existing companies keep their Payroll-Pro schema and enter the release with the package active (decision D-07).
+ *  - historical Talent receipts and retired stock material and overtime budget records move to the signed audit chain.
  *
  * Release packaging: ship this file and upgrade_1_2_0.sql in sql/ with no other upgrade_*.php there, and set
  * $db_version and $src_version in version.php and version_id in sql/en_US-new.sql and sql/en_US-demo.sql to 1.2.0.
@@ -20,6 +23,108 @@ use Notrinos\Security\AreaCode;
  */
 class fa_patch_release_1_2_0 extends fa_patch
 {
+    private const TALENT_RECEIPT_FIELDS = array('export_audit_id', 'company_id', 'actor_user_id', 'scope_code',
+        'subject_reference_sha256', 'format_code', 'row_count', 'export_sha256', 'created_at');
+    private const RUN_HISTORY = [
+        'hrm_pay_core_009_lease_events' => 'lease',
+        'hrm_pay_core_009_attempts' => 'attempt',
+        'hrm_pay_core_009_checkpoints' => 'checkpoint',
+        'hrm_pay_core_009_transitions' => 'transition',
+        'hrm_pay_core_009_quarantine' => 'quarantine',
+        'hrm_pay_core_009_recovery_evidence' => 'recovery',
+    ];
+    private const RETIRED_BUSINESS_TABLES = [
+        'hrm_pay_core_009_lease_events' => [
+            'lease_event_id', 'run_id', 'event_kind', 'worker_sha256',
+            'lease_token_sha256', 'acquired_at', 'expires_at', 'lease_event_sha256',
+            'created_by', 'created_at',
+        ],
+        'hrm_pay_core_009_attempts' => [
+            'attempt_id', 'run_id', 'run_item_id', 'attempt_no',
+            'command_key', 'worker_sha256', 'predecessor_state_sha256', 'outcome',
+            'result_sha256', 'error_code', 'evidence_sha256', 'attempt_sha256',
+            'executed_by', 'created_at',
+        ],
+        'hrm_pay_core_009_checkpoints' => [
+            'checkpoint_id', 'run_id', 'checkpoint_no', 'completed_items',
+            'failed_items', 'quarantined_items', 'item_set_sha256', 'state_sha256',
+            'evidence_sha256', 'checkpoint_sha256', 'created_by', 'created_at',
+        ],
+        'hrm_pay_core_009_transitions' => [
+            'transition_id', 'run_id', 'from_state', 'to_state',
+            'expected_version', 'resulting_version', 'command_key', 'predecessor_state_sha256',
+            'resulting_state_sha256', 'transition_sha256', 'actor_id', 'created_at',
+        ],
+        'hrm_pay_core_009_quarantine' => [
+            'quarantine_id', 'run_id', 'run_item_id', 'attempt_sha256',
+            'reason_code', 'evidence_sha256', 'quarantine_sha256', 'quarantined_by',
+            'created_at',
+        ],
+        'hrm_pay_core_009_recovery_evidence' => [
+            'recovery_evidence_id', 'run_id', 'action_token', 'predecessor_state_sha256',
+            'evidence_sha256', 'recovery_sha256', 'executed_by', 'created_at',
+        ],
+        'hrm_pay_ai_001_reviews' => ['ai_review_id', 'company_id', 'ai_output_id', 'reviewer_user_id',
+            'disposition_code', 'reason_sha256', 'false_positive', 'appeal_requested', 'review_sha256',
+            'reviewed_at', 'created_at'],
+        'hrm_comp_legacy_projection_receipts' => ['projection_receipt_id', 'award_receipt_id', 'employee_id',
+            'basic_element_id', 'employee_salary_id', 'effective_date', 'amount', 'source_sha256',
+            'projection_sha256', 'created_by', 'created_at'],
+        'hrm_anl_001_drilldown_authorizations' => ['drilldown_authorization_id', 'company_id',
+            'query_audit_id', 'metric_definition_id', 'purpose_code', 'field_scope_sha256',
+            'object_scope_sha256', 'reviewer_user_id', 'approver_user_id', 'decision_code', 'expires_at',
+            'authorization_sha256', 'authorized_at', 'created_at'],
+        'hrm_payroll_legacy_period_mapping_reviews' => ['mapping_review_id', 'legacy_period_id',
+            'source_period_sha256', 'review_status', 'ambiguity_codes', 'calendar_resolution',
+            'group_resolution', 'legal_entity_resolution', 'currency_resolution', 'reviewed_by',
+            'reviewed_at', 'review_sha256', 'created_at'],
+        // Children precede parents to keep the source relationships intact until the archive is verified.
+        'hrm_payroll_relationship_migration_receipts' => ['relationship_receipt_id', 'relationship_plan_id',
+            'relationship_approval_id', 'payroll_relationship_id', 'relationship_member_id', 'enrollment_id',
+            'receipt_sha256', 'executor_id', 'executed_at'],
+        'hrm_payroll_relationship_migration_approvals' => ['relationship_approval_id', 'relationship_plan_id',
+            'relationship_plan_sha256', 'evidence_sha256', 'approval_sha256', 'checker_id', 'approved_at'],
+        'hrm_payroll_relationship_migration_plans' => ['relationship_plan_id', 'worker_id', 'employment_id',
+            'assignment_id', 'legal_entity_id', 'group_version_id', 'effective_from', 'effective_to',
+            'source_identity_sha256', 'relationship_plan_sha256', 'maker_id', 'created_at'],
+        'hrm_time_overtime_payroll_mappings' => ['mapping_id', 'legal_entity_id', 'qualification_category',
+            'effective_from', 'effective_to', 'element_version_id', 'input_definition_id', 'unit_token',
+            'predecessor_mapping_id', 'mapping_sha256', 'created_by', 'created_at'],
+        'hrm_time_overtime_payroll_receipts' => ['receipt_id', 'qualification_id', 'mapping_id',
+            'payroll_period_id', 'calendar_period_id', 'payroll_relationship_id', 'assignment_id',
+            'approved_input_id', 'approved_input_sha256', 'adapter_version', 'command_key',
+            'receipt_sha256', 'executed_by', 'created_at'],
+        'hrm_time_overtime_qualifications' => ['qualification_id', 'policy_id', 'policy_sha256',
+            'approval_id', 'reviewed_entry_id', 'worker_id', 'employment_id', 'assignment_id',
+            'legal_entity_id', 'payroll_relationship_id', 'request_receipt_id', 'work_date',
+            'source_minutes', 'daily_approved_minutes', 'weekly_approved_minutes', 'scheduled_minutes',
+            'is_weekend', 'is_holiday', 'is_rest_day', 'day_context_sha256', 'qualified_minutes',
+            'qualification_status', 'qualification_category', 'reason_token', 'input_sha256',
+            'predecessor_qualification_id', 'qualification_sha256', 'qualified_by', 'created_at'],
+        'hrm_time_payroll_input_mappings' => ['mapping_id', 'legal_entity_id', 'allocation_category',
+            'effective_from', 'effective_to', 'element_version_id', 'input_definition_id', 'unit_token',
+            'predecessor_mapping_id', 'mapping_sha256', 'created_by', 'created_at'],
+        'hrm_time_payroll_input_receipts' => ['receipt_id', 'approval_id', 'allocation_id', 'mapping_id',
+            'payroll_period_id', 'calendar_period_id', 'payroll_relationship_id', 'assignment_id',
+            'approved_input_id', 'approved_input_sha256', 'adapter_version', 'command_key',
+            'receipt_sha256', 'executed_by', 'created_at'],
+        'overtime_budget' => ['budget_id', 'fiscal_year', 'month', 'budget_hours', 'budget_amount'],
+        'stock_material' => ['id', 'name', 'description', 'inactive'],
+    ];
+    private const LEGACY_SCOPE_MAPPING = [
+        'hrm_pay_core_009_lease_events' => [['hrm_pay_core_009_runs', 'run_id']],
+        'hrm_pay_core_009_attempts' => [['hrm_pay_core_009_runs', 'run_id']],
+        'hrm_pay_core_009_checkpoints' => [['hrm_pay_core_009_runs', 'run_id']],
+        'hrm_pay_core_009_transitions' => [['hrm_pay_core_009_runs', 'run_id']],
+        'hrm_pay_core_009_quarantine' => [['hrm_pay_core_009_runs', 'run_id']],
+        'hrm_pay_core_009_recovery_evidence' => [['hrm_pay_core_009_runs', 'run_id']],
+        'hrm_comp_legacy_projection_receipts' => [['hrm_comp_award_receipts', 'award_receipt_id'],
+            ['hrm_comp_award_commands', 'award_command_id']],
+        'hrm_payroll_relationship_migration_receipts' => [['hrm_payroll_relationship_migration_plans', 'relationship_plan_id']],
+        'hrm_payroll_relationship_migration_approvals' => [['hrm_payroll_relationship_migration_plans', 'relationship_plan_id']],
+        'hrm_time_payroll_input_receipts' => [['hrm_time_payroll_input_mappings', 'mapping_id']],
+        'hrm_time_overtime_payroll_receipts' => [['hrm_time_overtime_payroll_mappings', 'mapping_id']],
+    ];
     public $previous = '1.1.0';
     public $version = '1.2.0';
     public $description = 'Upgrade official NotrinosERP 1.1.0 to 1.2.0.';
@@ -139,6 +244,27 @@ class fa_patch_release_1_2_0 extends fa_patch
      */
     function verify_starting_schema($sql)
     {
+        $receipt_columns = $this->table_columns('hrm_tal_001_export_audit');
+        if ($receipt_columns === false || count($receipt_columns) !== count(self::TALENT_RECEIPT_FIELDS)
+            || array_diff(self::TALENT_RECEIPT_FIELDS, array_keys($receipt_columns)))
+            return $this->log_error('The legacy Talent export receipt table does not have its 1.1.0 fields.');
+        $earlier_retirements = [];
+        foreach (self::RETIRED_BUSINESS_TABLES as $table => $fields) {
+            $columns = $this->table_columns($table);
+            if ($columns === false || array_keys($columns) !== $fields || $columns[$fields[0]]['Key'] !== 'PRI')
+                return $this->log_error('The retired company table '.$table.' does not have its 1.1.0 fields.');
+            $physical = $this->companies[$this->cur_company]['tbpref'].$table;
+            $earlier = !$earlier_retirements ? '' : ' AND NOT (TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN ('
+                .implode(', ', $earlier_retirements).'))';
+            $foreignKeys = $this->scalar('SELECT COUNT(*) FROM information_schema.KEY_COLUMN_USAGE'
+                .' WHERE REFERENCED_TABLE_SCHEMA=DATABASE() AND REFERENCED_TABLE_NAME='.db_escape($physical).$earlier);
+            $viewPattern = '(^|[^a-zA-Z0-9_])'.preg_quote($physical).'([^a-zA-Z0-9_]|$)';
+            $views = $this->scalar('SELECT COUNT(*) FROM information_schema.VIEWS'
+                .' WHERE TABLE_SCHEMA=DATABASE() AND VIEW_DEFINITION REGEXP '.db_escape($viewPattern));
+            if ($foreignKeys === false || (int)$foreignKeys !== 0 || $views === false || (int)$views !== 0)
+                return $this->log_error('Dependent foreign keys and views must be reviewed before retiring '.$table.'.');
+            $earlier_retirements[] = db_escape($physical);
+        }
         preg_match_all('/^CREATE TABLE `0_(\w+)`/m', $sql, $created);
         $this->new_tables = $created[1];
         foreach ($this->new_tables as $table) {
@@ -151,9 +277,9 @@ class fa_patch_release_1_2_0 extends fa_patch
             $columns = $this->table_columns($alter[1]);
             if ($columns === false)
                 return $this->log_error('The 1.1.0 table '.$alter[1].' is missing.');
-            preg_match_all('/\b(ADD COLUMN|MODIFY COLUMN|ADD KEY) `(\w+)`/', $alter[2], $changes, PREG_SET_ORDER);
+            preg_match_all('/\b(ADD COLUMN|MODIFY COLUMN|ADD (?:UNIQUE )?KEY) `(\w+)`/', $alter[2], $changes, PREG_SET_ORDER);
             foreach ($changes as $change) {
-                if ($change[1] === 'ADD KEY') {
+                if ($change[1] === 'ADD KEY' || $change[1] === 'ADD UNIQUE KEY') {
                     if ((int)$this->scalar('SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='
                         .db_escape($this->companies[$this->cur_company]['tbpref'].$alter[1]).' AND INDEX_NAME='.db_escape($change[2])) !== 0)
                         return $this->log_error('The 1.2.0 index '.$alter[1].'.'.$change[2].' already exists.');
@@ -378,6 +504,20 @@ class fa_patch_release_1_2_0 extends fa_patch
             if (!db_query($statement.($mariadb ? ', ALGORITHM=COPY' : '')))
                 return $this->log_error('A foreign key could not be added: '.$statement);
         }
+        // Stop an older worker from adding a legacy receipt between the copy and table retirement.
+        if (!db_query('CREATE TRIGGER '.$this->physical_name('talent_export_receipts_frozen')
+            .' BEFORE INSERT ON '.$this->physical_name('hrm_tal_001_export_audit')
+            ." FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Talent export receipts are being archived'"))
+            return $this->log_error('The legacy Talent export receipts could not be frozen for archiving.');
+        foreach (array_keys(self::RETIRED_BUSINESS_TABLES) as $table) {
+            foreach (['INSERT', 'UPDATE', 'DELETE'] as $operation) {
+                $trigger = 'archive_'.substr(hash('sha256', $table), 0, 16).'_'.strtolower($operation);
+                if (!db_query('CREATE TRIGGER '.$this->physical_name($trigger)
+                    .' BEFORE '.$operation.' ON '.$this->physical_name($table)
+                    ." FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Legacy business rows are being archived'"))
+                    return $this->log_error('The retired company table '.$table.' could not be frozen.');
+            }
+        }
         return true;
     }
 
@@ -506,8 +646,170 @@ class fa_patch_release_1_2_0 extends fa_patch
         return array($copied, $kept);
     }
 
+    /** Copy original receipt fields into the audit chain and reconcile the stored payloads before retirement. */
+    function archive_talent_export_receipts($company)
+    {
+        $source = db_query('SELECT '.implode(', ', self::TALENT_RECEIPT_FIELDS)
+            .' FROM '.TB_PREF.'hrm_tal_001_export_audit ORDER BY export_audit_id');
+        if (!$source)
+            return false;
+
+        $expected = hash_init('sha256');
+        $copied = 0;
+        while ($row = db_fetch_assoc($source)) {
+            // Preserve unsigned identifiers as decimal strings and record the original time separately from migration time.
+            $original = array_map('strval', $row);
+            $payload = domain_audit_canonical_json($original);
+            if ($payload === false || append_domain_audit_event(array(
+                'company_id' => (int)$company,
+                'entity_type' => 'talent_export_receipt',
+                'entity_key' => array('source_receipt_id' => $original['export_audit_id']),
+                'action' => 'hrm.talent.export.receipt.imported',
+                'reason_code' => 'legacy_talent_export_receipt',
+                'legacy_source' => 'hrm_tal_001_export_audit',
+                'restricted_diff' => $original,
+            )) === false)
+                return false;
+            hash_update($expected, $payload."\n");
+            $copied++;
+        }
+
+        $stored = db_query('SELECT restricted_diff FROM '.TB_PREF.'domain_audit_events'
+            .' WHERE company_id='.(int)$company." AND legal_entity_id=0 AND entity_type='talent_export_receipt'"
+            ." AND action='hrm.talent.export.receipt.imported' AND legacy_source='hrm_tal_001_export_audit'"
+            .' ORDER BY chain_sequence');
+        if (!$stored)
+            return false;
+        $actual = hash_init('sha256');
+        $verified = 0;
+        while ($row = db_fetch_assoc($stored)) {
+            hash_update($actual, $row['restricted_diff']."\n");
+            $verified++;
+        }
+        if ($copied !== $verified || !hash_equals(hash_final($expected), hash_final($actual)))
+            return false;
+        return $copied;
+    }
+
+    /** Preserve complete legacy rows as ordered signed chunks and verify the persisted bytes before retirement. */
+    private function archive_retired_business_tables($company, &$scopes, $signing_key)
+    {
+        $counts = [];
+        foreach (self::RETIRED_BUSINESS_TABLES as $table => $fields) {
+            // The schema is now utf8mb4. Binary results preserve those bytes across client character-set settings.
+            $columns = array_map(static fn ($field) => 'CAST(legacy.'.$field.' AS BINARY) AS '.$field, $fields);
+            $scope = in_array('legal_entity_id', $fields, true) ? 'legacy.legal_entity_id' : '0';
+            $join = '';
+            if (isset(self::LEGACY_SCOPE_MAPPING[$table])) {
+                $source_alias = 'legacy';
+                foreach (self::LEGACY_SCOPE_MAPPING[$table] as $index => [$owner, $key]) {
+                    $owner_alias = 'archive_scope_'.$index;
+                    $join .= ' LEFT JOIN '.$this->physical_name($owner).' '.$owner_alias
+                        .' ON '.$owner_alias.'.'.$key.'='.$source_alias.'.'.$key;
+                    $source_alias = $owner_alias;
+                }
+                $scope = $source_alias.'.legal_entity_id';
+            }
+            $source = db_query('SELECT '.implode(', ', $columns).', '.$scope.' AS archive_legal_entity'
+                .' FROM '.$this->physical_name($table).' legacy'.$join.' ORDER BY legacy.'.$fields[0]);
+            if (!$source)
+                return false;
+
+            $counts[$table] = 0;
+            $chunks_written = 0;
+            $expected = hash_init('sha256');
+            while ($row = db_fetch_assoc($source)) {
+                $scope_value = $row['archive_legal_entity'];
+                if ($scope_value === null || !ctype_digit((string)$scope_value))
+                    return $this->log_error('A legacy row in '.$table.' has no verifiable legal-entity scope.');
+                $legal_entity = (int)$scope_value;
+                unset($row['archive_legal_entity']);
+                $scopes[$legal_entity] = true;
+                $review_link = [];
+                if ($table === 'hrm_comp_legacy_projection_receipts') {
+                    if ($legal_entity <= 0 || !preg_match('/^[1-9][0-9]*$/D', (string)$row['employee_salary_id']))
+                        return $this->log_error('A historical salary projection has no verifiable salary link.');
+                    // Reserve the original salary link even if a deleted salary ID is later reused.
+                    $correlation = ArchivedBusinessRow::sourceLink($table, (string)$row['employee_salary_id']);
+                    if ($correlation === false)
+                        return false;
+                    $review_link = ['correlation_id'=>$correlation];
+                }
+                if ($table === 'hrm_pay_ai_001_reviews') {
+                    if ((int)$row['company_id'] !== (int)$company || (int)$row['ai_output_id'] <= 0)
+                        return $this->log_error('A legacy payroll assistant review has no verifiable output scope.');
+                    $correlation = domain_audit_subject_correlation('payroll.assistant.review', [
+                        'company_id' => (int)$company, 'ai_output_id' => (int)$row['ai_output_id'],
+                    ]);
+                    if ($correlation === false)
+                        return false;
+                    $review_link = ['correlation_id' => $correlation, 'legacy_id' => (int)$row['ai_review_id']];
+                }
+                $original = domain_audit_canonical_json($row);
+                if ($original === false)
+                    return false;
+                $chunks = str_split($original, 5000);
+                $digest = hash('sha256', $original);
+                foreach ($chunks as $index => $bytes) {
+                    $part = [
+                        'source_id' => $row[$fields[0]], 'part' => $index + 1, 'parts' => count($chunks),
+                        'company_id' => (int)$company, 'legal_entity_id' => $legal_entity,
+                        'source_table' => $table, 'row_sha256' => $digest,
+                    ];
+                    if (isset(self::RUN_HISTORY[$table]) && $index === 0) {
+                        $keys = RunHistory::replayKeys(self::RUN_HISTORY[$table], $row);
+                        if ($keys === false)
+                            return $this->log_error('Cannot verify the original payroll run keys in '.$table.'.');
+                        $part += $keys;
+                    }
+                    $sealed = ArchivedBusinessRow::seal($bytes, $part, $signing_key);
+                    if ($sealed === false)
+                        return false;
+                    $part['encrypted_chunk'] = $sealed;
+                    if (append_domain_audit_event([
+                        'company_id' => (int)$company,
+                        'legal_entity_id' => $legal_entity,
+                        'entity_type' => $table,
+                        'entity_key' => ['source_id' => $row[$fields[0]]],
+                        'action' => 'legacy.business.row.archived',
+                        'reason_code' => 'release_1_2_0',
+                        'legacy_source' => $table,
+                        'restricted_diff' => $part,
+                    ] + $review_link) === false)
+                        return false;
+                    hash_update($expected, domain_audit_canonical_json($part)."\n");
+                    $chunks_written++;
+                }
+                $counts[$table]++;
+            }
+
+            $stored = db_query('SELECT legal_entity_id, key_id, restricted_diff FROM '.TB_PREF.'domain_audit_events'
+                .' WHERE company_id='.(int)$company." AND action='legacy.business.row.archived'"
+                .' AND legacy_source='.db_escape($table).' ORDER BY event_id');
+            if (!$stored)
+                return false;
+            $actual = hash_init('sha256');
+            $chunks_verified = 0;
+            while ($row = db_fetch_assoc($stored)) {
+                $part = json_decode($row['restricted_diff'], true);
+                if (($part['legal_entity_id'] ?? null) !== (int)$row['legal_entity_id']
+                    || !isset($part['encrypted_chunk']) || $row['key_id'] !== domain_audit_key_id($signing_key))
+                    return false;
+                $sealed = $part['encrypted_chunk'];
+                unset($part['encrypted_chunk']);
+                if (ArchivedBusinessRow::open($sealed, $part, $signing_key) === false)
+                    return false;
+                hash_update($actual, $row['restricted_diff']."\n");
+                $chunks_verified++;
+            }
+            if ($chunks_written !== $chunks_verified || !hash_equals(hash_final($expected), hash_final($actual)))
+                return false;
+        }
+        return $counts;
+    }
+
     /**
-     * Role grants and the contract copy in one transaction, recorded in the domain audit trail.
+     * Apply the release data changes in one transaction and retire the verified legacy tables.
      *
      * @param int $company Company index.
      * @param bool $force Ignored.
@@ -515,29 +817,59 @@ class fa_patch_release_1_2_0 extends fa_patch
      */
     function install($company, $force = false)
     {
-        if (domain_audit_signing_key($company, true) === false)
+        // Keep the existing key mutex through the outer transaction so another writer cannot take it
+        // while waiting for the uncommitted audit cursor between archived receipts.
+        if (!domain_audit_acquire_key_lock($company))
+            return $this->log_error('Cannot acquire the audit signing lock for this company.');
+        try {
+            return $this->install_release_data($company);
+        } finally {
+            domain_audit_release_key_lock($company);
+        }
+    }
+
+    /** Apply and verify all release data while the company's audit signing lock is held. */
+    private function install_release_data($company)
+    {
+        if (($signing_key = domain_audit_signing_key($company, true)) === false)
             return $this->log_error('Cannot open the audit signing key of this company.');
         if (!begin_transaction())
             return $this->log_error('Cannot start the 1.2.0 data transaction.');
         $roles = $this->extend_administrator_roles();
         $contracts = $roles === false ? false : $this->copy_crm_contracts();
-        $ok = $contracts !== false && append_domain_audit_event(array(
+        $receipts = $contracts === false ? false : $this->archive_talent_export_receipts($company);
+        $archive_scopes = [0 => true];
+        $retired = $receipts === false ? false : $this->archive_retired_business_tables($company, $archive_scopes, $signing_key);
+        $ok = $retired !== false && append_domain_audit_event(array(
             'company_id' => (int)$company, 'legal_entity_id' => 0,
             'entity_type' => 'software_release', 'entity_key' => array('version' => '1.2.0'),
             'action' => 'software.release.upgraded', 'reason_code' => 'release_1_2_0',
             'before' => array('version' => '1.1.0'), 'after' => array('version' => '1.2.0'),
             'restricted_diff' => array('role_grants_added' => $roles, 'crm_contracts_copied' => $contracts[0],
-                'crm_contracts_without_customer' => $contracts[1], 'foreign_keys_added' => count($this->missing_constraints)))) !== false;
+                'crm_contracts_without_customer' => $contracts[1], 'foreign_keys_added' => count($this->missing_constraints),
+                'talent_export_receipts_archived' => $receipts, 'retired_business_rows_archived' => $retired))) !== false;
+        if ($ok && ($receipts > 0 || array_sum($retired) > 0)) {
+            foreach (array_keys($archive_scopes) as $scope) {
+                if (empty(verify_domain_audit_chain($company, $scope)['ok'])) {
+                    $ok = false;
+                    break;
+                }
+            }
+        }
         if (!$ok) {
             cancel_transaction();
-            return $this->log_error('The 1.2.0 role and contract changes failed; the security backup is restored.');
+            return $this->log_error('The 1.2.0 release data could not be migrated and verified. The security backup is restored.');
         }
         if (!commit_transaction()) {
             cancel_transaction();
-            return $this->log_error('The 1.2.0 role and contract changes could not be committed.');
+            return $this->log_error('The 1.2.0 release data could not be committed.');
         }
+        $archived_tables = array_merge(['hrm_tal_001_export_audit'], array_keys(self::RETIRED_BUSINESS_TABLES));
+        if (!db_query('DROP TABLE '.implode(', ', array_map([$this, 'physical_name'], $archived_tables))))
+            return $this->log_error('The verified legacy tables could not be retired.');
         $this->log_error(sprintf('Extended roles: %s. CRM contracts copied to agreements: %d; kept only in CRM (no customer): %s.',
             $roles ? implode(', ', $roles) : 'none', $contracts[0], $contracts[1] ? implode(', ', $contracts[1]) : 'none'), 'Info');
+        $this->log_error(sprintf('Talent export receipts archived and verified: %d.', $receipts), 'Info');
         return true;
     }
 

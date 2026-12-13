@@ -97,6 +97,10 @@ function hrm_pay_core_006_append_movement($balance_definition_id,array $input,&$
 
 function hrm_pay_core_006_record_opening_inventory($balance_definition_id,array $input,&$error=null)
 {
+    if (!\Notrinos\Payroll\PayrollPro::balanceGovernanceEnabled()) {
+        $error = 'balance_governance_unavailable';
+        return false;
+    }
     $error=null;$reviewer=current_user_id_or_zero();if($reviewer<=0||!current_user_has_access('SA_HRM_REVIEW_PAY_CORE_BALANCE')){$error='access_denied';return false;}$inventoried_by=(int)($input['inventoried_by']??0);if($inventoried_by<=0||$inventoried_by===$reviewer){$error='maker_checker_separation_required';return false;}
     $id=(int)$balance_definition_id;$scope=hrm_pay_core_006_assert_object_scope($input['scope']??array(),$se);if($id<=0||$scope===false){$error=$id<=0?'definition_identity_invalid':$se;return false;}
     $source_type=hrm_pay_core_005_token($input['legacy_source_type']??'',32);
@@ -151,6 +155,10 @@ function hrm_pay_core_006_record_opening_inventory($balance_definition_id,array 
 
 function hrm_pay_core_006_execute_opening_inventory($opening_inventory_id,&$error=null)
 {
+    if (!\Notrinos\Payroll\PayrollPro::balanceGovernanceEnabled()) {
+        $error = 'balance_governance_unavailable';
+        return false;
+    }
     $error=null;$executor=current_user_id_or_zero();if($executor<=0||!current_user_has_access('SA_HRM_EXECUTE_PAY_CORE_BALANCE')){$error='access_denied';return false;}$oid=(int)$opening_inventory_id;if($oid<=0){$error='opening_inventory_identity_invalid';return false;}
     $manage=!db_transaction_is_open();
     if($manage)begin_transaction();
@@ -217,6 +225,10 @@ function hrm_pay_core_006_row_to_movement(array $r,&$error=null)
 
 function hrm_pay_core_006_build_snapshot($balance_definition_id,array $scope,$as_of_date,array $period,&$error=null)
 {
+    if (!\Notrinos\Payroll\PayrollPro::balanceGovernanceEnabled()) {
+        $error = 'balance_governance_unavailable';
+        return false;
+    }
     $error=null;
     $builder=current_user_id_or_zero();
     if($builder<=0||!current_user_has_access('SA_HRM_EXECUTE_PAY_CORE_BALANCE')){
@@ -290,6 +302,10 @@ function hrm_pay_core_006_build_snapshot($balance_definition_id,array $scope,$as
 
 function hrm_pay_core_006_record_reconciliation($balance_snapshot_id,$accumulator_kind,$source_type,$source_sha256,$expected_amount,$evidence_sha256,&$error=null)
 {
+    if (!\Notrinos\Payroll\PayrollPro::balanceGovernanceEnabled()) {
+        $error = 'balance_governance_unavailable';
+        return false;
+    }
     $error=null;
     $reviewer=current_user_id_or_zero();
     $sid=(int)$balance_snapshot_id;
@@ -350,6 +366,10 @@ function hrm_pay_core_006_record_reconciliation($balance_snapshot_id,$accumulato
 
 function hrm_pay_core_006_record_recovery($reconciliation_id,$action_token,$source_sha256,$evidence_sha256,&$error=null)
 {
+    if (!\Notrinos\Payroll\PayrollPro::balanceGovernanceEnabled()) {
+        $error = 'balance_governance_unavailable';
+        return false;
+    }
     $error=null;$executor=current_user_id_or_zero();$rid=(int)$reconciliation_id;$action=hrm_pay_core_005_token($action_token,64);if($executor<=0||!current_user_has_access('SA_HRM_EXECUTE_PAY_CORE_BALANCE')||$rid<=0||!$action||!is_sha256_hex($source_sha256)||!is_sha256_hex($evidence_sha256)){$error='recovery_input_invalid';return false;}
     $manage=!db_transaction_is_open();
     if($manage)begin_transaction();

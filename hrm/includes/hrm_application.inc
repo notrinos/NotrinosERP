@@ -12,7 +12,7 @@
 class HrmApp extends application {
 	/** Return the read-only guide to employee management and self service. */
 	function module_user_guide() {
-		return [_('Human Resources'), _('Maintain employee records and use the authorized HR and payroll workflows.'), [
+		$guide = [_('Human Resources'), _('Maintain employee records and use the authorized HR and payroll workflows.'), [
 			[_('Manage Employees'), 'hrm/manage/employees.php', 'SA_EMPLOYEE',
 				_('On the Personal tab, press Enter to move through the name fields. Reload the same browser tab to recover the saved employee ID, names and work email. Use Update Employee or Submit Employee Hire for Approval to finish.')],
 			[_('Employee Directory'), 'hrm/inquiry/employee_directory.php', 'SA_EMPLOYEEREP',
@@ -20,6 +20,9 @@ class HrmApp extends application {
 			[_('Employee Self Service'), 'hrm/ess/dashboard.php', 'SA_HRM_ESS_VIEW_SELF',
 				_('Open your own employee workspace to see the requests and records available to you.')],
 		]];
+		if (isset($_SESSION['wa_current_user']->company) && \Notrinos\Core\CompanyWorkflows::pending('people'))
+			array_pop($guide[2]);
+		return $guide;
 	}
 	function __construct() {
 		parent::__construct('hrm', _($this->help_context = '&Human Resources'));
@@ -28,13 +31,16 @@ class HrmApp extends application {
 		// Module 0: Transactions
 		// ═══════════════════════════════════════════════════════════
 		$this->add_module(_('Transactions'));
-		$this->add_lapp_function(0, _('Employee Self &Service'), 'hrm/ess/dashboard.php?', 'SA_HRM_ESS_VIEW_SELF', MENU_TRANSACTION);
-		$this->add_lapp_function(0, _('Manager Self Ser&vice'), 'hrm/ess/team.php?', 'SA_HRM_ESS_VIEW_TEAM', MENU_TRANSACTION, MENU_PROFILE_STANDARD);
-		$this->add_lapp_function(0, _('Team &Approvals'), 'hrm/ess/team_approvals.php?', 'SA_HRM_ESS_APPROVE_TEAM', MENU_TRANSACTION, MENU_PROFILE_STANDARD);
-		$this->add_lapp_function(0, _('ESS Dele&gation'), 'hrm/ess/delegation.php?', 'SA_HRM_ESS_MANAGE_PROXY', MENU_TRANSACTION, MENU_PROFILE_ADVANCED);
-		$this->add_lapp_function(0, _('My &Profile Change'),      'hrm/ess/self_profile_change.php?',                 'SA_HRM_ESS_REQUEST_SELF_PROFILE_CHANGE', MENU_TRANSACTION, MENU_PROFILE_ADVANCED);
-		$this->add_lapp_function(0, _('Review Profile &Changes'), 'hrm/ess/self_profile_change_review.php?',          'SA_HRM_APPROVE_ESS_SELF_PROFILE_CHANGE', MENU_TRANSACTION, MENU_PROFILE_ADVANCED);
-		$this->add_lapp_function(0, _('Apply Profile C&hanges'),  'hrm/ess/self_profile_change_apply.php?',           'SA_HRM_EXECUTE_ESS_SELF_PROFILE_CHANGE', MENU_TRANSACTION, MENU_PROFILE_ADVANCED);
+		$people = !isset($_SESSION['wa_current_user']->company) || !\Notrinos\Core\CompanyWorkflows::pending('people');
+		if ($people) {
+			$this->add_lapp_function(0, _('Employee Self &Service'), 'hrm/ess/dashboard.php?', 'SA_HRM_ESS_VIEW_SELF', MENU_TRANSACTION);
+			$this->add_lapp_function(0, _('Manager Self Ser&vice'), 'hrm/ess/team.php?', 'SA_HRM_ESS_VIEW_TEAM', MENU_TRANSACTION, MENU_PROFILE_STANDARD);
+			$this->add_lapp_function(0, _('Team &Approvals'), 'hrm/ess/team_approvals.php?', 'SA_HRM_ESS_APPROVE_TEAM', MENU_TRANSACTION, MENU_PROFILE_STANDARD);
+			$this->add_lapp_function(0, _('ESS Dele&gation'), 'hrm/ess/delegation.php?', 'SA_HRM_ESS_MANAGE_PROXY', MENU_TRANSACTION, MENU_PROFILE_ADVANCED);
+			$this->add_lapp_function(0, _('My &Profile Change'),      'hrm/ess/self_profile_change.php?',                 'SA_HRM_ESS_REQUEST_SELF_PROFILE_CHANGE', MENU_TRANSACTION, MENU_PROFILE_ADVANCED);
+			$this->add_lapp_function(0, _('Review Profile &Changes'), 'hrm/ess/self_profile_change_review.php?',          'SA_HRM_APPROVE_ESS_SELF_PROFILE_CHANGE', MENU_TRANSACTION, MENU_PROFILE_ADVANCED);
+			$this->add_lapp_function(0, _('Apply Profile C&hanges'),  'hrm/ess/self_profile_change_apply.php?',           'SA_HRM_EXECUTE_ESS_SELF_PROFILE_CHANGE', MENU_TRANSACTION, MENU_PROFILE_ADVANCED);
+		}
 		$this->add_lapp_function(0, _('Attendance S&heet'),         'hrm/transactions/attendance_sheet.php?',              'SA_ATTENDANCE',       MENU_TRANSACTION);
 		$this->add_lapp_function(0, _('&Leave Request'),            'hrm/transactions/leave_request.php?',                 'SA_LEAVEREQUEST',     MENU_TRANSACTION);
 		$this->add_lapp_function(0, _('Leave A&pproval'),           'hrm/transactions/leave_approval.php?',                'SA_LEAVEAPPROVE',     MENU_TRANSACTION);
@@ -45,13 +51,15 @@ class HrmApp extends application {
         $this->add_lapp_function(0, _('Employee Rehire'), 'hrm/transactions/employee_rehire.php?', 'SA_EMPLOYEE', MENU_TRANSACTION, MENU_PROFILE_ADVANCED);
         $this->add_lapp_function(0, _('Employee Offboarding'), 'hrm/transactions/employee_offboarding.php?', 'SA_EMPSEPARATION', MENU_TRANSACTION, MENU_PROFILE_ADVANCED);
 		$this->add_lapp_function(0, _('Sa&lary Revision'),          'hrm/transactions/salary_revision.php?',               'SA_SALARYREVISION',   MENU_TRANSACTION, MENU_PROFILE_STANDARD);
-		$this->add_lapp_function(0, _('Compensation &Award'),       'hrm/transactions/compensation_award.php?',             'SA_HRM_MANAGE_COMPENSATION', MENU_TRANSACTION, MENU_PROFILE_ADVANCED);
-		$this->add_lapp_function(0, _('Execute Compensation A&ward'),'hrm/transactions/compensation_award_execute.php?',     'SA_HRM_EXECUTE_COMPENSATION', MENU_TRANSACTION, MENU_PROFILE_ADVANCED);
-		$this->add_rapp_function(0, _('Compensation Payroll &Handoff'),'hrm/transactions/compensation_payroll_handoff.php?', 'SA_HRM_EXECUTE_COMPENSATION_PAYROLL', MENU_TRANSACTION, MENU_PROFILE_ADVANCED);
-		$this->add_lapp_function(0, _('Benefit &Enrollment'),          'hrm/transactions/benefit_enrollment.php?',             'SA_HRM_ENROLL_BENEFITS', MENU_TRANSACTION, MENU_PROFILE_ADVANCED);
-		$this->add_lapp_function(0, _('Benefit Life E&vent'),          'hrm/transactions/benefit_life_event.php?',             'SA_HRM_ENROLL_BENEFITS', MENU_TRANSACTION, MENU_PROFILE_ADVANCED);
-		$this->add_lapp_function(0, _('Execute Benefit Life E&vent'),  'hrm/transactions/benefit_life_event_execute.php?',     'SA_HRM_EXECUTE_BENEFITS', MENU_TRANSACTION, MENU_PROFILE_ADVANCED);
-		$this->add_rapp_function(0, _('Benefit Payroll &Handoff'),     'hrm/transactions/benefit_payroll_handoff.php?',        'SA_HRM_EXECUTE_BENEFIT_PAYROLL', MENU_TRANSACTION, MENU_PROFILE_ADVANCED);
+		if ($people) {
+			$this->add_lapp_function(0, _('Compensation &Award'),       'hrm/transactions/compensation_award.php?',             'SA_HRM_MANAGE_COMPENSATION', MENU_TRANSACTION, MENU_PROFILE_ADVANCED);
+			$this->add_lapp_function(0, _('Execute Compensation A&ward'),'hrm/transactions/compensation_award_execute.php?',     'SA_HRM_EXECUTE_COMPENSATION', MENU_TRANSACTION, MENU_PROFILE_ADVANCED);
+			$this->add_rapp_function(0, _('Compensation Payroll &Handoff'),'hrm/transactions/compensation_payroll_handoff.php?', 'SA_HRM_EXECUTE_COMPENSATION_PAYROLL', MENU_TRANSACTION, MENU_PROFILE_ADVANCED);
+			$this->add_lapp_function(0, _('Benefit &Enrollment'),          'hrm/transactions/benefit_enrollment.php?',             'SA_HRM_ENROLL_BENEFITS', MENU_TRANSACTION, MENU_PROFILE_ADVANCED);
+			$this->add_lapp_function(0, _('Benefit Life E&vent'),          'hrm/transactions/benefit_life_event.php?',             'SA_HRM_ENROLL_BENEFITS', MENU_TRANSACTION, MENU_PROFILE_ADVANCED);
+			$this->add_lapp_function(0, _('Execute Benefit Life E&vent'),  'hrm/transactions/benefit_life_event_execute.php?',     'SA_HRM_EXECUTE_BENEFITS', MENU_TRANSACTION, MENU_PROFILE_ADVANCED);
+			$this->add_rapp_function(0, _('Benefit Payroll &Handoff'),     'hrm/transactions/benefit_payroll_handoff.php?',        'SA_HRM_EXECUTE_BENEFIT_PAYROLL', MENU_TRANSACTION, MENU_PROFILE_ADVANCED);
+		}
 
 		$this->add_rapp_function(0, _('Pay&slip Entry'),            'hrm/transactions/payslip.php?NewPayslip=Yes',         'SA_PAYSLIP',          MENU_TRANSACTION);
 		$this->add_rapp_function(0, _('Pa&yroll Processing'),       'hrm/transactions/payroll_process.php?',               'SA_PAYROLL',          MENU_TRANSACTION);
@@ -75,10 +83,12 @@ class HrmApp extends application {
 		$this->add_lapp_function(1, _('Department &Tracking Check'), 'hrm/inquiry/tracking_compatibility.php?',               'SA_DEPARTMENT',       MENU_INQUIRY, MENU_PROFILE_ADVANCED);
 		$this->add_lapp_function(1, _('Pa&yslip History'),         'hrm/inquiry/payslip_inquiry.php?',                    'SA_PAYSLIPINQUIRY',   MENU_INQUIRY);
 		$this->add_lapp_function(1, _('Payroll &Summary'),          'hrm/inquiry/payroll_summary.php?',                    'SA_PAYROLLSUMMARY',   MENU_INQUIRY);
-		$this->add_lapp_function(1, _('Head&count'),               'hrm/inquiry/headcount.php?',                           'SA_HRMREPORTS',       MENU_INQUIRY, MENU_PROFILE_ADVANCED);
+		if ($people) {
+			$this->add_lapp_function(1, _('Head&count'),               'hrm/inquiry/headcount.php?',                           'SA_HRMREPORTS',       MENU_INQUIRY, MENU_PROFILE_ADVANCED);
+		}
 		if (isset($_SESSION['wa_current_user']->company) && \Notrinos\Payroll\PayrollPro::nativePayrollEnabled())
 			$this->add_lapp_function(1, _('Payroll &Operations'),       'hrm/inquiry/payroll_operations.php?',                  'SA_HRMREPORTS',       MENU_INQUIRY, MENU_PROFILE_ADVANCED);
-		if (\Notrinos\Core\AssistiveFeatures::enabled()) {
+		if ($people && \Notrinos\Core\AssistiveFeatures::enabled()) {
 			require_once __DIR__.'/payroll/payroll_assistant_operational_contract.inc';
 			if (!pay_ai_001_force_disabled() && !pay_ai_001_company_opted_out())
 				$this->add_lapp_function(1, _('Assistive Headcount &Review'), 'hrm/inquiry/pay_ai_assistant.php?', 'SA_HRMREPORTS', MENU_INQUIRY, MENU_PROFILE_ADVANCED);
@@ -95,9 +105,11 @@ class HrmApp extends application {
 		// ═══════════════════════════════════════════════════════════
 		$this->add_module(_('Maintenance'));
 		$this->add_lapp_function(2, _('Manage &Employees'),         'hrm/manage/employees.php?',                           'SA_EMPLOYEE',         MENU_ENTRY);
-		$this->add_lapp_function(2, _('Talent Skills & Certifications'), 'hrm/manage/talent_skills_certifications.php?', 'SA_HRSETTINGS', MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
-		$this->add_lapp_function(2, _('Confidential HR &Cases'), 'hrm/manage/talent_confidential_cases.php?', 'SA_HRSETTINGS', MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
-		$this->add_lapp_function(2, _('Headcount Analytics &Catalog'),'hrm/manage/analytics_headcount_catalog.php?',          'SA_HRMREPORTS',       MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
+		if ($people) {
+			$this->add_lapp_function(2, _('Talent Skills & Certifications'), 'hrm/manage/talent_skills_certifications.php?', 'SA_HRSETTINGS', MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
+			$this->add_lapp_function(2, _('Confidential HR &Cases'), 'hrm/manage/talent_confidential_cases.php?', 'SA_HRSETTINGS', MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
+			$this->add_lapp_function(2, _('Headcount Analytics &Catalog'),'hrm/manage/analytics_headcount_catalog.php?',          'SA_HRMREPORTS',       MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
+		}
 		$this->add_lapp_function(2, _('&Departments'),              'hrm/manage/departments.php?',                         'SA_DEPARTMENT',        MENU_MAINTENANCE);
 		$this->add_lapp_function(2, _('Job &Classification'),       'hrm/manage/job_classes.php?',                         'SA_JOBCLASS',          MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
 		$this->add_lapp_function(2, _('Job &Positions'),            'hrm/manage/job_positions.php?',                       'SA_POSITION',          MENU_MAINTENANCE, MENU_PROFILE_STANDARD);
@@ -109,22 +121,26 @@ class HrmApp extends application {
 		$this->add_lapp_function(2, _('&Overtime Types'),           'hrm/manage/overtime_types.php?',                      'SA_OVERTIME',          MENU_MAINTENANCE, MENU_PROFILE_STANDARD);
 		$this->add_lapp_function(2, _('Lea&ve Types'),              'hrm/manage/leave_types.php?',                         'SA_LEAVETYPE',         MENU_MAINTENANCE);
 		$this->add_lapp_function(2, _('Leave P&olicies'),           'hrm/manage/leave_policies.php?',                      'SA_HRM_MANAGE_LEAVE_POLICY',       MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
-		$this->add_lapp_function(2, _('Compensation &Governance'),'hrm/manage/compensation_governance.php?',             'SA_HRM_MANAGE_COMPENSATION', MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
-		$this->add_lapp_function(2, _('Compensation Go-Live &Plan'),'hrm/manage/compensation_cutover.php?',                 'SA_HRM_MIGRATE_COMPENSATION', MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
-		$this->add_lapp_function(2, _('Compensation Go-Live E&xecute'),'hrm/manage/compensation_cutover_execute.php?',      'SA_HRM_EXECUTE_COMPENSATION', MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
-		$this->add_lapp_function(2, _('Compensation Payroll &Mapping'),'hrm/manage/compensation_payroll_mapping.php?',      'SA_HRM_MAP_COMPENSATION_PAYROLL', MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
-		$this->add_lapp_function(2, _('Compensation &Recovery'),'hrm/manage/compensation_recovery.php?',                    'SA_HRM_RECOVER_COMPENSATION', MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
-		$this->add_lapp_function(2, _('Benefit &Governance'),       'hrm/manage/benefit_governance.php?',                   'SA_HRM_MANAGE_BENEFITS', MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
-		$this->add_lapp_function(2, _('Benefit &Adapters'),           'hrm/manage/benefit_adapters.php?',                     'SA_HRM_MANAGE_BENEFIT_PACK', MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
-		$this->add_lapp_function(2, _('Benefit &Contributions'),      'hrm/manage/benefit_contributions.php?',                'SA_HRM_EXECUTE_BENEFIT_COSTING', MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
-		$this->add_lapp_function(2, _('Benefit Payroll &Mapping'),    'hrm/manage/benefit_payroll_mapping.php?',              'SA_HRM_MAP_BENEFIT_PAYROLL', MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
-		$this->add_lapp_function(2, _('Benefit Provider &Recovery'),  'hrm/manage/benefit_provider_reconciliation.php?',      'SA_HRM_RECONCILE_BENEFIT_PROVIDER', MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
+		if ($people) {
+			$this->add_lapp_function(2, _('Compensation &Governance'),'hrm/manage/compensation_governance.php?',             'SA_HRM_MANAGE_COMPENSATION', MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
+			$this->add_lapp_function(2, _('Compensation Go-Live &Plan'),'hrm/manage/compensation_cutover.php?',                 'SA_HRM_MIGRATE_COMPENSATION', MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
+			$this->add_lapp_function(2, _('Compensation Go-Live E&xecute'),'hrm/manage/compensation_cutover_execute.php?',      'SA_HRM_EXECUTE_COMPENSATION', MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
+			$this->add_lapp_function(2, _('Compensation Payroll &Mapping'),'hrm/manage/compensation_payroll_mapping.php?',      'SA_HRM_MAP_COMPENSATION_PAYROLL', MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
+			$this->add_lapp_function(2, _('Compensation &Recovery'),'hrm/manage/compensation_recovery.php?',                    'SA_HRM_RECOVER_COMPENSATION', MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
+			$this->add_lapp_function(2, _('Benefit &Governance'),       'hrm/manage/benefit_governance.php?',                   'SA_HRM_MANAGE_BENEFITS', MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
+			$this->add_lapp_function(2, _('Benefit &Adapters'),           'hrm/manage/benefit_adapters.php?',                     'SA_HRM_MANAGE_BENEFIT_PACK', MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
+			$this->add_lapp_function(2, _('Benefit &Contributions'),      'hrm/manage/benefit_contributions.php?',                'SA_HRM_EXECUTE_BENEFIT_COSTING', MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
+			$this->add_lapp_function(2, _('Benefit Payroll &Mapping'),    'hrm/manage/benefit_payroll_mapping.php?',              'SA_HRM_MAP_BENEFIT_PAYROLL', MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
+			$this->add_lapp_function(2, _('Benefit Provider &Recovery'),  'hrm/manage/benefit_provider_reconciliation.php?',      'SA_HRM_RECONCILE_BENEFIT_PROVIDER', MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
+		}
 		$this->add_lapp_function(2, _('Deduction Co&des'),          'hrm/manage/deduction_codes.php?',                     'SA_DEDUCTIONCODE',     MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
 		$this->add_lapp_function(2, _('Attendance Deduction R&ules'),'hrm/manage/attendance_deduction_rules.php?',          'SA_ATTDEDUCTRULE',     MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
 		$this->add_lapp_function(2, _('R&ecruitment'),              'hrm/manage/recruitment.php?',                         'SA_HRSETTINGS',        MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
 		$this->add_lapp_function(2, _('&Training'),                 'hrm/manage/training.php?',                            'SA_HRSETTINGS',        MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
 
-		$this->add_rapp_function(2, _('Employee Custom &Fields'),     'hrm/manage/typed_attribute_values.php?',                 'SA_HRM_VIEW_TYPED_ATTRIBUTE_VALUE', MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
+		if ($people) {
+			$this->add_rapp_function(2, _('Employee Custom &Fields'),     'hrm/manage/typed_attribute_values.php?',                 'SA_HRM_VIEW_TYPED_ATTRIBUTE_VALUE', MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
+		}
 		$this->add_rapp_function(2, _('&Holiday Calendar'),         'hrm/manage/holidays.php?',                            'SA_HOLIDAY',           MENU_MAINTENANCE);
 		$this->add_rapp_function(2, _('Wor&k Shifts'),              'hrm/manage/work_shifts.php?',                         'SA_WORKSHIFT',         MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
 		$this->add_rapp_function(2, _('End of Ser&vice Tiers'),     'hrm/manage/eos_calculation.php?',                     'SA_EOSCALC',           MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);

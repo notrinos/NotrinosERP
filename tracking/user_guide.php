@@ -20,9 +20,12 @@ $page_security = 'SA_DIMTRANSVIEW';
 $path_to_root = '..';
 include_once($path_to_root.'/includes/session.inc');
 
+use Notrinos\Navigation\ModuleGuides;
+
 // DIM-NAM-002: the help key keeps its old value so the existing help page still opens.
 $help_context = 'Financial Tracking Guide';
-page(_('Cost & Profit Tracking User Guide'));
+$translate = ModuleGuides::translator();
+page($translate(_('Cost & Profit Tracking User Guide')));
 
 include_once($path_to_root.'/includes/ui.inc');
 include_once($path_to_root.'/tracking/includes/tracking_hub.inc');
@@ -30,11 +33,11 @@ include_once($path_to_root.'/tracking/includes/tracking_guide.inc');
 
 //-----------------------------------------------------------------------------------
 
-display_note(_('A short manual for Cost & Profit Tracking: the three steps to start and what each page is for. To see which pages you can open, use the Overview page.'));
-display_note(dimension_term_former_name_notice().' '.dimension_term_also_known_as());
-hyperlink_no_params($path_to_root.'/tracking/overview.php?', _('See every Cost & Profit Tracking page'));
+display_note($translate(_('A short manual for Cost & Profit Tracking: the three steps to start and what each page is for. To see which pages you can open, use the Overview page.')));
+display_note($translate(dimension_term_former_name_notice()).' '.$translate(dimension_term_also_known_as()));
+hyperlink_no_params($path_to_root.'/tracking/overview.php?', $translate(_('See every Cost & Profit Tracking page')));
 
 $view = dimension_hub_view('user_check_access', dimension_hub_enabled_axes());
-display_dimension_guide(dimension_guide_catalog(), dimension_guide_page_states($view));
+display_dimension_guide(dimension_guide_catalog(), dimension_guide_page_states($view), $translate);
 
 end_page();

@@ -100,9 +100,7 @@ function hrm_pay_core_009_finalize($run_id,$lease_token,&$error=null)
           'payslip_count'=>$count,'detail_count'=>$expected_detail_count,'employee_set_sha256'=>$expected_employee_set_sha,
           'prepared_result_sha256'=>$binding['result_hash']??null,'prepared_control_sha256'=>$binding['control_hash']??null));
         $rec=hrm_pay_core_009_recovery($locked['run_key'],'reconcile',$pre['state_sha256'],$evidence,$actor,$re);
-        if($rec===false||!db_query('INSERT INTO '.TB_PREF.'hrm_pay_core_009_recovery_evidence (run_id,action_token,predecessor_state_sha256,evidence_sha256,recovery_sha256,executed_by) VALUES ('
-          .(int)$run_id.',\'reconcile\','.db_escape($pre['state_sha256']).','.db_escape($evidence).','.db_escape($rec['recovery_sha256'])
-          .','.$actor.')')){
+        if($rec===false||!payroll_append_run_history($run_id, $actor, 'recovery', $rec)){
           cancel_transaction();
           $error=$re?:'reconcile_evidence_failed';
           return false;

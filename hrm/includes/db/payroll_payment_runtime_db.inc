@@ -19,7 +19,15 @@ include_once($path_to_root.'/hrm/includes/payroll/payroll_country_capability_con
 include_once($path_to_root.'/includes/db/domain_audit_db.inc');
 
 function pay_pmt_001_runtime_fail(&$error,$code){$error=$code;return false;}
-function pay_pmt_001_require_access($permission,&$error){return current_user_has_access($permission)?true:pay_pmt_001_runtime_fail($error,'permission_denied');}
+/** Check the user's payment authority and the company's active advanced payroll package. */
+function pay_pmt_001_require_access($permission, &$error)
+{
+    if (!current_user_has_access($permission))
+        return pay_pmt_001_runtime_fail($error, 'permission_denied');
+    if (!\Notrinos\Payroll\PayrollPro::connectionAllowsFeatures())
+        return pay_pmt_001_runtime_fail($error, 'payroll_pro_unavailable');
+    return true;
+}
 function pay_pmt_001_now(){return gmdate('Y-m-d H:i:s');}
 function pay_pmt_001_assert_company($company,&$error){return (int)$company===current_company_id_or_minus_one()?true:pay_pmt_001_runtime_fail($error,'company_scope_denied');}
 function pay_pmt_001_begin_owned_transaction(&$error){global $transaction_level;if(!empty($transaction_level))return pay_pmt_001_runtime_fail($error,'owned_transaction_required');begin_transaction();return true;}
@@ -805,13 +813,34 @@ function pay_pmt_001_approve_cutover($legal_entity_id,$payroll_group_id,$effecti
  return array('payment_cutover_id'=>(int)db_insert_id(),'cutover_sha256'=>$sha,'maker_id'=>$maker,'checker_id'=>$actor);
 }
 
+/** A Core period can use direct payment while its company has no approved advanced payment cutover. */
+function pay_pmt_001_core_period_payment_allowed($period_id, $company, &$error)
+{
+    $state = hrm_pay_core_010_state_for_period($period_id, false, $error);
+    if (($state['state'] ?? '') !== 'legacy')
+        return false;
+    $cutover = db_query('SELECT 1 FROM '.TB_PREF.'hrm_pay_pmt_001_cutovers WHERE company_id='.(int)$company.' LIMIT 1');
+    if (!$cutover)
+        return pay_pmt_001_runtime_fail($error, 'pay_pmt_cutover_lookup_failed');
+    if (db_num_rows($cutover) !== 0)
+        return pay_pmt_001_runtime_fail($error, 'pay_pmt_active_denies_legacy_payment_writer');
+    return true;
+}
+
 /** Shared compatibility guard used by the historical direct-bank payment path. */
 function pay_pmt_001_legacy_payment_allowed($period_id,&$error=null){
  $error=null;
- $scope=hrm_pay_core_010_period_scope((int)$period_id,false,$error);
- if($scope===false)return false;
- if(!function_exists('hrm_migration_table_exists')||!hrm_migration_table_exists('hrm_pay_pmt_001_cutovers'))return true;
  $company=current_company_id_or_minus_one();
+ if($company<0 || (int)$period_id<=0)
+    return pay_pmt_001_runtime_fail($error,'payment_scope_invalid');
+ if(\Notrinos\Payroll\PayrollPro::mode()==='core' && \Notrinos\Payroll\PayrollPro::coreWithoutResultGovernance())
+    return pay_pmt_001_core_period_payment_allowed((int)$period_id,$company,$error);
+ $scope=hrm_pay_core_010_period_scope((int)$period_id,false,$error);
+ if($scope===false){
+    // A run prepared in Core can still use its recorded writer after enabling the package.
+    return $error==='period_scope_ambiguous_or_missing'
+        && pay_pmt_001_core_period_payment_allowed((int)$period_id,$company,$error);
+ }
  $sql='SELECT payment_cutover_id,effective_from FROM '.TB_PREF.'hrm_pay_pmt_001_cutovers WHERE company_id='.$company.' AND legal_entity_id='
    .(int)$scope['legal_entity_id'].' AND payroll_group_id='.(int)$scope['payroll_group_id'].' AND effective_from<='.db_escape($scope['to_date'])
    .' ORDER BY effective_from DESC,payment_cutover_id DESC LIMIT 1';

@@ -62,6 +62,16 @@ final class PayrollPro
         return self::featuresEnabled() && db_table_exists('hrm_pay_glb_001_native_executions');
     }
 
+    /** Only an active package can record openings, snapshots and recovery against Core balances. */
+    public static function balanceGovernanceEnabled(): bool
+    {
+        return self::featuresEnabled()
+            && db_table_exists('hrm_pay_balance_opening_inventory')
+            && db_table_exists('hrm_pay_balance_snapshots')
+            && db_table_exists('hrm_pay_balance_reconciliations')
+            && db_table_exists('hrm_pay_balance_recovery_evidence');
+    }
+
     /** Whether the selected company can reach the existing machine payroll routes. */
     public static function apiEnabled(): bool
     {
@@ -111,7 +121,8 @@ final class PayrollPro
      */
     public static function change(bool $enable, array $connection): bool
     {
-        if (!self::available() || !db_schema_name_is_plain($connection['tbpref'])) {
+        $prefix = $connection['tbpref'] ?? null;
+        if (!self::available() || !is_string($prefix) || ($prefix !== '' && !db_schema_name_is_plain($prefix))) {
             return false;
         }
         $lockName = 'payroll_pro_'.substr(hash('sha256', $connection['dbname'].':'.$connection['tbpref']), 0, 48);
@@ -189,41 +200,6 @@ final class PayrollPro
         if ($schema === false) {
             return false;
         }
-        preg_match_all('/^CREATE TABLE(?: IF NOT EXISTS)? `0_(\w+)`/m', $schema, $tables);
-        preg_match_all('/^CREATE TRIGGER `0_(\w+)`/m', $schema, $triggers);
-        preg_match_all('/\bCONSTRAINT `(\w+)` FOREIGN KEY\b/', $schema, $foreignKeys);
-        if (!$tables[1] || !$triggers[1] || !$foreignKeys[1]) {
-            return false;
-        }
-        $names = static fn (array $names): string => implode(', ', array_map(
-            static fn (string $name): string => db_escape($prefix.$name),
-            $names
-        ));
-        $foundTables = db_query('SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE()'
-            ." AND TABLE_TYPE='BASE TABLE' AND TABLE_NAME IN (".$names($tables[1]).')');
-        $foundTriggers = db_query('SELECT TRIGGER_NAME, EVENT_OBJECT_TABLE, ACTION_TIMING, EVENT_MANIPULATION, ACTION_STATEMENT'
-            .' FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA=DATABASE() AND TRIGGER_NAME IN ('.$names($triggers[1]).')');
-        if (!$foundTriggers || db_num_rows($foundTriggers) !== count($triggers[1])) return false;
-        $expected = [];
-        preg_match_all('/^CREATE TRIGGER `0_(\w+)` (BEFORE|AFTER) (UPDATE|DELETE|INSERT) ON `0_(\w+)` FOR EACH ROW ([^;\r\n]+);/m',
-            $schema, $definitions, PREG_SET_ORDER);
-        foreach ($definitions as [, $name, $timing, $event, $table, $body]) {
-            $expected[$prefix.$name] = [$prefix.$table, $timing, $event, db_import_company_prefix($body, $prefix)];
-        }
-        while ($row = db_fetch_assoc($foundTriggers)) {
-            if (($expected[$row['TRIGGER_NAME']] ?? null) !== [$row['EVENT_OBJECT_TABLE'], $row['ACTION_TIMING'],
-                $row['EVENT_MANIPULATION'], trim($row['ACTION_STATEMENT'])]) return false;
-        }
-        // Check the constraint on this company's table, even when other companies share the schema.
-        $constraintNames = implode(', ', array_map(
-            static fn (string $name): string => db_escape(db_import_company_prefix($name, $prefix)),
-            $foreignKeys[1]
-        ));
-        $foundForeignKeys = db_query('SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS'
-            .' WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME IN ('.$names($tables[1]).')'
-            .' AND CONSTRAINT_NAME IN ('.$constraintNames.')');
-        return $foundTables && $foundForeignKeys
-            && (int)db_fetch_row($foundTables)[0] === count($tables[1])
-            && (int)db_fetch_row($foundForeignKeys)[0] === count($foreignKeys[1]);
+        return db_install_schema_ready($schema, $prefix);
     }
 }

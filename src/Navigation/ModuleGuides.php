@@ -5,6 +5,16 @@ namespace Notrinos\Navigation;
 /** Short, read-only guides to the built-in applications. */
 final class ModuleGuides
 {
+    /** Look up Vietnamese guide messages that system gettext leaves untranslated. */
+    public static function translator(): \Closure
+    {
+        $catalog = dirname(__DIR__, 2).'/lang/vi_VN/LC_MESSAGES/vi_VN.po';
+        $messages = ($_SESSION['language']->code ?? '') === 'vi_VN' && is_readable($catalog)
+            ? (new \gettext_php_support_parser())->parse($catalog)
+            : [];
+        return static fn(string $message): string => $messages[$message] ?? $message;
+    }
+
     /** Return the Help target for the requested script, using the tab for shared screens. */
     public static function target(string $script, string $application, bool $fixedAsset): string
     {
@@ -104,6 +114,8 @@ final class ModuleGuides
                     _('Filter by account and period and open the originating transaction from the results.')],
                 [_('Bank Account Inquiry'), 'gl/inquiry/bank_inquiry.php', 'SA_BANKTRANSVIEW',
                     _('Compare bank movements and balances with the bank statement.')],
+                [_('Group Trial Balance'), 'gl/inquiry/group_trial_balance.php', 'SA_GL_CONSOLIDATION',
+                    _('Export a trial balance from each company for the same period. Upload the company files and any reviewed intercompany eliminations, then check the adjusted balances before downloading the group worksheet.')],
             ]],
             'system' => [_('Setup'), _('Configure the company and give staff the access they need for their work.'), [
                 [_('Company Setup'), 'admin/company_preferences.php', 'SA_SETUPCOMPANY',

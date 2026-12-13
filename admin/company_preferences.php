@@ -188,10 +188,27 @@ function have_navigation_company_preferences_changed($company_preferences, $pref
 
 //-------------------------------------------------------------------------------------------------
 
+// Setup is a separate form so a failed or repeated request cannot save unrelated company fields.
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['prepare_workflow'])) {
+	include_once($path_to_root.'/admin/db/maintenance_db.inc');
+	include_once($path_to_root.'/includes/db/domain_audit_db.inc');
+	if (!check_csrf_token() || !is_string($_POST['prepare_workflow'])) {
+		display_error(_('The request expired. Reload Company Setup and try again.'));
+	} elseif (\Notrinos\Core\CompanyWorkflows::prepare($_POST['prepare_workflow'])) {
+		refresh_current_session_application_switcher();
+		display_notification(_('Setup is complete. Existing roles still control access.'));
+	} else {
+		display_error(_('Setup could not finish. Check the installation files, database permissions and audit key before retrying.'));
+	}
+}
+
+$crm_switch = module_registry()['crm']['switch'] ?? '';
 $advanced_company_pref_definitions = get_advanced_company_pref_definitions();
 $current_company_preferences = ensure_advanced_company_preferences_exist($advanced_company_pref_definitions);
 
-if (isset($_POST['update']) && $_POST['update'] != '') {
+if (!isset($_POST['prepare_workflow']) && isset($_POST['update']) && $_POST['update'] != '') {
+	if (\Notrinos\Core\CompanyWorkflows::pending('crm'))
+		unset($_POST[$crm_switch]);
 	$input_error = 0;
 	// The stored logo preference is authoritative, never the hidden form field.
 	$_POST['coy_logo'] = get_company_pref('coy_logo');
@@ -536,8 +553,10 @@ number_list_row(_('Tracking categories in use:'), 'use_dimension', null, 0, 2);
 // DIM-CFG-001: category meanings and the read-only impact preview of every axis-count transition.
 label_row(_('Tracking categories:'), "<a href='$path_to_root/tracking/category_policy.php?sel_app=dimensions'>"._('Category policy and transition preview').'</a>');
 // Each installed module with a company switch (module.json "switch") is listed; a removed module keeps its stored value.
-foreach (module_switches() as $module_switch => $module_name)
-	check_row(_($module_name.':'), $module_switch, null);
+foreach (module_switches() as $module_switch => $module_name) {
+	if ($module_switch !== $crm_switch || !\Notrinos\Core\CompanyWorkflows::pending('crm'))
+		check_row(_($module_name.':'), $module_switch, null);
+}
 
 table_section(2);
 table_section_title(_('Sales Pricing'));
@@ -584,5 +603,20 @@ hidden('coy_logo', $_POST['coy_logo']);
 submit_center('update', _('Update'), true, '',  'default');
 
 end_form(2);
+
+$workflows = [
+	'people' => ['hrm', _('Set up HR workflows'), _('Add employee self service, custom fields, compensation, benefits, talent and headcount analytics.')],
+	'crm' => ['crm', _('Set up CRM'), _('Add leads, opportunities, activities, campaigns and service tickets. Customer and supplier contacts stay in place.')],
+];
+foreach ($workflows as $workflow => [$module, $label, $description]) {
+	if (module_installed($module) && \Notrinos\Core\CompanyWorkflows::pending($workflow)) {
+		start_form();
+		hidden('_token', ensure_csrf_token());
+		hidden('prepare_workflow', $workflow);
+		display_note($description.' '._('This one-time setup is included in Core and applies only to this company.'));
+		submit_center('setup_'.$workflow, $label);
+		end_form(1);
+	}
+}
 
 end_page();

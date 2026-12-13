@@ -17,8 +17,6 @@ include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/admin/db/company_db.inc');
 include_once($path_to_root.'/admin/db/maintenance_db.inc');
 include_once($path_to_root.'/includes/ui.inc');
-if (module_installed('hrm'))
-	include_once($path_to_root.'/hrm/includes/db/employee_person_sensitive_db.inc');
 
 page(_($help_context = 'Create/Update Company'));
 
@@ -32,29 +30,51 @@ simple_page_mode(true);
 function check_data($selected_id) {
 	global $db_connections, $tb_pref_counter;
 
+	if (!is_string(get_post('name')) || trim(get_post('name')) === '') {
+		display_error(_('Company name cannot be empty.'));
+		return false;
+	}
 	if ($selected_id != -1) {
-		if ($_POST['name'] == '') {
+		if (!isset($db_connections[$selected_id])) {
 			display_error(_('Database settings are not specified.'));
 			return false;
 		}
 	}
 	else {
-		if (!get_post('name') || !get_post('host') || !get_post('dbuser') || !get_post('dbname')) {
+		if (!is_string(get_post('admpassword')) || trim(get_post('admpassword')) === '') {
+			display_error(_('Company admin password cannot be empty.'));
+			set_focus('admpassword');
+			return false;
+		}
+		if (!company_chart_available(get_post('coa'))) {
+			display_error(_('Select an installed chart of accounts.'));
+			return false;
+		}
+		if (!in_array(get_post('tbpref'), ['0', '1'], true)
+			|| !is_string(get_post('dbname')) || strpbrk(get_post('dbname'), "`\0") !== false) {
+			display_error(_('Invalid database name or table prefix.'));
+			return false;
+		}
+		if (!is_string(get_post('host')) || !get_post('host') || !is_string(get_post('dbuser'))
+			|| !get_post('dbuser') || !get_post('dbname') || !is_string(get_post('dbpassword'))
+			|| !is_string(get_post('collation'))) {
 			display_error(_('Database settings are not specified.'));
 			return false;
 		}
-		if ($_POST['port'] != '' && !is_numeric($_POST['port'])) {
+		if (get_post('port') !== '' && !filter_var(get_post('port'), FILTER_VALIDATE_INT,
+			['options' => ['min_range' => 1, 'max_range' => 65535]])) {
 			display_error(_('Database port has to be numeric or empty.'));
 			return false;
 		}
 	
+		$prefix = $_POST['tbpref'] === '1' ? $tb_pref_counter.'_' : '';
 		foreach($db_connections as $id=>$con) {
 			if($id != $selected_id && $_POST['host'] == $con['host'] && $_POST['dbname'] == $con['dbname']) {
-				if ($_POST['tbpref'] == $con['tbpref']) {
+				if ($prefix === $con['tbpref']) {
 					display_error(_('This database settings are already used by another company.'));
 					return false;
 				}
-				if (($_POST['tbpref'] == 0) ^ ($con['tbpref'] == '')) {
+				if (($prefix === '') ^ ($con['tbpref'] === '')) {
 					display_error(_('You cannot have table set without prefix together with prefixed sets in the same database.'));
 					return false;
 				}
@@ -80,67 +100,30 @@ function remove_connection($id) {
 //---------------------------------------------------------------------------------------------
 
 function handle_submit($selected_id) {
-	global $db_connections, $def_coy, $tb_pref_counter, $db, $comp_subdirs, $path_to_root, $Mode;
-
-	$error = false;
+	global $db_connections, $def_coy, $tb_pref_counter, $comp_subdirs, $path_to_root, $Mode;
 
 	if ($selected_id==-1)
 		$selected_id = count($db_connections);
 
 	$new = !isset($db_connections[$selected_id]);
 
-	if (check_value('def'))
-		$def_coy = $selected_id;
-
 	$db_connections[$selected_id]['name'] = $_POST['name'];
 	if ($new) {
 		$db_connections[$selected_id]['host'] = $_POST['host'];
-		$db_connections[$selected_id]['port'] = $_POST['port'];
+		$db_connections[$selected_id]['port'] = get_post('port');
 		$db_connections[$selected_id]['dbuser'] = $_POST['dbuser'];
-		$db_connections[$selected_id]['dbpassword'] = html_entity_decode($_POST['dbpassword'], ENT_QUOTES, $_SESSION['language']->encoding=='iso-8859-2' ? 'ISO-8859-1' : $_SESSION['language']->encoding);
+		$db_connections[$selected_id]['dbpassword'] = html_entity_decode(get_post('dbpassword'), ENT_QUOTES, $_SESSION['language']->encoding=='iso-8859-2' ? 'ISO-8859-1' : $_SESSION['language']->encoding);
 		$db_connections[$selected_id]['dbname'] = $_POST['dbname'];
-		$db_connections[$selected_id]['collation'] = $_POST['collation'];
-		if (is_numeric($_POST['tbpref']))
-			$db_connections[$selected_id]['tbpref'] = $_POST['tbpref'] == 1 ? $tb_pref_counter.'_' : '';
-		else if ($_POST['tbpref'] != '')
-			$db_connections[$selected_id]['tbpref'] = $_POST['tbpref'];
-		else
-			$db_connections[$selected_id]['tbpref'] = '';
-
-		$conn = $db_connections[$selected_id];
-		if (($db = db_create_db($conn)) === false) {
-			display_error(_('Error creating Database: ').$conn['dbname']._(', Please create it manually'));
-			$error = true;
-		}
-		else {
-			if (strncmp(db_get_version(), '5.6', 3) >= 0) 
-				db_clear_sql_mode();
-			if (!db_import($path_to_root.'/sql/'.get_post('coa'), $conn, $selected_id)) {
-				display_error(_('Cannot create new company due to bugs in sql file.'));
-				$error = true;
-			} 
-			elseif (module_installed('hrm')) {
-				hrm_person_sensitive_clear_created_key_marker($selected_id);
-				if (hrm_person_sensitive_active_key($selected_id, true) === false) {
-					display_error(_('Cannot create the protected HRM person key for the new company.'));
-					if (!remove_hrm_person_sensitive_request_created_keyring($selected_id))
-						display_error(_('The failed company key requires manual private-storage cleanup.'));
-					$error = true;
-				} else {
-					error_log('[HRM_SECURITY] person_sensitive_key_provisioned company='.(int)$selected_id);
-				}
-			}
-			if (!$error) {
-				if (!isset($_POST['admpassword']) || $_POST['admpassword'] == '')
-					$_POST['admpassword'] = 'password';
-				update_admin_password($conn, password_hash($_POST['admpassword']), PASSWORD_DEFAULT);
-			}
-		}
-		if ($error) {
-			remove_connection($selected_id);
+		$db_connections[$selected_id]['collation'] = get_post('collation');
+		$db_connections[$selected_id]['tbpref'] = $_POST['tbpref'] === '1' ? $tb_pref_counter.'_' : '';
+		if (!initialize_new_company($selected_id, $db_connections[$selected_id], $_POST['coa'], $_POST['admpassword'])) {
+			// DDL commits implicitly. Never drop a database or prefix on a failed import.
+			unset($db_connections[$selected_id]);
 			return false;
 		}
 	}
+	if (check_value('def'))
+		$def_coy = $selected_id;
 	$error = write_config_db($new);
 
 	if ($error == -1)
@@ -254,7 +237,7 @@ function display_companies() {
 		label_cell($conn[$i]['dbuser']);
 		label_cell($conn[$i]['dbname']);
 		label_cell($conn[$i]['tbpref']);
-		label_cell(isset($conn[$i]['collation']) ? $supported_collations[$conn[$i]['collation']] : '');
+		label_cell($supported_collations[$conn[$i]['collation'] ?? ''] ?? _('Database default'));
 		label_cell($i == $def_coy ? _('Yes') : _('No'));
 		edit_button_cell('Edit'.$i, _('Edit'));
 		if ($i != $coyno) {
@@ -286,14 +269,12 @@ function display_company_edit($selected_id) {
 		$_POST['host']  = $conn['host'];
 		$_POST['port'] = isset($conn['port']) ? $conn['port'] : '';
 		$_POST['dbuser']  = $conn['dbuser'];
-		$_POST['dbpassword']  = $conn['dbpassword'];
 		$_POST['dbname']  = $conn['dbname'];
 		$_POST['tbpref']  = $conn['tbpref'];
 		$_POST['def'] = $selected_id == $def_coy;
 		$_POST['dbcreate']  = false;
 		$_POST['collation']  = isset($conn['collation']) ? $conn['collation'] : '';
 		hidden('tbpref', $_POST['tbpref']);
-		hidden('dbpassword', $_POST['dbpassword']);
 	}
 	else {
 		$_POST['tbpref'] = $tb_pref_counter.'_';
@@ -304,7 +285,6 @@ function display_company_edit($selected_id) {
 		$_POST['host']  = $conn['host'];
 		$_POST['port']  = isset($conn['port']) ? $conn['port'] : '';
 		$_POST['dbuser']  = $conn['dbuser'];
-		$_POST['dbpassword']  = $conn['dbpassword'];
 		$_POST['dbname']  = $conn['dbname'];
 		$_POST['collation']  = isset($conn['collation']) ? $conn['collation'] : '';
 		unset($_POST['def']);
@@ -316,7 +296,7 @@ function display_company_edit($selected_id) {
 		text_row_ex(_('Host'), 'host', 30, 60);
 		text_row_ex(_('Port'), 'port', 30, 60);
 		text_row_ex(_('Database User'), 'dbuser', 30);
-		text_row_ex(_('Database Password'), 'dbpassword', 30);
+		password_row(_('Database Password'), 'dbpassword', '');
 
 		table_section(2);
 		text_row_ex(_('Database Name'), 'dbname', 30);
@@ -324,7 +304,7 @@ function display_company_edit($selected_id) {
 		yesno_list_row(_('Table Pref'), 'tbpref', 1, $_POST['tbpref'], _('None'), false);
 		check_row(_('Default Company'), 'def');
 		coa_list_row(_('Database Script'), 'coa');
-		text_row_ex(_('New script Admin Password'), 'admpassword', 20);
+		password_row(_('New administrator password'), 'admpassword', '');
 	}
 	else {
 		label_row(_('Host'), $_POST['host']);

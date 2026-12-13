@@ -30,7 +30,6 @@ function hrm_tal_001_export_exact_employee_performance_csv($employee_id, &$error
         return hrm_tal_001_catalog_fail($error, 'employee_scope_invalid');
 
     $company = current_company_id_or_minus_one();
-    $actor = current_user_id_or_zero();
     $limit = HRM_TAL_001_PERFORMANCE_EXPORT_MAX_ROWS + 1;
     $assessments = db_query('SELECT s.employee_id,c.cycle_code,c.cycle_name,c.purpose_code,s.review_type_code,s.review_window_start,s.review_window_end,'
         .'a.assessment_role_code,a.dimension_code,a.rating_value,a.evidence_date '
@@ -75,16 +74,16 @@ function hrm_tal_001_export_exact_employee_performance_csv($employee_id, &$error
 
     $export_sha = hash('sha256', $content);
     $subject_sha = hash('sha256', 'company:'.$company.'|performance-employee:'.$employee_id);
-    $sql = 'INSERT INTO '.TB_PREF.'hrm_tal_001_export_audit (company_id,actor_user_id,scope_code,subject_reference_sha256,format_code,row_count,export_sha256,created_at) VALUES ('
-        .(int)$company.','.(int)$actor.','.db_escape('admin_performance_exact_employee').','.db_escape($subject_sha).','.db_escape('csv').','.(int)$rows.','.db_escape($export_sha).','.db_escape(gmdate('Y-m-d H:i:s')).')';
-    if (!db_query($sql)) return hrm_tal_001_catalog_fail($error, 'performance_export_audit_insert_failed');
+    $scope = 'admin_performance_exact_employee';
+    if (!hrm_talent_record_export_receipt($company, $scope, $subject_sha, $rows, $export_sha))
+        return hrm_tal_001_catalog_fail($error, 'performance_export_audit_insert_failed');
 
     return array(
         'filename'=>'performance-employee-'.substr($subject_sha, 0, 16).'-'.gmdate('Ymd-His').'.csv',
         'content'=>$content,
         'row_count'=>$rows,
         'export_sha256'=>$export_sha,
-        'scope_code'=>'admin_performance_exact_employee'
+        'scope_code'=>$scope
     );
 }
 ?>

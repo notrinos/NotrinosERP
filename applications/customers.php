@@ -58,6 +58,7 @@ class CustomersApp extends application {
 		$this->add_lapp_function(1, _('Sales Quotation I&nquiry'), 'sales/inquiry/sales_orders_view.php?type=32', 'SA_SALESTRANSVIEW', MENU_INQUIRY);
 		$this->add_lapp_function(1, _('Sales Order &Inquiry'), 'sales/inquiry/sales_orders_view.php?type=30', 'SA_SALESTRANSVIEW', MENU_INQUIRY);
 		$this->add_lapp_function(1, _('Customer Transaction &Inquiry'), 'sales/inquiry/customer_inquiry.php?', 'SA_SALESTRANSVIEW', MENU_INQUIRY);
+		$this->add_lapp_function(1, _('Vietnam VAT e-invoice sandbox'), 'sales/inquiry/misa_vat_invoice.php?', 'SA_VATEINVOICE', MENU_INQUIRY, MENU_PROFILE_STANDARD);
 		$this->add_lapp_function(1, _('Customer Allocation &Inquiry'), 'sales/inquiry/customer_allocation_inquiry.php?', 'SA_SALESALLOC', MENU_INQUIRY, MENU_PROFILE_STANDARD);
 
 		$this->add_rapp_function(1, _('Customer and Sales &Reports'), 'reporting/reports_main.php?Class=0', 'SA_SALESTRANSVIEW', MENU_REPORT);

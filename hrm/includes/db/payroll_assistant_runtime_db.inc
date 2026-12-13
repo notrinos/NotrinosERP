@@ -2,7 +2,7 @@
 /**
  * PAY-AI-001 deterministic assistive runtime custody and bounded HRM adapter.
  *
- * This file permits INSERT-only request/output/review evidence for the local
+ * This file stores hash-only requests, outputs and signed reviews for the local
  * deterministic adapter. It does not expose provider/network execution and it
  * never stores raw prompts, generated prose, employee identity, bank data or
  * tax data.
@@ -15,6 +15,8 @@ include_once($path_to_root.'/hrm/includes/payroll/payroll_assistant_baseline_con
 include_once($path_to_root.'/hrm/includes/payroll/payroll_assistant_operational_contract.inc');
 include_once($path_to_root.'/hrm/includes/payroll/payroll_assistant_runtime_adapter.inc');
 include_once($path_to_root.'/hrm/includes/db/hrm_analytics_headcount_db.inc');
+if (!function_exists('append_domain_audit_event'))
+    require_once $path_to_root.'/includes/db/domain_audit_db.inc';
 
 /** @return false */
 function pay_ai_001_runtime_fail(&$error, $code)
@@ -222,24 +224,62 @@ function pay_ai_001_record_output_review($ai_output_id, $disposition_code, $reas
 
     $company = current_company_id_or_minus_one();
     $actor = current_user_id_or_zero();
-    global $transaction_level;
-    if (!empty($transaction_level)) return pay_ai_001_runtime_fail($error, 'ai_review_owned_transaction_required');
-    begin_transaction();
-    $output = db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_ai_001_outputs WHERE company_id='.(int)$company.' AND ai_output_id='.(int)$output_id.' LIMIT 2 FOR UPDATE');
-    if ($output === false) { cancel_transaction(); return pay_ai_001_runtime_fail($error, 'ai_output_not_found'); }
-    $existing = db_query('SELECT ai_review_id FROM '.TB_PREF.'hrm_pay_ai_001_reviews WHERE company_id='.(int)$company.' AND ai_output_id='.(int)$output_id.' LIMIT 2');
-    if (!$existing) { cancel_transaction(); return pay_ai_001_runtime_fail($error, 'ai_review_lookup_failed'); }
-    if (db_num_rows($existing) !== 0) { cancel_transaction(); return pay_ai_001_runtime_fail($error, 'ai_output_already_reviewed'); }
-    $reason_sha256 = pay_ai_001_runtime_hash(array('reason_code'=>(string)$reason_code));
-    $review_basis = array('company_id'=>$company,'ai_output_id'=>(int)$output_id,'reviewer_user_id'=>$actor,'disposition_code'=>(string)$disposition_code,'reason_sha256'=>$reason_sha256,'false_positive'=>$reason_code==='false_positive','appeal_requested'=>false,'output_sha256'=>(string)$output['output_sha256']);
-    $review_sha256 = pay_ai_001_runtime_hash($review_basis);
-    if ($reason_sha256 === false || $review_sha256 === false) { cancel_transaction(); return pay_ai_001_runtime_fail($error, 'ai_review_hash_failed'); }
-    $now = gmdate('Y-m-d H:i:s');
-    $sql = 'INSERT INTO '.TB_PREF.'hrm_pay_ai_001_reviews (company_id,ai_output_id,reviewer_user_id,disposition_code,reason_sha256,false_positive,appeal_requested,review_sha256,reviewed_at,created_at) VALUES ('
-        .(int)$company.','.(int)$output_id.','.(int)$actor.','.db_escape($disposition_code).','.db_escape($reason_sha256).','.($reason_code==='false_positive'?1:0).',0,'.db_escape($review_sha256).','.db_escape($now).','.db_escape($now).')';
-    if (!db_query($sql)) { cancel_transaction(); return pay_ai_001_runtime_fail($error, 'ai_review_insert_failed'); }
-    $review_id = (int)db_insert_id();
-    commit_transaction();
-    return array('ai_review_id'=>$review_id,'review_sha256'=>$review_sha256,'disposition_code'=>(string)$disposition_code,'reason_code'=>(string)$reason_code);
+    if (db_transaction_is_open())
+        return pay_ai_001_runtime_fail($error, 'ai_review_owned_transaction_required');
+    if (!domain_audit_acquire_key_lock($company))
+        return pay_ai_001_runtime_fail($error, 'ai_review_audit_unavailable');
+    try {
+        if (!begin_transaction())
+            return pay_ai_001_runtime_fail($error, 'ai_review_transaction_unavailable');
+        $output = db_query_single_row('SELECT output_sha256 FROM '.TB_PREF.'hrm_pay_ai_001_outputs'
+            .' WHERE company_id='.(int)$company.' AND ai_output_id='.(int)$output_id.' LIMIT 2 FOR UPDATE');
+        if ($output === false)
+            return pay_ai_001_runtime_fail($error, 'ai_output_not_found');
+
+        $subject = ['company_id' => $company, 'ai_output_id' => (int)$output_id];
+        $correlation = domain_audit_subject_correlation('payroll.assistant.review', $subject);
+        if ($correlation === false)
+            return pay_ai_001_runtime_fail($error, 'ai_review_hash_failed');
+        $existing = db_query('SELECT event_id FROM '.TB_PREF.'domain_audit_events'
+            .' WHERE company_id='.(int)$company.' AND correlation_id='.db_escape($correlation)
+            ." AND ((entity_type='payroll_assistant_output' AND action='payroll.assistant.review')"
+            ." OR (legacy_source='hrm_pay_ai_001_reviews' AND action='legacy.business.row.archived')) LIMIT 1");
+        if (!$existing)
+            return pay_ai_001_runtime_fail($error, 'ai_review_lookup_failed');
+        if (db_num_rows($existing) !== 0)
+            return pay_ai_001_runtime_fail($error, 'ai_output_already_reviewed');
+
+        $reason_sha256 = pay_ai_001_runtime_hash(['reason_code' => (string)$reason_code]);
+        $review = $subject + [
+            'reviewer_user_id' => $actor,
+            'disposition_code' => (string)$disposition_code,
+            'reason_sha256' => $reason_sha256,
+            'false_positive' => $reason_code === 'false_positive',
+            'appeal_requested' => false,
+            'output_sha256' => (string)$output['output_sha256'],
+        ];
+        $review_sha256 = pay_ai_001_runtime_hash($review);
+        if ($reason_sha256 === false || $review_sha256 === false)
+            return pay_ai_001_runtime_fail($error, 'ai_review_hash_failed');
+
+        $event = append_domain_audit_event([
+            'company_id' => $company,
+            'legal_entity_id' => 0,
+            'entity_type' => 'payroll_assistant_output',
+            'entity_key' => $subject,
+            'action' => 'payroll.assistant.review',
+            'reason_code' => 'human_review',
+            'correlation_id' => $correlation,
+            'restricted_diff' => $review + ['review_sha256' => $review_sha256],
+        ]);
+        if ($event === false || !commit_transaction())
+            return pay_ai_001_runtime_fail($error, 'ai_review_insert_failed');
+        return ['ai_review_id' => (int)$event['event_id'], 'review_sha256' => $review_sha256,
+            'disposition_code' => (string)$disposition_code, 'reason_code' => (string)$reason_code];
+    } finally {
+        if (db_transaction_is_open())
+            cancel_transaction();
+        domain_audit_release_key_lock($company);
+    }
 }
 ?>

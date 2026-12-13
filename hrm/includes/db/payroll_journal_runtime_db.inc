@@ -24,7 +24,15 @@ include_once($path_to_root.'/includes/date_functions.inc');
 
 function pay_gl_001_runtime_fail(&$error,$code){$error=$code;return false;}
 function pay_gl_001_current_company(){return isset($_SESSION['wa_current_user']->company)?(int)$_SESSION['wa_current_user']->company:0;}
-function pay_gl_001_require_access($permission,&$error){return current_user_has_access($permission)?true:pay_gl_001_runtime_fail($error,'permission_denied');}
+/** Check the actor's journal permission and whether the company has activated advanced payroll. */
+function pay_gl_001_require_access($permission, &$error)
+{
+    if (!current_user_has_access($permission))
+        return pay_gl_001_runtime_fail($error, 'permission_denied');
+    if (!\Notrinos\Payroll\PayrollPro::connectionAllowsFeatures())
+        return pay_gl_001_runtime_fail($error, 'payroll_pro_unavailable');
+    return true;
+}
 function pay_gl_001_now(){return date('Y-m-d H:i:s');}
 function pay_gl_001_minor_decimal($minor){return number_format(((int)$minor)/100,2,'.','');}
 function pay_gl_001_scope_lock($company){$q=db_query("SELECT value FROM ".TB_PREF."sys_prefs WHERE name='coy_name' AND category='setup.company' FOR UPDATE");return $q!==false&&db_num_rows($q)===1;}

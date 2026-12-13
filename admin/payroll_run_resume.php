@@ -30,6 +30,8 @@ include_once $path_to_root.'/admin/db/company_db.inc';
 include_once $path_to_root.'/includes/prefs/sysprefs.inc';
 $SysPrefs=new sys_prefs();$_SESSION['SysPrefs'] =& $SysPrefs;
 include_once $path_to_root.'/includes/main.inc';
+require_once $path_to_root.'/vendor/autoload.php';
+require_once $path_to_root.'/includes/db/domain_audit_db.inc';
 include_once $path_to_root.'/admin/db/security_db.inc';
 include_once $path_to_root.'/hrm/includes/hrm_constants.inc';
 include_once $path_to_root.'/hrm/includes/db/employee_db.inc';

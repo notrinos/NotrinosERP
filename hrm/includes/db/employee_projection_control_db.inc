@@ -253,14 +253,16 @@ function hrm_employee_projection_require_readable()
     throw new RuntimeException('Employee compatibility differs from its owners. Reconcile in Employee Compatibility before continuing.');
 }
 
-/** Initialize only empty fresh-install HRM state; upgrade seeding uses its registered edge. */
-function initialize_hrm_fresh_employee_projection()
+/** An additional fresh company must match the active database connection, not the operator's login. */
+function initialize_hrm_fresh_employee_projection(?int $targetCompany = null)
 {
+    if ($targetCompany !== null && ($targetCompany < 0 || $targetCompany !== ($_SESSION['wa_current_user']->cur_con ?? null)))
+        return false;
     if (!hrm_compatibility_profile_ready()) return false;
     foreach (array('employees','hrm_worker_profile_versions','hrm_employee_projection_policy') as $table) {
         $row = hrm_employee_projection_one('SELECT COUNT(*) n FROM '.TB_PREF.$table);
         if (!$row || (int)$row['n'] !== 0) return false;
     }
-    $company = hrm_person_worker_current_company_id();
+    $company = $targetCompany ?? hrm_person_worker_current_company_id();
     return $company !== false && db_query('INSERT INTO '.TB_PREF."hrm_employee_projection_policy(policy_id,company_id,mode,revision) VALUES(1,".(int)$company.",'shadow',1)") !== false;
 }

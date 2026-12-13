@@ -1,6 +1,8 @@
 <?php
 /** HRM-TAL-001 bounded admin-only exact-employee CSV export service. */
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
+if (!function_exists('append_domain_audit_event'))
+    require_once(__DIR__.'/../../../includes/db/domain_audit_db.inc');
 include_once($path_to_root.'/hrm/includes/db/hrm_talent_catalog_db.inc');
 
 if (!defined('HRM_TAL_001_EXPORT_MAX_ROWS')) define('HRM_TAL_001_EXPORT_MAX_ROWS', 1000);
@@ -32,7 +34,35 @@ function hrm_tal_001_export_csv_cell($value)
 function hrm_tal_001_export_write_row($stream, array $row)
 {
     foreach ($row as $i=>$value) $row[$i] = hrm_tal_001_export_csv_cell($value);
-    return fputcsv($stream, $row) !== false;
+    return fputcsv($stream, $row, ',', '"', '\\') !== false;
+}
+
+/** Commit a hash-only receipt before returning a downloadable CSV. */
+function hrm_talent_record_export_receipt($company, $scope, $subject_hash, $row_count, $export_hash)
+{
+    global $transaction_level;
+    if (!empty($transaction_level) || !begin_transaction()) {
+        return false;
+    }
+
+    $receipt = append_domain_audit_event(array(
+        'company_id' => $company,
+        'entity_type' => 'talent_export_receipt',
+        'entity_key' => array('subject_reference_sha256' => $subject_hash),
+        'action' => 'hrm.talent.export.receipt.recorded',
+        'reason_code' => $scope,
+        'restricted_diff' => array(
+            'subject_reference_sha256' => $subject_hash,
+            'export_sha256' => $export_hash,
+            'format_code' => 'csv',
+            'row_count' => $row_count,
+        ),
+    ));
+    if ($receipt === false || !commit_transaction()) {
+        cancel_transaction();
+        return false;
+    }
+    return true;
 }
 
 /** @return array|false */
@@ -45,7 +75,6 @@ function hrm_tal_001_export_exact_employee_csv($employee_id, &$error = null)
         return hrm_tal_001_catalog_fail($error, 'employee_scope_invalid');
 
     $company = current_company_id_or_minus_one();
-    $actor = current_user_id_or_zero();
     $limit = HRM_TAL_001_EXPORT_MAX_ROWS + 1;
     $skills = db_query('SELECT e.employee_id,d.skill_code,d.skill_name,d.category_code,e.evidence_type_code,e.proficiency_value,e.evidence_date,e.valid_from,e.valid_to '
         .'FROM '.TB_PREF.'hrm_tal_001_employee_skill_evidence e INNER JOIN '.TB_PREF.'hrm_tal_001_skill_definitions d '
@@ -86,16 +115,16 @@ function hrm_tal_001_export_exact_employee_csv($employee_id, &$error = null)
 
     $export_sha = hash('sha256', $content);
     $subject_sha = hash('sha256', 'company:'.$company.'|employee:'.$employee_id);
-    $sql = 'INSERT INTO '.TB_PREF.'hrm_tal_001_export_audit (company_id,actor_user_id,scope_code,subject_reference_sha256,format_code,row_count,export_sha256,created_at) VALUES ('
-        .(int)$company.','.(int)$actor.','.db_escape('admin_exact_employee').','.db_escape($subject_sha).','.db_escape('csv').','.(int)$rows.','.db_escape($export_sha).','.db_escape(gmdate('Y-m-d H:i:s')).')';
-    if (!db_query($sql)) return hrm_tal_001_catalog_fail($error, 'export_audit_insert_failed');
+    $scope = 'admin_exact_employee';
+    if (!hrm_talent_record_export_receipt($company, $scope, $subject_sha, $rows, $export_sha))
+        return hrm_tal_001_catalog_fail($error, 'export_audit_insert_failed');
 
     return array(
         'filename'=>'talent-employee-'.substr($subject_sha, 0, 16).'-'.gmdate('Ymd-His').'.csv',
         'content'=>$content,
         'row_count'=>$rows,
         'export_sha256'=>$export_sha,
-        'scope_code'=>'admin_exact_employee'
+        'scope_code'=>$scope
     );
 }
 ?>

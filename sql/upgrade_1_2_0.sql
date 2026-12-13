@@ -4,6 +4,35 @@
 -- The installer constraints (sql/install_constraints.php), the text collation and the payroll host-adapter digest
 -- correction are applied by upgrade_1_2_0.php.
 
+CREATE TABLE `0_crm_service_tickets` (
+  `id` int unsigned NOT NULL AUTO_INCREMENT,
+  `customer_id` int NOT NULL,
+  `customer_name` varchar(100) NOT NULL,
+  `subject` varchar(160) NOT NULL,
+  `assigned_to` int NOT NULL DEFAULT 0,
+  `created_by` int NOT NULL,
+  `form_key` char(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `status` varchar(10) NOT NULL,
+  `revision` int unsigned NOT NULL,
+  `created_at` datetime NOT NULL,
+  `updated_at` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `service_ticket_form` (`created_by`, `form_key`),
+  KEY `service_ticket_status` (`status`, `id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `0_crm_service_ticket_updates` (
+  `ticket_id` int unsigned NOT NULL,
+  `revision` int unsigned NOT NULL,
+  `status` varchar(10) NOT NULL,
+  `assigned_to` int NOT NULL DEFAULT 0,
+  `actor_id` int NOT NULL,
+  `note` text NOT NULL,
+  `created_at` datetime NOT NULL,
+  PRIMARY KEY (`ticket_id`, `revision`),
+  CONSTRAINT `0_crm_service_ticket_update` FOREIGN KEY (`ticket_id`) REFERENCES `0_crm_service_tickets` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
 CREATE TABLE `0_project_timesheets` (
   `id` int unsigned NOT NULL AUTO_INCREMENT,
   `entry_key` char(32) NOT NULL,
@@ -435,6 +464,7 @@ CREATE TABLE `0_session_draft_references` (
 	KEY `dimension_session` (`dimension_id`,`session_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+ALTER TABLE `0_hrm_comp_award_receipts` ADD COLUMN `projection_salary_id` bigint unsigned DEFAULT NULL, ADD COLUMN `projection_element_id` int unsigned DEFAULT NULL, ADD COLUMN `projection_employee_id` varchar(20) DEFAULT NULL, ADD UNIQUE KEY `uq_cmp1_awd_projection_salary` (`projection_salary_id`);
 ALTER TABLE `0_crm_activities` ADD COLUMN `priority` tinyint(1) NOT NULL DEFAULT 0 FIRST;
 ALTER TABLE `0_sales_agreement_lines` ADD COLUMN `min_qty_per_order` double NOT NULL DEFAULT 0 FIRST;
 ALTER TABLE `0_sales_agreement_lines` ADD KEY `idx_stock` (`stock_id`);
@@ -452,3 +482,6 @@ ALTER TABLE `0_wh_scrap` MODIFY COLUMN `from_loc_id` int(11) DEFAULT NULL;
 -- A 1.1.0 company ships with the Payroll-Pro schema and keeps its existing installation.
 ALTER TABLE `0_hrm_pay_core_009_runs` ADD COLUMN `country_pack_check` enum('snapshot','core') CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'snapshot' AFTER `created_at`;
 INSERT INTO `0_sys_prefs` (`name`, `category`, `type`, `length`, `value`) VALUES ('payroll_pro', 'setup.company', 'varchar', 8, 'active');
+
+-- Derive optional replay keys from the signed event. Ordinary audit rows have NULL keys.
+ALTER TABLE `0_domain_audit_events` ADD COLUMN `audit_replay_digest` char(64) CHARACTER SET ascii COLLATE ascii_bin GENERATED ALWAYS AS (CASE WHEN JSON_VALID(`restricted_diff`) THEN JSON_UNQUOTE(JSON_EXTRACT(`restricted_diff`, '$.audit_replay_digest')) END) VIRTUAL, ADD COLUMN `audit_replay_position` char(64) CHARACTER SET ascii COLLATE ascii_bin GENERATED ALWAYS AS (CASE WHEN JSON_VALID(`restricted_diff`) THEN JSON_UNQUOTE(JSON_EXTRACT(`restricted_diff`, '$.audit_replay_position')) END) VIRTUAL, ADD UNIQUE KEY `domain_audit_replay_digest_uq` (`audit_replay_digest`), ADD UNIQUE KEY `domain_audit_replay_position_uq` (`audit_replay_position`);

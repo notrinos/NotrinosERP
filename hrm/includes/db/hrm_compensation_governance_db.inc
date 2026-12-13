@@ -826,7 +826,7 @@ function submit_hrm_cmp_001_base_award($employee_id,$review_cycle_id,$new_amount
     $draft['award_command_id']=$id;
     $draft['request_sha256']=$request_sha;
     $approval=get_approval_workflow_service();
-    $result=$approval->submit(ST_HRM_COMPENSATION_AWARD,$draft,0,array('currency'=>$current['currency_code'],'person_type'=>'employee',
+    $result=$approval->submit(ST_HRM_COMPENSATION_AWARD,$draft,0,array('currency'=>$current['currency_code'],'person_type'=>PT_EMPLOYEE,
       'person_id'=>$scope['employee_id'],'summary'=>'HRM-CMP-001 base award'));
     if(!is_array($result)||empty($result['draft_id'])||$result['status']==='no_workflow'){
       cancel_transaction();
@@ -901,6 +901,7 @@ function hrm_cmp_001_execute_award($award_command_id,$execution_key,&$error=null
         return false;
       }
       commit_transaction();
+      unset($old['projection_salary_id'], $old['projection_element_id'], $old['projection_employee_id']);
       return $old;
     }
     if((string)$c['command_status']!=='approved'||(int)$c['row_version']!==2){
@@ -952,18 +953,6 @@ function hrm_cmp_001_execute_award($award_command_id,$execution_key,&$error=null
       'currency_code'=>$c['currency_code'],'pay_basis'=>$c['pay_basis'],'budget_impact'=>$c['budget_impact'],'purpose_code'=>$c['purpose_code'],
       'request_sha256'=>$c['request_sha256'],'predecessor_award_receipt_id'=>$pred,'execution_key_hash'=>hash('sha256',$key),
       'executed_by'=>$actor));
-    $sql='INSERT INTO '.TB_PREF.'hrm_comp_award_receipts (award_command_id,assignment_id,review_cycle_id,range_version_id,budget_version_id,award_kind,effective_date,old_amount,new_amount,currency_code,pay_basis,budget_impact,purpose_code,request_sha256,predecessor_award_receipt_id,execution_key_hash,receipt_sha256,executed_by) VALUES ('
-      .(int)$c['award_command_id'].','.(int)$c['assignment_id'].','.(int)$c['review_cycle_id'].','.(int)$c['range_version_id']
-      .','.(int)$c['budget_version_id'].','.db_escape($c['award_kind']).','.db_escape($c['effective_date']).','.db_escape($c['old_amount'])
-      .','.db_escape($c['new_amount']).','.db_escape($c['currency_code']).','.db_escape($c['pay_basis']).','.db_escape($c['budget_impact'])
-      .','.db_escape($c['purpose_code']).','.db_escape($c['request_sha256']).','.($pred===null?'NULL':(int)$pred).','.db_escape(hash('sha256',
-      $key)).','.db_escape($receipt_sha).','.$actor.')';
-    if(!db_query($sql)){
-      cancel_transaction();
-      $error='award_receipt_insert_failed';
-      return false;
-    }
-    $receipt_id=(int)db_insert_id();
     $basic=hrm_cmp_001_basic_element($error);
     if(!$basic){
       cancel_transaction();
@@ -975,18 +964,40 @@ function hrm_cmp_001_execute_award($award_command_id,$execution_key,&$error=null
     $date=$c['effective_date'];
     $salary_id=hrm_cmp_001_with_projection_context($employee_id,$assignment_id,function() use($employee_id,$assignment_id,
       $basic,$amount,$date){return add_employee_salary($employee_id,(int)$basic['element_id'],$amount,$date,'','','CMP-001 award projection');});
-    if($salary_id===false){
+    if((int)$salary_id<=0){
       cancel_transaction();
       $error='legacy_projection_insert_failed';
       return false;
     }
+    $link = \Notrinos\Core\Audit\ArchivedBusinessRow::sourceLink('hrm_comp_legacy_projection_receipts', (string)$salary_id);
+    $historical = $link === false ? false : db_query('SELECT 1 FROM '.TB_PREF.'domain_audit_events'
+      ." WHERE legacy_source='hrm_comp_legacy_projection_receipts' AND correlation_id=".db_escape($link).' LIMIT 1');
+    if(!$historical || db_num_rows($historical)!==0){
+      cancel_transaction();
+      $error='legacy_projection_salary_conflict';
+      return false;
+    }
+    // Bind the successful legacy salary projection in the same immutable award receipt.
+    $sql='INSERT INTO '.TB_PREF.'hrm_comp_award_receipts (award_command_id,assignment_id,review_cycle_id,'
+      .'range_version_id,budget_version_id,award_kind,effective_date,old_amount,new_amount,currency_code,'
+      .'pay_basis,budget_impact,purpose_code,request_sha256,predecessor_award_receipt_id,execution_key_hash,'
+      .'receipt_sha256,executed_by,projection_salary_id,projection_element_id,projection_employee_id) VALUES ('
+      .(int)$c['award_command_id'].','.(int)$c['assignment_id'].','.(int)$c['review_cycle_id'].','.(int)$c['range_version_id']
+      .','.(int)$c['budget_version_id'].','.db_escape($c['award_kind']).','.db_escape($c['effective_date']).','.db_escape($c['old_amount'])
+      .','.db_escape($c['new_amount']).','.db_escape($c['currency_code']).','.db_escape($c['pay_basis']).','.db_escape($c['budget_impact'])
+      .','.db_escape($c['purpose_code']).','.db_escape($c['request_sha256']).','.($pred===null?'NULL':(int)$pred).','.db_escape(hash('sha256',
+      $key)).','.db_escape($receipt_sha).','.$actor.','.(int)$salary_id.','.(int)$basic['element_id'].','.db_escape($employee_id).')';
+    if(!db_query($sql)){
+      cancel_transaction();
+      $error='award_receipt_insert_failed';
+      return false;
+    }
+    $receipt_id=(int)db_insert_id();
     $projection_sha=hrm_cmp_001_hash(array('award_receipt_id'=>$receipt_id,'employee_id'=>$employee_id,'basic_element_id'=>(int)$basic['element_id'],
       'employee_salary_id'=>(int)$salary_id,'effective_date'=>$date,'amount'=>$amount,'source_sha256'=>$receipt_sha,'created_by'=>$actor));
-    if(!db_query('INSERT INTO '.TB_PREF.'hrm_comp_legacy_projection_receipts (award_receipt_id,employee_id,basic_element_id,employee_salary_id,effective_date,amount,source_sha256,projection_sha256,created_by) VALUES ('
-      .$receipt_id.','.db_escape($employee_id).','.(int)$basic['element_id'].','.(int)$salary_id.','.db_escape($date).','
-      .db_escape($amount).','.db_escape($receipt_sha).','.db_escape($projection_sha).','.$actor.')')){
+    if($projection_sha===false){
       cancel_transaction();
-      $error='projection_receipt_insert_failed';
+      $error='projection_digest_failed';
       return false;
     }
     if(!db_query('UPDATE '.TB_PREF.'hrm_comp_award_commands SET command_status=\'completed\',row_version=3,executed_by='.$actor
@@ -995,7 +1006,11 @@ function hrm_cmp_001_execute_award($award_command_id,$execution_key,&$error=null
       $error='award_command_completion_race';
       return false;
     }
-    commit_transaction();
+    if(!commit_transaction()){
+      cancel_transaction();
+      $error='award_execution_commit_failed';
+      return false;
+    }
     return array('award_receipt_id'=>$receipt_id,'receipt_sha256'=>$receipt_sha,'projection_salary_id'=>(int)$salary_id,'projection_sha256'=>$projection_sha);
 }
 

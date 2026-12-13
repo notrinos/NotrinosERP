@@ -4553,6 +4553,209 @@ CREATE TRIGGER `0_pcon1_par_u` BEFORE UPDATE ON `0_hrm_pay_con_001_provider_admi
 CREATE TRIGGER `0_pcon1_par_d` BEFORE DELETE ON `0_hrm_pay_con_001_provider_admission_reviews` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-CON-001 immutable hrm_pay_con_001_provider_admission_reviews row cannot be deleted';
 -- PAY-CON-001 END GROUP provider_admission_review_custody
 
+-- PAY-GL-001 journal intent/allocation foundation 1.0.831 -> 1.0.832.
+-- PAY-GL-001 GROUP journal_intent
+CREATE TABLE IF NOT EXISTS `0_hrm_pay_gl_001_journal_intents` (
+ `journal_intent_id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+ `company_id` bigint(20) unsigned NOT NULL, `legal_entity_id` bigint(20) unsigned NOT NULL,
+ `payroll_group_id` bigint(20) unsigned NOT NULL, `payroll_period_id` bigint(20) unsigned NOT NULL,
+ `result_set_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `approval_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `journal_date` date NOT NULL, `currency_code` char(3) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `mapping_snapshot_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `line_set_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `allocation_set_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `debit_minor` bigint(20) unsigned NOT NULL, `credit_minor` bigint(20) unsigned NOT NULL,
+ `journal_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `prepared_by` bigint(20) unsigned NOT NULL, `prepared_at` datetime NOT NULL, `created_at` datetime NOT NULL,
+ PRIMARY KEY (`journal_intent_id`), UNIQUE KEY `uq_pgl1_ji_sha` (`journal_sha256`),
+ UNIQUE KEY `uq_pgl1_ji_result` (`result_set_sha256`,`approval_sha256`),
+ KEY `ix_pgl1_ji_scope` (`legal_entity_id`,`payroll_group_id`,`payroll_period_id`), KEY `ix_pgl1_ji_date` (`journal_date`,`currency_code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
+CREATE TRIGGER `0_pgl1_ji_u` BEFORE UPDATE ON `0_hrm_pay_gl_001_journal_intents` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-GL-001 immutable hrm_pay_gl_001_journal_intents row cannot be updated';
+CREATE TRIGGER `0_pgl1_ji_d` BEFORE DELETE ON `0_hrm_pay_gl_001_journal_intents` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-GL-001 immutable hrm_pay_gl_001_journal_intents row cannot be deleted';
+CREATE TABLE IF NOT EXISTS `0_hrm_pay_gl_001_journal_lines` (
+ `journal_line_id` bigint(20) unsigned NOT NULL AUTO_INCREMENT, `journal_intent_id` bigint(20) unsigned NOT NULL,
+ `source_result_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `source_line_key` varchar(96) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `line_no` int(10) unsigned NOT NULL, `account_code` varchar(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `entry_side` varchar(8) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, `amount_minor` bigint(20) unsigned NOT NULL,
+ `memo_code` varchar(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `exception_reason_code` varchar(64) CHARACTER SET ascii COLLATE ascii_bin NULL,
+ `exception_approved_by` bigint(20) unsigned NULL,
+ `mapping_rule_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `canonical_line_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, `created_at` datetime NOT NULL,
+ PRIMARY KEY (`journal_line_id`), UNIQUE KEY `uq_pgl1_jl_no` (`journal_intent_id`,`line_no`), UNIQUE KEY `uq_pgl1_jl_sha` (`canonical_line_sha256`),
+ KEY `ix_pgl1_jl_account` (`account_code`,`entry_side`), KEY `ix_pgl1_jl_source` (`source_result_sha256`,`source_line_key`),
+ KEY `ix_pgl1_jl_mapping` (`mapping_rule_sha256`), KEY `fk_pgl1_jl_intent` (`journal_intent_id`),
+ CONSTRAINT `fk_pgl1_jl_intent` FOREIGN KEY (`journal_intent_id`) REFERENCES `0_hrm_pay_gl_001_journal_intents` (`journal_intent_id`) ON UPDATE RESTRICT ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
+CREATE TRIGGER `0_pgl1_jl_u` BEFORE UPDATE ON `0_hrm_pay_gl_001_journal_lines` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-GL-001 immutable hrm_pay_gl_001_journal_lines row cannot be updated';
+CREATE TRIGGER `0_pgl1_jl_d` BEFORE DELETE ON `0_hrm_pay_gl_001_journal_lines` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-GL-001 immutable hrm_pay_gl_001_journal_lines row cannot be deleted';
+CREATE TABLE IF NOT EXISTS `0_hrm_pay_gl_001_allocations` (
+ `allocation_id` bigint(20) unsigned NOT NULL AUTO_INCREMENT, `journal_line_id` bigint(20) unsigned NOT NULL,
+ `allocation_no` int(10) unsigned NOT NULL, `allocated_amount_minor` bigint(20) unsigned NOT NULL,
+ `allocation_weight_ppm` int(10) unsigned NOT NULL, `allocation_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, `created_at` datetime NOT NULL,
+ PRIMARY KEY (`allocation_id`), UNIQUE KEY `uq_pgl1_al_no` (`journal_line_id`,`allocation_no`), UNIQUE KEY `uq_pgl1_al_sha` (`allocation_sha256`), KEY `fk_pgl1_al_line` (`journal_line_id`),
+ CONSTRAINT `fk_pgl1_al_line` FOREIGN KEY (`journal_line_id`) REFERENCES `0_hrm_pay_gl_001_journal_lines` (`journal_line_id`) ON UPDATE RESTRICT ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
+CREATE TRIGGER `0_pgl1_al_u` BEFORE UPDATE ON `0_hrm_pay_gl_001_allocations` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-GL-001 immutable hrm_pay_gl_001_allocations row cannot be updated';
+CREATE TRIGGER `0_pgl1_al_d` BEFORE DELETE ON `0_hrm_pay_gl_001_allocations` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-GL-001 immutable hrm_pay_gl_001_allocations row cannot be deleted';
+CREATE TABLE IF NOT EXISTS `0_hrm_pay_gl_001_allocation_axes` (
+ `allocation_axis_id` bigint(20) unsigned NOT NULL AUTO_INCREMENT, `allocation_id` bigint(20) unsigned NOT NULL,
+ `axis_no` int(10) unsigned NOT NULL, `axis_code` varchar(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `axis_value_key` varchar(96) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `axis_value_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, `core_slot_hint` tinyint(3) unsigned NULL,
+ `axis_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, `created_at` datetime NOT NULL,
+ PRIMARY KEY (`allocation_axis_id`), UNIQUE KEY `uq_pgl1_ax_no` (`allocation_id`,`axis_no`), UNIQUE KEY `uq_pgl1_ax_code` (`allocation_id`,`axis_code`), UNIQUE KEY `uq_pgl1_ax_sha` (`axis_sha256`), KEY `fk_pgl1_ax_alloc` (`allocation_id`),
+ CONSTRAINT `fk_pgl1_ax_alloc` FOREIGN KEY (`allocation_id`) REFERENCES `0_hrm_pay_gl_001_allocations` (`allocation_id`) ON UPDATE RESTRICT ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
+CREATE TRIGGER `0_pgl1_ax_u` BEFORE UPDATE ON `0_hrm_pay_gl_001_allocation_axes` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-GL-001 immutable hrm_pay_gl_001_allocation_axes row cannot be updated';
+CREATE TRIGGER `0_pgl1_ax_d` BEFORE DELETE ON `0_hrm_pay_gl_001_allocation_axes` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-GL-001 immutable hrm_pay_gl_001_allocation_axes row cannot be deleted';
+-- PAY-GL-001 END GROUP journal_intent
+
+-- PAY-GL-001 completion 1.0.832 -> 1.0.837.
+CREATE TABLE IF NOT EXISTS `0_hrm_pay_gl_001_mapping_versions` (
+ `mapping_version_id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+ `company_id` bigint(20) unsigned NOT NULL, `legal_entity_id` bigint(20) unsigned NOT NULL,
+ `mapping_key` varchar(96) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `effective_from` date NOT NULL, `effective_to` date NULL,
+ `maker_id` bigint(20) unsigned NOT NULL, `checker_id` bigint(20) unsigned NOT NULL,
+ `approved_at` datetime NOT NULL, `mapping_snapshot_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `created_at` datetime NOT NULL,
+ PRIMARY KEY (`mapping_version_id`), UNIQUE KEY `uq_pgl1_mv_scope` (`company_id`,`legal_entity_id`,`mapping_key`,`effective_from`),
+ UNIQUE KEY `uq_pgl1_mv_sha` (`mapping_snapshot_sha256`), KEY `ix_pgl1_mv_effective` (`company_id`,`legal_entity_id`,`effective_from`,`effective_to`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
+CREATE TRIGGER `0_pgl1_mv_u` BEFORE UPDATE ON `0_hrm_pay_gl_001_mapping_versions` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-GL-001 immutable hrm_pay_gl_001_mapping_versions row cannot be updated';
+CREATE TRIGGER `0_pgl1_mv_d` BEFORE DELETE ON `0_hrm_pay_gl_001_mapping_versions` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-GL-001 immutable hrm_pay_gl_001_mapping_versions row cannot be deleted';
+CREATE TABLE IF NOT EXISTS `0_hrm_pay_gl_001_mapping_rules` (
+ `mapping_rule_id` bigint(20) unsigned NOT NULL AUTO_INCREMENT, `mapping_version_id` bigint(20) unsigned NOT NULL,
+ `rule_no` int(10) unsigned NOT NULL, `source_kind` varchar(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `source_key` varchar(96) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, `entry_side` varchar(8) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `account_code` varchar(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `dimension1_axis_code` varchar(64) CHARACTER SET ascii COLLATE ascii_bin NULL,
+ `dimension2_axis_code` varchar(64) CHARACTER SET ascii COLLATE ascii_bin NULL,
+ `suspense_allowed` tinyint(1) unsigned NOT NULL DEFAULT 0, `rule_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `created_at` datetime NOT NULL,
+ PRIMARY KEY (`mapping_rule_id`), UNIQUE KEY `uq_pgl1_mr_no` (`mapping_version_id`,`rule_no`),
+ UNIQUE KEY `uq_pgl1_mr_sha` (`rule_sha256`), KEY `ix_pgl1_mr_source` (`source_kind`,`source_key`,`entry_side`),
+ KEY `fk_pgl1_mr_version` (`mapping_version_id`),
+ CONSTRAINT `fk_pgl1_mr_version` FOREIGN KEY (`mapping_version_id`) REFERENCES `0_hrm_pay_gl_001_mapping_versions` (`mapping_version_id`) ON UPDATE RESTRICT ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
+CREATE TRIGGER `0_pgl1_mr_u` BEFORE UPDATE ON `0_hrm_pay_gl_001_mapping_rules` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-GL-001 immutable hrm_pay_gl_001_mapping_rules row cannot be updated';
+CREATE TRIGGER `0_pgl1_mr_d` BEFORE DELETE ON `0_hrm_pay_gl_001_mapping_rules` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-GL-001 immutable hrm_pay_gl_001_mapping_rules row cannot be deleted';
+-- PAY-GL-001 END GROUP mapping_governance
+
+-- PAY-GL-001 GROUP writer_reconciliation
+CREATE TABLE IF NOT EXISTS `0_hrm_pay_gl_001_reconciliations` (
+ `reconciliation_id` bigint(20) unsigned NOT NULL AUTO_INCREMENT, `journal_intent_id` bigint(20) unsigned NOT NULL,
+ `journal_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `line_set_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `allocation_set_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `native_projection_set_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `debit_minor` bigint(20) unsigned NOT NULL, `credit_minor` bigint(20) unsigned NOT NULL,
+ `status` varchar(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `reconciliation_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `created_by` bigint(20) unsigned NOT NULL, `created_at` datetime NOT NULL,
+ PRIMARY KEY (`reconciliation_id`), UNIQUE KEY `uq_pgl1_rc_intent` (`journal_intent_id`),
+ UNIQUE KEY `uq_pgl1_rc_sha` (`reconciliation_sha256`), KEY `fk_pgl1_rc_intent` (`journal_intent_id`),
+ CONSTRAINT `fk_pgl1_rc_intent` FOREIGN KEY (`journal_intent_id`) REFERENCES `0_hrm_pay_gl_001_journal_intents` (`journal_intent_id`) ON UPDATE RESTRICT ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
+CREATE TRIGGER `0_pgl1_rc_u` BEFORE UPDATE ON `0_hrm_pay_gl_001_reconciliations` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-GL-001 immutable hrm_pay_gl_001_reconciliations row cannot be updated';
+CREATE TRIGGER `0_pgl1_rc_d` BEFORE DELETE ON `0_hrm_pay_gl_001_reconciliations` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-GL-001 immutable hrm_pay_gl_001_reconciliations row cannot be deleted';
+CREATE TABLE IF NOT EXISTS `0_hrm_pay_gl_001_reviews` (
+ `review_id` bigint(20) unsigned NOT NULL AUTO_INCREMENT, `reconciliation_id` bigint(20) unsigned NOT NULL,
+ `decision` varchar(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, `reviewer_id` bigint(20) unsigned NOT NULL,
+ `reviewed_at` datetime NOT NULL, `review_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `created_at` datetime NOT NULL,
+ PRIMARY KEY (`review_id`), UNIQUE KEY `uq_pgl1_rv_recon` (`reconciliation_id`),
+ UNIQUE KEY `uq_pgl1_rv_sha` (`review_sha256`), KEY `fk_pgl1_rv_recon` (`reconciliation_id`),
+ CONSTRAINT `fk_pgl1_rv_recon` FOREIGN KEY (`reconciliation_id`) REFERENCES `0_hrm_pay_gl_001_reconciliations` (`reconciliation_id`) ON UPDATE RESTRICT ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
+CREATE TRIGGER `0_pgl1_rv_u` BEFORE UPDATE ON `0_hrm_pay_gl_001_reviews` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-GL-001 immutable hrm_pay_gl_001_reviews row cannot be updated';
+CREATE TRIGGER `0_pgl1_rv_d` BEFORE DELETE ON `0_hrm_pay_gl_001_reviews` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-GL-001 immutable hrm_pay_gl_001_reviews row cannot be deleted';
+-- PAY-GL-001 END GROUP writer_reconciliation
+
+-- PAY-GL-001 GROUP posting_bridge
+CREATE TABLE IF NOT EXISTS `0_hrm_pay_gl_001_posting_authorities` (
+ `authority_id` bigint(20) unsigned NOT NULL AUTO_INCREMENT, `journal_intent_id` bigint(20) unsigned NOT NULL,
+ `reconciliation_id` bigint(20) unsigned NOT NULL, `review_id` bigint(20) unsigned NOT NULL,
+ `command_key_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, `executor_id` bigint(20) unsigned NOT NULL,
+ `authorized_at` datetime NOT NULL, `authority_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `created_at` datetime NOT NULL,
+ PRIMARY KEY (`authority_id`), UNIQUE KEY `uq_pgl1_pa_cmd` (`command_key_sha256`), UNIQUE KEY `uq_pgl1_pa_sha` (`authority_sha256`),
+ UNIQUE KEY `uq_pgl1_pa_intent` (`journal_intent_id`), KEY `fk_pgl1_pa_recon` (`reconciliation_id`), KEY `fk_pgl1_pa_review` (`review_id`),
+ CONSTRAINT `fk_pgl1_pa_intent` FOREIGN KEY (`journal_intent_id`) REFERENCES `0_hrm_pay_gl_001_journal_intents` (`journal_intent_id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
+ CONSTRAINT `fk_pgl1_pa_recon` FOREIGN KEY (`reconciliation_id`) REFERENCES `0_hrm_pay_gl_001_reconciliations` (`reconciliation_id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
+ CONSTRAINT `fk_pgl1_pa_review` FOREIGN KEY (`review_id`) REFERENCES `0_hrm_pay_gl_001_reviews` (`review_id`) ON UPDATE RESTRICT ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
+CREATE TRIGGER `0_pgl1_pa_u` BEFORE UPDATE ON `0_hrm_pay_gl_001_posting_authorities` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-GL-001 immutable hrm_pay_gl_001_posting_authorities row cannot be updated';
+CREATE TRIGGER `0_pgl1_pa_d` BEFORE DELETE ON `0_hrm_pay_gl_001_posting_authorities` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-GL-001 immutable hrm_pay_gl_001_posting_authorities row cannot be deleted';
+CREATE TABLE IF NOT EXISTS `0_hrm_pay_gl_001_gl_postings` (
+ `posting_id` bigint(20) unsigned NOT NULL AUTO_INCREMENT, `journal_intent_id` bigint(20) unsigned NOT NULL,
+ `authority_id` bigint(20) unsigned NOT NULL, `posting_kind` varchar(8) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `predecessor_posting_id` bigint(20) unsigned NULL, `effect_key` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `gl_type` int(11) NOT NULL, `gl_trans_no` bigint(20) unsigned NOT NULL, `journal_date` date NOT NULL,
+ `posting_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, `posted_by` bigint(20) unsigned NOT NULL,
+ `posted_at` datetime NOT NULL, `created_at` datetime NOT NULL,
+ PRIMARY KEY (`posting_id`), UNIQUE KEY `uq_pgl1_gp_effect` (`effect_key`), UNIQUE KEY `uq_pgl1_gp_sha` (`posting_sha256`),
+ UNIQUE KEY `uq_pgl1_gp_gl` (`gl_type`,`gl_trans_no`), KEY `ix_pgl1_gp_intent` (`journal_intent_id`,`posting_kind`),
+ KEY `fk_pgl1_gp_auth` (`authority_id`), KEY `fk_pgl1_gp_pred` (`predecessor_posting_id`),
+ CONSTRAINT `fk_pgl1_gp_intent` FOREIGN KEY (`journal_intent_id`) REFERENCES `0_hrm_pay_gl_001_journal_intents` (`journal_intent_id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
+ CONSTRAINT `fk_pgl1_gp_auth` FOREIGN KEY (`authority_id`) REFERENCES `0_hrm_pay_gl_001_posting_authorities` (`authority_id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
+ CONSTRAINT `fk_pgl1_gp_pred` FOREIGN KEY (`predecessor_posting_id`) REFERENCES `0_hrm_pay_gl_001_gl_postings` (`posting_id`) ON UPDATE RESTRICT ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
+CREATE TRIGGER `0_pgl1_gp_u` BEFORE UPDATE ON `0_hrm_pay_gl_001_gl_postings` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-GL-001 immutable hrm_pay_gl_001_gl_postings row cannot be updated';
+CREATE TRIGGER `0_pgl1_gp_d` BEFORE DELETE ON `0_hrm_pay_gl_001_gl_postings` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-GL-001 immutable hrm_pay_gl_001_gl_postings row cannot be deleted';
+CREATE TABLE IF NOT EXISTS `0_hrm_pay_gl_001_gl_posting_lines` (
+ `posting_line_id` bigint(20) unsigned NOT NULL AUTO_INCREMENT, `posting_id` bigint(20) unsigned NOT NULL,
+ `journal_line_id` bigint(20) unsigned NOT NULL, `allocation_id` bigint(20) unsigned NOT NULL,
+ `core_dimension_id` bigint(20) unsigned NOT NULL DEFAULT 0, `core_dimension2_id` bigint(20) unsigned NOT NULL DEFAULT 0,
+ `gl_counter` bigint(20) unsigned NOT NULL, `source_amount_minor` bigint(20) unsigned NOT NULL,
+ `home_amount_minor` bigint(20) NOT NULL, `projection_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `created_at` datetime NOT NULL,
+ PRIMARY KEY (`posting_line_id`), UNIQUE KEY `uq_pgl1_gpl_alloc` (`posting_id`,`allocation_id`),
+ UNIQUE KEY `uq_pgl1_gpl_counter` (`gl_counter`), UNIQUE KEY `uq_pgl1_gpl_sha` (`projection_sha256`),
+ KEY `fk_pgl1_gpl_post` (`posting_id`), KEY `fk_pgl1_gpl_line` (`journal_line_id`), KEY `fk_pgl1_gpl_alloc` (`allocation_id`),
+ CONSTRAINT `fk_pgl1_gpl_post` FOREIGN KEY (`posting_id`) REFERENCES `0_hrm_pay_gl_001_gl_postings` (`posting_id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
+ CONSTRAINT `fk_pgl1_gpl_line` FOREIGN KEY (`journal_line_id`) REFERENCES `0_hrm_pay_gl_001_journal_lines` (`journal_line_id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
+ CONSTRAINT `fk_pgl1_gpl_alloc` FOREIGN KEY (`allocation_id`) REFERENCES `0_hrm_pay_gl_001_allocations` (`allocation_id`) ON UPDATE RESTRICT ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
+CREATE TRIGGER `0_pgl1_gpl_u` BEFORE UPDATE ON `0_hrm_pay_gl_001_gl_posting_lines` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-GL-001 immutable hrm_pay_gl_001_gl_posting_lines row cannot be updated';
+CREATE TRIGGER `0_pgl1_gpl_d` BEFORE DELETE ON `0_hrm_pay_gl_001_gl_posting_lines` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-GL-001 immutable hrm_pay_gl_001_gl_posting_lines row cannot be deleted';
+-- PAY-GL-001 END GROUP posting_bridge
+
+-- PAY-GL-001 GROUP reversal_recovery
+CREATE TABLE IF NOT EXISTS `0_hrm_pay_gl_001_recovery_commands` (
+ `recovery_command_id` bigint(20) unsigned NOT NULL AUTO_INCREMENT, `company_id` bigint(20) unsigned NOT NULL,
+ `journal_intent_id` bigint(20) unsigned NOT NULL, `target_posting_id` bigint(20) unsigned NOT NULL,
+ `command_kind` varchar(8) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `recovery_date` date NOT NULL, `command_key_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, `reason_code` varchar(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `maker_id` bigint(20) unsigned NOT NULL, `reviewer_id` bigint(20) unsigned NOT NULL, `approved_at` datetime NOT NULL,
+ `command_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, `created_at` datetime NOT NULL,
+ PRIMARY KEY (`recovery_command_id`), UNIQUE KEY `uq_pgl1_gc_cmd` (`command_key_sha256`), UNIQUE KEY `uq_pgl1_gc_sha` (`command_sha256`),
+ KEY `ix_pgl1_gc_target` (`target_posting_id`,`command_kind`), KEY `fk_pgl1_gc_intent` (`journal_intent_id`),
+ CONSTRAINT `fk_pgl1_gc_intent` FOREIGN KEY (`journal_intent_id`) REFERENCES `0_hrm_pay_gl_001_journal_intents` (`journal_intent_id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
+ CONSTRAINT `fk_pgl1_gc_target` FOREIGN KEY (`target_posting_id`) REFERENCES `0_hrm_pay_gl_001_gl_postings` (`posting_id`) ON UPDATE RESTRICT ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
+CREATE TRIGGER `0_pgl1_gc_u` BEFORE UPDATE ON `0_hrm_pay_gl_001_recovery_commands` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-GL-001 immutable hrm_pay_gl_001_recovery_commands row cannot be updated';
+CREATE TRIGGER `0_pgl1_gc_d` BEFORE DELETE ON `0_hrm_pay_gl_001_recovery_commands` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-GL-001 immutable hrm_pay_gl_001_recovery_commands row cannot be deleted';
+CREATE TABLE IF NOT EXISTS `0_hrm_pay_gl_001_reversal_repost_links` (
+ `recovery_link_id` bigint(20) unsigned NOT NULL AUTO_INCREMENT, `recovery_command_id` bigint(20) unsigned NOT NULL,
+ `predecessor_posting_id` bigint(20) unsigned NOT NULL, `successor_posting_id` bigint(20) unsigned NOT NULL,
+ `link_kind` varchar(8) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, `effect_key` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `evidence_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, `created_at` datetime NOT NULL,
+ PRIMARY KEY (`recovery_link_id`), UNIQUE KEY `uq_pgl1_gr_cmd` (`recovery_command_id`),
+ UNIQUE KEY `uq_pgl1_gr_effect` (`effect_key`), UNIQUE KEY `uq_pgl1_gr_succ` (`successor_posting_id`),
+ KEY `fk_pgl1_gr_pred` (`predecessor_posting_id`), KEY `fk_pgl1_gr_succ` (`successor_posting_id`),
+ CONSTRAINT `fk_pgl1_gr_cmd` FOREIGN KEY (`recovery_command_id`) REFERENCES `0_hrm_pay_gl_001_recovery_commands` (`recovery_command_id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
+ CONSTRAINT `fk_pgl1_gr_pred` FOREIGN KEY (`predecessor_posting_id`) REFERENCES `0_hrm_pay_gl_001_gl_postings` (`posting_id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
+ CONSTRAINT `fk_pgl1_gr_succ` FOREIGN KEY (`successor_posting_id`) REFERENCES `0_hrm_pay_gl_001_gl_postings` (`posting_id`) ON UPDATE RESTRICT ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
+CREATE TRIGGER `0_pgl1_gr_u` BEFORE UPDATE ON `0_hrm_pay_gl_001_reversal_repost_links` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-GL-001 immutable hrm_pay_gl_001_reversal_repost_links row cannot be updated';
+CREATE TRIGGER `0_pgl1_gr_d` BEFORE DELETE ON `0_hrm_pay_gl_001_reversal_repost_links` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-GL-001 immutable hrm_pay_gl_001_reversal_repost_links row cannot be deleted';
+-- PAY-GL-001 END GROUP reversal_recovery
+
 -- PAY-GLB-001 S39 native immutable custody; 1.0.1066 -> 1.0.1067.
 -- Zero seed. No native producer, payroll business approval or financial writer.
 
@@ -4786,3 +4989,402 @@ CREATE TRIGGER `0_pgn_g_u` BEFORE UPDATE ON `0_hrm_pay_glb_001_native_gl_binding
 CREATE TRIGGER `0_pgn_g_d` BEFORE DELETE ON `0_hrm_pay_glb_001_native_gl_bindings` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='S39 immutable hrm_pay_glb_001_native_gl_bindings DELETE denied';
 CREATE TRIGGER `0_pgn_c_u` BEFORE UPDATE ON `0_hrm_pay_glb_001_native_command_receipts` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='S39 immutable hrm_pay_glb_001_native_command_receipts UPDATE denied';
 CREATE TRIGGER `0_pgn_c_d` BEFORE DELETE ON `0_hrm_pay_glb_001_native_command_receipts` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='S39 immutable hrm_pay_glb_001_native_command_receipts DELETE denied';
+
+-- PAY-PMT-001 foundation 1.0.837 -> 1.0.840.
+-- PAY-PMT-001 GROUP payment_custody
+CREATE TABLE IF NOT EXISTS `0_hrm_pay_pmt_001_payment_intents` (
+ `payment_intent_id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+ `company_id` bigint(20) unsigned NOT NULL, `legal_entity_id` bigint(20) unsigned NOT NULL,
+ `payroll_group_id` bigint(20) unsigned NOT NULL, `payroll_period_id` bigint(20) unsigned NOT NULL,
+ `result_set_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `approval_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `pay_gl_journal_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `currency_code` char(3) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `total_minor` bigint(20) unsigned NOT NULL,
+ `item_set_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `allocation_set_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `intent_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `prepared_by` bigint(20) unsigned NOT NULL, `prepared_at` datetime NOT NULL, `created_at` datetime NOT NULL,
+ PRIMARY KEY (`payment_intent_id`),
+ UNIQUE KEY `uq_ppm1_pi_sha` (`intent_sha256`),
+ UNIQUE KEY `uq_ppm1_pi_result` (`result_set_sha256`,`approval_sha256`,`currency_code`),
+ KEY `ix_ppm1_pi_scope` (`company_id`,`legal_entity_id`,`payroll_group_id`,`payroll_period_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
+CREATE TRIGGER `0_ppm1_pi_u` BEFORE UPDATE ON `0_hrm_pay_pmt_001_payment_intents` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-PMT-001 immutable hrm_pay_pmt_001_payment_intents row cannot be updated';
+CREATE TRIGGER `0_ppm1_pi_d` BEFORE DELETE ON `0_hrm_pay_pmt_001_payment_intents` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-PMT-001 immutable hrm_pay_pmt_001_payment_intents row cannot be deleted';
+
+CREATE TABLE IF NOT EXISTS `0_hrm_pay_pmt_001_payment_items` (
+ `payment_item_id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+ `payment_intent_id` bigint(20) unsigned NOT NULL, `item_no` int(10) unsigned NOT NULL,
+ `beneficiary_subject_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `source_result_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `source_line_key` varchar(96) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `currency_code` char(3) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `amount_minor` bigint(20) unsigned NOT NULL,
+ `payment_election_id` bigint(20) unsigned NOT NULL,
+ `payment_election_row_version` bigint(20) unsigned NOT NULL,
+ `bank_allocation_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `item_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, `created_at` datetime NOT NULL,
+ PRIMARY KEY (`payment_item_id`), UNIQUE KEY `uq_ppm1_it_no` (`payment_intent_id`,`item_no`),
+ UNIQUE KEY `uq_ppm1_it_sha` (`item_sha256`), KEY `ix_ppm1_it_benef` (`beneficiary_subject_sha256`,`currency_code`),
+ KEY `fk_ppm1_it_intent` (`payment_intent_id`),
+ CONSTRAINT `fk_ppm1_it_intent` FOREIGN KEY (`payment_intent_id`) REFERENCES `0_hrm_pay_pmt_001_payment_intents` (`payment_intent_id`) ON UPDATE RESTRICT ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
+CREATE TRIGGER `0_ppm1_it_u` BEFORE UPDATE ON `0_hrm_pay_pmt_001_payment_items` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-PMT-001 immutable hrm_pay_pmt_001_payment_items row cannot be updated';
+CREATE TRIGGER `0_ppm1_it_d` BEFORE DELETE ON `0_hrm_pay_pmt_001_payment_items` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-PMT-001 immutable hrm_pay_pmt_001_payment_items row cannot be deleted';
+
+CREATE TABLE IF NOT EXISTS `0_hrm_pay_pmt_001_item_allocations` (
+ `payment_allocation_id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+ `payment_item_id` bigint(20) unsigned NOT NULL, `allocation_no` int(10) unsigned NOT NULL,
+ `person_bank_account_id` bigint(20) unsigned NOT NULL, `bank_account_row_version` bigint(20) unsigned NOT NULL,
+ `allocation_weight_ppm` int(10) unsigned NOT NULL, `allocated_amount_minor` bigint(20) unsigned NOT NULL,
+ `beneficiary_token_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `allocation_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, `created_at` datetime NOT NULL,
+ PRIMARY KEY (`payment_allocation_id`), UNIQUE KEY `uq_ppm1_al_no` (`payment_item_id`,`allocation_no`),
+ UNIQUE KEY `uq_ppm1_al_sha` (`allocation_sha256`), KEY `ix_ppm1_al_bank` (`person_bank_account_id`,`bank_account_row_version`),
+ KEY `fk_ppm1_al_item` (`payment_item_id`),
+ CONSTRAINT `fk_ppm1_al_item` FOREIGN KEY (`payment_item_id`) REFERENCES `0_hrm_pay_pmt_001_payment_items` (`payment_item_id`) ON UPDATE RESTRICT ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
+CREATE TRIGGER `0_ppm1_al_u` BEFORE UPDATE ON `0_hrm_pay_pmt_001_item_allocations` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-PMT-001 immutable hrm_pay_pmt_001_item_allocations row cannot be updated';
+CREATE TRIGGER `0_ppm1_al_d` BEFORE DELETE ON `0_hrm_pay_pmt_001_item_allocations` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-PMT-001 immutable hrm_pay_pmt_001_item_allocations row cannot be deleted';
+
+CREATE TABLE IF NOT EXISTS `0_hrm_pay_pmt_001_batches` (
+ `payment_batch_id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+ `company_id` bigint(20) unsigned NOT NULL, `legal_entity_id` bigint(20) unsigned NOT NULL,
+ `payroll_group_id` bigint(20) unsigned NOT NULL, `payroll_period_id` bigint(20) unsigned NOT NULL,
+ `payment_date` date NOT NULL, `currency_code` char(3) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `intent_set_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `item_set_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `total_minor` bigint(20) unsigned NOT NULL,
+ `batch_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `prepared_by` bigint(20) unsigned NOT NULL, `prepared_at` datetime NOT NULL, `created_at` datetime NOT NULL,
+ PRIMARY KEY (`payment_batch_id`), UNIQUE KEY `uq_ppm1_ba_sha` (`batch_sha256`),
+ KEY `ix_ppm1_ba_scope` (`company_id`,`legal_entity_id`,`payroll_group_id`,`payroll_period_id`),
+ KEY `ix_ppm1_ba_date` (`payment_date`,`currency_code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
+CREATE TRIGGER `0_ppm1_ba_u` BEFORE UPDATE ON `0_hrm_pay_pmt_001_batches` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-PMT-001 immutable hrm_pay_pmt_001_batches row cannot be updated';
+CREATE TRIGGER `0_ppm1_ba_d` BEFORE DELETE ON `0_hrm_pay_pmt_001_batches` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-PMT-001 immutable hrm_pay_pmt_001_batches row cannot be deleted';
+
+CREATE TABLE IF NOT EXISTS `0_hrm_pay_pmt_001_batch_items` (
+ `batch_item_id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+ `payment_batch_id` bigint(20) unsigned NOT NULL, `payment_item_id` bigint(20) unsigned NOT NULL,
+ `batch_item_no` int(10) unsigned NOT NULL,
+ `payment_item_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `batch_item_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, `created_at` datetime NOT NULL,
+ PRIMARY KEY (`batch_item_id`), UNIQUE KEY `uq_ppm1_bi_no` (`payment_batch_id`,`batch_item_no`),
+ UNIQUE KEY `uq_ppm1_bi_item` (`payment_batch_id`,`payment_item_id`), UNIQUE KEY `uq_ppm1_bi_sha` (`batch_item_sha256`),
+ KEY `fk_ppm1_bi_batch` (`payment_batch_id`), KEY `fk_ppm1_bi_item` (`payment_item_id`),
+ CONSTRAINT `fk_ppm1_bi_batch` FOREIGN KEY (`payment_batch_id`) REFERENCES `0_hrm_pay_pmt_001_batches` (`payment_batch_id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
+ CONSTRAINT `fk_ppm1_bi_item` FOREIGN KEY (`payment_item_id`) REFERENCES `0_hrm_pay_pmt_001_payment_items` (`payment_item_id`) ON UPDATE RESTRICT ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
+CREATE TRIGGER `0_ppm1_bi_u` BEFORE UPDATE ON `0_hrm_pay_pmt_001_batch_items` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-PMT-001 immutable hrm_pay_pmt_001_batch_items row cannot be updated';
+CREATE TRIGGER `0_ppm1_bi_d` BEFORE DELETE ON `0_hrm_pay_pmt_001_batch_items` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-PMT-001 immutable hrm_pay_pmt_001_batch_items row cannot be deleted';
+-- PAY-PMT-001 END GROUP payment_custody
+
+-- PAY-PMT-001 completion 1.0.840 -> 1.0.847.
+-- PAY-PMT-001 GROUP payment_intent_writer
+ALTER TABLE `0_hrm_pay_pmt_001_payment_items`
+ ADD UNIQUE KEY `uq_ppm1_it_result` (`source_result_sha256`);
+-- PAY-PMT-001 END GROUP payment_intent_writer
+
+-- PAY-PMT-001 GROUP batch_release
+CREATE TABLE IF NOT EXISTS `0_hrm_pay_pmt_001_batch_releases` (
+ `batch_release_id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+ `payment_batch_id` bigint(20) unsigned NOT NULL,
+ `batch_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `maker_id` bigint(20) unsigned NOT NULL, `checker_id` bigint(20) unsigned NOT NULL,
+ `assurance_event_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `decision` varchar(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `release_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `released_at` datetime NOT NULL, `created_at` datetime NOT NULL,
+ PRIMARY KEY (`batch_release_id`), UNIQUE KEY `uq_ppm1_br_sha` (`release_sha256`),
+ UNIQUE KEY `uq_ppm1_br_batch` (`payment_batch_id`),
+ CONSTRAINT `fk_ppm1_br_batch` FOREIGN KEY (`payment_batch_id`) REFERENCES `0_hrm_pay_pmt_001_batches` (`payment_batch_id`) ON UPDATE RESTRICT ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
+CREATE TRIGGER `0_ppm1_br_u` BEFORE UPDATE ON `0_hrm_pay_pmt_001_batch_releases` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-PMT-001 immutable hrm_pay_pmt_001_batch_releases row cannot be updated';
+CREATE TRIGGER `0_ppm1_br_d` BEFORE DELETE ON `0_hrm_pay_pmt_001_batch_releases` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-PMT-001 immutable hrm_pay_pmt_001_batch_releases row cannot be deleted';
+-- PAY-PMT-001 END GROUP batch_release
+
+-- PAY-PMT-001 GROUP renderer_artifact
+CREATE TABLE IF NOT EXISTS `0_hrm_pay_pmt_001_artifacts` (
+ `payment_artifact_id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+ `batch_release_id` bigint(20) unsigned NOT NULL,
+ `release_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `source_batch_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `country_pack_version_id` bigint(20) unsigned NOT NULL,
+ `renderer_id` varchar(96) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `renderer_version` varchar(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `provider_id` varchar(96) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `provider_config_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `media_type` varchar(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `payload_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `artifact_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `external_object_ref_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `total_minor` bigint(20) unsigned NOT NULL, `item_count` int(10) unsigned NOT NULL,
+ `rendered_by` bigint(20) unsigned NOT NULL, `rendered_at` datetime NOT NULL, `created_at` datetime NOT NULL,
+ PRIMARY KEY (`payment_artifact_id`), UNIQUE KEY `uq_ppm1_ar_sha` (`artifact_sha256`),
+ UNIQUE KEY `uq_ppm1_ar_binding` (`batch_release_id`,`provider_id`,`provider_config_sha256`),
+ KEY `ix_ppm1_ar_batch` (`source_batch_sha256`),
+ CONSTRAINT `fk_ppm1_ar_release` FOREIGN KEY (`batch_release_id`) REFERENCES `0_hrm_pay_pmt_001_batch_releases` (`batch_release_id`) ON UPDATE RESTRICT ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
+CREATE TRIGGER `0_ppm1_ar_u` BEFORE UPDATE ON `0_hrm_pay_pmt_001_artifacts` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-PMT-001 immutable hrm_pay_pmt_001_artifacts row cannot be updated';
+CREATE TRIGGER `0_ppm1_ar_d` BEFORE DELETE ON `0_hrm_pay_pmt_001_artifacts` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-PMT-001 immutable hrm_pay_pmt_001_artifacts row cannot be deleted';
+-- PAY-PMT-001 END GROUP renderer_artifact
+
+-- PAY-PMT-001 GROUP transmission_outbox
+CREATE TABLE IF NOT EXISTS `0_hrm_pay_pmt_001_outbox` (
+ `outbox_id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+ `payment_artifact_id` bigint(20) unsigned NOT NULL,
+ `artifact_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `provider_id` varchar(96) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `provider_config_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `transmission_kind` varchar(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `idempotency_key_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `authorized_by` bigint(20) unsigned NOT NULL,
+ `assurance_event_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `authorized_at` datetime NOT NULL, `created_at` datetime NOT NULL,
+ PRIMARY KEY (`outbox_id`), UNIQUE KEY `uq_ppm1_ob_idem` (`idempotency_key_sha256`),
+ KEY `ix_ppm1_ob_artifact` (`payment_artifact_id`),
+ CONSTRAINT `fk_ppm1_ob_artifact` FOREIGN KEY (`payment_artifact_id`) REFERENCES `0_hrm_pay_pmt_001_artifacts` (`payment_artifact_id`) ON UPDATE RESTRICT ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
+CREATE TRIGGER `0_ppm1_ob_u` BEFORE UPDATE ON `0_hrm_pay_pmt_001_outbox` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-PMT-001 immutable hrm_pay_pmt_001_outbox row cannot be updated';
+CREATE TRIGGER `0_ppm1_ob_d` BEFORE DELETE ON `0_hrm_pay_pmt_001_outbox` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-PMT-001 immutable hrm_pay_pmt_001_outbox row cannot be deleted';
+
+CREATE TABLE IF NOT EXISTS `0_hrm_pay_pmt_001_transmission_attempts` (
+ `transmission_attempt_id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+ `outbox_id` bigint(20) unsigned NOT NULL, `attempt_no` int(10) unsigned NOT NULL,
+ `attempt_status` varchar(24) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `provider_reference_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+ `result_evidence_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `uncertain_result` tinyint(1) unsigned NOT NULL DEFAULT 0,
+ `attempt_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `attempted_by` bigint(20) unsigned NOT NULL, `attempted_at` datetime NOT NULL, `created_at` datetime NOT NULL,
+ PRIMARY KEY (`transmission_attempt_id`), UNIQUE KEY `uq_ppm1_ta_no` (`outbox_id`,`attempt_no`),
+ UNIQUE KEY `uq_ppm1_ta_sha` (`attempt_sha256`), KEY `ix_ppm1_ta_status` (`outbox_id`,`attempt_status`),
+ CONSTRAINT `fk_ppm1_ta_outbox` FOREIGN KEY (`outbox_id`) REFERENCES `0_hrm_pay_pmt_001_outbox` (`outbox_id`) ON UPDATE RESTRICT ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
+CREATE TRIGGER `0_ppm1_ta_u` BEFORE UPDATE ON `0_hrm_pay_pmt_001_transmission_attempts` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-PMT-001 immutable hrm_pay_pmt_001_transmission_attempts row cannot be updated';
+CREATE TRIGGER `0_ppm1_ta_d` BEFORE DELETE ON `0_hrm_pay_pmt_001_transmission_attempts` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-PMT-001 immutable hrm_pay_pmt_001_transmission_attempts row cannot be deleted';
+-- PAY-PMT-001 END GROUP transmission_outbox
+
+-- PAY-PMT-001 GROUP return_reissue
+CREATE TABLE IF NOT EXISTS `0_hrm_pay_pmt_001_failures` (
+ `payment_failure_id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+ `outbox_id` bigint(20) unsigned NOT NULL, `artifact_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `failure_kind` varchar(24) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `reason_code` varchar(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `evidence_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `affected_amount_minor` bigint(20) unsigned NOT NULL,
+ `affected_item_set_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `failure_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `recorded_by` bigint(20) unsigned NOT NULL, `recorded_at` datetime NOT NULL, `created_at` datetime NOT NULL,
+ PRIMARY KEY (`payment_failure_id`), UNIQUE KEY `uq_ppm1_fl_sha` (`failure_sha256`),
+ KEY `ix_ppm1_fl_outbox` (`outbox_id`,`failure_kind`),
+ CONSTRAINT `fk_ppm1_fl_outbox` FOREIGN KEY (`outbox_id`) REFERENCES `0_hrm_pay_pmt_001_outbox` (`outbox_id`) ON UPDATE RESTRICT ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
+CREATE TRIGGER `0_ppm1_fl_u` BEFORE UPDATE ON `0_hrm_pay_pmt_001_failures` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-PMT-001 immutable hrm_pay_pmt_001_failures row cannot be updated';
+CREATE TRIGGER `0_ppm1_fl_d` BEFORE DELETE ON `0_hrm_pay_pmt_001_failures` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-PMT-001 immutable hrm_pay_pmt_001_failures row cannot be deleted';
+
+CREATE TABLE IF NOT EXISTS `0_hrm_pay_pmt_001_reissues` (
+ `payment_reissue_id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+ `payment_failure_id` bigint(20) unsigned NOT NULL,
+ `failure_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `predecessor_payment_item_id` bigint(20) unsigned NOT NULL,
+ `predecessor_payment_item_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `successor_payment_intent_id` bigint(20) unsigned NOT NULL,
+ `successor_payment_intent_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `maker_id` bigint(20) unsigned NOT NULL, `checker_id` bigint(20) unsigned NOT NULL,
+ `assurance_event_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `reason_code` varchar(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `reissue_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `created_at` datetime NOT NULL,
+ PRIMARY KEY (`payment_reissue_id`), UNIQUE KEY `uq_ppm1_ri_sha` (`reissue_sha256`),
+ UNIQUE KEY `uq_ppm1_ri_pred` (`payment_failure_id`,`predecessor_payment_item_id`),
+ KEY `ix_ppm1_ri_succ` (`successor_payment_intent_id`),
+ CONSTRAINT `fk_ppm1_ri_failure` FOREIGN KEY (`payment_failure_id`) REFERENCES `0_hrm_pay_pmt_001_failures` (`payment_failure_id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
+ CONSTRAINT `fk_ppm1_ri_pred` FOREIGN KEY (`predecessor_payment_item_id`) REFERENCES `0_hrm_pay_pmt_001_payment_items` (`payment_item_id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
+ CONSTRAINT `fk_ppm1_ri_succ` FOREIGN KEY (`successor_payment_intent_id`) REFERENCES `0_hrm_pay_pmt_001_payment_intents` (`payment_intent_id`) ON UPDATE RESTRICT ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
+CREATE TRIGGER `0_ppm1_ri_u` BEFORE UPDATE ON `0_hrm_pay_pmt_001_reissues` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-PMT-001 immutable hrm_pay_pmt_001_reissues row cannot be updated';
+CREATE TRIGGER `0_ppm1_ri_d` BEFORE DELETE ON `0_hrm_pay_pmt_001_reissues` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-PMT-001 immutable hrm_pay_pmt_001_reissues row cannot be deleted';
+-- PAY-PMT-001 END GROUP return_reissue
+
+-- PAY-PMT-001 GROUP settlement_reconciliation
+CREATE TABLE IF NOT EXISTS `0_hrm_pay_pmt_001_settlements` (
+ `payment_settlement_id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+ `outbox_id` bigint(20) unsigned NOT NULL,
+ `provider_reference_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `currency_code` char(3) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `settled_minor` bigint(20) unsigned NOT NULL,
+ `settlement_status` varchar(24) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `evidence_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `settlement_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `recorded_by` bigint(20) unsigned NOT NULL, `settled_at` datetime NOT NULL, `created_at` datetime NOT NULL,
+ PRIMARY KEY (`payment_settlement_id`), UNIQUE KEY `uq_ppm1_st_sha` (`settlement_sha256`),
+ KEY `ix_ppm1_st_outbox` (`outbox_id`,`settlement_status`),
+ CONSTRAINT `fk_ppm1_st_outbox` FOREIGN KEY (`outbox_id`) REFERENCES `0_hrm_pay_pmt_001_outbox` (`outbox_id`) ON UPDATE RESTRICT ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
+CREATE TRIGGER `0_ppm1_st_u` BEFORE UPDATE ON `0_hrm_pay_pmt_001_settlements` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-PMT-001 immutable hrm_pay_pmt_001_settlements row cannot be updated';
+CREATE TRIGGER `0_ppm1_st_d` BEFORE DELETE ON `0_hrm_pay_pmt_001_settlements` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-PMT-001 immutable hrm_pay_pmt_001_settlements row cannot be deleted';
+
+CREATE TABLE IF NOT EXISTS `0_hrm_pay_pmt_001_reconciliations` (
+ `payment_reconciliation_id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+ `payment_intent_id` bigint(20) unsigned NOT NULL, `payment_batch_id` bigint(20) unsigned NOT NULL,
+ `payment_artifact_id` bigint(20) unsigned NOT NULL, `outbox_id` bigint(20) unsigned NOT NULL,
+ `payment_settlement_id` bigint(20) unsigned DEFAULT NULL,
+ `payment_intent_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `batch_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `artifact_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `transmission_evidence_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `settlement_evidence_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+ `pay_gl_journal_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `currency_code` char(3) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `approved_minor` bigint(20) unsigned NOT NULL, `intent_minor` bigint(20) unsigned NOT NULL,
+ `batch_minor` bigint(20) unsigned NOT NULL, `artifact_minor` bigint(20) unsigned NOT NULL,
+ `settled_minor` bigint(20) unsigned NOT NULL,
+ `status` varchar(24) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `discrepancy_code` varchar(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+ `reconciliation_sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ `reviewer_id` bigint(20) unsigned NOT NULL, `reviewed_at` datetime NOT NULL, `created_at` datetime NOT NULL,
+ PRIMARY KEY (`payment_reconciliation_id`), UNIQUE KEY `uq_ppm1_rc_sha` (`reconciliation_sha256`),
+ KEY `ix_ppm1_rc_batch` (`payment_batch_id`,`status`), KEY `ix_ppm1_rc_outbox` (`outbox_id`),
+ CONSTRAINT `fk_ppm1_rc_intent` FOREIGN KEY (`payment_intent_id`) REFERENCES `0_hrm_pay_pmt_001_payment_intents` (`payment_intent_id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
+ CONSTRAINT `fk_ppm1_rc_batch` FOREIGN KEY (`payment_batch_id`) REFERENCES `0_hrm_pay_pmt_001_batches` (`payment_batch_id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
+ CONSTRAINT `fk_ppm1_rc_artifact` FOREIGN KEY (`payment_artifact_id`) REFERENCES `0_hrm_pay_pmt_001_artifacts` (`payment_artifact_id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
+ CONSTRAINT `fk_ppm1_rc_outbox` FOREIGN KEY (`outbox_id`) REFERENCES `0_hrm_pay_pmt_001_outbox` (`outbox_id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
+ CONSTRAINT `fk_ppm1_rc_settlement` FOREIGN KEY (`payment_settlement_id`) REFERENCES `0_hrm_pay_pmt_001_settlements` (`payment_settlement_id`) ON UPDATE RESTRICT ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
+CREATE TRIGGER `0_ppm1_rc_u` BEFORE UPDATE ON `0_hrm_pay_pmt_001_reconciliations` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-PMT-001 immutable hrm_pay_pmt_001_reconciliations row cannot be updated';
+CREATE TRIGGER `0_ppm1_rc_d` BEFORE DELETE ON `0_hrm_pay_pmt_001_reconciliations` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-PMT-001 immutable hrm_pay_pmt_001_reconciliations row cannot be deleted';
+-- PAY-PMT-001 END GROUP settlement_reconciliation
+
+-- Native calendar provenance and advanced balance controls. Benefits uses Core definitions and movements.
+CREATE TABLE `0_hrm_payroll_seed_proposals` (
+  `proposal_id` bigint unsigned NOT NULL AUTO_INCREMENT, `proposal_key` varchar(96) NOT NULL, `legal_entity_id` bigint unsigned NOT NULL, `currency_code` char(3) NOT NULL,
+  `calendar_code` varchar(64) NOT NULL, `calendar_name` varchar(160) NOT NULL, `group_code` varchar(64) NOT NULL, `group_name` varchar(160) NOT NULL,
+  `frequency_token` varchar(32) NOT NULL, `timezone_name` varchar(64) NOT NULL, `effective_from` date NOT NULL, `period_plan_json` text NOT NULL, `period_plan_sha256` char(64) NOT NULL, `proposal_sha256` char(64) NOT NULL,
+  `maker_id` int unsigned NOT NULL, `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`proposal_id`), UNIQUE KEY `uq_pc2_seed_prop_key` (`proposal_key`), UNIQUE KEY `uq_pc2_seed_prop_sha` (`proposal_sha256`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+CREATE TABLE `0_hrm_payroll_seed_approvals` (
+  `approval_id` bigint unsigned NOT NULL AUTO_INCREMENT, `proposal_id` bigint unsigned NOT NULL, `proposal_sha256` char(64) NOT NULL, `decision_token` varchar(24) NOT NULL,
+  `evidence_sha256` char(64) NOT NULL, `approval_sha256` char(64) NOT NULL, `checker_id` int unsigned NOT NULL, `approved_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`approval_id`), UNIQUE KEY `uq_pc2_seed_approval_prop` (`proposal_id`), UNIQUE KEY `uq_pc2_seed_approval_sha` (`approval_sha256`),
+  CONSTRAINT `fk_pc2_seed_approval_prop` FOREIGN KEY (`proposal_id`) REFERENCES `0_hrm_payroll_seed_proposals` (`proposal_id`) ON UPDATE RESTRICT ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+CREATE TABLE `0_hrm_payroll_seed_executions` (
+  `execution_id` bigint unsigned NOT NULL AUTO_INCREMENT, `proposal_id` bigint unsigned NOT NULL, `approval_id` bigint unsigned NOT NULL, `calendar_id` bigint unsigned NOT NULL,
+  `calendar_version_id` bigint unsigned NOT NULL, `payroll_group_id` bigint unsigned NOT NULL, `group_version_id` bigint unsigned NOT NULL, `currency_code` char(3) NOT NULL, `period_count` int unsigned NOT NULL, `period_set_sha256` char(64) NOT NULL, `execution_sha256` char(64) NOT NULL,
+  `executor_id` int unsigned NOT NULL, `executed_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`execution_id`), UNIQUE KEY `uq_pc2_seed_execution_prop` (`proposal_id`), UNIQUE KEY `uq_pc2_seed_execution_sha` (`execution_sha256`),
+  CONSTRAINT `fk_pc2_seed_exec_prop` FOREIGN KEY (`proposal_id`) REFERENCES `0_hrm_payroll_seed_proposals` (`proposal_id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
+  CONSTRAINT `fk_pc2_seed_exec_approval` FOREIGN KEY (`approval_id`) REFERENCES `0_hrm_payroll_seed_approvals` (`approval_id`) ON UPDATE RESTRICT ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+CREATE TABLE `0_hrm_pay_balance_opening_inventory` (
+  `opening_inventory_id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `balance_definition_id` bigint unsigned NOT NULL,
+  `legal_entity_id` bigint unsigned NOT NULL,
+  `payroll_relationship_id` bigint unsigned NOT NULL,
+  `person_id` bigint unsigned DEFAULT NULL,
+  `worker_id` bigint unsigned DEFAULT NULL,
+  `assignment_id` bigint unsigned DEFAULT NULL,
+  `calendar_period_id` bigint unsigned DEFAULT NULL,
+  `jurisdiction_code` varchar(64) DEFAULT NULL,
+  `leave_type_id` bigint unsigned DEFAULT NULL,
+  `loan_id` bigint unsigned DEFAULT NULL,
+  `legacy_source_type` varchar(32) NOT NULL,
+  `legacy_source_id` varchar(128) NOT NULL,
+  `legacy_source_sha256` char(64) NOT NULL,
+  `as_of_date` date NOT NULL,
+  `currency_code` char(3) DEFAULT NULL,
+  `unit_code` varchar(16) NOT NULL,
+  `amount` decimal(30,8) NOT NULL,
+  `provenance_state` varchar(24) NOT NULL,
+  `evidence_sha256` char(64) NOT NULL,
+  `inventory_sha256` char(64) NOT NULL,
+  `inventoried_by` int unsigned NOT NULL,
+  `reviewed_by` int unsigned NOT NULL,
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`opening_inventory_id`),
+  UNIQUE KEY `uq_pc6_opening_sha` (`inventory_sha256`),
+  UNIQUE KEY `uq_pc6_opening_source` (`balance_definition_id`,`payroll_relationship_id`,`legacy_source_type`,`legacy_source_id`,`legacy_source_sha256`),
+  CONSTRAINT `fk_pc6_opening_definition` FOREIGN KEY (`balance_definition_id`) REFERENCES `0_hrm_pay_balance_definitions` (`balance_definition_id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
+  CONSTRAINT `fk_pc6_opening_relationship` FOREIGN KEY (`payroll_relationship_id`) REFERENCES `0_hrm_payroll_relationships` (`payroll_relationship_id`) ON UPDATE RESTRICT ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+CREATE TABLE `0_hrm_pay_balance_snapshots` (
+  `balance_snapshot_id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `balance_definition_id` bigint unsigned NOT NULL,
+  `legal_entity_id` bigint unsigned NOT NULL,
+  `payroll_relationship_id` bigint unsigned NOT NULL,
+  `person_id` bigint unsigned DEFAULT NULL,
+  `worker_id` bigint unsigned DEFAULT NULL,
+  `assignment_id` bigint unsigned DEFAULT NULL,
+  `calendar_period_id` bigint unsigned DEFAULT NULL,
+  `jurisdiction_code` varchar(64) DEFAULT NULL,
+  `leave_type_id` bigint unsigned DEFAULT NULL,
+  `loan_id` bigint unsigned DEFAULT NULL,
+  `as_of_date` date NOT NULL,
+  `period_start` date NOT NULL,
+  `period_end` date NOT NULL,
+  `ptd_amount` decimal(30,8) NOT NULL,
+  `mtd_amount` decimal(30,8) NOT NULL,
+  `qtd_amount` decimal(30,8) NOT NULL,
+  `ytd_amount` decimal(30,8) NOT NULL,
+  `lifetime_amount` decimal(30,8) NOT NULL,
+  `movement_set_sha256` char(64) NOT NULL,
+  `scope_sha256` char(64) NOT NULL,
+  `definition_sha256` char(64) NOT NULL,
+  `snapshot_sha256` char(64) NOT NULL,
+  `built_by` int unsigned NOT NULL,
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`balance_snapshot_id`),
+  UNIQUE KEY `uq_pc6_snapshot_sha` (`snapshot_sha256`),
+  UNIQUE KEY `uq_pc6_snapshot_scope` (`balance_definition_id`,`scope_sha256`,`as_of_date`,`movement_set_sha256`),
+  CONSTRAINT `fk_pc6_snapshot_definition` FOREIGN KEY (`balance_definition_id`) REFERENCES `0_hrm_pay_balance_definitions` (`balance_definition_id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
+  CONSTRAINT `fk_pc6_snapshot_relationship` FOREIGN KEY (`payroll_relationship_id`) REFERENCES `0_hrm_payroll_relationships` (`payroll_relationship_id`) ON UPDATE RESTRICT ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+CREATE TABLE `0_hrm_pay_balance_reconciliations` (
+  `reconciliation_id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `balance_snapshot_id` bigint unsigned NOT NULL,
+  `accumulator_kind` varchar(16) NOT NULL,
+  `source_type` varchar(32) NOT NULL,
+  `source_sha256` char(64) NOT NULL,
+  `expected_amount` decimal(30,8) NOT NULL,
+  `actual_amount` decimal(30,8) NOT NULL,
+  `difference_amount` decimal(30,8) NOT NULL,
+  `reconciliation_state` varchar(24) NOT NULL,
+  `evidence_sha256` char(64) NOT NULL,
+  `reconciliation_sha256` char(64) NOT NULL,
+  `reviewed_by` int unsigned NOT NULL,
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`reconciliation_id`),
+  UNIQUE KEY `uq_pc6_reconciliation_sha` (`reconciliation_sha256`),
+  CONSTRAINT `fk_pc6_recon_snapshot` FOREIGN KEY (`balance_snapshot_id`) REFERENCES `0_hrm_pay_balance_snapshots` (`balance_snapshot_id`) ON UPDATE RESTRICT ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+CREATE TABLE `0_hrm_pay_balance_recovery_evidence` (
+  `recovery_evidence_id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `reconciliation_id` bigint unsigned NOT NULL,
+  `action_token` varchar(64) NOT NULL,
+  `source_sha256` char(64) NOT NULL,
+  `evidence_sha256` char(64) NOT NULL,
+  `recovery_sha256` char(64) NOT NULL,
+  `executed_by` int unsigned NOT NULL,
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`recovery_evidence_id`),
+  UNIQUE KEY `uq_pc6_recovery_sha` (`recovery_sha256`),
+  CONSTRAINT `fk_pc6_recovery_recon` FOREIGN KEY (`reconciliation_id`) REFERENCES `0_hrm_pay_balance_reconciliations` (`reconciliation_id`) ON UPDATE RESTRICT ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+CREATE TRIGGER `0_pc2_sdp_u` BEFORE UPDATE ON `0_hrm_payroll_seed_proposals` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-CORE-002 immutable custody denies update on hrm_payroll_seed_proposals';
+CREATE TRIGGER `0_pc2_sdp_d` BEFORE DELETE ON `0_hrm_payroll_seed_proposals` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-CORE-002 immutable custody denies delete on hrm_payroll_seed_proposals';
+CREATE TRIGGER `0_pc2_sda_u` BEFORE UPDATE ON `0_hrm_payroll_seed_approvals` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-CORE-002 immutable custody denies update on hrm_payroll_seed_approvals';
+CREATE TRIGGER `0_pc2_sda_d` BEFORE DELETE ON `0_hrm_payroll_seed_approvals` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-CORE-002 immutable custody denies delete on hrm_payroll_seed_approvals';
+CREATE TRIGGER `0_pc2_sdx_u` BEFORE UPDATE ON `0_hrm_payroll_seed_executions` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-CORE-002 immutable custody denies update on hrm_payroll_seed_executions';
+CREATE TRIGGER `0_pc2_sdx_d` BEFORE DELETE ON `0_hrm_payroll_seed_executions` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-CORE-002 immutable custody denies delete on hrm_payroll_seed_executions';
+CREATE TRIGGER `0_pc6_open_u` BEFORE UPDATE ON `0_hrm_pay_balance_opening_inventory` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-CORE-006 immutable custody denies update on hrm_pay_balance_opening_inventory';
+CREATE TRIGGER `0_pc6_open_d` BEFORE DELETE ON `0_hrm_pay_balance_opening_inventory` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-CORE-006 immutable custody denies delete on hrm_pay_balance_opening_inventory';
+CREATE TRIGGER `0_pc6_snap_u` BEFORE UPDATE ON `0_hrm_pay_balance_snapshots` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-CORE-006 immutable custody denies update on hrm_pay_balance_snapshots';
+CREATE TRIGGER `0_pc6_snap_d` BEFORE DELETE ON `0_hrm_pay_balance_snapshots` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-CORE-006 immutable custody denies delete on hrm_pay_balance_snapshots';
+CREATE TRIGGER `0_pc6_recon_u` BEFORE UPDATE ON `0_hrm_pay_balance_reconciliations` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-CORE-006 immutable custody denies update on hrm_pay_balance_reconciliations';
+CREATE TRIGGER `0_pc6_recon_d` BEFORE DELETE ON `0_hrm_pay_balance_reconciliations` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-CORE-006 immutable custody denies delete on hrm_pay_balance_reconciliations';
+CREATE TRIGGER `0_pc6_recv_u` BEFORE UPDATE ON `0_hrm_pay_balance_recovery_evidence` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-CORE-006 immutable custody denies update on hrm_pay_balance_recovery_evidence';
+CREATE TRIGGER `0_pc6_recv_d` BEFORE DELETE ON `0_hrm_pay_balance_recovery_evidence` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='PAY-CORE-006 immutable custody denies delete on hrm_pay_balance_recovery_evidence';

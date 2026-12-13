@@ -746,6 +746,13 @@ if (!defined('FA_LOGOUT_PHP_FILE')){
 	if ($_SESSION['wa_current_user']->logged_in()) {
 		// Check the declared area before any page code runs, not only inside page().
 		enforce_declared_page_security(isset($page_security) ? $page_security : null);
+		if (!\Notrinos\Core\CompanyWorkflows::pageAvailable(page_security_requested_script())) {
+			http_response_code(404);
+			header('Cache-Control: no-store');
+			header('Content-Type: text/plain');
+			echo _('This page is unavailable. Ask an administrator to configure or enable the module in Company Setup.');
+			exit;
+		}
 	}
 }
 

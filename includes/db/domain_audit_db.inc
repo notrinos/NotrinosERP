@@ -336,6 +336,13 @@ function domain_audit_correlation_id() {
     return $bytes !== false && strlen($bytes) === 16 && $strong ? bin2hex($bytes) : false;
 }
 
+/** Derive a stable lookup key for a company-scoped numeric business subject across audit key rotations. */
+function domain_audit_subject_correlation(string $purpose, array $subject)
+{
+    $canonical = domain_audit_canonical_json($subject);
+    return $canonical === false ? false : substr(hash('sha256', $purpose."\n".$canonical), 0, 32);
+}
+
 /**
  * Derive a purpose-specific sub-key from the protected company key.
  *

@@ -57,7 +57,6 @@ include_once($path_to_root.'/hrm/includes/db/leave_balance_db.inc');
 include_once($path_to_root.'/hrm/includes/db/overtime_db.inc');
 include_once($path_to_root.'/hrm/includes/db/overtime_type_db.inc');
 include_once($path_to_root.'/hrm/includes/db/overtime_request_db.inc');
-include_once($path_to_root.'/hrm/includes/db/overtime_budget_db.inc');
 
 // Loans
 include_once($path_to_root.'/hrm/includes/db/loan_type_db.inc');

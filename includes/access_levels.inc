@@ -176,6 +176,7 @@ $security_areas =array(
 	'SA_SALESORDER' => array(SS_SALES|3, _('Sales orders edition')),
 	'SA_PROJECTTIMESHEET' => array(SS_SALES|14, _('Record project timesheets')), // no automatic role grant
 	'SA_SALESDELIVERY' => array(SS_SALES|4, _('Sales deliveries edition')),
+	'SA_VATEINVOICE' => array(SS_SALES|15, _('Vietnam VAT sandbox invoices')), // no automatic role grant
 	'SA_SALESINVOICE' => array(SS_SALES|5, _('Sales invoices edition')),
 	'SA_POSSALE' => array(AreaCode::encode(SS_SALES, 256), _('Point of Sale checkout')), // no automatic role grant
 	'SA_SALESCREDITINV' => array(SS_SALES|6, _('Sales credit notes against invoice')),
@@ -355,6 +356,7 @@ $security_areas =array(
 	'SA_TAXREP' => array(SS_GL_A|2, _('Tax reports and inquiries')),
 	'SA_BANKREP' => array(SS_GL_A|3, _('Bank reports and inquiries')),
 	'SA_GLREP' => array(SS_GL_A|4, _('GL reports and inquiries')),
+	'SA_GL_CONSOLIDATION' => array(SS_GL_A|5, _('Group trial balance')), // no automatic role grant
 
 	// Payroll & Human Resources — Configuration (SS_HRM_C)
 	'SA_EMPLOYEE'         => array(SS_HRM_C|1,  _('Add/Edit Employee information')),
@@ -626,6 +628,7 @@ $security_areas =array(
 	'SA_CRM_CAMPAIGN'      => array(SS_CRM|4,  _('Campaign management')),
 	'SA_CRM_CONTRACT'      => array(SS_CRM|5,  _('Contract management')),
 	'SA_CRM_APPOINTMENT'   => array(SS_CRM|6,  _('Appointment management')),
+	'SA_CRM_SERVICETICKETS' => array(SS_CRM|7,  _('Customer service tickets')), // no automatic role grant
 
 	// CRM — Analytics (SS_CRM_A)
 	'SA_CRM_PIPELINE'      => array(SS_CRM_A|1,  _('Pipeline view and inquiry')),

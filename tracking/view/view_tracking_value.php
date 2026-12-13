@@ -32,13 +32,15 @@ include_once($path_to_root.'/tracking/includes/tracking_business_mode.inc');
 
 //-------------------------------------------------------------------------------------------------
 
-if (isset($_GET['trans_no']) && $_GET['trans_no'] != '')
-	$id = $_GET['trans_no'];
-
-if (isset($_POST['Show'])) {
-	$id = $_POST['trans_no'];
-	$Ajax->activate('_page_body');
+$requested_id = isset($_POST['Show']) ? ($_POST['trans_no'] ?? null) : ($_GET['trans_no'] ?? null);
+$id = filter_var($requested_id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+if ($id === false) {
+	display_note(_('Choose a tracking value to view its balance and history.'));
+	end_page(true);
+	exit;
 }
+if (isset($_POST['Show']))
+	$Ajax->activate('_page_body');
 
 display_heading($systypes_array[ST_DIMENSION] . ' # ' . $id);
 

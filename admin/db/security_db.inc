@@ -65,7 +65,7 @@ function role_start_page_options() {
 	if (isset($_SESSION['App']->applications))
 		foreach ($_SESSION['App']->applications as $application)
 			$options[$application->id] = access_string($application->name, true);
-	if (isset($_SESSION['App']->applications['hrm']))
+	if (isset($_SESSION['App']->applications['hrm']) && !\Notrinos\Core\CompanyWorkflows::pending('people'))
 		$options[ROLE_START_PAGE_SELF_SERVICE] = _('Employee Self Service');
 
 	return $options;

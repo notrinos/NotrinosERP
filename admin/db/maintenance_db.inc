@@ -55,10 +55,78 @@ function array_natsort($aryData, $strIndex, $strSortBy, $strSortType=false) {
 	return $aryResult;
 }
 
-function update_admin_password($conn, $password) {
-	$sql = "UPDATE ".$conn['tbpref']."users SET password=".db_escape($password) . "
-		WHERE login_id='admin'";
-	db_query($sql, "could not update user password for 'admin'");
+/** Initialize an unused database or table prefix without changing the signed-in company. */
+function initialize_new_company($company, $connection, $chart, $password) {
+	global $db, $path_to_root;
+	$original_db = $db;
+	$operator = $_SESSION['wa_current_user'];
+	$original_connection = $operator->cur_con;
+	try {
+		if (!db_create_db($connection)) {
+			display_error(_('Could not connect to the new company database.'));
+			return false;
+		}
+		$operator->cur_con = $company;
+		$prefix = db_escape($connection['tbpref']);
+		$existing = db_query('SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE()'
+			.' AND LEFT(TABLE_NAME, CHAR_LENGTH('.$prefix.'))='.$prefix.' LIMIT 1');
+		if (!$existing || db_num_rows($existing)) {
+			display_error(_('Choose an empty database or an unused company prefix.'));
+			return false;
+		}
+		if (!db_clear_sql_mode()
+			|| db_import($path_to_root.'/sql/'.$chart, $connection, false, true, false, true) !== true
+			|| !initialize_company_administrator($password)
+			|| !db_query("UPDATE ".TB_PREF."sys_prefs SET value=".db_escape($connection['name'])." WHERE name='coy_name'")) {
+			display_error(_('Could not initialize the company or its administrator.'));
+			return false;
+		}
+		if (module_installed('hrm')) {
+			include_once($path_to_root.'/hrm/includes/db/employee_person_sensitive_db.inc');
+			include_once($path_to_root.'/hrm/includes/db/legal_entity_db.inc');
+			include_once($path_to_root.'/hrm/includes/db/employee_projection_control_db.inc');
+			if (!initialize_hrm_fresh_default_legal_entity() || !initialize_hrm_fresh_employee_projection($company)) {
+				display_error(_('Cannot initialize the company legal entity and employee records.'));
+				return false;
+			}
+			hrm_person_sensitive_clear_created_key_marker($company);
+			if (hrm_person_sensitive_active_key($company, true) === false) {
+				display_error(_('Cannot create the protected HRM person key for the new company.'));
+				if (!remove_hrm_person_sensitive_request_created_keyring($company))
+					display_error(_('The failed company key requires manual private-storage cleanup.'));
+				return false;
+			}
+			error_log('[HRM_SECURITY] person_sensitive_key_provisioned company='.(int)$company);
+		}
+		if (domain_audit_signing_key($company, true) === false) {
+			display_error(_('Cannot initialize protected audit signing for this new company.'));
+			return false;
+		}
+		return true;
+	} finally {
+		$operator->cur_con = $original_connection;
+		$db = $original_db;
+	}
+}
+
+/** Only complete, locally installed charts may initialize a company. */
+function company_chart_available($filename) {
+	global $path_to_root;
+	return is_string($filename) && preg_match('/^[a-zA-Z]{2}_[a-zA-Z0-9_.-]+\.sql$/D', $filename)
+		&& is_file($path_to_root.'/sql/'.$filename) && is_readable($path_to_root.'/sql/'.$filename);
+}
+
+/** Set the initial credentials on the single seeded administrator before publishing a new company. */
+function initialize_company_administrator($password, $login = 'admin', $language = null) {
+	if (!is_string($password) || trim($password) === '' || !is_string($login) || trim($login) === '')
+		return false;
+	$admin = get_user_by_login('admin');
+	if (empty($admin['id']))
+		return false;
+	$prefs = ['password' => password_hash($password, PASSWORD_DEFAULT), 'login_id' => $login];
+	if ($language !== null)
+		$prefs['language'] = $language;
+	return update_user_prefs($admin['id'], $prefs) && db_num_affected_rows() === 1;
 }
 
 /**
@@ -258,6 +326,47 @@ function db_import_company_prefix($sql, $prefix) {
     return $prefix === '0_' ? $sql : preg_replace_callback('/(?<![a-zA-Z0-9])0_/', static function () use ($prefix) {
         return $prefix;
     }, $sql);
+}
+
+/** Verify installed tables, trigger bodies and company-specific foreign keys against a trusted setup script. */
+function db_install_schema_ready(string $schema, string $prefix, bool $requireTriggers = true): bool
+{
+    preg_match_all('/^CREATE TABLE(?: IF NOT EXISTS)? `0_(\w+)`/m', $schema, $tables);
+    preg_match_all('/^CREATE TRIGGER `0_(\w+)`/m', $schema, $triggers);
+    preg_match_all('/\bCONSTRAINT `(\w+)` FOREIGN KEY\b/', $schema, $foreignKeys);
+    if (!$tables[1] || ($requireTriggers && !$triggers[1]) || !$foreignKeys[1]) {
+        return false;
+    }
+    $names = static fn (array $names): string => implode(', ', array_map(
+        static fn (string $name): string => db_escape($prefix.$name),
+        $names
+    ));
+    $foundTables = db_query('SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE()'
+        ." AND TABLE_TYPE='BASE TABLE' AND TABLE_NAME IN (".$names($tables[1]).')');
+    $foundTriggers = db_query('SELECT TRIGGER_NAME, EVENT_OBJECT_TABLE, ACTION_TIMING, EVENT_MANIPULATION, ACTION_STATEMENT'
+        .' FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA=DATABASE() AND TRIGGER_NAME IN ('.($names($triggers[1]) ?: "''").')');
+    if (!$foundTriggers || db_num_rows($foundTriggers) !== count($triggers[1])) return false;
+    $expected = [];
+    preg_match_all('/^CREATE TRIGGER `0_(\w+)` (BEFORE|AFTER) (UPDATE|DELETE|INSERT) ON `0_(\w+)` FOR EACH ROW ([^;\r\n]+);/m',
+        $schema, $definitions, PREG_SET_ORDER);
+    foreach ($definitions as [, $name, $timing, $event, $table, $body]) {
+        $expected[$prefix.$name] = [$prefix.$table, $timing, $event, db_import_company_prefix($body, $prefix)];
+    }
+    while ($row = db_fetch_assoc($foundTriggers)) {
+        if (($expected[$row['TRIGGER_NAME']] ?? null) !== [$row['EVENT_OBJECT_TABLE'], $row['ACTION_TIMING'],
+            $row['EVENT_MANIPULATION'], trim($row['ACTION_STATEMENT'])]) return false;
+    }
+    // Check the constraint on this company's table, even when other companies share the schema.
+    $constraintNames = implode(', ', array_map(
+        static fn (string $name): string => db_escape(db_import_company_prefix($name, $prefix)),
+        $foreignKeys[1]
+    ));
+    $foundForeignKeys = db_query('SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS'
+        .' WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME IN ('.$names($tables[1]).')'
+        .' AND CONSTRAINT_NAME IN ('.$constraintNames.')');
+    return $foundTables && $foundForeignKeys
+        && (int)db_fetch_row($foundTables)[0] === count($tables[1])
+        && (int)db_fetch_row($foundForeignKeys)[0] === count($foreignKeys[1]);
 }
 
 /**
@@ -516,8 +625,16 @@ function db_import($filename, $connection, $force=true, $init=true, $protect=fal
 		$lines = db_ungzip('lines', $filename);
 		$check_line_len = true;
 	}
-	elseif (strpos($filename, '.zip') || strpos($filename, '.ZIP'))
+	elseif (str_ends_with(strtolower($filename), '.zip')) {
 		$lines = db_unzip('lines', $filename);
+		if (!$lines || !preg_grep('/^CREATE TABLE\s/i', $lines)) {
+			$SysPrefs->sql_trail = $trail;
+			db_set_charset($db, $old_encoding);
+			if (!$return_errors)
+				display_error(_('The ZIP backup is unreadable or contains no table definitions.'));
+			return $return_errors ? [['Invalid SQL backup archive', 0]] : false;
+		}
+	}
 	else
 		$lines = file(''. $filename);
 
@@ -766,44 +883,44 @@ function db_ungzip($mode, $path) {
 		return $file_data;
 }
 
-/*
-*	returns the content of the ziped $path backup file. use of $mode see below
-*/
+/** Read one SQL member without extracting paths. Legacy backups used a checksum suffix in the member name. */
 function db_unzip($mode, $path) {
-	$all = false;
-	$all = implode('', file($path));
-
-	// convert path to name of ziped file
-	$filename = preg_replace("/.*\//", "", $path);
-	$filename = substr($filename, 0, strlen($filename) - 4);
-
-	// compare filname in zip and filename from $_GET
-	if (substr($all, 30, strlen($filename)-4) . substr($all, 30+strlen($filename)+9, 4) != $filename)
-		return '';     // exit if names differ
-	else {
-		// get the suffix of the filename in hex
-		$crc_bugfix = substr($all, 30, strlen($filename)+13);
-		$crc_bugfix = substr(substr($crc_bugfix, 0, strlen($crc_bugfix) - 4), 
-				strlen($crc_bugfix) - 12 - 4);
-		$suffix = false;
-		// convert hex to ascii
-		for ($i=0; $i < 12; )
-			$suffix .= chr($crc_bugfix[$i++] . $crc_bugfix[$i++] . $crc_bugfix[$i++]);
-
-		// remove central directory information (we have always just one ziped file)
-		$comp = substr($all, -(strlen($all) - 30 - strlen($filename)-13));
-		$comp = substr($comp, 0, (strlen($comp) - 80 - strlen($filename)-13));
-
-		// fix the crc bugfix (see function save_to_file)
-		$comp = "x�" . $comp . $suffix;
-		$file_data = gzuncompress($comp);
+	if (!extension_loaded('zip') || !is_file($path))
+		return false;
+	$archive = new ZipArchive();
+	if ($archive->open($path, ZipArchive::RDONLY) !== true)
+		return false;
+	try {
+		$entry = $archive->numFiles === 1 ? $archive->statIndex(0) : false;
+		if (!$entry || !preg_match('/^[^\\\\\/]+\.sql$/iD', $entry['name']) || !$entry['size'])
+			return false;
+		$data = $archive->getFromIndex(0);
+		if ($data === false || strlen($data) !== $entry['size'] || crc32($data) !== $entry['crc'])
+			return false;
+		return $mode === 'lines' ? explode("\n", $data) : $data;
+	} finally {
+		$archive->close();
 	}
+}
 
-	// returns one string or an array of lines
-	if ($mode != 'lines')
-		return $file_data;
-	else
-		return explode("\n", $file_data);
+/** Package the whole export once, including the final triggers, views and database settings. */
+function db_export_zip($conn, $filename, $comment) {
+	$destination = $filename.'.zip';
+	if (!extension_loaded('zip') || file_exists($destination))
+		return false;
+	$staging = dirname($filename).'/.export-'.bin2hex(random_bytes(16)).'.tmp';
+	try {
+		if (db_export($conn, $staging, 'no', $comment) === false)
+			return false;
+		$archive = new ZipArchive();
+		if ($archive->open($destination, ZipArchive::CREATE | ZipArchive::EXCL) !== true)
+			return false;
+		$added = $archive->addFile($staging, basename($filename));
+		return $archive->close() && $added ? $destination : false;
+	} finally {
+		if (is_file($staging))
+			unlink($staging);
+	}
 }
 
 function db_backup($conn, $ext='no', $comm='', $path='') {
@@ -862,7 +979,7 @@ function db_export($conn, $filename, $zip='no', $comment='') {
 	if ($zip == 'gzip')
 		$backupfile = $filename.'.gz';
 	elseif ($zip == 'zip')
-		$backupfile = $filename.'.zip';
+		return db_export_zip($conn, $filename, $comment);
 	else
 		$backupfile = $filename;
 	$company = $conn['name']; // get_company_pref('coy_name');
@@ -902,7 +1019,7 @@ function db_export($conn, $filename, $zip='no', $comment='') {
 	$res = db_query('show table status');
 	$all_tables = array();
 	while($row = db_fetch($res)) {
-		if (($conn['tbpref'] == '' && !preg_match('/[0-9]+_/', $row['Name'])) ||
+		if (($conn['tbpref'] == '' && !preg_match('/^[0-9]+_/', $row['Name'])) ||
 			($conn['tbpref'] != '' && strpos($row['Name'], $conn['tbpref']) === 0))
 			$all_tables[] = $row;
 	}
@@ -960,9 +1077,11 @@ function db_export($conn, $filename, $zip='no', $comment='') {
 					$res3 = db_query("SHOW COLUMNS FROM `" . $tablename . "`");
 	
 					$field_null = array();
+					$generated = array();
 					for ($j = 0; $j < db_num_rows($res3); $j++) {
 						$row3 = db_fetch($res3);
 						$field_null[] = $row3[2]=='YES';
+						$generated[] = preg_match('/\b(?:VIRTUAL|STORED) GENERATED\b/i', $row3[5]) === 1;
 					}
 	
 					$res2 = db_query("SELECT * FROM `" . $tablename . "`");
@@ -972,7 +1091,8 @@ function db_export($conn, $filename, $zip='no', $comment='') {
 						$row2 = db_fetch_row($res2);
 						$values = '(';
 						for ($k = 0; $k < $nf = db_num_fields($res2); $k++) {
-							$values .= db_export_escape_value($row2[$k], $field_null[$k]);
+							// Restore derived indexes from the signed source values, including on MySQL.
+							$values .= $generated[$k] ? 'DEFAULT' : db_export_escape_value($row2[$k], $field_null[$k]);
 							if ($k < ($nf - 1))
 								$values .= ', ';
 						}
@@ -1145,107 +1265,16 @@ function order_sql_tables($tables, $fks) {
 	return $new_tables;
 }
 
-/*
-*	saves the string in $fileData to the file $backupfile as gz file or not ($zip)
-*	returns backup file name if name has changed (zip), else TRUE. If saving failed, return value is FALSE
-*/
+/** Append a complete SQL chunk. ZIP compression runs once after the last chunk. */
 function save_to_file($path, $zip, $fileData) {
-
-	$backupfile = basename($path);
-
-	if ($zip == 'gzip') {
-		if ($zp = @gzopen($path, 'a9')) {
-			@gzwrite($zp, $fileData);
-			@gzclose($zp);
-			return true;
-		}
-		else
+	if ($zip === 'gzip') {
+		$stream = @gzopen($path, 'a9');
+		if (!$stream)
 			return false;
-
-	// $zip contains the timestamp
+		$written = gzwrite($stream, $fileData);
+		return gzclose($stream) && $written === strlen($fileData);
 	}
-	elseif ($zip == 'zip') {
-		// based on zip.lib.php 2.2 from phpMyBackupAdmin
-		// offical zip format: http://www.pkware.com/appnote.txt
-
-		// End of central directory record
-		$eof_ctrl_dir = "\x50\x4b\x05\x06\x00\x00\x00\x00";
-
-		// "local file header" segment
-		$unc_len = strlen($fileData);
-		$crc = crc32($fileData);
-		$zdata = gzcompress($fileData);
-
-		// extend stored file name with suffix
-		// needed for decoding (because of crc bug)
-		$name_suffix = substr($zdata, -4, 4);
-		$name_suffix2 = '_';
-		for ($i = 0; $i < 4; $i++)
-			$name_suffix2 .= sprintf("%03d", ord($name_suffix[$i]));
-
-		$name = substr($backupfile, 0, strlen($backupfile) - 8) . $name_suffix2 . ".sql";
-
-		// fix crc bug
-		$zdata = substr(substr($zdata, 0, strlen($zdata) - 4), 2);
-		$c_len = strlen($zdata);
-
-		// dos time
-		$timearray = getdate();
-		$dostime = (($timearray['year'] - 1980) << 25) | ($timearray['mon'] << 21) | ($timearray['mday'] << 16) | ($timearray['hours'] << 11) | ($timearray['minutes'] << 5) | ($timearray['seconds'] >> 1);
-		$dtime = dechex($dostime);
-		$hexdtime = "\x" . $dtime[6] . $dtime[7] . "\x" . $dtime[4].$dtime[5] . "\x" . $dtime[2] . $dtime[3] . "\x" . $dtime[0] . $dtime[1];
-		eval('$hexdtime="' . $hexdtime . '";');
-
-		// ver needed to extract, gen purpose bit flag, compression method, last mod time and date
-		$sub1 = "\x14\x00" . "\x00\x00" . "\x08\x00" . $hexdtime;
-
-		// crc32, compressed filesize, uncompressed filesize
-		$sub2 = pack('V', $crc) . pack('V', $c_len) . pack('V', $unc_len);
-
-		$fr = "\x50\x4b\x03\x04" . $sub1. $sub2;
-
-		// length of filename, extra field length
-		$fr .= pack('v', strlen($name)) . pack('v', 0);
-		$fr .= $name;
-
-		// "file data" segment and "data descriptor" segment (optional but necessary if archive is not served as file)
-		$fr .= $zdata . $sub2;
-
-		// now add to central directory record
-		$cdrec = "\x50\x4b\x01\x02";
-		$cdrec .= "\x00\x00";                // version made by
-		$cdrec .= $sub1 . $sub2;
-
-		 // length of filename, extra field length, file comment length, disk number start, internal file attributes, external file attributes - 'archive' bit set, offset
-		$cdrec .= pack('v', strlen($name)) . pack('v', 0) . pack('v', 0) . pack('v', 0) . pack('v', 0) . pack('V', 32) . pack('V',0);
-		$cdrec .= $name;
-
-		// combine data
-		$fileData = $fr . $cdrec . $eof_ctrl_dir;
-
-		// total # of entries "on this disk", total # of entries overall, size of central dir, offset to start of central dir, .zip file comment length
-		$fileData .= pack('v', 1) . pack('v', 1) . pack('V', strlen($cdrec)) . pack('V', strlen($fr)) . "\x00\x00";
-
-		if ($zp = @fopen($path, 'w')) {
-			@fwrite($zp, $fileData);
-			@fclose($zp);
-			return true;
-		}
-		else
-			return false;
-
-	// uncompressed
-	}
-	else {
-		if ($zp = @fopen($path, 'a')) {
-			@fwrite($zp, $fileData);
-			@fclose($zp);
-			return true;
-		}
-		else {
-			return false;
-		}
-	}
+	return $zip !== 'zip' && file_put_contents($path, $fileData, FILE_APPEND) === strlen($fileData);
 }
 
 function create_comp_dirs($comp_path, $comp_subdirs) {

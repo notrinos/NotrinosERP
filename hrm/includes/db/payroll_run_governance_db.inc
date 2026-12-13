@@ -118,13 +118,61 @@ function hrm_pay_core_009_get_run($run_id,$for_update=false){return db_query_sin
 function hrm_pay_core_009_run_state_from_row(array $r,&$error=null){return hrm_pay_core_009_state_descriptor($r['run_key'],$r['state'],$r['state_version'],$r['request_sha256'],$r['checkpoint_no'],$r['lease_token_sha256'],$error);}
 function hrm_pay_core_009_run_owned_by_actor(array $run,$actor){return (int)$actor>0&&(int)$run['created_by']===(int)$actor;}
 
+/** Hold the signing lock until the outer worker transaction has committed or rolled back. */
+function payroll_release_run_history_lock()
+{
+    $company = $GLOBALS['payroll_run_history_company'];
+    if (!domain_audit_release_key_lock($company))
+        return false;
+    unset($GLOBALS['payroll_run_history_company']);
+    return true;
+}
+
+/** Append one validated worker descriptor in the locked run's legal entity, with both original replay keys. */
+function payroll_append_run_history($run_id, $actor, $kind, array $descriptor)
+{
+    if (!db_transaction_is_open() || (int)$actor <= 0 || (int)$actor !== current_user_id_or_zero() || (int)$run_id <= 0)
+        return false;
+    $company = (int)user_company();
+    $run = db_query_single_row('SELECT legal_entity_id,run_key FROM '.TB_PREF.'hrm_pay_core_009_runs'
+        .' WHERE run_id='.(int)$run_id.' FOR UPDATE');
+    if (!$run || (int)$run['legal_entity_id'] <= 0 || $run['run_key'] !== ($descriptor['run_key'] ?? null))
+        return false;
+    $row = ['run_id' => (int)$run_id, 'actor_id' => (int)$actor] + $descriptor;
+    $keys = \Notrinos\Payroll\RunHistory::replayKeys($kind, $row);
+    if ($keys === false)
+        return false;
+    if (!isset($GLOBALS['payroll_run_history_company'])) {
+        if (!domain_audit_acquire_key_lock($company))
+            return false;
+        if (!register_transaction_resource_release('payroll.run.history', 'payroll_release_run_history_lock')) {
+            domain_audit_release_key_lock($company);
+            return false;
+        }
+        $GLOBALS['payroll_run_history_company'] = $company;
+    }
+    if ($GLOBALS['payroll_run_history_company'] !== $company)
+        return false;
+
+    // A missing release index column or a replay of a migrated row must fail before signing.
+    foreach ($keys as $column => $value) {
+        $existing = db_query('SELECT event_id FROM '.TB_PREF.'domain_audit_events'
+            .' WHERE '.$column.'='.db_escape($value).' LIMIT 1 FOR UPDATE');
+        if (!$existing || db_num_rows($existing))
+            return false;
+    }
+    return append_domain_audit_event([
+        'company_id' => $company, 'legal_entity_id' => (int)$run['legal_entity_id'],
+        'entity_type' => 'payroll_run', 'entity_key' => ['run_id' => (int)$run_id],
+        'action' => 'payroll.run.'.$kind, 'reason_code' => 'payroll_worker',
+        'after' => $row, 'restricted_diff' => $keys + ['worker_event' => $row],
+    ]) !== false;
+}
+
 function hrm_pay_core_009_append_transition($run_id,array $from,array $to,$command_key,$actor)
 {
     $tr=array('run_key'=>$from['run_key'],'from_state'=>$from['state'],'to_state'=>$to['state'],'expected_version'=>$from['state_version'],'resulting_version'=>$to['state_version'],'command_key'=>$command_key,'predecessor_state_sha256'=>$from['state_sha256'],'resulting_state_sha256'=>$to['state_sha256'],'actor_id'=>(int)$actor);$sha=hrm_pay_core_009_hash($tr);
-    return db_query('INSERT INTO '.TB_PREF.'hrm_pay_core_009_transitions (run_id,from_state,to_state,expected_version,resulting_version,command_key,predecessor_state_sha256,resulting_state_sha256,transition_sha256,actor_id) VALUES ('
-      .(int)$run_id.','.db_escape($from['state']).','.db_escape($to['state']).','.(int)$from['state_version'].','.(int)$to['state_version']
-      .','.db_escape($command_key).','.db_escape($from['state_sha256']).','.db_escape($to['state_sha256']).','.db_escape($sha)
-      .','.(int)$actor.')','could not append PAY-CORE-009 transition');
+    return payroll_append_run_history($run_id, $actor, 'transition', $tr + ['transition_sha256' => $sha]);
 }
 
 /** CAS a run state and append immutable transition evidence in the same transaction. */
@@ -191,18 +239,16 @@ function hrm_pay_core_009_recover_expired_items_locked(array $run,$actor,&$error
           .(int)$item['state_version'].' AND item_state_sha256='.db_escape($item['item_state_sha256']).' AND lease_token_sha256='
           .db_escape($lease);
         if(!db_query($sql,'could not recover expired PAY-CORE-009 item')||db_num_affected_rows()!==1){$error='expired_item_cas_failed';return false;}
-        if(!db_query('INSERT INTO '.TB_PREF.'hrm_pay_core_009_attempts (run_id,run_item_id,attempt_no,command_key,worker_sha256,predecessor_state_sha256,outcome,result_sha256,error_code,evidence_sha256,attempt_sha256,executed_by) VALUES ('
-          .(int)$run['run_id'].','.(int)$item['run_item_id'].','.(int)$item['attempt_no'].','.db_escape($command).','.db_escape($worker)
-          .','.db_escape($item['item_state_sha256']).',\'stale\',NULL,'.db_escape($code).','.db_escape($evidence).','.db_escape($attempt['attempt_sha256'])
-          .','.(int)$actor.')','could not append expired PAY-CORE-009 attempt evidence')){
+        if(!payroll_append_run_history($run['run_id'], $actor, 'attempt', $attempt + ['run_item_id' => (int)$item['run_item_id']])){
           $error='expired_attempt_evidence_failed';
           return false;
         }
         if($target==='quarantined'){
           $qsha=hrm_pay_core_009_hash(array('attempt_sha256'=>$attempt['attempt_sha256'],'reason_code'=>$code,'evidence_sha256'=>$evidence));
-          if(!db_query('INSERT INTO '.TB_PREF.'hrm_pay_core_009_quarantine (run_id,run_item_id,attempt_sha256,reason_code,evidence_sha256,quarantine_sha256,quarantined_by) VALUES ('
-            .(int)$run['run_id'].','.(int)$item['run_item_id'].','.db_escape($attempt['attempt_sha256']).','.db_escape($code)
-            .','.db_escape($evidence).','.db_escape($qsha).','.(int)$actor.')')){
+          if(!payroll_append_run_history($run['run_id'], $actor, 'quarantine', [
+              'run_key' => $run['run_key'], 'run_item_id' => (int)$item['run_item_id'], 'attempt_sha256' => $attempt['attempt_sha256'],
+              'reason_code' => $code, 'evidence_sha256' => $evidence, 'quarantine_sha256' => $qsha,
+          ])){
             $error='expired_quarantine_evidence_failed';
             return false;
           }
@@ -230,9 +276,7 @@ function hrm_pay_core_009_acquire_lease($run_id,$channel='browser',$seconds=HRM_
       $evidence=hrm_pay_core_009_hash(array('run_key'=>$run['run_key'],'expired_lease_sha256'=>$run['lease_token_sha256'],
         'recovered_attempt_sha256s'=>$recovered['attempts']));
       $rec=hrm_pay_core_009_recovery($run['run_key'],'expire_lease',$pre['state_sha256'],$evidence,$actor,$re);
-      if($rec===false||!db_query('INSERT INTO '.TB_PREF.'hrm_pay_core_009_recovery_evidence (run_id,action_token,predecessor_state_sha256,evidence_sha256,recovery_sha256,executed_by) VALUES ('
-        .(int)$run_id.','.db_escape('expire_lease').','.db_escape($pre['state_sha256']).','.db_escape($evidence).','.db_escape($rec['recovery_sha256'])
-        .','.$actor.')')){
+      if($rec===false||!payroll_append_run_history($run_id, $actor, 'recovery', $rec)){
         cancel_transaction();
         $error=$re?:'expired_lease_recovery_evidence_failed';
         return false;
@@ -252,9 +296,7 @@ function hrm_pay_core_009_acquire_lease($run_id,$channel='browser',$seconds=HRM_
     $kind=$takeover?'expired_takeover':'acquired';
     $ev=hrm_pay_core_009_lease($run['run_key'],$worker,$token_sha,hrm_pay_core_009_utc_iso($now),hrm_pay_core_009_utc_iso($expires),
       $kind,$le);
-    if($ev===false||!db_query('INSERT INTO '.TB_PREF.'hrm_pay_core_009_lease_events (run_id,event_kind,worker_sha256,lease_token_sha256,acquired_at,expires_at,lease_event_sha256,created_by) VALUES ('
-      .(int)$run_id.','.db_escape($kind).','.db_escape($worker_sha).','.db_escape($token_sha).','.db_escape(hrm_pay_core_009_utc_sql($now))
-      .','.db_escape(hrm_pay_core_009_utc_sql($expires)).','.db_escape($ev['lease_event_sha256']).','.$actor.')','could not append PAY-CORE-009 lease evidence')){
+    if($ev===false||!payroll_append_run_history($run_id, $actor, 'lease', $ev)){
       cancel_transaction();
       $error=$le?:'lease_evidence_failed';
       return false;
@@ -285,9 +327,7 @@ function hrm_pay_core_009_heartbeat($run_id,$lease_token,$channel='browser',$sec
     }
     $ev=hrm_pay_core_009_lease($run['run_key'],$worker,$sha,hrm_pay_core_009_utc_iso($now),hrm_pay_core_009_utc_iso($exp),
       'heartbeat',$ee);
-    if($ev===false||!db_query('INSERT INTO '.TB_PREF.'hrm_pay_core_009_lease_events (run_id,event_kind,worker_sha256,lease_token_sha256,acquired_at,expires_at,lease_event_sha256,created_by) VALUES ('
-      .(int)$run_id.',\'heartbeat\','.db_escape($worker_sha).','.db_escape($sha).','.db_escape(hrm_pay_core_009_utc_sql($now))
-      .','.db_escape(hrm_pay_core_009_utc_sql($exp)).','.db_escape($ev['lease_event_sha256']).','.$actor.')')){
+    if($ev===false||!payroll_append_run_history($run_id, $actor, 'lease', $ev)){
       cancel_transaction();
       $error=$ee?:'heartbeat_evidence_failed';
       return false;
@@ -319,9 +359,7 @@ function hrm_pay_core_009_release_lease($run_id,$lease_token,$channel='browser')
       cancel_transaction();
       return false;
     }
-    if(!db_query('INSERT INTO '.TB_PREF.'hrm_pay_core_009_lease_events (run_id,event_kind,worker_sha256,lease_token_sha256,acquired_at,expires_at,lease_event_sha256,created_by) VALUES ('
-      .(int)$run_id.',\'released\','.db_escape($worker_sha).','.db_escape($sha).','.db_escape(hrm_pay_core_009_utc_sql($now))
-      .','.db_escape(hrm_pay_core_009_utc_sql($now+1)).','.db_escape($ev['lease_event_sha256']).','.$actor.')')||!db_query('UPDATE '
+    if(!payroll_append_run_history($run_id, $actor, 'lease', $ev)||!db_query('UPDATE '
       .TB_PREF.'hrm_pay_core_009_runs SET lease_worker_sha256=NULL,lease_token_sha256=NULL,lease_expires_at=NULL,heartbeat_at=NULL,state_sha256='
       .db_escape($no_lease['state_sha256']).' WHERE run_id='.(int)$run_id.' AND lease_token_sha256='.db_escape($sha).' AND lease_worker_sha256='
       .db_escape($worker_sha).' AND state_sha256='.db_escape($run['state_sha256']))||db_num_affected_rows()!==1){
@@ -448,20 +486,17 @@ function hrm_pay_core_009_record_item_outcome($run_id,$run_item_id,$lease_token,
     $attempt=hrm_pay_core_009_attempt($run['run_key'],$item['ordinal_no'],$item['attempt_no'],'item-'.$item['ordinal_no']
       .'-attempt-'.$item['attempt_no'],$worker,$item['item_state_sha256'],$target,$target==='completed'?$result_sha256:null,
       $code,$evidence,$ae);
-    if($attempt===false||!db_query('INSERT INTO '.TB_PREF.'hrm_pay_core_009_attempts (run_id,run_item_id,attempt_no,command_key,worker_sha256,predecessor_state_sha256,outcome,result_sha256,error_code,evidence_sha256,attempt_sha256,executed_by) VALUES ('
-      .(int)$run_id.','.(int)$run_item_id.','.(int)$item['attempt_no'].','.db_escape($attempt['command_key']).','.db_escape($attempt['worker_sha256'])
-      .','.db_escape($attempt['predecessor_state_sha256']).','.db_escape($target).','.($target==='completed'?db_escape($result_sha256):'NULL')
-      .','.($code===null?'NULL':db_escape($code)).','.db_escape($evidence).','.db_escape($attempt['attempt_sha256']).','.$actor
-      .')','could not append PAY-CORE-009 attempt')){
+    if($attempt===false||!payroll_append_run_history($run_id, $actor, 'attempt', $attempt + ['run_item_id' => (int)$run_item_id])){
       cancel_transaction();
       $error=$ae?:'attempt_evidence_failed';
       return false;
     }
     if($target==='quarantined'){
       $qsha=hrm_pay_core_009_hash(array('attempt_sha256'=>$attempt['attempt_sha256'],'reason_code'=>$code,'evidence_sha256'=>$evidence));
-      if(!db_query('INSERT INTO '.TB_PREF.'hrm_pay_core_009_quarantine (run_id,run_item_id,attempt_sha256,reason_code,evidence_sha256,quarantine_sha256,quarantined_by) VALUES ('
-        .(int)$run_id.','.(int)$run_item_id.','.db_escape($attempt['attempt_sha256']).','.db_escape($code).','.db_escape($evidence)
-        .','.db_escape($qsha).','.$actor.')')){
+      if(!payroll_append_run_history($run_id, $actor, 'quarantine', [
+          'run_key' => $run['run_key'], 'run_item_id' => (int)$run_item_id, 'attempt_sha256' => $attempt['attempt_sha256'],
+          'reason_code' => $code, 'evidence_sha256' => $evidence, 'quarantine_sha256' => $qsha,
+      ])){
         cancel_transaction();
         $error='quarantine_evidence_failed';
         return false;
@@ -522,9 +557,7 @@ function hrm_pay_core_009_checkpoint_run($run_id,$lease_token,&$error=null)
       $error=$ce;
       return false;
     }
-    if(!db_query('INSERT INTO '.TB_PREF.'hrm_pay_core_009_checkpoints (run_id,checkpoint_no,completed_items,failed_items,quarantined_items,item_set_sha256,state_sha256,evidence_sha256,checkpoint_sha256,created_by) VALUES ('
-      .(int)$run_id.','.$nextcp.','.$counts['completed'].','.$counts['failed'].','.$counts['quarantined'].','.db_escape($item_set)
-      .','.db_escape($to['state_sha256']).','.db_escape($evidence).','.db_escape($cp['checkpoint_sha256']).','.$actor.')')||!db_query('UPDATE '
+    if(!payroll_append_run_history($run_id, $actor, 'checkpoint', $cp)||!db_query('UPDATE '
       .TB_PREF.'hrm_pay_core_009_runs SET state='.db_escape($target).',state_version='.(int)$to['state_version'].',state_sha256='
       .db_escape($to['state_sha256']).',checkpoint_no='.$nextcp.' WHERE run_id='.(int)$run_id.' AND state_version='.(int)$run['state_version']
       .' AND state_sha256='.db_escape($run['state_sha256']))||db_num_affected_rows()!==1||!hrm_pay_core_009_append_transition((int)$run_id,
@@ -702,9 +735,7 @@ function hrm_pay_core_009_recover_run($run_id,$action,&$error=null)
     elseif($action==='cancel'){if(!in_array($run['state'],array('running','failed','quarantined'),true)){cancel_transaction();$error='cancel_state_invalid';return false;}$run=hrm_pay_core_009_transition_locked($run,'cancelled','recovery-cancel-'.$run['state_version'],$te);if($run===false){cancel_transaction();$error=$te;return false;}}
     elseif($action==='reconcile'){/* runner performs authoritative result reconciliation outside this transaction */}
     else {cancel_transaction();$error='recovery_action_unsupported';return false;}
-    if(!db_query('INSERT INTO '.TB_PREF.'hrm_pay_core_009_recovery_evidence (run_id,action_token,predecessor_state_sha256,evidence_sha256,recovery_sha256,executed_by) VALUES ('
-      .(int)$run_id.','.db_escape($action).','.db_escape($pre['state_sha256']).','.db_escape($evidence).','.db_escape($rec['recovery_sha256'])
-      .','.$actor.')')){
+    if(!payroll_append_run_history($run_id, $actor, 'recovery', $rec)){
       cancel_transaction();
       $error='recovery_evidence_failed';
       return false;

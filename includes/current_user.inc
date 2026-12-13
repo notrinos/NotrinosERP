@@ -555,6 +555,7 @@ function user_start_page() {
 
 	$role_page = role_start_page($_SESSION['wa_current_user']->access);
 	if ($role_page === ROLE_START_PAGE_SELF_SERVICE && isset($applications['hrm'])
+		&& !\Notrinos\Core\CompanyWorkflows::pending('people')
 		&& $_SESSION['wa_current_user']->can_access_page('SA_HRM_ESS_VIEW_SELF'))
 		return array('application' => 'hrm', 'url' => 'hrm/ess/dashboard.php');
 	if ($role_page != '' && isset($applications[$role_page]) && user_can_open_application($applications[$role_page]))
