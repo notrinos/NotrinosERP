@@ -27,22 +27,32 @@ include_once($path_to_root.'/admin/includes/fa_patch.class.inc');
 $site_status = get_site_status($db_connections);
 $installers = get_installers();
 
-if (get_post('Upgrade')) {
-	$comp = get_post('select_comp');
-
-	if ($comp === '')
+$selected = get_post('select_comp');
+if (!is_scalar($selected))
+	$selected = '';
+$company = $site_status[$selected] ?? null;
+$patch = !empty($company['status']) ? ($installers[$company['version']] ?? null) : null;
+if (get_post('Upgrade') || get_post('_select_comp_update')) {
+	if ($selected === '')
 		display_error(_('Select company to be upgraded.'));
-	else {
-		$patch = @$installers[$site_status[$comp]['version']];
-		if ($patch) {
-			if (!$patch->upgrade_company($comp, check_value('force')))
-				display_error(implode('<hr>', $patch->errors));
-			else
-				display_notification(_('Company upgraded successfully.'));
+	elseif (empty($company['status']))
+		display_error(_('The selected company is unavailable.'));
+	elseif ($company['version'] == $db_version)
+		display_error(_('The selected company is already up to date.'));
+	elseif ((string)$company['version'] === '')
+		display_error(_('Cannot select an installer because the database version is unknown.'));
+	elseif (!$patch)
+		display_error(sprintf(_('No upgrade installer was found for database version %s. To upgrade to %s, install a package that supports your current version.'),
+			html_specials_encode((string)$company['version']), html_specials_encode($db_version)));
+	elseif (get_post('Upgrade')) {
+		if (!$patch->upgrade_company($selected, check_value('force')))
+			display_error(implode('<hr>', $patch->errors));
+		else
+			display_notification(_('Company upgraded successfully.'));
 
-			$site_status = get_site_status($db_connections); // update info
-			$Ajax->activate('_page_body');
-		}
+		$site_status = get_site_status($db_connections); // update info
+		$patch = $installers[$site_status[$selected]['version']] ?? null;
+		$Ajax->activate('_page_body');
 	}
 }
 $i = find_submit('Clear');
@@ -69,7 +79,7 @@ foreach($site_status as $i => $comp) {
 	label_cell($comp['name']);
 	label_cell($comp['table_set']);
 
-	label_cell($comp['status'] ? $comp['version'] : _('Unavailable'),
+	label_cell($comp['status'] ? html_specials_encode((string)$comp['version']) : _('Unavailable'),
 		'align=center' .($status ? '':' class=redfg')/*, 'class='.( $status ? 'ok' : 'error')*/);
 
 	$log = VARLOG_PATH.'/upgrade.'.$i.'.log';
@@ -95,17 +105,14 @@ end_table();
 br();
 
 div_start('upgrade_args');
-if (get_post('select_comp') !== '') {
-	$patch = @$installers[$site_status[get_post('select_comp')]['version']];
-	if ($patch)
-		$patch->show_params(get_post('select_comp'));
-}
+if ($patch)
+	$patch->show_params($selected);
 div_end();
 
 if ($uptodate)
 	display_note(_('All company database schemes are up to date.'));
 else {
-	if (get_post('select_comp') === '')
+	if ($selected === '')
 		display_note(_('Select company for incremental upgrade.'), 0, 1, "class='stockmankofg'");
 	submit_center('Upgrade', _('Upgrade'), true, _('Save database and perform upgrade'), 'nonajax');
 }

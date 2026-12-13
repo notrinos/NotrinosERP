@@ -352,7 +352,7 @@ function visibleFormField(control) {
 function formFieldId(element) {
 	if (!element.id) {
 		let id;
-		do { id = 'form-field-' + ++nextFormFieldId; }
+		do { id = 'form-field-' + (++nextFormFieldId); }
 		while (document.getElementById(id));
 		element.id = id;
 	}
