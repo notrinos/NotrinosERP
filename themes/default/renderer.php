@@ -134,6 +134,10 @@ class renderer {
 	 */
 	function render_help_button($selected_application_id) {
 		global $path_to_root, $SysPrefs;
+		// The installation wizard uses the theme without the application session or its guides.
+		if (!isset($_SESSION['App']->applications))
+			return;
+
 		$script = page_security_requested_script();
 		if ($script === 'admin/user_guide.php' && $SysPrefs->help_base_url == null)
 			return;
