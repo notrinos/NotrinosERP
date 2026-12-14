@@ -148,8 +148,10 @@ function db_pdo_create_connection($connection, $include_database = true) {
 		PDO::ATTR_EMULATE_PREPARES => false,
 	);
 
-	if (defined('PDO::MYSQL_ATTR_USE_BUFFERED_QUERY'))
-		$db_pdo_options[PDO::MYSQL_ATTR_USE_BUFFERED_QUERY] = true;
+	if (extension_loaded('pdo_mysql')) {
+		$buffered_query = PHP_VERSION_ID >= 80400 ? Pdo\Mysql::ATTR_USE_BUFFERED_QUERY : PDO::MYSQL_ATTR_USE_BUFFERED_QUERY;
+		$db_pdo_options[$buffered_query] = true;
+	}
 
 	try {
 		$dbase = new PDO(

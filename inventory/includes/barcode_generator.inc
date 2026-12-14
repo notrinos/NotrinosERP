@@ -153,13 +153,11 @@ function generate_1d_barcode($code, $type = 'C128B', $width = 300, $height = 80,
 		header('Content-Type: image/png');
 		header('Cache-Control: public, max-age=86400');
 		imagepng($img);
-		imagedestroy($img);
 		return true;
 	} else {
 		ob_start();
 		imagepng($img);
 		$data = ob_get_clean();
-		imagedestroy($img);
 		return $data;
 	}
 }
@@ -212,13 +210,11 @@ function generate_qr_code($data, $size = 6, $margin = 4, $output = true) {
 		header('Content-Type: image/png');
 		header('Cache-Control: public, max-age=86400');
 		imagepng($img);
-		imagedestroy($img);
 		return true;
 	} else {
 		ob_start();
 		imagepng($img);
 		$data = ob_get_clean();
-		imagedestroy($img);
 		return $data;
 	}
 }

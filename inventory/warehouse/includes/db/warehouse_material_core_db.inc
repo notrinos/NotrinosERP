@@ -24,7 +24,7 @@ function material_core_context($portable = false)
         || !$actor->can_access('SA_MATERIALREQUEST')) return false;
     $company = array($actor->cur_con, $db_connections[$actor->cur_con]);
     return hash('sha256', serialize($portable ? $company : array($company, $actor->user,
-        $actor->access, is_object($db) ? spl_object_hash($db) : $db)));
+        $actor->access, is_object($db) ? spl_object_id($db) : $db)));
 }
 
 /** Transaction-local admission and completion custody; never a session flag. */

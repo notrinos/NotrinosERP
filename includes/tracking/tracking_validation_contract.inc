@@ -74,7 +74,7 @@ function dimension_validation_context()
 	if (!is_string($prefix) || !preg_match('/^[A-Za-z0-9_]*$/D', $prefix))
 		return false;
 	return array('company' => $prefix, 'actor' => isset($user->user) ? (int)$user->user : 0,
-		'connection' => spl_object_hash($db));
+		'connection' => spl_object_id($db));
 }
 
 /**

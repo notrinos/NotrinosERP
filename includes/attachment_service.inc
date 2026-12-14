@@ -341,7 +341,6 @@ function detect_attachment_mime($tmp_path, $upload = array()) {
         $finfo = finfo_open(FILEINFO_MIME_TYPE);
         if ($finfo) {
             $mime = finfo_file($finfo, $tmp_path);
-            finfo_close($finfo);
             if ($mime !== false && $mime !== '') {
                 return $mime;
             }
@@ -378,7 +377,6 @@ function detect_attachment_mime_strict($path) {
         $finfo = finfo_open(FILEINFO_MIME_TYPE);
         if ($finfo) {
             $mime = finfo_file($finfo, $path);
-            finfo_close($finfo);
             if (is_string($mime) && $mime !== '') {
                 return strtolower(trim($mime));
             }

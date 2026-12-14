@@ -13,7 +13,7 @@ function purch_agreement_lifecycle_context($portable = false)
     $user = $_SESSION['wa_current_user'];
     $company = array($user->cur_con, $db_connections[$user->cur_con]);
     return hash('sha256', serialize($portable ? $company : array($company, $user->user, $user->access,
-        is_object($db) ? spl_object_hash($db) : $db)));
+        is_object($db) ? spl_object_id($db) : $db)));
 }
 
 /** Normalize intrinsic DB values across PHP/PDO runtimes, preserving null and raw JSON. */

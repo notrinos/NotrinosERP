@@ -54,7 +54,6 @@ function save_company_logo_upload($upload, $directory, $maximum_kilobytes, &$err
 		$extension = 'jpg';
 	}
 	$data = ob_get_clean();
-	imagedestroy($image);
 	if (!$encoded || $data === '' || strlen($data) > $maximum_bytes)
 		return false;
 

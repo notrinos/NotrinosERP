@@ -8,7 +8,7 @@ function requisition_po_completion_context()
     if (!requisition_purchase_authorized()) return false;
     $actor = $_SESSION['wa_current_user'];
     return hash('sha256', serialize(array($actor->user, $actor->access, $actor->cur_con,
-        $db_connections[$actor->cur_con], is_object($db) ? spl_object_hash($db) : $db)));
+        $db_connections[$actor->cur_con], is_object($db) ? spl_object_id($db) : $db)));
 }
 
 /** One action owns one expected result; rollback and outer commit discard it. */

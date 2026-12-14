@@ -142,7 +142,6 @@ function get_extern_rate($curr_b, $provider, $date) {
 					curl_setopt ($ch, CURLOPT_FOLLOWLOCATION, 1);
 				curl_setopt ($ch, CURLOPT_TIMEOUT, 3);
 				$contents = curl_exec ($ch);
-				curl_close($ch);
 				// due to resolver bug in some curl versions (e.g. 7.15.5) 
 				// try again for constant IP.
 				if (isset($site_ip))

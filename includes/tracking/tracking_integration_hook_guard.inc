@@ -116,7 +116,7 @@ function dimension_integration_collect($node, $path, &$found, &$nodes, $visited)
 	if (++$nodes > 200000 || count($path) > 8)
 		return false;
 	if (is_object($node)) {
-		$identity = spl_object_hash($node);
+		$identity = spl_object_id($node);
 		if (isset($visited[$identity]))
 			return true;
 		$visited[$identity] = true;

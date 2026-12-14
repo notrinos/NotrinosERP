@@ -770,7 +770,7 @@ function check_sales_agreement_availability($agreement_id, $stock_id)
 	$result = db_query($sql, 'Cannot check agreement availability');
 	$row    = db_fetch($result);
 
-	return $row ? (double)$row['remaining'] : 0;
+	return $row ? (float)$row['remaining'] : 0;
 }
 
 /**

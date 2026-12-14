@@ -54,8 +54,8 @@ function print_customer_details_listing() {
 	$morestr = $more != '' ? _('Greater than ').number_format2($more, $dec) : '';
 	$lessstr = $less != '' ? _('Less than ').number_format2($less, $dec) : '';
 
-	$more = (double)$more;
-	$less = (double)$less;
+	$more = (float)$more;
+	$less = (float)$less;
 
 	$cols = array(0, 150, 270, 420, 525);
 
@@ -85,9 +85,9 @@ function print_customer_details_listing() {
 		$printcustomer = true;
 		if ($more != '' || $less != '') {
 			$turnover = \Notrinos\Reporting\CustomerReportQueries::get_customer_details_report_turnover($myrow['debtor_no'], $myrow['branch_code'], $from);
-			if ($more != 0.0 && $turnover <= (double)$more)
+			if ($more != 0.0 && $turnover <= (float)$more)
 				$printcustomer = false;
-			if ($less != 0.0 && $turnover >= (double)$less)
+			if ($less != 0.0 && $turnover >= (float)$less)
 				$printcustomer = false;
 		}
 		if ($printcustomer) {

@@ -132,7 +132,13 @@ function get_customer_contacts($customer_id, $action=null) {
 }
 
 function get_current_cust_credit($customer_id) {
+	// An empty cart has no customer. An unfiltered details query could return another customer's balance.
+	if (!$customer_id)
+		return 0;
+
 	$custdet = get_customer_details($customer_id);
+	if (!$custdet)
+		return 0;
 
 	return $custdet['credit_limit']-$custdet['Balance'];
 }

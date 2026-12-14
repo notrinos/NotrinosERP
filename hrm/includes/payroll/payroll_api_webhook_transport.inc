@@ -229,8 +229,8 @@ function pay_api_001_webhook_curl_transport(array $request)
         CURLOPT_HEADERFUNCTION=>function($handle,$line)use(&$response_headers,&$response_header_limit_exceeded){if(strlen($response_headers)+strlen($line)>PAY_API_001_WEBHOOK_MAX_RESPONSE_HEADER_BYTES){$response_header_limit_exceeded=true;return 0;}$response_headers.=$line;return strlen($line);},
         CURLOPT_WRITEFUNCTION=>function($handle,$chunk)use(&$response,&$response_limit_exceeded,$limit){if(strlen($response)+strlen($chunk)>$limit){$response_limit_exceeded=true;return 0;}$response.=$chunk;return strlen($chunk);});
     $options[CURLOPT_PROTOCOLS]=CURLPROTO_HTTPS;if(defined('CURLOPT_REDIR_PROTOCOLS'))$options[CURLOPT_REDIR_PROTOCOLS]=CURLPROTO_HTTPS;
-    if(!curl_setopt_array($h,$options)){curl_close($h);return pay_api_001_webhook_transport_pre_send_failure('curl_option_failed');}
-    $ok=curl_exec($h);$errno=(int)curl_errno($h);$status=(int)curl_getinfo($h,CURLINFO_HTTP_CODE);$ctype=(string)curl_getinfo($h,CURLINFO_CONTENT_TYPE);$request_size=(int)curl_getinfo($h,CURLINFO_REQUEST_SIZE);curl_close($h);
+    if(!curl_setopt_array($h,$options)){return pay_api_001_webhook_transport_pre_send_failure('curl_option_failed');}
+    $ok=curl_exec($h);$errno=(int)curl_errno($h);$status=(int)curl_getinfo($h,CURLINFO_HTTP_CODE);$ctype=(string)curl_getinfo($h,CURLINFO_CONTENT_TYPE);$request_size=(int)curl_getinfo($h,CURLINFO_REQUEST_SIZE);
     $transport=array('request_sent'=>$request_size>0,'transport_ok'=>$ok===true&&$errno===0&&!$response_limit_exceeded&&!$response_header_limit_exceeded,'http_status'=>$status,'content_type'=>$ctype,
         'body'=>$response,'response_headers_sha256'=>hash('sha256',$response_headers),'error_code'=>$response_header_limit_exceeded?'response_header_limit_exceeded':($response_limit_exceeded?'response_body_limit_exceeded':($errno===0?'':('curl_'.$errno))));
     return pay_api_001_webhook_transport_minimized_result($transport,$limit);

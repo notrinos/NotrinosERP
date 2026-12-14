@@ -69,12 +69,10 @@ function federation_oidc_token_exchange_curl_transport($request)
     if (defined('CURLOPT_PROTOCOLS') && defined('CURLPROTO_HTTPS'))
         $options[CURLOPT_PROTOCOLS]=CURLPROTO_HTTPS;
     if (!curl_setopt_array($handle,$options)) {
-        curl_close($handle);
         return array('request_sent'=>false,'transport_ok'=>false,'http_status'=>0,'content_type'=>'','body'=>'','error_code'=>'curl_option_failed');
     }
     $ok=curl_exec($handle);$errno=(int)curl_errno($handle);$status=(int)curl_getinfo($handle,CURLINFO_HTTP_CODE);
     $content_type=(string)curl_getinfo($handle,CURLINFO_CONTENT_TYPE);$request_size=(int)curl_getinfo($handle,CURLINFO_REQUEST_SIZE);
-    curl_close($handle);
     return array('request_sent'=>$request_size>0,'transport_ok'=>$ok===true && $errno===0,
         'http_status'=>$status,'content_type'=>$content_type,'body'=>$response,'error_code'=>$errno===0?'':('curl_'.$errno));
 }

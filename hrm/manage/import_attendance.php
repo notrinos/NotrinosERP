@@ -15,8 +15,8 @@ if (isset($_POST['download_template'])) {
     header('Content-Type: text/csv; charset=UTF-8');
     header('Content-Disposition: attachment; filename="attendance_raw_event_import_template.csv"');
     $out=fopen('php://output','w');
-    fputcsv($out,array('source_item_id','assignment_id','event_kind','event_time_local','timezone_name','utc_offset_minutes'));
-    fputcsv($out,array('DEVICE-ROW-0001','123','clock_in','2026-03-01 08:00:00','Asia/Bangkok','420'));
+    fputcsv($out,array('source_item_id','assignment_id','event_kind','event_time_local','timezone_name','utc_offset_minutes'), ',', '"', '\\');
+    fputcsv($out,array('DEVICE-ROW-0001','123','clock_in','2026-03-01 08:00:00','Asia/Bangkok','420'), ',', '"', '\\');
     fclose($out);return;
 }
 
@@ -26,14 +26,14 @@ if (isset($_POST['export_attendance'])) {
     header('Content-Type: text/csv; charset=UTF-8');
     header('Content-Disposition: attachment; filename="attendance_export_'.date('Ymd_His').'.csv"');
     $out=fopen('php://output','w');
-    fputcsv($out,array('employee_id','date','regular_hours','overtime_hours','overtime_type_id','rate','status'));
+    fputcsv($out,array('employee_id','date','regular_hours','overtime_hours','overtime_type_id','rate','status'), ',', '"', '\\');
     $result = get_attendance_export_rows($from, $to);
     while ($row = db_fetch($result)) {
         fputcsv($out,array(
             hrm_tim_002_csv_safe_cell($row['employee_id']),
             hrm_tim_002_csv_safe_cell($row['date']),
             (float)$row['regular_hours'],(float)$row['overtime_hours'],
-            (int)$row['overtime_type_id'],(float)$row['rate'],(int)$row['status']));
+            (int)$row['overtime_type_id'],(float)$row['rate'],(int)$row['status']), ',', '"', '\\');
     }
     fclose($out);return;
 }

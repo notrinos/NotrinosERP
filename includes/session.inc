@@ -440,6 +440,12 @@ if (!isset($path_to_root))
 if (isset($_GET['path_to_root']) || isset($_POST['path_to_root']))
 	die('Restricted access');
 
+// Direct page links bypass index.php. Start the wizard before loading company or login state.
+if (PHP_SAPI !== 'cli' && !file_exists($path_to_root.'/config_db.php')) {
+	header('Location: '.$path_to_root.'/install/index.php', true, 303);
+	exit;
+}
+
 include_once($path_to_root.'/includes/errors.inc');
 // colect all error msgs
 set_error_handler('error_handler' /*, errtypes */);

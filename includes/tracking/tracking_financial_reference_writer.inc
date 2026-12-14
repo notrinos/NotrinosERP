@@ -12,7 +12,7 @@ function dimension_financial_reference_context()
     $user = isset($_SESSION['wa_current_user']) ? $_SESSION['wa_current_user'] : null;
     if (!is_object($user) || !isset($user->cur_con,$db_connections[$user->cur_con]) || !$db) return false;
     return array($user->cur_con,$db_connections[$user->cur_con],isset($user->user)?$user->user:null,
-        isset($user->access)?$user->access:null,is_object($db)?spl_object_hash($db):$db);
+        isset($user->access)?$user->access:null,is_object($db)?spl_object_id($db):$db);
 }
 
 /** Stop the native command after the existing transaction manager releases its resources. */

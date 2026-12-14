@@ -12,7 +12,7 @@ function sales_order_source_context($portable=false)
     if(!is_object($user) || !method_exists($user,'can_access') || !$user->can_access('SA_SALESORDER')
         || !isset($user->cur_con,$user->user,$user->access,$db_connections[$user->cur_con]) || !$db)return false;
     $company=array($user->cur_con,$db_connections[$user->cur_con]);
-    return hash('sha256',serialize($portable?$company:array($company,$user->user,$user->access,is_object($db)?spl_object_hash($db):$db)));
+    return hash('sha256',serialize($portable?$company:array($company,$user->user,$user->access,is_object($db)?spl_object_id($db):$db)));
 }
 
 /** Read a fixed current row; absence or an unavailable owner never establishes authority. */
@@ -154,7 +154,7 @@ function release_native_sales_order_permit(){native_sales_order_permit(null,true
 function native_sales_order_metadata($cart)
 {
     $permit=native_sales_order_permit();if(!$permit || !empty($permit['executed']) || !isset($permit['cart']))return array();
-    return $permit['context']===sales_order_source_context() && $permit['cart']===spl_object_hash($cart)?$permit:false;
+    return $permit['context']===sales_order_source_context() && $permit['cart']===spl_object_id($cart)?$permit:false;
 }
 
 /** Submit the existing core policy or post the same native direct-policy command. */
@@ -251,7 +251,7 @@ function write_native_sales_order($snapshot,$draft_id=0)
     }elseif($service->isApprovalRequired(ST_SALESORDER,$cart->get_items_total(),true))throw new RuntimeException('Sales order core approval is required.');
     $intent=collect_sales_cart_data($cart);$fields=agreement_sales_order_header_intent($cart);
     if(!register_transaction_resource_release('native-sales-order','release_native_sales_order_permit'))throw new RuntimeException('Sales order write admission is unavailable.');
-    native_sales_order_permit(array('context'=>$context,'cart'=>spl_object_hash($cart),'header_payload'=>native_sales_order_retained_header($snapshot),
+    native_sales_order_permit(array('context'=>$context,'cart'=>spl_object_id($cart),'header_payload'=>native_sales_order_retained_header($snapshot),
         'line_payloads'=>$snapshot['line_payloads'],'reserved_number'=>$number,'draft_id'=>$draft_id),true);
     $posted=$cart->write(1);if(!$posted || $posted<=0 || ($number && $posted!==$number))throw new RuntimeException('Native Sales order write failed.');
     verify_native_sales_order_effect($snapshot,$intent,$fields,(int)$posted);

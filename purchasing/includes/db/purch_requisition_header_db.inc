@@ -18,7 +18,7 @@ function purch_requisition_header_context()
         || !isset($db_connections[$actor->cur_con]) || !method_exists($actor, 'can_access')
         || !$actor->can_access('SA_PURCHREQUISITION')) return false;
     return hash('sha256', serialize(array($actor->user, $actor->cur_con,
-        $db_connections[$actor->cur_con], is_object($db) ? spl_object_hash($db) : $db)));
+        $db_connections[$actor->cur_con], is_object($db) ? spl_object_id($db) : $db)));
 }
 
 /** Read current native rows without joined snapshots or fatal optional diagnostics. */

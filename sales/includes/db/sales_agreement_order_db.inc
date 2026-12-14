@@ -155,7 +155,7 @@ function release_agreement_sales_order_permit(){agreement_sales_order_permit(nul
 function agreement_sales_order_native_metadata($cart)
 {
     $permit=agreement_sales_order_permit();if(!$permit || !empty($permit['executed']))return array();
-    if($permit['context']!==agreement_sales_order_context() || $permit['cart']!==spl_object_hash($cart))return false;
+    if($permit['context']!==agreement_sales_order_context() || $permit['cart']!==spl_object_id($cart))return false;
     return $permit;
 }
 
@@ -241,7 +241,7 @@ function write_agreement_sales_order($snapshot,$draft_id=0)
     $cart->reference=$reference===null?$Refs->get_next(ST_SALESORDER,null,array('date'=>$cart->document_date,'customer'=>$cart->customer_id,'branch'=>$cart->Branch)):$reference;
     $resolved_reference=$cart->reference;
     $expected_header=agreement_sales_order_header_intent($cart);
-    agreement_sales_order_permit(array('context'=>$context,'cart'=>spl_object_hash($cart),'header_payload'=>$snapshot['header_payload'],
+    agreement_sales_order_permit(array('context'=>$context,'cart'=>spl_object_id($cart),'header_payload'=>$snapshot['header_payload'],
         'line_payloads'=>$snapshot['line_payloads'],'reserved_number'=>$number,'draft_id'=>$draft_id),true);
     $result=$cart->write(1);if(!$result || $result<=0 || ($number && (int)$result!==$number))throw new RuntimeException('Sales agreement order execution failed.');
     hook_invoke_all('sales_agreement_order_created',$snapshot['source']['header']['id'],$result);

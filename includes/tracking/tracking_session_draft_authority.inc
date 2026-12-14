@@ -174,9 +174,9 @@ function dimension_session_draft_walk($value, $draft, $slot, $depth, &$state)
             if (isset($ignored[$class])) return;
             $allowed = dimension_session_draft_allowed_classes();
             if (!isset($allowed[$class])) { $state['unclassified']['class:'.$draft] = true; return; }
-            $hash = spl_object_hash($value);
-            if (isset($state['stack'][$hash])) return; // cycle already being walked
-            $state['stack'][$hash] = true;
+            $object_id = spl_object_id($value);
+            if (isset($state['stack'][$object_id])) return; // cycle already being walked
+            $state['stack'][$object_id] = true;
             $members = (array)$value;
         } else {
             $members = $value;
@@ -185,7 +185,7 @@ function dimension_session_draft_walk($value, $draft, $slot, $depth, &$state)
             $child = is_int($name) ? '' : dimension_session_draft_property_name($name);
             dimension_session_draft_walk($member, $draft, $child, $depth + 1, $state);
         }
-        if (isset($hash)) unset($state['stack'][$hash]);
+        if (isset($object_id)) unset($state['stack'][$object_id]);
         return;
     }
     if (!$dimension_like) return;

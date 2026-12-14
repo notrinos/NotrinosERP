@@ -115,7 +115,7 @@ function is_date($date_) {
 	if (!isset($year)|| (int)$year > 9999)
 		return 0;
 
-	if (is_long((int)$day) && is_long((int)$month) && is_long((int)$year)) {
+	if (is_int((int)$day) && is_int((int)$month) && is_int((int)$year)) {
 		global $SysPrefs;
 		if ($SysPrefs->date_system == 1)
 			list($year, $month, $day) = jalali_to_gregorian($year, $month, $day);  

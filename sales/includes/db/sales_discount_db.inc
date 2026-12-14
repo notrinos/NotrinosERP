@@ -36,7 +36,7 @@ function add_discount_program($name, $program_type, $date_start, $date_end,
 	$applicable_customers  = isset($options['applicable_customers'])  ? $options['applicable_customers']  : '';
 	$applicable_sales_types= isset($options['applicable_sales_types'])? $options['applicable_sales_types']: '';
 	$reward_product_id     = isset($options['reward_product_id'])     ? $options['reward_product_id']     : '';
-	$reward_max_amount     = isset($options['reward_max_amount'])     ? (double)$options['reward_max_amount'] : 0;
+	$reward_max_amount     = isset($options['reward_max_amount'])     ? (float)$options['reward_max_amount'] : 0;
 	$usage_limit           = isset($options['usage_limit'])           ? (int)$options['usage_limit']      : 0;
 	$per_customer_limit    = isset($options['per_customer_limit'])    ? (int)$options['per_customer_limit']: 0;
 	$stackable             = isset($options['stackable'])             ? (int)$options['stackable']        : 0;
@@ -775,7 +775,7 @@ function record_cart_discount_usage(&$cart, $trans_type, $trans_no) {
 	foreach ($cart->applied_discounts as $discount_entry) {
 		$program_id = isset($discount_entry['program_id']) ? (int) $discount_entry['program_id'] : 0;
 		$coupon_id = isset($discount_entry['coupon_id']) ? (int) $discount_entry['coupon_id'] : 0;
-		$amount = isset($discount_entry['discount_amount']) ? (double) $discount_entry['discount_amount'] : 0;
+		$amount = isset($discount_entry['discount_amount']) ? (float) $discount_entry['discount_amount'] : 0;
 
 		if ($program_id <= 0 || $amount <= 0)
 			continue;

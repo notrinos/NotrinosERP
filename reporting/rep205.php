@@ -50,8 +50,8 @@ function print_supplier_details_listing() {
 	else
 		$lessstr = '';
 
-	$more = (double)$more;
-	$less = (double)$less;
+	$more = (float)$more;
+	$less = (float)$less;
 
 	$cols = array(0, 150, 300, 425, 550);
 
@@ -78,9 +78,9 @@ function print_supplier_details_listing() {
 		$printsupplier = true;
 		if ($more != '' || $less != '') {
 			$turnover = \Notrinos\Reporting\SupplierReportQueries::get_supplier_details_report_turnover($myrow['supplier_id'], $from);
-			if ($more != 0.0 && $turnover <= (double)$more)
+			if ($more != 0.0 && $turnover <= (float)$more)
 				$printsupplier = false;
-			if ($less != 0.0 && $turnover >= (double)$less)
+			if ($less != 0.0 && $turnover >= (float)$less)
 				$printsupplier = false;
 		}
 		if ($printsupplier) {

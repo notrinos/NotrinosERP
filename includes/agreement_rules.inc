@@ -99,7 +99,7 @@ function agreement_status_color($status)
 		'cancelled' => '#343a40',
 	);
 
-	return isset($colors[$status]) ? $colors[$status] : '#6c757d';
+	return $colors[$status ?? ''] ?? $colors['draft'];
 }
 
 /**
@@ -111,7 +111,7 @@ function agreement_status_color($status)
 function agreement_status_badge($status)
 {
 	$statuses = get_agreement_statuses();
-	$label = isset($statuses[$status]) ? $statuses[$status] : $status;
+	$label = $statuses[$status ?? ''] ?? $status;
 	$color = agreement_status_color($status);
 
 	return '<span style="display:inline-block;padding:2px 8px;border-radius:3px;font-size:11px;'

@@ -791,7 +791,7 @@ function import_vendor_pricelist($supplier_id, $csv_data)
 	$imported_count = 0;
 	$errors = array();
 
-	while (($row = fgetcsv($stream, 0, ',')) !== false) {
+	while (($row = fgetcsv($stream, 0, ',', '"', '\\')) !== false) {
 		$line_number++;
 		if ($line_number === 1 && isset($row[0]) && strtolower(trim($row[0])) === 'stock_id')
 			continue;

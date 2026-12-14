@@ -337,7 +337,6 @@ class graph {
 		if ($save !== '') {
 			imagepng($this->img, $save);
 		}
-		imagedestroy($this->img);
 		$this->img = null;
 	}
 
