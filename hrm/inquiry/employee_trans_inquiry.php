@@ -27,7 +27,7 @@ $js = '';
 if (user_use_date_picker())
 	$js .= get_js_date_picker();
 
-page(_("Employee Transactions"), false, false, '', $js);
+page(_($help_context = "Employee Transactions"), false, false, '', $js);
 
 /**
  * Resolve one Employee Transactions selector label at the page-level instant.

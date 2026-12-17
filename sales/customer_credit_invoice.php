@@ -42,6 +42,10 @@ elseif (isset($_GET['InvoiceNumber'])) {
 	$_SESSION['page_title'] = _($help_context = 'Credit all or part of an Invoice');
 	processing_start();
 }
+elseif (isset($_GET['UpdatedID']) || isset($_GET['AddedID']) || processing_active()) {
+	$help_context = isset($_GET['UpdatedID']) || (!isset($_GET['AddedID']) && !empty($_SESSION['Items']->trans_no))
+		? 'Modifying Credit Invoice' : 'Credit all or part of an Invoice';
+}
 page($_SESSION['page_title'], false, false, '', $js);
 
 //-----------------------------------------------------------------------------

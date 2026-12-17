@@ -813,6 +813,20 @@ $tabs = (get_post('fixed_asset'))
 
 tabbed_content_start('tabs', $tabs);
 
+// The tab changes without redrawing the page header. Keep the English help link in sync.
+$language_code = $_SESSION['language']->code ?? '';
+if (isset($tabs['purchase_pricing']) && $SysPrefs->help_base_url != null
+	&& ($language_code === 'C' || preg_match('/^en(?:[_-]|$)/i', $language_code))) {
+	$pricing_tab = get_post('_tabs_sel') === 'purchase_pricing' && $tabs['purchase_pricing'][1];
+	$topic_url = help_url($pricing_tab ? 'Supplier Purchasing Data' : 'Items');
+	$help_script = '(function(){var link=document.querySelector(\'.modern-page-title-actions a[target="_blank"]\');'
+		.'if(link)link.href='.json_encode(htmlspecialchars_decode($topic_url, ENT_QUOTES), JSON_HEX_TAG).';})();';
+	if (in_ajax())
+		$Ajax->addScript(true, $help_script);
+	elseif ($pricing_tab)
+		add_js_source($help_script);
+}
+
 switch (get_post('_tabs_sel')) {
 	default:
 	case 'settings':

@@ -27,6 +27,9 @@ include_once($path_to_root . '/includes/session.inc');
 include_once($path_to_root . '/includes/ui.inc');
 include_once($path_to_root . '/inventory/warehouse/includes/db/warehouse_picking_db.inc');
 
+// Check access before looking up the wave and keep Help available on invalid bookmarks.
+page(_($help_context = 'Pick List'), true, false, '', '', true);
+
 $wave_id = isset($_GET['wave_id']) ? (int)$_GET['wave_id'] : 0;
 
 if (!$wave_id) {
@@ -45,12 +48,9 @@ if (!$wave) {
 $pick_lines = generate_pick_list($wave_id);
 $progress = get_wave_progress($wave_id);
 
-// Render print-friendly page
-page(_($help_context = 'Pick List'), true, false, '', '', true);
-
 echo '<style>
 	@media print {
-		.noprint { display: none !important; }
+		.noprint, .modern-page-title-actions, .form-actions { display: none !important; }
 		body { font-size: 12px; }
 		table { page-break-inside: auto; }
 		tr { page-break-inside: avoid; page-break-after: auto; }
@@ -123,10 +123,9 @@ echo '</div>';
 // =====================================================================
 
 echo '<div class="noprint" style="margin:8px 0;">';
-echo '<button onclick="window.print();" style="padding:6px 16px;background:#1976d2;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:13px;">'
-	. '<i class="fa fa-print"></i> ' . _('Print') . '</button> ';
-echo '<button onclick="window.close();" style="padding:6px 16px;background:#757575;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:13px;">'
-	. _('Close') . '</button>';
+// The shared button handler replaces inline click actions on button elements.
+echo '<input type="button" class="inputsubmit" onclick="window.print();" value="' . html_specials_encode(_('Print')) . '"> ';
+echo '<input type="button" class="inputsubmit" onclick="window.close();" value="' . html_specials_encode(_('Close')) . '">';
 echo '</div>';
 
 // =====================================================================

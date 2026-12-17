@@ -40,6 +40,14 @@ elseif (isset($_GET['ModifyCredit'])) {
 	$help_context = 'Modifying Customer Credit Note';
 }
 
+elseif (isset($_GET['AddedID']) || processing_active()) {
+	// Both modes redirect to AddedID after the cart has been cleared.
+	$editing_credit = isset($_GET['AddedID'])
+		? ($_SESSION['page_title'] ?? '') === sprintf(_('Modifying Customer Credit Note #%d'), $_GET['AddedID'])
+		: !empty($_SESSION['Items']->trans_no);
+	$help_context = $editing_credit ? 'Modifying Customer Credit Note' : 'Customer Credit Note';
+}
+
 page($_SESSION['page_title'], false, false, '', $js);
 
 //-----------------------------------------------------------------------------

@@ -132,6 +132,7 @@ if (!$is_post_action) {
 		create_cart(ST_SALESORDER, 0);
 	}
 	elseif (isset($_GET['ResumeOrder'])) {
+		$help_context = 'New Sales Order Entry';
 		$_SESSION['page_title'] = _('Sales Order Entry');
 		if (!is_string($_GET['ResumeOrder']) || !SalesOrderEditor::active()
 			|| $_GET['ResumeOrder'] !== (string) $_SESSION['Items']->cart_id
@@ -143,6 +144,8 @@ if (!$is_post_action) {
 			display_footer_exit();
 		}
 		header('Cache-Control: no-store');
+		if ($_SESSION['Items']->trans_no)
+			$help_context = 'Modifying Sales Order';
 		copy_from_cart();
 	}
 	elseif (isset($_GET['NewQuotation'])) {
@@ -162,6 +165,31 @@ if ($sales_order_editor)
 
 if ($checkout_receipt)
 	$_SESSION['page_title'] = _($help_context = 'Point of Sale');
+elseif (isset($_GET['AddedID']))
+	$help_context = 'New Sales Order Entry';
+elseif (isset($_GET['UpdatedID']))
+	$help_context = 'Modifying Sales Order';
+elseif (isset($_GET['AddedQU']))
+	$help_context = 'New Sales Quotation Entry';
+elseif (isset($_GET['UpdatedQU']))
+	$help_context = 'Modifying Sales Quotation';
+elseif (isset($_GET['AddedDN']))
+	$help_context = 'Direct Sales Delivery';
+elseif (isset($_GET['AddedDI']))
+	$help_context = isset($_GET['FixedAsset']) ? 'Fixed Assets Sale' : 'Direct Sales Invoice';
+elseif (!isset($help_context) && processing_active()) {
+	// Postbacks omit the entry query. Use the cart mode, never the numbered page title.
+	$cart = $_SESSION['Items'];
+	$help_context = match ($cart->trans_type) {
+		ST_SALESQUOTE => $cart->trans_no ? 'Modifying Sales Quotation' : 'New Sales Quotation Entry',
+		ST_SALESORDER => $cart->trans_no ? 'Modifying Sales Order'
+			: ($cart->src_docs ? 'Sales Order Entry' : 'New Sales Order Entry'),
+		ST_CUSTDELIVERY => 'Direct Sales Delivery',
+		ST_SALESINVOICE => $cart->point_of_sale ? 'Point of Sale'
+			: ($cart->fixed_asset ? 'Fixed Assets Sale' : 'Direct Sales Invoice'),
+		default => 'Sales',
+	};
+}
 page($_SESSION['page_title'], false, false, '', $js);
 
 if ($start_checkout || $checkout_post) {
@@ -637,7 +665,8 @@ if (isset($_POST['ProcessOrder']) && can_process()) {
 		}
 		$trans_no = key($_SESSION['Items']->trans_no);
 		$trans_type = $_SESSION['Items']->trans_type;
-		$receipt_query = $_SESSION['Items']->point_of_sale ? '&PointOfSaleReceipt=1' : '';
+		$receipt_query = $_SESSION['Items']->point_of_sale ? '&PointOfSaleReceipt=1'
+			: ($_SESSION['Items']->fixed_asset ? '&FixedAsset=1' : '');
 		new_doc_date($_SESSION['Items']->document_date);
 		processing_end();
 		if ($modified) {

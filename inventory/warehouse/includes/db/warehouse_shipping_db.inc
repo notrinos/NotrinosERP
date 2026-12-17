@@ -232,8 +232,10 @@ function get_shipments($filters = array(), $limit = 50, $offset = 0) {
 	else
 		$op_filters['op_status'] = array('draft', 'ready', 'in_progress', 'done');
 
-	if (!empty($filters['warehouse_loc_code']))
+	if (!empty($filters['warehouse_loc_code'])) {
 		$op_filters['warehouse_loc_code'] = $filters['warehouse_loc_code'];
+		$op_filters['include_shipment_warehouse'] = true;
+	}
 
 	if (!empty($filters['from_date']))
 		$op_filters['from_date'] = $filters['from_date'];

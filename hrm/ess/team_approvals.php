@@ -3,7 +3,7 @@ $page_security='SA_HRM_ESS_APPROVE_TEAM';
 $path_to_root='../..';
 include($path_to_root.'/includes/session.inc');
 include_once(__DIR__.'/_common.inc');
-page(_('Team Approvals'));
+page(_($help_context = 'Team Approvals'));
 $as_of=hrm_ess_002_today();
 $msg=null;
 $err=false;

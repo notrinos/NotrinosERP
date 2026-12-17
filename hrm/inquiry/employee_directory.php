@@ -20,7 +20,7 @@ include_once($path_to_root . '/hrm/includes/hrm_db.inc');
 include_once($path_to_root . '/hrm/includes/hrm_security.inc');
 include_once($path_to_root . '/hrm/includes/db/employee_person_worker_db.inc');
 
-page(_("Employee Directory"));
+page(_($help_context = "Employee Directory"));
 
 /**
  * Format inactive flag for pager output.

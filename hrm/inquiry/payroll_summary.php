@@ -18,7 +18,7 @@ hrm_employee_projection_require_readable();
 include_once($path_to_root . '/includes/ui.inc');
 include_once($path_to_root . '/hrm/includes/db/payroll_db.inc');
 
-page(_("Payroll Summary"));
+page(_($help_context = 'Payroll Summary'));
 
 if (!isset($_POST['status_filter']))
     $_POST['status_filter'] = '';

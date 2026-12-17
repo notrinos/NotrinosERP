@@ -13,7 +13,17 @@ $page_security = 'SA_SALESCOMMISSION';
 $path_to_root = '../..';
 include_once($path_to_root . '/includes/session.inc');
 
-page(_($help_context = 'Commission Plans'));
+// Match the English help to the active tab without passing a plan identifier.
+$tab = isset($_GET['tab']) ? (int)$_GET['tab'] : (isset($_POST['tab']) ? (int)$_POST['tab'] : 0);
+$help_context = 'Commission Plans';
+$language_code = $_SESSION['language']->code ?? 'C';
+if ($language_code === 'C' || preg_match('/^en(?:[_-]|$)/i', $language_code)) {
+    if ($tab === 1)
+        $help_context = 'Commission Tiers';
+    elseif ($tab === 2)
+        $help_context = 'Commission Assignments';
+}
+page(_('Commission Plans'));
 
 include_once($path_to_root . '/includes/ui.inc');
 include_once($path_to_root . '/sales/includes/db/sales_commission_db.inc');
@@ -25,8 +35,6 @@ $selected_application_query = $current_selected_application !== ''
     ? '&sel_app=' . urlencode($current_selected_application)
     : '';
 
-// tab: 0 = Plans, 1 = Tiers, 2 = Assignments
-$tab = isset($_GET['tab']) ? (int)$_GET['tab'] : (isset($_POST['tab']) ? (int)$_POST['tab'] : 0);
 $plan_id_for_tiers = isset($_GET['plan_id']) ? (int)$_GET['plan_id']
     : (isset($_POST['plan_id_for_tiers']) ? (int)$_POST['plan_id_for_tiers'] : 0);
 

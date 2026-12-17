@@ -14,7 +14,7 @@
  * Transfer Orders — Formal inter-branch transfer management.
  *
  * Lifecycle: Draft → Approved → Shipped (In Transit) → Received
- * Supports partial receipt with automatic backorder creation.
+ * Partial receipts leave the outstanding quantity on the same order.
  *
  * @package NotrinosERP
  * @subpackage Inventory/Warehouse
@@ -509,8 +509,10 @@ if ($selected_id > 0 || isset($_POST['New'])) {
 			echo '<div style="display:inline-block;padding:8px 12px;background:#fff3cd;border:1px solid #ffeeba;border-radius:4px;color:#856404;">';
 			echo '<strong>' . _('Pending Core Approval') . '</strong><br>';
 			echo _('This transfer order is in the core approval queue. Approve or reject it from the Approval Dashboard.');
-			echo '<br><a href="' . $path_to_root . '/admin/approval_dashboard.php?&sel_app=system" target="_blank">'
-				. _('Open Approval Dashboard') . '</a>';
+			if ($_SESSION['wa_current_user']->can_access('SA_APPROVALDASHBOARD')) {
+				echo '<br><a href="' . $path_to_root . '/admin/approval_dashboard.php?&sel_app=system" target="_blank" rel="noopener">'
+					. _('Open Approval Dashboard') . '</a>';
+			}
 			echo '</div>';
 		}
 		if ($order['status'] === 'approved') {

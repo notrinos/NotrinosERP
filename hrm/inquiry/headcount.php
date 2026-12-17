@@ -87,7 +87,7 @@ function headcount_value_cells($row, $reason_key) {
 	label_cell(htmlspecialchars((string)$row[$reason_key], ENT_QUOTES, 'UTF-8'));
 }
 
-page(_('Headcount'));
+page(_($help_context = 'Headcount'));
 if (!function_exists('get_company_pref') || version_compare((string)get_company_pref('version_id', true), '1.0.926', '<')) {
 	display_error(_('Headcount is not enabled until database version 1.0.926.'));
 	end_page();

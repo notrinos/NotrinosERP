@@ -26,7 +26,21 @@ if ($SysPrefs->use_popup_windows && $SysPrefs->use_popup_search)
 if (user_use_date_picker())
 	$js .= get_js_date_picker();
 
-page(_($help_context = 'Purchase Request for Quotation (RFQ) Entry'), false, false, '', $js);
+$selected_id = get_post('selected_id', 0);
+if (!$selected_id && isset($_GET['rfq_id']))
+	$selected_id = (int)$_GET['rfq_id'];
+if (isset($_GET['New']))
+	$selected_id = 0;
+
+$help_context = 'Purchase Request for Quotation (RFQ) Entry';
+$language_code = $_SESSION['language']->code ?? 'C';
+if ($language_code === 'C' || preg_match('/^en(?:[_-]|$)/i', $language_code)) {
+	// Use the wiki's canonical spelling so the URL retains the help and language parameters.
+	$help_context = 'Purchase Request for Quotation RFQ Entry';
+	if ($selected_id > 0)
+		$help_context = 'Record RFQ Responses';
+}
+page(_('Purchase Request for Quotation (RFQ) Entry'), false, false, '', $js);
 
 /**
  * Validate the RFQ header form.
@@ -314,12 +328,6 @@ function get_bridge_requisition_supplier_options($requisition_id)
 
 	return $options;
 }
-
-$selected_id = get_post('selected_id', 0);
-if (!$selected_id && isset($_GET['rfq_id']))
-	$selected_id = (int)$_GET['rfq_id'];
-if (isset($_GET['New']))
-	$selected_id = 0;
 
 $bridge_requisition_id = (int)get_post('bridge_requisition_id', isset($_GET['requisition_id']) ? (int)$_GET['requisition_id'] : 0);
 

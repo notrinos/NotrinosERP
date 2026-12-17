@@ -40,7 +40,7 @@ $js = '';
 if (user_use_date_picker())
 	$js .= get_js_date_picker();
 
-page(_('Replenishment Engine'), false, false, '', $js);
+page(_($help_context = 'Replenishment Engine'), false, false, '', $js);
 
 // ===== TAB MANAGEMENT =====
 $active_tab = get_post('active_tab', 'suggestions');

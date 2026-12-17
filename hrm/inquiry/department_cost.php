@@ -22,7 +22,7 @@ $js = '';
 if (user_use_date_picker())
 	$js .= get_js_date_picker();
 
-page(_("Department Costs"), false, false, '', $js);
+page(_($help_context = "Department Costs"), false, false, '', $js);
 
 if (!isset($_POST['from_date']))
     $_POST['from_date'] = begin_month(Today());

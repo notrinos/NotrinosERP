@@ -41,8 +41,6 @@ if ($SysPrefs->use_popup_windows && $SysPrefs->use_popup_search)
 if (user_use_date_picker())
 	$js .= get_js_date_picker();
 
-page(_($help_context = 'Sales Return Material Authorization Entry'), false, false, '', $js);
-
 // ============================================================================
 // INITIALISE FROM URL PARAMS (pre-populate from invoice/delivery)
 // ============================================================================
@@ -52,6 +50,12 @@ if ($rma_id === '') $rma_id = -1;
 $rma_id = (int)$rma_id;
 if ($rma_id <= 0 && isset($_GET['selected_id']))
 	$rma_id = (int)$_GET['selected_id'];
+
+$help_context = 'Sales Return Material Authorization Entry';
+$language_code = $_SESSION['language']->code ?? 'C';
+if ($rma_id > 0 && ($language_code === 'C' || preg_match('/^en(?:[_-]|$)/i', $language_code)))
+	$help_context = 'Review Sales RMA';
+page(_('Sales Return Material Authorization Entry'), false, false, '', $js);
 
 $source_type_init = isset($_GET['source_type']) ? (int)$_GET['source_type'] : 0;
 $source_no_init   = isset($_GET['source_no'])   ? (int)$_GET['source_no']   : 0;
@@ -444,12 +448,16 @@ if ($rma) {
 	label_row(_('<b>Refund Amount</b>'), '<b>' . price_format((float)$rma['refund_amount']) . '</b>');
 
 	// Linked documents
-	if ($rma['wh_return_order_id'] > 0)
-		label_row(_('WH Return Order'), '#' . $rma['wh_return_order_id']
-			. ' &nbsp;<a href="' . $path_to_root . '/inventory/warehouse/returns.php?selected_id=' . (int)$rma['wh_return_order_id'] . '">' . _('View') . '</a>');
-	if ($rma['credit_note_no'] > 0)
-		label_row(_('Credit Note'), '#' . $rma['credit_note_no']
-			. ' &nbsp;<a href="' . $path_to_root . '/sales/view/view_credit_note.php?trans_no=' . (int)$rma['credit_note_no'] . '">' . _('View') . '</a>');
+	if ($rma['wh_return_order_id'] > 0) {
+		$warehouse_link = user_check_access('SA_WAREHOUSE_RETURNS')
+			? ' &nbsp;<a href="' . $path_to_root . '/inventory/warehouse/returns.php?return_id=' . (int)$rma['wh_return_order_id'] . '">' . _('View') . '</a>' : '';
+		label_row(_('WH Return Order'), '#' . (int)$rma['wh_return_order_id'] . $warehouse_link);
+	}
+	if ($rma['credit_note_no'] > 0) {
+		$credit_link = user_check_access('SA_SALESTRANSVIEW')
+			? ' &nbsp;<a href="' . $path_to_root . '/' . html_specials_encode(commercial_document_url(ST_CUSTCREDIT, (int)$rma['credit_note_no'])) . '">' . _('View') . '</a>' : '';
+		label_row(_('Credit Note'), '#' . (int)$rma['credit_note_no'] . $credit_link);
+	}
 	if ($rma['replacement_order_no'] > 0)
 		label_row(_('Replacement Order'), '#' . $rma['replacement_order_no']
 			. ' &nbsp;<a href="' . $path_to_root . '/sales/sales_order_entry.php?OrderNumber=' . (int)$rma['replacement_order_no'] . '">' . _('View') . '</a>');

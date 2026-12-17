@@ -22,7 +22,10 @@ if ($mode != 0)
 else
 	$js = get_js_select_combo_item();
 
-page(_($help_context = 'Suppliers'), true, false, '', $js);
+$language_code = $_SESSION['language']->code ?? 'C';
+$help_context = ($language_code === 'C' || preg_match('/^en(?:[_-]|$)/i', $language_code))
+	? 'Select Supplier' : 'Suppliers';
+page(_('Suppliers'), true, false, '', $js);
 
 if(get_post('search'))
 	$Ajax->activate('supplier_tbl');

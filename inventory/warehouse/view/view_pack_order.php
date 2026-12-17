@@ -32,13 +32,17 @@ include_once($path_to_root . '/inventory/warehouse/includes/db/warehouse_locatio
 $op_id = isset($_GET['op_id']) ? (int)$_GET['op_id'] : 0;
 $package_id = isset($_GET['package_id']) ? (int)$_GET['package_id'] : 0;
 
+// Use fixed topics for the two print views.
+$help_context = 'Pack Order';
+if ($package_id > 0 && $op_id <= 0)
+	$help_context = 'Package Contents';
+page(_($help_context), true, false, '', '', true);
+
 if (!$op_id && !$package_id) {
 	display_error(_('No pack operation or package ID specified.'));
 	end_page(true);
 	exit;
 }
-
-page(_($help_context = 'Pack Order'), true, false, '', '', true);
 
 echo '<style>
 	@media print {
@@ -72,10 +76,9 @@ echo '<style>
 // =====================================================================
 
 echo '<div class="noprint" style="margin:0 0 12px 0;">';
-echo '<button onclick="window.print();" style="padding:6px 16px;cursor:pointer;">'
-	. '<i class="fa fa-print"></i> ' . _('Print') . '</button> ';
-echo '<button onclick="window.close();" style="padding:6px 16px;cursor:pointer;">'
-	. '<i class="fa fa-times"></i> ' . _('Close') . '</button>';
+// The shared submit handler replaces onclick on button elements.
+echo '<input type="button" class="inputsubmit" onclick="window.print();" value="' . html_specials_encode(_('Print')) . '"> ';
+echo '<input type="button" class="inputsubmit" onclick="window.close();" value="' . html_specials_encode(_('Close')) . '">';
 echo '</div>';
 
 // =====================================================================
@@ -182,7 +185,8 @@ if ($op_id > 0) {
 
 		if ($line['package_id']) {
 			$pkg = get_package((int)$line['package_id']);
-			echo '<td>' . ($pkg ? htmlspecialchars($pkg['package_code']) : '#' . $line['package_id']) . '</td>';
+			echo '<td>' . ($pkg ? '<a href="view_pack_order.php?package_id=' . (int)$line['package_id']
+				. '" target="_blank">' . htmlspecialchars($pkg['package_code']) . '</a>' : '#' . (int)$line['package_id']) . '</td>';
 		} else {
 			echo '<td>-</td>';
 		}

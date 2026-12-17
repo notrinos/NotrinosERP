@@ -37,13 +37,28 @@ if (user_use_date_picker())
 
 page(_($help_context = 'Dispatch Operations'), false, false, '', $js);
 
+// Refresh the warehouse totals and the filtered list together.
+if (isset($_POST['RefreshList']) || list_updated('filter_location')
+	|| list_updated('filter_type') || list_updated('filter_status'))
+	$Ajax->activate('_page_body');
+
+/** Only delivery tasks belong to this dashboard, including on a stale form. */
+$get_dispatch_operation = static function ($op_id) {
+	$operation = $op_id ? get_wh_operation($op_id) : false;
+	if (!$operation || (int)$operation['source_doc_type'] !== ST_CUSTDELIVERY
+		|| !in_array($operation['op_type'], array('pick', 'pack', 'ship'), true))
+		return false;
+
+	return $operation;
+};
+
 // =====================================================================
 // Process action buttons: Start, Complete, Cancel
 // =====================================================================
 
 if (isset($_POST['start_op'])) {
 	$op_id = get_submitted_operation_id('start_op');
-	$operation = $op_id ? get_wh_operation($op_id) : false;
+	$operation = $get_dispatch_operation($op_id);
 
 	if (!$operation) {
 		display_error(_('Invalid operation id for Start action.'));
@@ -57,7 +72,7 @@ if (isset($_POST['start_op'])) {
 
 if (isset($_POST['complete_op'])) {
 	$op_id = get_submitted_operation_id('complete_op');
-	$operation = $op_id ? get_wh_operation($op_id) : false;
+	$operation = $get_dispatch_operation($op_id);
 
 	if (!$operation) {
 		display_error(_('Invalid operation id for Complete action.'));
@@ -71,7 +86,7 @@ if (isset($_POST['complete_op'])) {
 
 if (isset($_POST['cancel_op'])) {
 	$op_id = get_submitted_operation_id('cancel_op');
-	$operation = $op_id ? get_wh_operation($op_id) : false;
+	$operation = $get_dispatch_operation($op_id);
 
 	if (!$operation) {
 		display_error(_('Invalid operation id for Cancel action.'));
@@ -132,19 +147,15 @@ end_table(1);
 $filter_loc = get_post('filter_location');
 
 // Count pending pick operations
-$pick_filter = array('op_type' => 'pick', 'op_status' => array('draft', 'ready', 'in_progress'));
-if ($filter_loc) $pick_filter['warehouse_loc_code'] = $filter_loc;
-$pick_count = count_wh_operations_filtered($pick_filter);
+$pending = array('source_doc_type' => ST_CUSTDELIVERY, 'op_status' => array('draft', 'ready', 'in_progress'));
+if ($filter_loc) $pending['warehouse_loc_code'] = $filter_loc;
+$pick_count = count_wh_operations_filtered($pending + array('op_type' => 'pick'));
 
 // Count pending pack operations
-$pack_filter = array('op_type' => 'pack', 'op_status' => array('draft', 'ready', 'in_progress'));
-if ($filter_loc) $pack_filter['warehouse_loc_code'] = $filter_loc;
-$pack_count = count_wh_operations_filtered($pack_filter);
+$pack_count = count_wh_operations_filtered($pending + array('op_type' => 'pack'));
 
 // Count pending ship operations
-$ship_filter = array('op_type' => 'ship', 'op_status' => array('draft', 'ready', 'in_progress'));
-if ($filter_loc) $ship_filter['warehouse_loc_code'] = $filter_loc;
-$ship_count = count_wh_operations_filtered($ship_filter);
+$ship_count = count_wh_operations_filtered($pending + array('op_type' => 'ship'));
 
 echo '<div style="display:flex;gap:16px;margin:12px 0;">';
 
@@ -176,15 +187,17 @@ $filters = array();
 $filter_type = get_post('filter_type');
 $filter_status = get_post('filter_status', 'active');
 
-if ($filter_type)
+if (is_string($filter_type) && $filter_type !== '' && isset($type_options[$filter_type]))
 	$filters['op_type'] = $filter_type;
 else
 	$filters['op_type'] = array('pick', 'pack', 'ship');
 
-if ($filter_status === 'active')
-	$filters['op_status'] = array('draft', 'ready', 'in_progress');
+if (!is_string($filter_status) || !isset($status_options[$filter_status]) || $filter_status === 'active')
+	$filters['op_status'] = $pending['op_status'];
 else
 	$filters['op_status'] = $filter_status;
+if ($filter_status === 'cancelled')
+	$filters['include_cancelled'] = true;
 
 if ($filter_loc)
 	$filters['warehouse_loc_code'] = $filter_loc;
@@ -208,8 +221,14 @@ while ($row = db_fetch($operations)) {
 	$has_rows = true;
 	alt_table_row_color($k);
 
-	// Op ID
-	label_cell($row['op_id']);
+	// Only a pack operation has a Pack Order. Keep its number visible to dispatch-only roles.
+	$operation_number = (int)$row['op_id'];
+	if ($row['op_type'] === 'pack' && $_SESSION['wa_current_user']->can_access('SA_WAREHOUSE_PACKING')) {
+		label_cell('<a href="view/view_pack_order.php?op_id=' . $operation_number . '" target="_blank" title="'
+			. html_specials_encode(_('Print Pack Order')) . '">' . $operation_number . '</a>');
+	} else {
+		label_cell($operation_number);
+	}
 
 	// Type badge
 	$type_color = get_wh_operation_type_color($row['op_type']);
@@ -222,9 +241,9 @@ while ($row = db_fetch($operations)) {
 		. strtoupper($row['op_status']) . '</span></td>';
 
 	// Source document link
-	$source_text = 'DN #' . $row['source_doc_no'];
-	$source_link = '<a href="' . $path_to_root . '/sales/view/view_dispatch.php?trans_no=' . $row['source_doc_no'] . '">' . $source_text . '</a>';
-	label_cell($source_link);
+	$source_text = 'DN #' . (int)$row['source_doc_no'];
+	label_cell($_SESSION['wa_current_user']->can_access('SA_SALESTRANSVIEW')
+		? get_trans_view_str(ST_CUSTDELIVERY, $row['source_doc_no'], $source_text) : $source_text);
 
 	// From/To locations
 	$from_name = isset($row['from_loc_name']) ? $row['from_loc_name'] : '-';
@@ -247,20 +266,20 @@ while ($row = db_fetch($operations)) {
 	$memo = !empty($row['memo']) ? $row['memo'] : '';
 	label_cell($memo);
 
-	// Actions
+	// Native submission sends only the clicked row's operation number.
 	echo '<td nowrap>';
 	if ($row['op_status'] === 'draft' || $row['op_status'] === 'ready') {
-		echo '<button type="submit" name="start_op" value="' . $row['op_id'] . '" class="ajaxsubmit" style="margin:1px;padding:2px 6px;background:#1976d2;color:#fff;border:none;border-radius:3px;cursor:pointer;">'
+		echo '<button type="submit" name="start_op" value="' . $row['op_id'] . '" class="inputsubmit" style="margin:1px;padding:2px 6px;background:#1976d2;color:#fff;border:none;border-radius:3px;cursor:pointer;">'
 			. _('Start') . '</button> ';
-		echo '<button type="submit" name="cancel_op" value="' . $row['op_id'] . '" class="ajaxsubmit" style="margin:1px;padding:2px 6px;background:#d32f2f;color:#fff;border:none;border-radius:3px;cursor:pointer;">'
+		echo '<button type="submit" name="cancel_op" value="' . $row['op_id'] . '" class="inputsubmit" style="margin:1px;padding:2px 6px;background:#d32f2f;color:#fff;border:none;border-radius:3px;cursor:pointer;">'
 			. _('Cancel') . '</button>';
 	} elseif ($row['op_status'] === 'in_progress') {
-		echo '<button type="submit" name="complete_op" value="' . $row['op_id'] . '" class="ajaxsubmit" style="margin:1px;padding:2px 6px;background:#388e3c;color:#fff;border:none;border-radius:3px;cursor:pointer;">'
+		echo '<button type="submit" name="complete_op" value="' . $row['op_id'] . '" class="inputsubmit" style="margin:1px;padding:2px 6px;background:#388e3c;color:#fff;border:none;border-radius:3px;cursor:pointer;">'
 			. _('Complete') . '</button> ';
-		echo '<button type="submit" name="cancel_op" value="' . $row['op_id'] . '" class="ajaxsubmit" style="margin:1px;padding:2px 6px;background:#d32f2f;color:#fff;border:none;border-radius:3px;cursor:pointer;">'
+		echo '<button type="submit" name="cancel_op" value="' . $row['op_id'] . '" class="inputsubmit" style="margin:1px;padding:2px 6px;background:#d32f2f;color:#fff;border:none;border-radius:3px;cursor:pointer;">'
 			. _('Cancel') . '</button>';
 	} else {
-		label_cell('-');
+		echo '-';
 	}
 	echo '</td>';
 

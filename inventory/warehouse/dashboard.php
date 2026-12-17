@@ -47,7 +47,7 @@ page(_($help_context = 'Warehouse Dashboard'), false, false, '', '');
 //======================================================================
 start_form();
 
-if (list_updated('warehouse_filter'))
+if (list_updated('warehouse_filter') || isset($_POST['RefreshDashboard']))
 	$Ajax->activate('_page_body');
 
 // Handle drill-down navigation
@@ -159,13 +159,19 @@ echo "<div style='display:flex; flex-wrap:wrap; align-items:center; gap:0; margi
 
 $pipeline_stages = array(
 	array('key' => 'to_receive',  'label' => _('To Receive'),  'icon' => 'fa-truck',         'color' => '#28a745', 'link' => 'receipt_operations.php'),
-	array('key' => 'to_inspect',  'label' => _('To Inspect'),  'icon' => 'fa-check-circle',  'color' => '#17a2b8', 'link' => ''),
+	array('key' => 'to_inspect',  'label' => _('To Inspect'),  'icon' => 'fa-check-circle',  'color' => '#17a2b8', 'link' => 'receipt_operations.php'),
 	array('key' => 'to_putaway',  'label' => _('To Put Away'), 'icon' => 'fa-arrow-down',    'color' => '#007bff', 'link' => 'receipt_operations.php'),
 	array('key' => 'to_pick',     'label' => _('To Pick'),     'icon' => 'fa-hand-paper-o',  'color' => '#ffc107', 'link' => 'picking.php'),
 	array('key' => 'to_pack',     'label' => _('To Pack'),     'icon' => 'fa-gift',          'color' => '#fd7e14', 'link' => 'packing.php'),
 	array('key' => 'to_ship',     'label' => _('To Ship'),     'icon' => 'fa-paper-plane',   'color' => '#6f42c1', 'link' => 'shipping.php'),
 );
 
+$stage_permissions = array(
+	'receipt_operations.php' => 'SA_WAREHOUSE_OPERATIONS',
+	'picking.php' => 'SA_WAREHOUSE_PICKING',
+	'packing.php' => 'SA_WAREHOUSE_PACKING',
+	'shipping.php' => 'SA_WAREHOUSE_SHIPPING',
+);
 $stage_count = count($pipeline_stages);
 $stage_idx = 0;
 foreach ($pipeline_stages as $stage) {
@@ -174,7 +180,9 @@ foreach ($pipeline_stages as $stage) {
 	$text_color = $count > 0 ? '#fff' : '#adb5bd'; // use #adb5bd (medium gray) for visibility at zero
 
 	echo "<div style='flex:1; min-width:100px; text-align:center; padding:10px;'>";
-	if ($stage['link'] && $count > 0) {
+	$can_open = $count > 0 && isset($stage_permissions[$stage['link']])
+		&& $_SESSION['wa_current_user']->can_access($stage_permissions[$stage['link']]);
+	if ($can_open) {
 		echo "<a href='" . htmlspecialchars($stage['link']) . "' style='text-decoration:none; color:inherit;'>";
 	}
 	echo "<div style='width:50px; height:50px; border-radius:50%; background:{$bg}; color:{$text_color};"
@@ -183,7 +191,7 @@ foreach ($pipeline_stages as $stage) {
 	echo "</div>";
 	echo "<div style='font-size:22px; font-weight:bold; color:" . ($count > 0 ? $stage['color'] : '#999') . ";'>" . $count . "</div>";
 	echo "<div style='font-size:11px; color:#666;'>" . $stage['label'] . "</div>";
-	if ($stage['link'] && $count > 0) {
+	if ($can_open) {
 		echo "</a>";
 	}
 	echo "</div>";
@@ -274,7 +282,7 @@ if ($warehouse) {
 
 			// Drill-down button
 			echo "<div style='text-align:center; margin-top:8px;'>";
-			echo "<button type='submit' name='drill_loc_id' value='" . $zone['loc_id'] . "' class='ajaxsubmit'"
+			echo "<button type='submit' name='drill_loc_id' value='" . $zone['loc_id'] . "' class='inputsubmit'"
 				. " style='border:none; background:none; color:#007bff; cursor:pointer; font-size:12px; text-decoration:underline;'>"
 				. "<i class='fa fa-search-plus' style='margin-right:3px;'></i>" . _('Drill Down') . "</button>";
 			echo "</div>";
@@ -696,7 +704,7 @@ function display_drilldown_view($loc_id, $warehouse) {
 			// Drill deeper button
 			if ($child['child_count'] > 0 || $child['can_store']) {
 				echo "<div style='text-align:center; margin-top:6px;'>";
-				echo "<button type='submit' name='drill_loc_id' value='" . $child['loc_id'] . "' class='ajaxsubmit'"
+				echo "<button type='submit' name='drill_loc_id' value='" . $child['loc_id'] . "' class='inputsubmit'"
 					. " style='border:none; background:none; color:#007bff; cursor:pointer; font-size:11px;'>"
 					. "<i class='fa fa-search-plus'></i> " . _('View') . "</button>";
 				echo "</div>";

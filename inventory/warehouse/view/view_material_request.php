@@ -128,7 +128,10 @@ if ($mr['linked_doc_type'] && $mr['linked_doc_no']) {
 	);
 	$doc_label = isset($doc_types[$mr['linked_doc_type']]) ? $doc_types[$mr['linked_doc_type']] : _('Document');
 	start_row();
-	label_cells(_('Linked Document'), $doc_label . ' #' . $mr['linked_doc_no'], "class='tableheader2'", '', 3);
+	$document = $doc_label . ' #' . (int)$mr['linked_doc_no'];
+	if ((int)$mr['linked_doc_type'] === ST_PURCHORDER && $_SESSION['wa_current_user']->can_access('SA_SUPPTRANSVIEW'))
+		$document = get_supplier_trans_view_str(ST_PURCHORDER, (int)$mr['linked_doc_no'], $document);
+	label_cells(_('Linked Document'), $document, "class='tableheader2'", '', 3);
 	end_row();
 }
 

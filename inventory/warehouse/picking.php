@@ -38,6 +38,11 @@ page(_($help_context = 'Picking Operations'), false, false, '', $js);
 
 simple_page_mode(true);
 
+// Keep the warehouse totals and the filtered rows in sync.
+if (isset($_POST['RefreshList']) || list_updated('filter_location')
+	|| list_updated('filter_status') || list_updated('filter_method'))
+	$Ajax->activate('_page_body');
+
 // =====================================================================
 // Process wave lifecycle actions
 // =====================================================================
@@ -329,40 +334,40 @@ while ($row = db_fetch($waves)) {
 	$created = !empty($row['created_date']) ? sql2date(substr($row['created_date'], 0, 10)) : '-';
 	label_cell($created);
 
-	// Actions
+	// Submit only the selected wave or line. The AJAX serializer merges repeated button names.
 	echo '<td nowrap>';
 	$status = $row['status'];
 	$wid = $row['wave_id'];
 
 	if ($status === 'draft') {
 		// Edit / Delete / Release
-		edit_button_cell("Edit$wid", _('Edit'));
+		echo button("Edit$wid", _('Edit'), _('Edit'), ICON_EDIT2);
 		echo ' ';
-		delete_button_cell("Delete$wid", _('Delete'));
+		echo button("Delete$wid", _('Delete'), _('Delete'), ICON_THRASH);
 		echo ' ';
-		echo '<button type="submit" name="ReleaseWave" value="' . $wid . '" class="ajaxsubmit" '
+		echo '<button type="submit" name="ReleaseWave" value="' . $wid . '" class="inputsubmit" '
 			. 'style="padding:2px 8px;background:#007bff;color:#fff;border:none;border-radius:3px;cursor:pointer;">'
 			. _('Release') . '</button>';
 	} elseif ($status === 'released') {
 		// Start / View Pick List / Cancel
-		echo '<button type="submit" name="StartWave" value="' . $wid . '" class="ajaxsubmit" '
+		echo '<button type="submit" name="StartWave" value="' . $wid . '" class="inputsubmit" '
 			. 'style="padding:2px 8px;background:#1976d2;color:#fff;border:none;border-radius:3px;cursor:pointer;">'
 			. _('Start') . '</button> ';
 		echo '<a href="' . $path_to_root . '/inventory/warehouse/view/view_pick_list.php?wave_id=' . $wid . '" target="_blank" '
 			. 'style="padding:2px 8px;background:#455a64;color:#fff;border-radius:3px;text-decoration:none;font-size:12px;">'
 			. _('Pick List') . '</a> ';
-		echo '<button type="submit" name="CancelWave" value="' . $wid . '" class="ajaxsubmit" '
+		echo '<button type="submit" name="CancelWave" value="' . $wid . '" class="inputsubmit" '
 			. 'style="padding:2px 8px;background:#d32f2f;color:#fff;border:none;border-radius:3px;cursor:pointer;">'
 			. _('Cancel') . '</button>';
 	} elseif ($status === 'in_progress') {
 		// Complete / View Pick List / Cancel
-		echo '<button type="submit" name="CompleteWave" value="' . $wid . '" class="ajaxsubmit" '
+		echo '<button type="submit" name="CompleteWave" value="' . $wid . '" class="inputsubmit" '
 			. 'style="padding:2px 8px;background:#388e3c;color:#fff;border:none;border-radius:3px;cursor:pointer;">'
 			. _('Complete') . '</button> ';
 		echo '<a href="' . $path_to_root . '/inventory/warehouse/view/view_pick_list.php?wave_id=' . $wid . '" target="_blank" '
 			. 'style="padding:2px 8px;background:#455a64;color:#fff;border-radius:3px;text-decoration:none;font-size:12px;">'
 			. _('Pick List') . '</a> ';
-		echo '<button type="submit" name="CancelWave" value="' . $wid . '" class="ajaxsubmit" '
+		echo '<button type="submit" name="CancelWave" value="' . $wid . '" class="inputsubmit" '
 			. 'style="padding:2px 8px;background:#d32f2f;color:#fff;border:none;border-radius:3px;cursor:pointer;">'
 			. _('Cancel') . '</button>';
 	} else {
@@ -543,7 +548,7 @@ if (isset($_GET['view_wave']) || isset($_POST['ViewPickList'])) {
 			if ($done < $planned && $pl['op_status'] !== 'done' && $pl['op_status'] !== 'cancelled') {
 				echo '<input type="number" name="qty_picked_' . $pl['line_id'] . '" value="' . number_format2($planned, 2) . '" '
 					. 'step="0.01" min="0" max="' . number_format2($planned, 2) . '" style="width:60px;font-size:11px;"> ';
-				echo '<button type="submit" name="ConfirmPickLine" value="' . $pl['line_id'] . '" class="ajaxsubmit" '
+				echo '<button type="submit" name="ConfirmPickLine" value="' . $pl['line_id'] . '" class="inputsubmit" '
 					. 'style="padding:1px 6px;background:#1976d2;color:#fff;border:none;border-radius:3px;cursor:pointer;font-size:11px;">'
 					. _('Pick') . '</button>';
 			} else {

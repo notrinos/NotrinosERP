@@ -56,19 +56,19 @@ if (user_use_date_picker())
 
 if (isset($_GET['ModifyOrderNumber']) && is_numeric($_GET['ModifyOrderNumber'])) {
 
-	$_SESSION['page_title'] = _($help_context = 'Modify Purchase Order #') . $_GET['ModifyOrderNumber'];
+	$_SESSION['page_title'] = _('Modify Purchase Order #') . $_GET['ModifyOrderNumber'];
 	create_new_po(ST_PURCHORDER, $_GET['ModifyOrderNumber']);
 	copy_from_cart();
 }
 elseif (isset($_GET['NewOrder'])) {
 
-	$_SESSION['page_title'] = _($help_context = 'Purchase Order Entry');
+	$_SESSION['page_title'] = _('Purchase Order Entry');
 	create_new_po(ST_PURCHORDER, 0);
 	copy_from_cart();
 }
 elseif (isset($_GET['NewGRN'])) {
 
-	$_SESSION['page_title'] = _($help_context = 'Direct GRN Entry');
+	$_SESSION['page_title'] = _('Direct GRN Entry');
 	create_new_po(ST_SUPPRECEIVE, 0);
 	copy_from_cart();
 }
@@ -78,11 +78,38 @@ elseif (isset($_GET['NewInvoice'])) {
 	copy_from_cart();
 
 	if (isset($_GET['FixedAsset'])) {
-		$_SESSION['page_title'] = _($help_context = 'Fixed Asset Purchase Invoice Entry');
+		$_SESSION['page_title'] = _('Fixed Asset Purchase Invoice Entry');
 		$_SESSION['PO']->fixed_asset = true;
 	}
 	else
-		$_SESSION['page_title'] = _($help_context = 'Direct Purchase Invoice Entry');
+		$_SESSION['page_title'] = _('Direct Purchase Invoice Entry');
+}
+
+// Line submissions omit the entry query. Confirmations arrive after the cart is cleared.
+// Keep the numbered title out of both help links.
+$help_type = match (true) {
+	isset($_GET['AddedID']) => ST_PURCHORDER,
+	isset($_GET['AddedGRN']) => ST_SUPPRECEIVE,
+	isset($_GET['AddedPI']) => ST_SUPPINVOICE,
+	default => $_SESSION['PO']->trans_type ?? null,
+};
+if ($help_type == ST_PURCHORDER) {
+	$editing = isset($_GET['AddedID']) ? isset($_GET['Updated']) : !empty($_SESSION['PO']->order_no);
+	if ($editing) {
+		$help_context = 'Modify Purchase Order';
+		$language_code = $_SESSION['language']->code ?? 'C';
+		if ($language_code !== 'C' && !preg_match('/^en(?:[_-]|$)/i', $language_code))
+			$help_context .= ' #';
+	} else
+		$help_context = 'Purchase Order Entry';
+} elseif ($help_type == ST_SUPPRECEIVE)
+	$help_context = 'Direct GRN Entry';
+elseif ($help_type == ST_SUPPINVOICE) {
+	$asset_invoice = isset($_GET['AddedPI']) ? isset($_GET['FixedAsset']) : !empty($_SESSION['PO']->fixed_asset);
+	if ($asset_invoice)
+		$help_context = 'Fixed Asset Purchase Invoice Entry';
+	else
+		$help_context = 'Direct Purchase Invoice Entry';
 }
 
 page($_SESSION['page_title'], false, false, '', $js);
@@ -553,9 +580,13 @@ function handle_commit_order() {
 			));
 			if ($result === false) return;
 			if ($result['status'] === 'pending') {
-				display_notification_centered(sprintf(_('Transaction has been submitted for approval. Draft #%d, Reference: %s'), $result['draft_id'], $result['reference']));
+				// The normal AJAX submission refreshes the notification, not the page body.
+				$notice = sprintf(_('Transaction has been submitted for approval. Draft #%d, Reference: %s'),
+					$result['draft_id'], html_specials_encode($result['reference']));
+				if ($_SESSION['wa_current_user']->can_access('SA_APPROVALDASHBOARD'))
+					$notice .= ' '.menu_link('admin/approval_dashboard.php', _('Go to Approval Dashboard'));
+				display_notification_centered($notice);
 				display_note(_('The transaction is now pending approval. You can track its status on the Approval Dashboard.'), 0, 1);
-				hyperlink_no_params('admin/approval_dashboard.php', _('Go to Approval Dashboard'));
 				display_footer_exit();
 				return;
 			}
@@ -566,7 +597,7 @@ function handle_commit_order() {
 			elseif ($trans_type == ST_SUPPRECEIVE)
 				meta_forward($_SERVER['PHP_SELF'], 'AddedGRN='.$trans_no);
 			else
-				meta_forward($_SERVER['PHP_SELF'], 'AddedPI='.$trans_no);
+				meta_forward($_SERVER['PHP_SELF'], 'AddedPI='.$trans_no.($cart->fixed_asset ? '&FixedAsset=1' : ''));
 		}
 		else { // order modification
 			$order_no = update_po($cart);

@@ -5,7 +5,7 @@ $path_to_root = '../..';
 include($path_to_root.'/includes/session.inc');
 include_once($path_to_root.'/includes/ui.inc');
 include_once($path_to_root.'/hrm/includes/db/lifecycle_offboarding_db.inc');
-page(_('Employee Offboarding'));
+page(_($help_context = 'Employee Offboarding'));
 if (!isset($_POST['employee_id'])) $_POST['employee_id'] = '';
 $labels = hrm_lifecycle_offboarding_task_labels();
 if (isset($_POST['Acknowledge'])) {

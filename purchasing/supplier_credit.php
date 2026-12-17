@@ -50,15 +50,21 @@ if (isset($_GET['New'])) {
 		$_SESSION['supp_trans']->trans_no = 0;
 		$_SESSION['supp_trans']->supp_reference = '';
 		$_SESSION['supp_trans']->reference = '';
-		$help_context = 'Supplier Credit Note';
 		$_SESSION['page_title'] = _('Supplier Credit Note');
 	}
 	else {
-		$help_context = 'Supplier Credit Note';
 		$_SESSION['page_title'] = _('Supplier Credit Note');
 		$_SESSION['supp_trans'] = new supp_trans(ST_SUPPCREDIT);
 	}
 }
+
+// Line changes keep the cart, while confirmation has only the posted document.
+if (isset($_GET['AddedID']))
+	$help_context = 'View Supplier Credit Note';
+elseif (!empty($_SESSION['supp_trans']->trans_no))
+	$help_context = 'Modifying Supplier Credit';
+else
+	$help_context = 'Supplier Credit Note';
 
 page($_SESSION['page_title'], false, false, '', $js);
 

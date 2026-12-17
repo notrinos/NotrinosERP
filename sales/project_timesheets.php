@@ -12,6 +12,10 @@ include_once $path_to_root.'/includes/data_checks.inc';
 include_once $path_to_root.'/sales/includes/db/sales_order_source_db.inc';
 include_once $path_to_root.'/includes/db/schema_probes.inc';
 
+$language_code = $_SESSION['language']->code ?? 'C';
+if ($language_code === 'C' || preg_match('/^en(?:[_-]|$)/i', $language_code)) {
+    $help_context = 'Project Timesheets';
+}
 page(_('Project timesheets'));
 if (!db_table_exists('project_timesheets')) {
     display_error(_('Upgrade this company to release 1.2.0 in Software Upgrade first.'));

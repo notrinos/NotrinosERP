@@ -471,7 +471,10 @@ if ($selected_id > 0 || $is_new_request) {
 				ST_WORKORDER   => _('Work Order'),
 			);
 			$doc_label = isset($doc_types[$mr['linked_doc_type']]) ? $doc_types[$mr['linked_doc_type']] : _('Document');
-			label_row(_('Linked Document:'), $doc_label . ' #' . $mr['linked_doc_no']);
+			$document = $doc_label . ' #' . (int)$mr['linked_doc_no'];
+			if ((int)$mr['linked_doc_type'] === ST_PURCHORDER && $_SESSION['wa_current_user']->can_access('SA_SUPPTRANSVIEW'))
+				$document = get_supplier_trans_view_str(ST_PURCHORDER, (int)$mr['linked_doc_no'], $document);
+			label_row(_('Linked Document:'), $document);
 		}
 
 		// Fulfillment progress
@@ -624,12 +627,18 @@ if ($selected_id > 0 || $is_new_request) {
 			echo '<div style="background:#fff3cd;border:1px solid #ffeeba;border-radius:4px;padding:10px;margin:8px 0;">';
 			echo '<strong>' . _('Pending Core Approval') . '</strong><br>';
 			echo _('This material request is in the core approval queue. Approve or reject it from the Approval Dashboard.');
-			echo '<br><a href="' . $path_to_root . '/admin/approval_dashboard.php?&sel_app=system" target="_blank">'
-				. _('Open Approval Dashboard') . '</a>';
+			if ($_SESSION['wa_current_user']->can_access('SA_APPROVALDASHBOARD')) {
+				echo '<br><a href="' . $path_to_root . '/admin/approval_dashboard.php?&sel_app=system" target="_blank" rel="noopener">'
+					. _('Open Approval Dashboard') . '</a>';
+			}
 			echo '</div>';
 		}
 
-		if ($mr['status'] === 'approved') {
+		$can_convert_transfer = (int)$mr['requested_by'] === (int)$_SESSION['wa_current_user']->user
+			&& $_SESSION['wa_current_user']->can_access('SA_TRANSFERORDERS');
+		if ($mr['status'] === 'approved'
+			&& ($mr['request_type'] !== 'transfer' || $can_convert_transfer)
+			&& ($mr['request_type'] !== 'purchase' || $_SESSION['wa_current_user']->can_access('SA_PURCHASEORDER'))) {
 			// Conversion options based on request type
 			echo '<div style="background:#e8f4fd;border:1px solid #bee5eb;border-radius:4px;padding:15px;margin:10px 0;text-align:left;">';
 			echo '<h4 style="margin:0 0 10px;">' . _('Convert to Document') . '</h4>';
@@ -693,11 +702,12 @@ if ($selected_id > 0 || $is_new_request) {
 		echo '</div>';
 		echo '</div>';
 
-		// View link
-		echo '<div style="text-align:center;margin:5px 0;">';
-		echo '<a href="' . $path_to_root . '/inventory/warehouse/view/view_material_request.php?request_id='
-			. $selected_id . '" target="_blank">' . _('Open printable view') . '</a>';
-		echo '</div>';
+		if ($_SESSION['wa_current_user']->can_access('SA_MATERIALREQ_INQUIRY')) {
+			echo '<div style="text-align:center;margin:5px 0;">';
+			echo '<a href="' . $path_to_root . '/inventory/warehouse/view/view_material_request.php?request_id='
+				. $selected_id . '" target="_blank" rel="noopener">' . _('Open printable view') . '</a>';
+			echo '</div>';
+		}
 
 	} elseif ($is_new_request || $selected_id == -1 && !isset($_POST['SearchMR'])) {
 		// --- New request form ---

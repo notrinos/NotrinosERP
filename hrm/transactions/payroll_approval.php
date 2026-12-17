@@ -19,7 +19,7 @@ include_once($path_to_root . '/hrm/includes/db/payroll_result_approval_governanc
 include_once($path_to_root . '/includes/approval/db/approval_db.inc');
 include_once($path_to_root . '/includes/approval/registrations/hrm_approval.inc');
 
-page(_("Payroll Approval"));
+page(_($help_context = 'Payroll Approval'));
 
 $approval_service = get_approval_workflow_service();
 

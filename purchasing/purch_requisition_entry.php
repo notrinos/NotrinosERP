@@ -28,7 +28,17 @@ if ($SysPrefs->use_popup_windows && $SysPrefs->use_popup_search)
 if (user_use_date_picker())
 	$js .= get_js_date_picker();
 
-page(_($help_context = 'Purchase Requisition Entry'), false, false, '', $js);
+$selected_id = get_post('selected_id', 0);
+if (!$selected_id && isset($_GET['requisition_id']))
+	$selected_id = (int)$_GET['requisition_id'];
+if (isset($_GET['New']))
+	$selected_id = 0;
+
+$help_context = 'Purchase Requisition Entry';
+$language_code = $_SESSION['language']->code ?? 'C';
+if ($selected_id > 0 && ($language_code === 'C' || preg_match('/^en(?:[_-]|$)/i', $language_code)))
+	$help_context = 'Review Purchase Requisition';
+page(_('Purchase Requisition Entry'), false, false, '', $js);
 
 /**
  * Validate the requisition header form.
@@ -114,12 +124,6 @@ if (isset($_POST['ADD_ITEM']) || isset($_POST['UPDATE_ITEM']) || isset($_POST['D
 		display_error(_('The requisition form context has changed. Reload this page before saving.'));
 	}
 }
-
-$selected_id = get_post('selected_id', 0);
-if (!$selected_id && isset($_GET['requisition_id']))
-	$selected_id = (int)$_GET['requisition_id'];
-if (isset($_GET['New']))
-	$selected_id = 0;
 
 if (isset($_POST['CreateFromMaterialRequest'])) {
 	$material_request_id = get_post('material_request_id');
@@ -430,8 +434,17 @@ if ($editable) {
 	label_row(_('Purpose:'), $requisition['purpose'] ? $requisition['purpose'] : '-');
 	label_row(_('Notes:'), $requisition['notes'] ? nl2br(htmlspecialchars($requisition['notes'])) : '-');
 	label_row(_('Estimated Total:'), price_format($requisition['total_estimated']));
-	if (!empty($requisition['material_request_id']))
-		label_row(_('Linked Material Request:'), format_material_request_no($requisition['material_request_no']));
+}
+
+if (!empty($requisition['material_request_id']) && !empty($requisition['material_request_no'])) {
+	$material_number = format_material_request_no($requisition['material_request_no']);
+	if ($_SESSION['wa_current_user']->can_access('SA_MATERIALREQUEST')) {
+		$material_number = viewer_link($material_number, 'inventory/warehouse/material_requests.php?selected_id='
+			. (int)$requisition['material_request_id']);
+		label_row(_('Linked Material Request:'), $material_number);
+	} elseif (!$editable) {
+		label_row(_('Linked Material Request:'), $material_number);
+	}
 }
 
 end_outer_table(1);
@@ -566,7 +579,7 @@ if ($requisition) {
 	echo '</div>';
 }
 
-if (!$requisition) {
+if (!$requisition && $_SESSION['wa_current_user']->can_access('SA_MATERIALREQUEST')) {
 	br();
 	display_heading(_('Bridge Existing Material Request'));
 	start_table(TABLESTYLE2, "width='50%'");

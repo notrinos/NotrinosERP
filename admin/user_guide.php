@@ -24,7 +24,11 @@ if (!is_array($current))
 if ($guide !== null && $current === null)
 	http_response_code(404);
 
-$help_context = 'Help';
+$help_context = $current ? match ($guide) {
+	'orders' => 'Quote to Cash',
+	'AP' => 'Purchase to Payment',
+	default => 'Help',
+} : 'Help';
 $translate = ModuleGuides::translator();
 page($current ? sprintf($translate(_('%s User Guide')), $translate($current[0])) : $translate(_('User Guides')));
 

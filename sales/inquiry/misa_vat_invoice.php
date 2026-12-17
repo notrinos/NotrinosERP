@@ -19,6 +19,10 @@ if (!user_check_access('SA_SALESINVOICE') || !user_check_access('SA_SALESTRANSVI
     exit;
 }
 
+$language_code = $_SESSION['language']->code ?? 'C';
+if ($language_code === 'C' || preg_match('/^en(?:[_-]|$)/i', $language_code)) {
+    $help_context = 'Vietnam VAT EInvoice Sandbox';
+}
 $invoiceNumber = parse_positive_integer_strict($_POST['invoice_number'] ?? $_GET['invoice_number'] ?? null);
 $paymentMethod = is_string($_POST['payment_method'] ?? null) ? $_POST['payment_method'] : 'TM/CK';
 $action = is_string($_POST['misa_action'] ?? null) ? $_POST['misa_action'] : '';

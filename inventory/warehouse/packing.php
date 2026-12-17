@@ -41,6 +41,10 @@ page(_($help_context = 'Packing Station'), false, false, '', $js);
 
 simple_page_mode(true);
 
+if (isset($_POST['RefreshList']) || list_updated('filter_warehouse')
+	|| list_updated('filter_status') || list_updated('filter_type'))
+	$Ajax->activate('_page_body');
+
 // =====================================================================
 // Process Actions
 // =====================================================================
@@ -388,6 +392,8 @@ div_start('package_list');
 $filters = array();
 if (!empty(get_post('filter_status')))
 	$filters['status'] = get_post('filter_status');
+if (get_post('filter_status') === 'cancelled')
+	$filters['show_inactive'] = true;
 if (!empty(get_post('filter_type')))
 	$filters['package_type'] = get_post('filter_type');
 if (!empty(get_post('filter_warehouse')))
@@ -440,17 +446,17 @@ while ($pkg = db_fetch($packages)) {
 	// Actions cell
 	echo '<td nowrap>';
 	if ($pkg['status'] === 'open') {
-		echo "<button class='ajaxsubmit' type='submit' aspect='default' name='SealPackage' value='" . $pkg['package_id'] . "' title='" . _('Seal') . "'>" . set_icon(ICON_SUBMIT) . "<span>" . _('Seal') . "</span></button>\n";
+		echo "<button class='inputsubmit' type='submit' aspect='default' name='SealPackage' value='" . $pkg['package_id'] . "' title='" . _('Seal') . "'>" . set_icon(ICON_SUBMIT) . "<span>" . _('Seal') . "</span></button>\n";
 		echo ' ';
 		submit('Edit' . $pkg['package_id'], _('Edit'), true, _('Edit'), false, ICON_EDIT);
 		echo ' ';
 		submit('Delete' . $pkg['package_id'], _('Delete'), true, _('Delete'), false, ICON_DELETE);
 	} elseif ($pkg['status'] === 'sealed') {
-		echo "<button class='ajaxsubmit' type='submit' aspect='default' name='UnsealPackage' value='" . $pkg['package_id'] . "' title='" . _('Unseal') . "'>" . set_icon(ICON_SUBMIT) . "<span>" . _('Unseal') . "</span></button>\n";
+		echo "<button class='inputsubmit' type='submit' aspect='default' name='UnsealPackage' value='" . $pkg['package_id'] . "' title='" . _('Unseal') . "'>" . set_icon(ICON_SUBMIT) . "<span>" . _('Unseal') . "</span></button>\n";
 	}
 	if (!in_array($pkg['status'], array('shipped', 'delivered', 'cancelled'))) {
 		echo ' ';
-		echo "<button class='ajaxsubmit' type='submit' name='CancelPackage' value='" . $pkg['package_id'] . "' title='" . _('Cancel') . "'>" . set_icon(ICON_ESCAPE) . "<span>" . _('Cancel') . "</span></button>\n";
+		echo "<button class='inputsubmit' type='submit' name='CancelPackage' value='" . $pkg['package_id'] . "' title='" . _('Cancel') . "'>" . set_icon(ICON_ESCAPE) . "<span>" . _('Cancel') . "</span></button>\n";
 	}
 	echo '</td>';
 

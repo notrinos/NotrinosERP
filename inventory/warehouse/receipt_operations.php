@@ -71,6 +71,9 @@ function get_receipt_operations_filters()
 
 $submitted_filters = get_receipt_operations_filters();
 
+if (isset($_POST['RefreshList']) || isset($_POST['_loc_code_update']))
+	$Ajax->activate('_page_body');
+
 if (isset($_POST['StartOp'])) {
 	$op_id = get_submitted_operation_id('StartOp');
 	$operation = $op_id ? get_wh_operation($op_id) : false;
@@ -210,7 +213,9 @@ display_heading(_('Operations'));
 div_start('ops_table');
 
 // Build filters
-$filters = array();
+$filters = array('op_type' => array('receipt', 'quality_check', 'putaway'));
+if ($submitted_filters['op_status'] === 'cancelled')
+	$filters['include_cancelled'] = true;
 if (!empty($submitted_filters['op_type']))
 	$filters['op_type'] = $submitted_filters['op_type'];
 if (!empty($submitted_filters['op_status']))
@@ -247,7 +252,9 @@ while ($row = db_fetch($result)) {
 	$doc_type = $row['source_doc_type'];
 	$doc_no = $row['source_doc_no'];
 	if ($doc_type == ST_SUPPRECEIVE) {
-		label_cell(get_trans_view_str($doc_type, $doc_no, sprintf(_('GRN #%d'), $doc_no)));
+		$receipt_label = sprintf(_('GRN #%d'), $doc_no);
+		label_cell($_SESSION['wa_current_user']->can_access('SA_SUPPTRANSVIEW')
+			? get_trans_view_str($doc_type, $doc_no, $receipt_label) : $receipt_label);
 	} else {
 		label_cell($doc_type . '-' . $doc_no);
 	}
@@ -268,21 +275,21 @@ while ($row = db_fetch($result)) {
 	// Notes
 	label_cell($row['memo'] ? $row['memo'] : '');
 
-	// Actions
+	// Use native submit so only the clicked row sends its operation id.
 	echo '<td nowrap>';
 	$status = $row['op_status'];
 	if ($status === 'ready' || $status === 'draft') {
-		echo '<button type="submit" name="StartOp" value="' . (int)$row['op_id'] . '" class="ajaxsubmit" '
+		echo '<button type="submit" name="StartOp" value="' . (int)$row['op_id'] . '" class="inputsubmit" '
 			. 'style="padding:2px 8px; background:#28a745; color:#fff; border:none; border-radius:3px; cursor:pointer; margin-right:4px;">'
 			. _('Start') . '</button>';
-		echo '<button type="submit" name="CancelOp" value="' . (int)$row['op_id'] . '" class="ajaxsubmit" '
+		echo '<button type="submit" name="CancelOp" value="' . (int)$row['op_id'] . '" class="inputsubmit" '
 			. 'style="padding:2px 8px; background:#dc3545; color:#fff; border:none; border-radius:3px; cursor:pointer;">'
 			. _('Cancel') . '</button>';
 	} elseif ($status === 'in_progress') {
-		echo '<button type="submit" name="CompleteOp" value="' . (int)$row['op_id'] . '" class="ajaxsubmit" '
+		echo '<button type="submit" name="CompleteOp" value="' . (int)$row['op_id'] . '" class="inputsubmit" '
 			. 'style="padding:2px 8px; background:#007bff; color:#fff; border:none; border-radius:3px; cursor:pointer; margin-right:4px;">'
 			. _('Complete') . '</button>';
-		echo '<button type="submit" name="CancelOp" value="' . (int)$row['op_id'] . '" class="ajaxsubmit" '
+		echo '<button type="submit" name="CancelOp" value="' . (int)$row['op_id'] . '" class="inputsubmit" '
 			. 'style="padding:2px 8px; background:#dc3545; color:#fff; border:none; border-radius:3px; cursor:pointer;">'
 			. _('Cancel') . '</button>';
 	} else {

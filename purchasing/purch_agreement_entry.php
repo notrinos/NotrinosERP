@@ -27,7 +27,17 @@ if ($SysPrefs->use_popup_windows && $SysPrefs->use_popup_search)
 if (user_use_date_picker())
 	$js .= get_js_date_picker();
 
-page(_($help_context = 'Purchase Agreement Entry'), false, false, '', $js);
+$selected_id = get_post('selected_id', 0);
+if (!$selected_id && isset($_GET['agreement_id']))
+	$selected_id = (int)$_GET['agreement_id'];
+if (isset($_GET['New']))
+	$selected_id = 0;
+
+$help_context = 'Purchase Agreement Entry';
+$language_code = $_SESSION['language']->code ?? 'C';
+if ((int)$selected_id > 0 && ($language_code === 'C' || preg_match('/^en(?:[_-]|$)/i', $language_code)))
+	$help_context = 'Review Purchase Agreement';
+page(_('Purchase Agreement Entry'), false, false, '', $js);
 
 /**
  * Validate the agreement header form.
@@ -205,12 +215,6 @@ function render_purchase_agreement_line_progress($current_qty, $committed_qty, $
 		. '<div style="width:' . $percentage . '%;height:8px;background:' . $color . ';"></div>'
 		. '</div></div>';
 }
-
-$selected_id = get_post('selected_id', 0);
-if (!$selected_id && isset($_GET['agreement_id']))
-	$selected_id = (int)$_GET['agreement_id'];
-if (isset($_GET['New']))
-	$selected_id = 0;
 
 if (!$selected_id && isset($_GET['rfq_id']) && !isset($_POST['rfq_id']))
 	$_POST['rfq_id'] = (int)$_GET['rfq_id'];

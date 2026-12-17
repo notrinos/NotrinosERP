@@ -57,6 +57,16 @@ if ($trans_type == ST_SALESORDER) {
 		$_POST['order_view_mode'] = false;
 		$_SESSION['page_title'] = _($help_context = 'Search All Sales Orders');
 	}
+	else {
+		// Filtering posts the mode without the entry query. Only send known topics to Help.
+		$help_context = match ($_POST['order_view_mode']) {
+			'OutstandingOnly' => 'Search Outstanding Sales Orders',
+			'InvoiceTemplates' => 'Search Template for Invoicing',
+			'DeliveryTemplates' => 'Select Template for Delivery',
+			'PrepaidOrders' => 'Invoicing Prepayment Orders',
+			default => 'Search All Sales Orders',
+		};
+	}
 }
 else {
 	$_POST['order_view_mode'] = 'Quotations';

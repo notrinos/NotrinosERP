@@ -9,7 +9,7 @@ include_once($path_to_root.'/hrm/includes/hrm_ui.inc');
 include_once($path_to_root.'/hrm/includes/db/lifecycle_rehire_approval_db.inc');
 include_once($path_to_root.'/hrm/includes/db/lifecycle_service_state_browser_db.inc');
 
-page(_('Employee Rehire'), false, false, '', user_use_date_picker() ? get_js_date_picker() : '');
+page(_($help_context = 'Employee Rehire'), false, false, '', user_use_date_picker() ? get_js_date_picker() : '');
 if (!isset($_POST['employee_id'])) $_POST['employee_id'] = '';
 if (!isset($_POST['effective_date'])) $_POST['effective_date'] = Today();
 $binding = trim((string)$_POST['employee_id']) !== ''

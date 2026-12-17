@@ -3,7 +3,7 @@ $page_security = 'SA_HRM_ESS_MANAGE_PROXY';
 $path_to_root = '../..';
 include($path_to_root.'/includes/session.inc');
 include_once(__DIR__.'/_common.inc');
-page(_('ESS Delegation'));
+page(_($help_context = 'ESS Delegation'));
 $context = hrm_ess_002_require_self();
 if (!$context) {
     display_error(_('Self scope unavailable.'));

@@ -43,6 +43,11 @@ elseif (isset($_GET['OrderNumber'])) {
 	$_SESSION['page_title'] = _($help_context = 'Deliver Items for a Sales Order');
 	processing_start();
 }
+elseif (isset($_GET['UpdatedID']) || isset($_GET['AddedID']) || processing_active()) {
+	// Confirmations no longer have a cart. Never send the numbered title to Help.
+	$editing = isset($_GET['UpdatedID']) || (!isset($_GET['AddedID']) && !empty($_SESSION['Items']->trans_no));
+	$help_context = $editing ? 'Modifying Delivery Note' : 'Deliver Items for a Sales Order';
+}
 
 page($_SESSION['page_title'], false, false, '', $js);
 

@@ -35,18 +35,21 @@ $count_id = isset($_GET['count_id']) ? intval($_GET['count_id']) : intval(get_po
 $enter_mode = (isset($_GET['enter']) && $_GET['enter'] == '1') || get_post('enter_mode');
 
 $count = get_cycle_count($count_id);
+$help_context = 'View Cycle Count';
 if (!$count) {
-    display_error(_('Count session not found.'));
     page(_('Cycle Count'), true, false, '', $js);
-    end_page();
+    display_error(_('Count session not found.'));
+    end_page(true);
     exit;
 }
 
 $title = _('Cycle Count') . ' #' . $count_id;
-if ($enter_mode)
+if ($enter_mode && $count['status'] == 'in_progress') {
+    $help_context = 'Enter Counts';
     $title .= ' — ' . _('Enter Counts');
+}
 
-page(_($help_context = $title), true, false, '', $js);
+page($title, true, false, '', $js);
 
 //----------------------------------------------------------------------
 // Handle count entry saves (when in enter mode)

@@ -25,7 +25,7 @@ $js = '';
 if (user_use_date_picker())
 	$js .= get_js_date_picker();
 
-page(_("Loan Outstanding"), false, false, '', $js);
+page(_($help_context = "Loan Outstanding"), false, false, '', $js);
 
 /**
  * Format loan status code for pager output.

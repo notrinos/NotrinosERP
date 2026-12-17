@@ -60,7 +60,10 @@ function approval_check_before_save($trans_type, $draft_data, $amount = 0, $cont
 
 		display_note(_('The transaction is now pending approval. You can track its status on the Approval Dashboard.'), 0, 1);
 
-		hyperlink_no_params('admin/approval_dashboard.php', _('Go to Approval Dashboard'));
+		if ($_SESSION['wa_current_user']->can_access('SA_APPROVALDASHBOARD')) {
+			global $path_to_root;
+			hyperlink_no_params($path_to_root.'/admin/approval_dashboard.php', _('Go to Approval Dashboard'));
+		}
 
 		display_footer_exit();
 		// Never reaches here

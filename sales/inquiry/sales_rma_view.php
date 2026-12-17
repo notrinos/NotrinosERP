@@ -125,6 +125,8 @@ if (empty($rows)) {
 		ST_CUSTDELIVERY  => _('Delivery'),
 	);
 	$methods = get_rma_return_methods();
+	$can_view_sales = user_check_access('SA_SALESTRANSVIEW');
+	$can_view_returns = user_check_access('SA_WAREHOUSE_RETURNS');
 	$k = 0;
 
 	foreach ($rows as $row) {
@@ -144,7 +146,8 @@ if (empty($rows)) {
 				$src_url = $path_to_root . '/sales/view/view_invoice.php?trans_no=' . (int)$row['source_no'];
 			else
 				$src_url = $path_to_root . '/sales/view/view_dispatch.php?trans_no=' . (int)$row['source_no'];
-			label_cell('<a href="' . $src_url . '">' . $src_lbl . ' #' . $row['source_no'] . '</a>');
+			$source_label = $src_lbl . ' #' . (int)$row['source_no'];
+			label_cell($can_view_sales ? '<a href="' . $src_url . '">' . $source_label . '</a>' : $source_label);
 		} else {
 			label_cell('—');
 		}
@@ -162,12 +165,12 @@ if (empty($rows)) {
 		echo '<td style="white-space:nowrap;">';
 		echo '<a href="' . $path_to_root . '/sales/sales_rma_entry.php?selected_id=' . (int)$row['id'] . '">'
 			. _('View/Edit') . '</a>';
-		if ($row['wh_return_order_id'] > 0) {
-			echo ' &nbsp;|&nbsp; <a href="' . $path_to_root . '/inventory/warehouse/returns.php?selected_id=' . (int)$row['wh_return_order_id'] . '">'
+		if ($row['wh_return_order_id'] > 0 && $can_view_returns) {
+			echo ' &nbsp;|&nbsp; <a href="' . $path_to_root . '/inventory/warehouse/returns.php?return_id=' . (int)$row['wh_return_order_id'] . '">'
 				. _('WH Return') . '</a>';
 		}
-		if ($row['credit_note_no'] > 0) {
-			echo ' &nbsp;|&nbsp; <a href="' . $path_to_root . '/sales/view/view_credit_note.php?trans_no=' . (int)$row['credit_note_no'] . '">'
+		if ($row['credit_note_no'] > 0 && $can_view_sales) {
+			echo ' &nbsp;|&nbsp; <a href="' . $path_to_root . '/' . html_specials_encode(commercial_document_url(ST_CUSTCREDIT, (int)$row['credit_note_no'])) . '">'
 				. _('Credit Note') . '</a>';
 		}
 		if ($row['replacement_order_no'] > 0) {

@@ -42,6 +42,18 @@ elseif (isset($_GET['BatchInvoice']))
 	$_SESSION['page_title'] = _($help_context = 'Issue Batch Invoice for Delivery Notes');
 elseif (isset($_GET['AllocationNumber']) || isset($_GET['InvoicePrepayments']))
 	$_SESSION['page_title'] = _($help_context = 'Prepayment or Final Invoice Entry');
+elseif (isset($_GET['UpdatedID']) || isset($_GET['AddedID']) || processing_active()) {
+	// The entry query is absent on postback. Keep the original fixed mode even after the cart is cleared.
+	$help_context = match (true) {
+		isset($_GET['UpdatedID']), !isset($_GET['AddedID']) && !empty($_SESSION['Items']->trans_no)
+			=> 'Modifying Sales Invoice',
+		($_SESSION['page_title'] ?? '') === _('Issue Batch Invoice for Delivery Notes')
+			=> 'Issue Batch Invoice for Delivery Notes',
+		($_SESSION['page_title'] ?? '') === _('Prepayment or Final Invoice Entry')
+			=> 'Prepayment or Final Invoice Entry',
+		default => 'Issue an Invoice for Delivery Note',
+	};
+}
 
 page($_SESSION['page_title'], false, false, '', $js);
 

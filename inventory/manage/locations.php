@@ -19,13 +19,13 @@ include_once($path_to_root.'/inventory/includes/inventory_db.inc');
 include_once($path_to_root.'/inventory/warehouse/includes/db/warehouse_locations_db.inc');
 
 if (isset($_GET['FixedAsset'])) {
-	$help_context = _('Fixed Assets Locations');
+	$title = _($help_context = 'Fixed Assets Locations');
 	$_POST['fixed_asset'] = 1;
 }
 else
-	$help_context = _('Inventory Locations');
+	$title = _($help_context = 'Inventory Locations');
 
-page($help_context);
+page($title);
 
 simple_page_mode(true);
 

@@ -25,7 +25,7 @@ $js = '';
 if (user_use_date_picker())
 	$js .= get_js_date_picker();
 
-page(_("Attendance Report"), false, false, '', $js);
+page(_($help_context = "Attendance Report"), false, false, '', $js);
 
 /**
  * Resolve one inquiry row's authoritative display name at the page-level instant.

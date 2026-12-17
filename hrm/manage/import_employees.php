@@ -170,7 +170,7 @@ function employee_csv_import_preflight($handle) {
     );
 }
 
-page(_("Import/Export Employees"));
+page(_($help_context = "Import/Export Employees"));
 
 if (isset($_POST['download_template'])) {
     header('Content-Type: text/csv');

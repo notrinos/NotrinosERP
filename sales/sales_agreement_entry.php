@@ -36,7 +36,17 @@ if ($SysPrefs->use_popup_windows && $SysPrefs->use_popup_search)
 if (user_use_date_picker())
 	$js .= get_js_date_picker();
 
-page(_($help_context = 'Sales Agreement Entry'), false, false, '', $js);
+$selected_id = get_post('selected_id', 0);
+if (!$selected_id && isset($_GET['agreement_id']))
+	$selected_id = (int)$_GET['agreement_id'];
+if (isset($_GET['New']))
+	$selected_id = 0;
+
+$help_context = 'Sales Agreement Entry';
+$language_code = $_SESSION['language']->code ?? 'C';
+if ((int)$selected_id > 0 && ($language_code === 'C' || preg_match('/^en(?:[_-]|$)/i', $language_code)))
+	$help_context = 'Review Sales Agreement';
+page(_('Sales Agreement Entry'), false, false, '', $js);
 
 // ============================================================================
 // VALIDATION
@@ -189,12 +199,6 @@ function can_save_sales_agreement_line_update($agreement_id, $line_id)
 // ============================================================================
 // REQUEST HANDLING
 // ============================================================================
-
-$selected_id = get_post('selected_id', 0);
-if (!$selected_id && isset($_GET['agreement_id']))
-	$selected_id = (int)$_GET['agreement_id'];
-if (isset($_GET['New']))
-	$selected_id = 0;
 
 // Notice display after redirect
 if (isset($_GET['notice'])) {

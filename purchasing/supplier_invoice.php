@@ -40,16 +40,22 @@ if (isset($_GET['New'])) {
 		unset ($_SESSION['supp_trans']->gl_codes);
 		unset ($_SESSION['supp_trans']);
 	}
-	$help_context = 'Enter Supplier Invoice';
 	$_SESSION['page_title'] = _('Enter Supplier Invoice');
 
 	$_SESSION['supp_trans'] = new supp_trans(ST_SUPPINVOICE);
 }
 else if(isset($_GET['ModifyInvoice'])) {
-	$help_context = 'Modifying Purchase Invoice';
 	$_SESSION['page_title'] = sprintf( _('Modifying Purchase Invoice # %d'), $_GET['ModifyInvoice']);
 	$_SESSION['supp_trans'] = new supp_trans(ST_SUPPINVOICE, $_GET['ModifyInvoice']);
 }
+
+// The cart identifies an edit on line submissions. A posted invoice has no cart.
+if (isset($_GET['AddedID']))
+	$help_context = 'View Supplier Invoice';
+elseif (!empty($_SESSION['supp_trans']->trans_no))
+	$help_context = 'Modifying Purchase Invoice';
+else
+	$help_context = 'Enter Supplier Invoice';
 
 page($_SESSION['page_title'], false, false, '', $js);
 

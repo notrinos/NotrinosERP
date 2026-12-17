@@ -4,7 +4,7 @@ $page_security='SA_HRM_ESS_VIEW_SELF';
 $path_to_root='../..';
 include($path_to_root.'/includes/session.inc');
 include_once(__DIR__.'/_common.inc');
-page(_('Employee Self Service'));
+page(_($help_context = 'Employee Self Service'));
 $c=hrm_ess_002_require_self();
 if(!$c){
 	display_error(_('Your self-service identity or active assignment is ambiguous or unavailable.'));

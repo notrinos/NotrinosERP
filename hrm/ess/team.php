@@ -4,7 +4,7 @@ $page_security='SA_HRM_ESS_VIEW_TEAM';
 $path_to_root='../..';
 include($path_to_root.'/includes/session.inc');
 include_once(__DIR__.'/_common.inc');
-page(_('My Team'));
+page(_($help_context = 'My Team'));
 $as_of=hrm_ess_002_today();
 $rows=get_hrm_ess_002_current_manager_scope($as_of,'team_view');
 hrm_ess_002_emit_shell_start('team');

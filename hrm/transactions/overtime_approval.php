@@ -56,7 +56,7 @@ function overtime_approval_authoritative_history_name($employee_ref, $legacy_nam
     return $canonical_name === '' ? $legacy_name : $canonical_name;
 }
 
-page(_("Overtime Approval"));
+page(_($help_context = "Overtime Approval"));
 
 simple_page_mode(false);
 

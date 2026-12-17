@@ -370,8 +370,14 @@ function get_wh_operations_filtered($filters = array(), $limit = 50, $offset = 0
 
 	// Filter by warehouse: operations where from/to bin belongs to a specific warehouse
 	if (!empty($filters['warehouse_loc_code'])) {
-		$where[] = "(op.from_loc_id IN (SELECT loc_id FROM " . TB_PREF . "wh_locations WHERE warehouse_loc_code=" . db_escape($filters['warehouse_loc_code']) . ")"
-			. " OR op.to_loc_id IN (SELECT loc_id FROM " . TB_PREF . "wh_locations WHERE warehouse_loc_code=" . db_escape($filters['warehouse_loc_code']) . "))";
+		$warehouse = db_escape($filters['warehouse_loc_code']);
+		$bins = "SELECT loc_id FROM " . TB_PREF . "wh_locations WHERE warehouse_loc_code=" . $warehouse;
+		$location = "op.from_loc_id IN (" . $bins . ") OR op.to_loc_id IN (" . $bins . ")";
+		// Shipping Management also creates standalone shipments without source or destination bins.
+		if (!empty($filters['include_shipment_warehouse']))
+			$location .= " OR (op.op_type='ship' AND CASE WHEN JSON_VALID(op.custom_data) THEN "
+				. "JSON_UNQUOTE(JSON_EXTRACT(op.custom_data, '$.warehouse')) END=" . $warehouse . ")";
+		$where[] = "(" . $location . ")";
 	}
 
 	// Exclude cancelled by default unless explicitly requested

@@ -38,6 +38,14 @@ if (!isset($_SESSION['page_title']) || !in_array($_SESSION['page_title'], array(
 	$_SESSION['page_title'] = _($help_context = 'Inventory Location Transfers');
 }
 
+// Form submissions and the confirmation redirect no longer carry NewTransfer.
+if (!isset($help_context)) {
+	$help_context = $_SESSION['page_title'] === _('Fixed Assets Location Transfers')
+		? 'Fixed Assets Location Transfers' : 'Inventory Location Transfers';
+}
+if (isset($_GET['AddedID']) && $help_context === 'Inventory Location Transfers')
+	$help_context = 'View Inventory Transfer';
+
 page($_SESSION['page_title'], false, false, '', $js);
 
 //-----------------------------------------------------------------------------------------------

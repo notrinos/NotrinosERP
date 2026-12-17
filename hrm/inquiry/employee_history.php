@@ -21,7 +21,7 @@ include_once($path_to_root . '/hrm/includes/hrm_security.inc');
 include_once($path_to_root . '/hrm/includes/db/employee_person_worker_db.inc');
 include_once($path_to_root . '/hrm/includes/db/employee_history_db.inc');
 
-page(_("Employee History"));
+page(_($help_context = "Employee History"));
 
 /**
  * Resolve one Employee History selector label at the page-level instant.

@@ -21,7 +21,7 @@ include_once($path_to_root . '/hrm/includes/hrm_security.inc');
 include_once($path_to_root . '/hrm/includes/db/employee_person_worker_db.inc');
 include_once($path_to_root . '/hrm/includes/db/leave_balance_db.inc');
 
-page(_("Leave Balance"));
+page(_($help_context = "Leave Balance"));
 
 /**
  * Resolve one Leave Balance Inquiry Employee label at the page-level instant.

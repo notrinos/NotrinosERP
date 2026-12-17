@@ -41,6 +41,10 @@ page(_($help_context = 'Shipping Management'), false, false, '', $js);
 
 simple_page_mode(true);
 
+if (isset($_POST['RefreshList']) || list_updated('filter_warehouse') || list_updated('filter_ship_status')
+	|| isset($_POST['view_shipment']))
+	$Ajax->activate('_page_body');
+
 // =====================================================================
 // Process Actions
 // =====================================================================
@@ -278,7 +282,7 @@ if ($view_shipment > 0) {
 
 			echo '<td>';
 			if (in_array($shipment['op_status'], array('draft', 'ready'))) {
-				echo "<button class='ajaxsubmit' type='submit' aspect='default' name='RemovePkg' value='" . $sp['package_id'] . "' title='" . _('Remove from shipment') . "'>" . set_icon(ICON_DELETE) . "<span>" . _('Remove') . "</span></button>\n";
+				echo "<button class='inputsubmit' type='submit' aspect='default' name='RemovePkg' value='" . $sp['package_id'] . "' title='" . _('Remove from shipment') . "'>" . set_icon(ICON_DELETE) . "<span>" . _('Remove') . "</span></button>\n";
 			} else {
 				echo '-';
 			}
@@ -334,7 +338,6 @@ if ($view_shipment > 0) {
 		}
 		echo '</div>';
 
-		hidden('view_shipment', $view_shipment);
 	}
 }
 
@@ -349,6 +352,8 @@ div_start('shipment_list');
 $ship_filters = array();
 if (!empty(get_post('filter_ship_status')))
 	$ship_filters['status'] = get_post('filter_ship_status');
+if (get_post('filter_ship_status') === 'cancelled')
+	$ship_filters['show_inactive'] = true;
 if (!empty(get_post('filter_warehouse')))
 	$ship_filters['warehouse_loc_code'] = get_post('filter_warehouse');
 
@@ -393,7 +398,7 @@ while ($ship = db_fetch($shipments)) {
 
 	// Actions
 	echo '<td nowrap>';
-	echo "<button class='ajaxsubmit' type='submit' aspect='default' name='view_shipment' value='" . $ship['op_id'] . "' title='" . _('View shipment') . "'>" . set_icon(ICON_VIEW) . "<span>" . _('View') . "</span></button>\n";
+	echo "<button class='inputsubmit' type='submit' aspect='default' name='view_shipment' value='" . $ship['op_id'] . "' title='" . _('View shipment') . "'>" . set_icon(ICON_VIEW) . "<span>" . _('View') . "</span></button>\n";
 	if ($ship['op_status'] === 'draft') {
 		echo ' ';
 		submit('Edit' . $ship['op_id'], _('Edit'), true, _('Edit'), false, ICON_EDIT);

@@ -99,7 +99,7 @@ function leave_request_is_approvable($request)
     return true;
 }
 
-page(_("Leave Approval"));
+page(_($help_context = "Leave Approval"));
 
 simple_page_mode(false);
 

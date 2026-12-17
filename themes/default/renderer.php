@@ -143,7 +143,13 @@ class renderer {
 			return;
 		echo "<div class='modern-page-title-actions'>";
 		if ($script !== 'admin/user_guide.php') {
-			$target = \Notrinos\Navigation\ModuleGuides::target($script, $selected_application_id, isset($_GET['FixedAsset']));
+			$fixed_asset = match ($script) {
+				'sales/sales_order_entry.php' => ($GLOBALS['help_context'] ?? null) === 'Fixed Assets Sale',
+				'purchasing/po_entry_items.php' => ($GLOBALS['help_context'] ?? null) === 'Fixed Asset Purchase Invoice Entry',
+				'inventory/transfers.php' => ($GLOBALS['help_context'] ?? null) === 'Fixed Assets Location Transfers',
+				default => isset($_GET['FixedAsset']),
+			};
+			$target = \Notrinos\Navigation\ModuleGuides::target($script, $selected_application_id, $fixed_asset);
 			$local_help = html_specials_encode($path_to_root.'/'.$target);
 			$label = html_specials_encode(_('Help'));
 			echo "<a class='modern-topbar-link' aria-label='".$label."' href='".$local_help."'>".$this->icon_label('book', $label)."</a>";
