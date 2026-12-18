@@ -15,7 +15,7 @@ include($path_to_root . "/includes/session.inc");
 include_once($path_to_root . '/includes/ui.inc');
 include_once($path_to_root . '/hrm/includes/hrm_db.inc');
 
-page(_("Recruitment"));
+page(_($help_context = "Recruitment"));
 
 /**
  * Get recruitment status labels.

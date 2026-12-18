@@ -4,7 +4,7 @@ $page_security='SA_HRSETTINGS';$path_to_root='../..';
 include($path_to_root.'/includes/session.inc');
 include_once($path_to_root.'/includes/ui.inc');
 include_once($path_to_root.'/hrm/includes/db/hrm_talent_confidential_case_db.inc');
-page(_('Confidential HR Cases'));
+page(_($help_context = 'Confidential HR Cases'));
 if(!function_exists('get_company_pref')||!hrm_tal_001_confidential_case_browser_allowed_for_database_version((string)get_company_pref('version_id',true))){display_error(_('Confidential-case browser access is not enabled until database version 1.0.979.'));end_page();exit;}
 function htal1_cc_ui($k){return isset($_POST[$k])?trim((string)$_POST[$k]):'';}
 function htal1_cc_notice($label,$result,$key){$suffix=!empty($result['idempotent'])?_(' (idempotent replay)'):'';display_notification($label.' '.(int)$result[$key].$suffix);}

@@ -11,7 +11,7 @@ include_once($path_to_root.'/includes/ui.inc');
 include_once($path_to_root.'/hrm/includes/db/payroll_native_reader_db.inc');
 header('Cache-Control: no-store, private, max-age=0');header('Pragma: no-cache');
 header('X-Content-Type-Options: nosniff');header('Referrer-Policy: no-referrer');
-page(_('Payroll Operations'));
+page(_($help_context = 'Payroll Operations'));
 echo '<section aria-labelledby="external-payroll-heading"><h2 id="external-payroll-heading">'
     .htmlspecialchars(_('External payroll'),ENT_QUOTES,'UTF-8').'</h2>';
 echo '<p data-payroll-lane="PARTNER" data-lane-status="disabled">'

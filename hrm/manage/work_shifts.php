@@ -14,7 +14,7 @@ $path_to_root = "../..";
 include($path_to_root . "/includes/session.inc");
 include_once($path_to_root . '/includes/ui.inc');
 include_once($path_to_root . '/hrm/includes/db/work_shifts_entity.inc');
-page(_("Work Shifts"));
+page(_($help_context = "Work Shifts"));
 
 simple_page_mode(false);
 

@@ -57,8 +57,21 @@ final class ModuleGuides
         return is_callable([$application, 'module_user_guide']) ? $application->module_user_guide() : null;
     }
 
+    /**
+     * Whether the company's menu profile shows entries of the given size.
+     *
+     * Without the menu profile helpers (early bootstrap or isolated tests) every entry is shown, as in Advanced.
+     *
+     * @param string $entryProfile Smallest profile that shows the entry: simple, standard or advanced.
+     */
+    private static function menuProfileShows(string $entryProfile): bool
+    {
+        return !function_exists('menu_profile_shows') || !function_exists('menu_profile_current')
+            || menu_profile_shows($entryProfile, menu_profile_current());
+    }
+
     /** Return guides keyed by application ID. Each step has a label, relative URL, required areas and instruction. */
-    public static function catalog(): array
+    public static function catalog(bool $showPayrollPro = false, bool $showCountryPacks = false): array
     {
         global $SysPrefs;
         // Keep the translated guide messages intact until localized versions of these steps exist.
@@ -362,6 +375,10 @@ final class ModuleGuides
             'manuf' => [_('Manufacturing'), _('Define what an item needs and plan when to make it.'), [
                 [_('Bills Of Material'), 'manufacturing/manage/bom_edit.php', 'SA_BOM',
                     _('Record the components and quantities needed to make one finished item.')],
+                ...($english ? [
+                    [_('Production Routings'), 'manufacturing/manage/production_routing.php', 'SA_BOM',
+                        _('Select the manufactured item and save its operations in order. Check setup minutes per lot and run minutes per unit before planning capacity.')],
+                ] : []),
                 [_('Material Requirements Plan'), 'manufacturing/inquiry/material_plan.php', 'SA_WORKORDERANALYTIC',
                     _('Review material shortages and work centre loads for the planning horizon.')],
                 [_('Work Order Entry'), 'manufacturing/work_order_entry.php', 'SA_WORKORDERENTRY',
@@ -375,6 +392,10 @@ final class ModuleGuides
                 [_('Process Depreciation'), 'fixed_assets/process_depreciation.php', 'SA_DEPRECIATION',
                     _('Review the depreciation period and asset selection before posting.')],
                 ...($english ? [
+                    [_('Fixed Assets Classes'), 'fixed_assets/fixed_asset_classes.php', 'SA_ASSETCLASS',
+                        _('Review the class code and basic depreciation rate with Finance before assigning a class to an asset.')],
+                    [_('Asset Responsibility'), 'fixed_assets/asset_responsibility.php', 'SA_DEPRECIATION',
+                        _('Preview the effective date and tracking values before recording responsibility. Check the asset history before processing depreciation.')],
                     [_('Fixed Assets Locations'), 'inventory/manage/locations.php?FixedAsset=1', 'SA_INVENTORYLOCATION',
                         _('Check the Fixed Assets Locations heading. Record where assets are kept. Use Fixed Assets Location Transfers to move a registered asset.')],
                     [_('Fixed Assets Location Transfers'), 'inventory/transfers.php?NewTransfer=1&FixedAsset=1', 'SA_ASSETTRANSFER',
@@ -388,30 +409,113 @@ final class ModuleGuides
             'GL' => [_('General Ledger'), _('Record accounting entries and reconcile them to the ledger.'), [
                 [_('Journal Entry'), 'gl/gl_journal.php?NewJournal=Yes', 'SA_JOURNALENTRY',
                     _('Enter the account, date and amount for each line and check that debits equal credits.')],
+                ...($english ? [
+                    [_('Cost Allocation Journal'), 'gl/gl_allocation.php', 'SA_JOURNALENTRY',
+                        _('Find the posted cost and choose the target tracking values. Preview the split and check the journal and run status before trying again.')],
+                    [_('Cost Allocation Drivers'), 'gl/gl_allocation_driver.php', 'SA_JOURNALENTRY',
+                        _('Select an approved version and preview the shares. Proposing or reviewing measured units also requires Tracking entry access and a separate reviewer.')],
+                    [_('Budget Entry'), 'gl/gl_budget.php', 'SA_BUDGETENTRY',
+                        _('Choose the year, account and tracking values, then select Get. Check every month before saving the live budget.')],
+                    [_('Budget Baselines and Revisions'), 'gl/gl_budget_version.php', 'SA_BUDGETENTRY',
+                        _('Compare the proposed amounts with the earlier version. A different user must decide the proposal. Check which comparison is active before reading a report.')],
+                    [_('Commitments, Reservations and Forecast'), 'gl/gl_commitment_forecast.php', 'SA_BUDGETENTRY',
+                        _('Enter the account, tracking values and dates, then choose Show. Check free funds separately from the forecast for the fiscal year.')],
+                    [_('Cash Flow Statement and Forecast'), 'gl/inquiry/cash_flow.php', 'SA_GLREP',
+                        _('Choose the statement dates and forecast weeks, then select Show cash flow. Check closing cash for the period separately from the projection starting today.')],
+                ] : []),
                 [_('GL Inquiry'), 'gl/inquiry/gl_account_inquiry.php', 'SA_GLTRANSVIEW',
                     _('Filter by account and period and open the originating transaction from the results.')],
                 [_('Bank Account Inquiry'), 'gl/inquiry/bank_inquiry.php', 'SA_BANKTRANSVIEW',
                     _('Compare bank movements and balances with the bank statement.')],
+                // Month-end close in the order Finance works through it; each step keeps its page's own access area.
+                ...($english ? [
+                    [_('Reconcile Bank Account'), 'gl/bank_account_reconcile.php', 'SA_RECONCILE',
+                        _('Enter the statement date and leave the field, then type the ending balance. Each tick is saved at once. Difference must be 0.00. Reconcile All also ticks uncleared items.')],
+                ] : []),
+                ...($english && self::menuProfileShows('standard') ? [
+                    [_('Revenue / Costs Accruals'), 'gl/accruals.php', 'SA_ACCRUALS',
+                        _('Choose Show GL Rows first. Process Accruals posts every period at once, so each period date needs an open fiscal year.')],
+                    [_('Revaluation of Currency Accounts'), 'gl/manage/revaluate_currencies.php', 'SA_EXCHANGERATE',
+                        _('Check the month-end rate in Exchange Rates first. Edit the row if one already exists for that date.')],
+                ] : []),
+                ...($english ? [
+                    [_('Trial Balance'), 'gl/inquiry/gl_trial_balance.php', 'SA_GLANALYTIC',
+                        _('Enter the first and last day of the month and select Show. Both totals must agree before you close.')],
+                ] : []),
+                ...($english && self::menuProfileShows('standard') ? [
+                    [_('Closing GL Transactions'), 'gl/manage/close_period.php', 'SA_GLCLOSE',
+                        _('Close only after the review is approved. Entries up to the date can no longer be added, edited or voided, and bank items still unticked can no longer be reconciled.')],
+                ] : []),
                 [_('Group Trial Balance'), 'gl/inquiry/group_trial_balance.php', 'SA_GL_CONSOLIDATION',
-                    _('Export a trial balance from each company for the same period. Upload the company files and any reviewed intercompany eliminations, then check the adjusted balances before downloading the group worksheet.')],
+                    $english
+                        ? _('Collect one export per company for the same currency and period. If Export this company is missing, ask an authorized colleague for the file. Build Trial Balance and check Adjusted Closing before downloading.')
+                        : _('Export a trial balance from each company for the same period. Upload the company files and any reviewed intercompany eliminations, then check the adjusted balances before downloading the group worksheet.')],
             ]],
             'system' => [_('Setup'), _('Configure the company and give staff the access they need for their work.'), [
+                ...($english ? [
+                    [_('All Settings'), 'admin/settings_overview.php', 'SA_OPEN',
+                        _('Find the application and choose a link under Settings. Menu group tells you where to find it next time. If the list is empty, ask your administrator to check your access.')],
+                ] : []),
                 [_('Company Setup'), 'admin/company_preferences.php', 'SA_SETUPCOMPANY',
                     _('Review company details and module preferences before configuring individual users.')],
                 [_('Access Setup'), 'admin/security_roles.php', 'SA_SECROLES',
                     _('Grant the access areas a role needs and enable their sections.')],
                 [_('User Accounts Setup'), 'admin/users.php', 'SA_USERS',
                     _('Assign each user the appropriate role for the company.')],
+                ...($english ? [
+                    [_('Change password'), 'admin/change_current_user_password.php', 'SA_CHGPASSWD',
+                        _('Check User login before changing your own password. Use the links below the form for recovery tasks. You can open them without changing your password.')],
+                    [_('Manage recovery codes'), 'admin/account_recovery_materials.php', 'SA_CHGPASSWD',
+                        _('If the page asks for Software Upgrade, stop and ask your administrator about availability. Rotating codes replaces the whole set. Revoking them leaves you without codes.')],
+                    [_('Break-glass security recovery'), 'admin/break_glass_security_recovery.php', 'SA_CHGPASSWD',
+                        _('For a designated local account only. If the page says recovery is inactive, contact your security team. This does not add permissions.')],
+                    [_('Federated Identity Links'), 'admin/federation_first_link.php', 'SA_USERS',
+                        _('Verify the request and the intended local user independently. Never match by name or email alone. After linking, ask the user to start Federated login again.')],
+                    [_('Authenticated Sessions'), 'admin/user_sessions.php', 'SA_USERS',
+                        _('Check the user, UTC times and current session before you act. Revoke ends one session. Revoke user sessions affects every active sign-in for that user, including your own if you select yourself. Check Status afterwards.')],
+                ] : []),
                 [_('Approval Dashboard'), 'admin/approval_dashboard.php', 'SA_APPROVALDASHBOARD',
-                    _('Open a pending decision to enter comments. Reload the same browser tab to recover the saved comments, then confirm the decision when you are ready.')],
+                    $english
+                        ? _('Reviewers open View before deciding. If the request does not show its lines and amounts, ask the submitter for them first. Submitters follow their requests under My Submissions. If nothing happens when you choose Approve, check whether you submitted the request yourself.')
+                        : _('Open a pending decision to enter comments. Reload the same browser tab to recover the saved comments, then confirm the decision when you are ready.')],
+                ...($english && self::menuProfileShows('standard') ? [
+                    [_('Approval Inquiry'), 'admin/approval_inquiry.php', 'SA_APPROVALINQUIRY',
+                        _('Search by reference, status or dates to see who decided and the Posted # of the final document. The Results line may not update after you filter. Count the rows instead.')],
+                    [_('Approval Rules'), 'admin/approval_rules.php', 'SA_APPROVALRULES',
+                        _('Choose one workflow per transaction type, then add a level for each reviewing role. Test with fictional amounts below and above each threshold before staff submit real work.')],
+                ] : []),
+                ...($english && self::menuProfileShows('advanced') ? [
+                    [_('Approval Delegations'), 'admin/approval_delegations.php', 'SA_APPROVALRULES',
+                        _('Record cover for an absent reviewer and clear To Date for an open-ended period. Check that the request reaches the stand-in before relying on it.')],
+                    [_('Escalation Processing'), 'admin/approval_cron.php', 'SA_APPROVALRULES',
+                        _('Move overdue requests to the next level and send queued emails. Reload the page after each button to see the results.')],
+                ] : []),
             ]],
             'store' => [_('App Store'), _('Review available packages and manage packages already installed in the ERP.'), [
                 [_('Browse Packages'), 'admin/notrinos_store.php', 'SA_CREATEMODULES',
                     _('Review the package description and system requirements before installing it.')],
                 [_('Local Extensions'), 'admin/inst_module.php?legacy=manage', 'SA_CREATEMODULES',
                     _('Review installed extensions and manage them for the intended company.')],
+                ...($english ? [
+                    [_('Local Themes'), 'admin/inst_theme.php?legacy=manage', 'SA_CREATEMODULES',
+                        _('Check which optional themes are present. Use Browse Packages to look for a new theme.')],
+                    [_('Local Charts of Accounts'), 'admin/inst_chart.php?legacy=manage', 'SA_CREATEMODULES',
+                        _('Check the chart package name and encoding. To work with individual ledger accounts, open General Ledger instead.')],
+                    [_('Manual Languages'), 'admin/inst_lang.php?legacy=manage', 'SA_CREATELANGUAGE',
+                        _('Check the current language and the default. Use Add new language manually only when you have the matching translation files.')],
+                ] : []),
                 [_('Manage Languages'), 'admin/notrinos_store.php?type=language', 'SA_CREATELANGUAGE',
                     _('Install a language before users select it in Display Preferences.')],
+                ...($english && $showPayrollPro ? [
+                    [_('Manage Payroll-Pro'), 'admin/payroll_pro.php', 'SA_CREATEMODULES',
+                        _('Check the company and read the status above the button. The button changes that status.')],
+                ] : []),
+                ...($english && $showCountryPacks ? [
+                    [_('Signed Country Packs'), 'admin/pay_ctry_packs.php', 'SA_PAY_CTRY_INSTALL',
+                        _('Check whether you need to verify a new archive or reverify stored bytes. Site registration does not activate payroll.')],
+                    [_('Publisher Trust'), 'admin/pay_ctry_trust.php', 'SA_PAY_CTRY_TRUST',
+                        _('Use the form for the approved publisher, signer or public key task. Never enter a private signing key.')],
+                ] : []),
             ]],
         ];
     }

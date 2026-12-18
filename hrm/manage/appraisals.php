@@ -20,7 +20,7 @@ include_once($path_to_root . '/hrm/includes/hrm_security.inc');
 include_once($path_to_root . '/hrm/includes/db/employee_person_worker_db.inc');
 include_once($path_to_root . '/includes/approval/registrations/hrm_approval.inc');
 
-page(_("Employee Appraisals"));
+page(_($help_context = 'Employee Appraisals'));
 
 /**
  * Get appraisal status labels.

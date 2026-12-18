@@ -14,7 +14,7 @@ $path_to_root = "../..";
 include($path_to_root . "/includes/session.inc");
 include_once($path_to_root . '/includes/ui.inc');
 include_once($path_to_root . '/hrm/includes/db/deduction_code_db.inc');
-page(_("Deduction Codes"));
+page(_($help_context = "Deduction Codes"));
 
 simple_page_mode(false);
 

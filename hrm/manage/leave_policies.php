@@ -11,7 +11,7 @@ include_once($path_to_root . '/hrm/includes/db/leave_type_db.inc');
 include_once($path_to_root . '/hrm/includes/db/hrm_leave_governance_db.inc');
 
 $js = user_use_date_picker() ? get_js_date_picker() : '';
-page(_('Leave Policies'), false, false, '', $js);
+page(_($help_context = 'Leave Policies'), false, false, '', $js);
 simple_page_mode(false);
 
 function lve1_ui_optional_int($name)

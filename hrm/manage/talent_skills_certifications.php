@@ -11,7 +11,7 @@ include_once($path_to_root.'/hrm/includes/db/hrm_talent_performance_db.inc');
 include_once($path_to_root.'/hrm/includes/db/hrm_talent_performance_workflow_db.inc');
 include_once($path_to_root.'/hrm/includes/ui/hrm_talent_ui.inc');
 
-page(_('Talent Skills & Certifications'));
+page(_($help_context = 'Talent Skills & Certifications'));
 if (!function_exists('get_company_pref') || !hrm_tal_001_governed_admin_ui_allowed_for_database_version((string)get_company_pref('version_id', true))) {
     display_error(_('Talent records are not enabled until database version 1.0.945.'));
     end_page();

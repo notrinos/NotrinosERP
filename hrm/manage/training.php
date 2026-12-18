@@ -21,7 +21,7 @@ include_once($path_to_root . '/hrm/includes/db/lifecycle_training_assignment_com
 include_once($path_to_root . '/hrm/includes/db/lifecycle_training_assignment_browser_db.inc');
 include_once($path_to_root . '/hrm/includes/db/lifecycle_training_assignment_task_browser_db.inc');
 
-page(_("Training Management"));
+page(_($help_context = "Training Management"));
 
 /**
  * Get employee training status labels.

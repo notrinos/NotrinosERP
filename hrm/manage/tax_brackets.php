@@ -15,7 +15,7 @@ include($path_to_root . "/includes/session.inc");
 include_once($path_to_root . '/includes/ui.inc');
 include_once($path_to_root . '/hrm/includes/db/tax_bracket_db.inc');
 
-page(_("Tax Brackets"));
+page(_($help_context = "Tax Brackets"));
 
 simple_page_mode(false);
 

@@ -32,7 +32,7 @@ include_once($path_to_root.'/hrm/includes/payroll_engine.inc');
 
 if (isset($_GET['ModifyPaySlip'])) {
 	$_SESSION['page_title'] = sprintf(_('Modifying Payslip #%d.'), $_GET['trans_no']);
-	$help_context = _('Modifying Payslip');
+	$help_context = 'Modifying Payslip';
 }
 else
 	$_SESSION['page_title'] = _($help_context = 'Payslip Entry');

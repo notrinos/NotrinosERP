@@ -32,10 +32,16 @@ class CrmApp extends application {
 		return [_('CRM'), _('Record prospects and follow their progress through the sales pipeline.'), [
 			[_('New Lead'), 'crm/transactions/lead_entry.php', 'SA_CRM_LEAD',
 				_('Enter the prospect and the source of the enquiry.')],
+			[_('Conversion Follow-up'), 'crm/inquiry/conversion_follow_up.php', 'SA_CRM_LEAD',
+				_('Check which converted customers still need a tracking category. Confirm the customer was created before relying on an empty list.')],
 			[_('Schedule Activity'), 'crm/transactions/schedule_activity.php', 'SA_CRM_ACTIVITY',
 				_('Assign a follow-up so the person responsible knows when to contact the prospect.')],
 			[_('Pipeline View'), 'crm/inquiry/pipeline_view.php', 'SA_CRM_PIPELINE',
 				_('Review open opportunities by stage and follow up on stalled deals.')],
+			[_('Pipeline Revenue Forecast'), 'crm/reporting/forecast_report.php', 'SA_CRM_REPORT',
+				_('Compare expected revenue by month and team. Check close dates with the salesperson if totals differ.')],
+			[_('Earlier CRM Contracts'), 'crm/manage/contracts.php', 'SA_CRM_CONTRACT',
+				_('Look up a previous contract and its end date. Ask Sales to check Sales Agreements before creating a new contract.')],
 			[_('Service Tickets'), 'crm/manage/service_tickets.php', 'SA_CRM_SERVICETICKETS',
 				_('Open a ticket for a customer, assign it to an agent and record progress or the resolution in its history.')],
 		]];

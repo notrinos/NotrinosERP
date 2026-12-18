@@ -5,7 +5,7 @@ $path_to_root='../..';
 include($path_to_root.'/includes/session.inc');
 include_once($path_to_root.'/includes/ui.inc');
 include_once($path_to_root.'/hrm/includes/db/hrm_compensation_governance_db.inc');
-page(_('Compensation Go-Live Plan'));
+page(_($help_context = 'Compensation Go-Live Plan'));
 $a=isset($_POST['cmp_action'])?(string)$_POST['cmp_action']:'';
 $approval_text=array('pending'=>_('waiting for approval in the Approval Dashboard'),'approved'=>_('approved'),
 	'decided'=>_('already reviewed'));

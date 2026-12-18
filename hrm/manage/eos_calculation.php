@@ -15,7 +15,7 @@ include($path_to_root . "/includes/session.inc");
 include_once($path_to_root . '/includes/ui.inc');
 include_once($path_to_root . '/hrm/includes/db/eos_calculation_entity.inc');
 
-page(_("End of Service Calculation"));
+page(_($help_context = "End of Service Calculation"));
 
 simple_page_mode(false);
 

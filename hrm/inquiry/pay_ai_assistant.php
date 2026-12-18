@@ -7,7 +7,7 @@ include_once($path_to_root.'/includes/ui.inc');
 include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/hrm/includes/db/payroll_assistant_runtime_db.inc');
 
-page(_('Assistive Headcount Review'));
+page(_($help_context = 'Assistive Headcount Review'));
 if (!function_exists('get_company_pref') || version_compare((string)get_company_pref('version_id', true), '1.0.936', '<')) {
     display_error(_('Assistive headcount review is not enabled until database version 1.0.936.'));
     end_page(); exit;

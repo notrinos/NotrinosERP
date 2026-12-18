@@ -19,7 +19,7 @@ include_once($path_to_root.'/gl/includes/db/gl_db_accounts.inc');
 include_once($path_to_root.'/hrm/includes/db/hr_settings_db.inc');
 include_once($path_to_root.'/hrm/includes/db/working_days_db.inc');
 
-page(_("HR Settings"));
+page(_($help_context = "HR Settings"));
 
 $day_labels = array(
     0 => _('Sunday'),

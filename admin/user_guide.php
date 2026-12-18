@@ -7,16 +7,19 @@ include_once($path_to_root.'/includes/session.inc');
 include_once($path_to_root.'/includes/ui.inc');
 
 use Notrinos\Navigation\ModuleGuides;
+use Notrinos\Payroll\PayrollPro;
 
 add_access_extensions();
 $applications = $_SESSION['App']->applications ?? array();
-$guides = array_intersect_key(ModuleGuides::catalog(), $applications);
+$guide = $_GET['guide'] ?? null;
+$showPayrollPro = $guide === 'store' && isset($applications['store']) && PayrollPro::available();
+$showCountryPacks = $showPayrollPro && (int)user_company() === 0 && PayrollPro::countryPacksEnabled();
+$guides = array_intersect_key(ModuleGuides::catalog($showPayrollPro, $showCountryPacks), $applications);
 foreach ($applications as $application_id => $application) {
 	$module_guide = ModuleGuides::registeredGuide($application);
 	if ($module_guide !== null)
 		$guides[$application_id] = $module_guide;
 }
-$guide = $_GET['guide'] ?? null;
 $current = is_string($guide) ? ($guides[$guide] ?? null) : null;
 if (!is_array($current))
 	$current = null;
@@ -27,6 +30,10 @@ if ($guide !== null && $current === null)
 $help_context = $current ? match ($guide) {
 	'orders' => 'Quote to Cash',
 	'AP' => 'Purchase to Payment',
+	'hrm' => 'Human Resources',
+	'system' => 'Setup',
+	'store' => 'App Store',
+	'GL' => 'General Ledger',
 	default => 'Help',
 } : 'Help';
 $translate = ModuleGuides::translator();

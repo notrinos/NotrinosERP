@@ -14,7 +14,7 @@ $path_to_root = "../..";
 include($path_to_root . "/includes/session.inc");
 include_once($path_to_root . '/includes/ui.inc');
 include_once($path_to_root . '/hrm/includes/db/attendance_deduction_rules_entity.inc');
-page(_("Attendance Deduction Rules"));
+page(_($help_context = 'Attendance Deduction Rules'));
 
 simple_page_mode(false);
 

@@ -15,7 +15,7 @@ include($path_to_root . "/includes/session.inc");
 include_once($path_to_root . '/includes/ui.inc');
 include_once($path_to_root . '/hrm/includes/db/loan_type_db.inc');
 
-page(_("Loan Types"));
+page(_($help_context = "Loan Types"));
 
 simple_page_mode(false);
 

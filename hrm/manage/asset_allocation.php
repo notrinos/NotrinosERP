@@ -18,7 +18,7 @@ include_once($path_to_root . '/hrm/includes/hrm_ui.inc');
 include_once($path_to_root . '/hrm/includes/hrm_security.inc');
 include_once($path_to_root . '/hrm/includes/db/employee_person_worker_db.inc');
 
-page(_("Employee Asset Allocation"));
+page(_($help_context = 'Employee Asset Allocation'));
 
 /**
  * Get asset allocation status labels.

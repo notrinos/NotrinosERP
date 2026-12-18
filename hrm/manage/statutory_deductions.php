@@ -16,7 +16,7 @@ include_once($path_to_root . '/includes/ui.inc');
 include_once($path_to_root . '/hrm/includes/hrm_constants.inc');
 include_once($path_to_root . '/hrm/includes/db/statutory_db.inc');
 
-page(_("Statutory Deductions"));
+page(_($help_context = "Statutory Deductions"));
 
 simple_page_mode(false);
 

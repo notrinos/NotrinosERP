@@ -10,11 +10,25 @@
 	See the License here <http://www.gnu.org/licenses/gpl-3.0.html>.
 ***********************************************************************/
 class HrmApp extends application {
+	/** Keep the Advanced menu and the local guide on the same assistant policy. */
+	private function headcount_review_enabled() {
+		if (!\Notrinos\Core\AssistiveFeatures::enabled())
+			return false;
+		require_once __DIR__.'/payroll/payroll_assistant_operational_contract.inc';
+		return !pay_ai_001_force_disabled() && !pay_ai_001_company_opted_out();
+	}
+
 	/** Return the read-only guide to employee management and self service. */
 	function module_user_guide() {
 		$guide = [_('Human Resources'), _('Maintain employee records and use the authorized HR and payroll workflows.'), [
 			[_('Manage Employees'), 'hrm/manage/employees.php', 'SA_EMPLOYEE',
 				_('On the Personal tab, press Enter to move through the name fields. Reload the same browser tab to recover the saved employee ID, names and work email. Use Update Employee or Submit Employee Hire for Approval to finish.')],
+			[_('Change and verify employee identifiers'), 'hrm/manage/employees.php', ['SA_EMPLOYEE', 'SA_HRM_VIEW_IDENTITY_DETAILS', 'SA_HRM_VERIFY_IDENTITY_LINK'],
+				_('Select an existing employee. On Personal, use Identity / Tax Changes. Request verification after replacing an identifier. After independent approval, the final checker registers evidence and promotes the identifier.')],
+			[_('Change and verify bank details'), 'hrm/manage/employees.php', ['SA_EMPLOYEE', 'SA_HRM_VIEW_BANK_DETAILS', 'SA_HRM_CHANGE_BANK_DETAILS'],
+				_('Select an existing employee and open Personal. Under Banking, choose Change bank details. A different person requests verification. The final checker registers evidence and promotes the account.')],
+			[_('Manage bank payment election'), 'hrm/manage/employees.php', ['SA_EMPLOYEE', 'SA_HRM_VIEW_BANK_DETAILS', 'SA_HRM_MANAGE_PAYMENT_ELECTION'],
+				_('Select an existing employee. On Personal, choose Manage bank payment election under Banking. Check the currency and UTC start time. An approved election does not send money.')],
 			[_('Employee Directory'), 'hrm/inquiry/employee_directory.php', 'SA_EMPLOYEEREP',
 				_('Search by employee ID, first or last name, or email. Choose Apply Filter. Select Show Inactive to include inactive records and check the Inactive column.')],
 			[_('Import/Export Employees'), 'hrm/manage/import_employees.php', 'SA_IMPORTEMP',
@@ -37,8 +51,14 @@ class HrmApp extends application {
 				_('Select one employee and a change type, then choose Refresh. Check the effective date and compare the old and new values. Ask HR to review any mismatch.')],
 			[_('Employee Transactions'), 'hrm/inquiry/employee_trans_inquiry.php', 'SA_EMPLOYEETRANSVIEW',
 				_('Select an employee and choose Apply Filter. Check the pay period, loan date, installment due date or bank payment date on the matching tab. Ask Payroll to review any difference.')],
+			[_('Payslip Entry'), 'hrm/transactions/payslip.php?NewPayslip=Yes', 'SA_PAYSLIP',
+				_('Choose Generate Payslip Details to preview one employee. Stop there to review the figures. Process Payslip can post directly to the ledger without a separate approval request.')],
+			[_('Payment Advice'), 'hrm/transactions/employee_bank_entry.php?NewPayment=Yes', 'SA_EMPLOYEEPAYMENT',
+				_('Use Refresh to review a payslip. Process Payment can create a bank payment. Confirm the posting and check for an existing payment with Finance first.')],
 			[_('Payroll Processing'), 'hrm/transactions/payroll_process.php', 'SA_PAYROLL',
 				_('Check the dates and employee selection before using Process Payroll. Keep the run and period numbers. If the run failed, review the checkpoint with Payroll before starting another run.')],
+			[_('Payslip History'), 'hrm/inquiry/payslip_inquiry.php', 'SA_PAYSLIPINQUIRY',
+				_('Find a payslip by employee and date. Any overlap can include the whole payslip. Ask Payroll to confirm the dates, amounts and posting before using the result.')],
 			[_('Payroll Summary'), 'hrm/inquiry/payroll_summary.php', 'SA_PAYROLLSUMMARY',
 				_('Choose a status and use Apply Filter. Match the period ID and dates to the run. Check the figures against the payslips before relying on the totals.')],
 			[_('Payroll Approval'), 'hrm/transactions/payroll_approval.php', 'SA_PAYROLLAPPROVE',
@@ -61,6 +81,14 @@ class HrmApp extends application {
 				_('Choose the agreed establishment or leave the location Unassigned. After saving, check both Establishment and Status on the location row.')],
 			[_('HR Data Check'), 'hrm/manage/migration_validation.php', 'SA_HRSETTINGS',
 				_('Check the summary for errors, skipped checks and findings. Resolve blocking problems with the listed owner before importing or going live. Choose Re-run Validation after corrections.')],
+			[_('Statutory Deductions'), 'hrm/manage/statutory_deductions.php', 'SA_STATUTORY',
+				_('Check the salary base, employee and employer shares, limits and dates. Reopen the saved rule before using it in payroll.')],
+			[_('Tax Brackets'), 'hrm/manage/tax_brackets.php', 'SA_TAXBRACKET',
+				_('Check the income range and dates against existing brackets. Verify the fixed amount and rate with Payroll before saving.')],
+			[_('HR Settings'), 'hrm/manage/hr_settings.php', 'SA_HRSETTINGS',
+				_('Save Defaults with Update. On Working Days, check the hours for each day and choose Save Working Days. Reopen both tabs to check your changes.')],
+			[_('Holiday Calendar'), 'hrm/manage/holidays.php', 'SA_HOLIDAY',
+				_('For a one-day holiday, enter the same date twice. Check the dates, Recurring and Paid in the saved row before adding another holiday.')],
 			[_('Attendance Sheet'), 'hrm/transactions/attendance_sheet.php', 'SA_ATTENDANCE',
 				_('Choose the month and employee, then open one working day. Check the date and hours. Save or Discard before changing filters. Reopen the day to verify the entry.')],
 			[_('Attendance Entry'), 'hrm/transactions/attendance.php', 'SA_ATTENDANCE',
@@ -80,12 +108,91 @@ class HrmApp extends application {
 			[_('Overtime Approval'), 'hrm/transactions/overtime_approval.php', 'SA_OVERTIMEAPPROVE',
 				_('Check the reason and status on the row. Use Process to match the request ID, employee, date and hours before you approve or reject it.')],
 		]];
+		if (menu_profile_shows(MENU_PROFILE_STANDARD, menu_profile_current())) {
+			$guide[2][] = [_('Loan Types'), 'hrm/manage/loan_types.php', 'SA_LOANTYPE',
+				_('Confirm the limits and accounts with Finance. Reopen the saved type with Edit and check which types are available in Loan Request.')];
+			$guide[2][] = [_('Overtime Types'), 'hrm/manage/overtime_types.php', 'SA_OVERTIME',
+				_('Check the name and pay rate multiplier before saving. Verify the choice in Overtime Entry before anyone requests hours.')];
+		}
+		$advanced = menu_profile_shows(MENU_PROFILE_ADVANCED, menu_profile_current());
+		if ($advanced) {
+			$guide[2][] = [_('Recruitment'), 'hrm/manage/recruitment.php', 'SA_HRSETTINGS',
+				_('Check the openings before adding a job. Match the applicant to the right opening or choose General Pool. Check the saved row before adding another applicant.')];
+			$guide[2][] = [_('Work Shifts'), 'hrm/manage/work_shifts.php', 'SA_WORKSHIFT',
+				_('Enter start and end times, the break in minutes and the hours worked. Check the saved row and confirm employee assignments separately.')];
+			$guide[2][] = [_('Appraisals'), 'hrm/manage/appraisals.php', 'SA_EMPLOYEE',
+				_('Check the review period and score before choosing Add Appraisal. This can submit the appraisal immediately. Check the status and approval history before trying again.')];
+			$guide[2][] = [_('Asset Allocation'), 'hrm/manage/asset_allocation.php', 'SA_EMPLOYEE',
+				_('Match the employee, asset code and serial number. Add Allocation creates a new row. For a return, check the existing record with HR before adding anything.')];
+			$guide[2][] = [_('Deduction Codes'), 'hrm/manage/deduction_codes.php', 'SA_DEDUCTIONCODE',
+				_('Confirm the deduction name and account code with Finance. Check the saved row before leaving. Payroll sets the deduction amount separately.')];
+			$guide[2][] = [_('Document Types'), 'hrm/manage/doc_types.php', 'SA_DOCTYPE',
+				_('Choose a security class with HR. Check the notice period and required flag in the saved row. Manage individual documents on the employee record.')];
+			$guide[2][] = [_('End of Service Tiers'), 'hrm/manage/eos_calculation.php', 'SA_EOSCALC',
+				_('Compare the service years and both annual rates with the approved schedule. Check for overlapping tiers before you preview a separation.')];
+			$guide[2][] = [_('Employee Record Sync'), 'hrm/manage/employee_compatibility.php', ['SA_HRSETTINGS', 'SA_EMPLOYEE'],
+				_('Check the company, current mode and revision with your administrator. Rebuild from Owners applies to one employee. Compare and Apply Mode affects the whole company.')];
+			$guide[2][] = [_('Attendance Deduction Rules'), 'hrm/manage/attendance_deduction_rules.php', 'SA_ATTDEDUCTRULE',
+				_('Check absence ranges with Payroll before adding a rule. Both ends count. If two ranges cover the same absence, their deductions can add up.')];
+			$guide[2][] = [_('Payment Batch'), 'hrm/transactions/payment_batch.php', 'SA_PAYMENTBATCH',
+				_('Match the posted period to the unpaid payslips. Process Batch can create bank payments. Check with Finance before using it.')];
+		}
+		if ($advanced && isset($_SESSION['wa_current_user']->company) && \Notrinos\Payroll\PayrollPro::nativePayrollEnabled())
+			$guide[2][] = [_('Payroll Operations'), 'hrm/inquiry/payroll_operations.php', 'SA_HRMREPORTS',
+				_('Check whether payroll observations are available. If the request is unavailable, reopen Payroll Operations from the menu and ask Payroll to check access before starting another run.')];
 		if (isset($_SESSION['wa_current_user']->company) && \Notrinos\Core\CompanyWorkflows::pending('people'))
 			return $guide;
+		if ($advanced) {
+			$guide[2][] = [_('Confidential HR Cases'), 'hrm/manage/talent_confidential_cases.php', 'SA_HRSETTINGS',
+				_('Use the exact case ID to check your access. Keep names, titles and notes out of reference fields.')];
+			$guide[2][] = [_('Talent Skills & Certifications'), 'hrm/manage/talent_skills_certifications.php', 'SA_HRSETTINGS',
+				_('Register a skill or certification, keep its definition ID and use it to record evidence for one employee.')];
+			$guide[2][] = [_('Training Management'), 'hrm/manage/training.php', 'SA_HRSETTINGS',
+				_('Open Training to add a course. Select the employee and course separately, check the dates and cost, then submit the assignment for approval.')];
+			$guide[2][] = [_('Leave Policies'), 'hrm/manage/leave_policies.php', 'SA_HRM_MANAGE_LEAVE_POLICY',
+				_('Check the approved source, scope, dates and units before creating a permanent version. Check for overlapping policies before requesting leave.')];
+			$guide[2][] = [_('Benefit Adapters'), 'hrm/manage/benefit_adapters.php', 'SA_HRM_MANAGE_BENEFIT_PACK',
+				_('Confirm the adapter kind, effective dates and approved contract details before appending a version. A provider version also requires provider permission. Ask the benefits administrator to verify the saved version before using it.')];
+			$guide[2][] = [_('Benefit Governance'), 'hrm/manage/benefit_governance.php', 'SA_HRM_MANAGE_BENEFITS',
+				_('Confirm the legal entity and plan code before creating a plan. Check the version dates, eligibility rule and enrollment window separately. Ask the benefits administrator for the saved plan version ID.')];
+			$guide[2][] = [_('Benefit Contributions'), 'hrm/manage/benefit_contributions.php', 'SA_HRM_EXECUTE_BENEFIT_COSTING',
+				_('Check the plan version, dates and each fixed amount. A contribution receipt needs an active enrollment. Verify the receipt and the correct portion before opening arrears.')];
+			$guide[2][] = [_('Benefit Payroll Mapping'), 'hrm/manage/benefit_payroll_mapping.php', 'SA_HRM_MAP_BENEFIT_PAYROLL',
+				_('Check the legal entity, plan version and employee or employer portion with Payroll. Confirm the input or balance definition before saving a mapping.')];
+			$guide[2][] = [_('Benefit Provider Recovery'), 'hrm/manage/benefit_provider_reconciliation.php', 'SA_HRM_RECONCILE_BENEFIT_PROVIDER',
+				_('Match the provider operation to independent evidence. If the outcome is uncertain, keep it unresolved and check with the provider before retrying.')];
+			$guide[2][] = [_('Benefit Enrollment'), 'hrm/transactions/benefit_enrollment.php', 'SA_HRM_ENROLL_BENEFITS',
+				_('Confirm the assignment, plan, enrollment window and start date with the benefits administrator. Record Election once with its own idempotency key. The confirmation shows a checksum, not the enrollment ID.')];
+			$guide[2][] = [_('Benefit Life Event'), 'hrm/transactions/benefit_life_event.php', 'SA_HRM_ENROLL_BENEFITS',
+				_('Use the configured event type version ID for the plan. Check both dates and keep the request ID. If the type needs approval, another user decides in the Approval Dashboard.')];
+			$guide[2][] = [_('Execute Benefit Life Event'), 'hrm/transactions/benefit_life_event_execute.php', 'SA_HRM_EXECUTE_BENEFITS',
+				_('Check the request ID and its approval first. Someone other than the requester and the approver executes the life event. Keep the receipt checksum.')];
+			$guide[2][] = [_('Benefit Payroll Handoff'), 'hrm/transactions/benefit_payroll_handoff.php', 'SA_HRM_EXECUTE_BENEFIT_PAYROLL',
+				_('Confirm the contribution receipt, share and payroll period with Payroll before sending. The balance form records an existing payroll movement only.')];
+			$guide[2][] = [_('Compensation Go-Live Plan'), 'hrm/manage/compensation_cutover.php', 'SA_HRM_MIGRATE_COMPENSATION',
+				_('Record the opening pay details for review. After approval, a different planner needs the approved opening review ID to create the plan. Send the plan for a separate decision in the Approval Dashboard.')];
+			$guide[2][] = [_('Compensation Go-Live Execute'), 'hrm/manage/compensation_cutover_execute.php', 'SA_HRM_EXECUTE_COMPENSATION',
+				_('Confirm the approved plan ID and effective date with HR. Someone other than the plan creator and approver executes the plan. Verify the receipt with Payroll before any retry.')];
+			$guide[2][] = [_('Compensation Governance'), 'hrm/manage/compensation_governance.php', 'SA_HRM_MANAGE_COMPENSATION',
+				_('Confirm the grade, dates and pay limits before creating a range. Set the review and award dates separately. Verify the saved review cycle ID before entering its budget.')];
+			$guide[2][] = [_('Compensation Payroll Mapping'), 'hrm/manage/compensation_payroll_mapping.php', 'SA_HRM_MAP_COMPENSATION_PAYROLL',
+				_('Check the legal entity, currency, pay basis and dates with Payroll. Confirm the element version and input definition exist before saving a new mapping.')];
+			$guide[2][] = [_('Compensation Recovery'), 'hrm/manage/compensation_recovery.php', 'SA_HRM_RECOVER_COMPENSATION',
+				_('Compare the two base amounts for the assignment and date. Record the result against the latest reconciliation. A different person records evidence of recovery for a mismatch or quarantine.')];
+			$guide[2][] = [_('Compensation Award'), 'hrm/transactions/compensation_award.php', 'SA_HRM_MANAGE_COMPENSATION',
+				_('Confirm the current base pay, cycle and budget. Submit the new total for independent review and keep the command ID. Approval and execution are separate steps.')];
+			$guide[2][] = [_('Execute Compensation Award'), 'hrm/transactions/compensation_award_execute.php', 'SA_HRM_EXECUTE_COMPENSATION',
+				_('Use the approved command ID and the agreed execution key. A separate operator applies the award. Check the saved salary and receipt before handing it to Payroll.')];
+			$guide[2][] = [_('Compensation Payroll Handoff'), 'hrm/transactions/compensation_payroll_handoff.php', 'SA_HRM_EXECUTE_COMPENSATION_PAYROLL',
+				_('Confirm the award receipt and the pay period covering the effective date. Check the payroll relationship and mapping with Payroll. Sending an input requires payroll input permission as well.')];
+		}
 		$guide[2][] = [_('Employee Custom Fields'), 'hrm/manage/typed_attribute_values.php', ['SA_EMPLOYEE', 'SA_HRM_VIEW_TYPED_ATTRIBUTE_VALUE'],
 			_('Confirm the subject type and ID with HR, then choose Show Values. Ask HR before saving. If a saved value cannot be shown, do not submit it again.')];
 		$guide[2][] = [_('Headcount'), 'hrm/inquiry/headcount.php', 'SA_HRMREPORTS',
 			_('Choose As at date and Show by, then select Show Headcount. Suppressed means a count is hidden for privacy. Ask HR to check catalog coverage if the query is refused.')];
+		if ($advanced && $this->headcount_review_enabled())
+			$guide[2][] = [_('Assistive Headcount Review'), 'hrm/inquiry/pay_ai_assistant.php', 'SA_HRMREPORTS',
+				_('Compare company headcount on two different dates. Check the result before choosing a disposition and reason. Record Human Review saves a decision about the comparison only.')];
 		$guide[2][] = [_('Headcount Analytics Catalog'), 'hrm/manage/analytics_headcount_catalog.php', 'SA_HRMREPORTS',
 			_('Check the UTC dates before recording a review. A different authorized person must verify the review and approve it before HR can run Headcount.')];
 		$guide[2][] = [_('Employee Self Service'), 'hrm/ess/dashboard.php', 'SA_HRM_ESS_VIEW_SELF',
@@ -174,11 +281,8 @@ class HrmApp extends application {
 		}
 		if (isset($_SESSION['wa_current_user']->company) && \Notrinos\Payroll\PayrollPro::nativePayrollEnabled())
 			$this->add_lapp_function(1, _('Payroll &Operations'),       'hrm/inquiry/payroll_operations.php?',                  'SA_HRMREPORTS',       MENU_INQUIRY, MENU_PROFILE_ADVANCED);
-		if ($people && \Notrinos\Core\AssistiveFeatures::enabled()) {
-			require_once __DIR__.'/payroll/payroll_assistant_operational_contract.inc';
-			if (!pay_ai_001_force_disabled() && !pay_ai_001_company_opted_out())
-				$this->add_lapp_function(1, _('Assistive Headcount &Review'), 'hrm/inquiry/pay_ai_assistant.php?', 'SA_HRMREPORTS', MENU_INQUIRY, MENU_PROFILE_ADVANCED);
-		}
+		if ($people && $this->headcount_review_enabled())
+			$this->add_lapp_function(1, _('Assistive Headcount &Review'), 'hrm/inquiry/pay_ai_assistant.php?', 'SA_HRMREPORTS', MENU_INQUIRY, MENU_PROFILE_ADVANCED);
 
 		$this->add_rapp_function(1, _('Employee &Directory'),       'hrm/inquiry/employee_directory.php?',                 'SA_EMPLOYEEREP',      MENU_INQUIRY);
 		$this->add_rapp_function(1, _('Employee &History'),         'hrm/inquiry/employee_history.php?',                   'SA_EMPHISTORY',       MENU_INQUIRY, MENU_PROFILE_STANDARD);
