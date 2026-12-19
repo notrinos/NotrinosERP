@@ -31,8 +31,12 @@ function get_reports() {
 		$paths = array($path_to_root.'/reporting/', company_path(). '/reporting/');
 		$reports = array('' => _('Default printing destination'));
 
-		foreach($paths as $dirno => $path) {
+		foreach($paths as $path) {
+			if (!is_dir($path))
+				continue;
 			$repdir = opendir($path);
+			if ($repdir === false)
+				continue;
 			while(false !== ($fname = readdir($repdir))) {
 				// reports have filenames in form rep(repid).php 
 				// where repid must contain at least one digit (reports_main.php is not ;)
@@ -50,7 +54,7 @@ function get_reports() {
 					$reports[$repno] = $title;
 				}
 			}
-			closedir();
+			closedir($repdir);
 		}
 		ksort($reports);
 		$_SESSION['reports'] = $reports;

@@ -17,7 +17,7 @@ include($path_to_root.'/includes/session.inc');
 page(_($help_context = 'Payment Terms'));
 
 include($path_to_root.'/includes/ui.inc');
-include($path_to_root.'/admin/db/payment_terms_entity.inc');
+include_once($path_to_root.'/admin/db/payment_terms_entity.inc');
 
 simple_page_mode(true);
 

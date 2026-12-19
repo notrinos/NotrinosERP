@@ -61,12 +61,12 @@ function add_to_order(&$order, $new_item, $new_item_qty, $price, $discount, $des
 
 //---------------------------------------------------------------------------------
 
-function get_customer_details_to_order(&$order, $customer_id, $branch_id) {
+function get_customer_details_to_order(&$order, $customer_id, $branch_id, $customer = null) {
 	global $SysPrefs;
 	
 	$ret_error = '';
 
-	$myrow = get_customer_to_order($customer_id);
+	$myrow = $customer ?? get_customer_to_order($customer_id);
 
 	if ($myrow['dissallow_invoices'] == 1)
 		$ret_error = _('The selected customer account is currently on hold. Please contact the credit control personnel to discuss.');
@@ -332,9 +332,17 @@ function display_order_header(&$order, $editable, $date_text) {
 
 		customer_branches_list_row(_('Branch:'), $_POST['customer_id'], 'branch_id', null, false, true, true, true);
 
+		// A listed customer may be missing the credit status or price list required by the order.
+		$has_branch = get_post('branch_id', '') != '';
+		$customer = $has_branch ? get_customer_to_order($_POST['customer_id']) : false;
+		if ($has_branch && !$customer) {
+			end_outer_table(1);
+			return _('Check the credit status and price list for the selected customer before entering an order.');
+		}
+
 		if( ($order->customer_id != get_post('customer_id', -1)) || ($order->Branch != get_post('branch_id', -1)) || list_updated('customer_id')) {
 
-			if (!isset($_POST['branch_id']) || $_POST['branch_id'] == '') {
+			if (!$has_branch) {
 				// ignore errors on customer search box call
 				if ($_POST['customer_id'] == '')
 					$customer_error = _('No customer found for entered text.');
@@ -346,7 +354,7 @@ function display_order_header(&$order, $editable, $date_text) {
 			else {
 				$old_order = (PHP_VERSION < 5) ? $order : clone $order;
 
-				$customer_error = get_customer_details_to_order($order, $_POST['customer_id'], $_POST['branch_id']);
+				$customer_error = get_customer_details_to_order($order, $_POST['customer_id'], $_POST['branch_id'], $customer);
 				$_POST['Location'] = $order->Location;
 				$_POST['deliver_to'] = $order->deliver_to;
 				$_POST['delivery_address'] = $order->delivery_address;
@@ -401,11 +409,8 @@ function display_order_header(&$order, $editable, $date_text) {
 			}
 			set_global_customer($_POST['customer_id']);
 		} // changed branch
-		else {
-			$row = get_customer_to_order($_POST['customer_id']);
-			if ($row && $row['dissallow_invoices'] == 1)
-				$customer_error = _('The selected customer account is currently on hold. Please contact the credit control personnel to discuss.');
-		}
+		elseif ($customer && $customer['dissallow_invoices'] == 1)
+			$customer_error = _('The selected customer account is currently on hold. Please contact the credit control personnel to discuss.');
 	}
 
 	ref_row(_('Reference').':', 'ref', _('Reference number unique for this document type'), null, '', $order->trans_type, array('date' => @$_POST['OrderDate']));

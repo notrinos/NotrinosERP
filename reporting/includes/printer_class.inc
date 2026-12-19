@@ -22,6 +22,17 @@ class remote_printer {
 		$this->timeout = $timeout;
 		$this->queue = $queue;
 	}
+
+	/** LPD accepts a command with a single NUL byte. A closed connection is not an acknowledgement. */
+	private static function read_acknowledgement($stream, $error) {
+		$ack = fread($stream, 1);
+		if ($ack === "\0")
+			return '';
+		if ($ack === false || $ack === '')
+			return $error;
+		return $error.' ('.ord($ack).')';
+	}
+
 	//
 	//	Send file to remote network printer.
 	// 
@@ -44,10 +55,10 @@ class remote_printer {
 		$job = $_SESSION['print_job']++;
 			//Set printer to receive file
 		fwrite($stream, chr(2).$queue."\n");
-		$ack = fread($stream, 1);
-		if ($ack != 0) {
+		$error = self::read_acknowledgement($stream, _('Printer does not acept the job'));
+		if ($error !== '') {
 			fclose($stream);
-			return _('Printer does not acept the job').' ('.ord($ack).')';
+			return $error;
 		}
 			
 		// Send Control file.
@@ -55,25 +66,26 @@ class remote_printer {
 		$ctrl = "H".$server."\nP". substr($_SESSION["wa_current_user"]->loginname,0,31) 
 			."\nfdfA".$job.$server."\n";
 		fwrite($stream, chr(2).strlen($ctrl)." cfA".$job.$server."\n");
-		$ack = fread($stream, 1);
-		if ($ack != 0) {
+		$error = self::read_acknowledgement($stream, _('Error sending print job control file'));
+		if ($error !== '') {
 			fclose($stream);
-			return _('Error sending print job control file').' ('.ord($ack).')';
+			return $error;
 		}
 		   
 		fwrite($stream, $ctrl.chr(0)); //Write null to indicate end of stream
-		$ack = fread($stream, 1);
-		if ($ack != 0) {
+		$error = self::read_acknowledgement($stream, _('Print control file not accepted'));
+		if ($error !== '') {
 			fclose($stream);
-			return _('Print control file not accepted').' ('.ord($ack).')';
+			return $error;
 		}
 					   
 		$data = fopen($fname, "rb");    
 		fwrite($stream, chr(3).filesize($fname)." dfA".$job.$server."\n");
-		$ack = fread($stream, 1);
-		if ($ack != 0) {
+		$error = self::read_acknowledgement($stream, _('Cannot send report to printer'));
+		if ($error !== '') {
+			fclose($data);
 			fclose($stream);
-			return _('Cannot send report to printer').' ('.ord($ack).')';
+			return $error;
 		}
 				
 		while(!feof($data)){
@@ -81,10 +93,11 @@ class remote_printer {
 				break;
 		}
 		fwrite($stream, chr(0)); //Write null to indicate end of stream
-		$ack = fread($stream, 1);
-		if ($ack != 0) {
+		$error = self::read_acknowledgement($stream, _('No ack after report printout'));
+		if ($error !== '') {
+			fclose($data);
 			fclose($stream);
-			return _('No ack after report printout').' ('.ord($ack).')';
+			return $error;
 		}
 			 
 		fclose($data);                
