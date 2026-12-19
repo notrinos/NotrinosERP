@@ -900,7 +900,7 @@ if ($current_tab == 'history') {
 	// Generate invoice section
 	echo '<div style="background:#f8f9fa;border:1px solid #dee2e6;border-radius:6px;padding:15px;margin-bottom:20px;">';
 	echo '<h4>' . _('Generate Consignment Invoice') . '</h4>';
-	echo '<p style="color:#666;margin-bottom:10px;">' . _('Create a consolidated AP invoice for all consumed consignment stock in a date range.') . '</p>';
+	echo '<p style="color:#666;margin-bottom:10px;">' . _('Each consumption is billed to the supplier when it is posted. Generate Invoice bills only consumed stock in the date range that no supplier invoice covers yet.') . '</p>';
 
 	start_form();
 	start_table(TABLESTYLE_NOBORDER);

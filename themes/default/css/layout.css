@@ -80,6 +80,10 @@
 	color: #1f2328;
 }
 
+.modern-header-search .modern-header-search-input:focus-visible {
+	outline: none;
+}
+
 .modern-header-search-input::placeholder {
 	color: #656d76;
 }

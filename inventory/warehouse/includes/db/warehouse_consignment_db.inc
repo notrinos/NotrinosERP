@@ -286,6 +286,16 @@ function consume_consignment_stock($consignment_id, $qty, $date_, $memo = '')
 
 	begin_transaction();
 
+	// Re-check under the row lock: a concurrent consumption or return may have taken the quantity since it was read.
+	$on_hand = lock_consignment_quantity_on_hand($consignment_id);
+	if ($on_hand === false || $qty > $on_hand) {
+		cancel_transaction();
+		display_error(sprintf(_('Cannot consume %s — only %s on hand.'),
+			number_format2($qty, get_qty_dec($record['stock_id'])),
+			number_format2($on_hand === false ? 0 : $on_hand, get_qty_dec($record['stock_id']))));
+		return false;
+	}
+
 	$stock_id = $record['stock_id'];
 	$supplier_id = $record['supplier_id'];
 	$unit_cost = $record['unit_cost'];
@@ -389,10 +399,11 @@ function consume_consignment_stock($consignment_id, $qty, $date_, $memo = '')
 		$reference, $reference, $total_cost, 0, 0,
 		'Could not create consignment consumption AP entry');
 
-	// 5. Log movement
+	// 5. Log movement. The consumption is billed by its own supplier invoice, so the movement is recorded as
+	// invoiced by it and a later consolidated invoice cannot bill it a second time.
 	add_consignment_movement($consignment_id, 'consume', $qty, $date_,
 		sprintf(_('Consumed %s units — GL adj #%s, AP inv #%s'), $qty, $adj_no, $trans_no),
-		$trans_no, $memo);
+		$trans_no, $memo, $trans_no);
 
 	add_audit_trail(ST_INVADJUST, $adj_no, $date_);
 
@@ -443,6 +454,16 @@ function return_consignment_stock($consignment_id, $qty, $date_, $memo = '')
 
 	begin_transaction();
 
+	// Re-check under the row lock: a concurrent consumption or return may have taken the quantity since it was read.
+	$on_hand = lock_consignment_quantity_on_hand($consignment_id);
+	if ($on_hand === false || $qty > $on_hand) {
+		cancel_transaction();
+		display_error(sprintf(_('Cannot return %s — only %s on hand.'),
+			number_format2($qty, get_qty_dec($record['stock_id'])),
+			number_format2($on_hand === false ? 0 : $on_hand, get_qty_dec($record['stock_id']))));
+		return false;
+	}
+
 	// Update consignment record
 	$sql = "UPDATE " . TB_PREF . "wh_consignment_stock
 		SET qty_on_hand = qty_on_hand - " . db_escape($qty) . "
@@ -492,16 +513,17 @@ function return_consignment_stock($consignment_id, $qty, $date_, $memo = '')
  * @param string $description    Movement description
  * @param int    $reference_no   Reference transaction number (nullable)
  * @param string $memo           Additional notes
+ * @param int    $invoice_trans_no Supplier invoice that already bills this movement (nullable: not invoiced)
  * @return int Movement ID
  */
-function add_consignment_movement($consignment_id, $movement_type, $qty, $date_, $description = '', $reference_no = null, $memo = '')
+function add_consignment_movement($consignment_id, $movement_type, $qty, $date_, $description = '', $reference_no = null, $memo = '', $invoice_trans_no = null)
 {
 	$date_sql = date2sql($date_);
 
 	// Ensure the movements table exists — use a simple table
 	// We store movements in a generic structure
 	$sql = "INSERT INTO " . TB_PREF . "wh_consignment_movements
-		(consignment_id, movement_type, qty, movement_date, description, reference_no, memo, created_by)
+		(consignment_id, movement_type, qty, movement_date, description, reference_no, memo, invoiced, invoice_trans_no, created_by)
 		VALUES ("
 		. db_escape($consignment_id) . ", "
 		. db_escape($movement_type) . ", "
@@ -510,10 +532,28 @@ function add_consignment_movement($consignment_id, $movement_type, $qty, $date_,
 		. db_escape($description) . ", "
 		. ($reference_no !== null ? db_escape($reference_no) : "NULL") . ", "
 		. db_escape($memo) . ", "
+		. ($invoice_trans_no !== null ? "1, " . db_escape($invoice_trans_no) : "0, NULL") . ", "
 		. db_escape($_SESSION['wa_current_user']->user) . ")";
 
 	db_query($sql, 'Could not insert consignment movement');
 	return db_insert_id();
+}
+
+/**
+ * Lock a consignment stock record for the rest of the current transaction and return its quantity on hand.
+ *
+ * Writers that reduce the quantity call this after begin_transaction() and validate against the returned value,
+ * so two concurrent consumptions or returns cannot both pass a check made on a quantity read earlier.
+ *
+ * @param int $consignment_id Consignment stock record ID
+ * @return float|false Quantity on hand, or false when the record does not exist
+ */
+function lock_consignment_quantity_on_hand($consignment_id)
+{
+	$sql = "SELECT qty_on_hand FROM " . TB_PREF . "wh_consignment_stock
+		WHERE id = " . db_escape($consignment_id) . " FOR UPDATE";
+	$row = db_fetch(db_query($sql, 'Could not lock consignment stock record'));
+	return $row ? (float)$row['qty_on_hand'] : false;
 }
 
 /**
@@ -641,8 +681,14 @@ function get_consignment_qty_on_hand($stock_id, $supplier_id)
 // =====================================================================
 
 /**
- * Generate a consolidated supplier invoice for all consumed consignment stock
- * within a date range that hasn't been invoiced yet.
+ * Generate a consolidated supplier invoice for consumed consignment stock within a date range that no supplier
+ * document bills yet.
+ *
+ * Every consumption posted by consume_consignment_stock() is billed by its own supplier invoice, which the movement
+ * names in reference_no and, since that invoice is written in the same transaction, in invoice_trans_no. Such a
+ * movement is never billed again here, including one recorded before invoice_trans_no was set (invoiced = 0 with
+ * reference_no naming the supplier's invoice). The candidate movements are locked, so two concurrent runs cannot
+ * both bill the same movement, and only the locked movements are marked as invoiced.
  *
  * @param int    $supplier_id Supplier ID
  * @param string $from_date   Start date (display format)
@@ -654,18 +700,22 @@ function generate_consignment_invoice($supplier_id, $from_date, $to_date)
 	$from_sql = date2sql($from_date);
 	$to_sql = date2sql($to_date);
 
-	// Find consumed movements not yet invoiced
-	$sql = "SELECT cm.consignment_id, cm.qty, cs.stock_id, cs.unit_cost,
-			sm.description AS item_name,
+	begin_transaction();
+
+	// Consumed movements of this supplier that no supplier document bills yet, locked until the commit.
+	$sql = "SELECT cm.id, cm.consignment_id, cm.qty, cs.stock_id, cs.unit_cost,
 			(cm.qty * cs.unit_cost) AS line_total
 		FROM " . TB_PREF . "wh_consignment_movements cm
 		JOIN " . TB_PREF . "wh_consignment_stock cs ON cm.consignment_id = cs.id
-		LEFT JOIN " . TB_PREF . "stock_master sm ON cs.stock_id = sm.stock_id
 		WHERE cm.movement_type = 'consume'
 		AND cs.supplier_id = " . db_escape($supplier_id) . "
 		AND cm.movement_date BETWEEN '" . $from_sql . "' AND '" . $to_sql . "'
 		AND cm.invoiced = 0
-		ORDER BY cm.movement_date, cm.id";
+		AND NOT EXISTS (SELECT 1 FROM " . TB_PREF . "supp_trans st
+			WHERE st.type = " . ST_SUPPINVOICE . " AND st.trans_no = cm.reference_no
+			AND st.supplier_id = cs.supplier_id)
+		ORDER BY cm.movement_date, cm.id
+		FOR UPDATE";
 
 	$result = db_query($sql, 'Could not get uninvoiced consignment consumption');
 
@@ -676,16 +726,15 @@ function generate_consignment_invoice($supplier_id, $from_date, $to_date)
 	while ($row = db_fetch($result)) {
 		$lines[] = $row;
 		$total += $row['line_total'];
-		$movement_ids[] = $row['consignment_id'];
+		$movement_ids[] = (int)$row['id'];
 	}
 
 	if (empty($lines)) {
+		cancel_transaction();
 		return false;
 	}
 
-	begin_transaction();
-
-	// Create supplier invoice
+	// Create supplier invoice (write_supp_trans records its audit trail entry)
 	$reference = 'CONSIGN-INV-' . $supplier_id . '-' . date('Ymd');
 	$due_date = add_days($to_date, 30);
 
@@ -693,19 +742,11 @@ function generate_consignment_invoice($supplier_id, $from_date, $to_date)
 		$reference, $reference, $total, 0, 0,
 		'Could not create consignment invoice');
 
-	// Mark movements as invoiced
+	// Mark exactly the locked movements as invoiced
 	$sql = "UPDATE " . TB_PREF . "wh_consignment_movements
 		SET invoiced = 1, invoice_trans_no = " . db_escape($trans_no) . "
-		WHERE movement_type = 'consume'
-		AND movement_date BETWEEN '" . $from_sql . "' AND '" . $to_sql . "'
-		AND invoiced = 0
-		AND consignment_id IN (
-			SELECT id FROM " . TB_PREF . "wh_consignment_stock
-			WHERE supplier_id = " . db_escape($supplier_id) . "
-		)";
+		WHERE id IN (" . implode(',', $movement_ids) . ")";
 	db_query($sql, 'Could not mark consignment movements as invoiced');
-
-	add_audit_trail(ST_SUPPINVOICE, $trans_no, $to_date);
 
 	commit_transaction();
 
