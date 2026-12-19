@@ -2039,12 +2039,6 @@ function process_delivery_tracking_and_wms($delivery, $delivery_no, $date_, $loc
 	if ($wms_settings)
 		$is_wms = true;
 
-	$delivery_source_reference = '';
-	if (isset($delivery->reference) && is_scalar($delivery->reference))
-		$delivery_source_reference = trim((string)$delivery->reference);
-	if ($delivery_source_reference === '')
-		$delivery_source_reference = sprintf(_('Delivered via DN #%d'), (int)$delivery_no);
-
 	foreach ($delivery->line_items as $line_no => $delivery_line) {
 		if ($delivery_line->qty_dispatched == 0)
 			continue;
@@ -2311,22 +2305,8 @@ function process_delivery_tracking_and_wms($delivery, $delivery_no, $date_, $loc
 					'batch_id' => $alloc_batch_id,
 					'serial_id' => null,
 				);
-
-				add_stock_move(
-					ST_CUSTDELIVERY,
-					$stock_id,
-					$delivery_no,
-					$location,
-					$date_,
-					$delivery_source_reference,
-					-$pick_qty,
-					0,
-					0,
-					$from_bin_id,
-					null,
-					null,
-					$alloc_batch_id
-				);
+				// write_sales_delivery() already wrote this line's one stock movement, with its cost and
+				// price. The bin allocation only moves the quantity out of the bin.
 			}
 		}
 
