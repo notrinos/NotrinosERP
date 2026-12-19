@@ -132,6 +132,37 @@ function get_diff_in_home_currency($supplier, $old_date, $date, $amount1, $amoun
 	
 	return $diff;
 }
+
+/**
+ * Lock the receipt lines of a supplier invoice and refuse a quantity above what is still to be invoiced.
+ *
+ * The invoice form reads the received and invoiced quantities when a line is added, so another
+ * invoice can bill the same receipt before this one is processed. The form's rule is repeated here
+ * against the stored receipt rows, which stay locked until the invoice commits. It uses the same
+ * setting and allowance as the form: check_qty_charged_vs_del_qty and the over-charge percentage.
+ *
+ * @param supp_trans $supp_trans Invoice cart. Call inside the posting transaction, after a reentered invoice is voided.
+ * @return string|null Error message for the first line over the limit, or null when every line fits.
+ */
+function supplier_invoice_receipt_quantity_refusal($supp_trans) {
+	global $SysPrefs;
+
+	if ((int)$supp_trans->trans_type != ST_SUPPINVOICE || !is_object($SysPrefs)
+		|| empty($SysPrefs->check_qty_charged_vs_del_qty))
+		return null;
+	$margin = method_exists($SysPrefs, 'over_charge_allowance') ? (float)$SysPrefs->over_charge_allowance() : 0;
+	foreach ($supp_trans->grn_items as $entered_grn) {
+		$sql = "SELECT qty_recd, quantity_inv FROM ".TB_PREF."grn_items WHERE id=".db_escape($entered_grn->id)." FOR UPDATE";
+		$row = db_fetch(db_query($sql, 'The received quantity of the invoiced item could not be checked'));
+		if (!$row)
+			return sprintf(_('The received item %s is no longer available for invoicing.'), $entered_grn->item_code);
+		$remaining = (float)$row['qty_recd'] - (float)$row['quantity_inv'];
+		if (floatcmp($entered_grn->this_quantity_inv, $remaining * (1 + $margin / 100)) > 0)
+			return sprintf(_('Item %s has only %s still to be invoiced on its receipt. Another invoice may have billed it after this invoice was opened. Start the invoice again to see the current quantities.'),
+				$entered_grn->item_code, number_format2($remaining, get_qty_dec($entered_grn->item_code)));
+	}
+	return null;
+}
 //----------------------------------------------------------------------------------------
 
 /** Capture approved invoice inputs while excluding the generated transaction number. */
@@ -252,6 +283,13 @@ function add_supp_invoice(&$supp_trans, $options = array()) {
 	}
 	else
 		$allocs = get_po_prepayments($supp_trans);
+
+	$quantity_refusal = supplier_invoice_receipt_quantity_refusal($supp_trans);
+	if ($quantity_refusal !== null) {
+		cancel_transaction();
+		display_error($quantity_refusal);
+		return false;
+	}
 
 	add_new_exchange_rate($supp_trans->currency, $supp_trans->tran_date, $supp_trans->ex_rate);
 
