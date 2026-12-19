@@ -19,6 +19,7 @@
  */
 $page_security = 'SA_DIMTRANSVIEW';
 $path_to_root = '..';
+$help_context = 'Dimensions'; // The session can refuse access before the page selects its own topic.
 include_once($path_to_root.'/includes/session.inc');
 
 // DIM-NAM-002: the help key keeps its old value so the existing help page still opens.

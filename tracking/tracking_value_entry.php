@@ -11,6 +11,7 @@
 ***********************************************************************/
 $page_security = 'SA_DIMENSION';
 $path_to_root = '..';
+$help_context = 'Dimensions'; // The session can refuse access before the page selects its own topic.
 include_once($path_to_root.'/includes/session.inc');
 
 include_once($path_to_root.'/includes/date_functions.inc');

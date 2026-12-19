@@ -372,6 +372,9 @@ function db_install_schema_ready(string $schema, string $prefix, bool $requireTr
 /**
  * Returns post-import constraint queries for installation SQL files.
  *
+ * A chart of accounts package (sql/chart_<name>/<file>.sql) is built from sql/en_US-new.sql, so it takes the
+ * install constraints of en_US-new.sql from the map in its parent folder.
+ *
  * @param string $filename Imported SQL file path.
  * @param array $connection Database connection settings.
  * @param bool $init Whether table prefixes should be rewritten.
@@ -379,6 +382,11 @@ function db_install_schema_ready(string $schema, string $prefix, bool $requireTr
  */
 function db_get_import_constraint_queries($filename, $connection, $init) {
 	$constraint_map_file = dirname($filename).'/install_constraints.php';
+	$basename = basename($filename);
+	if (!is_file($constraint_map_file) && strpos(basename(dirname($filename)), 'chart_') === 0) {
+		$constraint_map_file = dirname(dirname($filename)).'/install_constraints.php';
+		$basename = 'en_US-new.sql';
+	}
 	if (!is_file($constraint_map_file))
 		return array();
 
@@ -386,7 +394,6 @@ function db_get_import_constraint_queries($filename, $connection, $init) {
 	if (!is_array($constraint_map))
 		return array();
 
-	$basename = basename($filename);
 	if (!isset($constraint_map[$basename]) || !is_array($constraint_map[$basename]))
 		return array();
 

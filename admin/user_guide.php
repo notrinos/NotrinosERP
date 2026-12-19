@@ -30,6 +30,9 @@ if ($guide !== null && $current === null)
 $help_context = $current ? match ($guide) {
 	'orders' => 'Quote to Cash',
 	'AP' => 'Purchase to Payment',
+	'stock' => 'Inventory Operations',
+	'manuf' => 'Manufacturing',
+	'assets' => 'Fixed Assets',
 	'hrm' => 'Human Resources',
 	'system' => 'Setup',
 	'store' => 'App Store',

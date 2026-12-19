@@ -12,6 +12,7 @@
 $page_security = 'SA_WORKORDERANALYTIC';
 $path_to_root = '../..';
 include($path_to_root.'/includes/db_pager.inc');
+$help_context = 'Manufacturing'; // Help on access denial, before the page selects its own topic.
 include($path_to_root.'/includes/session.inc');
 
 page(_($help_context = 'Inventory Item Where Used Inquiry'));

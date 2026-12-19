@@ -11,6 +11,7 @@
 ***********************************************************************/
 $page_security = 'SA_WORKORDERCOST';
 $path_to_root = '../..';
+$help_context = 'Manufacturing'; // Help on access denial, before the page selects its own topic.
 include_once($path_to_root.'/includes/session.inc');
 
 page(_($help_context = 'Costed Bill Of Material Inquiry'));

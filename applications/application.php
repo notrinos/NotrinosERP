@@ -176,6 +176,8 @@ class application {
 	public $menu_profile;
 	/** @var int[] Entries the menu profile left out, by module index. */
 	public $menu_profile_hidden = array();
+	/** @var bool[] Links of the entries the menu profile left out, keyed without a trailing ?; kept after tidying. */
+	public $menu_profile_hidden_links = array();
 	
 	function __construct($id, $name, $enabled=true) {
 		$this->id = $id;
@@ -207,6 +209,8 @@ class application {
 	function add_lapp_function($level, $label, $link='', $access='SA_OPEN', $category='', $profile=MENU_PROFILE_SIMPLE) {
 		if ($this->menu_profile_keeps($level, $profile))
 			$this->modules[$level]->lappfunctions[] = new app_function($label, $link, $access, $category);
+		else
+			$this->menu_profile_hidden_links[rtrim($link, '?')] = true;
 	}
 	
 	/**
@@ -215,6 +219,8 @@ class application {
 	function add_rapp_function($level, $label, $link='', $access='SA_OPEN', $category='', $profile=MENU_PROFILE_SIMPLE) {
 		if ($this->menu_profile_keeps($level, $profile))
 			$this->modules[$level]->rappfunctions[] = new app_function($label, $link, $access, $category);
+		else
+			$this->menu_profile_hidden_links[rtrim($link, '?')] = true;
 	}
 
 	/**
