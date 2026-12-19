@@ -12,6 +12,7 @@
 $page_security = 'SA_BANKTRANSFER';
 $path_to_root = '..';
 
+$help_context = 'General Ledger'; // Help on access denial, before the page selects its own topic.
 include_once($path_to_root.'/includes/session.inc');
 
 include_once($path_to_root.'/includes/date_functions.inc');
@@ -78,7 +79,10 @@ function gl_payment_controls($trans_no) {
 			$_POST['FromBankAccount'] = $from_trans['bank_act'];
 			$_POST['ToBankAccount'] = $to_trans['bank_act'];
 			$_POST['target_amount'] = price_format($to_trans['amount']);
-			$_POST['amount'] = price_format(-$from_trans['amount']);
+			// The source bank row holds amount plus charge: show them separately so a save keeps the charge.
+			$charge = get_bank_transfer_charge($trans_no, $from_trans, $to_trans);
+			$_POST['amount'] = price_format(-$from_trans['amount'] - $charge);
+			$_POST['charge'] = price_format($charge);
 			$_POST['dimension_id'] = $to_trans['dimension_id'];
 			$_POST['dimension2_id'] = $to_trans['dimension2_id'];
 		}
@@ -277,6 +281,11 @@ if (!$trans_no && isset($_POST['_trans_no']))
 	$trans_no = $_POST['_trans_no'];
 if (!$trans_no && isset($_GET['trans_no']))
 	$trans_no = $_GET['trans_no'];
+
+// Modifying replaces the transfer: only its creator, or a user who may edit other users'
+// transactions, may open or submit it, and never once it is closed.
+if ($trans_no)
+	check_is_editable(ST_BANKTRANSFER, $trans_no);
 
 if (isset($_POST['submit'])) {
 	if (check_valid_entries($trans_no) == true)

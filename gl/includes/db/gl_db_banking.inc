@@ -312,6 +312,51 @@ function check_bank_transfer($trans_no, $from_account, $to_account, $date_, $amo
 	return $problemTransaction;
 }
 
+/**
+ * Return the bank charge of a posted bank transfer in the source bank account's currency.
+ *
+ * The bank rows do not store the charge: the source row holds the amount plus the charge. The
+ * charge is read back from the transfer's own GL rows and converted back at the rate the source
+ * bank leg was posted with, so an edit form can show the amount and charge that were entered.
+ * add_bank_transfer() writes the charge with the same memo as the bank legs, while the automatic
+ * exchange variance and rounding rows carry their own memo, so the charge is told apart even when
+ * the charge and exchange difference accounts are the same.
+ *
+ * @param int   $trans_no   Bank transfer number.
+ * @param array $from_trans Source bank_trans row (negative amount).
+ * @param array $to_trans   Destination bank_trans row.
+ * @return float Charge in the source account currency; 0 when the transfer has none.
+ */
+function get_bank_transfer_charge($trans_no, $from_trans, $to_trans) {
+	$from_gl_account = get_bank_gl_account($from_trans['bank_act']);
+	$to_gl_account = get_bank_gl_account($to_trans['bank_act']);
+
+	$sql = "SELECT account, memo_, amount FROM ".TB_PREF."gl_trans
+		WHERE type=".ST_BANKTRANSFER." AND type_no=".db_escape($trans_no);
+	$result = db_query($sql, 'could not read the GL rows of a bank transfer');
+
+	$rows = array();
+	$from_home = 0;
+	$transfer_memo = null;
+	while ($row = db_fetch($result)) {
+		$rows[] = $row;
+		if ($row['account'] == $from_gl_account && $row['amount'] < 0) {
+			$from_home += $row['amount'];
+			$transfer_memo = $row['memo_'];
+		}
+	}
+	$charge_home = 0;
+	foreach ($rows as $row)
+		if ($row['account'] != $from_gl_account && $row['account'] != $to_gl_account
+			&& $row['amount'] > 0 && $row['memo_'] === $transfer_memo)
+			$charge_home += $row['amount'];
+
+	if ($charge_home <= 0 || $from_home >= 0)
+		return 0;
+
+	return round2($charge_home * -$from_trans['amount'] / -$from_home, user_price_dec());
+}
+
 function update_bank_transfer($trans_no, $from_account, $to_account, $date_, $amount, $ref, $memo_, $dim1, $dim2, $charge=0, $target_amount=0) {
 	begin_transaction();
 	delete_comments(ST_BANKTRANSFER, $trans_no);
