@@ -21,7 +21,9 @@ $path_to_root = '..';
 $page_security = 'SA_SALESORDER';
 
 include_once($path_to_root . '/sales/includes/cart_class.inc');
+$help_context = 'Sales'; // Help on access denial, before the page selects its own topic.
 include_once($path_to_root . '/includes/session.inc');
+unset($help_context); // The page chooses its own topic below.
 include_once($path_to_root . '/sales/includes/sales_ui.inc');
 include_once($path_to_root . '/sales/includes/ui/sales_order_ui.inc');
 include_once($path_to_root . '/sales/includes/sales_db.inc');

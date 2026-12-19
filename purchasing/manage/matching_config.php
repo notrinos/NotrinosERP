@@ -13,6 +13,7 @@
 $page_security = 'SA_PURCHMATCHCONFIG';
 $path_to_root = '../..';
 
+$help_context = 'Purchases'; // Help on access denial, before the page selects its own topic.
 include_once($path_to_root . '/includes/session.inc');
 include_once($path_to_root . '/includes/ui.inc');
 include_once($path_to_root . '/includes/ui/ui_lists.inc');

@@ -11,6 +11,7 @@
 ***********************************************************************/
 $page_security = 'SA_SRECURRENT';
 $path_to_root = '../..';
+$help_context = 'Sales'; // Help on access denial, before the page selects its own topic.
 include($path_to_root . '/includes/session.inc');
 include($path_to_root . '/includes/ui.inc');
 include_once($path_to_root . '/sales/includes/sales_db.inc');

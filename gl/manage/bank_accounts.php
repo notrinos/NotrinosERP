@@ -12,6 +12,7 @@
 $page_security = 'SA_BANKACCOUNT';
 $path_to_root = '../..';
 include($path_to_root.'/includes/db_pager.inc');
+$help_context = 'General Ledger'; // Help on access denial, before the page selects its own topic.
 include($path_to_root.'/includes/session.inc');
 
 $js = "";

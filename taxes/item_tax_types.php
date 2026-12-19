@@ -12,6 +12,7 @@
 $page_security = 'SA_ITEMTAXTYPE';
 $path_to_root = '..';
 
+$help_context = 'Setup'; // Help on access denial, before the page selects its own topic.
 include($path_to_root . '/includes/session.inc');
 
 page(_($help_context = 'Item Tax Types')); 

@@ -12,6 +12,7 @@
 $page_security = 'SA_PURCHASEPRICING';
 $path_to_root = @$_GET['page_level'] == 1 ? '../..' : '..';
 
+$help_context = 'Inventory'; // Help on access denial, before the page selects its own topic.
 include_once($path_to_root.'/includes/session.inc');
 include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/ui.inc');

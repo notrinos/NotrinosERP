@@ -11,6 +11,7 @@
 ***********************************************************************/
 $page_security = 'SA_TRACKINGSETTINGS';
 $path_to_root = '../..';
+$help_context = 'Inventory'; // Help on access denial, before the page selects its own topic.
 include_once($path_to_root.'/includes/session.inc');
 
 $_SESSION['page_title'] = _($help_context = 'Item Tracking Settings');

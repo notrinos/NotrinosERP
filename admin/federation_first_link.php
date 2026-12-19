@@ -4,6 +4,7 @@
 ***********************************************************************/
 $page_security = 'SA_USERS';
 $path_to_root = '..';
+$help_context = 'Setup'; // Help on access denial, before the page selects its own topic.
 include_once($path_to_root.'/includes/session.inc');
 include_once($path_to_root.'/includes/ui.inc');
 include_once($path_to_root.'/includes/identity/federation_first_link_administration.inc');

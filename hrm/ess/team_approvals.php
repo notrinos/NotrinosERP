@@ -1,6 +1,7 @@
 <?php
 $page_security='SA_HRM_ESS_APPROVE_TEAM';
 $path_to_root='../..';
+$help_context = 'Employee Self Service'; // Help on access denial, before the page selects its own topic.
 include($path_to_root.'/includes/session.inc');
 include_once(__DIR__.'/_common.inc');
 page(_($help_context = 'Team Approvals'));

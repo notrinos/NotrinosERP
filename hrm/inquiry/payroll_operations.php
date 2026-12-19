@@ -1,6 +1,7 @@
 <?php
 /** Authenticated minimum-data payroll operations page; no business write, drilldown or export. */
 $page_security='SA_HRMREPORTS';$path_to_root='../..';
+$help_context = 'Human Resources'; // Help on access denial, before the page selects its own topic.
 include($path_to_root.'/includes/session.inc');
 if (!\Notrinos\Payroll\PayrollPro::nativePayrollEnabled()) {
     http_response_code(404);

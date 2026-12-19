@@ -11,6 +11,7 @@
 ***********************************************************************/
 $page_security = 'SA_EXCHANGERATE';
 $path_to_root = '../..';
+$help_context = 'General Ledger'; // Help on access denial, before the page selects its own topic.
 include_once($path_to_root.'/includes/session.inc');
 
 include_once($path_to_root.'/includes/date_functions.inc');

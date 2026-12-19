@@ -11,6 +11,7 @@
 ***********************************************************************/
 $page_security = 'SA_GLSETUP';
 $path_to_root = '..';
+$help_context = 'Setup'; // Help on access denial, before the page selects its own topic.
 include($path_to_root.'/includes/session.inc');
 
 $js = '';

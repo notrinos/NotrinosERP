@@ -19,6 +19,7 @@ $page_security = 'SA_EMPLOYEE';
 $path_to_root  = '../..';
 
 include_once($path_to_root.'/includes/db_pager.inc');
+$help_context = 'Human Resources'; // Help on access denial, before the page selects its own topic.
 include_once($path_to_root.'/includes/session.inc');
 include_once($path_to_root.'/hrm/includes/db/employee_db.inc');
 include($path_to_root.'/reporting/includes/tcpdf.php');

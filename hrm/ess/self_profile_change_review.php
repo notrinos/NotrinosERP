@@ -6,6 +6,7 @@ $ess_review_raw_query = isset($_SERVER['QUERY_STRING']) ? (string)$_SERVER['QUER
 $ess_review_script = isset($_SERVER['SCRIPT_NAME']) ? (string)$_SERVER['SCRIPT_NAME'] : '';
 $page_security = 'SA_HRM_APPROVE_ESS_SELF_PROFILE_CHANGE';
 $path_to_root = '../..';
+$help_context = 'Employee Self Service'; // Help on access denial, before the page selects its own topic.
 include_once($path_to_root.'/includes/session.inc');
 include_once($path_to_root.'/includes/ui.inc');
 include_once($path_to_root.'/hrm/includes/db/ess_self_change_approval_db.inc');

@@ -21,6 +21,7 @@
  */
 $page_security = 'SA_DEPARTMENT';
 $path_to_root = '../..';
+$help_context = 'Human Resources'; // Help on access denial, before the page selects its own topic.
 include_once($path_to_root.'/includes/session.inc');
 include_once($path_to_root.'/includes/ui.inc');
 include_once($path_to_root.'/hrm/includes/db/hrm_tracking_compatibility_diagnostics_db.inc');

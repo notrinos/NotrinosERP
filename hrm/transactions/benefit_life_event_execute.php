@@ -1,6 +1,7 @@
 <?php
 $page_security='SA_HRM_EXECUTE_BENEFITS';
 $path_to_root='../..';
+$help_context = 'Human Resources'; // Help on access denial, before the page selects its own topic.
 include($path_to_root.'/includes/session.inc');
 include_once($path_to_root.'/includes/ui.inc');
 include_once($path_to_root.'/hrm/includes/db/hrm_benefit_enrollment_db.inc');

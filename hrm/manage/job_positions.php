@@ -13,6 +13,7 @@
 $page_security = 'SA_POSITION';
 $path_to_root  = '../..';
 
+$help_context = 'Human Resources'; // Help on access denial, before the page selects its own topic.
 include_once($path_to_root.'/includes/session.inc');
 
 include_once($path_to_root.'/includes/ui.inc');

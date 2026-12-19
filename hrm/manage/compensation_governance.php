@@ -1,5 +1,6 @@
 <?php
 /** HRM-CMP-001 immutable range, review-cycle and budget administration. */
+$help_context = 'Human Resources'; // Help on access denial, before the page selects its own topic.
 $page_security='SA_HRM_MANAGE_COMPENSATION';$path_to_root='../..';include($path_to_root.'/includes/session.inc');include_once($path_to_root.'/includes/ui.inc');include_once($path_to_root.'/hrm/includes/db/hrm_compensation_governance_db.inc');
 page(_($help_context = 'Compensation Governance'));$action=isset($_POST['cmp_action'])?(string)$_POST['cmp_action']:'';
 if($action!==''&&!check_csrf_token())display_error(_('Invalid CSRF token.'));

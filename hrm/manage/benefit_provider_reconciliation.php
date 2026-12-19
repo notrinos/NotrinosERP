@@ -1,4 +1,5 @@
 <?php
+$help_context = 'Human Resources'; // Help on access denial, before the page selects its own topic.
 $page_security='SA_HRM_RECONCILE_BENEFIT_PROVIDER';$path_to_root='../..';include($path_to_root.'/includes/session.inc');include_once($path_to_root.'/includes/ui.inc');include_once($path_to_root.'/hrm/includes/db/hrm_benefit_integration_db.inc');
 page(_($help_context = 'Benefit Provider Operation and Reconciliation'));
 $a=isset($_POST['ben_action'])?(string)$_POST['ben_action']:'';

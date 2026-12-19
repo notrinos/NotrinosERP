@@ -10,6 +10,7 @@
 	See the License here <http://www.gnu.org/licenses/gpl-3.0.html>.
 ***********************************************************************/
 $path_to_root = '..';
+$help_context = 'General Ledger'; // Help on access denial, before the page selects its own topic.
 include($path_to_root.'/includes/session.inc');
 include_once($path_to_root.'/includes/types.inc'); // For tag constants
 include_once($path_to_root.'/admin/db/tags_db.inc');

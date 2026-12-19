@@ -4,6 +4,7 @@ use Notrinos\Sales\EInvoice\MisaSandboxInvoice;
 
 $page_security = 'SA_VATEINVOICE';
 $path_to_root = '../..';
+$help_context = 'Sales'; // Help on access denial, before the page selects its own topic.
 require_once $path_to_root.'/includes/session.inc';
 require_once $path_to_root.'/includes/ui.inc';
 require_once $path_to_root.'/includes/banking.inc';

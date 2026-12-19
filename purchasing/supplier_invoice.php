@@ -13,6 +13,7 @@ $page_security = 'SA_SUPPLIERINVOICE';
 $path_to_root = '..';
 
 include_once($path_to_root.'/purchasing/includes/supp_trans_class.inc');
+$help_context = 'Purchases'; // Help on access denial, before the page selects its own topic.
 include_once($path_to_root.'/includes/session.inc');
 
 include_once($path_to_root.'/purchasing/includes/purchasing_db.inc');

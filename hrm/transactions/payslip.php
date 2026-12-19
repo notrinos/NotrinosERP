@@ -14,6 +14,7 @@ $page_security = 'SA_PAYSLIP';
 $path_to_root = '../..';
 
 include_once($path_to_root.'/hrm/includes/hrm_class.inc');
+$help_context = 'Human Resources'; // Help on access denial, before the page selects its own topic.
 include_once($path_to_root.'/includes/session.inc');
 
 $js = '';

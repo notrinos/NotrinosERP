@@ -12,6 +12,7 @@
 $page_security = 'SA_FORMSETUP';
 $path_to_root = '..';
 
+$help_context = 'Setup'; // Help on access denial, before the page selects its own topic.
 include_once($path_to_root.'/includes/session.inc');
 include_once('../includes/ui/class.reflines_crud.inc');
 

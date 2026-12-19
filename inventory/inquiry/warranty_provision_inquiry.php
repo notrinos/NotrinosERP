@@ -18,6 +18,7 @@
 $page_security = 'SA_WARRANTY_PROVISION';
 $path_to_root = '../..';
 include_once($path_to_root . '/includes/db_pager.inc');
+$help_context = 'Inventory'; // Help on access denial, before the page selects its own topic.
 include_once($path_to_root . '/includes/session.inc');
 
 $_SESSION['page_title'] = _($help_context = 'Warranty Provision Inquiry');

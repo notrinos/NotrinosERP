@@ -19,6 +19,7 @@
 
 $page_security = 'SA_CREDITCONTROL';
 $path_to_root  = '../..';
+$help_context = 'Sales'; // Help on access denial, before the page selects its own topic.
 include_once($path_to_root . '/includes/session.inc');
 
 page(_($help_context = 'Credit Control Dashboard'));

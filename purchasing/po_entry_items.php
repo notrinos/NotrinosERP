@@ -12,7 +12,9 @@
 $path_to_root = '..';
 $page_security = 'SA_PURCHASEORDER';
 include_once($path_to_root.'/purchasing/includes/po_class.inc');
+$help_context = 'Purchases'; // Help on access denial, before the page selects its own topic.
 include_once($path_to_root.'/includes/session.inc');
+unset($help_context); // The page chooses its own topic below.
 include_once($path_to_root.'/purchasing/includes/purchasing_ui.inc');
 include_once($path_to_root.'/purchasing/includes/db/suppliers_db.inc');
 include_once($path_to_root.'/includes/agreement_rules.inc');

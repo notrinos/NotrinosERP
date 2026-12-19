@@ -34,6 +34,7 @@ $help_context = $current ? match ($guide) {
 	'manuf' => 'Manufacturing',
 	'assets' => 'Fixed Assets',
 	'hrm' => 'Human Resources',
+	'crm' => 'CRM',
 	'system' => 'Setup',
 	'store' => 'App Store',
 	'GL' => 'General Ledger',

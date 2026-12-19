@@ -2,6 +2,7 @@
 /** HRM-ANL-001 two-person catalog governance UI for the bounded headcount metric. */
 $page_security = 'SA_HRMREPORTS';
 $path_to_root = '../..';
+$help_context = 'Human Resources'; // Help on access denial, before the page selects its own topic.
 include($path_to_root.'/includes/session.inc');
 include_once($path_to_root.'/includes/ui.inc');
 include_once($path_to_root.'/hrm/includes/db/hrm_analytics_catalog_db.inc');

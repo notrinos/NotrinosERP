@@ -11,6 +11,7 @@
 ***********************************************************************/
 $page_security = 'SA_EMPHISTORY';
 $path_to_root = "../..";
+$help_context = 'Human Resources'; // Help on access denial, before the page selects its own topic.
 include($path_to_root . "/includes/session.inc");
 include_once($path_to_root.'/hrm/includes/db/employee_projection_control_db.inc');
 hrm_employee_projection_require_readable();

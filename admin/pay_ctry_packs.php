@@ -1,5 +1,6 @@
 <?php
 $page_security='SA_PAY_CTRY_INSTALL';$path_to_root='..';
+$help_context = 'App Store'; // Help on access denial, before the page selects its own topic.
 include_once($path_to_root.'/includes/session.inc');
 if (!\Notrinos\Payroll\PayrollPro::countryPacksEnabled()) {
     http_response_code(404);

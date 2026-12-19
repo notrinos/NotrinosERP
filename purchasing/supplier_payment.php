@@ -12,6 +12,7 @@
 $page_security = 'SA_SUPPLIERPAYMNT';
 $path_to_root = '..';
 include_once($path_to_root.'/includes/ui/allocation_cart.inc');
+$help_context = 'Purchases'; // Help on access denial, before the page selects its own topic.
 include_once($path_to_root.'/includes/session.inc');
 include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/ui.inc');

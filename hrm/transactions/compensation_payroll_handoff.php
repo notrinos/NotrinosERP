@@ -2,6 +2,7 @@
 /** HRM-CMP-001 approved award to PAY-CORE-003 handoff route. */
 $page_security='SA_HRM_EXECUTE_COMPENSATION_PAYROLL';
 $path_to_root='../..';
+$help_context = 'Human Resources'; // Help on access denial, before the page selects its own topic.
 include($path_to_root.'/includes/session.inc');
 include_once($path_to_root.'/includes/ui.inc');
 include_once($path_to_root.'/hrm/includes/db/hrm_compensation_governance_db.inc');
