@@ -230,8 +230,8 @@ function update_return_order($return_id, $return_type, $warehouse_loc_code, $ret
 		. "return_date = '" . date2sql($return_date) . "', "
 		. "customer_id = " . ($customer_id ? (int)$customer_id : 'NULL') . ", "
 		. "supplier_id = " . ($supplier_id ? (int)$supplier_id : 'NULL') . ", "
-		. "source_doc_type = " . ($source_doc_type !== null ? (int)$source_doc_type : 'NULL') . ", "
-		. "source_doc_no = " . ($source_doc_no !== null ? (int)$source_doc_no : 'NULL') . ", "
+		. "source_doc_type = " . ($source_doc_type !== null ? (int)$source_doc_type : 'source_doc_type') . ", "
+		. "source_doc_no = " . ($source_doc_no !== null ? (int)$source_doc_no : 'source_doc_no') . ", "
 		. "reference = " . ($reference ? db_escape($reference) : 'NULL') . ", "
 		. "memo = " . ($memo ? db_escape($memo) : 'NULL')
 		. " WHERE return_id = " . (int)$return_id
@@ -514,7 +514,7 @@ function get_return_order($return_id) {
 	$sql = "SELECT ro.*,
 		c.name AS customer_name,
 		sup.supp_name AS supplier_name,
-		loc.location_name AS warehouse_name
+		loc.location_name AS warehouse_name, loc.wh_enabled
 		FROM " . TB_PREF . "wh_return_orders ro
 		LEFT JOIN " . TB_PREF . "debtors_master c ON c.debtor_no = ro.customer_id
 		LEFT JOIN " . TB_PREF . "suppliers sup ON sup.supplier_id = ro.supplier_id
@@ -612,6 +612,25 @@ function update_return_order_status($return_id, $status) {
 }
 
 /**
+ * Lock an active storage bin at the receiving site. The bin writer changes status
+ * for the entire matching balance, so never quarantine existing saleable stock.
+ */
+function warehouse_return_bin_accepts_quarantine($order, $line) {
+	$bin = (int)$line['to_bin_id'];
+	$result = db_query("SELECT b.loc_id FROM " . TB_PREF . "wh_locations b
+		JOIN " . TB_PREF . "wh_location_types t ON t.id = b.location_type_id
+		WHERE b.loc_id = " . $bin . " AND b.is_active = 1 AND t.can_store = 1
+		AND b.warehouse_loc_code = " . db_escape($order['warehouse_loc_code']) . " FOR UPDATE");
+	if (!$result || !db_num_rows($result))
+		return false;
+
+	$result = db_query("SELECT id FROM " . TB_PREF . "wh_bin_stock
+		WHERE wh_loc_id = " . $bin . " AND stock_id = " . db_escape($line['stock_id']) . "
+		AND (qty_on_hand <> 0 OR qty_reserved <> 0) AND stock_status <> 'quarantine' FOR UPDATE");
+	return $result && !db_num_rows($result);
+}
+
+/**
  * Receive a return order — mark as received, create inbound stock moves.
  *
  * For customer returns: creates positive stock moves (goods coming back in).
@@ -619,27 +638,72 @@ function update_return_order_status($return_id, $status) {
  *
  * @param int    $return_id Return order ID
  * @param string $date_     Receive date (display format)
+ * @param int $quarantine_bin Destination for customer lines created without a bin.
  * @return bool Success
  */
-function receive_return_order($return_id, $date_ = null) {
+function receive_return_order($return_id, $date_ = null, $quarantine_bin = 0) {
 	global $Refs, $path_to_root;
 
 	if (!$date_) $date_ = Today();
 
-	$order = get_return_order($return_id);
-	if (!$order || $order['status'] !== 'draft') return false;
+	if (!begin_transaction())
+		return false;
 
-	begin_transaction();
+	// Read the current draft under lock, even if the caller already read an older snapshot.
+	$result = db_query("SELECT * FROM " . TB_PREF . "wh_return_orders
+		WHERE return_id = " . (int)$return_id . " FOR UPDATE", 'Could not lock return order');
+	$order = $result ? db_fetch($result) : false;
+	if (!$order || $order['status'] !== 'draft') {
+		cancel_transaction();
+		return false;
+	}
+
+	// An older RMA may already have posted a stock credit before the warehouse received it.
+	if (!empty($order['source_doc_type']) && $order['source_doc_type'] == ST_SALESRETURN) {
+		$link = db_query("SELECT id FROM " . TB_PREF . "sales_rma
+			WHERE id = " . (int)$order['source_doc_no'] . " AND wh_return_order_id = " . (int)$return_id . "
+			AND debtor_no = " . (int)$order['customer_id'] . " AND credit_note_no = 0 AND status = 'wh_processing'");
+		if ($order['return_type'] !== 'customer' || !$link || !db_num_rows($link)) {
+			cancel_transaction();
+			return false;
+		}
+	}
 
 	// For customer returns, create positive stock moves (receiving items back)
 	if ($order['return_type'] === 'customer') {
+		$lines = db_query("SELECT * FROM " . TB_PREF . "wh_return_order_lines
+			WHERE return_id = " . (int)$return_id . " ORDER BY line_id FOR UPDATE", 'Could not lock receipt lines');
+		if (!$lines || !db_num_rows($lines)) {
+			cancel_transaction();
+			return false;
+		}
+		$return_rows = array();
+		$location = null;
+		while ($row = db_fetch($lines)) {
+			if ($row['qty_expected'] <= 0 || $row['qty_received'] != 0) {
+				cancel_transaction();
+				return false;
+			}
+			// RMA lines have no destination until the warehouse clerk receives them.
+			if (!$row['to_bin_id']) {
+				if ($location === null)
+					$location = db_fetch(db_query("SELECT wh_enabled FROM " . TB_PREF . "locations
+						WHERE loc_code = " . db_escape($order['warehouse_loc_code'])));
+				if (!$location || ($location['wh_enabled'] && !(int)$quarantine_bin)) {
+					cancel_transaction();
+					return false;
+				}
+				if ($location['wh_enabled'])
+					$row['to_bin_id'] = (int)$quarantine_bin;
+			}
+			if ($row['to_bin_id'] && !warehouse_return_bin_accepts_quarantine($order, $row)) {
+				cancel_transaction();
+				return false;
+			}
+			$return_rows[] = $row;
+		}
 		$adj_id = get_next_trans_no(ST_INVADJUST);
 		$ref = $Refs->get_next(ST_INVADJUST, null, $date_);
-
-		$return_rows = array();
-		$lines = get_return_order_lines($return_id);
-		while ($row = db_fetch($lines))
-			$return_rows[] = $row;
 		$captured = warehouse_return_capture_classification($order, $return_rows, $adj_id, $date_, 'customer_return_receipt');
 		foreach ($return_rows as $line_index => $line) {
 			$qty = $line['qty_expected'];
@@ -688,8 +752,9 @@ function receive_return_order($return_id, $date_ = null) {
 
 			// Update line qty_received
 			$sql = "UPDATE " . TB_PREF . "wh_return_order_lines SET qty_received = "
-				. db_escape($qty) . " WHERE line_id = " . (int)$line['line_id'];
-						if (!warehouse_config_dimension_write('wh_return_order_lines', (int)$line['line_id'], array(), function() use ($sql) {
+				. db_escape($qty) . ", to_bin_id = " . ($line['to_bin_id'] ? (int)$line['to_bin_id'] : 'NULL')
+				. " WHERE line_id = " . (int)$line['line_id'];
+			if (!warehouse_config_dimension_write('wh_return_order_lines', (int)$line['line_id'], array(), function() use ($sql) {
 				return db_query($sql, 'Could not update return line received qty') ? true : false;
 			})) {
 				// A refusal has already rolled the whole receipt back (stock move, GL and bins included).
@@ -719,7 +784,7 @@ function receive_return_order($return_id, $date_ = null) {
 		add_audit_trail(ST_INVADJUST, $adj_id, $date_);
 	}
 
-		if (!update_return_order_status($return_id, 'received')) {
+	if (!update_return_order_status($return_id, 'received')) {
 		cancel_transaction();
 		return false;
 	}
@@ -732,8 +797,7 @@ function receive_return_order($return_id, $date_ = null) {
 			sprintf(_('Return order RO#%s received'), $order['return_no']));
 	}
 
-	commit_transaction();
-	return true;
+	return commit_transaction();
 }
 
 /**
@@ -999,6 +1063,10 @@ function complete_return_order($return_id, $date_ = null) {
 function cancel_return_order($return_id) {
 	$order = get_return_order($return_id);
 	if (!$order || $order['status'] === 'completed') return false;
+
+	// A status change cannot undo the physical receipt, its tracking and its ledger entries.
+	if (!empty($order['source_doc_type']) && $order['source_doc_type'] == ST_SALESRETURN)
+		return false;
 
 	return update_return_order_status($return_id, 'cancelled');
 }

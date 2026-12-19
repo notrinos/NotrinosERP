@@ -283,6 +283,13 @@ function write_sales_invoice(&$invoice) {
 function void_sales_invoice($type, $type_no) {
 	begin_transaction();
 
+	if ($type == ST_CUSTCREDIT) {
+		require_once __DIR__ . '/sales_rma_db.inc';
+		if (!reopen_warehouse_rma_credit($type_no)) {
+			cancel_transaction();
+			return false;
+		}
+	}
 	hook_db_prevoid($type, $type_no);
 	void_bank_trans($type, $type_no, true);
 	void_gl_trans($type, $type_no, true);

@@ -87,6 +87,7 @@ class Cart {
 	public $classification_fulfillment = null;
 	// DIM-SAL-003: the RMA that produced a credit note (null for a credit entered on the page).
 	public $classification_rma = null;
+	public $warehouse_return_id = 0; // Set only after matching the posted RMA receipt.
 	public $payment;
 	public $payment_terms = array('cash_sale' => false, 'days_before_due' => 0); // cached payment terms
 	public $credit;

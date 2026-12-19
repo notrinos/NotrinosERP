@@ -166,10 +166,10 @@ if (isset($_POST['DELETE_LINE'])) {
 
 // --- Receive return ---
 if (isset($_POST['RECEIVE_RETURN']) && $selected_id > 0) {
-	if (receive_return_order($selected_id, $_POST['return_date'])) {
+	if (receive_return_order($selected_id, $_POST['return_date'], (int)get_post('receipt_bin_id'))) {
 		display_notification(_('Return order has been received. Items are in quarantine.'));
 	} else {
-		display_error(_('Cannot receive this return order. Check status and line items.'));
+		display_error(_('Cannot receive this return order. Check the status, quantities and quarantine bin. Use a bin without available stock of the returned item.'));
 	}
 	$Ajax->activate('_page_body');
 }
@@ -353,6 +353,7 @@ if ($selected_id > 0 && $order) {
 	$line_count = 0;
 
 	if ($order['status'] === 'draft') {
+		$needs_receipt_bin = false;
 		// Editable line items table
 		start_table(TABLESTYLE, "width='95%'");
 		$th = array(_('Item'), _('Description'), _('Qty Expected'), _('Serial'), _('Batch'), _('Reason'), _('Memo'), _(''));
@@ -369,6 +370,8 @@ if ($selected_id > 0 && $order) {
 			label_cell($line['reason_code'] ? $line['reason_code'] : 'â€”');
 			label_cell($line['memo'] ? $line['memo'] : '');
 			echo "<td>";
+			if (!$line['to_bin_id'])
+				$needs_receipt_bin = true;
 			hidden('delete_line_id', $line['line_id']);
 			submit('DELETE_LINE', _('Delete'), true, _('Delete this line'), 'default');
 			echo "</td>";
@@ -376,6 +379,13 @@ if ($selected_id > 0 && $order) {
 			$line_count++;
 		}
 		end_table(1);
+
+		if ($needs_receipt_bin && $order['return_type'] === 'customer' && $order['wh_enabled']) {
+			start_table(TABLESTYLE2);
+			warehouse_bin_list_row(_('Quarantine bin for lines without a bin:'), 'receipt_bin_id',
+				$order['warehouse_loc_code'], get_post('receipt_bin_id'), true);
+			end_table(1);
+		}
 
 		// Add line form
 		echo "<h5>" . _('Add Line Item') . "</h5>";
@@ -500,10 +510,12 @@ if ($selected_id > 0 && $order) {
 		submit('DELETE_RETURN', _('Delete'), true, _('Delete this return order'), 'cancel');
 	} elseif ($order['status'] === 'received') {
 		submit_center_first('MARK_INSPECTED', _('Mark Inspected'), true, _('Mark all lines as inspected'), 'default');
-		submit('CANCEL_RETURN', _('Cancel'), true, _('Cancel this return order'), 'cancel');
+		if ($order['source_doc_type'] != ST_SALESRETURN)
+			submit('CANCEL_RETURN', _('Cancel'), true, _('Cancel this return order'), 'cancel');
 	} elseif ($order['status'] === 'inspected') {
 		submit_center_first('COMPLETE_RETURN', _('Complete & Route'), true, _('Complete return and apply disposition routing'), 'default');
-		submit('CANCEL_RETURN', _('Cancel'), true, _('Cancel this return order'), 'cancel');
+		if ($order['source_doc_type'] != ST_SALESRETURN)
+			submit('CANCEL_RETURN', _('Cancel'), true, _('Cancel this return order'), 'cancel');
 	}
 	
 	submit_center('NEW_RETURN', _('New Return Order'), true, _('Create a new return order'), 'default');

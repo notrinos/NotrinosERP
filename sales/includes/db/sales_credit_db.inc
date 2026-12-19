@@ -35,6 +35,17 @@ function write_credit_note(&$credit_note, $write_off_acc) {
 	$credit_type = $write_off_acc == 0 ? 'Return' : 'WriteOff';
 
 	begin_transaction();
+	if ($trans_no) {
+		// A generic credit edit cannot recreate the warehouse link or turn it into a second return.
+		$linked = db_query("SELECT id FROM " . TB_PREF . "sales_rma WHERE credit_note_no = " . (int)$trans_no
+			. " AND wh_return_order_id > 0 FOR UPDATE", 'Could not verify warehouse credit');
+		if (!$linked || db_num_rows($linked)) {
+			cancel_transaction();
+			return false;
+		}
+	}
+	if (!empty($credit_note->warehouse_return_id))
+		$credit_type = 'WarehouseReceipt';
 	hook_db_prewrite($credit_note, ST_CUSTCREDIT);
 
 	$company_data = get_company_prefs();
@@ -309,7 +320,7 @@ function add_gl_trans_credit_costs($order, $order_line, $credit_no, $date_, $cre
 	/* insert gl_trans to credit stock and debit cost of sales at standard cost*/
 	$unit_cost = get_unit_cost($order_line->stock_id);
 
-	if ($stock_gl_codes['mb_flag'] != 'D' && $unit_cost != 0) {
+	if ($credit_type !== 'WarehouseReceipt' && $stock_gl_codes['mb_flag'] != 'D' && $unit_cost != 0) {
 		/*first the cost of sales entry*/
 
 		$total += add_gl_trans_std_cost(ST_CUSTCREDIT, $credit_no, $date_, $stock_gl_codes['cogs_account'],

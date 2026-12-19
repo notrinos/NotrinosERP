@@ -763,6 +763,14 @@ function cancel_sales_rma_draft($draft_data, $draft_id, $comments)
 	return reject_rma($rma_id, $reason);
 }
 
+/** Read the current RMA inside the transaction that will link the downstream document. */
+function lock_sales_rma_for_posting($rma_id)
+{
+	$result = db_query("SELECT * FROM " . TB_PREF . "sales_rma WHERE id = " . (int)$rma_id . " FOR UPDATE",
+		'Could not lock RMA for posting');
+	return $result ? db_fetch($result) : false;
+}
+
 /**
  * Create a WH Return Order from an authorized RMA.
  *
@@ -778,15 +786,19 @@ function create_wh_return_from_rma($rma_id, $warehouse_loc_code)
 	global $path_to_root;
 	include_once($path_to_root . '/inventory/warehouse/includes/db/warehouse_returns_db.inc');
 
-	$rma = get_sales_rma($rma_id);
-	if (!$rma || $rma['status'] !== 'authorized')
-		return false;
-
-		$lines_result = get_rma_lines($rma_id);
-
-	// The return order, its lines and the RMA link form one unit: any refusal unwinds all of it.
+	// Serialize warehouse creation with a competing direct credit or a second warehouse request.
 	if (!begin_transaction())
 		return false;
+	$rma = lock_sales_rma_for_posting($rma_id);
+	if (!$rma || $rma['status'] !== 'authorized' || $rma['wh_return_order_id'] || $rma['credit_note_no']) {
+		cancel_transaction();
+		return false;
+	}
+	$lines_result = get_rma_lines($rma_id);
+	if (!$lines_result || !db_num_rows($lines_result)) {
+		cancel_transaction();
+		return false;
+	}
 	$wh_return_id = add_return_order(
 		'customer',
 		$warehouse_loc_code,
@@ -840,6 +852,64 @@ function create_wh_return_from_rma($rma_id, $warehouse_loc_code)
 }
 
 /**
+ * Reopen a received RMA when its financial credit is voided. The void and
+ * original credit retain their audit records. No receipt quantity is reversed.
+ */
+function reopen_warehouse_rma_credit($credit_no)
+{
+	$rows = db_query("SELECT id FROM " . TB_PREF . "sales_rma
+		WHERE credit_note_no = " . (int)$credit_no . " AND wh_return_order_id > 0 AND status = 'refunded'
+		FOR UPDATE", 'Could not verify the RMA credit being voided');
+	if (!$rows || db_num_rows($rows) > 1)
+		return false;
+	$rma = db_fetch($rows);
+	if (!$rma)
+		return true;
+	$id = (int)$rma['id'];
+	return sales_dimension_custody_write('sales_rma', $id, array(), function() use ($id) {
+		return db_query("UPDATE " . TB_PREF . "sales_rma SET credit_note_no = 0, status = 'wh_processing'
+			WHERE id = " . $id, 'Could not reopen the warehouse return') ? true : false;
+	});
+}
+
+/**
+ * Match a warehouse credit to the locked receipt, including every tracking identity.
+ * The RMA writer creates one warehouse line per authorized line. A missing, split
+ * or amended line needs review before the full authorization can be credited.
+ */
+function sales_rma_receipt_matches($rma, $lines)
+{
+	$id = (int)$rma['wh_return_order_id'];
+	$result = db_query("SELECT return_id FROM " . TB_PREF . "wh_return_orders
+		WHERE return_id = " . $id . " AND return_type = 'customer'
+		AND source_doc_type = " . ST_SALESRETURN . " AND source_doc_no = " . (int)$rma['id'] . "
+		AND customer_id = " . (int)$rma['debtor_no'] . "
+		AND status IN ('received', 'inspected', 'completed') FOR UPDATE", 'Could not lock RMA receipt');
+	if (!$result || !db_num_rows($result) || !$lines)
+		return false;
+
+	$result = db_query("SELECT stock_id, qty_expected, qty_received, serial_id, batch_id
+		FROM " . TB_PREF . "wh_return_order_lines WHERE return_id = " . $id . " ORDER BY line_id FOR UPDATE",
+		'Could not lock RMA receipt lines');
+	if (!$result || db_num_rows($result) != count($lines))
+		return false;
+
+	foreach ($lines as $line) {
+		$received = db_fetch($result);
+		$tracking = resolve_rma_line_tracking_payload($line);
+		if (!$received || $received['stock_id'] !== $line['stock_id'] || $received['qty_received'] <= 0
+			|| $received['qty_received'] != $received['qty_expected']
+			|| (float)$received['qty_received'] !== (float)$line['quantity_authorized']
+			|| (!empty($line['serial_number']) && !$tracking['serial_id'])
+			|| (!empty($line['batch_number']) && !$tracking['batch_id'])
+			|| (int)$received['serial_id'] !== (int)$tracking['serial_id']
+			|| (int)$received['batch_id'] !== (int)$tracking['batch_id'])
+			return false;
+	}
+	return true;
+}
+
+/**
  * Create a credit note from an RMA (after WH processing or upon authorization).
  *
  * Uses existing write_credit_note() via Cart.  The credit note amount is
@@ -855,27 +925,35 @@ function create_credit_from_rma($rma_id)
 	include_once($path_to_root . '/sales/includes/sales_db.inc');
 	include_once($path_to_root . '/sales/includes/db/sales_credit_db.inc');
 
-	$rma = get_sales_rma($rma_id);
-	if (!$rma)
+	if (!begin_transaction())
 		return false;
-	if (!in_array($rma['status'], array('authorized', 'wh_processing')))
+	$rma = lock_sales_rma_for_posting($rma_id);
+	$warehouse = !empty($rma['wh_return_order_id']);
+	if (!$rma || $rma['credit_note_no'] || $rma['status'] !== ($warehouse ? 'wh_processing' : 'authorized')) {
+		cancel_transaction();
 		return false;
+	}
 
 	$lines_result = get_rma_lines($rma_id);
 	$lines = array();
-	while ($line = db_fetch($lines_result))
+	while ($lines_result && $line = db_fetch($lines_result))
 		$lines[] = $line;
 
-	if (empty($lines))
+	if (!$lines || ($warehouse && !sales_rma_receipt_matches($rma, $lines))) {
+		cancel_transaction();
 		return false;
+	}
 
-	// Build a credit Cart
+	// Only the linked receipt owns stock, tracking and the cost reversal.
 	$cart = new Cart(ST_CUSTCREDIT);
+	$cart->warehouse_return_id = (int)$rma['wh_return_order_id'];
 	$defaults = get_sales_rma_document_defaults($rma['debtor_no'], $rma['branch_code']);
 	$customer_row = $defaults['customer'];
 	$branch = $defaults['branch'];
-	if (!$customer_row)
+	if (!$customer_row) {
+		cancel_transaction();
 		return false;
+	}
 
 	$branch_code = $branch ? (int)$branch['branch_code'] : (int)$rma['branch_code'];
 
@@ -914,9 +992,10 @@ function create_credit_from_rma($rma_id)
 		$source_links = sales_credit_rma_source_links($rma, $lines);
 	}
 	catch (DimensionFinancialReferenceWriteException $exception) {
+		cancel_transaction();
 		return false;
 	}
-	if ($source_links !== null)
+	if ($source_links !== null || $warehouse)
 		$cart->classification_rma = array('rma_id' => (int)$rma['id'], 'reference' => (string)$rma['reference'],
 			'source_type' => (int)$rma['source_type'], 'source_no' => (int)$rma['source_no']);
 
@@ -936,6 +1015,8 @@ function create_credit_from_rma($rma_id)
 			$cart->line_items[$cart_line_no]->classification_source_line = array(
 				'trans_type' => $source_links[$line_index]['trans_type'], 'id' => $source_links[$line_index]['id']);
 
+		if ($warehouse)
+			continue;
 		$tracking = resolve_rma_line_tracking_payload($line);
 		if ($tracking['serial_input'] !== '') {
 			$serial_key = 'credit_serial_' . $cart_line_no;
@@ -953,18 +1034,22 @@ function create_credit_from_rma($rma_id)
 	foreach ($tracking_post_keys as $tracking_post_key)
 		unset($_POST[$tracking_post_key]);
 	// Cart::write() reports a refusal (including a refused classification) as a negative number.
-	if (!$credit_no || $credit_no <= 0)
+	if (!$credit_no || $credit_no <= 0) {
+		cancel_transaction();
 		return false;
+	}
 
 	// Link credit note back to RMA and close it
 	$sql = "UPDATE " . TB_PREF . "sales_rma SET
 		credit_note_no = " . (int)$credit_no . ",
 		status = 'refunded'
 		WHERE id = " . (int)$rma_id;
-		sales_dimension_custody_write('sales_rma', (int)$rma_id, array(), function() use ($sql) {
+	if (!sales_dimension_custody_write('sales_rma', (int)$rma_id, array(), function() use ($sql) {
 		return db_query($sql, 'Could not link credit note to RMA') ? true : false;
-	}) or dimension_financial_reference_failure();
-
+	}) || !commit_transaction()) {
+		cancel_transaction();
+		return false;
+	}
 
 	hook_invoke_all('sales_rma_credit_created', $rma_id, $credit_no);
 	return $credit_no;

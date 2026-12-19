@@ -154,7 +154,7 @@ function sales_credit_cogs_owner($line_plan)
  * Resolve the classification of one credit note from its source lines, before any row is written.
  *
  * @param object $doc Credit cart
- * @param string $credit_type Return or WriteOff
+ * @param string $credit_type Return, WriteOff or WarehouseReceipt
  * @return array|null Plan, or null when the credit keeps the characterized legacy behavior
  */
 function sales_credit_plan($doc, $credit_type)
@@ -163,7 +163,7 @@ function sales_credit_plan($doc, $credit_type)
 		'parent' => 'sales_credit_parent_line', 'flow' => 'sales_credit_flow'));
 	if (!is_array($plan))
 		return null;
-	if (!in_array($credit_type, array('Return', 'WriteOff'), true))
+	if (!in_array($credit_type, array('Return', 'WriteOff', 'WarehouseReceipt'), true))
 		throw new DimensionFinancialReferenceWriteException(_('The credit type is invalid. Nothing was saved.'));
 	$plan['credit_type'] = $credit_type;
 	foreach ($plan['lines'] as $index => $line_plan)
@@ -189,11 +189,15 @@ function sales_credit_cogs_pair($plan, $index)
 /**
  * Distinct posting roles of a credit document and how each is classified.
  *
- * @param string $credit_type Return or WriteOff
+ * @param string $credit_type Return, WriteOff or WarehouseReceipt
  * @return array role => basis
  */
 function sales_credit_posting_roles($credit_type)
 {
+	if ($credit_type === 'WarehouseReceipt')
+		return array('revenue_reversal' => 'line', 'line_discount_reversal' => 'line',
+			'receivable' => 'header', 'freight' => 'header', 'tax' => 'header',
+			'commission' => 'operational_link_no_posting');
 	return array('revenue_reversal' => 'line', 'line_discount_reversal' => 'line',
 		'cogs_reversal' => 'delivery_line_pair',
 		$credit_type === 'WriteOff' ? 'write_off' : 'inventory_return' => 'delivery_line_pair',
@@ -215,6 +219,8 @@ function sales_credit_rma_evidence($doc)
 	$evidence = array();
 	foreach (array('rma_id', 'source_type', 'source_no') as $name)
 		$evidence[$name] = isset($rma[$name]) ? (int)$rma[$name] : 0;
+	if (!empty($doc->warehouse_return_id))
+		$evidence['warehouse_return_id'] = (int)$doc->warehouse_return_id;
 	$evidence['reference'] = isset($rma['reference']) && is_string($rma['reference'])
 		? substr(preg_replace('/[\x00-\x1f\x7f]/', ' ', $rma['reference']), 0, 60) : '';
 	return $evidence;

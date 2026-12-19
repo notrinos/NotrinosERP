@@ -199,6 +199,9 @@ if (isset($_POST['ProcessCredit']) && can_process()) {
 		display_error(_('The entered reference is already in use.'));
 		set_focus('ref');
 	}
+	elseif (!$credit_no || $credit_no < 0) {
+		display_error(_('Credit note was not saved. Credits for received warehouse returns cannot be edited here.'));
+	}
 	else {
 		new_doc_date($_SESSION['Items']->document_date);
 		processing_end();

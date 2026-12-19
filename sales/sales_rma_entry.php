@@ -266,7 +266,7 @@ if (isset($_POST['CREATE_CREDIT']) && $rma_id > 0) {
 	if ($credit_no) {
 		display_notification(sprintf(_('Credit Note #%d has been created.'), $credit_no));
 	} else {
-		display_error(_('Could not create credit note. Ensure the RMA is authorized and has lines.'));
+		display_error(_('Cannot create the credit. Check the RMA authorization and lines. If a warehouse return is linked, receive the matching items and quantities first.'));
 	}
 	$Ajax->activate('_page_body');
 }
