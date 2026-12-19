@@ -45,6 +45,9 @@ class purch_order {
 	var $classification_revision_id = 0;
 	var $classification_lineage_state = 'legacy_unspecified';
 	var $classification_source = null;
+	// Approval routing values set on the working copy when a new document is submitted; null until then.
+	var $approval_gross_amount = null;
+	var $direct_finance_binding = null;
 
 	var $reference;
 	var $tax_overrides = array();		// array of taxes manually inserted during sales invoice entry (direct invoice)

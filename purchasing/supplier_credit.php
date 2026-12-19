@@ -47,6 +47,19 @@ if (isset($_GET['New'])) {
 		$_SESSION['supp_trans'] = new supp_trans(ST_SUPPINVOICE, $_GET['invoice_no']);
 		$_SESSION['supp_trans']->src_docs = array( $_GET['invoice_no'] => $_SESSION['supp_trans']->supp_reference);
 
+		// Offer only what each receipt line still holds: earlier credits may have returned part of the bill.
+		// A changed line also drops the invoice's tax amounts, as any other cart change does.
+		foreach ($_SESSION['supp_trans']->grn_items as $key => $line) {
+			$grn = get_grn_item_detail($line->id);
+			$creditable = $grn ? max(0, min((float)$grn['qty_recd'], (float)$grn['quantity_inv'])) : 0;
+			if (floatcmp($creditable, 0) <= 0)
+				$_SESSION['supp_trans']->remove_grn_from_trans($key);
+			elseif (floatcmp($line->this_quantity_inv, $creditable) > 0) {
+				$line->this_quantity_inv = $creditable;
+				unset($_SESSION['supp_trans']->tax_overrides);
+			}
+		}
+
 		$_SESSION['supp_trans']->trans_type = ST_SUPPCREDIT;
 		$_SESSION['supp_trans']->trans_no = 0;
 		$_SESSION['supp_trans']->supp_reference = '';
@@ -223,6 +236,17 @@ function check_item_data($n) {
 	if (!check_num('ChgPrice'.$n, 0)) {
 		display_error(_('The price is either not numeric or negative.'));
 		set_focus('ChgPrice'.$n);
+		return false;
+	}
+
+	// Read the receipt line as it stands now: the quantity shown on the page may predate another credit.
+	$grn = get_grn_item_detail($n);
+	$creditable = $grn ? max(0, min((float)$grn['qty_recd'], (float)$grn['quantity_inv'])) : 0;
+	if (floatcmp(input_num('This_QuantityCredited'.$n), $creditable) > 0) {
+		$dec = $grn ? get_qty_dec($grn['item_code']) : 0;
+		display_error(sprintf(_('The quantity to credit cannot be more than %s, the quantity invoiced and not yet credited on this receipt line.'),
+			number_format2($creditable, $dec)));
+		set_focus('This_QuantityCredited'.$n);
 		return false;
 	}
 

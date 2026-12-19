@@ -163,6 +163,33 @@ function supplier_invoice_receipt_quantity_refusal($supp_trans) {
 	}
 	return null;
 }
+
+/**
+ * Lock the credited receipt lines and refuse a supplier credit note that credits more than a line still holds.
+ *
+ * A credit lowers both the received and the invoiced quantity of its receipt line, so it may credit at most
+ * the smaller of the two as they stand under the row lock. Credit notes opened together on the same line are
+ * serialized by the lock, and the later one sees what the earlier one credited. Call inside the posting
+ * transaction, after a reentered credit note has been voided.
+ *
+ * @param supp_trans $supp_trans Credit note cart whose grn_items still carry positive quantities.
+ * @return string|null Refusal message, or null when every line fits.
+ */
+function supplier_credit_receipt_quantity_refusal($supp_trans) {
+	if ((int)$supp_trans->trans_type != ST_SUPPCREDIT)
+		return null;
+	foreach ($supp_trans->grn_items as $entered_grn) {
+		$sql = "SELECT qty_recd, quantity_inv FROM ".TB_PREF."grn_items WHERE id=".db_escape($entered_grn->id)." FOR UPDATE";
+		$row = db_fetch(db_query($sql, 'The credited quantity of the received item could not be checked'));
+		if (!$row)
+			return sprintf(_('The received item %s is no longer available for crediting.'), $entered_grn->item_code);
+		$remaining = max(0, min((float)$row['qty_recd'], (float)$row['quantity_inv']));
+		if (floatcmp($entered_grn->this_quantity_inv, $remaining) > 0)
+			return sprintf(_('Item %s has only %s still to be credited on its receipt. Another credit note may have credited it after this credit note was opened. Start the credit note again to see the current quantities.'),
+				$entered_grn->item_code, number_format2($remaining, get_qty_dec($entered_grn->item_code)));
+	}
+	return null;
+}
 //----------------------------------------------------------------------------------------
 
 /** Capture approved invoice inputs while excluding the generated transaction number. */
@@ -284,7 +311,8 @@ function add_supp_invoice(&$supp_trans, $options = array()) {
 	else
 		$allocs = get_po_prepayments($supp_trans);
 
-	$quantity_refusal = supplier_invoice_receipt_quantity_refusal($supp_trans);
+	$quantity_refusal = (int)$trans_type == ST_SUPPCREDIT
+		? supplier_credit_receipt_quantity_refusal($supp_trans) : supplier_invoice_receipt_quantity_refusal($supp_trans);
 	if ($quantity_refusal !== null) {
 		cancel_transaction();
 		display_error($quantity_refusal);
