@@ -185,25 +185,38 @@ function update_stock_batch($id, $batch_no, $status = null,
 	if ($status !== null)
 		$sets[] = "status=" . db_escape($status);
 
+	// Null arguments omit a field. A submitted empty value explicitly clears it.
 	// Date fields
-	$sets[] = "manufacturing_date=" . ($manufacturing_date ? db_escape(date2sql($manufacturing_date)) : 'NULL');
-	$sets[] = "expiry_date=" . ($expiry_date ? db_escape(date2sql($expiry_date)) : 'NULL');
-	$sets[] = "best_before_date=" . ($best_before_date ? db_escape(date2sql($best_before_date)) : 'NULL');
-	$sets[] = "retest_date=" . ($retest_date ? db_escape(date2sql($retest_date)) : 'NULL');
+	if ($manufacturing_date !== null)
+		$sets[] = "manufacturing_date=" . ($manufacturing_date ? db_escape(date2sql($manufacturing_date)) : 'NULL');
+	if ($expiry_date !== null)
+		$sets[] = "expiry_date=" . ($expiry_date ? db_escape(date2sql($expiry_date)) : 'NULL');
+	if ($best_before_date !== null)
+		$sets[] = "best_before_date=" . ($best_before_date ? db_escape(date2sql($best_before_date)) : 'NULL');
+	if ($retest_date !== null)
+		$sets[] = "retest_date=" . ($retest_date ? db_escape(date2sql($retest_date)) : 'NULL');
 
 	// Nullable integer fields
-	$sets[] = "shelf_life_days=" . ($shelf_life_days !== null && $shelf_life_days !== '' ? (int)$shelf_life_days : 'NULL');
-	$sets[] = "supplier_id=" . ($supplier_id !== null && $supplier_id !== '' ? (int)$supplier_id : 'NULL');
-	$sets[] = "grn_id=" . ($grn_id !== null && $grn_id !== '' ? (int)$grn_id : 'NULL');
-	$sets[] = "work_order_id=" . ($work_order_id !== null && $work_order_id !== '' ? (int)$work_order_id : 'NULL');
+	if ($shelf_life_days !== null)
+		$sets[] = "shelf_life_days=" . ($shelf_life_days !== '' ? (int)$shelf_life_days : 'NULL');
+	if ($supplier_id !== null)
+		$sets[] = "supplier_id=" . ($supplier_id !== '' ? (int)$supplier_id : 'NULL');
+	if ($grn_id !== null)
+		$sets[] = "grn_id=" . ($grn_id !== '' ? (int)$grn_id : 'NULL');
+	if ($work_order_id !== null)
+		$sets[] = "work_order_id=" . ($work_order_id !== '' ? (int)$work_order_id : 'NULL');
 
 	// Other fields
-	$sets[] = "supplier_batch_no=" . db_escape($supplier_batch_no);
+	if ($supplier_batch_no !== null)
+		$sets[] = "supplier_batch_no=" . db_escape($supplier_batch_no);
 	if ($initial_qty !== null)
 		$sets[] = "initial_qty=" . (float)$initial_qty;
-	$sets[] = "country_of_origin=" . db_escape($country_of_origin);
-	$sets[] = "certification=" . db_escape($certification);
-	$sets[] = "notes=" . db_escape($notes);
+	if ($country_of_origin !== null)
+		$sets[] = "country_of_origin=" . db_escape($country_of_origin);
+	if ($certification !== null)
+		$sets[] = "certification=" . db_escape($certification);
+	if ($notes !== null)
+		$sets[] = "notes=" . db_escape($notes);
 
 	$sql = "UPDATE " . TB_PREF . "stock_batches SET "
 		. implode(', ', $sets)

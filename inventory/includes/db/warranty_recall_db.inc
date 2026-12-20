@@ -1374,16 +1374,24 @@ function execute_recall_campaign($campaign_id)
 		if (isset($covered_batch_ids[(int)$batch['id']]))
 			continue;
 
-		$check = "SELECT COUNT(*) FROM " . TB_PREF . "recall_items
-			WHERE recall_id=" . (int)$campaign_id . " AND batch_id=" . (int)$batch['id']
-			. " AND serial_id IS NULL";
-		$chk = db_query($check, 'check existing recall batch item');
-		$row = db_fetch_row($chk);
-		if ($row[0] > 0) continue;
+		require_once __DIR__.'/serial_audit_db.inc';
+		$recipients = array();
+		foreach (trace_batch_forward_to_customers($batch['id']) as $shipment)
+			$recipients[(int)$shipment['customer_id']] = true;
+		if (!$recipients)
+			$recipients[0] = true; // Stock on site with no known deliveries.
 
-		add_recall_item($campaign_id, null, $batch['id'], null,
-			_('Auto-identified batch by recall campaign'));
-		$result['batches_added']++;
+		$existing = db_query("SELECT customer_id FROM ".TB_PREF."recall_items
+			WHERE recall_id=".(int)$campaign_id." AND batch_id=".(int)$batch['id']."
+			AND serial_id IS NULL FOR UPDATE", 'check existing recall batch items');
+		while ($row = db_fetch_assoc($existing))
+			unset($recipients[(int)$row['customer_id']]);
+
+		foreach ($recipients as $customer_id => $unused) {
+			add_recall_item($campaign_id, null, $batch['id'], $customer_id ?: null,
+				_('Auto-identified batch by recall campaign'));
+			$result['batches_added']++;
+		}
 	}
 
 	// Update campaign totals

@@ -104,13 +104,13 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 				get_post('retest_date'),
 				get_post('shelf_life_days'),
 				get_post('supplier_id', null),
-				get_post('supplier_batch_no'),
-				get_post('grn_id', null),
-				get_post('work_order_id', null),
+				get_post('supplier_batch_no', null) === '' && !isset($old_batch['supplier_batch_no']) ? null : get_post('supplier_batch_no', null),
+				null /* grn_id */,
+				null /* work_order_id */,
 				get_post('initial_qty', 0),
-				get_post('country_of_origin'),
-				get_post('certification'),
-				get_post('notes')
+				get_post('country_of_origin', null) === '' && !isset($old_batch['country_of_origin']) ? null : get_post('country_of_origin', null),
+				get_post('certification', null) === '' && !isset($old_batch['certification']) ? null : get_post('certification', null),
+				get_post('notes', null) === '' && !isset($old_batch['notes']) ? null : get_post('notes', null)
 			);
 
 						// Log status change if changed
@@ -601,7 +601,7 @@ if (!$is_edit) {
 // Supplier section
 table_section_title(_('Source'));
 
-supplier_list_row(_('Supplier:'), 'supplier_id', get_post('supplier_id'), _('Select Supplier'), true);
+supplier_list_row(_('Supplier:'), 'supplier_id', get_post('supplier_id'), _('Select Supplier'), true, $is_edit);
 
 text_row_ex(_('Supplier Batch #:'), 'supplier_batch_no', 50, 100);
 

@@ -122,7 +122,7 @@ function hrm_typed_attribute_legacy_bulk_batch_execute($batch_id)
             if($ok){$hash=hash('sha256',$cipher);$ok=db_query('INSERT INTO '.TB_PREF.'hrm_attribute_values '
                 .'(definition_version_id,subject_type,subject_id,value_version_no,predecessor_id,effective_from,effective_to,key_id,value_ciphertext,ciphertext_sha256,source,created_by) VALUES ('
                 .(int)$item['definition_version_id'].",'worker',".$worker_id.',1,NULL,'.db_escape($now).',NULL,'.db_escape($active_key['key_id']).','
-                .db_escape($cipher).','.db_escape($hash).",'legacy_convert',".(int)$actor.')',
+                ."X'".bin2hex($cipher)."'".','.db_escape($hash).",'legacy_convert',".(int)$actor.')',
                 'could not append bulk legacy-converted encrypted Typed Attribute value')!==false;}
             $attribute_value_id=$ok?(int)db_insert_id():0;
             $digest=$ok?hrm_typed_attribute_legacy_conversion_receipt_digest((int)$batch['mapping_version_id'],$worker_id,

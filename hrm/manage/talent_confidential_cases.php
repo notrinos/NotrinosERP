@@ -25,7 +25,9 @@ elseif($action==='grant'){
 	$r=hrm_tal_001_grant_confidential_case_access(array('confidential_case_id'=>htal1_cc_ui('grant_case_id'),'grantee_user_id'=>htal1_cc_ui('grantee_user_id'),
 		'access_role_code'=>htal1_cc_ui('access_role_code'),'purpose_code'=>htal1_cc_ui('grant_purpose_code'),'valid_from'=>htal1_cc_ui('grant_valid_from'),
 		'valid_to'=>htal1_cc_ui('grant_valid_to'),'grant_reference_sha256'=>htal1_cc_ui('grant_reference_sha256')),$error);
-	if($r===false)display_error(_('Access grant rejected: ').$error);
+	if($r===false)display_error($error === 'confidential_case_self_grant_denied'
+        ? _('Another HR Settings administrator must grant you access to this case.')
+        : _('Access grant rejected: ').$error);
 	else htal1_cc_notice(_('Access evidence recorded with immutable ID'),$r,'confidential_case_access_grant_id');
 }
 elseif($action==='revoke'){

@@ -92,7 +92,7 @@ function hrm_typed_attribute_value_append_version($input)
                 .(int)$command['definition_version_id'].','.db_escape($command['subject_type']).','.(int)$command['subject_id'].','
                 .(int)$version_no.','.($predecessor===null?'NULL':(int)$predecessor).','.db_escape($command['effective_from']).','
                 .($command['effective_to']===null?'NULL':db_escape($command['effective_to'])).','.db_escape($active_key['key_id']).','
-                .db_escape($cipher).','.db_escape($hash).",'manual',".(int)$actor_id.')';
+                ."X'".bin2hex($cipher)."'".','.db_escape($hash).",'manual',".(int)$actor_id.')';
             $ok=db_query($sql,'could not append encrypted Typed Attribute value version')!==false;
         }
         if($ok){$return_id=(int)db_insert_id();$receipt=append_domain_audit_event(array(

@@ -24,13 +24,14 @@ if ($period_id > 0) {
     $reason_code = $verify_only
         ? 'OTHER_CONTROLLED'
         : get_post('Reason'.(int)$period_id, '');
-    $reversal = reverse_posted_payroll_period($period_id, $reason_code);
+    $reversal = $verify_only
+        ? reverse_posted_payroll_period($period_id, $reason_code, true)
+        : reverse_posted_payroll_period($period_id, $reason_code);
     if (!empty($reversal['ok']))
         display_notification($reversal['message']);
     else
-        display_error(isset($reversal['message'])
-            ? $reversal['message']
-            : _('The posted payroll period could not be reversed.'));
+        display_error(sprintf('%s (%s)', $reversal['message'] ?? _('The posted payroll period could not be reversed.'),
+            htmlspecialchars($reversal['code'] ?? 'reversal_failed', ENT_QUOTES, 'UTF-8')));
 
     if (isset($Ajax))
         $Ajax->activate('_page_body');
@@ -77,7 +78,7 @@ while ($row = db_fetch_assoc($result)) {
     if ($status === 3) {
         echo '<td>'.array_selector(
             'Reason'.(int)$row['period_id'],
-            'POSTING_ERROR',
+            get_post('Reason'.(int)$row['period_id'], 'POSTING_ERROR'),
             $reason_codes
         ).'</td>';
         submit_cells(

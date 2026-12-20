@@ -230,7 +230,8 @@ function add_quality_parameter($name, $parameter_type, $stock_id = null, $catego
 		. ($description ? db_escape($description) : "NULL") . ", "
 		. "0)";
 
-	db_query($sql, 'could not add quality parameter');
+	if (!db_query($sql, 'could not add quality parameter'))
+		return false;
 	return db_insert_id();
 }
 
@@ -249,12 +250,40 @@ function add_quality_parameter($name, $parameter_type, $stock_id = null, $catego
  * @param int         $mandatory        1=required, 0=optional
  * @param int         $sort_order       Display order
  * @param string|null $description      Description/instructions
- * @return void
+ * @return bool Whether the update or revision was committed
  */
 function update_quality_parameter($parameter_id, $name, $parameter_type, $stock_id = null,
 	$category_id = null, $min_value = null, $max_value = null, $unit = null,
 	$acceptable_values = null, $mandatory = 1, $sort_order = 0, $description = null)
 {
+	// A reading's parameter ID is its historical specification. Retire a used
+	// specification and create a new active one without touching old readings.
+	if (!begin_transaction())
+		return false;
+	$parameter = db_fetch(db_query("SELECT inactive FROM ".TB_PREF."quality_parameters WHERE id="
+		.(int)$parameter_id." FOR UPDATE", 'could not lock quality parameter'));
+	if (!$parameter || $parameter['inactive']) {
+		cancel_transaction();
+		return false;
+	}
+	$usage = db_query("SELECT id FROM ".TB_PREF."quality_inspection_readings WHERE parameter_id="
+		.(int)$parameter_id." LIMIT 1 FOR UPDATE", 'could not check parameter readings');
+	if (!$usage) {
+		cancel_transaction();
+		return false;
+	}
+	if (db_num_rows($usage)) {
+		$retired = db_query("UPDATE ".TB_PREF."quality_parameters SET inactive=1 WHERE id=".(int)$parameter_id,
+			'could not retire used quality parameter');
+		$revision = $retired && add_quality_parameter($name, $parameter_type, $stock_id, $category_id,
+			$min_value, $max_value, $unit, $acceptable_values, $mandatory, $sort_order, $description);
+		if (!$revision || !commit_transaction()) {
+			cancel_transaction();
+			return false;
+		}
+		return true;
+	}
+
 	$sql = "UPDATE " . TB_PREF . "quality_parameters SET "
 		. "name=" . db_escape($name) . ", "
 		. "parameter_type=" . db_escape($parameter_type) . ", "
@@ -269,7 +298,11 @@ function update_quality_parameter($parameter_id, $name, $parameter_type, $stock_
 		. "description=" . ($description ? db_escape($description) : "NULL")
 		. " WHERE id=" . (int)$parameter_id;
 
-	db_query($sql, 'could not update quality parameter');
+	if (!db_query($sql, 'could not update quality parameter') || !commit_transaction()) {
+		cancel_transaction();
+		return false;
+	}
+	return true;
 }
 
 /**
@@ -679,6 +712,12 @@ function record_inspection_reading($inspection_id, $parameter_id, $reading_value
 	$inspection = db_fetch(db_query("SELECT result FROM ".TB_PREF."quality_inspections WHERE id=".(int)$inspection_id
 		." FOR UPDATE", 'could not check inspection status'));
 	if (!$inspection || $inspection['result'] !== 'pending') {
+		cancel_transaction();
+		return false;
+	}
+	$parameter = db_fetch(db_query("SELECT inactive FROM ".TB_PREF."quality_parameters WHERE id="
+		.(int)$parameter_id." FOR UPDATE", 'could not lock reading specification'));
+	if (!$parameter || $parameter['inactive']) {
 		cancel_transaction();
 		return false;
 	}

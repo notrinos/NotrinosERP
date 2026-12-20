@@ -163,7 +163,7 @@ function hrm_typed_attribute_legacy_convert_one($input)
         if($ok){$hash=hash('sha256',$cipher);$ok=db_query('INSERT INTO '.TB_PREF.'hrm_attribute_values '
             .'(definition_version_id,subject_type,subject_id,value_version_no,predecessor_id,effective_from,effective_to,key_id,value_ciphertext,ciphertext_sha256,source,created_by) VALUES ('
             .(int)$definition['definition_version_id'].",'worker',".(int)$binding['worker_id'].',1,NULL,'.db_escape($now).',NULL,'
-            .db_escape($active_key['key_id']).','.db_escape($cipher).','.db_escape($hash).",'legacy_convert',".(int)$actor.')',
+            .db_escape($active_key['key_id']).','."X'".bin2hex($cipher)."'".','.db_escape($hash).",'legacy_convert',".(int)$actor.')',
             'could not append legacy-converted encrypted Typed Attribute value')!==false;}
         if($ok){$attribute_value_id=(int)db_insert_id();$digest=hrm_typed_attribute_legacy_conversion_receipt_digest((int)$mapping['mapping_version_id'],
             (int)$binding['worker_id'],(int)$profile['profile_version_id'],(int)$definition['definition_version_id']);

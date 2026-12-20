@@ -135,6 +135,9 @@ function hrm_tal_001_grant_confidential_case_access(array $x,&$error=null)
     $from=hrm_tal_001_date($x['valid_from']);$to=hrm_tal_001_optional_date(isset($x['valid_to'])?$x['valid_to']:null);$ref=hrm_tal_001_sha256($x['grant_reference_sha256']);
     if($case_id===false||$grantee===false||$role===false||!in_array($role,array('case_owner','case_reviewer','case_reader'),true)||$purpose===false||$from===false||($to!==null&&($to===false||strcmp($to,$from)<0))||$ref===false||!hrm_tal_001_confidential_case_user_exists($grantee))
         return hrm_tal_001_catalog_fail($error,'confidential_case_access_invalid');
+    // Opening a case creates its owner separately. Subsequent grants require a different actor.
+    if ($grantee === (int)current_user_id_or_zero())
+        return hrm_tal_001_catalog_fail($error, 'confidential_case_self_grant_denied');
     if(!hrm_tal_001_confidential_case_begin_transaction($error))return false;
     $case=hrm_tal_001_confidential_case_row($case_id,$error,true);if($case===false){cancel_transaction();return false;}
     if((string)$case['purpose_code']!==$purpose||strcmp($from,(string)$case['opened_on'])<0||strcmp($from,(string)$case['retention_until'])>0||($to!==null&&strcmp($to,(string)$case['retention_until'])>0)){cancel_transaction();return hrm_tal_001_catalog_fail($error,'confidential_case_access_outside_case_scope');}

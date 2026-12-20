@@ -303,54 +303,53 @@ function trace_batch_forward_to_customers($batch_id) {
 	$batch_id = (int)$batch_id;
 	$customers = array();
 
-	// Path 1: Direct deliveries of this batch
-	$sql = "SELECT DISTINCT
-			smov.trans_no AS delivery_no,
-			smov.tran_date AS delivery_date,
-			smov.stock_id,
-			sm.description AS item_description,
-			ABS(smov.qty) AS qty_delivered,
-			dt.debtor_no AS customer_id,
-			dm.name AS customer_name,
-			'direct' AS trace_path
-		FROM " . TB_PREF . "stock_moves smov
-		INNER JOIN " . TB_PREF . "stock_master sm ON smov.stock_id = sm.stock_id
-		INNER JOIN " . TB_PREF . "debtor_trans dt ON dt.trans_no = smov.trans_no AND dt.type = " . ST_CUSTDELIVERY . "
-		INNER JOIN " . TB_PREF . "debtors_master dm ON dt.debtor_no = dm.debtor_no
-		WHERE smov.type = " . ST_CUSTDELIVERY . "
-		AND smov.batch_id = ".(int)$batch_id."
-		AND smov.qty < 0
-		ORDER BY smov.tran_date DESC";
-	$result = db_query($sql, 'could not trace batch direct deliveries');
-	while ($row = db_fetch($result)) {
-		$customers[] = $row;
-	}
+	// A single delivery stock issue can cover several lots. Prefer its allocation
+	// ledger and use stock-level lot IDs only for deliveries without allocations.
+	$delivery = (int)ST_CUSTDELIVERY;
+	$issues = "SELECT bm.trans_no, b.stock_id, bm.batch_id, -bm.quantity AS qty
+		FROM ".TB_PREF."batch_movements bm
+		JOIN ".TB_PREF."stock_batches b ON b.id=bm.batch_id
+		WHERE bm.trans_type=".(int)$delivery." AND bm.quantity<0
+		AND EXISTS (SELECT 1 FROM ".TB_PREF."stock_moves m WHERE m.type=".(int)$delivery."
+			AND m.trans_no=bm.trans_no AND m.stock_id=b.stock_id AND m.qty<0)
+		UNION ALL
+		SELECT m.trans_no,m.stock_id,m.batch_id,-m.qty
+		FROM ".TB_PREF."stock_moves m
+		WHERE m.type=".(int)$delivery." AND m.qty<0 AND m.batch_id IS NOT NULL
+		AND NOT EXISTS (SELECT 1 FROM ".TB_PREF."batch_movements bm
+			WHERE bm.trans_type=".(int)$delivery." AND bm.trans_no=m.trans_no
+			AND bm.batch_id=m.batch_id AND bm.quantity<0)";
 
-	// Path 2: via production traceability (batch consumed → finished good → delivery)
-	$sql = "SELECT DISTINCT
-			smov.trans_no AS delivery_no,
-			smov.tran_date AS delivery_date,
-			wo.stock_id AS stock_id,
-			fsm.description AS item_description,
-			ABS(smov.qty) AS qty_delivered,
-			dt.debtor_no AS customer_id,
-			dm.name AS customer_name,
-			'production' AS trace_path
-		FROM " . TB_PREF . "production_traceability pt
-		INNER JOIN " . TB_PREF . "workorders wo ON pt.work_order_id = wo.id
-		INNER JOIN " . TB_PREF . "stock_master fsm ON wo.stock_id = fsm.stock_id
-		INNER JOIN " . TB_PREF . "stock_moves smov ON smov.stock_id = wo.stock_id
-			AND smov.type = " . ST_CUSTDELIVERY . "
-			AND smov.qty < 0
-			AND (smov.serial_id = pt.finished_serial_id OR smov.batch_id = pt.finished_batch_id)
-		INNER JOIN " . TB_PREF . "debtor_trans dt ON dt.trans_no = smov.trans_no AND dt.type = " . ST_CUSTDELIVERY . "
-		INNER JOIN " . TB_PREF . "debtors_master dm ON dt.debtor_no = dm.debtor_no
-		WHERE pt.component_batch_id = ".(int)$batch_id."
-		ORDER BY smov.tran_date DESC";
-	$result = db_query($sql, 'could not trace batch production deliveries');
-	while ($row = db_fetch($result)) {
+	// Use EXISTS so multiple component lines cannot multiply the shipment.
+	$sql = "SELECT dt.trans_no AS delivery_no,dt.tran_date AS delivery_date,
+			i.stock_id,sm.description AS item_description,SUM(i.qty) AS qty_delivered,
+			dt.debtor_no AS customer_id,dm.name AS customer_name,i.trace_path
+		FROM (
+			SELECT lots.*, IF(lots.batch_id=".(int)$batch_id.",'direct','production') AS trace_path
+			FROM (".$issues.") lots
+			WHERE lots.batch_id=".(int)$batch_id." OR EXISTS (
+				SELECT 1 FROM ".TB_PREF."production_traceability pt
+				JOIN ".TB_PREF."workorders wo ON wo.id=pt.work_order_id
+				WHERE pt.component_batch_id=".(int)$batch_id." AND pt.finished_batch_id=lots.batch_id
+				AND wo.stock_id=lots.stock_id)
+			UNION ALL
+			SELECT m.trans_no,m.stock_id,NULL,-m.qty,'production'
+			FROM ".TB_PREF."stock_moves m
+			WHERE m.type=".(int)$delivery." AND m.qty<0 AND m.serial_id IS NOT NULL
+			AND EXISTS (SELECT 1 FROM ".TB_PREF."production_traceability pt
+				JOIN ".TB_PREF."workorders wo ON wo.id=pt.work_order_id
+				WHERE pt.component_batch_id=".(int)$batch_id." AND pt.finished_serial_id=m.serial_id
+				AND wo.stock_id=m.stock_id AND pt.finished_batch_id IS NULL)
+		) i
+		JOIN ".TB_PREF."stock_master sm ON sm.stock_id=i.stock_id
+		JOIN ".TB_PREF."debtor_trans dt ON dt.type=".(int)$delivery." AND dt.trans_no=i.trans_no
+		JOIN ".TB_PREF."debtors_master dm ON dm.debtor_no=dt.debtor_no
+		WHERE NOT EXISTS (SELECT 1 FROM ".TB_PREF."voided v WHERE v.type=".(int)$delivery." AND v.id=i.trans_no)
+		GROUP BY dt.trans_no,dt.tran_date,i.stock_id,sm.description,dt.debtor_no,dm.name,i.trace_path
+		ORDER BY dt.tran_date DESC,dt.trans_no DESC";
+	$result = db_query($sql, 'could not trace batch deliveries');
+	while ($row = db_fetch($result))
 		$customers[] = $row;
-	}
 
 	return $customers;
 }

@@ -98,7 +98,7 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 			);
 			display_notification(_('New quality parameter has been added.'));
 		} else {
-			update_quality_parameter(
+			$saved = update_quality_parameter(
 				$selected_id,
 				$_POST['param_name'],
 				$_POST['parameter_type'],
@@ -112,7 +112,10 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 				(int)$_POST['sequence'],
 				!empty($_POST['description']) ? $_POST['description'] : null
 			);
-			display_notification(_('Quality parameter has been updated.'));
+			if ($saved)
+				display_notification(_('Quality parameter has been updated. Existing readings retain their original specification.'));
+			else
+				display_error(_('Could not revise this parameter. Check that it is still active.'));
 		}
 		$Mode = 'RESET';
 	}

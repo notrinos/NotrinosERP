@@ -379,17 +379,33 @@ function calculate_commission($salesman_id, $trans_type, $trans_no, $debtor_no, 
     );
     hook_invoke_all('sales_commission_calculate', $commission_amount, $context);
 
-    // Remove any existing entry for this transaction/salesman (idempotent on re-post)
+    // Serialize overlapping batches even when the first entry has yet to be inserted.
+    if (!begin_transaction())
+        dimension_financial_reference_failure();
+    $plan = db_query("SELECT id FROM ".TB_PREF."sales_commission_plans WHERE id = ".$plan_id." FOR UPDATE",
+        'Cannot lock commission plan');
+    if (!$plan || !db_fetch_assoc($plan))
+        dimension_financial_reference_failure();
+
+    // A payment or approval settles the transaction. Never replace it with a fresh payable.
     // Each superseded entry is removed individually under the writer fence, so an entry
     // that retains a Dimension reference is never erased; a refusal unwinds the caller.
-    $stale = db_query("SELECT id FROM ".TB_PREF."sales_commission_entries
+    $stale = db_query("SELECT id, status, commission_amount FROM ".TB_PREF."sales_commission_entries
               WHERE trans_type = ".db_escape($trans_type)."
                 AND trans_no = ".db_escape((int)$trans_no)."
-                AND salesman_id = ".db_escape((int)$salesman_id)." ORDER BY id",
+                AND salesman_id = ".db_escape((int)$salesman_id)." ORDER BY id FOR UPDATE",
         'Cannot read old commission entries');
+    if (!$stale)
+        dimension_financial_reference_failure();
     $stale_ids = array();
-    while ($stale && ($stale_row = db_fetch_assoc($stale)))
+    while ($stale_row = db_fetch_assoc($stale)) {
+        if ($stale_row['status'] !== 'calculated') {
+            if (!commit_transaction())
+                dimension_financial_reference_failure();
+            return (float)$stale_row['commission_amount'];
+        }
         $stale_ids[] = (int)$stale_row['id'];
+    }
     foreach ($stale_ids as $stale_id) {
         $stale_sql = "DELETE FROM ".TB_PREF."sales_commission_entries WHERE id = ".$stale_id;
         sales_dimension_custody_write('sales_commission_entries', $stale_id, array(), function() use ($stale_sql) {
@@ -409,6 +425,8 @@ function calculate_commission($salesman_id, $trans_type, $trans_no, $debtor_no, 
         return db_query($sql, 'Cannot save commission entry') ? db_insert_id() : false;
     }) or dimension_financial_reference_failure();
 
+    if (!commit_transaction())
+        dimension_financial_reference_failure();
     return $commission_amount;
 }
 

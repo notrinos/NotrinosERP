@@ -962,8 +962,35 @@ function hrm_cmp_001_execute_award($award_command_id,$execution_key,&$error=null
     $assignment_id=(int)$c['assignment_id'];
     $amount=$c['new_amount'];
     $date=$c['effective_date'];
-    $salary_id=hrm_cmp_001_with_projection_context($employee_id,$assignment_id,function() use($employee_id,$assignment_id,
-      $basic,$amount,$date){return add_employee_salary($employee_id,(int)$basic['element_id'],$amount,$date,'','','CMP-001 award projection');});
+    // Only the exact projection of the approved predecessor may end. Never
+    // guess between overlapping historical rows or displace a future award.
+    $source = $pred === null
+        ? 'hrm_comp_cutover_receipts WHERE assignment_id='.$assignment_id
+        : 'hrm_comp_award_receipts WHERE assignment_id='.$assignment_id.' AND award_receipt_id='.(int)$pred;
+    $prior = db_query('SELECT projection_salary_id FROM '.TB_PREF.$source.' LIMIT 2 FOR UPDATE',
+        'Could not lock the previous base projection');
+    $previous = $prior && db_num_rows($prior) === 1 ? db_fetch_assoc($prior) : false;
+    $salary_id = hrm_cmp_001_with_projection_context($employee_id, $assignment_id,
+        function() use ($employee_id, $basic, $amount, $date, $previous, $c) {
+            if (!$previous || !hrm_cmp_001_legacy_salary_write_allowed($employee_id))
+                return false;
+            $rows = db_query("SELECT salary_id,amount,effective_from,effective_to FROM ".TB_PREF."employee_salary
+                WHERE employee_id=".db_escape($employee_id)." AND element_id=".(int)$basic['element_id']."
+                AND is_active=1 AND (effective_to IS NULL OR effective_to='0000-00-00'
+                    OR effective_to>=".db_escape($date).") LIMIT 2 FOR UPDATE",
+                'Could not verify the current base salary interval');
+            $row = $rows && db_num_rows($rows) === 1 ? db_fetch_assoc($rows) : false;
+            if (!$row || (int)$row['salary_id'] !== (int)$previous['projection_salary_id']
+                || $row['effective_from'] >= $date || hrm_cmp_001_decimal_compare($row['amount'], $c['old_amount']) !== 0)
+                return false;
+            $end = $row['effective_to'] === '0000-00-00' ? '' : (string)$row['effective_to'];
+            if (!db_query("UPDATE ".TB_PREF."employee_salary SET effective_to=DATE_SUB(".db_escape($date).",
+                    INTERVAL 1 DAY) WHERE salary_id=".(int)$row['salary_id'], 'Could not end prior salary interval')
+                || db_num_affected_rows() !== 1)
+                return false;
+            return add_employee_salary($employee_id, (int)$basic['element_id'], $amount, $date, $end, '',
+                'CMP-001 award projection');
+        });
     if((int)$salary_id<=0){
       cancel_transaction();
       $error='legacy_projection_insert_failed';

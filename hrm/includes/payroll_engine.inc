@@ -831,16 +831,37 @@ function payroll_apply_legacy_balance_side_effects(&$payslip_doc) {
         return false;
     }
 
-    if (function_exists('mark_loan_repayments_paid_by_payslip')
-        && !empty($payslip_doc->payslip_id)
-    ) {
-        mark_loan_repayments_paid_by_payslip(
-            $payslip_doc->employee_id,
-            $payslip_doc->from_date,
-            $payslip_doc->to_date,
-            $payslip_doc->payslip_id
-        );
+    // The engine creates one synthetic deduction line in slot 9300. Its translated
+    // label is not an identity. Reconcile it with both the header and locked schedule.
+    $deduction = (float)($payslip_doc->loan_deduction ?? 0);
+    $loan_account = '';
+    $line_amount = 0.0;
+    $net = 0.0;
+    foreach ($payslip_doc->lines as $line) {
+        $amount = (float)$line->final_amount;
+        $net += !empty($line->is_deduction) ? -abs($amount) : abs($amount);
+        if ((int)($line->display_order ?? 0) !== 9300 || !empty($line->element_id))
+            continue;
+        if (empty($line->is_deduction) || $amount <= 0 || $loan_account !== '' || empty($line->account_code))
+            return false;
+        $line_amount = $amount;
+        $loan_account = (string)$line->account_code;
     }
+    if (abs($line_amount - $deduction) > 0.000001
+        || ($deduction > 0 && (!isset($payslip_doc->net_salary)
+            || abs($net - $payslip_doc->net_salary) > 0.000001)))
+        return false;
+
+    $paid = mark_loan_repayments_paid_by_payslip(
+        $payslip_doc->employee_id,
+        $payslip_doc->from_date,
+        $payslip_doc->to_date,
+        $payslip_doc->payslip_id,
+        $deduction,
+        $loan_account
+    );
+    if ($paid === false || abs($paid - $deduction) > 0.000001)
+        return false;
 
     payroll_sync_leave_balances_for_period(
         $payslip_doc->employee_id,
@@ -2737,9 +2758,10 @@ function verify_reversed_payroll_period_evidence($period, $draft_data, $lock=tru
  *
  * @param int $period_id
  * @param string $reason_code
+ * @param bool $verify_only Never create a reversal from the Verify action.
  * @return array
  */
-function reverse_posted_payroll_period($period_id, $reason_code) {
+function reverse_posted_payroll_period($period_id, $reason_code, $verify_only=false) {
     global $path_to_root;
 
     $result = array(
@@ -2769,7 +2791,7 @@ function reverse_posted_payroll_period($period_id, $reason_code) {
     }
 
     $reversal_date = Today();
-    if (!is_date_in_fiscalyear($reversal_date)) {
+    if (!$verify_only && !is_date_in_fiscalyear($reversal_date)) {
         $result['code'] = 'reversal_date_closed_or_outside_fiscal_year';
         $result['message'] = _('Payroll reversal requires an open date in the active fiscal year.');
         return $result;
@@ -2811,7 +2833,7 @@ function reverse_posted_payroll_period($period_id, $reason_code) {
                 'payslip_count' => $verification['payslip_count'],
             );
         }
-        if ((int)$period['status'] !== 3) {
+        if ($verify_only || (int)$period['status'] !== 3) {
             cancel_transaction();
             $result['code'] = 'period_not_posted';
             $result['message'] = _('Only a Posted and unpaid payroll period can be reversed.');
@@ -2924,7 +2946,8 @@ function reverse_posted_payroll_period($period_id, $reason_code) {
                 'entity_type' => 'payroll_period',
                 'entity_key' => array('period_id' => $period_id),
                 'action' => 'payroll_period.reversed',
-                'reason_code' => $reason_code,
+                // Audit tokens are lowercase. Reversal evidence retains the controlled uppercase code.
+                'reason_code' => strtolower($reason_code),
                 'legacy_source' => 'approval_drafts',
                 'legacy_id' => isset($approved_draft['id'])
                     ? (int)$approved_draft['id'] : null,

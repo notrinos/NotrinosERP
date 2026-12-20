@@ -473,7 +473,7 @@ function get_loan_repayments($loan_id, $status=null) {
  * @param string $to_date
  * @return resource
  */
-function get_due_loan_repayments($employee_id, $from_date, $to_date) {
+function get_due_loan_repayments($employee_id, $from_date, $to_date, $lock=false) {
     $from_sql = input_date_to_sql_date($from_date);
     $to_sql = input_date_to_sql_date($to_date);
 
@@ -486,7 +486,7 @@ function get_due_loan_repayments($employee_id, $from_date, $to_date) {
             AND r.status IN (0, 2)
             AND r.due_date >= ".db_escape($from_sql)."
             AND r.due_date <= ".db_escape($to_sql)."
-        ORDER BY r.due_date, r.installment_no";
+        ORDER BY r.due_date, r.installment_no, r.repayment_id".($lock ? " FOR UPDATE" : "");
 
     return db_query($sql, 'could not get due loan repayments');
 }
@@ -597,20 +597,59 @@ function apply_loan_repayment($repayment_id, $paid_amount, $paid_date='', $paysl
  * @param string $from_date
  * @param string $to_date
  * @param int $payslip_id
- * @return float
+ * @param float $deduction Approved loan line amount
+ * @param string $account Approved line's receivable account
+ * @return float|false False requires rollback of the owning payroll transaction.
  */
-function mark_loan_repayments_paid_by_payslip($employee_id, $from_date, $to_date, $payslip_id=0) {
+function mark_loan_repayments_paid_by_payslip($employee_id, $from_date, $to_date, $payslip_id=0,
+    $deduction=null, $account='')
+{
+    if (empty($GLOBALS['transaction_level']) || $payslip_id <= 0 || !is_numeric($deduction) || $deduction < 0)
+        return false;
+
+    $rows = get_due_loan_repayments($employee_id, $from_date, $to_date, true);
+    if (!$rows)
+        return false;
     $total = 0.0;
-    $rows = get_due_loan_repayments($employee_id, $from_date, $to_date);
+    $payments = array();
+    $loans = array();
     while ($row = db_fetch_assoc($rows)) {
         $due = (float)$row['total_amount'] - (float)$row['paid_amount'];
-        if (floatcmp($due, 0) <= 0)
-            continue;
-
-        if (apply_loan_repayment((int)$row['repayment_id'], $due, $to_date, (int)$payslip_id))
-            $total += $due;
+        if ($due <= 0 || !empty($row['payslip_id']) || $account === '' || (string)$row['account_code'] !== $account)
+            return false;
+        $payments[(int)$row['repayment_id']] = $due;
+        $loans[(int)$row['loan_id']] = true;
+        $total += $due;
     }
+    if (abs($total - $deduction) > 0.000001)
+        return false;
 
+    // Recomputing outstanding from a partial schedule would erase principal.
+    foreach ($loans as $loan_id => $unused) {
+        $schedule = db_query("SELECT l.installments,l.outstanding_amount,r.installment_no,r.total_amount,
+                r.paid_amount,r.status FROM ".TB_PREF."employee_loans l
+            JOIN ".TB_PREF."loan_repayments r ON r.loan_id=l.loan_id
+            WHERE l.loan_id=".$loan_id." ORDER BY r.installment_no FOR UPDATE",
+            'Could not check the loan repayment schedule');
+        if (!$schedule)
+            return false;
+        $remaining = 0.0;
+        $count = 0;
+        while ($item = db_fetch_assoc($schedule)) {
+            $loan = $item;
+            $balance = (float)$item['total_amount'] - (float)$item['paid_amount'];
+            if ((int)$item['installment_no'] !== ++$count || $balance < -0.000001
+                || ((int)$item['status'] === 1 && abs($balance) > 0.000001))
+                return false;
+            $remaining += $balance;
+        }
+        if (!$count || $count !== (int)$loan['installments'] || abs($remaining - $loan['outstanding_amount']) > 0.000001)
+            return false;
+    }
+    foreach ($payments as $repayment_id => $due) {
+        if (!apply_loan_repayment($repayment_id, $due, $to_date, (int)$payslip_id))
+            return false;
+    }
     return $total;
 }
 

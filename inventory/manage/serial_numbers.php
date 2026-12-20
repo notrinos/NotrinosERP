@@ -107,22 +107,22 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 				get_post('serial_no'),
 				get_post('status'),
 				get_post('loc_code'),
-				get_post('wh_loc_id', null),
-				get_post('batch_id', null),
+				null /* wh_loc_id */,
+				null /* batch_id */,
 				get_post('supplier_id', null),
 				get_post('customer_id', null),
 				get_post('purchase_date'),
-				get_post('delivery_date'),
+				null /* delivery_date */,
 				get_post('manufacturing_date'),
 				get_post('expiry_date'),
 				get_post('warranty_start'),
 				get_post('warranty_end'),
-				get_post('warranty_type'),
+				get_post('warranty_type', null) === '' && !isset($old_serial['warranty_type']) ? null : get_post('warranty_type', null),
 				get_post('purchase_cost', 0),
-				get_post('grn_id', null),
-				get_post('delivery_note_id', null),
-				get_post('work_order_id', null),
-				get_post('notes')
+				null /* grn_id */,
+				null /* delivery_note_id */,
+				null /* work_order_id */,
+				get_post('notes', null) === '' && !isset($old_serial['notes']) ? null : get_post('notes', null)
 			);
 
 						// Log status change if changed
@@ -490,12 +490,12 @@ serial_status_list_row(_('Status:'), 'status', get_post('status', 'available'), 
 
 locations_list_row(_('Location:'), 'loc_code', get_post('loc_code'), true);
 
-supplier_list_row(_('Supplier:'), 'supplier_id', get_post('supplier_id'), _('Select Supplier'), true);
+supplier_list_row(_('Supplier:'), 'supplier_id', get_post('supplier_id'), _('Select Supplier'), true, $is_edit);
 
 // Customer (only for edit)
 if ($is_edit) {
 	echo "<tr><td class='label'>" . _('Customer:') . "</td><td>";
-	customer_list('customer_id', get_post('customer_id'), _('None'), true);
+	echo customer_list('customer_id', get_post('customer_id'), _('None'), true, true);
 	echo "</td></tr>\n";
 }
 

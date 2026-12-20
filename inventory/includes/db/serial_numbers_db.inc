@@ -207,28 +207,44 @@ function update_serial_number($id, $serial_no, $status = null, $loc_code = null,
 	if ($loc_code !== null)
 		$sets[] = "loc_code=" . db_escape($loc_code);
 
+	// Null arguments omit a field. A submitted empty value explicitly clears it.
 	// Nullable integer fields
-	$sets[] = "wh_loc_id=" . ($wh_loc_id !== null && $wh_loc_id !== '' ? (int)$wh_loc_id : 'NULL');
-	$sets[] = "batch_id=" . ($batch_id !== null && $batch_id !== '' ? (int)$batch_id : 'NULL');
-	$sets[] = "supplier_id=" . ($supplier_id !== null && $supplier_id !== '' ? (int)$supplier_id : 'NULL');
-	$sets[] = "customer_id=" . ($customer_id !== null && $customer_id !== '' ? (int)$customer_id : 'NULL');
-	$sets[] = "grn_id=" . ($grn_id !== null && $grn_id !== '' ? (int)$grn_id : 'NULL');
-	$sets[] = "delivery_id=" . ($delivery_id !== null && $delivery_id !== '' ? (int)$delivery_id : 'NULL');
-	$sets[] = "work_order_id=" . ($work_order_id !== null && $work_order_id !== '' ? (int)$work_order_id : 'NULL');
+	if ($wh_loc_id !== null)
+		$sets[] = "wh_loc_id=" . ($wh_loc_id !== '' ? (int)$wh_loc_id : 'NULL');
+	if ($batch_id !== null)
+		$sets[] = "batch_id=" . ($batch_id !== '' ? (int)$batch_id : 'NULL');
+	if ($supplier_id !== null)
+		$sets[] = "supplier_id=" . ($supplier_id !== '' ? (int)$supplier_id : 'NULL');
+	if ($customer_id !== null)
+		$sets[] = "customer_id=" . ($customer_id !== '' ? (int)$customer_id : 'NULL');
+	if ($grn_id !== null)
+		$sets[] = "grn_id=" . ($grn_id !== '' ? (int)$grn_id : 'NULL');
+	if ($delivery_id !== null)
+		$sets[] = "delivery_id=" . ($delivery_id !== '' ? (int)$delivery_id : 'NULL');
+	if ($work_order_id !== null)
+		$sets[] = "work_order_id=" . ($work_order_id !== '' ? (int)$work_order_id : 'NULL');
 
 	// Date fields
-	$sets[] = "purchase_date=" . ($purchase_date ? db_escape(date2sql($purchase_date)) : 'NULL');
-	$sets[] = "delivery_date=" . ($delivery_date ? db_escape(date2sql($delivery_date)) : 'NULL');
-	$sets[] = "manufacturing_date=" . ($manufacturing_date ? db_escape(date2sql($manufacturing_date)) : 'NULL');
-	$sets[] = "expiry_date=" . ($expiry_date ? db_escape(date2sql($expiry_date)) : 'NULL');
-	$sets[] = "warranty_start=" . ($warranty_start ? db_escape(date2sql($warranty_start)) : 'NULL');
-	$sets[] = "warranty_end=" . ($warranty_end ? db_escape(date2sql($warranty_end)) : 'NULL');
+	if ($purchase_date !== null)
+		$sets[] = "purchase_date=" . ($purchase_date ? db_escape(date2sql($purchase_date)) : 'NULL');
+	if ($delivery_date !== null)
+		$sets[] = "delivery_date=" . ($delivery_date ? db_escape(date2sql($delivery_date)) : 'NULL');
+	if ($manufacturing_date !== null)
+		$sets[] = "manufacturing_date=" . ($manufacturing_date ? db_escape(date2sql($manufacturing_date)) : 'NULL');
+	if ($expiry_date !== null)
+		$sets[] = "expiry_date=" . ($expiry_date ? db_escape(date2sql($expiry_date)) : 'NULL');
+	if ($warranty_start !== null)
+		$sets[] = "warranty_start=" . ($warranty_start ? db_escape(date2sql($warranty_start)) : 'NULL');
+	if ($warranty_end !== null)
+		$sets[] = "warranty_end=" . ($warranty_end ? db_escape(date2sql($warranty_end)) : 'NULL');
 
 	// Other fields
-	$sets[] = "warranty_type=" . db_escape($warranty_type);
+	if ($warranty_type !== null)
+		$sets[] = "warranty_type=" . db_escape($warranty_type);
 	if ($purchase_cost !== null)
 		$sets[] = "purchase_cost=" . (float)$purchase_cost;
-	$sets[] = "notes=" . db_escape($notes);
+	if ($notes !== null)
+		$sets[] = "notes=" . db_escape($notes);
 
 	$sql = "UPDATE " . TB_PREF . "serial_numbers SET "
 		. implode(', ', $sets)

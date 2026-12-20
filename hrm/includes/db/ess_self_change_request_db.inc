@@ -278,7 +278,7 @@ function request_hrm_ess_self_profile_change($changes, $request_nonce)
         .'(user_id,worker_id,field_set_code,payload_ciphertext,payload_digest,payload_key_id,baseline_auth_tag,'
         .'request_nonce_hash,request_digest,request_status,requested_by,approved_by,approval_digest,approved_at,'
         .'expires_at,row_version,created_at) VALUES ('.$actor.','.(int)$scope['worker_id'].",'contact_private_v1',"
-        .db_escape($cipher).','.db_escape($payload_digest).','.db_escape($key['key_id']).','.db_escape($baseline_tag).','
+        ."X'".bin2hex($cipher)."'".','.db_escape($payload_digest).','.db_escape($key['key_id']).','.db_escape($baseline_tag).','
         .db_escape($nonce_hash).','.db_escape($request_digest).",'draft',".$actor
         .',NULL,NULL,NULL,DATE_ADD(UTC_TIMESTAMP(),INTERVAL 72 HOUR),1,UTC_TIMESTAMP())',
         'could not create ESS self change request');
