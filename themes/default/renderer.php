@@ -104,7 +104,7 @@ class renderer {
 	 * @return void
 	 */
 	function render_user_dropdown($selected_application_id) {
-		global $path_to_root, $SysPrefs;
+		global $path_to_root;
 
 		$user_name = $_SESSION['wa_current_user']->name;
 		$username = $_SESSION['wa_current_user']->username;
@@ -118,6 +118,10 @@ class renderer {
 		echo "<div class='modern-user-menu' id='modern-user-menu'>";
 		echo "<div class='modern-user-menu-header'>" . htmlspecialchars($user_name) . "</div>";
 		echo "<a class='modern-user-menu-item' href='" . $path_to_root . "/admin/dashboard.php?sel_app=" . $selected_application_id . "'>" . $this->icon_label('layout', _('Dashboard')) . "</a>";
+		$label = html_specials_encode(_('Report Catalog'));
+		echo "<a class='modern-user-menu-item' href='".$path_to_root."/reporting/reports_main.php?Catalog=1' aria-label='".$label."'>".$this->icon_label('file', $label)."</a>";
+		echo $this->local_help_link($selected_application_id, 'modern-user-menu-item');
+		echo "<div class='modern-user-menu-divider'></div>";
 		echo "<a class='modern-user-menu-item' href='" . $path_to_root . "/admin/display_prefs.php'>" . $this->icon_label('cog', _('Preferences')) . "</a>";
 		echo "<a class='modern-user-menu-item' href='" . $path_to_root . "/admin/change_current_user_password.php?selected_id=" . htmlspecialchars($username) . "'>" . $this->icon_label('key', _('Change password')) . "</a>";
 		echo "<div class='modern-user-menu-divider'></div>";
@@ -127,33 +131,45 @@ class renderer {
 	}
 
 	/**
-	 * Render help button next to the page title (right side).
+	 * Build a contextual guide link for the user menu or a window without a menu.
 	 *
 	 * @param string $selected_application_id
-	 * @return void
+	 * @param string $class_name
+	 * @return string
 	 */
-	function render_help_button($selected_application_id) {
-		global $path_to_root, $SysPrefs;
-		// The installation wizard uses the theme without the application session or its guides.
+	function local_help_link($selected_application_id, $class_name) {
+		global $path_to_root;
+		if (!isset($_SESSION['App']->applications))
+			return '';
+
+		$script = page_security_requested_script();
+		if ($script === 'admin/user_guide.php')
+			return '';
+
+		$fixed_asset = match ($script) {
+			'sales/sales_order_entry.php' => ($GLOBALS['help_context'] ?? null) === 'Fixed Assets Sale',
+			'purchasing/po_entry_items.php' => ($GLOBALS['help_context'] ?? null) === 'Fixed Asset Purchase Invoice Entry',
+			'inventory/transfers.php' => ($GLOBALS['help_context'] ?? null) === 'Fixed Assets Location Transfers',
+			default => isset($_GET['FixedAsset']),
+		};
+		$target = \Notrinos\Navigation\ModuleGuides::target($script, $selected_application_id, $fixed_asset);
+		$local_help = html_specials_encode($path_to_root.'/'.$target);
+		$label = html_specials_encode(_('Help'));
+		return "<a class='".$class_name."' aria-label='".$label."' href='".$local_help."'>".$this->icon_label('book', $label)."</a>";
+	}
+
+	/** Keep Online Help beside the title and provide local Help there only in windows without a menu. */
+	function render_help_button($selected_application_id, $no_menu = false) {
+		global $SysPrefs;
+		// The installation wizard uses the theme without an application session.
 		if (!isset($_SESSION['App']->applications))
 			return;
 
-		$script = page_security_requested_script();
-		if ($script === 'admin/user_guide.php' && $SysPrefs->help_base_url == null)
+		$local_help = $no_menu ? $this->local_help_link($selected_application_id, 'modern-topbar-link') : '';
+		if ($local_help === '' && $SysPrefs->help_base_url == null)
 			return;
 		echo "<div class='modern-page-title-actions'>";
-		if ($script !== 'admin/user_guide.php') {
-			$fixed_asset = match ($script) {
-				'sales/sales_order_entry.php' => ($GLOBALS['help_context'] ?? null) === 'Fixed Assets Sale',
-				'purchasing/po_entry_items.php' => ($GLOBALS['help_context'] ?? null) === 'Fixed Asset Purchase Invoice Entry',
-				'inventory/transfers.php' => ($GLOBALS['help_context'] ?? null) === 'Fixed Assets Location Transfers',
-				default => isset($_GET['FixedAsset']),
-			};
-			$target = \Notrinos\Navigation\ModuleGuides::target($script, $selected_application_id, $fixed_asset);
-			$local_help = html_specials_encode($path_to_root.'/'.$target);
-			$label = html_specials_encode(_('Help'));
-			echo "<a class='modern-topbar-link' aria-label='".$label."' href='".$local_help."'>".$this->icon_label('book', $label)."</a>";
-		}
+		echo $local_help;
 		if ($SysPrefs->help_base_url != null) {
 			$href = help_url();
 			$popup = $SysPrefs->use_popup_windows
@@ -550,9 +566,6 @@ class renderer {
 			echo "<div class='modern-topbar-right'>";
 			echo "<div id='modern-ajax-status' class='modern-ajax-status' data-kind='' aria-live='polite' aria-hidden='true'><img id='ajaxmark' class='modern-ajax-indicator' src='".$indicator."' style='visibility:hidden;' alt='ajaxmark'></div>";
 			echo "<button id='modern-search-toggle' class='modern-search-toggle' type='button' aria-label='"._('Search')."'>".$this->icon_svg('search', 'modern-icon modern-search-toggle-icon')."</button>";
-			$report_catalog_label = _('Report Catalog');
-			echo "<a class='modern-topbar-link' href='".$path_to_root."/reporting/reports_main.php?Catalog=1' aria-label='"
-				.html_specials_encode($report_catalog_label)."'>".$this->icon_label('file', html_specials_encode($report_catalog_label))."</a>";
 			$this->render_notification_button();
 			$this->render_user_dropdown($selected_application_id);
 			echo "</div>";
@@ -587,8 +600,7 @@ class renderer {
 			if (user_hints())
 				echo "<span id='hints' class='modern-page-hint'></span>";
 			echo "</div>";
-			// render help button to the right of the page title
-			$this->render_help_button($selected_application_id);
+			$this->render_help_button($selected_application_id, $no_menu);
 			echo "</section>";
 		}
 	}
