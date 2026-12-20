@@ -26,6 +26,7 @@
  */
 $page_security = 'SA_SALESRETURN';
 $path_to_root  = '..';
+require_once(__DIR__.'/../includes/value_helpers.inc');
 
 $help_context = 'Sales'; // Help on access denial, before the page selects its own topic.
 include_once($path_to_root . '/includes/session.inc');
@@ -262,7 +263,7 @@ if (isset($_POST['CREATE_WH_RETURN']) && $rma_id > 0) {
 
 // --- Create Credit Note ---
 if (isset($_POST['CREATE_CREDIT']) && $rma_id > 0) {
-	$credit_no = create_credit_from_rma($rma_id);
+	$credit_no = current_user_has_access('SA_SALESCREDIT') ? create_credit_from_rma($rma_id) : false;
 	if ($credit_no) {
 		display_notification(sprintf(_('Credit Note #%d has been created.'), $credit_no));
 	} else {
@@ -625,7 +626,7 @@ if (!$rma) {
 		if ($rma['return_method'] === 'replacement') {
 			if ($rma['replacement_order_no'] == 0)
 				submit('CREATE_REPLACEMENT', _('Create Replacement Order'), true, '', ICON_SUBMIT);
-		} else {
+		} elseif (current_user_has_access('SA_SALESCREDIT')) {
 			submit('CREATE_CREDIT', _('Create Credit Note'), true, '', ICON_SUBMIT);
 		}
 	}
@@ -634,7 +635,7 @@ if (!$rma) {
 		if ($rma['return_method'] === 'replacement') {
 			if ($rma['replacement_order_no'] == 0)
 				submit('CREATE_REPLACEMENT', _('Create Replacement Order'), true, '', ICON_SUBMIT);
-		} else {
+		} elseif (current_user_has_access('SA_SALESCREDIT')) {
 			submit('CREATE_CREDIT', _('Create Credit Note'), true, '', ICON_SUBMIT);
 		}
 	}

@@ -295,7 +295,7 @@ function void_sales_invoice($type, $type_no) {
 	void_gl_trans($type, $type_no, true);
 
 	// reverse all the changes in parent document(s)
-	$factor = get_cust_prepayment_invoice_factor($type_no);
+	$factor = $type == ST_SALESINVOICE ? get_cust_prepayment_invoice_factor($type_no) : 0;
 	if ($factor != 0) {
 		$lines = get_customer_trans_details($type, $type_no);
 		while($line = db_fetch($lines)) {
@@ -314,7 +314,13 @@ function void_sales_invoice($type, $type_no) {
 				add_voided_entry(ST_CUSTDELIVERY, $deliveries[0], $date_, '');
 			}
 			else {
-				$srcdetails = get_sales_parent_lines($type, $type_no);
+				if ($type == ST_CUSTCREDIT) {
+					// Only reverse this credit's contribution, leaving earlier credits in place.
+					$srcdetails = db_query("SELECT src_id AS id, SUM(quantity) AS qty_done FROM ".TB_PREF."debtor_trans_details
+						WHERE debtor_trans_type=".ST_CUSTCREDIT." AND debtor_trans_no=".(int)$type_no."
+						AND src_id>0 GROUP BY src_id FOR UPDATE", 'Could not reverse credited quantities');
+				} else
+					$srcdetails = get_sales_parent_lines($type, $type_no);
 				while ($row = db_fetch($srcdetails)) {
 					update_parent_line($type, $row['id'], -$row['qty_done']);
 				}

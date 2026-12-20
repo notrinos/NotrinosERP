@@ -321,7 +321,7 @@ function add_grn(&$po, $preserve_approved_intent = false) {
 	$po->trans_no = $grn;
 	$approved_intent = $preserve_approved_intent ? purchase_order_creation_cart_state($po) : null;
 	$native_effects = $preserve_approved_intent ? direct_purchase_native_effect_state(ST_SUPPRECEIVE, $grn, $effect_context) : null;
-	hook_db_postwrite($po, ST_SUPPRECEIVE);
+	hook_db_postwrite($po, ST_SUPPRECEIVE, $preserve_approved_intent);
 	if ($preserve_approved_intent && (purchase_order_creation_cart_state($po) !== $approved_intent
 		|| (string)$po->trans_no !== (string)$grn))
 		throw new RuntimeException('Approved direct receipt intent changed at completion.');

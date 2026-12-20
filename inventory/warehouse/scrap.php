@@ -46,6 +46,11 @@ page(_($help_context = 'Scrap Entry'), false, false, '', $js);
 // HANDLE ACTIONS
 // =====================================================================
 
+if (list_updated('stock_id') || list_updated('warehouse')) {
+	unset($_POST['from_bin_id'], $_POST['scrap_loc_id'], $_POST['serial_id'], $_POST['batch_id']);
+	$Ajax->activate('_page_body');
+}
+
 // --- Add scrap entry ---
 if (isset($_POST['ADD_SCRAP'])) {
 	$input_error = 0;
@@ -263,7 +268,7 @@ end_row();
 small_amount_row(_('Quantity:'), 'qty', get_post('qty', ''), null, null, user_qty_dec());
 
 // Warehouse
-locations_list_row(_('Warehouse:'), 'warehouse', get_post('warehouse'), false, false, false);
+locations_list_row(_('Warehouse:'), 'warehouse', get_post('warehouse'), false, true, false);
 
 // Source Bin (optional)
 $wh_code = get_post('warehouse');
@@ -289,11 +294,11 @@ text_row(_('Reason Detail:'), 'reason_detail', get_post('reason_detail'), 60, 25
 // Date
 date_row(_('Scrap Date:'), 'scrap_date', '', null, 0, 0, 0);
 
-// Serial number (optional â€” only shown for serial-tracked items)
+// Show the tracking identities required by this item.
 $stock_id = get_post('stock_id');
 if ($stock_id) {
 	$tracking_mode = get_item_tracking_mode($stock_id);
-	if ($tracking_mode === 'serial' || $tracking_mode === 'both') {
+	if (in_array($tracking_mode, array('serial', 'both', 'serial_batch'), true)) {
 		// Serial selector â€” show available serials for this item
 		$serial_sql = get_scrap_serial_choice_sql($stock_id);
 		echo "<tr><td class='label'>" . _('Serial Number:') . "</td><td>";
@@ -301,7 +306,7 @@ if ($stock_id) {
 			array('spec_option' => _('-- None --'), 'spec_id' => '', 'order' => false));
 		echo "</td></tr>";
 	}
-	if ($tracking_mode === 'batch' || $tracking_mode === 'both') {
+	if (in_array($tracking_mode, array('batch', 'both', 'serial_batch'), true)) {
 		// Batch selector â€” show active batches for this item
 		$batch_sql = get_scrap_batch_choice_sql($stock_id);
 		echo "<tr><td class='label'>" . _('Batch / Lot:') . "</td><td>";

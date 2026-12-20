@@ -315,6 +315,30 @@ function credit_edit_item_controls(&$order, $rowcounter, $line_no=-1) {
 
 //---------------------------------------------------------------------------------
 
+/** Restore the posting choice only on opening an edit, before line and option controls render. */
+function restore_sales_credit_options($number) {
+	$options = sales_credit_saved_options($number);
+	if ($options) {
+		list($_POST['CreditType'], $_POST['WriteOffGLCode']) = $options;
+		if ($options[0] === 'WriteOff' && $options[1] === '')
+			display_warning(_('No return movement was found. Select the original write-off account before saving.'));
+	}
+}
+
+/** Validate both credit entry forms and ignore stale write-off inputs on a return. */
+function sales_credit_options_valid() {
+	$type = get_post('CreditType');
+	if ($type === 'Return') {
+		$_POST['WriteOffGLCode'] = 0;
+		return true;
+	}
+	if ($type === 'WriteOff' && sales_credit_write_off_account_valid(get_post('WriteOffGLCode')))
+		return true;
+	display_error(_('Choose a credit type and select an active non-bank account for a write-off.'));
+	set_focus('WriteOffGLCode');
+	return false;
+}
+
 function credit_options_controls($credit) {
 	global $Ajax;
 	br();
@@ -334,7 +358,7 @@ function credit_options_controls($credit) {
 		locations_list_row(_('Items Returned to Location'), 'Location', $_POST['Location']);
 	}
 	else // the goods are to be written off to somewhere
-		gl_all_accounts_list_row(_('Write off the cost of the items to'), 'WriteOffGLCode', null);
+		gl_all_accounts_list_row(_('Write off the cost of the items to'), 'WriteOffGLCode', null, true, false, _('-- Select an account --'));
 
 	textarea_row(_('Memo'), 'CreditText', null, 51, 3);
 	echo '</table>';

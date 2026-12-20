@@ -9,6 +9,7 @@
 	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 	See the License here <http://www.gnu.org/licenses/gpl-3.0.html>.
 ***********************************************************************/
+require_once(__DIR__.'/../../../includes/value_helpers.inc');
 require_once __DIR__ . '/sales_tracking_custody_db.inc';
 require_once __DIR__ . '/sales_credit_classification_db.inc';
 
@@ -910,6 +911,55 @@ function sales_rma_receipt_matches($rma, $lines)
 }
 
 /**
+ * Reserve invoice quantities under the same transaction as the resulting credit.
+ * Classification evidence alone cannot consume a line. Keep the actual invoice detail as its parent.
+ */
+function sales_rma_invoice_sources($rma, $lines, $links, &$cart) {
+	$number = (int)$rma['source_no'];
+	$invoice = db_fetch(db_query("SELECT version FROM ".TB_PREF."debtor_trans
+		WHERE type=".ST_SALESINVOICE." AND trans_no=".$number." AND debtor_no=".(int)$rma['debtor_no']."
+		AND branch_code=".(int)$rma['branch_code']." FOR UPDATE", 'Could not lock RMA invoice'));
+	if (!$invoice)
+		return false;
+	$cart->src_docs = array($number => (int)$invoice['version']);
+	$rows = db_query("SELECT id,stock_id,quantity-qty_done AS remaining FROM ".TB_PREF."debtor_trans_details
+		WHERE debtor_trans_type=".ST_SALESINVOICE." AND debtor_trans_no=".$number." ORDER BY id FOR UPDATE",
+		'Could not lock RMA invoice lines');
+	$available = array();
+	while ($row = db_fetch($rows))
+		$available[$row['stock_id']][$row['id']] = (float)$row['remaining'];
+
+	// Older RMA credits have no parent detail. Do not assume those units are still free.
+	$prior = db_query("SELECT r.id FROM ".TB_PREF."sales_rma r JOIN ".TB_PREF."debtor_trans_details d
+		ON d.debtor_trans_type=".ST_CUSTCREDIT." AND d.debtor_trans_no=r.credit_note_no
+		WHERE r.source_type=".ST_SALESINVOICE." AND r.source_no=".$number."
+		AND r.credit_note_no>0 AND d.quantity>0 AND COALESCE(d.src_id,0)=0 LIMIT 1 FOR UPDATE",
+		'Could not verify earlier return credits');
+	if (!$prior || db_num_rows($prior))
+		return false;
+
+	$sources = array();
+	foreach ($lines as $index => $line) {
+		$stock = $line['stock_id'];
+		$qty = (float)$line['quantity_authorized'];
+		if ($qty <= 0 || empty($available[$stock]))
+			return false;
+		foreach ($available[$stock] as $id => $balance) {
+			if (isset($links[$index]) && $id != $links[$index]['id'])
+				continue;
+			if (round($balance - $qty, 8) < 0)
+				continue;
+			$available[$stock][$id] -= $qty;
+			$sources[$index] = $id;
+			break;
+		}
+		if (!isset($sources[$index]))
+			return false;
+	}
+	return $sources;
+}
+
+/**
  * Create a credit note from an RMA (after WH processing or upon authorization).
  *
  * Uses existing write_credit_note() via Cart.  The credit note amount is
@@ -921,6 +971,8 @@ function sales_rma_receipt_matches($rma, $lines)
 function create_credit_from_rma($rma_id)
 {
 	global $path_to_root;
+	if (!current_user_has_access('SA_SALESRETURN') || !current_user_has_access('SA_SALESCREDIT'))
+		return false;
 	include_once($path_to_root . '/sales/includes/cart_class.inc');
 	include_once($path_to_root . '/sales/includes/sales_db.inc');
 	include_once($path_to_root . '/sales/includes/db/sales_credit_db.inc');
@@ -986,7 +1038,7 @@ function create_credit_from_rma($rma_id)
 	$tracking_post_keys = array();
 
 	// DIM-SAL-003: link each returned line to the source line whose classification it reverses. The links
-	// are classification carriers only; quantity bookkeeping and allocation keep their legacy behavior.
+	// are classification carriers only. Invoice quantities use the locked parent details below.
 	// An ambiguous or unclassifiable link refuses the credit before anything is written.
 	try {
 		$source_links = sales_credit_rma_source_links($rma, $lines);
@@ -998,6 +1050,15 @@ function create_credit_from_rma($rma_id)
 	if ($source_links !== null || $warehouse)
 		$cart->classification_rma = array('rma_id' => (int)$rma['id'], 'reference' => (string)$rma['reference'],
 			'source_type' => (int)$rma['source_type'], 'source_no' => (int)$rma['source_no']);
+
+	$parents = array();
+	if ((int)$rma['source_type'] === ST_SALESINVOICE) {
+		$parents = sales_rma_invoice_sources($rma, $lines, $source_links, $cart);
+		if ($parents === false) {
+			cancel_transaction();
+			return false;
+		}
+	}
 
 	foreach ($lines as $line_index => $line) {
 		$cart_line_no = count($cart->line_items);
@@ -1011,6 +1072,8 @@ function create_credit_from_rma($rma_id)
 			0,
 			$line['description']
 		);
+		if (isset($parents[$line_index]))
+			$cart->line_items[$cart_line_no]->src_id = $parents[$line_index];
 		if ($source_links !== null && isset($source_links[$line_index]))
 			$cart->line_items[$cart_line_no]->classification_source_line = array(
 				'trans_type' => $source_links[$line_index]['trans_type'], 'id' => $source_links[$line_index]['id']);

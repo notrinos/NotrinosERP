@@ -306,7 +306,7 @@ function add_po(&$po_obj, $approval_draft_id = 0, $preserve_approved_intent = fa
 		purchase_document_dimension_verify($dimension_before, array('purch_orders'=>array($created_order_no), 'purch_order_details'=>$created_line_ids));
 		$created_cart = purchase_order_creation_cart_state($working_order);
 		$created_state = purchase_order_creation_native_state($created_order_no);
-		hook_db_postwrite($working_order, ST_PURCHORDER);
+		hook_db_postwrite($working_order, ST_PURCHORDER, $preserve_approved_intent);
 		// Recheck admission before any completion read can use a switched company.
 		if (!$working_order->is_current_company() || $working_order->trans_type != $original_trans_type
 			|| purchase_order_creation_context($working_order) !== $creation_context

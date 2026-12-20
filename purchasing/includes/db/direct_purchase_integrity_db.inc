@@ -46,6 +46,10 @@ function direct_purchase_financial_inputs($cart, $lock) {
 	global $path_to_root;
 	include_once($path_to_root.'/purchasing/includes/db/purch_agreement_po_approval_db.inc');
 	$state['tax'] = read_agreement_purchase_tax_configuration($lock);
+	$item_tax_types = array_column($state['tax']['item_tax_types'], 'id', 'id');
+	foreach ($state['items'] as $item)
+		if (!isset($item['tax_type_id']) || !isset($item_tax_types[$item['tax_type_id']]))
+			throw new RuntimeException('Direct invoice item tax type is unavailable.');
 	$currencies = array($cart->curr_code);
 	if ($cart->cash_account) $currencies[] = $state['bank'][0]['bank_curr_code'];
 	$currencies = array_unique($currencies); sort($currencies);

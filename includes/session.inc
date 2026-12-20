@@ -376,7 +376,8 @@ function set_page_security($value=null, $trans = array(), $gtrans = array()) {
 			return;
 		}
 
-	// then check session value
+	// Preserve the empty-string key used by PHP for an absent session value.
+	$value = $value ?? '';
 	if (isset($trans[$value])) {
 		$page_security = $trans[$value];
 		return;

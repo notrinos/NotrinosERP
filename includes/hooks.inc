@@ -413,11 +413,14 @@ function hook_db_prewrite(&$cart, $type) {
 /*
 	Invoked after transaction has been written to database.
 */
-function hook_db_postwrite(&$cart, $type) {
+function hook_db_postwrite(&$cart, $type, $preserve_approved_intent = false) {
 	// The document is already written: module guards restore and record what an extension changed.
 	$seals = document_hook_guards_seal('db_postwrite', $cart);
 	$result = hook_invoke_all('db_postwrite', $cart, $type);
-	document_hook_guards_enforce($cart, $seals, 'db_postwrite', $type);
+	$unchanged = document_hook_guards_enforce($cart, $seals, 'db_postwrite', $type);
+	// Approved purchases are still inside their posting transaction. Restoration alone hides the fault.
+	if ($preserve_approved_intent && !$unchanged)
+		throw new RuntimeException('An extension changed the approved document at completion.');
 	return $result;
 }
 /*

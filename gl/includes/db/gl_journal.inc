@@ -115,6 +115,27 @@ function write_journal_entries(&$cart) {
 
 	begin_transaction();
 
+	if ($new && $trans_type == ST_JOURNAL && $ref !== 'auto') {
+		// Two drafts can be submitted with the same suggestion. Serialize the final choice
+		// and use a current read even when the approval transaction has an older snapshot.
+		$locks = db_query("SELECT id FROM ".TB_PREF."reflines WHERE trans_type=".ST_JOURNAL."
+			ORDER BY id FOR UPDATE", 'Could not lock journal numbering');
+		if (!$locks || !db_num_rows($locks))
+			dimension_financial_reference_failure();
+		for ($attempt = 0; $attempt < 2; $attempt++) {
+			$used = db_query("SELECT trans_no FROM ".TB_PREF."journal WHERE type=".ST_JOURNAL
+				." AND reference=".db_escape(trim($ref))." FOR UPDATE", 'Could not check journal reference');
+			if (!$used)
+				dimension_financial_reference_failure();
+			if (!db_num_rows($used))
+				break;
+			if ($attempt || !($ref = $Refs->get_next(ST_JOURNAL, null, $date_))) {
+				cancel_transaction();
+				throw new DimensionFinancialReferenceWriteException(_('The journal reference is already in use. Reload and try again.'));
+			}
+		}
+		$cart->reference = $ref;
+	}
 	hook_db_prewrite($cart, ST_JOURNAL);
 
 	if (!$new) {

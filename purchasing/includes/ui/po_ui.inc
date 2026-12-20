@@ -164,6 +164,8 @@ function get_vendor_price_comparison_text($stock_id, $current_supplier_id, $quan
  */
 function display_vendor_price_comparison_hint($order, $stock_id, $quantity, $column_count)
 {
+	if (!is_date(get_post('OrderDate', Today())))
+		return;
 	$comparison_text = get_vendor_price_comparison_text(
 		$stock_id,
 		(int)$order->supplier_id,
@@ -457,7 +459,7 @@ function display_po_items(&$order, $editable=true) {
 		$line_total =	round($po_line->quantity * $po_line->price,  user_price_dec());
 		if (!$editable || ($id != $line_no)) {
 			alt_table_row_color($k);
-			$comparison_text = get_vendor_price_comparison_text(
+			$comparison_text = !is_date(get_post('OrderDate', Today())) ? '' : get_vendor_price_comparison_text(
 				$po_line->stock_id,
 				(int)$order->supplier_id,
 				(float)$po_line->quantity,
@@ -752,7 +754,7 @@ function po_item_controls(&$order, &$rowcounter, $line_no=-1) {
 			$dec = $item_info['decimals'];
 		}
 		$_POST['qty'] = number_format2(get_purchase_conversion_factor($order->supplier_id, $_POST['stock_id']), $dec);
-		$_POST['price'] = price_decimal_format(get_purchase_price(
+		$_POST['price'] = !is_date(get_post('OrderDate', Today())) ? '' : price_decimal_format(get_purchase_price(
 			$order->supplier_id,
 			$_POST['stock_id'],
 			input_num('qty'),

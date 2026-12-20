@@ -572,7 +572,7 @@ function add_supp_invoice(&$supp_trans, $options = array()) {
 			clear_last_purch_match_result();
 	}
 
-	hook_db_postwrite($supp_trans, $supp_trans->trans_type);
+	hook_db_postwrite($supp_trans, $supp_trans->trans_type, $preserve_approved_intent);
 	if ($preserve_approved_intent && (supplier_invoice_approved_intent($supp_trans) !== $approved_intent
 		|| (string)$supp_trans->trans_no !== (string)$invoice_id))
 		throw new RuntimeException('Approved direct invoice intent changed at completion.');

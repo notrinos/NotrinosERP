@@ -129,6 +129,8 @@ if (isset($_GET['InvoiceNumber']) && $_GET['InvoiceNumber'] > 0) {
 }
 elseif ( isset($_GET['ModifyCredit']) && $_GET['ModifyCredit']>0) {
 	$_SESSION['Items'] = new Cart(ST_CUSTCREDIT, $_GET['ModifyCredit']);
+	if ($_GET['ModifyCredit'])
+		restore_sales_credit_options($_GET['ModifyCredit']);
 	copy_from_cart();
 
 }
@@ -191,11 +193,8 @@ function copy_from_cart() {
 
 //-----------------------------------------------------------------------------
 
-if (isset($_POST['ProcessCredit']) && can_process()) {
+if (isset($_POST['ProcessCredit']) && can_process() && sales_credit_options_valid()) {
 	$new_credit = ($_SESSION['Items']->trans_no == 0);
-
-	if (!isset($_POST['WriteOffGLCode']))
-		$_POST['WriteOffGLCode'] = 0;
 
 	copy_to_cart();
 	if ($new_credit) 
@@ -205,7 +204,7 @@ if (isset($_POST['ProcessCredit']) && can_process()) {
 		display_error(_('The entered reference is already in use.'));
 		set_focus('ref');
 	}
-	elseif($credit_no) {
+	elseif($credit_no > 0) {
 		processing_end();
 		if ($new_credit)
 			meta_forward($_SERVER['PHP_SELF'], 'AddedID='.$credit_no);

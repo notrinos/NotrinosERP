@@ -257,18 +257,22 @@ function hrm_tim_002_process_csv_import($tmp_path,$original_name,$connector_key,
     $rows=array();$seen=array();$line=1;
     while(($r=\Notrinos\Import\CsvExchange::row($fh))!==false){
         $line++;
+        if(count($rows)>=(int)$con['max_items']){fclose($fh);$error='import_item_limit_exceeded';return false;}
         if(count($r)!==6){$rows[]=array('line'=>$line,'error'=>'malformed_row','raw'=>$r);continue;}
         $key=hrm_tim_002_source_key(trim($r[0]),128);$payload=hash('sha256',json_encode($r,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE));
         if($key===false){$rows[]=array('line'=>$line,'error'=>'source_item_key_invalid','raw'=>$r);continue;}
-        if(isset($seen[$key])){$rows[]=array('line'=>$line,'error'=>$seen[$key]===$payload?'duplicate_source_item_key':'conflicting_duplicate_source_item_key','source_item_key'=>$key,'raw'=>$r);continue;}
+        if(isset($seen[$key])){
+            fclose($fh);
+            $error=$seen[$key]===$payload?'duplicate_source_item_key':'conflicting_duplicate_source_item_key';
+            return false;
+        }
         $seen[$key]=$payload;
         $rows[]=array('line'=>$line,'source_item_key'=>$key,'payload_sha256'=>$payload,'assignment_id'=>(int)$r[1],'event_kind'=>trim($r[2]),'event_time_local'=>trim($r[3]),'timezone_name'=>trim($r[4]),'utc_offset_minutes'=>trim($r[5]));
-        if(count($rows)>(int)$con['max_items']){fclose($fh);$error='import_item_limit_exceeded';return false;}
     }
     fclose($fh);
 
     // Serialize source-batch reservation on the connector row so same-key concurrent arrivals cannot race.
-    begin_transaction();
+    if(!begin_transaction()){$error='import_transaction_failed';return false;}
     $lq=db_query('SELECT connector_id FROM '.TB_PREF.'hrm_time_import_connectors WHERE connector_id='.(int)$con['connector_id'].' LIMIT 1 FOR UPDATE');
     if(!$lq||db_num_rows($lq)!==1){cancel_transaction();$error='connector_lock_failed';return false;}
     $q=db_query('SELECT import_batch_id,content_sha256,status_token,batch_sha256,retry_of_batch_id FROM '.TB_PREF.'hrm_time_import_batches WHERE connector_id='.(int)$con['connector_id'].' AND source_batch_key='.db_escape($bk).' AND retry_of_batch_id IS NULL ORDER BY import_batch_id ASC LIMIT 1 FOR UPDATE');
@@ -305,8 +309,9 @@ function hrm_tim_002_process_csv_import($tmp_path,$original_name,$connector_key,
       .','.(int)$size.','.db_escape(HRM_TIM_002_IMPORT_NORMALIZATION_VERSION).',UTC_TIMESTAMP(),'.db_escape($cmd).','.($retry===null?'NULL':$retry)
       .',\'received\','.db_escape($batchsha).','.$actor.')';
     if(!db_query($sql)){cancel_transaction();$error='batch_insert_failed';return false;}
-    $bid=(int)db_insert_id();commit_transaction();
+    $bid=(int)db_insert_id();
 
+    // The connector lock covers every raw event, item and error until the whole batch is durable.
     $accepted=0;$quarantined=0;
     foreach($rows as $r){
         $status='quarantined';$rawid=null;$rawsha=null;$itemerr=$r['error']??null;$scope=null;
@@ -320,12 +325,16 @@ function hrm_tim_002_process_csv_import($tmp_path,$original_name,$connector_key,
               'event_type'=>$r['event_kind'],'source_payload_sha256'=>$r['payload_sha256'],'ingest_command_key'=>'tim2-import:'
               .$bid.':'.$r['source_item_key']);
             $res=hrm_tim_001_ingest_raw_event((int)$r['assignment_id'],$ev,$ie);
-            if($res===false)$itemerr=$ie?:'raw_event_ingest_failed';else{$status=$res['replay']?'replay':'accepted';$rawid=(int)$res['raw_event_id'];$rawsha=$res['event_sha256'];$accepted++;}
+            if($res===false){
+                // The raw-event writer can cancel the entire enclosing transaction.
+                cancel_transaction();
+                $error=$ie?:'raw_event_ingest_failed';
+                return false;
+            }else{$status=$res['replay']?'replay':'accepted';$rawid=(int)$res['raw_event_id'];$rawsha=$res['event_sha256'];$accepted++;}
         }
         if($itemerr!==null)$quarantined++;
         $source_key=$r['source_item_key']??('line-'.$r['line']);$payload_sha=$r['payload_sha256']??hash('sha256',json_encode($r['raw']??array()));
         $itemsha=hrm_tim_002_hash(array('import_batch_id'=>$bid,'source_item_key'=>$source_key,'item_index'=>$r['line'],'payload_sha256'=>$payload_sha,'status_token'=>$status,'raw_event_id'=>$rawid,'error_code'=>$itemerr));
-        begin_transaction();
         $sql='INSERT INTO '.TB_PREF.'hrm_time_import_items (import_batch_id,source_item_key,item_index,payload_sha256,event_kind,effective_at_utc,worker_id,employment_id,assignment_id,legal_entity_id,raw_event_id,raw_event_sha256,predecessor_item_id,status_token,item_sha256) VALUES ('
           .$bid.','.db_escape($source_key).','.(int)$r['line'].','.db_escape($payload_sha).','.db_escape($r['event_kind']??'invalid')
           .','.($rawid===null?'NULL':'(SELECT effective_utc_at FROM '.TB_PREF.'hrm_time_raw_events WHERE raw_event_id='.$rawid
@@ -335,8 +344,13 @@ function hrm_tim_002_process_csv_import($tmp_path,$original_name,$connector_key,
         if(!db_query($sql)){cancel_transaction();$error='item_custody_insert_failed';return false;}
         $iid=(int)db_insert_id();
         if($itemerr!==null){$ee=null;if(hrm_tim_002_append_import_error($bid,$iid,$source_key,$itemerr,array('line'=>(int)$r['line'],'payload_sha256'=>$r['payload_sha256']??null),$ee)===false){cancel_transaction();$error=$ee?:'import_error_custody_failed';return false;}}
-        commit_transaction();
     }
-    return array('import_batch_id'=>$bid,'status'=>$quarantined?($accepted?'partial':'quarantined'):'accepted','replay'=>false,'accepted'=>$accepted,'quarantined'=>$quarantined,'retry_of_batch_id'=>$retry);
+    if($accepted && $quarantined){
+        cancel_transaction();
+        $error='mixed_import_rows_rejected';
+        return false;
+    }
+    if(!commit_transaction()){cancel_transaction();$error='import_commit_failed';return false;}
+    return array('import_batch_id'=>$bid,'status'=>$quarantined?'quarantined':'accepted','replay'=>false,'accepted'=>$accepted,'quarantined'=>$quarantined,'retry_of_batch_id'=>$retry);
 }
 ?>

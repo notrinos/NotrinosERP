@@ -313,6 +313,10 @@ if (isset($_POST['Process']) && !check_trans()) {
 		$_POST['PayType'], $_POST['person_id'], get_post('PersonDetailID'),
 		$_POST['ref'], $_POST['memo_'], true, input_num('settled_amount', null));
 
+	if (!$trans) {
+		cancel_transaction();
+		display_footer_exit();
+	}
 	$trans_type = $trans[0];
 	$trans_no = $trans[1];
 	new_doc_date($_POST['date_']);

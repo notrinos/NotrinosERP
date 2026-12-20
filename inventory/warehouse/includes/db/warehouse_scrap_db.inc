@@ -74,6 +74,76 @@ function get_scrap_reason_label($reason_code) {
 }
 
 /**
+ * Lock current movements and check every closing balance from the proposed scrap date onward.
+ * A consistent read made earlier by an approval executor may predate another scrap.
+ */
+function scrap_stock_is_available($stock_id, $location, $date, $quantity) {
+	$rows = db_query("SELECT m.tran_date, m.qty FROM ".TB_PREF."stock_moves m
+		LEFT JOIN ".TB_PREF."voided v ON v.type=m.type AND v.id=m.trans_no
+		WHERE m.stock_id=".db_escape($stock_id)." AND m.loc_code=".db_escape($location)."
+		AND v.id IS NULL ORDER BY m.tran_date, m.trans_id FOR UPDATE", 'Could not lock scrap stock');
+	if (!$rows)
+		return false;
+	$balance = 0;
+	$start = date2sql($date);
+	$day = $start;
+	while ($row = db_fetch($rows)) {
+		if ($row['tran_date'] > $day) {
+			if (round($balance - $quantity, 8) < 0)
+				return false;
+			$day = $row['tran_date'];
+		}
+		$balance += (float)$row['qty'];
+	}
+	return round($balance - $quantity, 8) >= 0;
+}
+
+/** Lock the item, its tracking identities and the exact unreserved bin balance for this scrap. */
+function lock_scrap_source($stock_id, $site, $qty, $bin, $serial, $batch, $destination, $return_scrap = false) {
+	global $path_to_root;
+	require_once $path_to_root.'/inventory/includes/db/serial_batch_db.inc';
+	$item = db_fetch(db_query("SELECT m.track_by,l.wh_enabled FROM ".TB_PREF."stock_master m
+		JOIN ".TB_PREF."locations l ON l.loc_code=".db_escape($site)." AND l.inactive=0
+		WHERE m.stock_id=".db_escape($stock_id)." AND m.inactive=0 FOR UPDATE", 'Could not lock scrap item'));
+	if (!$item || (bool)$item['wh_enabled'] !== (bool)$bin
+		|| (bool)$serial !== in_array($item['track_by'], array('serial','serial_batch','both'), true)
+		|| (bool)$batch !== in_array($item['track_by'], array('batch','serial_batch','both'), true)
+		|| !tracking_can_release($stock_id, $serial, $batch))
+		return false;
+	if ($serial) {
+		$row = db_fetch(db_query("SELECT loc_code,wh_loc_id,batch_id FROM ".TB_PREF."serial_numbers
+			WHERE id=".(int)$serial." FOR UPDATE", 'Could not check scrap serial'));
+		if (!$row || $qty != 1 || $row['loc_code'] !== $site || (int)$row['wh_loc_id'] !== (int)$bin
+			|| (int)$row['batch_id'] !== (int)$batch)
+			return false;
+	}
+	if ($batch) {
+		$row = db_fetch(db_query("SELECT SUM(quantity) AS balance FROM ".TB_PREF."batch_movements
+			WHERE batch_id=".(int)$batch." AND loc_code=".db_escape($site)." FOR UPDATE", 'Could not check scrap lot'));
+		if (!$row || round($row['balance'] - $qty, 8) < 0)
+			return false;
+	}
+	if ($destination && (!$bin || $destination == $bin || !db_fetch(db_query("SELECT loc_id FROM ".TB_PREF."wh_locations
+		WHERE loc_id=".(int)$destination." AND warehouse_loc_code=".db_escape($site)." AND is_active=1 FOR UPDATE",
+		'Could not check scrap destination'))))
+		return false;
+	if (!$bin)
+		return array();
+	$rows = db_query("SELECT s.* FROM ".TB_PREF."wh_bin_stock s JOIN ".TB_PREF."wh_locations b ON b.loc_id=s.wh_loc_id
+		WHERE b.warehouse_loc_code=".db_escape($site)." AND b.is_active=1 AND s.wh_loc_id=".(int)$bin."
+		AND s.stock_id=".db_escape($stock_id)." AND s.serial_id ".($serial ? "=".(int)$serial : "IS NULL")."
+		AND s.batch_id ".($batch ? "=".(int)$batch : "IS NULL")." FOR UPDATE", 'Could not lock scrap bin');
+	if (!$rows || db_num_rows($rows) !== 1)
+		return false;
+	$row = db_fetch($rows);
+	if ($row['stock_status'] !== ($return_scrap ? 'quarantine' : 'available') || $row['qty_reserved'] < 0
+		|| ($return_scrap ? ($row['qty_available'] != 0 || $row['qty_reserved'] != 0) : $row['qty_available'] < $qty)
+		|| $row['qty_on_hand'] - $row['qty_reserved'] < $qty || ($serial && $row['qty_on_hand'] != 1))
+		return false;
+	return $row;
+}
+
+/**
  * Create a scrap entry with stock move and GL posting.
  *
  * @param string      $stock_id      Item code
@@ -90,19 +160,29 @@ function get_scrap_reason_label($reason_code) {
  * @param int|null    $approved_by   User ID that approved this entry
  * @param array|null  $classification DIM-INV-002 carriers: header and line (restored approval intent) and an
  *                                    optional original pair; null classifies the entry as a new event
+ * @param bool $return_scrap Only set by the customer return writer for its locked, inspected line.
  * @return int|false  scrap_id on success, false on failure
  */
 function add_scrap_entry($stock_id, $qty, $loc_code, $date_, $reason_code, $reason_detail = null,
 	$from_bin_id = null, $scrap_loc_id = null, $serial_id = null, $batch_id = null, $memo = null, $approved_by = null,
-	$classification = null) {
+	$classification = null, $return_scrap = false) {
 
 	global $Refs, $path_to_root;
 
-		if ($qty <= 0) return false;
-
-	if (!begin_transaction())
+	if (!is_numeric($qty) || !is_finite((float)$qty) || $qty <= 0 || !is_date($date_) || !begin_transaction())
 		return false;
 
+	$source = lock_scrap_source($stock_id, $loc_code, $qty, $from_bin_id, $serial_id, $batch_id, $scrap_loc_id, $return_scrap);
+	if ($source === false) {
+		cancel_transaction();
+		display_error(_('Select available stock in the source warehouse, including its bin and required serial or lot.'));
+		return false;
+	}
+	if (!scrap_stock_is_available($stock_id, $loc_code, $date_, $qty)) {
+		cancel_transaction();
+		display_error(_('Insufficient stock at this warehouse for the scrap date and quantity.'));
+		return false;
+	}
 
 	// Get item cost
 	$item_cost = get_unit_cost($stock_id);
@@ -207,40 +287,28 @@ function add_scrap_entry($stock_id, $qty, $loc_code, $date_, $reason_code, $reas
 	}
 
 
-	// Update bin stock (remove from source bin)
-	if ($from_bin_id) {
-		$wh_ops_path = dirname(__FILE__) . '/../../includes/warehouse_operations.inc';
-		if (file_exists($wh_ops_path)) {
-			include_once($wh_ops_path);
-		} else {
-			$wh_ops_path2 = dirname(__FILE__) . '/../warehouse_operations.inc';
-			if (file_exists($wh_ops_path2))
-				include_once($wh_ops_path2);
+	if ($source) {
+		require_once $path_to_root.'/inventory/warehouse/includes/db/warehouse_locations_db.inc';
+		$sql = "UPDATE ".TB_PREF."wh_bin_stock SET qty_on_hand=qty_on_hand-".db_escape($qty)
+			.($return_scrap ? '' : ", qty_available=qty_available-".db_escape($qty))." WHERE id=".(int)$source['id'];
+		if (!warehouse_config_dimension_update('wh_bin_stock', $source['id'], $sql, 'Could not reduce scrap bin')) {
+			cancel_transaction();
+			return false;
 		}
-		if (function_exists('update_bin_stock')) {
-			update_bin_stock($from_bin_id, $stock_id, -$qty, $batch_id, $serial_id);
-		}
+		recalculate_bin_capacity($from_bin_id);
 	}
-
-	// Update serial status to 'scrapped'
+	$notes = _('Scrapped: ') . get_scrap_reason_label($reason_code);
 	if ($serial_id) {
-		include_once($path_to_root . '/inventory/includes/db/serial_numbers_db.inc');
-		if (function_exists('update_serial_status')) {
-			update_serial_status($serial_id, 'scrapped', ST_INVADJUST, $adj_id,
-				$loc_code, null, $date_, $ref, _('Scrapped: ') . get_scrap_reason_label($reason_code), $stock_move_id);
-		}
+		require_once $path_to_root.'/inventory/includes/db/serial_numbers_db.inc';
+		update_serial_status($serial_id, 'scrapped', ST_INVADJUST, $adj_id,
+			$loc_code, null, $date_, $ref, $notes, $stock_move_id);
+		traceability_dimension_update('serial_numbers', $serial_id, "UPDATE ".TB_PREF."serial_numbers
+			SET wh_loc_id=NULL WHERE id=".(int)$serial_id, 'Could not clear scrap bin');
 	}
-
-	// Update batch status to 'scrapped' if entire batch is scrapped
 	if ($batch_id) {
-		include_once($path_to_root . '/inventory/includes/db/stock_batches_db.inc');
-		if (function_exists('update_batch_status')) {
-			// Log movement
-			if (function_exists('add_batch_movement')) {
-				add_batch_movement($batch_id, 'adjust', ST_INVADJUST, $adj_id,
-					$loc_code, null, -$qty, _('Scrapped: ') . get_scrap_reason_label($reason_code));
-			}
-		}
+		require_once $path_to_root.'/inventory/includes/db/stock_batches_db.inc';
+		add_batch_movement($batch_id, ST_INVADJUST, $adj_id, $loc_code, $from_bin_id, -$qty,
+			$date_, $ref, $notes, $stock_move_id);
 	}
 
 	// Create warehouse operation record
@@ -610,7 +678,7 @@ function delete_scrap_entry($scrap_id) {
 }
 
 /**
- * Choice query for the serial number of a scrap entry: available, returned or quarantined serials (combo_input source).
+ * Choice query for the serial number of a scrap entry: available serials (combo_input source).
  *
  * @param string $stock_id Item code
  * @return string SELECT of id and serial_no, by serial number
@@ -619,12 +687,12 @@ function get_scrap_serial_choice_sql($stock_id)
 {
 	return "SELECT id, serial_no FROM " . TB_PREF . "serial_numbers"
 		. " WHERE stock_id = " . db_escape($stock_id)
-		. " AND status IN ('available', 'returned', 'quarantine')"
+		. " AND status='available' AND inactive=0"
 		. " ORDER BY serial_no";
 }
 
 /**
- * Choice query for the batch of a scrap entry: active or quarantined batches (combo_input source).
+ * Choice query for the batch of a scrap entry: active batches (combo_input source).
  *
  * @param string $stock_id Item code
  * @return string SELECT of id and batch_no, by batch number
@@ -633,6 +701,6 @@ function get_scrap_batch_choice_sql($stock_id)
 {
 	return "SELECT id, batch_no FROM " . TB_PREF . "stock_batches"
 		. " WHERE stock_id = " . db_escape($stock_id)
-		. " AND status IN ('active', 'quarantine')"
+		. " AND status='active' AND inactive=0"
 		. " ORDER BY batch_no";
 }

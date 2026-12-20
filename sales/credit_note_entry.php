@@ -136,6 +136,8 @@ function copy_from_cn() {
 function handle_new_credit($trans_no) {
 	processing_start();
 	$_SESSION['Items'] = new Cart(ST_CUSTCREDIT,$trans_no);
+	if ($trans_no)
+		restore_sales_credit_options($trans_no);
 	copy_from_cn();
 }
 
@@ -183,16 +185,7 @@ function can_process() {
 
 //-----------------------------------------------------------------------------
 
-if (isset($_POST['ProcessCredit']) && can_process()) {
-	copy_to_cn();
-	if ($_POST['CreditType'] == 'WriteOff' && (!isset($_POST['WriteOffGLCode']) || $_POST['WriteOffGLCode'] == '')) {
-		display_note(_('For credit notes created to write off the stock, a general ledger account is required to be selected.'), 1, 0);
-		display_note(_('Please select an account to write the cost of the stock off to, then click on Process again.'), 1, 0);
-		exit;
-	}
-	if (!isset($_POST['WriteOffGLCode']))
-		$_POST['WriteOffGLCode'] = 0;
-	
+if (isset($_POST['ProcessCredit']) && can_process() && sales_credit_options_valid()) {
 	copy_to_cn();
 	$credit_no = $_SESSION['Items']->write($_POST['WriteOffGLCode']);
 	if ($credit_no == -1) {

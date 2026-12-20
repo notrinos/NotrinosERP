@@ -913,17 +913,56 @@ function complete_return_order($return_id, $date_ = null) {
 
 	if (!$date_) $date_ = Today();
 
-	$order = get_return_order($return_id);
-	if (!$order || !in_array($order['status'], array('received', 'inspected'))) return false;
+	if (!begin_transaction())
+		return false;
+	$result = db_query("SELECT * FROM ".TB_PREF."wh_return_orders WHERE return_id=".(int)$return_id." FOR UPDATE",
+		'Could not lock return for completion');
+	$order = $result ? db_fetch($result) : false;
+	if (!$order || !in_array($order['status'], array('received', 'inspected'), true)) {
+		cancel_transaction();
+		return false;
+	}
 
-	begin_transaction();
-
-	$lines = get_return_order_lines($return_id);
+	$lines = db_query("SELECT * FROM ".TB_PREF."wh_return_order_lines WHERE return_id=".(int)$return_id
+		." ORDER BY line_id FOR UPDATE", 'Could not lock return lines for completion');
+	if (!$lines || !db_num_rows($lines)) {
+		cancel_transaction();
+		return false;
+	}
 	while ($line = db_fetch($lines)) {
 		$error_message = '';
 		if (!validate_return_line_quantities($line['line_id'], $line['qty_good'], $line['qty_damaged'], $line['qty_scrap'], true, $error_message)) {
 			cancel_transaction();
 			return false;
+		}
+
+		// Dispose of the inspected share before making any remaining goods available.
+		if ($line['qty_scrap'] > 0) {
+			if ($order['return_type'] === 'customer' && $order['status'] !== 'inspected') {
+				cancel_transaction();
+				return false;
+			}
+			if (!function_exists('add_scrap_entry'))
+				require_once $path_to_root.'/inventory/warehouse/includes/db/warehouse_scrap_db.inc';
+			// A refused scrap entry has already rolled the whole processing back; throw so
+			// the remaining steps never run outside a transaction.
+			add_scrap_entry(
+				$line['stock_id'],
+				$line['qty_scrap'],
+				$order['warehouse_loc_code'],
+				$date_,
+				'customer_return',
+				sprintf(_('From return order RO#%s'), $order['return_no']),
+				$line['to_bin_id'],
+				null,
+				$line['serial_id'],
+				$line['batch_id'],
+				sprintf(_('Scrap from return order RO#%s'), $order['return_no']),
+				null,
+				array('original' => warehouse_return_original_pair($order, $line['stock_id']),
+					'evidence' => array('return_id' => (int)$return_id, 'return_line' => (int)$line['line_id'])),
+				$order['return_type'] === 'customer'
+			) or dimension_financial_reference_failure();
 		}
 
 		// Handle qty_good — restock: update serial/batch status
@@ -950,37 +989,15 @@ function complete_return_order($return_id, $date_ = null) {
 			$wh_ops_restock_path = $path_to_root . '/inventory/warehouse/includes/warehouse_operations.inc';
 			if ($line['to_bin_id'] && file_exists($wh_ops_restock_path))
 				include_once($wh_ops_restock_path);
-			if ($line['to_bin_id'] && function_exists('update_bin_stock')) {
-				// Set available status; the qty is already there from receive step
-				$sql = "UPDATE " . TB_PREF . "wh_bin_stock SET stock_status = 'available'"
+			if ($order['return_type'] === 'customer' && $line['qty_damaged'] == 0 && $line['to_bin_id'] && function_exists('update_bin_stock')) {
+				// A bin shared with other quarantined units cannot be released as a whole.
+				$sql = "UPDATE " . TB_PREF . "wh_bin_stock SET stock_status = 'available', qty_available = qty_on_hand"
 					. " WHERE wh_loc_id = " . (int)$line['to_bin_id']
-					. " AND stock_id = " . db_escape($line['stock_id']);
-								warehouse_config_dimension_update_statement('wh_bin_stock', $sql, 'Could not update bin stock status');
-			}
-		}
-
-		// Handle qty_scrap — create scrap entry
-		if ($line['qty_scrap'] > 0) {
-			include_once(dirname(__FILE__) . '/warehouse_scrap_db.inc');
-			if (function_exists('add_scrap_entry')) {
-				// A refused scrap entry has already rolled the whole processing back; throw so
-				// the remaining steps never run outside a transaction.
-				add_scrap_entry(
-					$line['stock_id'],
-					$line['qty_scrap'],
-					$order['warehouse_loc_code'],
-					$date_,
-					'customer_return',
-					sprintf(_('From return order RO#%s'), $order['return_no']),
-					$line['to_bin_id'],
-					null,
-					$line['serial_id'],
-					$line['batch_id'],
-					sprintf(_('Scrap from return order RO#%s'), $order['return_no']),
-					null,
-					array('original' => warehouse_return_original_pair($order, $line['stock_id']),
-						'evidence' => array('return_id' => (int)$return_id, 'return_line' => (int)$line['line_id']))
-				) or dimension_financial_reference_failure();
+					. " AND stock_id = " . db_escape($line['stock_id'])
+					. " AND serial_id ".($line['serial_id'] ? "=".(int)$line['serial_id'] : "IS NULL")
+					. " AND batch_id ".($line['batch_id'] ? "=".(int)$line['batch_id'] : "IS NULL")
+					. " AND stock_status='quarantine' AND qty_reserved=0 AND qty_on_hand=".db_escape($line['qty_good']);
+				warehouse_config_dimension_update_statement('wh_bin_stock', $sql, 'Could not update bin stock status');
 			}
 		}
 

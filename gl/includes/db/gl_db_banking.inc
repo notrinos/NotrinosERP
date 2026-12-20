@@ -367,6 +367,38 @@ function update_bank_transfer($trans_no, $from_account, $to_account, $date_, $am
 	return $new_trans_no;
 }
 
+/**
+ * Keep the allocation identities and destinations when replacing a customer deposit.
+ * The outer posting transaction owns both deposits and the subsequent void.
+ */
+function transfer_customer_deposit_matches($old, $new, $person_type, $person, $date) {
+	$from = "trans_type_from=".ST_BANKDEPOSIT." AND trans_no_from=".(int)$old;
+	$rows = db_query("SELECT person_id,amt,date_alloc FROM ".TB_PREF."cust_allocations
+		WHERE ".$from." FOR UPDATE", 'Could not lock deposit allocations');
+	if (!$rows)
+		return false;
+	$total = 0;
+	while ($row = db_fetch($rows)) {
+		if ($person_type != PT_CUSTOMER || $row['person_id'] != $person || $row['amt'] <= 0
+			|| $row['date_alloc'] < date2sql($date))
+			return false;
+		$total += $row['amt'];
+	}
+	$old_row = dimension_financial_reference_row('debtor_trans', array('type'=>ST_BANKDEPOSIT, 'trans_no'=>$old));
+	if (!$total)
+		return !$old_row || !$old_row['alloc'];
+	if (!$old_row || $old_row['debtor_no'] != $person || floatcmp($old_row['alloc'], $total) != 0)
+		return false;
+	$key = array('type'=>ST_BANKDEPOSIT, 'trans_no'=>$new, 'debtor_no'=>$person);
+	$replacement = dimension_financial_reference_row('debtor_trans', $key);
+	if (!$replacement || $replacement['alloc'] || floatcmp($replacement['ov_amount'], $total) < 0)
+		return false;
+	if (!db_query("UPDATE ".TB_PREF."cust_allocations SET trans_no_from=".(int)$new." WHERE ".$from,
+		'Could not transfer deposit allocations'))
+		return false;
+	return update_debtor_trans_allocation(ST_BANKDEPOSIT, $new, $person);
+}
+
 /*
 *	Add bank payment or deposit to database.
 *	$from_account - bank account id
@@ -519,11 +551,20 @@ function write_bank_transaction($trans_type, $trans_no, $from_account, $items, $
 	$Refs->save($trans_type, $trans_no, $ref);
 	add_audit_trail($trans_type, $trans_no, $date_);
 
+	// Repoint the original matches before void removes them. Invoice balances and allocation dates stay intact.
+	if ($old_trans && $trans_type == ST_BANKDEPOSIT
+		&& !transfer_customer_deposit_matches($old_trans, $trans_no, $person_type_id, $person_id, $date_)) {
+		cancel_transaction();
+		display_error(_('The corrected deposit must cover the existing allocations for the same customer. Check the amount and date.'));
+		return false;
+	}
+
 	// old transaction can be voided only after new transaction is entered,
 	//  otherwise the operation could fail for cash accounts due to temporary negative balance
 	if ($old_trans) {
 		$msg = void_transaction($trans_type, $old_trans, $date_, _('Document reentered.'));
 		if ($msg) {
+			cancel_transaction();
 			display_error($msg);
 			return false;
 		}

@@ -12,6 +12,54 @@
 require_once __DIR__.'/../../../includes/tracking/tracking_resolution.inc';
 require_once __DIR__.'/sales_credit_classification_db.inc';
 //----------------------------------------------------------------------------------------
+/** Only an active, explicitly selected non-bank ledger account can absorb stock cost. */
+function sales_credit_write_off_account_valid($account, $lock = false) {
+	if (!is_scalar($account) || trim((string)$account) === '' || $account == 0)
+		return false;
+	$sql = "SELECT c.account_code FROM ".TB_PREF."chart_master c
+		LEFT JOIN ".TB_PREF."bank_accounts b ON b.account_code=c.account_code
+		WHERE c.account_code=".db_escape((string)$account)." AND c.inactive=0 AND b.account_code IS NULL";
+	$result = db_query($sql.($lock ? ' FOR UPDATE' : ''), 'Could not verify credit write-off account');
+	return $result && db_num_rows($result) === 1;
+}
+
+/** Read the saved decision. A legacy stock credit without a movement needs explicit account selection. */
+function sales_credit_saved_options($number, $lock = false) {
+	$sql = "SELECT custom_data FROM ".TB_PREF."debtor_trans WHERE type=".ST_CUSTCREDIT
+		." AND trans_no=".(int)$number.($lock ? " FOR UPDATE" : "");
+	$result = db_query($sql, 'Could not read credit options');
+	if (!$result || db_num_rows($result) !== 1)
+		return false;
+	$row = db_fetch($result);
+	$data = json_decode($row['custom_data']);
+	if (isset($data->credit_write_off_account))
+		return array('WriteOff', $data->credit_write_off_account);
+	$stock = db_query("SELECT d.id FROM ".TB_PREF."debtor_trans_details d
+		JOIN ".TB_PREF."stock_master s ON s.stock_id=d.stock_id
+		WHERE d.debtor_trans_type=".ST_CUSTCREDIT." AND d.debtor_trans_no=".(int)$number."
+		AND d.quantity<>0 AND s.mb_flag<>'D' AND NOT EXISTS (SELECT 1 FROM ".TB_PREF."stock_moves m
+			WHERE m.type=".ST_CUSTCREDIT." AND m.trans_no=d.debtor_trans_no AND m.stock_id=d.stock_id AND m.qty<>0)
+		LIMIT 1", 'Could not check earlier credit movements');
+	return db_num_rows($stock) ? array('WriteOff', '') : array('Return', 0);
+}
+
+/** Preserve other custom fields and the document's tracking references while recording the cost account. */
+function sales_credit_save_write_off($number, $customer, $account) {
+	$key = array('type'=>ST_CUSTCREDIT, 'trans_no'=>$number, 'debtor_no'=>$customer);
+	$current = dimension_financial_reference_row('debtor_trans', $key);
+	$data = $current ? json_decode($current['custom_data']) : null;
+	if (!is_object($data))
+		dimension_financial_reference_failure();
+	$data->credit_write_off_account = (string)$account;
+	$metadata = json_encode($data);
+	if ($metadata === false)
+		dimension_financial_reference_failure();
+	dimension_financial_reference_write('debtor_trans', $key, array('custom_data'=>$metadata), function($admitted) use ($key) {
+		return db_query("UPDATE ".TB_PREF."debtor_trans SET custom_data='".db_escape_function($admitted['custom_data'])
+			."' WHERE ".dimension_financial_reference_predicate('debtor_trans', $key)) !== false;
+	});
+}
+
 // if ($writeoff_acc==0) return goods into $cart->Location
 // if src_docs!=0 => credit invoice else credit note
 //
@@ -35,7 +83,16 @@ function write_credit_note(&$credit_note, $write_off_acc) {
 	$credit_type = $write_off_acc == 0 ? 'Return' : 'WriteOff';
 
 	begin_transaction();
+	if ($credit_type === 'WriteOff' && !sales_credit_write_off_account_valid($write_off_acc, true)) {
+		cancel_transaction();
+		return false;
+	}
 	if ($trans_no) {
+		$saved = sales_credit_saved_options($trans_no, true);
+		if (!$saved || $saved[0] !== $credit_type) {
+			cancel_transaction();
+			return false;
+		}
 		// A generic credit edit cannot recreate the warehouse link or turn it into a second return.
 		$linked = db_query("SELECT id FROM " . TB_PREF . "sales_rma WHERE credit_note_no = " . (int)$trans_no
 			. " AND wh_return_order_id > 0 FOR UPDATE", 'Could not verify warehouse credit');
@@ -47,6 +104,16 @@ function write_credit_note(&$credit_note, $write_off_acc) {
 	if (!empty($credit_note->warehouse_return_id))
 		$credit_type = 'WarehouseReceipt';
 	hook_db_prewrite($credit_note, ST_CUSTCREDIT);
+	if ($credit_invoice && !$trans_no) {
+		// A regular invoice credit opened before an RMA must also see the new balance.
+		$locked = db_fetch(db_query("SELECT version FROM ".TB_PREF."debtor_trans WHERE type=".ST_SALESINVOICE
+			." AND trans_no=".(int)$credit_invoice." AND debtor_no=".(int)$credit_note->customer_id." FOR UPDATE",
+			'Could not verify the credit invoice version'));
+		if (!$locked || (is_array($credit_note->src_docs) && $locked['version'] != $credit_note->src_docs[$credit_invoice])) {
+			cancel_transaction();
+			return false;
+		}
+	}
 
 	$company_data = get_company_prefs();
 	$branch_data = get_branch_accounts($credit_note->Branch);
@@ -96,6 +163,8 @@ function write_credit_note(&$credit_note, $write_off_acc) {
 		$credit_note->sales_type, $credit_note->order_no, $credit_note->ship_via,
 		null, $alloc, 0, $credit_note->dimension_id, $credit_note->dimension2_id,
 		$credit_note->payment, $credit_note->tax_included); 
+	if ($credit_type === 'WriteOff')
+		sales_credit_save_write_off($credit_no, $credit_note->customer_id, $write_off_acc);
 	sales_credit_record_header($credit_note, $credit_no, $classification_plan);
 
 	if ($trans_no==0)

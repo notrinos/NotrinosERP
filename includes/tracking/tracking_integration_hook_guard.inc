@@ -319,7 +319,7 @@ $GLOBALS['dimension_integration_last_failure'] = array();
  * @param array $seal Seal taken before the hooks
  * @param string $method db_prewrite (refuse) or db_postwrite (restore and record)
  * @param mixed $type Transaction type, evidence only
- * @return void
+ * @return bool False when a postwrite alteration had to be restored
  * @throws DimensionIntegrationHookIntentException On a db_prewrite alteration
  */
 function dimension_integration_hook_enforce(&$document, $seal, $method, $type = null)
@@ -327,13 +327,13 @@ function dimension_integration_hook_enforce(&$document, $seal, $method, $type = 
 	$verdict = dimension_integration_hook_verify($document, $seal);
 	if ($verdict['ok']) {
 		$GLOBALS['dimension_integration_last_failure'] = array();
-		return;
+		return true;
 	}
 	dimension_integration_hook_restore($document, $seal);
 	$GLOBALS['dimension_integration_last_failure'] = array('method' => (string)$method, 'type' => $type,
 		'codes' => $verdict['codes'], 'paths' => $verdict['paths']);
 	if ($method !== 'db_prewrite')
-		return;
+		return false;
 	if (function_exists('cancel_transaction'))
 		cancel_transaction();
 	$exception = new DimensionIntegrationHookIntentException(

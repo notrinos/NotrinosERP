@@ -353,10 +353,13 @@ function document_hook_guards_seal($method, $document)
 function document_hook_guards_enforce(&$document, $seals, $method, $type)
 {
 	global $document_hook_guards;
+	$unchanged = true;
 	foreach ($seals as $module => $seal) {
 		$enforce = $document_hook_guards[$module]['enforce'];
-		$enforce($document, $seal, $method, $type);
+		if ($enforce($document, $seal, $method, $type) === false)
+			$unchanged = false;
 	}
+	return $unchanged;
 }
 
 /**
