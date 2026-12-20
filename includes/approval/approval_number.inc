@@ -62,6 +62,17 @@ function reserve_approval_trans_number($trans_type, $context = array())
 		$native_reference = $row['reference'];
 	}
 	$native_number = null;
+	// The RMA is already numbered. Reserve a workflow number but retain its native reference.
+	if (defined('ST_SALESRETURN') && (int)$trans_type === ST_SALESRETURN && isset($context['rma_id'])) {
+		if (empty($GLOBALS['transaction_level']) || !is_int($context['rma_id']) || $context['rma_id'] <= 0)
+			return false;
+		$row = lock_sales_rma_for_posting($context['rma_id']);
+		if (!$row || $row['status'] !== 'pending' || trim((string)$row['reference']) === ''
+			|| has_pending_sales_rma_approval($context['rma_id']))
+			return false;
+		ensure_sales_rma_transaction_registration();
+		$native_reference = $row['reference'];
+	}
 	if (defined('ST_PURCHAGREEMENT') && (int)$trans_type === ST_PURCHAGREEMENT && isset($context['agreement_id'])) {
 		$identity = $context['agreement_id'];
 		if ((!is_int($identity) && !is_string($identity)) || (int)$identity <= 0

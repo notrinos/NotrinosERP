@@ -199,6 +199,10 @@ class Cart {
 		for($line_no = 0; $line_no < count($this->line_items); $line_no++) {
 			$line = &$this->line_items[$line_no];
 			$line->src_id = $line->id; // save src line ids for update
+			// A converted order resolves its quote through src_docs and src_id. The
+			// saved quote decisions are not new explicit selections on the order.
+			if ($type == ST_SALESORDER)
+				$line->classification_intents = null;
 			$line->qty_dispatched = $type == ST_CUSTCREDIT ? '0' : 
 				 (($this->prepaid && $type == ST_SALESINVOICE) ? $line->quantity : $line->quantity - $line->qty_done);
 			$line->qty_old = 0;
@@ -340,7 +344,7 @@ class Cart {
 	// Writing new/modified sales document to database.
 	// Makes parent documents for direct delivery/invoice by recurent call.
 	// $policy - 0 or 1:  writeoff/return for IV, back order/cancel for DN
-	function write($policy=0) {
+	function write($policy=0, $direct_parent=false) {
 		
 		global $SysPrefs, $Refs;
         if(method_exists($this,'is_current_company') && !$this->is_current_company()) {cancel_transaction();return -3;}
@@ -371,7 +375,7 @@ class Cart {
 			$this->trans_type = get_parent_type($this->trans_type);
 
 			$this->reference = 'auto'; 
-			$trans_no = $this->write(1);
+			$trans_no = $this->write(1, true);
             if ($trans_no === false || $trans_no <= 0) {
                 cancel_transaction();
                 foreach (get_object_vars($original) as $field=>$value) $this->$field = $value;
@@ -402,7 +406,7 @@ class Cart {
 			case ST_SALESORDER:
 			case ST_SALESQUOTE:
 				if ($this->trans_no==0)	// new document
-					$ret = add_sales_order($this);
+					$ret = add_sales_order($this, $direct_parent);
 				else
 					$ret = update_sales_order($this);
 		}

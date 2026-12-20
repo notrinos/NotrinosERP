@@ -228,7 +228,7 @@ function get_applicable_pricelists($customer_id = 0, $branch_code = 0, $sales_ty
 		$date = date('Y-m-d');
 	}
 	
-	$sql_date = date2sql($date);
+	$sql_date = preg_match('/^\d{4}-\d{2}-\d{2}$/D', $date) ? $date : date2sql($date);
 	
 	$sql = "SELECT * FROM ".TB_PREF."sales_pricelists 
 		WHERE inactive = 0
@@ -435,7 +435,9 @@ function compute_pricelist_price($stock_id, $quantity, $customer_id = 0, $branch
 	$sales_type = 0, $currency = '', $date = null) {
 	
 	if (!$date) {
-		$date = date('Y-m-d');
+		$date = Today();
+	} elseif (preg_match('/^\d{4}-\d{2}-\d{2}$/D', $date)) {
+		$date = sql2date($date);
 	}
 	
 	// Initialize result with default (list price)
@@ -449,7 +451,7 @@ function compute_pricelist_price($stock_id, $quantity, $customer_id = 0, $branch
 	);
 	
 	// Get standard price first (fallback)
-	$standard_price = get_price($stock_id, $quantity, $sales_type, $currency, $customer_id);
+	$standard_price = get_price($stock_id, $currency, $sales_type, null, $date);
 	$result['base_price'] = $standard_price;
 	$result['price'] = $standard_price;
 	
@@ -465,6 +467,7 @@ function compute_pricelist_price($stock_id, $quantity, $customer_id = 0, $branch
 		return $result;
 	}
 	
+	$rule_date = date2sql($date);
 	// Find the best matching rule
 	$best_price = $standard_price;
 	$best_rule = null;
@@ -486,12 +489,12 @@ function compute_pricelist_price($stock_id, $quantity, $customer_id = 0, $branch
 			
 			// Check if rule date range is valid
 			if (!is_null($rule['date_start'])) {
-				if (strtotime($date) < strtotime($rule['date_start'])) {
+				if (strtotime($rule_date) < strtotime($rule['date_start'])) {
 					continue;
 				}
 			}
 			if (!is_null($rule['date_end'])) {
-				if (strtotime($date) > strtotime($rule['date_end'])) {
+				if (strtotime($rule_date) > strtotime($rule['date_end'])) {
 					continue;
 				}
 			}

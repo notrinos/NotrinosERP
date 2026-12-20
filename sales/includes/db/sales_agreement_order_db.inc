@@ -60,12 +60,15 @@ function prepare_agreement_sales_order($identity,$selections=array(),$order_date
         $ordered[$effect['stk_code']]=(isset($ordered[$effect['stk_code']])?$ordered[$effect['stk_code']]:0)+(float)$effect['quantity'];
     $selected=$selections;$items=array();$payloads=array();$line_map=array();
     foreach($source['lines'] as $line){
-        $key=(int)$line['id'];$requested=isset($selections[$key])?$selections[$key]:null;unset($selected[$key]);
+        $key=(int)$line['id'];
+        if($selections && !isset($selections[$key]))throw new RuntimeException('Incomplete Sales agreement quantity selection.');
+        $requested=isset($selections[$key])?$selections[$key]:null;unset($selected[$key]);
         if($requested!==null && (!is_numeric($requested) || !is_finite((float)$requested) || (float)$requested<0))throw new RuntimeException('Sales agreement quantity is invalid.');
         if(!agreement_line_data_is_valid($line['committed_qty'],$line['unit_price'],$line['discount_percent'],$line['min_qty_per_order'],$line['price_valid_until']))throw new RuntimeException('Sales agreement line is invalid.');
         if($line['price_valid_until'] && $line['price_valid_until']!=='0000-00-00' && $line['price_valid_until']<date2sql($date))continue;
         $remaining=max(0,(float)$line['committed_qty']-(isset($ordered[$line['stock_id']])?$ordered[$line['stock_id']]:0));
-        $qty=$requested===null?$remaining:min((float)$requested,$remaining);if($qty<=0)continue;
+        if($requested!==null && (float)$requested>$remaining)throw new RuntimeException('Sales agreement remaining quantity changed.');
+        $qty=$requested===null?$remaining:(float)$requested;if($qty<=0)continue;
         if($qty<(float)$line['min_qty_per_order'])throw new RuntimeException('Sales agreement minimum quantity is not met.');
         $current=db_query_rows('SELECT * FROM '.TB_PREF.'stock_master WHERE stock_id='.db_escape($line['stock_id']).' AND inactive=0 FOR UPDATE');
         if(!$current || count($current)!==1)throw new RuntimeException('Sales agreement item is unavailable.');$items[]=$current[0];
@@ -130,6 +133,16 @@ function restore_agreement_sales_order_snapshot($data)
     if(!agreement_sales_order_envelope_authorized($data))throw new RuntimeException('Sales agreement order envelope is unavailable.');
     $c=$data['agreement_conversion'];$date=sql2date($c['order_date']);if(!is_date($date) || date2sql($date)!==$c['order_date'])throw new RuntimeException('Sales agreement order date is invalid.');
     $snapshot=prepare_agreement_sales_order($data['agreement_id'],$c['line_selections'],$date);
+    // Bind regenerated cart lines to the original command before comparing all reviewed fields.
+    $tokens=array();
+    foreach($snapshot['cart']->line_items as $index=>$line){
+        if(!isset($line->classification_token))continue;
+        $token=$data['line_items'][$index]['classification_token']??null;
+        if(!is_string($token) || !preg_match('/^line_[a-f0-9]{48}$/D',$token) || isset($tokens[$token]))
+            throw new RuntimeException('Sales agreement line identity is invalid.');
+        $tokens[$token]=true;
+        $line->classification_token=$token;
+    }
     if(json_decode(json_encode(collect_agreement_sales_order_data($snapshot,$c['line_selections'])),true)!==json_decode(json_encode($data),true))throw new RuntimeException('Sales agreement source or reviewed intent changed.');
     return $snapshot;
 }

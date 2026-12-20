@@ -13,7 +13,21 @@ $path_to_root = '..';
 include_once($path_to_root.'/includes/ui/items_cart.inc');
 $help_context = 'General Ledger'; // Help on access denial, before the page selects its own topic.
 include_once($path_to_root.'/includes/session.inc');
-$page_security = isset($_GET['NewPayment']) || @($_SESSION['pay_items']->trans_type==ST_BANKPAYMENT) ? 'SA_PAYMENT' : 'SA_DEPOSIT';
+// Explicit routes own their permission even after the posting cart has been cleared.
+$bank_routes = array(
+	'NewPayment' => 'SA_PAYMENT', 'ModifyPayment' => 'SA_PAYMENT',
+	'AddedID' => 'SA_PAYMENT', 'UpdatedID' => 'SA_PAYMENT',
+	'NewDeposit' => 'SA_DEPOSIT', 'ModifyDeposit' => 'SA_DEPOSIT',
+	'AddedDep' => 'SA_DEPOSIT', 'UpdatedDep' => 'SA_DEPOSIT'
+);
+$requested_routes = array_intersect_key($bank_routes, $_GET);
+if (count($requested_routes) > 1) {
+	http_response_code(400);
+	exit;
+}
+$page_security = $requested_routes ? reset($requested_routes)
+	: (($_SESSION['pay_items']->trans_type ?? null) == ST_BANKPAYMENT ? 'SA_PAYMENT' : 'SA_DEPOSIT');
+enforce_declared_page_security($page_security);
 
 include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/data_checks.inc');

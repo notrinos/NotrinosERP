@@ -59,9 +59,21 @@ if ($rma_id > 0 && ($language_code === 'C' || preg_match('/^en(?:[_-]|$)/i', $la
 	$help_context = 'Review Sales RMA';
 page(_('Sales Return Material Authorization Entry'), false, false, '', $js);
 
-$source_type_init = isset($_GET['source_type']) ? (int)$_GET['source_type'] : 0;
-$source_no_init   = isset($_GET['source_no'])   ? (int)$_GET['source_no']   : 0;
-$new_rma          = isset($_GET['New']) && $_GET['New'] == 1;
+$source_type_init = (int)get_post('source_type', $_GET['source_type'] ?? 0);
+$source_no_init = (int)get_post('source_no', $_GET['source_no'] ?? 0);
+$source_key = $source_type_init.':'.$source_no_init;
+$source_loaded = get_post('loaded_source') === $source_key;
+if ($rma_id <= 0 && ($source_no_init || $source_type_init)) {
+	$source = get_sales_rma_source($source_type_init, $source_no_init);
+	if (!$source) {
+		display_error(_('Select an invoice or delivery with an active branch.'));
+	} elseif (!$source_loaded) {
+		$_POST['debtor_no'] = $source['debtor_no'];
+		$_POST['branch_code'] = $source['branch_code'];
+	}
+}
+if (isset($_POST['LOAD_RMA_SOURCE']) || list_updated('debtor_no'))
+	$Ajax->activate('_page_body');
 
 // ============================================================================
 // VALIDATION
@@ -74,12 +86,16 @@ $new_rma          = isset($_GET['New']) && $_GET['New'] == 1;
  */
 function can_save_rma_header()
 {
-	if (!get_post('debtor_no') || get_post('debtor_no') == ALL_TEXT) {
+	if (isset($_POST['SAVE_RMA_NEW']) && !sales_rma_branch_available(get_post('debtor_no'), get_post('branch_code'))) {
+		display_error(_('Select an active branch for this customer.'));
+		return false;
+	}
+	if (isset($_POST['SAVE_RMA_NEW']) && (!get_post('debtor_no') || get_post('debtor_no') == ALL_TEXT)) {
 		display_error(_('You must select a customer.'));
 		set_focus('debtor_no');
 		return false;
 	}
-	if (!is_date(get_post('request_date'))) {
+	if (isset($_POST['SAVE_RMA_NEW']) && !is_date(get_post('request_date'))) {
 		display_error(_('The request date is invalid.'));
 		set_focus('request_date');
 		return false;
@@ -112,81 +128,109 @@ function can_modify_rma_draft($rma_id)
 // ACTION HANDLERS
 // ============================================================================
 
-// --- Save new RMA ---
-if (isset($_POST['SAVE_RMA_NEW'])) {
-	if (can_save_rma_header()) {
-		$rma_id = add_sales_rma(
-			(int)get_post('debtor_no'),
-			(int)get_post('branch_code'),
-			get_post('request_date'),
-			(int)get_post('source_type'),
-			(int)get_post('source_no'),
-			(int)get_post('return_reason_id'),
-			get_post('return_method', 'credit_note'),
-			get_post('customer_notes', ''),
-			get_post('internal_notes', ''),
-			(float)get_post('restocking_fee_percent', 0)
-		);
-
-		// Add lines from the source document
-		$src_type = (int)get_post('source_type');
-		$src_no   = (int)get_post('source_no');
-		if ($rma_id && $src_no > 0) {
-			if ($src_type == ST_SALESINVOICE)
-				$items_result = get_invoice_items_for_rma($src_no);
-			elseif ($src_type == ST_CUSTDELIVERY)
-				$items_result = get_delivery_items_for_rma($src_no);
-			else
-				$items_result = false;
-
-			if ($items_result) {
-				while ($item = db_fetch($items_result)) {
-					// If user selected individual items via checkboxes, only add those
-					$chk_key = 'select_item_' . $item['stock_id'];
-					if (!empty($_POST) && !isset($_POST[$chk_key]))
-						continue;
-					$qty_key = 'qty_' . $item['stock_id'];
-					$qty = isset($_POST[$qty_key]) ? (float)$_POST[$qty_key] : (float)$item['quantity'];
-					if ($qty <= 0) continue;
-					$price = (float)$item['unit_price'] * (1 - (float)$item['discount_percent']);
-					add_rma_line($rma_id, $item['stock_id'],
-						$item['description'] ? $item['description'] : $item['item_name'],
-						$qty, $price);
-				}
-			}
+/** Validate selected source rows before creating the request and its lines together. */
+function create_requested_sales_rma()
+{
+	$type = (int)get_post('source_type');
+	$number = (int)get_post('source_no');
+	$lines = array();
+	if ($number || $type) {
+		$source = get_sales_rma_source($type, $number);
+		if (!$source || get_post('loaded_source') !== $type.':'.$number
+			|| (int)$source['debtor_no'] !== (int)get_post('debtor_no')
+			|| (int)$source['branch_code'] !== (int)get_post('branch_code')) {
+			display_error(_('Load the source document and verify its customer and branch before saving.'));
+			return false;
 		}
-
-		$draft_data = $rma_id ? get_sales_rma_approval_draft_data($rma_id) : false;
-		if (!$rma_id) {
-			display_error(_('The RMA could not be created.'));
-			$Ajax->activate('_page_body');
-		} elseif (!$draft_data) {
-			display_error(_('RMA was created but could not be prepared for approval submission.'));
-			$Ajax->activate('_page_body');
-		} else {
-			$approval_result = approval_check_before_save(
-				ST_SALESRETURN,
-				$draft_data,
-				(float)$draft_data['refund_amount'],
-				array('summary' => sprintf(_('Sales RMA: %s'), $draft_data['reference']))
-			);
-
-			if ($approval_result !== false && $approval_result['status'] === 'auto_approved') {
-				display_notification(sprintf(_('RMA #%d has been created and automatically approved.'), $rma_id));
-			} elseif ($approval_result !== false) {
-				return;
-			} else {
-				if (authorize_rma($rma_id, _('Auto-approved (no active core workflow).')))
-					display_notification(sprintf(_('RMA #%d has been created and auto-approved (no active core workflow).'), $rma_id));
-				else
-					display_error(_('RMA was created but could not be auto-approved.'));
+		$rows = $type == ST_SALESINVOICE ? get_invoice_items_for_rma($number) : get_delivery_items_for_rma($number);
+		while ($rows && ($item = db_fetch($rows))) {
+			$id = (int)$item['id'];
+			if (get_post('select_item_'.$id) !== '1')
+				continue;
+			$field = 'qty_'.$id;
+			if (!is_string(get_post($field)) || !check_num($field, 0, (float)$item['quantity'])) {
+				display_error(_('Enter a valid return quantity within the source quantity.'));
+				return false;
 			}
+			$item['requested'] = input_num($field);
+			if ($item['requested'] > 0)
+				$lines[] = $item;
 		}
-
-		$Ajax->activate('_page_body');
-	} else {
-		$Ajax->activate('_page_body');
+		if (!$lines) {
+			display_error(_('Select at least one item and enter a positive return quantity.'));
+			return false;
+		}
 	}
+
+	if (!begin_transaction())
+		return false;
+	$rma_id = add_sales_rma((int)get_post('debtor_no'), (int)get_post('branch_code'),
+		get_post('request_date'), $type, $number, (int)get_post('return_reason_id'),
+		get_post('return_method', 'credit_note'), get_post('customer_notes', ''),
+		get_post('internal_notes', ''), input_num('restocking_fee_percent'));
+	foreach ($lines as $item) {
+		$price = (float)$item['unit_price'] * (1 - (float)$item['discount_percent']);
+		if (!$rma_id || !add_rma_line($rma_id, $item['stock_id'], $item['description'] ?: $item['item_name'],
+			$item['requested'], $price)) {
+			cancel_transaction();
+			return false;
+		}
+	}
+	if (!$rma_id || !commit_transaction()) {
+		cancel_transaction();
+		return false;
+	}
+	return $rma_id;
+}
+
+/**
+ * Save or resubmit under the source lock. A failed approval cannot leave a new orphan.
+ */
+function submit_requested_sales_rma($existing_id)
+{
+	if (!begin_transaction())
+		return false;
+	$id = $existing_id > 0 ? $existing_id : create_requested_sales_rma();
+	$row = $id ? lock_sales_rma_for_posting($id) : false;
+	if (!$row || $row['status'] !== 'pending' || has_pending_sales_rma_approval($id)
+		|| !($data = get_sales_rma_approval_draft_data($id))) {
+		cancel_transaction();
+		return false;
+	}
+	$service = get_approval_workflow_service();
+	$amount = (float)$data['refund_amount'];
+	if ($service->isApprovalRequired(ST_SALESRETURN, $amount, true)) {
+		$result = $service->submit(ST_SALESRETURN, $data, $amount,
+			array('rma_id' => (int)$id, 'summary' => sprintf(_('Sales RMA: %s'), $data['reference'])), true);
+		$pending = $result['status'] === 'pending' ? find_pending_sales_rma_approval_draft($id) : false;
+		$ok = $result['status'] === 'auto_approved'
+			|| ($pending && (int)$pending['id'] === (int)$result['draft_id']);
+	} else {
+		$ok = authorize_rma($id, _('Auto-approved (no approval required).'));
+	}
+	if (!$ok || !commit_transaction()) {
+		cancel_transaction();
+		return false;
+	}
+	return (int)$id;
+}
+
+if (isset($_POST['SAVE_RMA_NEW']) || isset($_POST['SUBMIT_RMA_FOR_APPROVAL'])) {
+	$creating = isset($_POST['SAVE_RMA_NEW']);
+	if ($creating ? ($rma_id <= 0 && can_save_rma_header()) : $rma_id > 0) {
+		$saved_id = submit_requested_sales_rma($rma_id);
+		if ($saved_id) {
+			$rma_id = $saved_id;
+			$draft = find_pending_sales_rma_approval_draft($rma_id);
+			if ($draft)
+				display_notification(sprintf(_('RMA #%d submitted for approval as draft #%d.'), $rma_id, $draft['id']));
+			else
+				display_notification(sprintf(_('RMA #%d has been automatically approved.'), $rma_id));
+		} else {
+			display_error(_('The return could not be submitted. Check its status, lines and approval settings.'));
+		}
+	}
+	$Ajax->activate('_page_body');
 }
 
 // --- Update existing RMA ---
@@ -207,42 +251,6 @@ if (isset($_POST['SAVE_RMA_UPDATE']) && $rma_id > 0) {
 	} else {
 		$Ajax->activate('_page_body');
 	}
-}
-
-// --- Submit to Core Approval ---
-if (isset($_POST['SUBMIT_RMA_FOR_APPROVAL']) && $rma_id > 0) {
-	$rma_row = get_sales_rma($rma_id);
-	if (!$rma_row) {
-		display_error(_('RMA was not found.'));
-	} elseif ($rma_row['status'] !== 'pending') {
-		display_error(_('Only pending RMAs can be submitted for approval.'));
-	} elseif (has_pending_sales_rma_approval($rma_id)) {
-		display_notification(_('This RMA is already pending in the core approval workflow.'));
-	} else {
-		$draft_data = get_sales_rma_approval_draft_data($rma_id);
-		if (!$draft_data) {
-			display_error(_('Could not prepare this RMA for approval submission.'));
-		} else {
-			$approval_result = approval_check_before_save(
-				ST_SALESRETURN,
-				$draft_data,
-				(float)$draft_data['refund_amount'],
-				array('summary' => sprintf(_('Sales RMA: %s'), $draft_data['reference']))
-			);
-
-			if ($approval_result !== false && $approval_result['status'] === 'auto_approved') {
-				display_notification(_('RMA has been automatically approved.'));
-			} elseif ($approval_result !== false) {
-				return;
-			} else {
-				if (authorize_rma($rma_id, _('Auto-approved (no active core workflow).')))
-					display_notification(_('RMA has been auto-approved (no active core workflow).'));
-				else
-					display_error(_('RMA could not be auto-approved.'));
-			}
-		}
-	}
-	$Ajax->activate('_page_body');
 }
 
 // --- Create WH Return ---
@@ -335,7 +343,7 @@ $has_pending_core_approval = ($rma && $rma['status'] === 'pending') ? has_pendin
 
 // Pre-load source document items if coming from invoice/delivery link
 $source_items = array();
-if ($rma_id < 0 && $source_no_init > 0) {
+if ($rma_id <= 0 && !empty($source)) {
 	if ($source_type_init == ST_SALESINVOICE)
 		$src_result = get_invoice_items_for_rma($source_no_init);
 	elseif ($source_type_init == ST_CUSTDELIVERY)
@@ -473,7 +481,7 @@ if ($rma) {
 
 	start_row();
 	label_cell(_('Branch'));
-	echo '<td>'.customer_branches_list('debtor_no', 'branch_code', get_post('branch_code', 0)).'</td>';
+	echo '<td>'.customer_branches_list(get_post('debtor_no'), 'branch_code', get_post('branch_code'), false).'</td>';
 	end_row();
 
 	date_row(_('Request Date'), 'request_date', '', null, 0, 0, 0, null, true);
@@ -490,6 +498,7 @@ if ($rma) {
 	start_row();
 	label_cell(_('Source Document #'));
 	text_cells_ex(null, 'source_no', 10, 10, $source_no_init ?: get_post('source_no', ''));
+	submit('LOAD_RMA_SOURCE', _('Load items'), true);
 	end_row();
 
 	table_section(2);
@@ -523,20 +532,24 @@ end_outer_table(1);
 
 // ============ SOURCE ITEMS SELECTOR (new RMA from document) ============
 if (!$rma && !empty($source_items)) {
+	hidden('loaded_source', $source_key);
 	echo '<p><b>' . _('Select items to return:') . '</b></p>';
 	start_table(TABLESTYLE);
 	$th = array(_(''), _('Item Code'), _('Description'), _('Qty'), _('Return Qty'));
 	table_header($th);
 	$k = 0;
 	foreach ($source_items as $item) {
+		$id = (int)$item['id'];
+		$checked = !$source_loaded || get_post('select_item_'.$id) === '1';
+		$quantity = $source_loaded ? get_post('qty_'.$id) : number_format2((float)$item['quantity'], get_qty_dec($item['stock_id']));
 		alt_table_row_color($k);
-		echo '<td><input type="checkbox" name="select_item_' . htmlspecialchars($item['stock_id'])
-			. '" value="1" checked></td>';
+		echo '<td><input type="checkbox" name="select_item_' . (int)$item['id']
+			. '" value="1"' . ($checked ? ' checked' : '') . '></td>';
 		label_cell($item['stock_id']);
 		label_cell($item['item_name'] ? $item['item_name'] : $item['description']);
 		label_cell(number_format2((float)$item['quantity'], get_qty_dec($item['stock_id'])));
-		echo '<td><input type="text" name="qty_' . htmlspecialchars($item['stock_id'])
-			. '" value="' . number_format2((float)$item['quantity'], get_qty_dec($item['stock_id']))
+		echo '<td><input type="text" name="qty_' . (int)$item['id']
+			. '" value="' . htmlspecialchars((string)$quantity, ENT_QUOTES)
 			. '" size="8"></td>';
 		end_row();
 	}

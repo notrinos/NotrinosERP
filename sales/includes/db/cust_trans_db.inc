@@ -293,17 +293,17 @@ function get_sql_for_customer_inquiry($from, $to, $cust_id=ALL_TEXT, $filter=ALL
 		debtor.name, 
 		branch.br_name,
 		debtor.curr_code,
-		IF(prep_amount, prep_amount, trans.ov_amount + trans.ov_gst + trans.ov_freight 
+		IF(trans.type <> ".ST_CUSTDELIVERY." AND prep_amount, prep_amount, trans.ov_amount + trans.ov_gst + trans.ov_freight
 			+ trans.ov_freight_tax + trans.ov_discount)	AS TotalAmount,"
 		. "IF(trans.type IN(".implode(',',  array(ST_CUSTCREDIT,ST_CUSTPAYMENT,ST_BANKDEPOSIT))."), -1, 1)
-				*(IF(prep_amount, prep_amount, trans.ov_amount + trans.ov_gst + trans.ov_freight 
+				*(IF(trans.type <> ".ST_CUSTDELIVERY." AND prep_amount, prep_amount, trans.ov_amount + trans.ov_gst + trans.ov_freight
 			+ trans.ov_freight_tax + trans.ov_discount)-trans.alloc) Balance, 
 		debtor.debtor_no,";
 
 		$sql .= "trans.alloc AS Allocated,
 		((trans.type = ".ST_SALESINVOICE." || trans.type = ".ST_JOURNAL.")
 			AND trans.due_date < '" . date2sql(Today()) . "') AS OverDue ,
-		Sum(line.quantity-line.qty_done) AS Outstanding,
+		IF(trans.type = ".ST_CUSTDELIVERY." AND trans.prep_amount > 0, 0, Sum(line.quantity-line.qty_done)) AS Outstanding,
 		Sum(line.qty_done) AS HasChild,
 		prep_amount,
 		(trans.ov_amount + trans.ov_gst + trans.ov_freight + trans.ov_freight_tax + trans.ov_discount) = 0 AND !ISNULL(v.date_) AS voided
@@ -367,7 +367,7 @@ function get_sql_for_sales_deliveries_view($from, $to, $customer_id, $stock_item
 		trans.due_date,
 		(ov_amount+ov_gst+ov_freight+ov_freight_tax) AS DeliveryValue,
 		debtor.curr_code,
-		Sum(line.quantity-line.qty_done) AND sorder.prep_amount=0 AS Outstanding,
+		Sum(line.quantity-line.qty_done) AND sorder.prep_amount=0 AND trans.prep_amount=0 AS Outstanding,
 		Sum(line.qty_done) AS Done
 	FROM "
 		.TB_PREF."sales_orders as sorder, "
@@ -376,7 +376,7 @@ function get_sql_for_sales_deliveries_view($from, $to, $customer_id, $stock_item
 		.TB_PREF."debtors_master as debtor, "
 		.TB_PREF."cust_branch as branch
 	WHERE
-		sorder.order_no = trans.order_ AND
+		sorder.order_no = trans.order_ AND sorder.trans_type = ".ST_SALESORDER." AND
 		trans.debtor_no = debtor.debtor_no
 		AND trans.type = ".ST_CUSTDELIVERY."
 		AND line.debtor_trans_no = trans.trans_no
@@ -385,7 +385,7 @@ function get_sql_for_sales_deliveries_view($from, $to, $customer_id, $stock_item
 		AND trans.debtor_no = branch.debtor_no ";
 
 	if ($outstanding == true)
-		$sql .= " AND line.qty_done < line.quantity ";
+		$sql .= " AND sorder.prep_amount=0 AND trans.prep_amount=0 AND line.qty_done < line.quantity ";
 
 	//figure out the sql required from the inputs available
 	if ($delivery) {

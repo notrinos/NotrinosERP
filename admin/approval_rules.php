@@ -180,7 +180,7 @@ if (get_post('cancel_workflow')) {
  *
  * @return bool True if valid
  */
-function validate_level_form()
+function validate_level_form(&$conditions_json)
 {
 	if (get_post('level_role_id') === '' || get_post('level_role_id') == 0) {
 		display_error(_('Please select a security role for this approval level.'));
@@ -202,33 +202,25 @@ function validate_level_form()
 		return false;
 	}
 
+	$conditions_json = null;
+	$input = trim(get_post('level_conditions', ''));
+	if ($input !== '') {
+		$validation = validate_approval_conditions($input);
+		$conditions_json = normalize_approval_conditions_json($input);
+		if (!$validation['valid'] || !$conditions_json || $conditions_json === '[]') {
+			display_error($validation['errors'] ? implode(' ', $validation['errors']) : _('Invalid conditions.'));
+			set_focus('level_conditions');
+			return false;
+		}
+	}
+
 	return true;
 }
 
 if (get_post('add_level') && $selected_workflow > 0) {
-	if (validate_level_form()) {
+	if (validate_level_form($conditions_json)) {
 		$max_level = get_max_approval_level($selected_workflow);
 		$new_level = $max_level + 1;
-
-		$conditions_json = get_post('level_conditions');
-		if ($conditions_json != '') {
-			$validation = validate_approval_conditions($conditions_json);
-			if (is_array($validation) && !empty($validation['valid']) === false) {
-				$error_message = _('Invalid conditions.');
-				if (!empty($validation['errors']) && is_array($validation['errors'])) {
-					$error_message = implode(' ', $validation['errors']);
-				}
-				display_error($error_message);
-				$conditions_json = null;
-			} else {
-				$normalized_conditions = normalize_approval_conditions_json($conditions_json);
-				if ($normalized_conditions !== null) {
-					$conditions_json = $normalized_conditions;
-				}
-			}
-		} else {
-			$conditions_json = null;
-		}
 
 		add_approval_level(
 			$selected_workflow,
@@ -249,27 +241,7 @@ if (get_post('add_level') && $selected_workflow > 0) {
 }
 
 if (get_post('update_level') && $selected_level > 0) {
-	if (validate_level_form()) {
-		$conditions_json = get_post('level_conditions');
-		if ($conditions_json != '') {
-			$validation = validate_approval_conditions($conditions_json);
-			if (is_array($validation) && !empty($validation['valid']) === false) {
-				$error_message = _('Invalid conditions.');
-				if (!empty($validation['errors']) && is_array($validation['errors'])) {
-					$error_message = implode(' ', $validation['errors']);
-				}
-				display_error($error_message);
-				$conditions_json = null;
-			} else {
-				$normalized_conditions = normalize_approval_conditions_json($conditions_json);
-				if ($normalized_conditions !== null) {
-					$conditions_json = $normalized_conditions;
-				}
-			}
-		} else {
-			$conditions_json = null;
-		}
-
+	if (validate_level_form($conditions_json)) {
 		update_approval_level(
 			$selected_level,
 			get_post('level_role_id'),
@@ -530,7 +502,7 @@ if ($level_workflow_id > 0) {
 
 		start_outer_table();
 
-		if ($editing_level) {
+		if ($editing_level && !get_post('update_level')) {
 			$_POST['level_role_id'] = $level_data['role_id'];
 			$_POST['level_min_approvers'] = $level_data['min_approvers'];
 			$_POST['level_amount_threshold'] = number_format2($level_data['amount_threshold'], user_price_dec());
@@ -540,8 +512,9 @@ if ($level_workflow_id > 0) {
 			$_POST['level_loc_code'] = $level_data['loc_code'];
 			$_POST['level_conditions'] = isset($level_data['conditions']) ? $level_data['conditions'] : '';
 			$_POST['level_active'] = $level_data['is_active'];
-			hidden('selected_level_id', $selected_level);
 		}
+		if ($editing_level)
+			hidden('selected_level_id', $selected_level);
 
 		table_section(1);
 		// Security role dropdown

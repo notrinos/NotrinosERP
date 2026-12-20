@@ -121,7 +121,7 @@ function trans_view($trans, $trans_no) {
 
 function batch_checkbox($row) {
 	$name = 'Sel_' .$row['trans_no'];
-	return $row['Done'] ? '' :
+	return !$row['Outstanding'] || $row['Done'] ? '' :
 		"<input type='checkbox' name='$name' value='1' >"
 // add also trans_no => branch code for checking after 'Batch' submit
 	 ."<input name='Sel_[".$row['trans_no']."]' type='hidden' value='"

@@ -56,7 +56,7 @@ function prepare_native_sales_order($cart)
     $base=array('dimension_id'=>$d1,'dimension2_id'=>$d2);
     if($source){if(dimension_master_payload_references($header['custom_data'])===false)throw new RuntimeException('Agreement metadata requires owner recovery.');
         $base['agreement_data']=$header['custom_data']===null || $header['custom_data']===''?array():json_decode($header['custom_data'],true);}
-    $payload=json_encode($base);$line_payloads=array();$items=array();$parents=array();
+    $payload=json_encode($base);$line_payloads=array();$items=array();$parents=array();$quoted_lines=array();
     foreach($cart->line_items as $index=>$line){
         $item=sales_order_source_row('stock_master','stock_id',$line->stock_id);if($item['inactive'])throw new RuntimeException('Current order item is inactive.');$items[]=$item;
         $raw='{}';if($source)foreach($source['lines'] as $agreement_line)if($agreement_line['stock_id']===$line->stock_id){$raw=$agreement_line['custom_data']===null || $agreement_line['custom_data']===''?'{}':$agreement_line['custom_data'];break;}
@@ -65,6 +65,12 @@ function prepare_native_sales_order($cart)
         if($parent_id){
             $rows=db_query_rows('SELECT * FROM '.TB_PREF.'sales_order_details WHERE id='.db_escape($line->src_id).' AND trans_type='.ST_SALESQUOTE.' FOR UPDATE');
             if(!$rows || count($rows)!==1 || $rows[0]['stk_code']!==$line->stock_id)throw new RuntimeException('Current quotation line is unavailable.');
+            // A stale conversion must not issue another order against a consumed quotation line.
+            if(isset($quoted_lines[$parent_id]) || !isset($cart->src_docs[$rows[0]['order_no']])
+                || (float)$rows[0]['qty_sent'] != 0 || (float)$line->quantity <= 0
+                || (float)$line->quantity > (float)$rows[0]['quantity'])
+                throw new RuntimeException('The quotation line is already used or no longer matches the order.');
+            $quoted_lines[$parent_id]=true;
             $quote=sales_order_dimension_rows('sales_orders',(int)$rows[0]['order_no'],ST_SALESQUOTE);
             if(!$quote || (int)$quote[0]['debtor_no']!==(int)$cart->customer_id || (int)$quote[0]['branch_code']!==(int)$cart->Branch)throw new RuntimeException('Quotation source belongs to another customer.');
             $parents[]=array($quote,$rows);

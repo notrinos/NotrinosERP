@@ -320,7 +320,7 @@ function validate_approval_conditions($conditions_json)
 
 	$conditions = normalize_approval_conditions_array($decoded_conditions);
 
-	if (!is_array($conditions)) {
+	if (!is_array($conditions) || !array_is_list($conditions)) {
 		$errors[] = _('Conditions must be a JSON object or array.');
 		return array('valid' => false, 'errors' => $errors);
 	}
@@ -339,13 +339,13 @@ function validate_approval_conditions($conditions_json)
 			continue;
 		}
 
-		if (empty($condition['field'])) {
+		if (empty($condition['field']) || !is_string($condition['field'])) {
 			$errors[] = sprintf(_('Condition #%d is missing the "field" property.'), $index + 1);
 		}
 
-		if (empty($condition['operator'])) {
+		if (empty($condition['operator']) || !is_string($condition['operator'])) {
 			$errors[] = sprintf(_('Condition #%d is missing the "operator" property.'), $index + 1);
-		} elseif (!in_array($condition['operator'], $valid_operators)) {
+		} elseif (!in_array($condition['operator'], $valid_operators, true)) {
 			$errors[] = sprintf(_('Condition #%d has an invalid operator: "%s".'), $index + 1, $condition['operator']);
 		}
 	}

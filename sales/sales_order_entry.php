@@ -216,15 +216,6 @@ if ($start_checkout || $checkout_post) {
 		set_focus('checkout_scan');
 }
 
-// Phase 2: Apply quotation template if requested
-if (isset($_POST['apply_template']) && (int)get_post('quote_template_id') > 0
-	&& isset($_SESSION['Items'])
-	&& $_SESSION['Items']->trans_type == ST_SALESQUOTE)
-{
-	$_SESSION['Items']->load_template((int)get_post('quote_template_id'));
-	$Ajax->activate('items_table');
-}
-
 // Phase 2: Accept optional item from template
 $accept_opt = find_submit('AcceptOptional');
 if ($accept_opt !== -1 && isset($_SESSION['Items'])) {
@@ -445,6 +436,23 @@ else {
 		display_footer_exit();
 	}
 	check_edit_conflicts(get_post('cart_id'));
+}
+
+// Phase 2: Apply quotation template if requested
+if (isset($_POST['apply_template']) && (int)get_post('quote_template_id') > 0
+	&& isset($_SESSION['Items'])
+	&& $_SESSION['Items']->trans_type == ST_SALESQUOTE && !$_SESSION['Items']->trans_no
+	&& get_company_pref('use_quotation_templates'))
+{
+	$template_id = (int)get_post('quote_template_id');
+	if ($_SESSION['Items']->template_id == $template_id) {
+		display_warning(_('This template has already been applied.'));
+	} elseif ($_SESSION['Items']->load_template($template_id)) {
+		$_POST['terms_and_conditions'] = $_SESSION['Items']->terms_and_conditions;
+		$Ajax->activate('_page_body');
+	} else {
+		display_error(_('This quotation template is no longer available.'));
+	}
 }
 
 //-----------------------------------------------------------------------------
@@ -993,7 +1001,7 @@ if ($customer_error == '') {
 			echo '<td>';
 			echo array_selector('quote_template_id', get_post('quote_template_id', 0), $tpl_options);
 			echo '</td><td>';
-			submit('apply_template', _('Apply Template'), false, _('Load products from the selected template'), true);
+			submit('apply_template', _('Apply Template'), true, _('Load products from the selected template'), true);
 			echo '</td>';
 			end_row();
 			end_table(1);
@@ -1166,7 +1174,7 @@ if ($customer_error == '') {
 			start_table(TABLESTYLE_NOBORDER);
 			start_row();
 			label_cell(_('T&C:'), "class='label'");
-			textarea_cell('terms_and_conditions', get_post('terms_and_conditions', $_SESSION['Items']->terms_and_conditions), 80, 4);
+			textarea_cells(null, 'terms_and_conditions', get_post('terms_and_conditions', $_SESSION['Items']->terms_and_conditions), 80, 4, 0);
 			end_row();
 			end_table(1);
 		}

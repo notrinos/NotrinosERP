@@ -66,6 +66,14 @@ function can_save_sales_agreement_header()
 		return false;
 	}
 
+	$salesman = get_post('salesman_id', '0');
+	if (!is_string($salesman) || !ctype_digit($salesman)
+		|| ((int)$salesman && !sales_agreement_salesperson_available((int)$salesman))) {
+		display_error(_('Select an active salesperson or leave the agreement unassigned.'));
+		set_focus('salesman_id');
+		return false;
+	}
+
 	if (!is_date(get_post('date_start'))) {
 		display_error(_('The agreement start date is invalid.'));
 		set_focus('date_start');
@@ -237,7 +245,7 @@ if (list_updated('debtor_no') && !$selected_id) {
 if ((isset($_POST['ADD_AGREEMENT']) || isset($_POST['UPDATE_AGREEMENT'])) && can_save_sales_agreement_header()) {
 	$debtor_no     = (int)get_post('debtor_no');
 	$branch_code   = get_post('branch_code') == ALL_TEXT ? 0 : (int)get_post('branch_code');
-	$salesman_id   = get_post('salesman_id') == ALL_TEXT ? 0 : (int)get_post('salesman_id');
+	$salesman_id   = (int)get_post('salesman_id');
 	$date_start    = date2sql(get_post('date_start'));
 	$date_end      = get_post('date_end') !== '' ? date2sql(get_post('date_end')) : null;
 	$agreement_type = get_post('agreement_type', 'blanket_order');
@@ -416,7 +424,17 @@ if (isset($_POST['CancelAgreement']) && $selected_id > 0) {
 // ---- Create SO from agreement ----
 if (isset($_POST['CreateSO']) && $selected_id > 0) {
 	require_once __DIR__.'/includes/db/sales_agreement_order_db.inc';
-	$so_result = submit_agreement_sales_order($selected_id);
+	$quantities = array();
+	$lines = get_sales_agreement_lines($selected_id);
+	while ($lines && ($line = db_fetch($lines))) {
+		$field = 'order_qty_'.(int)$line['id'];
+		if (!is_string(get_post($field)) || !check_num($field, 0)) {
+			$quantities = array();
+			break;
+		}
+		$quantities[(int)$line['id']] = input_num($field);
+	}
+	$so_result = $quantities ? submit_agreement_sales_order($selected_id, $quantities) : false;
 	$so_number = $so_result && $so_result['status']==='posted' ? (int)$so_result['trans_no'] : 0;
 	if ($so_result && $so_result['status']==='pending') {
 		display_notification(_('Sales order submitted for independent approval.'));
@@ -424,7 +442,7 @@ if (isset($_POST['CreateSO']) && $selected_id > 0) {
 	} elseif ($so_number > 0) {
 		meta_forward($_SERVER['PHP_SELF'], 'agreement_id=' . $selected_id . '&created_so=' . $so_number);
 	} else {
-		display_error(_('No sales order could be created from this agreement. Ensure the agreement is active and still has remaining valid lines.'));
+		display_error(_('Check the agreement status, price dates and remaining quantities. Enter zero to omit a line or meet its minimum quantity.'));
 	}
 }
 
@@ -504,7 +522,13 @@ if ($editable) {
 	echo '</td></tr>';
 	customer_list_row(_('Customer:'), 'debtor_no', get_post('debtor_no'), _('Select a Customer'), true);
 	customer_branches_list_row(_('Branch:'), get_post('debtor_no'), 'branch_code', get_post('branch_code'), _('Select a Branch'), true);
-	sales_persons_list_row(_('Salesman:'), 'salesman_id', get_post('salesman_id'), true);
+	start_row();
+	label_cell(_('Salesman:'));
+	echo '<td>'.combo_input('salesman_id', get_post('salesman_id', 0),
+		'SELECT salesman_code, salesman_name, inactive FROM '.TB_PREF.'salesman',
+		'salesman_code', 'salesman_name', array('order' => array('salesman_name'),
+			'spec_option' => _('Unassigned'), 'spec_id' => 0)).'</td>';
+	end_row();
 	date_row(_('Start Date:'), 'date_start');
 	date_row(_('End Date:'), 'date_end');
 	text_row(_('Currency:'), 'currency', get_post('currency'), 8, 8);
@@ -590,6 +614,8 @@ if ($agreement) {
 		_('Delivered'), _('Invoiced'), _('Price Valid Until'),
 		dimension_category_policy_label(1), dimension_category_policy_label(2),
 	);
+	$ordering = $agreement['status'] === 'active';
+	if ($ordering) $th[] = _('Order now');
 	if ($editable) $th[] = '';
 	table_header($th);
 
@@ -677,6 +703,11 @@ if ($agreement) {
 			label_cell($line_values['unassigned'][2]
 				? _('Explicitly unassigned')
 				: ($line_values['ids'][2] ? get_dimension_string($line_values['ids'][2]) : _('Inherit')));
+			if ($ordering) {
+				$decimals = get_qty_dec($line['stock_id']);
+				qty_cells(null, 'order_qty_'.(int)$line['id'], number_format2($remaining_qty, $decimals),
+					null, null, $decimals, _('Order now').' '.$line['stock_id']);
+			}
 		}
 
 		$k++;

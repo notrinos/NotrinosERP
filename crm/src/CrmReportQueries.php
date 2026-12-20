@@ -194,10 +194,9 @@ final class CrmReportQueries
     {
         $forecast_sql = "SELECT
             CASE
-                WHEN l.expected_close_date BETWEEN CURDATE() AND LAST_DAY(CURDATE()) THEN 'current'
-                WHEN l.expected_close_date BETWEEN DATE_ADD(CURDATE(), INTERVAL 1 MONTH) AND LAST_DAY(DATE_ADD(CURDATE(), INTERVAL 1 MONTH)) THEN 'next1'
-                WHEN l.expected_close_date BETWEEN DATE_ADD(CURDATE(), INTERVAL 2 MONTH) AND LAST_DAY(DATE_ADD(CURDATE(), INTERVAL 2 MONTH)) THEN 'next2'
-                ELSE 'beyond'
+                WHEN l.expected_close_date <= LAST_DAY(CURDATE()) THEN 'current'
+                WHEN l.expected_close_date <= LAST_DAY(DATE_ADD(CURDATE(), INTERVAL 1 MONTH)) THEN 'next1'
+                ELSE 'next2'
             END as period,
             COUNT(l.id) as opp_count,
             SUM(l.expected_revenue) as total_revenue,
@@ -210,7 +209,7 @@ final class CrmReportQueries
             AND l.expected_close_date <= LAST_DAY(DATE_ADD(CURDATE(), INTERVAL 2 MONTH))
             AND l.lead_status NOT IN ('won','lost')
             GROUP BY period
-            ORDER BY FIELD(period, 'current', 'next1', 'next2', 'beyond')";
+            ORDER BY FIELD(period, 'current', 'next1', 'next2')";
         return db_query($forecast_sql);
     }
 

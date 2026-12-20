@@ -72,8 +72,6 @@ function copy_to_cart() {
 
 	// Phase 2: Quotation Templates & CRM Pipeline Integration
 	if ($cart->trans_type == ST_SALESQUOTE) {
-		if (isset($_POST['quote_template_id']))
-			$cart->template_id = (int)$_POST['quote_template_id'];
 		if (isset($_POST['opportunity_id']))
 			$cart->opportunity_id = (int)$_POST['opportunity_id'];
 		if (isset($_POST['terms_and_conditions']))

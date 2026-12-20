@@ -13,6 +13,12 @@ function focus_alloc(i) {
 	i.setAttribute('_last', get_amount(i.name));
 }
 
+/** Keep the cashier's entered receipt unchanged while distributing it across invoices. */
+function receipt_amount_entered() {
+	var marker = document.getElementsByName('receipt_amount_entered')[0];
+	return marker && marker.value === '1';
+}
+
 function blur_alloc(i) {
 	var change = get_amount(i.name);
 		
@@ -20,7 +26,7 @@ function blur_alloc(i) {
 		change = Math.min(change, get_amount('maxval'+i.name.substr(6), 1))
 
 	price_format(i.name, change, user.pdec);
-	if (i.name != 'amount' && i.name != 'charge') {
+	if (i.name != 'amount' && i.name != 'charge' && !receipt_amount_entered()) {
 		if (change<0) change = 0;
 		change = change-i.getAttribute('_last');
 		if (i.name == 'discount')
@@ -45,18 +51,25 @@ function allocate_all(doc) {
 		left = 0;
 	}
 	price_format('amount'+doc, amount, user.pdec);
-	price_format('amount', total, user.pdec);
+	if (!receipt_amount_entered())
+		price_format('amount', total, user.pdec);
 }
 
 function allocate_none(doc) {
-	amount = get_amount('amount'+doc);
-	total = get_amount('amount');
+	var amount = get_amount('amount'+doc);
+	var total = get_amount('amount');
 	price_format('amount'+doc, 0, user.pdec);
-	price_format('amount', total-amount, user.pdec);
+	if (!receipt_amount_entered())
+		price_format('amount', total-amount, user.pdec);
 }
 
 var allocations = {
 	'.amount': function(e) {
+		if (e.name === 'amount' && e.form && e.form.elements.receipt_amount_entered) {
+			e.oninput = function() {
+				this.form.elements.receipt_amount_entered.value = '1';
+			};
+		}
 		if(e.name == 'allocated_amount' || e.name == 'bank_amount') {
 			e.onblur = function() {
 				var dec = this.getAttribute("dec");

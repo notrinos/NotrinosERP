@@ -29,6 +29,7 @@ include_once($path_to_root . '/includes/ui.inc');
 include_once($path_to_root . '/crm/includes/crm_constants.inc');
 include_once($path_to_root . '/crm/includes/db/crm_settings_db.inc');
 include_once($path_to_root . '/crm/includes/db/crm_leads_entity.inc');
+require_once($path_to_root . '/crm/includes/db/crm_leads_db.inc');
 include_once($path_to_root . '/crm/includes/db/crm_communication_db.inc');
 include_once($path_to_root . '/sales/includes/db/customers_db.inc');
 include_once($path_to_root . '/crm/includes/db/crm_conversion_classification_db.inc');

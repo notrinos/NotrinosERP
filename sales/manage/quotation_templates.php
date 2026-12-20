@@ -164,10 +164,17 @@ elseif ($Mode == 'DELETE_ITEM' || $Mode == 'Delete') {
 
 if ($selected_id != -1) {
 	$add_line_id = find_submit('AddLine');
-	$edit_line_id = find_submit('EditLine');
+	$edit_line_id = find_submit('SaveLine');
 	$del_line_id = find_submit('DeleteLine');
+	if ($add_line_id != -1 || $edit_line_id != -1 || $del_line_id != -1 || find_submit('EditLine') != -1)
+		$Ajax->activate('_page_body');
 
-	if ($del_line_id != -1) {
+	$target_line_id = $del_line_id != -1 ? $del_line_id : $edit_line_id;
+	if ($target_line_id != -1 && (!($target_line = get_quotation_template_line($target_line_id))
+		|| (int)$target_line['template_id'] !== (int)$selected_id)) {
+		display_error(_('The selected line does not belong to this template.'));
+	}
+	elseif ($del_line_id != -1) {
 		if (delete_quotation_template_line($del_line_id))
 			display_notification(_('Template line has been removed.'));
 		else
@@ -386,7 +393,7 @@ if ($selected_id != -1) {
 	if ($edit_line_id_chk != -1) {
 		$editing_line_id = $edit_line_id_chk;
 		$edit_row = get_quotation_template_line($editing_line_id);
-		if ($edit_row) {
+		if ($edit_row && (int)$edit_row['template_id'] === (int)$selected_id) {
 			$_POST['line_line_type']   = $edit_row['line_type'];
 			$_POST['line_stock_id']    = $edit_row['stock_id'];
 			$_POST['line_description'] = $edit_row['description'];
@@ -428,10 +435,10 @@ if ($selected_id != -1) {
 	end_table(1);
 
 	if ($editing_line_id != -1) {
-		submit_center_first('EditLine' . $editing_line_id, _('Update Line'), '', 'default');
+		submit_center_first('SaveLine' . $editing_line_id, _('Update Line'), '', 'default');
 		submit_center_last('AddLine0', _('Add New Line Instead'), '');
 	} else {
-		submit_center('AddLine0', _('Add Line'), '', _('Add this line to the template'), 'default');
+		submit_center('AddLine0', _('Add Line'), true, _('Add this line to the template'), 'default');
 	}
 
 	end_form();

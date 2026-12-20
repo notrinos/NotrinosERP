@@ -361,6 +361,6 @@ function credit_options_controls($credit) {
 		gl_all_accounts_list_row(_('Write off the cost of the items to'), 'WriteOffGLCode', null, true, false, _('-- Select an account --'));
 
 	textarea_row(_('Memo'), 'CreditText', null, 51, 3);
-	echo '</table>';
+	end_table();
 	div_end();
 }

@@ -636,11 +636,13 @@ function get_sales_rma_approval_draft_data($rma_id)
  */
 function find_pending_sales_rma_approval_draft($rma_id)
 {
+	$json = approval_draft_current_json_sql();
 	$sql = "SELECT d.*, d.id AS draft_id
 		FROM " . TB_PREF . "approval_drafts d
 		WHERE d.trans_type = " . db_escape((int)ST_SALESRETURN) . "
 			AND d.status = 0
-			AND d.draft_data LIKE " . db_escape('%\"rma_id\":'.(int)$rma_id.'%') . "
+			AND CASE WHEN JSON_VALID(".$json.") THEN JSON_UNQUOTE(JSON_EXTRACT(".$json.", '$.rma_id'))
+				= ".db_escape((string)(int)$rma_id)." ELSE 1 END
 		ORDER BY d.id DESC
 		LIMIT 1";
 
@@ -1218,7 +1220,7 @@ function create_replacement_from_rma($rma_id)
  */
 function get_invoice_items_for_rma($trans_no)
 {
-	$sql = "SELECT d.stock_id, d.description, d.quantity, d.unit_price, d.discount_percent,
+	$sql = "SELECT d.id, d.stock_id, d.description, d.quantity, d.unit_price, d.discount_percent,
 		m.description AS item_name
 		FROM " . TB_PREF . "debtor_trans_details d
 		LEFT JOIN " . TB_PREF . "stock_master m
@@ -1230,6 +1232,25 @@ function get_invoice_items_for_rma($trans_no)
 	return db_query($sql, 'Could not get invoice items for RMA');
 }
 
+/** Resolve an active branch from the original customer document in this company. */
+function get_sales_rma_source($type, $number)
+{
+	if (!in_array($type, array(ST_SALESINVOICE, ST_CUSTDELIVERY), true) || $number <= 0)
+		return false;
+	$sql = "SELECT t.debtor_no, t.branch_code FROM ".TB_PREF."debtor_trans t
+		JOIN ".TB_PREF."cust_branch b ON b.debtor_no=t.debtor_no AND b.branch_code=t.branch_code
+		WHERE t.type=".(int)$type." AND t.trans_no=".(int)$number." AND b.inactive=0";
+	return db_fetch(db_query($sql, 'Could not read return source'));
+}
+
+/** Verify the selected branch still belongs to the customer. */
+function sales_rma_branch_available($customer, $branch)
+{
+	$sql = "SELECT branch_code FROM ".TB_PREF."cust_branch WHERE debtor_no=".(int)$customer."
+		AND branch_code=".(int)$branch." AND inactive=0";
+	return db_num_rows(db_query($sql, 'Could not verify return branch')) === 1;
+}
+
 /**
  * Fetch items from an original customer delivery suitable for RMA line items.
  *
@@ -1238,7 +1259,7 @@ function get_invoice_items_for_rma($trans_no)
  */
 function get_delivery_items_for_rma($trans_no)
 {
-	$sql = "SELECT d.stock_id, d.description, d.quantity, d.unit_price, d.discount_percent,
+	$sql = "SELECT d.id, d.stock_id, d.description, d.quantity, d.unit_price, d.discount_percent,
 		m.description AS item_name
 		FROM " . TB_PREF . "debtor_trans_details d
 		LEFT JOIN " . TB_PREF . "stock_master m

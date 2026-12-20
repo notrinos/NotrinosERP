@@ -348,7 +348,14 @@ function sales_classification_resolve_entry($cart, $line, $line_index, $new_line
 		$result['errors'][] = _('This Sales source cannot retain classification intent.');
 		return $result;
 	}
-	$customer = sales_classification_customer_defaults(isset($cart->customer_id) ? $cart->customer_id : 0);
+	// Amending an unclassified legacy row must not import today's customer defaults.
+	// New lines and explicit selections still go through normal policy validation.
+	$carrier = $line === null ? $cart : $line;
+	$legacy = !$new_line && isset($carrier->classification_lineage_state)
+		&& $carrier->classification_lineage_state === 'legacy_unspecified'
+		&& !empty($cart->trans_no);
+	$customer = $legacy ? array(1 => 0, 2 => 0)
+		: sales_classification_customer_defaults(isset($cart->customer_id) ? $cart->customer_id : 0);
 	$item = $line !== null && is_object($line)
 		? sales_classification_item_defaults(isset($line->stock_id) ? $line->stock_id : '')
 		: array(1 => 0, 2 => 0);
@@ -358,7 +365,10 @@ function sales_classification_resolve_entry($cart, $line, $line_index, $new_line
 		$allow_native = !isset($header_snapshot['state']) || $header_snapshot['state'] !== 'available';
 		$header_intent[$axis] = sales_classification_header_intent($cart, $axis, $allow_native);
 		if ($line !== null) {
-			$line_intent = sales_classification_line_intent($line, $axis);
+			// A template's saved decision is already supplied by its verified snapshot.
+			$line_intent = !empty($line->classification_intents[$axis]['persisted'])
+				&& ($line_snapshot['state'] ?? '') === 'available'
+				? null : sales_classification_line_intent($line, $axis);
 			$sources[$axis] = sales_classification_add_intent_source($sources[$axis],
 				'line_explicit', $line_intent);
 		}

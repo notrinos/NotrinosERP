@@ -53,8 +53,8 @@ function check_customer_credit($debtor_no, $additional_amount = 0, $check_type =
     );
 
     // --- 1. Active credit holds ------------------------------------------
-    $holds = get_active_holds($debtor_no);
-    $field = 'affects_' . $check_type . 's'; // affects_orders / affects_deliveries / affects_invoices
+    $holds = get_active_holds($debtor_no, $check_type === 'delivery' && !empty($GLOBALS['transaction_level']));
+    $field = $check_type === 'delivery' ? 'affects_deliveries' : 'affects_' . $check_type . 's';
     foreach ($holds as $hold) {
         if (!empty($hold[$field])) {
             $result['allowed'] = false;
@@ -206,12 +206,12 @@ function release_credit_hold($hold_id, $released_by)
  *
  * @return array  Array of hold rows (may be empty).
  */
-function get_active_holds($debtor_no)
+function get_active_holds($debtor_no, $lock = false)
 {
     $sql = "SELECT * FROM " . TB_PREF . "sales_credit_holds
             WHERE debtor_no = " . db_escape($debtor_no) . "
               AND release_date IS NULL
-            ORDER BY hold_date DESC";
+            ORDER BY hold_date DESC" . ($lock ? " FOR UPDATE" : "");
     $result = db_query($sql, 'get_active_holds: query failed');
     $holds  = array();
     while ($row = db_fetch($result)) {

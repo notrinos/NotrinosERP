@@ -382,7 +382,11 @@ function get_grn_batch($grn) {
 }
 
 function set_grn_item_credited(&$entered_grn, $supplier, $transno, $date, $taxfree_line) {
-	$mcost = update_average_material_cost($supplier, $entered_grn->item_code, $taxfree_line, $entered_grn->this_quantity_inv, $date);
+	// The credit quantity is already negative. The cost helper removes supplier tax itself.
+	if ($entered_grn->this_quantity_inv >= 0)
+		dimension_financial_reference_failure();
+	$net_unit_price = $taxfree_line / -$entered_grn->this_quantity_inv;
+	$mcost = update_average_material_cost($supplier, $entered_grn->item_code, $entered_grn->chg_price, $entered_grn->this_quantity_inv, $date);
 
 	$sql = "SELECT grn.*, item.*
 		FROM ".TB_PREF."grn_batch grn,"
@@ -403,7 +407,7 @@ function set_grn_item_credited(&$entered_grn, $supplier, $transno, $date, $taxfr
 		.db_escape($entered_grn->this_quantity_inv).",
 		qty_invoiced = qty_invoiced + ".db_escape($entered_grn->this_quantity_inv).",
 		std_cost_unit=".db_escape($mcost).",
-		act_price=".db_escape($taxfree_line)."
+		act_price=".db_escape($entered_grn->chg_price)."
 		WHERE po_detail_item = ".$myrow["po_detail_item"];
 	//$sql = "UPDATE ".TB_PREF."grn_items SET qty_recd=0, quantity_inv=0 WHERE id=$entered_grn->id";
 	$grn_sql = "UPDATE ".TB_PREF."grn_items SET qty_recd=qty_recd+".db_escape($entered_grn->this_quantity_inv)
@@ -448,11 +452,11 @@ function set_grn_item_credited(&$entered_grn, $supplier, $transno, $date, $taxfr
 	if (!empty($extended)) {
 		add_stock_move_extended(ST_SUPPCREDIT, $entered_grn->item_code, $transno,
 			$myrow['loc_code'], $date, '', $entered_grn->this_quantity_inv,
-			$mcost, $taxfree_line, $extended);
+			$mcost, $net_unit_price, $extended);
 	} else {
 		add_stock_move(ST_SUPPCREDIT, $entered_grn->item_code, $transno,
 			$myrow['loc_code'], $date, '', $entered_grn->this_quantity_inv,
-			$mcost, $taxfree_line);
+			$mcost, $net_unit_price);
 	}
 
 	// --- Advanced Inventory: WMS supplier credit tracking ---

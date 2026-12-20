@@ -273,6 +273,16 @@ function check_quantities() {
 
 //------------------------------------------------------------------------------
 
+// Refuse a stale form before submission as well as a new dispatch.
+if (get_company_pref('use_advanced_credit_control') && get_company_pref('credit_check_on_delivery')) {
+	$credit = check_customer_credit($_SESSION['Items']->customer_id, 0, 'delivery');
+	if (!$credit['allowed']) {
+		display_error($credit['reason']);
+		end_page();
+		exit;
+	}
+}
+
 if (isset($_POST['process_delivery']) && check_data()) {
 	$dn = &$_SESSION['Items'];
 
@@ -390,16 +400,6 @@ if ($row['dissallow_invoices'] == 1) {
 	end_page();
 	exit();
 }
-// Phase 8: check advanced credit holds on delivery
-if (get_company_pref('use_advanced_credit_control') && get_company_pref('credit_check_on_delivery')) {
-	$credit = check_customer_credit($_SESSION['Items']->customer_id, 0, 'delivery');
-	if (!$credit['allowed']) {
-		display_error($credit['reason']);
-		end_form();
-		end_page();
-		exit();
-	}
-}	
 display_heading(_('Delivery Items'));
 div_start('items_table');
 start_table(TABLESTYLE, "width='80%'");

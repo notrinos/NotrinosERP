@@ -238,6 +238,12 @@ function can_process() {
 		set_focus('ref');
 		return false;
 	}
+	if (get_post('discount', '') === '')
+		$_POST['discount'] = 0;
+	if (!check_num('discount', 0)) {
+		display_field_error('discount', _('Enter a discount of zero or more.'));
+		return false;
+	}
 	if (!check_num('amount', 0)) {
 		display_field_error('amount', _('The entered amount is invalid or negative and cannot be processed.'));
 		return false;
@@ -252,13 +258,6 @@ function can_process() {
 			display_field_error('charge', _('The Bank Charge Account has not been set in System and General GL Setup.'));
 			return false;
 		}
-	}
-	if (@$_POST['discount'] == '') 
-		$_POST['discount'] = 0;
-
-	if (!check_num('discount')) {
-		display_field_error('discount', _('The entered discount is not a valid number.'));
-		return false;
 	}
 	if (input_num('amount') <= 0) {
 		display_field_error('discount', _('The balance of the amount and discount is zero or negative. Please enter valid amounts.'));
@@ -388,11 +387,13 @@ if (db_customer_has_branches($_POST['customer_id']))
 else
 	hidden('BranchID', ANY_NUMERIC);
 
-if (list_updated('customer_id') || ($new && list_updated('bank_account'))) {
+// The selector can choose the first active customer after the initial cart read.
+$customer_changed = $new && (int)$_SESSION['alloc']->person_id !== (int)get_post('customer_id');
+if ($customer_changed || list_updated('customer_id') || ($new && list_updated('bank_account'))) {
 	$_SESSION['alloc']->set_person($_POST['customer_id'], PT_CUSTOMER);
 	$_SESSION['alloc']->read();
 	$_POST['memo_'] = $_POST['amount'] = $_POST['discount'] = '';
-	if (list_updated('customer_id')) {
+	if ($customer_changed || list_updated('customer_id')) {
 		$dflt_act = get_default_bank_account($_SESSION['alloc']->person_curr);
 		$_POST['bank_account'] = $dflt_act['id'];
 	}
@@ -450,6 +451,8 @@ start_table(TABLESTYLE, "width='60%'");
 
 label_row(_('Customer prompt payment discount :'), $display_discount_percent);
 amount_row(_('Amount of Discount:'), 'discount', null, '', $cust_currency);
+// A restored, edited or previously entered receipt amount is authoritative.
+hidden('receipt_amount_entered', get_post('amount', '') !== '' ? '1' : '0');
 amount_row(_('Amount:'), 'amount', null, '', $cust_currency);
 textarea_row(_('Memo:'), 'memo_', null, 22, 4);
 

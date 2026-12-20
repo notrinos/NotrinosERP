@@ -14,12 +14,12 @@ include_once($path_to_root . '/admin/db/payment_terms_entity.inc');
 require_once __DIR__.'/sales_order_tracking_db.inc';
 
 /** Preserve current retained metadata through the native whole command. */
-function add_sales_order(&$order) {
+function add_sales_order(&$order, $direct_parent=false) {
 	global $path_to_root;
 	if (!function_exists('get_discount_custom_data_for_save'))
 		include_once($path_to_root . '/sales/includes/db/sales_discount_db.inc');
 
-	return sales_order_dimension_command(0,$order->trans_type,'add',function($locked_payload,$line_payloads=array(),$inheritance=array()) use ($order) {
+	return sales_order_dimension_command(0,$order->trans_type,'add',function($locked_payload,$line_payloads=array(),$inheritance=array()) use ($order, $direct_parent) {
 	global $SysPrefs, $path_to_root, $Refs;
 
 	if (!function_exists('get_discount_custom_data_for_save'))
@@ -30,7 +30,13 @@ function add_sales_order(&$order) {
     $next=$order->trans_type==ST_SALESORDER?get_next_sales_order_approval_number():get_next_trans_no($order->trans_type);
     if(!$next)dimension_financial_reference_failure();
     $order_no = $inheritance && $inheritance['reserved_number'] ? $inheritance['reserved_number'] : $next;
-    if($order->trans_type==ST_SALESORDER && !sales_order_reference_available($order->reference,isset($inheritance['draft_id'])?$inheritance['draft_id']:0))dimension_financial_reference_failure();
+	// Only the recursive direct-document write uses the shared hidden parent marker.
+	if ($order->trans_type == ST_SALESORDER) {
+		$automatic = $direct_parent && $order->reference === 'auto' && empty($inheritance['draft_id']);
+		if (!$automatic && ($order->reference === 'auto'
+			|| !sales_order_reference_available($order->reference, $inheritance['draft_id'] ?? 0)))
+			dimension_financial_reference_failure();
+	}
 	$del_date = date2sql($order->due_date);
 	$order_type = 0; // this is default on new order
 	$total = $order->get_trans_total();
@@ -104,7 +110,7 @@ function add_sales_order(&$order) {
 
 		// Now mark quotation line as processed
 		if ($order->trans_type == ST_SALESORDER && $line->src_id)
-			update_parent_line(ST_SALESORDER, $line->src_id, $line->qty_dispatched); // clear all the quote despite all or the part was ordered
+			update_parent_line(ST_SALESORDER, $line->src_id, $line->quantity);
 	}
 
 	add_audit_trail($order->trans_type, $order_no, $order->document_date);

@@ -22,6 +22,15 @@ function write_sales_delivery(&$delivery,$bo_policy) {
 	if (is_array($trans_no)) $trans_no = key($trans_no);
 
 	begin_transaction();
+	if (get_company_pref('use_advanced_credit_control') && get_company_pref('credit_check_on_delivery')) {
+		require_once __DIR__.'/sales_credit_control_db.inc';
+		$credit = check_customer_credit($delivery->customer_id, 0, 'delivery');
+		if (!$credit['allowed']) {
+			display_error($credit['reason']);
+			cancel_transaction();
+			return -3;
+		}
+	}
 	$delivery->bo_policy = $bo_policy;
 	hook_db_prewrite($delivery, ST_CUSTDELIVERY);
 

@@ -64,8 +64,8 @@ $result = \Notrinos\Crm\CrmReportQueries::forecastByPeriod();
 
 $period_labels = array(
     'current' => date('F Y'),
-    'next1'   => date('F Y', strtotime('+1 month')),
-    'next2'   => date('F Y', strtotime('+2 months')),
+    'next1'   => date('F Y', strtotime('first day of next month')),
+    'next2'   => date('F Y', strtotime('first day of +2 months')),
 );
 
 $forecast_data = array();

@@ -295,7 +295,7 @@ function apply_template_to_cart(&$cart, $template_id)
 	global $path_to_root;
 
 	$template = get_quotation_template($template_id);
-	if (!$template)
+	if (!$template || !empty($template['inactive']))
 		return false;
 
 	hook_invoke_all('sales_template_apply', $cart, $template_id);
@@ -317,7 +317,8 @@ function apply_template_to_cart(&$cart, $template_id)
 
 		// Resolve price via standard pricing engine
 		$price = get_price($line['stock_id'], $cart->customer_currency,
-			$cart->sales_type, $cart->price_factor, $cart->document_date, $cart->customer_id);
+			$cart->sales_type, $cart->price_factor, $cart->document_date, $cart->customer_id,
+			$cart->Branch, $line['quantity']);
 		if ($price === false)
 			$price = 0;
 
