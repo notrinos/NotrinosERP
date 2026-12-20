@@ -525,7 +525,7 @@ if ($editable) {
 	start_row();
 	label_cell(_('Salesman:'));
 	echo '<td>'.combo_input('salesman_id', get_post('salesman_id', 0),
-		'SELECT salesman_code, salesman_name, inactive FROM '.TB_PREF.'salesman',
+		sales_agreement_salesperson_sql(),
 		'salesman_code', 'salesman_name', array('order' => array('salesman_name'),
 			'spec_option' => _('Unassigned'), 'spec_id' => 0)).'</td>';
 	end_row();

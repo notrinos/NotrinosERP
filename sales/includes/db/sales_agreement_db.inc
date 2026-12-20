@@ -101,12 +101,18 @@ function get_sales_agreement_id_for_sales_order($order_no)
 	return $row ? (int)$row['agreement_id'] : 0;
 }
 
+/** Provide the agreement selector and its validation with the same salesperson source. */
+function sales_agreement_salesperson_sql()
+{
+	return 'SELECT salesman_code, salesman_name, inactive FROM '.TB_PREF.'salesman';
+}
+
 /**
  * Only an active salesperson can be selected for an agreement.
  */
 function sales_agreement_salesperson_available($id)
 {
-	$result = db_query('SELECT salesman_code FROM '.TB_PREF.'salesman WHERE inactive=0 AND salesman_code='.(int)$id,
+	$result = db_query(sales_agreement_salesperson_sql().' WHERE inactive=0 AND salesman_code='.(int)$id,
 		'Cannot check agreement salesperson');
 	return $result && db_num_rows($result) === 1;
 }
