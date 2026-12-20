@@ -674,6 +674,14 @@ function get_inspection_status_summary()
  */
 function record_inspection_reading($inspection_id, $parameter_id, $reading_value, $result, $notes = null)
 {
+	if (!begin_transaction())
+		return false;
+	$inspection = db_fetch(db_query("SELECT result FROM ".TB_PREF."quality_inspections WHERE id=".(int)$inspection_id
+		." FOR UPDATE", 'could not check inspection status'));
+	if (!$inspection || $inspection['result'] !== 'pending') {
+		cancel_transaction();
+		return false;
+	}
 	$sql = "SELECT id FROM " . TB_PREF . "quality_inspection_readings"
 		. " WHERE inspection_id=" . (int)$inspection_id
 		. " AND parameter_id=" . (int)$parameter_id;
@@ -698,7 +706,11 @@ function record_inspection_reading($inspection_id, $parameter_id, $reading_value
 			. ")";
 	}
 
-	db_query($sql, 'could not record inspection reading');
+	if (!db_query($sql, 'could not record inspection reading') || !commit_transaction()) {
+		cancel_transaction();
+		return false;
+	}
+	return true;
 }
 
 /**
@@ -837,18 +849,26 @@ function complete_quality_inspection($inspection_id, $result = '', $accepted_qty
 {
 	$return = array('success' => false, 'result' => '', 'message' => '');
 
-	$insp = get_quality_inspection($inspection_id);
-	if (!$insp) {
-		$return['message'] = _('Inspection not found.');
+	$return['message'] = _('Choose a pending inspection.');
+	if (!begin_transaction())
+		return $return;
+	// Serialize sibling decisions on the receipt before locking any individual inspection.
+	$source = get_quality_inspection($inspection_id);
+	if ($source && $source['trans_type'] == ST_SUPPRECEIVE && $source['trans_no'])
+		db_query("SELECT id FROM ".TB_PREF."grn_batch WHERE id=".(int)$source['trans_no']." FOR UPDATE", 'could not lock receipt');
+	$insp = db_fetch(db_query("SELECT * FROM ".TB_PREF."quality_inspections WHERE id=".(int)$inspection_id
+		." FOR UPDATE", 'could not lock inspection'));
+	if (!$insp || $insp['result'] !== 'pending') {
+		cancel_transaction();
 		return $return;
 	}
-
-	begin_transaction();
+	$incoming = $insp['inspection_type'] === 'incoming' && $insp['trans_type'] == ST_SUPPRECEIVE && $insp['trans_no'];
 
 	// Auto-determine result from readings if not specified
 	if (empty($result)) {
 		$counts = count_inspection_readings($inspection_id);
 		if ($counts['total'] == 0) {
+			cancel_transaction();
 			$return['message'] = _('No readings recorded. Enter at least one reading before completing.');
 			return $return;
 		}
@@ -861,17 +881,30 @@ function complete_quality_inspection($inspection_id, $result = '', $accepted_qty
 		}
 	}
 
-	// Auto-calculate accepted/rejected if not explicitly set
-	if ($accepted_qty == 0 && $rejected_qty == 0) {
-		if ($result === 'pass') {
-			$accepted_qty = $insp['inspected_qty'];
-			$rejected_qty = 0;
-		} elseif ($result === 'fail') {
-			$accepted_qty = 0;
-			$rejected_qty = $insp['inspected_qty'];
-		} elseif ($result === 'partial') {
-			$accepted_qty = $insp['inspected_qty'];
-			$rejected_qty = 0;
+	$total = (float)$insp['inspected_qty'];
+	if (is_numeric($accepted_qty) && is_numeric($rejected_qty) && $accepted_qty == 0 && $rejected_qty == 0) {
+		$accepted_qty = $result === 'pass' ? $total : 0;
+		$rejected_qty = $result === 'fail' ? $total : 0;
+	}
+	if (!is_numeric($accepted_qty) || !is_numeric($rejected_qty) || !is_finite((float)$accepted_qty)
+		|| !is_finite((float)$rejected_qty) || $total <= 0 || $accepted_qty < 0 || $rejected_qty < 0
+		|| round($accepted_qty, 4) != $accepted_qty || round($rejected_qty, 4) != $rejected_qty
+		|| round($accepted_qty + $rejected_qty, 4) != $total
+		|| $result !== ($accepted_qty == 0 ? 'fail' : ($rejected_qty == 0 ? 'pass' : 'partial'))
+		|| ($insp['serial_id'] && ($total != 1 || $result === 'partial'))) {
+		cancel_transaction();
+		$return['message'] = _('Enter accepted and rejected quantities matching the result and the full inspected quantity.');
+		return $return;
+	}
+
+	if ($incoming) {
+		$grn = (int)$insp['trans_no'];
+		$waiting = db_query("SELECT op_id FROM ".TB_PREF."wh_operations WHERE source_doc_type=".ST_SUPPRECEIVE
+			." AND source_doc_no=".$grn." AND op_type='receipt' AND op_status<>'done' FOR UPDATE", 'could not check receipt progress');
+		if (db_num_rows($waiting)) {
+			cancel_transaction();
+			$return['message'] = _('Finish receiving the goods before completing inspection.');
+			return $return;
 		}
 	}
 
@@ -890,82 +923,48 @@ function complete_quality_inspection($inspection_id, $result = '', $accepted_qty
 
 
 	// Update GRN inspection_status if this is an incoming inspection
-	if ($insp['trans_type'] == ST_SUPPRECEIVE && $insp['trans_no']) {
-		$grn_status = ($result === 'pass') ? 'pass' : (($result === 'fail') ? 'fail' : 'pass');
+	if ($incoming) {
+		$grn_status = receipt_inspection_status($insp);
 		$sql = "UPDATE " . TB_PREF . "grn_items SET inspection_status=" . db_escape($grn_status)
 			. " WHERE grn_batch_id=" . (int)$insp['trans_no']
-			. " AND item_code=" . db_escape($insp['stock_id']);
-		require_once dirname(dirname(dirname(__DIR__))).'/purchasing/includes/db/purchase_document_tracking_db.inc';
+			. " AND item_code=" . db_escape($insp['stock_id'])
+			. " AND batch_id <=> ".($insp['batch_id'] ? (int)$insp['batch_id'] : "NULL");
+		require_once $GLOBALS['path_to_root'].'/purchasing/includes/db/purchase_document_tracking_db.inc';
 		// Every receipt line selected by the native batch/item predicate keeps its retained metadata.
 		purchase_grn_item_dimension_group($insp['trans_no'], (string)$insp['stock_id'], function() use ($sql) {
 			return db_query($sql, 'could not update grn inspection status');
 		});
 	}
 
-	$qc_reference = sprintf(_('QC inspection #%d'), $inspection_id);
-	$qc_notes = sprintf(_('QC %s - Inspection #%d'), strtoupper($result), $inspection_id);
-	$serial_status = $result === 'fail' ? 'quarantine' : 'available';
-	$batch_status = $result === 'fail' ? 'quarantine' : 'active';
-	$bin_stock_status = $result === 'fail' ? 'quarantine' : 'available';
-
-	// Update batch status if batch-tracked and failed
-	if ($insp['batch_id']) {
-		$batch_db_path = dirname(__FILE__) . '/stock_batches_db.inc';
-		if (file_exists($batch_db_path)) {
-			include_once($batch_db_path);
-			if (function_exists('update_batch_status')) {
-				update_batch_status($insp['batch_id'], $batch_status, $qc_notes);
+	// A passing sample cannot lift an existing hold.
+	if ($result === 'fail' && ($insp['serial_id'] || $insp['batch_id'])) {
+		$serial = $insp['serial_id'];
+		$batch = $insp['batch_id'];
+		$stock = $insp['stock_id'];
+		if (tracking_can_release($stock, $serial, $batch)) {
+			if ($serial) {
+				require_once $GLOBALS['path_to_root'].'/inventory/includes/db/serial_numbers_db.inc';
+				update_serial_status($serial, 'quarantine', (int)$insp['trans_type'], (int)$insp['trans_no'],
+					null, null, Today(), $insp['reference'], _('Failed quality inspection'));
+			} else {
+				require_once $GLOBALS['path_to_root'].'/inventory/includes/db/stock_batches_db.inc';
+				update_batch_status($batch, 'quarantine');
 			}
 		}
+		$where = "stock_id=".db_escape($stock)." AND qty_on_hand>0 AND stock_status='available' AND "
+			.($serial ? "serial_id=".(int)$serial : "batch_id=".(int)$batch);
+		warehouse_config_dimension_update_where('wh_bin_stock', $where,
+			"stock_status='quarantine',qty_available=0", 'could not quarantine inspected stock');
 	}
 
-	// Update serial status if serial-tracked and failed
-	if ($insp['serial_id']) {
-		$serial_db_path = dirname(__FILE__) . '/serial_numbers_db.inc';
-		if (file_exists($serial_db_path)) {
-			include_once($serial_db_path);
-			if (function_exists('update_serial_status')) {
-				update_serial_status(
-					$insp['serial_id'],
-					$serial_status,
-					ST_SUPPRECEIVE,
-					$insp['trans_no'],
-					$insp['loc_code'],
-					$insp['loc_code'],
-					Today(),
-					$qc_reference,
-					$qc_notes
-				);
-			}
-		}
+	if ($incoming)
+		apply_receipt_quality_quantities($insp, $accepted_qty);
+
+	if (!commit_transaction()) {
+		cancel_transaction();
+		$return['message'] = _('Could not save the inspection.');
+		return $return;
 	}
-
-	if ($insp['serial_id'])
-		update_quality_tracking_bin_stock_status($insp['stock_id'], $bin_stock_status, null, $insp['serial_id']);
-	elseif ($insp['batch_id'])
-		update_quality_tracking_bin_stock_status($insp['stock_id'], $bin_stock_status, $insp['batch_id'], null);
-
-	// Complete the WMS quality_check operation if exists
-	$wh_ops_db = dirname(dirname(dirname(__FILE__))) . '/warehouse/includes/db/warehouse_operations_db.inc';
-	if (file_exists($wh_ops_db)) {
-		include_once($wh_ops_db);
-		if (function_exists('get_wh_operations_for_document') && function_exists('complete_wh_operation')) {
-			$ops = get_wh_operations_for_document(ST_SUPPRECEIVE, $insp['trans_no']);
-			while ($op = db_fetch($ops)) {
-				if ($op['op_type'] === 'quality_check'
-					&& in_array($op['op_status'], array('draft', 'ready', 'in_progress')))
-				{
-					if ($result === 'pass' || $result === 'partial') {
-						complete_wh_operation($op['op_id']);
-					} else {
-						cancel_wh_operation($op['op_id']);
-					}
-				}
-			}
-		}
-	}
-
-	commit_transaction();
 
 	$return['success'] = true;
 	$return['result'] = $result;
@@ -997,17 +996,22 @@ function auto_create_inspections_from_grn($grn_no, $loc_code)
 	$result = db_query($sql, 'could not get GRN items for QC');
 
 	while ($row = db_fetch($result)) {
-		// Check if inspection already exists for this GRN + item
+		$batch_id = !empty($row['batch_id']) ? (int)$row['batch_id'] : null;
+		// Distinct lots on the same receipt have independent inspections.
 		$check_sql = "SELECT id FROM " . TB_PREF . "quality_inspections "
 			. "WHERE trans_type=" . ST_SUPPRECEIVE
 			. " AND trans_no=" . (int)$grn_no
-			. " AND stock_id=" . db_escape($row['item_code']);
+			. " AND stock_id=" . db_escape($row['item_code'])
+			. " AND batch_id <=> ".($batch_id ?: "NULL");
 		$existing = db_query($check_sql, 'could not check existing inspection');
 		if (db_fetch($existing))
 			continue;
 
-		$batch_id = !empty($row['batch_id']) ? (int)$row['batch_id'] : null;
-		$serial_id = null;
+		require_once $GLOBALS['path_to_root'].'/purchasing/includes/db/purchase_document_tracking_db.inc';
+		purchase_grn_item_dimension_group($grn_no, (string)$row['item_code'], function() use ($row) {
+			return db_query("UPDATE ".TB_PREF."grn_items SET inspection_status='pending' WHERE id=".(int)$row['grn_item_id'],
+				'could not mark receipt as pending inspection');
+		});
 
 		// For serial-tracked items, create one inspection per serial
 		if (in_array($row['track_by'], array('serial', 'serial_batch')) && !empty($row['serial_numbers_json'])) {
@@ -1116,4 +1120,91 @@ function get_inspection_grn_supplier($grn_batch_id)
 		. "WHERE gb.id=" . (int)$grn_batch_id;
 	$sup_result = db_query($sql, 'could not get supplier');
 	return db_fetch($sup_result);
+}
+
+/** Allocate the accepted quantity once across all destination bins for this receipt identity. */
+function apply_receipt_quality_quantities($insp, $accepted)
+{
+	require_once $GLOBALS['path_to_root'].'/inventory/warehouse/includes/db/warehouse_operations_db.inc';
+	$document = "source_doc_type=".ST_SUPPRECEIVE." AND source_doc_no=".(int)$insp['trans_no'];
+	$identity = "stock_id=".db_escape($insp['stock_id'])
+		." AND batch_id <=> ".($insp['batch_id'] ? (int)$insp['batch_id'] : "NULL")
+		." AND serial_id <=> ".($insp['serial_id'] ? (int)$insp['serial_id'] : "NULL");
+	$lines = db_query("SELECT l.* FROM ".TB_PREF."wh_operation_lines l JOIN ".TB_PREF."wh_operations o ON o.op_id=l.op_id
+		WHERE ".$document." AND op_type='putaway' AND op_status IN ('draft','ready','in_progress')
+		AND ".$identity." ORDER BY l.line_id FOR UPDATE", 'could not lock inspected putaway lines');
+	$remaining = (float)$accepted;
+	while ($line = db_fetch($lines)) {
+		$qty = min($remaining, (float)$line['qty_planned']);
+		$remaining = round($remaining - $qty, 4);
+		if ($qty < $line['qty_done'])
+			dimension_financial_reference_failure();
+		warehouse_config_dimension_update('wh_operation_lines', $line['line_id'],
+			"UPDATE ".TB_PREF."wh_operation_lines SET qty_planned=".$qty." WHERE line_id=".(int)$line['line_id'],
+			'could not limit putaway to inspected stock');
+	}
+
+	// Only a completed direct-to-storage receipt has stock to release now.
+	$stored = db_query("SELECT l.* FROM ".TB_PREF."wh_operation_lines l JOIN ".TB_PREF."wh_operations o ON o.op_id=l.op_id
+		WHERE ".$document." AND op_type='receipt' AND op_status='done' AND next_op_id IS NULL
+		AND ".$identity." ORDER BY l.line_id FOR UPDATE", 'could not read inspected storage lines');
+	while ($remaining > 0 && ($line = db_fetch($stored))) {
+		if (!tracking_can_release($insp['stock_id'], $insp['serial_id'], $insp['batch_id']))
+			break;
+		$qty = min($remaining, (float)$line['qty_done']);
+		$remaining = round($remaining - $qty, 4);
+		warehouse_config_dimension_update_where('wh_bin_stock', $identity." AND wh_loc_id=".(int)$line['to_loc_id']
+			." AND stock_status='available' AND qty_reserved=0",
+			"qty_available=LEAST(qty_on_hand,qty_available+".$qty.")", 'could not release inspected quantity');
+	}
+
+	$pending = db_query("SELECT id FROM ".TB_PREF."grn_items WHERE grn_batch_id=".(int)$insp['trans_no']
+		." AND inspection_status='pending' FOR UPDATE", 'could not check sibling decisions');
+	if (db_num_rows($pending))
+		return;
+
+	$open = db_query("SELECT l.line_id FROM ".TB_PREF."wh_operation_lines l JOIN ".TB_PREF."wh_operations o ON o.op_id=l.op_id
+		WHERE ".$document." AND op_type='putaway' AND op_status IN ('draft','ready','in_progress')
+		AND l.qty_planned>l.qty_done FOR UPDATE", 'could not check remaining putaway');
+	$has_putaway = db_num_rows($open) > 0;
+	$ops = db_query("SELECT op_id,op_type FROM ".TB_PREF."wh_operations WHERE ".$document."
+		AND op_type IN ('quality_check','putaway') AND op_status IN ('draft','ready','in_progress') ORDER BY op_id FOR UPDATE",
+		'could not check quality operations');
+	while ($op = db_fetch($ops)) {
+		if (!$has_putaway)
+			cancel_wh_operation($op['op_id']);
+		elseif ($op['op_type'] === 'quality_check')
+			complete_wh_operation($op['op_id']);
+		else
+			update_wh_operation_status($op['op_id'], 'ready');
+	}
+}
+
+/** A serial decision is one unit of its receipt line, never the whole line. */
+function receipt_inspection_status($insp)
+{
+	$batch = $insp['batch_id'] ? (int)$insp['batch_id'] : 'NULL';
+	$items = db_query("SELECT qty_recd FROM ".TB_PREF."grn_items WHERE grn_batch_id=".(int)$insp['trans_no']
+		." AND item_code=".db_escape($insp['stock_id'])." AND batch_id <=> ".$batch." FOR UPDATE",
+		'could not lock inspected receipt lines');
+	$received = 0;
+	while ($row = db_fetch($items))
+		$received += $row['qty_recd'];
+
+	$rows = db_query("SELECT result,accepted_qty,rejected_qty,serial_id FROM ".TB_PREF."quality_inspections
+		WHERE inspection_type='incoming' AND trans_type=".ST_SUPPRECEIVE." AND trans_no=".(int)$insp['trans_no']
+		." AND stock_id=".db_escape($insp['stock_id'])." AND batch_id <=> ".$batch." FOR UPDATE",
+		'could not reconcile receipt inspections');
+	$accepted = $rejected = 0;
+	$seen = array();
+	while ($row = db_fetch($rows)) {
+		if ($row['result'] === 'pending' || ($row['serial_id'] && isset($seen[$row['serial_id']])))
+			return 'pending';
+		$seen[$row['serial_id']] = true;
+		$accepted += $row['accepted_qty'];
+		$rejected += $row['rejected_qty'];
+	}
+	if ($received <= 0 || round($accepted + $rejected - $received, 4) != 0)
+		return 'pending';
+	return $rejected == 0 ? 'pass' : ($accepted == 0 ? 'fail' : 'partial');
 }

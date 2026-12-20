@@ -74,6 +74,11 @@ while ($loc = db_fetch($wms_locs)) {
 		<select id="loc_code"><?php echo $loc_options; ?></select>
 	</div>
 
+	<?php
+	include_once($path_to_root . '/inventory/warehouse/includes/db/warehouse_operations_db.inc');
+	mobile_operation_selector('receipt');
+	?>
+
 	<!-- Step 1: Scan Item -->
 	<div id="step1">
 		<div class="mobile-scan-area">
@@ -83,7 +88,7 @@ while ($loc = db_fetch($wms_locs)) {
 				autocomplete="off" autofocus>
 			<div class="mobile-scan-hint"><?php echo _('Scan item barcode or type stock ID'); ?></div>
 		</div>
-		<button type="button" class="mobile-btn mobile-btn-primary" onclick="lookupItem()">
+		<button type="button" class="mobile-btn mobile-btn-primary" data-action="lookupItem">
 			<?php echo _('Look Up Item'); ?>
 		</button>
 		<div id="item-result"></div>
@@ -116,8 +121,8 @@ while ($loc = db_fetch($wms_locs)) {
 		</div>
 
 		<div class="mobile-btn-row">
-			<button type="button" class="mobile-btn mobile-btn-secondary" onclick="goStep(1)"><?php echo _('Back'); ?></button>
-			<button type="button" class="mobile-btn mobile-btn-primary" onclick="goStep(3)"><?php echo _('Next: Bin'); ?></button>
+			<button type="button" class="mobile-btn mobile-btn-secondary" data-action="goStep1"><?php echo _('Back'); ?></button>
+			<button type="button" class="mobile-btn mobile-btn-primary" data-action="goStep3"><?php echo _('Next: Bin'); ?></button>
 		</div>
 	</div>
 
@@ -134,8 +139,8 @@ while ($loc = db_fetch($wms_locs)) {
 		<div id="bin-result"></div>
 
 		<div class="mobile-btn-row">
-			<button type="button" class="mobile-btn mobile-btn-secondary" onclick="goStep(2)"><?php echo _('Back'); ?></button>
-			<button type="button" class="mobile-btn mobile-btn-success" onclick="confirmReceive()"
+			<button type="button" class="mobile-btn mobile-btn-secondary" data-action="goStep2"><?php echo _('Back'); ?></button>
+			<button type="button" class="mobile-btn mobile-btn-success" data-action="confirmReceive"
 				id="btn-confirm"><?php echo _('Confirm Receipt'); ?></button>
 		</div>
 	</div>
@@ -143,7 +148,7 @@ while ($loc = db_fetch($wms_locs)) {
 	<!-- Step 4: Done -->
 	<div id="step4" style="display:none;">
 		<div id="final-result"></div>
-		<button type="button" class="mobile-btn mobile-btn-primary" onclick="resetForm()">
+		<button type="button" class="mobile-btn mobile-btn-primary" data-action="resetForm">
 			<?php echo _('Receive Next Item'); ?>
 		</button>
 	</div>
@@ -218,7 +223,7 @@ function confirmReceive() {
 
 	// Resolve bin first
 	mh.showLoading('bin-result');
-	mh.post('scan_lookup', { scan: binCode }, function(resp) {
+	mh.post('scan_lookup', { scan: binCode, loc_code: document.getElementById('loc_code').value }, function(resp) {
 		if (resp.success && resp.matches && resp.matches.length > 0 && resp.matches[0].type === 'bin') {
 			currentBin = resp.matches[0];
 			doReceive();
@@ -235,6 +240,8 @@ function doReceive() {
 		bin_loc_id: currentBin.loc_id,
 		serial_no: document.getElementById('recv_serial').value.trim(),
 		batch_no: document.getElementById('recv_batch').value.trim(),
+		line_id: document.getElementById('operation_line').value,
+		expected_done: document.getElementById('operation_line').selectedOptions[0].dataset.done,
 		loc_code: document.getElementById('loc_code').value
 	};
 
@@ -251,17 +258,7 @@ function doReceive() {
 }
 
 function resetForm() {
-	currentItem = null;
-	currentBin = null;
-	document.getElementById('scan_item').value = '';
-	document.getElementById('recv_qty').value = '1';
-	document.getElementById('recv_serial').value = '';
-	document.getElementById('recv_batch').value = '';
-	document.getElementById('scan_bin').value = '';
-	mh.clearResult('item-result');
-	mh.clearResult('bin-result');
-	mh.clearResult('final-result');
-	goStep(1);
+	window.location.reload();
 }
 
 // Hardware scanner: auto-detect if on step 1 (item) or step 3 (bin)
@@ -282,6 +279,12 @@ document.getElementById('scan_item').addEventListener('keypress', function(e) {
 document.getElementById('scan_bin').addEventListener('keypress', function(e) {
 	if (e.key === 'Enter') { e.preventDefault(); confirmReceive(); }
 });
+document.querySelector('[data-action=lookupItem]').addEventListener('click', function() { lookupItem(); });
+document.querySelector('[data-action=goStep1]').addEventListener('click', function() { goStep(1); });
+document.querySelector('[data-action=goStep3]').addEventListener('click', function() { goStep(3); });
+document.querySelector('[data-action=goStep2]').addEventListener('click', function() { goStep(2); });
+document.querySelector('[data-action=confirmReceive]').addEventListener('click', function() { confirmReceive(); });
+document.querySelector('[data-action=resetForm]').addEventListener('click', function() { resetForm(); });
 </script>
 
 <?php end_page(); ?>

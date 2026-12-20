@@ -1263,7 +1263,7 @@ function identify_recall_affected_serials($campaign_id)
 		LEFT JOIN " . TB_PREF . "debtors_master dm ON sn.customer_id = dm.debtor_no
 		WHERE " . implode(' AND ', $conditions)
 		. " AND sn.status NOT IN ('scrapped')
-		ORDER BY sn.serial_no";
+		ORDER BY sn.serial_no FOR UPDATE";
 
 	$result = db_query($sql, 'could not identify recall affected serials');
 	$serials = array();
@@ -1284,6 +1284,10 @@ function identify_recall_affected_batches($campaign_id)
 	if (!$campaign)
 		return array();
 
+	// A serial range does not recall unrelated lots of the same product.
+	if ($campaign['affected_serial_from'] || $campaign['affected_serial_to'])
+		return array();
+
 	$conditions = array("sb.stock_id=" . db_escape($campaign['stock_id']));
 
 	if ($campaign['affected_batch_ids']) {
@@ -1302,7 +1306,7 @@ function identify_recall_affected_batches($campaign_id)
 		FROM " . TB_PREF . "stock_batches sb
 		WHERE " . implode(' AND ', $conditions)
 		. " AND sb.status NOT IN ('scrapped', 'consumed')
-		ORDER BY sb.batch_no";
+		ORDER BY sb.batch_no FOR UPDATE";
 
 	$result = db_query($sql, 'could not identify recall affected batches');
 	$batches = array();
@@ -1322,18 +1326,24 @@ function execute_recall_campaign($campaign_id)
 	$result = array('serials_added' => 0, 'serials_quarantined' => 0, 'batches_added' => 0);
 	$covered_batch_ids = array();
 
+	if (!begin_transaction())
+		return array_merge($result, array('error' => _('Could not start recall.')));
+	db_query("SELECT id FROM ".TB_PREF."recall_campaigns WHERE id=".(int)$campaign_id." FOR UPDATE", 'could not lock recall');
 	$can = can_execute_recall_campaign($campaign_id);
-	if ($can !== true)
+	if ($can !== true) {
+		cancel_transaction();
 		return array_merge($result, array('error' => $can));
+	}
 
-	begin_transaction();
-
+	require_once $GLOBALS['path_to_root'].'/inventory/warehouse/includes/db/warehouse_config_tracking_db.inc';
+	require_once $GLOBALS['path_to_root'].'/inventory/includes/db/stock_batches_db.inc';
 	// Find affected serials
 	$serials = identify_recall_affected_serials($campaign_id);
 	foreach ($serials as $serial) {
 		if (!empty($serial['batch_id']))
 			$covered_batch_ids[(int)$serial['batch_id']] = true;
 
+		hold_recalled_bin_stock($serial['stock_id'], $serial['id'], null);
 		// Check if already in recall items
 		$check = "SELECT COUNT(*) FROM " . TB_PREF . "recall_items
 			WHERE recall_id=" . (int)$campaign_id . " AND serial_id=" . (int)$serial['id'];
@@ -1358,6 +1368,9 @@ function execute_recall_campaign($campaign_id)
 	// Find affected batches
 	$batches = identify_recall_affected_batches($campaign_id);
 	foreach ($batches as $batch) {
+		if ($batch['status'] === 'active')
+			update_batch_status($batch['id'], 'recalled');
+		hold_recalled_bin_stock($batch['stock_id'], null, $batch['id']);
 		if (isset($covered_batch_ids[(int)$batch['id']]))
 			continue;
 
@@ -1471,4 +1484,80 @@ function recall_item_status_badge($status)
 	$color = get_recall_item_status_color($status);
 	return '<span style="display:inline-block;padding:2px 8px;border-radius:3px;font-size:11px;'
 		. 'color:#fff;background-color:' . $color . ';">' . htmlspecialchars($label) . '</span>';
+}
+
+/** Retain prior quarantine and reservations while removing the affected stock from picking. */
+function hold_recalled_bin_stock($stock_id, $serial_id, $batch_id)
+{
+	$where = "stock_id=".db_escape($stock_id)." AND qty_on_hand>0 AND "
+		.($serial_id ? "serial_id=".(int)$serial_id : "batch_id=".(int)$batch_id);
+	warehouse_config_dimension_update_where('wh_bin_stock', $where,
+		"qty_available=0,stock_status=IF(stock_status='available','on_hold',stock_status)", 'could not hold recalled bins');
+}
+
+/** Status choices shared by the claim form and its locked submission. */
+function warranty_claim_transitions()
+{
+	return array(
+		'open'         => array('acknowledged', 'rejected', 'closed'),
+		'acknowledged' => array('in_repair', 'rejected', 'closed'),
+		'in_repair'    => array('resolved', 'replaced', 'rejected', 'closed'),
+		'replaced'     => array('closed'),
+		'resolved'     => array('closed'),
+		'rejected'     => array('closed'),
+	);
+}
+
+/** Apply the claim and serial decision together. Acknowledgement does not move stock. */
+function transition_warranty_claim($id, $status, $description, $date, $cost)
+{
+	if (!begin_transaction())
+		return false;
+	$claim = db_fetch(db_query("SELECT * FROM ".TB_PREF."warranty_claims WHERE id=".(int)$id." FOR UPDATE",
+		'could not lock warranty claim'));
+	if (!$claim || !in_array($status, warranty_claim_transitions()[$claim['status']] ?? array(), true)) {
+		cancel_transaction();
+		return false;
+	}
+	$serial_id = $claim['serial_id'];
+	$batch_id = $claim['batch_id'];
+	$next = null;
+	if (in_array($status, array('in_repair','resolved','replaced','closed'), true)) {
+		require_once $GLOBALS['path_to_root'].'/inventory/includes/db/serial_batch_db.inc';
+		if ($serial_id) {
+			$serial = db_fetch(db_query("SELECT status,batch_id FROM ".TB_PREF."serial_numbers
+				WHERE id=".(int)$serial_id." AND stock_id=".db_escape($claim['stock_id'])." FOR UPDATE",
+				'could not lock warranty serial'));
+			if (!$serial || ($batch_id && $batch_id != $serial['batch_id'])
+				|| in_array($serial['status'], array('recalled','quarantine'), true)) {
+				cancel_transaction();
+				return false;
+			}
+			$batch_id = $serial['batch_id'];
+			if ($status === 'in_repair')
+				$next = 'in_repair';
+			elseif ($status === 'replaced')
+				$next = 'scrapped';
+			elseif ($claim['status'] === 'in_repair')
+				$next = 'delivered';
+		}
+		if (tracking_has_open_recall($serial_id, $batch_id)) {
+			cancel_transaction();
+			return false;
+		}
+	}
+	if (!update_warranty_claim_status($id, $status, $description === '' ? null : $description,
+		$date === '' ? null : $date, $cost)) {
+		cancel_transaction();
+		return false;
+	}
+	if ($next !== null) {
+		require_once $GLOBALS['path_to_root'].'/inventory/includes/db/serial_numbers_db.inc';
+		update_serial_status($serial_id, $next, 0, 0, null, null, null, $claim['reference'],
+			get_warranty_claim_status_label($status));
+	}
+	if (commit_transaction())
+		return true;
+	cancel_transaction();
+	return false;
 }

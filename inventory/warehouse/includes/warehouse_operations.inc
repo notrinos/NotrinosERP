@@ -101,6 +101,7 @@ function normalize_wh_operation_item_payload($item, $item_index, &$error_message
 		'stock_id' => $stock_id,
 		'qty' => $qty,
 		'std_cost' => $std_cost,
+		'needs_inspection' => !empty($item['needs_inspection']),
 		'serial_ids' => array(),
 		'batch_id' => null,
 	);
@@ -279,7 +280,7 @@ function normalize_wh_operation_item_payload($item, $item_index, &$error_message
 				. " AND " . ($batch_id !== null ? "batch_id=" . (int)$batch_id : "batch_id IS NULL")
 				. " AND " . ($serial_id !== null ? "serial_id=" . (int)$serial_id : "serial_id IS NULL");
 
-			$sql = "SELECT id, qty_on_hand FROM " . TB_PREF . "wh_bin_stock WHERE " . $where;
+			$sql = "SELECT id, qty_on_hand, qty_available, qty_reserved, stock_status FROM " . TB_PREF . "wh_bin_stock WHERE " . $where." FOR UPDATE";
 			$result = db_query($sql, 'could not check bin stock');
 			$existing = db_fetch($result);
 
@@ -730,6 +731,19 @@ function create_inbound_operations($grn_no, $loc_code, $items) {
 
 		add_wh_operation_assignment_lines($receipt_op, $item, null, $line_assignments,
 			$warehouse_loc_code, $inbound_steps === 1);
+		if ($inbound_steps === 1 && $item['needs_inspection']) {
+			foreach ($line_assignments as $assignment) {
+				$where = "wh_loc_id=".(int)$assignment['bin_loc_id']." AND stock_id=".db_escape($stock_id)
+					." AND batch_id <=> ".($item['batch_id'] ? (int)$item['batch_id'] : 'NULL')
+					." AND stock_status='available'";
+				if ($item['serial_ids'])
+					$where .= " AND serial_id IN (".implode(',', array_map('intval', $item['serial_ids'])).")";
+				else
+					$where .= " AND serial_id IS NULL";
+				warehouse_config_dimension_update_where('wh_bin_stock', $where,
+					"qty_available=GREATEST(0,qty_available-".(float)$assignment['qty'].")", 'could not hold pending inspection');
+			}
+		}
 	}
 
 	// For 1-step: mark receipt as done immediately (goods go directly to stock)
@@ -1344,7 +1358,7 @@ function update_bin_stock($wh_loc_id, $stock_id, $qty, $batch_id = null,
 		. " AND " . ($batch_id !== null ? "batch_id=" . (int)$batch_id : "batch_id IS NULL")
 		. " AND " . ($serial_id !== null ? "serial_id=" . (int)$serial_id : "serial_id IS NULL");
 
-	$sql = "SELECT id, qty_on_hand FROM " . TB_PREF . "wh_bin_stock WHERE " . $where;
+	$sql = "SELECT id, qty_on_hand, qty_available, qty_reserved, stock_status FROM " . TB_PREF . "wh_bin_stock WHERE " . $where." FOR UPDATE";
 	$result = db_query($sql, 'could not check bin stock');
 	$existing = db_fetch($result);
 
@@ -1352,7 +1366,10 @@ function update_bin_stock($wh_loc_id, $stock_id, $qty, $batch_id = null,
 		$new_qty = (float)$existing['qty_on_hand'] + (float)$qty;
 		if (abs($new_qty) < 0.000001)
 			$new_qty = 0;
-		$new_qty_available = $status === 'available' && $new_qty > 0 ? (float)$new_qty : 0;
+		if ($status === 'available' && $existing['stock_status'] !== 'available')
+			$status = $existing['stock_status'];
+		$new_qty_available = $status === 'available'
+			? max(0, min($new_qty - $existing['qty_reserved'], $existing['qty_available'] + $qty)) : 0;
 		$sql = "UPDATE " . TB_PREF . "wh_bin_stock SET "
 			. "qty_on_hand=" . (float)$new_qty . ","
 			. "qty_available=" . (float)$new_qty_available . ","
@@ -1664,6 +1681,7 @@ function process_grn_tracking_and_wms($po, $grn_no, $date_, $location) {
 			$wms_items[] = array(
 				'stock_id'   => $stock_id,
 				'qty'        => $receive_qty,
+				'needs_inspection' => $qc_required,
 				'std_cost'   => $order_line->standard_cost,
 				'serial_ids' => $serial_ids,
 				'batch_id'   => $batch_id,
@@ -1692,7 +1710,7 @@ function process_grn_tracking_and_wms($po, $grn_no, $date_, $location) {
 
 		if (function_exists('is_cross_dock_enabled') && is_cross_dock_enabled($location)) {
 			foreach ($wms_items as $item) {
-				if (function_exists('is_item_cross_dock_eligible')
+				if (empty($item['needs_inspection']) && function_exists('is_item_cross_dock_eligible')
 					&& is_item_cross_dock_eligible($item['stock_id']))
 				{
 					$allocations = allocate_cross_dock_qty(
@@ -2067,7 +2085,9 @@ function process_delivery_tracking_and_wms($delivery, $delivery_no, $date_, $loc
 
 					// Find the serial by number and item
 					$serial = get_serial_number_by_code($sn, $stock_id);
-					if ($serial && $serial['status'] === 'available') {
+					if (!$serial || !tracking_can_release($stock_id, $serial['id'], $serial['batch_id']))
+						return false;
+					if ($serial['status'] === 'available') {
 						$sid = (int)$serial['id'];
 						$serial_ids[] = $sid;
 
@@ -2152,6 +2172,9 @@ function process_delivery_tracking_and_wms($delivery, $delivery_no, $date_, $loc
 					}
 
 					if ($bid > 0 && $bqty > 0) {
+						if (!tracking_can_release($stock_id, null, $bid)
+							|| $bqty > batch_dispatch_quantity($bid, $location) + 0.000001)
+							return false;
 						$alloc_qty = min($bqty, $remaining_qty);
 						$batch_allocations[] = array('batch_id' => $bid, 'qty' => $alloc_qty);
 						$remaining_qty -= $alloc_qty;
@@ -2175,6 +2198,9 @@ function process_delivery_tracking_and_wms($delivery, $delivery_no, $date_, $loc
 				$allocated = allocate_batches($stock_id, $qty, $location);
 				$allocated_total = 0;
 				foreach ($allocated as $alloc) {
+					if (!tracking_can_release($stock_id, null, $alloc['batch_id'])
+						|| $alloc['qty'] > batch_dispatch_quantity($alloc['batch_id'], $location) + 0.000001)
+						return false;
 					$allocated_total += (float)$alloc['qty'];
 					$batch_allocations[] = array(
 						'batch_id' => $alloc['batch_id'],
@@ -2616,7 +2642,12 @@ function validate_delivery_tracking_payload($delivery, $location, &$validation_e
 					continue;
 				}
 
-				$available_qty = (float)get_batch_quantity_on_hand($batch_id, $location);
+				if ($batch['status'] !== 'active' || !empty($batch['inactive']) || tracking_has_open_recall(null, $batch_id)) {
+					$validation_errors[] = _('The selected batch is held or unavailable for dispatch.');
+					continue;
+				}
+
+				$available_qty = batch_dispatch_quantity($batch_id, $location);
 				if ($batch_qty > $available_qty + 0.000001) {
 					$validation_errors[] = sprintf(
 						_('Batch id %d for item %s has only %.2f available at location %s, requested %.2f.'),

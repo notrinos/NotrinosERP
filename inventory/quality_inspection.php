@@ -147,9 +147,11 @@ if (get_post('save_readings')) {
 
 			$notes = get_post('reading_notes_' . $param['parameter_id'], '');
 
-			record_inspection_reading($active_insp_id, $param['parameter_id'],
-				$reading_val, $result, $notes ? $notes : null);
-			$saved++;
+			if (record_inspection_reading($active_insp_id, $param['parameter_id'],
+				$reading_val, $result, $notes ? $notes : null))
+				$saved++;
+			else
+				display_error(_('Could not save the reading. Check that the inspection is still pending.'));
 		}
 
 		if ($saved > 0)
@@ -167,8 +169,8 @@ if (get_post('save_readings')) {
 if (get_post('complete_inspection')) {
 	$active_insp_id = (int)get_post('active_insp_id');
 	$force_result = get_post('force_result', '');
-	$accepted_qty = (float)get_post('accepted_qty', 0);
-	$rejected_qty = (float)get_post('rejected_qty', 0);
+	$accepted_qty = get_post('accepted_qty', 0);
+	$rejected_qty = get_post('rejected_qty', 0);
 
 	$ret = complete_quality_inspection($active_insp_id, $force_result, $accepted_qty, $rejected_qty);
 

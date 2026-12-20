@@ -49,3 +49,35 @@ function mobile_scanner_navigation($active) {
 		$links[$key] = array($operation[0], $operation[1]);
 	section_navigation($links, $active, _('Warehouse scanner'));
 }
+
+/** Show the assigned destination and carry forward the progress seen by the operator. */
+function mobile_operation_selector($type)
+{
+	echo '<div class="mobile-field"><label for="operation_line">'._('Warehouse task').'</label>';
+	echo '<select id="operation_line"><option value="">'._('Select a task').'</option>';
+	$rows = mobile_operation_lines($type);
+	while ($line = db_fetch($rows)) {
+		$label = sprintf($type === 'ship' ? _('Delivery #%d · Task #%d · %s · %s → %s') : _('GRN #%d · Task #%d · %s · %s → %s'), $line['source_doc_no'], $line['op_id'],
+			trim($line['stock_id'].' '.$line['batch_no'].' '.$line['serial_no']),
+			$line['qty_planned'] - $line['qty_done'], $line['destination']);
+		echo '<option value="'.(int)$line['line_id'].'" data-site="'.htmlspecialchars($line['site']).'"
+			data-done="'.(float)$line['qty_done'].'">'.htmlspecialchars($label).'</option>';
+	}
+	echo '</select></div>';
+	?>
+	<script>
+	(function() {
+		var site = document.getElementById('loc_code');
+		var task = document.getElementById('operation_line');
+		function filterTasks() {
+			task.value = '';
+			Array.from(task.options).forEach(function(option) {
+				if (option.value) option.hidden = option.disabled = option.dataset.site !== site.value;
+			});
+		}
+		site.addEventListener('change', filterTasks);
+		filterTasks();
+	})();
+	</script>
+	<?php
+}

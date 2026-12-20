@@ -34,6 +34,10 @@ page($_SESSION['page_title'], false, false, '', $js, false,
 include_once($path_to_root . '/includes/ui.inc');
 include_once($path_to_root . '/inventory/warehouse/includes/db/warehouse_locations_db.inc');
 
+// One confirmation per displayed form, including double taps and scanner retries.
+$scan_id = bin2hex(random_bytes(16));
+$_SESSION['mobile_transfer_forms'][$scan_id] = true;
+$_SESSION['mobile_transfer_forms'] = array_slice($_SESSION['mobile_transfer_forms'], -20, null, true);
 $wms_locs = get_wms_enabled_locations();
 $loc_options = '';
 while ($loc = db_fetch($wms_locs)) {
@@ -73,7 +77,7 @@ while ($loc = db_fetch($wms_locs)) {
 			<input type="text" class="mobile-scan-input" id="scan_item"
 				placeholder="<?php echo _('Scan barcode...'); ?>" autocomplete="off" autofocus>
 		</div>
-		<button type="button" class="mobile-btn mobile-btn-primary" onclick="lookupItem()">
+		<button type="button" class="mobile-btn mobile-btn-primary" data-action="lookupItem">
 			<?php echo _('Look Up'); ?>
 		</button>
 		<div id="item-result"></div>
@@ -112,8 +116,8 @@ while ($loc = db_fetch($wms_locs)) {
 		</div>
 
 		<div class="mobile-btn-row">
-			<button type="button" class="mobile-btn mobile-btn-secondary" onclick="goStep(1)"><?php echo _('Back'); ?></button>
-			<button type="button" class="mobile-btn mobile-btn-primary" onclick="goStep(3)"><?php echo _('Next: Dest Bin'); ?></button>
+			<button type="button" class="mobile-btn mobile-btn-secondary" data-action="goStep1"><?php echo _('Back'); ?></button>
+			<button type="button" class="mobile-btn mobile-btn-primary" data-action="goStep3"><?php echo _('Next: Dest Bin'); ?></button>
 		</div>
 		<div id="from-result"></div>
 	</div>
@@ -129,8 +133,8 @@ while ($loc = db_fetch($wms_locs)) {
 		</div>
 
 		<div class="mobile-btn-row">
-			<button type="button" class="mobile-btn mobile-btn-secondary" onclick="goStep(2)"><?php echo _('Back'); ?></button>
-			<button type="button" class="mobile-btn mobile-btn-success" onclick="confirmTransfer()">
+			<button type="button" class="mobile-btn mobile-btn-secondary" data-action="goStep2"><?php echo _('Back'); ?></button>
+			<button type="button" class="mobile-btn mobile-btn-success" data-action="confirmTransfer">
 				<?php echo _('Confirm Transfer'); ?>
 			</button>
 		</div>
@@ -140,7 +144,7 @@ while ($loc = db_fetch($wms_locs)) {
 	<!-- Step 4: Done -->
 	<div id="step4" style="display:none;">
 		<div id="final-result"></div>
-		<button type="button" class="mobile-btn mobile-btn-primary" onclick="resetForm()">
+		<button type="button" class="mobile-btn mobile-btn-primary" data-action="resetForm">
 			<?php echo _('Transfer Another'); ?>
 		</button>
 	</div>
@@ -211,14 +215,14 @@ function confirmTransfer() {
 
 	// Resolve both bins
 	mh.showLoading('to-result');
-	mh.post('scan_lookup', { scan: fromBin }, function(fromResp) {
+	mh.post('scan_lookup', { scan: fromBin, loc_code: document.getElementById('loc_code').value }, function(fromResp) {
 		if (!fromResp.success || !fromResp.matches || !fromResp.matches[0] || fromResp.matches[0].type !== 'bin') {
 			mh.showResult('to-result', 'Source bin not found: ' + fromBin, 'error');
 			return;
 		}
 		var fromBinId = fromResp.matches[0].loc_id;
 
-		mh.post('scan_lookup', { scan: toBin }, function(toResp) {
+		mh.post('scan_lookup', { scan: toBin, loc_code: document.getElementById('loc_code').value }, function(toResp) {
 			if (!toResp.success || !toResp.matches || !toResp.matches[0] || toResp.matches[0].type !== 'bin') {
 				mh.showResult('to-result', 'Destination bin not found: ' + toBin, 'error');
 				return;
@@ -228,6 +232,7 @@ function confirmTransfer() {
 			mh.post('confirm_transfer', {
 				stock_id: currentItem ? currentItem.stock_id : '',
 				qty: document.getElementById('xfer_qty').value,
+				scan_id: '<?php echo $scan_id; ?>',
 				from_bin_id: fromBinId,
 				to_bin_id: toBinId,
 				serial_no: document.getElementById('xfer_serial').value.trim(),
@@ -248,18 +253,7 @@ function confirmTransfer() {
 }
 
 function resetForm() {
-	currentItem = null;
-	document.getElementById('scan_item').value = '';
-	document.getElementById('xfer_qty').value = '1';
-	document.getElementById('xfer_serial').value = '';
-	document.getElementById('xfer_batch').value = '';
-	document.getElementById('scan_from_bin').value = '';
-	document.getElementById('scan_to_bin').value = '';
-	mh.clearResult('item-result');
-	mh.clearResult('from-result');
-	mh.clearResult('to-result');
-	mh.clearResult('final-result');
-	goStep(1);
+	window.location.reload();
 }
 
 mh.initScanner(function(code) {
@@ -283,6 +277,12 @@ document.getElementById('scan_from_bin').addEventListener('keypress', function(e
 document.getElementById('scan_to_bin').addEventListener('keypress', function(e) {
 	if (e.key === 'Enter') { e.preventDefault(); confirmTransfer(); }
 });
+document.querySelector('[data-action=lookupItem]').addEventListener('click', function() { lookupItem(); });
+document.querySelector('[data-action=goStep1]').addEventListener('click', function() { goStep(1); });
+document.querySelector('[data-action=goStep3]').addEventListener('click', function() { goStep(3); });
+document.querySelector('[data-action=goStep2]').addEventListener('click', function() { goStep(2); });
+document.querySelector('[data-action=confirmTransfer]').addEventListener('click', function() { confirmTransfer(); });
+document.querySelector('[data-action=resetForm]').addEventListener('click', function() { resetForm(); });
 </script>
 
 <?php end_page(); ?>

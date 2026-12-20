@@ -708,3 +708,86 @@ function get_bin_stock_contents($bin_loc_id)
 		. " ORDER BY bs.stock_id, sb.expiry_date";
 	return db_query($sql);
 }
+
+/** Lock the exact stock identity before changing a bin. */
+function mobile_lock_bin_stock($bin, $stock_id, $batch_id, $serial_id) {
+	$sql = "SELECT * FROM ".TB_PREF."wh_bin_stock WHERE wh_loc_id=".(int)$bin." AND stock_id=".db_escape($stock_id)
+		." AND serial_id ".($serial_id ? "=".(int)$serial_id : "IS NULL")
+		." AND batch_id ".($batch_id ? "=".(int)$batch_id : "IS NULL")." FOR UPDATE";
+	$result = db_query($sql, 'could not lock bin stock');
+	$rows = array();
+	while ($row = db_fetch($result))
+		$rows[] = $row;
+	return $rows;
+}
+
+/** Check for a remaining bin assignment under the same lock as the scanner action. */
+function mobile_serial_has_bin_stock($serial_id) {
+	return (bool)db_fetch(db_query("SELECT id FROM ".TB_PREF."wh_bin_stock WHERE serial_id=".(int)$serial_id
+		." AND (qty_on_hand<>0 OR qty_reserved<>0 OR qty_available<>0) FOR UPDATE", 'could not check assigned serial'));
+}
+
+/** Lock receipt quantities and inspection states matching the task's lot. */
+function mobile_lock_receipt_items($grn, $stock_id, $batch_id) {
+	return db_query("SELECT qty_recd, inspection_status FROM ".TB_PREF."grn_items WHERE grn_batch_id=".(int)$grn
+		." AND item_code=".db_escape($stock_id)." AND batch_id ".($batch_id ? "=".(int)$batch_id : "IS NULL")
+		." FOR UPDATE", 'could not check receipt');
+}
+
+/** Read pending work for the operator. Lock the selected line and its source on confirmation. */
+function mobile_operation_lines($type, $line_id = null)
+{
+	$source = "JOIN ".TB_PREF."grn_batch g ON g.id=o.source_doc_no AND o.source_doc_type=".ST_SUPPRECEIVE."
+		JOIN ".TB_PREF."wh_locations b ON b.loc_id=l.to_loc_id AND b.warehouse_loc_code=g.loc_code AND b.is_active=1";
+	if ($type === 'ship') {
+		$source = "JOIN ".TB_PREF."stock_moves g ON g.trans_no=o.source_doc_no AND o.source_doc_type=".ST_CUSTDELIVERY."
+			AND g.type=o.source_doc_type AND g.stock_id=l.stock_id AND g.qty<0
+			JOIN ".TB_PREF."debtor_trans d ON d.type=g.type AND d.trans_no=g.trans_no
+			LEFT JOIN ".TB_PREF."wh_locations b ON b.loc_id=l.to_loc_id";
+	}
+	$sql = "SELECT l.*, o.source_doc_no, o.next_op_id, g.loc_code AS site, b.loc_code AS destination,
+			s.serial_no, t.batch_no
+		FROM ".TB_PREF."wh_operation_lines l
+		JOIN ".TB_PREF."wh_operations o ON o.op_id=l.op_id
+		".$source."
+		JOIN ".TB_PREF."locations w ON w.loc_code=g.loc_code AND w.wh_enabled=1 AND w.inactive=0
+		LEFT JOIN ".TB_PREF."wh_operations p ON p.op_id=o.parent_op_id
+		LEFT JOIN ".TB_PREF."serial_numbers s ON s.id=l.serial_id AND s.stock_id=l.stock_id
+		LEFT JOIN ".TB_PREF."stock_batches t ON t.id=l.batch_id AND t.stock_id=l.stock_id
+		WHERE o.op_type=".db_escape($type)." AND o.op_status IN ('draft','ready','in_progress')
+		AND (o.assigned_to IS NULL OR o.assigned_to=".(int)$_SESSION['wa_current_user']->user.")
+		AND (o.parent_op_id IS NULL OR (p.op_status='done' AND p.next_op_id=o.op_id
+			AND p.source_doc_type=o.source_doc_type AND p.source_doc_no=o.source_doc_no))
+		AND l.qty_done < l.qty_planned";
+	if ($type === 'ship')
+		$sql .= " AND s.delivery_id=o.source_doc_no AND s.status='delivered' AND s.wh_loc_id IS NULL
+			AND l.qty_planned=1 AND l.qty_done=0
+			AND (l.to_loc_id IS NULL OR b.warehouse_loc_code=g.loc_code)
+			AND EXISTS (SELECT 1 FROM ".TB_PREF."serial_movements sm WHERE sm.serial_id=s.id
+				AND sm.trans_type=g.type AND sm.trans_no=g.trans_no AND sm.from_loc=g.loc_code AND sm.to_status='delivered')";
+	$sql .= $line_id === null ? " ORDER BY o.op_id,l.line_id" : " AND l.line_id=".(int)$line_id." FOR UPDATE";
+	return db_query($sql, 'could not read open scanner tasks');
+}
+
+/** Lock both active storage bins at one enabled site, in stable order. */
+function mobile_lock_transfer_bins($from, $to, $site) {
+	return db_query("SELECT b.loc_id FROM ".TB_PREF."wh_locations b
+		JOIN ".TB_PREF."locations w ON w.loc_code=b.warehouse_loc_code
+		JOIN ".TB_PREF."wh_location_types t ON t.id=b.location_type_id
+		WHERE b.loc_id IN (".(int)$from.",".(int)$to.") AND w.loc_code=".db_escape($site)."
+		AND w.wh_enabled=1 AND w.inactive=0 AND b.is_active=1 AND t.can_store=1 AND t.type_code='bin'
+		ORDER BY b.loc_id FOR UPDATE", 'could not check transfer bins');
+}
+
+/** Lock the available batch matching the transfer scan. */
+function mobile_lock_transfer_batch($batch_no, $stock_id) {
+	return db_fetch(db_query("SELECT id FROM ".TB_PREF."stock_batches WHERE batch_no=".db_escape($batch_no)
+			." AND stock_id=".db_escape($stock_id)." AND status='active' AND inactive=0 FOR UPDATE", 'could not check transfer batch'));
+}
+
+/** Lock the available serial matching the transfer scan. */
+function mobile_lock_transfer_serial($serial_no, $stock_id, $site, $from) {
+	return db_fetch(db_query("SELECT id,batch_id FROM ".TB_PREF."serial_numbers WHERE serial_no=".db_escape($serial_no)
+			." AND stock_id=".db_escape($stock_id)." AND status='available' AND loc_code=".db_escape($site)
+			." AND wh_loc_id=".(int)$from." FOR UPDATE", 'could not check transfer serial'));
+}

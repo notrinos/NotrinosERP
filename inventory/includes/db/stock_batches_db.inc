@@ -831,11 +831,11 @@ function allocate_batches($stock_id, $qty, $loc_code = '') {
 	$strategy = resolve_batch_allocation_strategy($stock_id, $loc_code);
 
 	if ($strategy === 'fifo') {
-		$available = get_fifo_batches($stock_id, $loc_code, $qty);
+		$available = get_fifo_batches($stock_id, $loc_code);
 	} elseif ($strategy === 'lifo') {
-		$available = get_lifo_batches($stock_id, $loc_code, $qty);
+		$available = get_lifo_batches($stock_id, $loc_code);
 	} else {
-		$available = get_fefo_batches($stock_id, $loc_code, $qty);
+		$available = get_fefo_batches($stock_id, $loc_code);
 	}
 
 	$allocations = array();
@@ -845,7 +845,11 @@ function allocate_batches($stock_id, $qty, $loc_code = '') {
 		if ($remaining <= 0)
 			break;
 
+		if ($loc_code !== '')
+			$batch['qty_available'] = min($batch['qty_available'], batch_dispatch_quantity($batch['batch_id'], $loc_code));
 		$alloc = min($batch['qty_available'], $remaining);
+		if ($alloc <= 0)
+			continue;
 		$allocations[] = array(
 			'batch_id' => $batch['batch_id'],
 			'batch_no' => $batch['batch_no'],
@@ -914,6 +918,13 @@ function merge_batches($target_batch_id, $source_batch_ids, $loc_code, $notes = 
 	return array('merged_qty' => $merged_qty, 'source_count' => $source_count);
 }
 
+/** Identify the movement history shown on a split form so stale submissions can be refused. */
+function batch_last_movement_id($batch_id) {
+	$row = db_fetch(db_query("SELECT MAX(id) AS last_id FROM ".TB_PREF."batch_movements WHERE batch_id=".(int)$batch_id,
+		'could not read latest batch movement'));
+	return (int)$row['last_id'];
+}
+
 /**
  * Split a quantity from a source batch into a new batch.
  *
@@ -924,16 +935,56 @@ function merge_batches($target_batch_id, $source_batch_ids, $loc_code, $notes = 
  * @param string $notes           Split notes
  * @return int|false New batch id or false on failure
  */
-function split_batch($source_batch_id, $split_qty, $new_batch_no = null, $loc_code = '', $notes = '') {
-	$source = get_stock_batch($source_batch_id);
-	if (!$source)
+function split_batch($source_batch_id, $split_qty, $new_batch_no = null, $loc_code = '', $notes = '', $expected_movement = null) {
+	if (!is_numeric($split_qty) || !is_finite((float)$split_qty) || $split_qty <= 0 || round($split_qty, 4) != $split_qty
+		|| !$loc_code || !begin_transaction())
 		return false;
 
-	$available = get_batch_quantity_on_hand($source_batch_id, $loc_code);
-	if ($split_qty > $available || $split_qty <= 0)
+	$source = db_fetch(db_query("SELECT b.*, w.wh_enabled, m.track_by FROM ".TB_PREF."stock_batches b
+		JOIN ".TB_PREF."stock_master m ON m.stock_id=b.stock_id
+		JOIN ".TB_PREF."locations w ON w.loc_code=".db_escape($loc_code)." AND w.inactive=0
+		WHERE b.id=".(int)$source_batch_id." AND b.inactive=0 AND b.status='active' FOR UPDATE", 'could not lock split batch'));
+	if (!$source || in_array($source['track_by'], array('serial', 'both', 'serial_batch'), true)
+		|| ($expected_movement !== null && (int)$expected_movement !== batch_last_movement_id($source_batch_id))) {
+		cancel_transaction();
 		return false;
+	}
+	$available = round(get_batch_quantity_on_hand($source_batch_id, $loc_code), 4);
+	if ($split_qty > $available) {
+		cancel_transaction();
+		return false;
+	}
 
-	begin_transaction();
+	// Relabel free quantities in bin order. No physical move or change of occupied capacity.
+	$plan = array();
+	if ($source['wh_enabled']) {
+		global $path_to_root;
+		require_once $path_to_root.'/inventory/warehouse/includes/db/warehouse_config_tracking_db.inc';
+		$bins = db_query("SELECT bs.*, b.is_active FROM ".TB_PREF."wh_bin_stock bs
+			JOIN ".TB_PREF."wh_locations b ON b.loc_id=bs.wh_loc_id
+			WHERE bs.batch_id=".(int)$source_batch_id." AND b.warehouse_loc_code=".db_escape($loc_code)."
+			ORDER BY bs.wh_loc_id,bs.id FOR UPDATE", 'could not lock batch bins');
+		$remaining = $split_qty;
+		$total = 0;
+		while ($bin = db_fetch($bins)) {
+			if ($bin['serial_id'] || $bin['stock_id'] !== $source['stock_id'] || $bin['qty_on_hand'] < 0
+				|| $bin['qty_reserved'] < 0 || $bin['qty_available'] < 0
+				|| round($bin['qty_available'] + $bin['qty_reserved'], 4) > $bin['qty_on_hand']) {
+				cancel_transaction();
+				return false;
+			}
+			$total += $bin['qty_on_hand'];
+			if (!$bin['is_active'] || $bin['stock_status'] !== 'available' || $bin['qty_available'] <= 0 || $remaining <= 0)
+				continue;
+			$take = min($remaining, (float)$bin['qty_available']);
+			$plan[] = array($bin, $take);
+			$remaining = round($remaining - $take, 4);
+		}
+		if ($remaining > 0 || round($total, 4) != $available) {
+			cancel_transaction();
+			return false;
+		}
+	}
 
 	// Generate batch number if not provided
 	if (!$new_batch_no) {
@@ -944,6 +995,11 @@ function split_batch($source_batch_id, $split_qty, $new_batch_no = null, $loc_co
 			$new_batch_no = generate_batch_number($source['stock_id']);
 			$attempts++;
 		}
+	}
+
+	if (!$new_batch_no || is_batch_number_duplicate($new_batch_no, $source['stock_id'])) {
+		cancel_transaction();
+		return false;
 	}
 
 	// Create new batch with same attributes as source
@@ -966,15 +1022,38 @@ function split_batch($source_batch_id, $split_qty, $new_batch_no = null, $loc_co
 		sprintf(_('Split from batch %s. %s'), $source['batch_no'], $notes)
 	);
 
-	// Move qty out of source
-	add_batch_movement($source_batch_id, 0, 0, $loc_code, null, -$split_qty,
-		Today(), '', sprintf(_('Split to new batch #%d (%s)'), $new_id, $new_batch_no));
+	if (!$new_id) {
+		cancel_transaction();
+		return false;
+	}
+	if ($source['batch_cost'] !== null)
+		traceability_dimension_update('stock_batches', $new_id, "UPDATE ".TB_PREF."stock_batches SET batch_cost="
+			.(float)$source['batch_cost']." WHERE id=".(int)$new_id, 'could not copy batch cost');
 
-	// Move qty into new batch
-	add_batch_movement($new_id, 0, 0, $loc_code, null, $split_qty,
-		Today(), '', sprintf(_('Split from batch #%d (%s)'), $source_batch_id, $source['batch_no']));
-
-	commit_transaction();
+	if (!$plan)
+		$plan[] = array(null, $split_qty);
+	foreach ($plan as list($bin, $qty)) {
+		$bin_id = $bin['wh_loc_id'] ?? null;
+		if ($bin) {
+			warehouse_config_dimension_guard('wh_bin_stock', $bin['id'], array(), function() use ($bin, $qty) {
+				return db_query("UPDATE ".TB_PREF."wh_bin_stock SET qty_on_hand=qty_on_hand-".(float)$qty
+					.",qty_available=qty_available-".(float)$qty." WHERE id=".(int)$bin['id'], 'could not reduce source bin');
+			});
+			warehouse_config_dimension_guard('wh_bin_stock', null, array('custom_data'=>null), function() use ($bin, $qty, $new_id) {
+				return db_query("INSERT INTO ".TB_PREF."wh_bin_stock (wh_loc_id,stock_id,batch_id,qty_on_hand,qty_available,expiry_date)
+					SELECT wh_loc_id,stock_id,".(int)$new_id.",".(float)$qty.",".(float)$qty.",expiry_date
+					FROM ".TB_PREF."wh_bin_stock WHERE id=".(int)$bin['id'], 'could not assign split bin');
+			});
+		}
+		add_batch_movement($source_batch_id, 0, 0, $loc_code, $bin_id, -$qty,
+			Today(), '', sprintf(_('Split to new batch #%d (%s)'), $new_id, $new_batch_no));
+		add_batch_movement($new_id, 0, 0, $loc_code, $bin_id, $qty,
+			Today(), '', sprintf(_('Split from batch #%d (%s)'), $source_batch_id, $source['batch_no']));
+	}
+	if (!commit_transaction()) {
+		cancel_transaction();
+		return false;
+	}
 	return $new_id;
 }
 
@@ -1172,4 +1251,20 @@ function get_batch_expiry_aging_by_item($warning_days, $stock_id = null)
 	$aging_sql .= " GROUP BY b.stock_id ORDER BY expired_count DESC, critical_count DESC, sm.description";
 
 	return db_query($aging_sql, 'could not get aging analysis');
+}
+
+/** Physical batch movements include quarantined goods, even outside a WMS warehouse. */
+function batch_dispatch_quantity($batch_id, $location)
+{
+	$rows = db_query("SELECT quantity FROM ".TB_PREF."batch_movements WHERE batch_id=".(int)$batch_id
+		." AND loc_code=".db_escape($location)." FOR UPDATE", 'could not check physical lot balance');
+	$available = 0;
+	while ($row = db_fetch($rows))
+		$available += $row['quantity'];
+	$checks = db_query("SELECT result,inspected_qty,rejected_qty FROM ".TB_PREF."quality_inspections
+		WHERE inspection_type='incoming' AND trans_type=".ST_SUPPRECEIVE." AND batch_id=".(int)$batch_id
+		." AND loc_code=".db_escape($location)." FOR UPDATE", 'could not check lot quality holds');
+	while ($check = db_fetch($checks))
+		$available -= $check['result'] === 'pending' ? $check['inspected_qty'] : $check['rejected_qty'];
+	return max(0, round($available, 4));
 }

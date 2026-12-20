@@ -233,7 +233,13 @@ function update_serial_number($id, $serial_no, $status = null, $loc_code = null,
 	$sql = "UPDATE " . TB_PREF . "serial_numbers SET "
 		. implode(', ', $sets)
 		. " WHERE id=" . (int)$id;
-		return traceability_dimension_write('serial_numbers', (int)$id, array(), function() use ($sql) {
+		return traceability_dimension_write('serial_numbers', (int)$id, array(), function() use ($sql, $id, $status) {
+		if (in_array($status, array('available', 'reserved'), true)) {
+			require_once $GLOBALS['path_to_root'].'/inventory/includes/db/serial_batch_db.inc';
+			$current = get_serial_number($id);
+			if (!$current || $current['status'] === 'recalled' || tracking_has_open_recall($id, $current['batch_id']))
+				return false;
+		}
 		return db_query($sql, 'could not update serial number') ? true : false;
 	}) ? true : false;
 }

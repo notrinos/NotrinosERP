@@ -567,6 +567,12 @@ function ship_transfer_order($transfer_id, $ship_date) {
 		$qty = $line['qty_requested'];
 		$stock_id = $line['stock_id'];
 
+		if (!tracking_can_release($stock_id, $line['serial_id'], $line['batch_id'])
+			|| ($line['batch_id'] && $qty > batch_dispatch_quantity($line['batch_id'], $order['from_loc_code']) + 0.000001)) {
+			cancel_transaction();
+			return false;
+		}
+
 		// Create outbound stock move from source
 		$extended = array();
 		if ($line['serial_id'])
@@ -794,6 +800,14 @@ function receive_transfer_order($transfer_id, $recv_date, $received = array(), $
             if ($qty_shipped > (float)$line['qty_received']) $has_shortage = true;
             continue;
         }
+
+		// A recall can be executed between shipping and receiving.
+		if (tracking_has_open_recall($line['serial_id'], $line['batch_id'])
+			|| ($line['batch_id'] && !tracking_can_release($stock_id, null, $line['batch_id']))) {
+			cancel_transaction();
+			$result['message'] = _('The transferred stock is on hold.');
+			return $result;
+		}
 
 		// Create inbound stock move to destination
 		$extended = array();

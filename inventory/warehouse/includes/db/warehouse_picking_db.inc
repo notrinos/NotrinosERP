@@ -332,25 +332,39 @@ function delete_picking_wave($wave_id) {
  * @return array Result with 'success', 'message', 'operations_created', 'lines_created'.
  */
 function release_picking_wave($wave_id) {
-	$wave = get_picking_wave($wave_id);
-	if (!$wave)
-		return array('success' => false, 'message' => _('Wave not found.'));
-
-	if ($wave['status'] !== 'draft')
-		return array('success' => false, 'message' => _('Only draft waves can be released.'));
-
+	if (!begin_transaction())
+		return array('success' => false, 'message' => _('Could not start wave release.'));
+	// Competing methods at a warehouse share this scheduling lock before reading pending work.
+	$wave = db_fetch(db_query("SELECT pw.* FROM ".TB_PREF."wh_picking_waves pw
+		JOIN ".TB_PREF."locations w ON w.loc_code=pw.warehouse_loc_code
+		WHERE pw.wave_id=".(int)$wave_id." AND w.wh_enabled=1 AND w.inactive=0 FOR UPDATE",
+		'could not lock picking warehouse'));
+	if (!$wave || $wave['status'] !== 'draft') {
+		cancel_transaction();
+		return array('success' => false, 'message' => _('Only draft waves at active warehouses can be released.'));
+	}
 	$warehouse_loc_code = $wave['warehouse_loc_code'];
-
-	// Get pending delivery orders at this warehouse that need picking
-	$deliveries = get_pending_deliveries_for_picking($warehouse_loc_code);
-	if (empty($deliveries))
+	$deliveries = get_pending_deliveries_for_picking($warehouse_loc_code, true);
+	if (empty($deliveries)) {
+		cancel_transaction();
 		return array('success' => false, 'message' => _('No pending deliveries found for picking at this warehouse.'));
+	}
 
-	begin_transaction();
-
+	// Account for open scheduled quantities without posting another inventory movement.
+	$scheduled = array();
+	$rows = db_query("SELECT l.* FROM ".TB_PREF."wh_operation_lines l
+		JOIN ".TB_PREF."wh_operations o ON o.op_id=l.op_id
+		JOIN ".TB_PREF."wh_locations b ON b.loc_id=l.from_loc_id
+		WHERE o.op_type='pick' AND o.wave_id IS NOT NULL AND o.op_status IN ('draft','ready','in_progress')
+		AND b.warehouse_loc_code=".db_escape($warehouse_loc_code)." FOR UPDATE", 'could not read scheduled picks');
+	while ($row = db_fetch($rows)) {
+		$key = serialize(array($row['stock_id'], (int)$row['from_loc_id'], (int)$row['batch_id'], (int)$row['serial_id']));
+		$scheduled[$key] = ($scheduled[$key] ?? 0) + max(0, $row['qty_planned'] - $row['qty_done']);
+	}
 	$operations_created = 0;
 	$total_lines = 0;
 	$total_orders = 0;
+	require_once $GLOBALS['path_to_root'].'/inventory/includes/db/serial_batch_db.inc';
 	$all_pick_lines = array();
 
 	foreach ($deliveries as $delivery) {
@@ -358,36 +372,39 @@ function release_picking_wave($wave_id) {
 		if (empty($order_lines))
 			continue;
 
-		$total_orders++;
-
+		$planned = $scheduled;
+		$lines = array();
 		foreach ($order_lines as $line) {
 			$stock_id = $line['stock_id'];
-			$qty_needed = (float)$line['quantity'];
-
-			if ($qty_needed <= 0)
-				continue;
-
-			// Apply removal engine to determine source bins
-			$allocations = execute_removal($stock_id, $warehouse_loc_code, $qty_needed);
-
-			foreach ($allocations as $alloc) {
-				$all_pick_lines[] = array(
-					'delivery_no'   => $delivery['trans_no'],
-					'stock_id'      => $stock_id,
-					'qty_to_pick'   => $alloc['qty_to_pick'],
-					'from_bin_id'   => $alloc['bin_loc_id'],
-					'bin_code'      => $alloc['bin_code'],
-					'bin_name'      => $alloc['bin_name'],
-					'batch_id'      => $alloc['batch_id'],
-					'serial_id'     => $alloc['serial_id'],
-					'pick_sequence' => $alloc['pick_sequence'],
-				);
+			$remaining = (float)$line['quantity'];
+			// Ask for the full ordered bin list so a prior allocation can be skipped.
+			foreach (execute_removal($stock_id, $warehouse_loc_code, PHP_FLOAT_MAX) as $alloc) {
+				$key = serialize(array($stock_id, (int)$alloc['bin_loc_id'], (int)$alloc['batch_id'], (int)$alloc['serial_id']));
+				$used = $planned[$key] ?? 0;
+				$qty = min($remaining, round($alloc['qty_available'] - $used, 4));
+				if ($qty <= 0)
+					continue;
+				if (!tracking_can_release($stock_id, $alloc['serial_id'], $alloc['batch_id']))
+					continue;
+				$planned[$key] = $used + $qty;
+				$alloc['qty_to_pick'] = $qty;
+				$alloc['delivery_no'] = $delivery['trans_no'];
+				$alloc['from_bin_id'] = $alloc['bin_loc_id'];
+				$lines[] = $alloc;
+				$remaining = round($remaining - $qty, 4);
+				if ($remaining <= 0)
+					break;
 			}
+			if ($remaining > 0)
+				continue 2; // Never claim a delivery after only scheduling part of it.
 		}
+		$scheduled = $planned;
+		$total_orders++;
+		$all_pick_lines = array_merge($all_pick_lines, $lines);
 	}
 
 	if (empty($all_pick_lines)) {
-		commit_transaction();
+		cancel_transaction();
 		return array('success' => false, 'message' => _('No items to pick — no bin stock available for the pending deliveries.'));
 	}
 
@@ -400,58 +417,24 @@ function release_picking_wave($wave_id) {
 		return $seq_a - $seq_b;
 	});
 
-	// Group pick lines by delivery for single-order picking, or create one operation for batch/wave
-	$method = $wave['picking_method'];
+	// Keep the wave's combined pick list, but retain the delivery on every operation.
+	$grouped = array();
+	foreach ($all_pick_lines as $pl) {
+		$grouped[$pl['delivery_no']][] = $pl;
+	}
 
-	if ($method === 'single') {
-		// One pick operation per delivery
-		$grouped = array();
-		foreach ($all_pick_lines as $pl) {
-			$grouped[$pl['delivery_no']][] = $pl;
-		}
-
-		foreach ($grouped as $delivery_no => $lines) {
-			// Sort lines by pick sequence within this order
-			usort($lines, function($a, $b) {
-				$seq_a = $a['pick_sequence'] !== null ? $a['pick_sequence'] : 999999;
-				$seq_b = $b['pick_sequence'] !== null ? $b['pick_sequence'] : 999999;
-				if ($seq_a === $seq_b) return strcmp($a['bin_code'], $b['bin_code']);
-				return $seq_a - $seq_b;
-			});
-
-			$op_id = add_wh_operation(
-				'pick', 'ready', ST_CUSTDELIVERY, $delivery_no,
-				null, null, null, null, $wave['assigned_to'],
-				($wave['wave_type'] === 'rush' ? 1 : 5), null,
-				sprintf(_('Wave #%d — Single pick for DN #%d'), $wave_id, $delivery_no)
-			);
-
-			// Link operation to wave
-			update_operation_wave($op_id, $wave_id);
-
-			foreach ($lines as $pl) {
-				add_wh_operation_line(
-					$op_id, $pl['stock_id'], $pl['qty_to_pick'], 0,
-					$pl['from_bin_id'], null, $pl['batch_id'], $pl['serial_id']
-				);
-				$total_lines++;
-			}
-
-			$operations_created++;
-		}
-
-	} else {
-		// batch/wave/cluster: One combined pick operation for all deliveries
+	foreach ($grouped as $delivery_no => $lines) {
 		$op_id = add_wh_operation(
-			'pick', 'ready', null, null,
+			'pick', 'ready', ST_CUSTDELIVERY, $delivery_no,
 			null, null, null, null, $wave['assigned_to'],
 			($wave['wave_type'] === 'rush' ? 1 : 5), null,
-			sprintf(_('Wave #%d — %s pick (%d orders)'), $wave_id, ucfirst($method), $total_orders)
+			sprintf(_('Wave #%d — Pick for DN #%d'), $wave_id, $delivery_no)
 		);
 
+		// Link operation to wave
 		update_operation_wave($op_id, $wave_id);
 
-		foreach ($all_pick_lines as $pl) {
+		foreach ($lines as $pl) {
 			add_wh_operation_line(
 				$op_id, $pl['stock_id'], $pl['qty_to_pick'], 0,
 				$pl['from_bin_id'], null, $pl['batch_id'], $pl['serial_id']
@@ -477,8 +460,10 @@ function release_picking_wave($wave_id) {
 		return array('success' => false, 'message' => _('The wave could not be released: its retained tracking metadata could not be certified.'));
 	}
 
-	commit_transaction();
-
+	if (!commit_transaction()) {
+		cancel_transaction();
+		return array('success' => false, 'message' => _('Could not save wave release.'));
+	}
 
 	return array(
 		'success' => true,
@@ -637,18 +622,20 @@ function update_operation_wave($op_id, $wave_id) {
  * @param string $warehouse_loc_code Warehouse location code.
  * @return array Array of delivery rows.
  */
-function get_pending_deliveries_for_picking($warehouse_loc_code) {
+function get_pending_deliveries_for_picking($warehouse_loc_code, $lock = false) {
 	$sql = "SELECT dt.trans_no, dt.reference, dt.tran_date, dt.debtor_no, dt.branch_code, "
 		. "d.name AS customer_name "
 		. "FROM " . TB_PREF . "debtor_trans dt "
 		. "INNER JOIN " . TB_PREF . "debtors_master d ON dt.debtor_no = d.debtor_no "
 		. "WHERE dt.type = " . ST_CUSTDELIVERY
-		. " AND dt.trans_no NOT IN ("
-		. "  SELECT DISTINCT source_doc_no FROM " . TB_PREF . "wh_operations "
-		. "  WHERE source_doc_type = " . ST_CUSTDELIVERY
-		. "    AND op_type = 'pick' AND op_status IN ('ready', 'in_progress', 'done')"
-		. ")"
-		. " ORDER BY dt.tran_date ASC, dt.trans_no ASC";
+		. " AND EXISTS (SELECT 1 FROM ".TB_PREF."stock_moves m WHERE m.type=dt.type AND m.trans_no=dt.trans_no"
+		. " AND m.qty<0 AND m.loc_code=".db_escape($warehouse_loc_code).")"
+		. " AND NOT EXISTS (SELECT 1 FROM ".TB_PREF."stock_moves m WHERE m.type=dt.type AND m.trans_no=dt.trans_no"
+		. " AND m.qty<0 AND m.loc_code<>".db_escape($warehouse_loc_code).")"
+		. " AND NOT EXISTS (SELECT 1 FROM ".TB_PREF."wh_operations o WHERE o.source_doc_type=dt.type"
+		. " AND o.source_doc_no=dt.trans_no AND ((o.op_type='pick' AND o.op_status<>'cancelled')"
+		. " OR (o.op_type='ship' AND o.op_status='done')))"
+		. " ORDER BY dt.tran_date ASC, dt.trans_no ASC".($lock ? " FOR UPDATE" : "");
 	$result = db_query($sql, 'could not get pending deliveries');
 	$rows = array();
 	while ($row = db_fetch($result))
@@ -828,12 +815,20 @@ function confirm_pick_line($line_id, $qty_picked) {
 	if (!$line)
 		return array('success' => false, 'message' => _('Pick line not found.'));
 
+	require_once $GLOBALS['path_to_root'].'/inventory/includes/db/serial_batch_db.inc';
+	if (!begin_transaction())
+		return array('success' => false, 'message' => _('Could not start picking.'));
+	if (!tracking_can_release($line['stock_id'], $line['serial_id'], $line['batch_id'])) {
+		cancel_transaction();
+		return array('success' => false, 'message' => _('Stock is held or unavailable for picking.'));
+	}
 	$planned = (float)$line['qty_planned'];
 	$picked = min((float)$qty_picked, $planned);
 	$shortfall = $planned - $picked;
 
 	// Update the line's qty_done
 	update_wh_operation_line_done($line_id, $picked);
+	commit_transaction();
 
 	$alternate_bins = array();
 

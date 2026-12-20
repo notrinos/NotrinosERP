@@ -70,27 +70,10 @@ if (get_post('change_status')) {
 
 	$valid_statuses = array_keys(get_warranty_claim_statuses());
 	if (in_array($new_status, $valid_statuses)) {
-		if (!update_warranty_claim_status($claim_id, $new_status,
-			$resolution_desc, $resolution_date, $repair_cost)) {
-			display_error(_('The warranty claim status could not be changed: its retained tracking metadata could not be certified.'));
+		if (!transition_warranty_claim($claim_id, $new_status, $resolution_desc, $resolution_date, $repair_cost)) {
+			display_error(_('The claim could not be changed. Check the current status, recall holds and tracking details.'));
 			$new_status = null;
 		}
-
-		// If resolved/replaced/closed, update serial status
-		$claim = get_warranty_claim($claim_id);
-		if ($claim && $claim['serial_id']) {
-			if ($new_status === 'in_repair') {
-				update_serial_status($claim['serial_id'], 'in_repair', 0, 0,
-					null, null, null, $claim['reference'], _('Warranty repair started'));
-			} elseif ($new_status === 'resolved' || $new_status === 'closed') {
-				update_serial_status($claim['serial_id'], 'delivered', 0, 0,
-					null, null, null, $claim['reference'], _('Warranty claim resolved'));
-			} elseif ($new_status === 'replaced') {
-				update_serial_status($claim['serial_id'], 'scrapped', 0, 0,
-					null, null, null, $claim['reference'], _('Replaced under warranty'));
-			}
-		}
-
 		if ($new_status !== null)
 			display_notification(sprintf(_('Warranty claim status changed to %s.'),
 				get_warranty_claim_status_label($new_status)));
@@ -350,15 +333,7 @@ if ($viewing_claim) {
 	}
 
 	// Status Change form
-	$allowed_transitions = array(
-		'open'         => array('acknowledged', 'rejected', 'closed'),
-		'acknowledged' => array('in_repair', 'rejected', 'closed'),
-		'in_repair'    => array('resolved', 'replaced', 'rejected', 'closed'),
-		'replaced'     => array('closed'),
-		'resolved'     => array('closed'),
-		'rejected'     => array('closed'),
-	);
-
+	$allowed_transitions = warranty_claim_transitions();
 	$current = $claim['status'];
 	if (isset($allowed_transitions[$current])) {
 		echo '<h3>' . _('Change Status') . '</h3>';

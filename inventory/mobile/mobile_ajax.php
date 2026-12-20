@@ -296,14 +296,14 @@ function mobile_scan_lookup() {
 	}
 
 	// 4. Try bin location code
-	$bin = get_warehouse_location_by_code($scan);
+	$bin = get_warehouse_location_by_code($scan, mobile_scan_field('loc_code'));
 	if ($bin) {
 		$result['matches'][] = array(
 			'type' => 'bin',
 			'loc_id' => $bin['loc_id'],
 			'loc_code' => $bin['loc_code'],
 			'loc_name' => $bin['loc_name'],
-			'can_store_stock' => $bin['can_store_stock'],
+			'can_store_stock' => (bool)get_active_storable_bin($bin['loc_id']),
 		);
 		return $result;
 	}
@@ -432,55 +432,62 @@ function mobile_validate_operation_for_completion($op_id, $allowed_op_types) {
 	return array('success' => true, 'operation' => $operation);
 }
 
-/**
- * Apply a mobile putaway confirmation to matching planned operation lines.
- *
- * @param int      $op_id       Operation id.
- * @param string   $stock_id    Item code.
- * @param int      $bin_loc_id  Destination bin id.
- * @param float    $qty         Confirmed quantity.
- * @param int|null $batch_id    Batch id.
- * @param int|null $serial_id   Serial id.
- * @return array
- */
-function mobile_complete_putaway_operation_lines($op_id, $stock_id, $bin_loc_id, $qty, $batch_id = null, $serial_id = null) {
-	if ($op_id <= 0)
-		return array('success' => true, 'completed' => false);
-
-	$result = get_putaway_operation_lines_for_bin($op_id, $stock_id, $bin_loc_id, $batch_id, $serial_id);
-	$lines = array();
-	$available = 0;
-	while ($line = db_fetch($result)) {
-		$remaining_line_qty = (float)$line['qty_planned'] - (float)$line['qty_done'];
-		if ($remaining_line_qty <= 0)
-			continue;
-		$line['remaining_qty'] = $remaining_line_qty;
-		$available += $remaining_line_qty;
-		$lines[] = $line;
+/** Confirm a scan and its stock effects in one transaction. */
+function mobile_confirm_transaction($callback) {
+	$error = array('success' => false, 'error' => _('Could not save the scan. Check the task before retrying.'));
+	if (!begin_transaction())
+		return $error;
+	try {
+		$result = $callback();
+		if ($result['success'] && commit_transaction())
+			return $result;
+		cancel_transaction();
+		return $result['success'] ? $error : $result;
+	} catch (Throwable $exception) {
+		cancel_transaction();
+		throw $exception;
 	}
+}
 
-	if ($available + 0.000001 < (float)$qty) {
-		return array(
-			'success' => false,
-			'error' => _('Confirmed quantity exceeds the remaining planned putaway quantity for this item and bin.'),
-		);
-	}
+/** Read one scanner field without coercing a malformed value. */
+function mobile_scan_field($key) {
+	return isset($_POST[$key]) && is_scalar($_POST[$key]) ? trim((string)$_POST[$key]) : '';
+}
 
-	$remaining = (float)$qty;
-	foreach ($lines as $line) {
-		if ($remaining <= 0)
-			break;
+/** Match the operator's selection to the current locked line. */
+function mobile_selected_line($type) {
+	$line = db_fetch(mobile_operation_lines($type, mobile_scan_field('line_id')));
+	if (!$line || $line['site'] !== mobile_scan_field('loc_code') || $line['stock_id'] !== mobile_scan_field('stock_id')
+		|| !is_numeric(mobile_scan_field('expected_done')) || (float)$line['qty_done'] !== (float)mobile_scan_field('expected_done'))
+		return false;
+	return $line;
+}
 
-		$done_now = min($remaining, (float)$line['remaining_qty']);
-		update_wh_operation_line_done($line['line_id'], (float)$line['qty_done'] + $done_now);
-		$remaining -= $done_now;
-	}
+/** Record only the quantity scanned on this locked task line. */
+function mobile_record_line_progress($line, $qty) {
+	update_wh_operation_line_done($line['line_id'], round($line['qty_done'] + $qty, 4));
+	$totals = get_wh_operation_completion($line['op_id']);
+	update_wh_operation_status($line['op_id'], $totals && !$totals['open_lines'] ? 'done' : 'in_progress');
+}
 
-	$totals = get_wh_operation_completion($op_id);
-	$completed = $totals && (int)$totals['line_count'] > 0 && (int)$totals['open_lines'] === 0;
-
-	update_wh_operation_status($op_id, $completed ? 'done' : 'in_progress');
-	return array('success' => true, 'completed' => $completed);
+/** Only final storage adds bin stock. The GRN already posted the site and tracking movements. */
+function mobile_complete_putaway_operation_lines($line, $item, $qty, $expiry) {
+	$bin = $line['to_loc_id'];
+	if (!is_valid_putaway_bin_location($bin, $line['site']))
+		return array('success' => false, 'error' => _('Choose an active storage bin in this warehouse.'));
+	$stock_id = $line['stock_id'];
+	$rows = mobile_lock_bin_stock($bin, $stock_id, $line['batch_id'], $line['serial_id']);
+	if (count($rows) > 1 || ($rows && ($rows[0]['stock_status'] !== 'available' || $rows[0]['qty_reserved'] != 0)))
+		return array('success' => false, 'error' => _('The bin stock is held or reserved.'));
+	if ($line['serial_id'] && mobile_serial_has_bin_stock($line['serial_id']))
+		return array('success' => false, 'error' => _('The serial is already assigned to a bin.'));
+	$cap = check_can_store($bin, $stock_id, $qty, $item['item_weight'] * $qty, $item['item_volume'] * $qty, $line['batch_id']);
+	if (!$cap['ok'])
+		return array('success' => false, 'error' => implode(' ', $cap['errors']));
+	update_bin_stock($bin, $stock_id, $qty, $line['batch_id'], $line['serial_id'], $expiry);
+	if ($line['serial_id'])
+		update_serial_put_away_location($line['serial_id'], $line['site'], $bin);
+	return array('success' => true);
 }
 
 /**
@@ -574,128 +581,74 @@ function mobile_validate_tracking_payload($stock_item, $qty, $serial_no, $batch_
 	);
 }
 
-/**
- * Confirm receipt of item into a bin (part of inbound flow).
- *
- * @return array JSON response
- */
+/** Confirm receipt into staging without adding available stock. */
 function mobile_confirm_receive() {
-	$op_id = isset($_POST['op_id']) ? (int)$_POST['op_id'] : 0;
-	$loc_code = isset($_POST['loc_code']) && is_scalar($_POST['loc_code']) ? trim((string)$_POST['loc_code']) : '';
-	$serial_no = isset($_POST['serial_no']) && is_scalar($_POST['serial_no']) ? trim((string)$_POST['serial_no']) : '';
-	$batch_no = isset($_POST['batch_no']) && is_scalar($_POST['batch_no']) ? trim((string)$_POST['batch_no']) : '';
+	return mobile_confirm_transaction(function() { return mobile_confirm_inbound_line('receipt'); });
+}
 
-	$qty = null;
-	if (!mobile_parse_positive_numeric(isset($_POST['qty']) ? $_POST['qty'] : null, $qty))
-		return array('success' => false, 'error' => _('Quantity must be a positive finite number'));
+/** Confirm final storage after the preceding receipt and inspection steps. */
+function mobile_confirm_putaway() {
+	return mobile_confirm_transaction(function() { return mobile_confirm_inbound_line('putaway'); });
+}
 
-	$stock_item = null;
-	$stock_validation = mobile_validate_stock_item(isset($_POST['stock_id']) ? $_POST['stock_id'] : '', $stock_item);
-	if (!$stock_validation['success'])
-		return $stock_validation;
-	$stock_id = $stock_validation['stock_id'];
+/** Match a scan to the outstanding GRN quantity and its tracking identities. */
+function mobile_confirm_inbound_line($type) {
+	$error = array('success' => false, 'error' => _('Check the open task, warehouse, item, tracking, bin and remaining quantity.'));
+	$line = mobile_selected_line($type);
+	if (!$line || (int)$line['to_loc_id'] !== (int)mobile_scan_field('bin_loc_id')
+		|| !mobile_parse_positive_numeric(mobile_scan_field('qty'), $qty) || round($qty, 4) != $qty
+		|| round($line['qty_done'] + $qty, 4) > $line['qty_planned'])
+		return $error;
 
-	$bin_loc_id = 0;
-	$bin_validation = mobile_validate_storable_bin(isset($_POST['bin_loc_id']) ? $_POST['bin_loc_id'] : 0, $bin_loc_id);
-	if (!$bin_validation['success'])
-		return $bin_validation;
+	$stock_id = $line['stock_id'];
+	$item_check = mobile_validate_stock_item($stock_id, $item);
+	if (!$item_check['success'])
+		return $item_check;
+	$tracking = mobile_validate_tracking_payload($item, $qty, mobile_scan_field('serial_no'), mobile_scan_field('batch_no'), $type);
+	if (!$tracking['success'])
+		return $tracking;
+	if ((bool)$line['serial_id'] !== $tracking['requires_serial'] || (bool)$line['batch_id'] !== $tracking['requires_batch']
+		|| (string)$line['serial_no'] !== mobile_scan_field('serial_no') || (string)$line['batch_no'] !== mobile_scan_field('batch_no'))
+		return $error;
 
-	if (mobile_has_control_chars($loc_code) || mobile_has_control_chars($serial_no) || mobile_has_control_chars($batch_no))
-		return array('success' => false, 'error' => _('Input contains unsupported control characters'));
-
-	$operation_validation = mobile_validate_operation_for_completion($op_id, array('receipt'));
-	if (!$operation_validation['success'])
-		return $operation_validation;
-
-	$tracking_validation = mobile_validate_tracking_payload($stock_item, $qty, $serial_no, $batch_no, 'receipt');
-	if (!$tracking_validation['success'])
-		return $tracking_validation;
-
-	$serial_id = null;
-	$batch_id = null;
-	$batch = null;
-
-	// Resolve serial
-	if (!empty($serial_no)) {
-		$serial = get_serial_number_by_code($serial_no, $stock_id);
-		if (!$serial)
-			return array('success' => false, 'error' => sprintf(_('Serial "%s" not found'), $serial_no));
-		$serial_id = $serial['id'];
+	$grn = (int)$line['source_doc_no'];
+	$items = mobile_lock_receipt_items($grn, $stock_id, $line['batch_id']);
+	$received = 0;
+	while ($row = db_fetch($items)) {
+		if ($type === 'putaway' && !in_array($row['inspection_status'], array('none','pass','partial'), true))
+			return array('success' => false, 'error' => _('Complete quality inspection before putaway.'));
+		$received += $row['qty_recd'];
 	}
+	if ($received < $line['qty_planned'])
+		return $error;
 
-	// Resolve batch
-	if (!empty($batch_no)) {
-		$batch = get_stock_batch_by_code($batch_no, $stock_id);
-		if (!$batch)
-			return array('success' => false, 'error' => sprintf(_('Batch "%s" not found'), $batch_no));
-		$batch_id = $batch['id'];
+	$expiry = null;
+	if ($line['batch_id']) {
+		$batch = get_stock_batch_by_code($line['batch_no'], $stock_id);
+		if (!$batch || $batch['id'] != $line['batch_id'] || ($type === 'putaway' && $batch['status'] !== 'active'))
+			return $error;
+		$expiry = $batch['expiry_date'];
 	}
-
-	$received_stock_status = !empty($stock_item['quality_inspection_required']) ? 'quarantine' : 'available';
-	$serial_reconcile = array('success' => true, 'already_in_target' => false, 'moved_from_bin_ids' => array());
-	if ($serial_id) {
-		$reconcile_error = '';
-		$serial_reconcile = reconcile_serial_bin_stock_location(
-			$stock_id,
-			$serial_id,
-			$bin_loc_id,
-			false,
-			$serial_no,
-			$reconcile_error
-		);
-		if (!$serial_reconcile['success'])
-			return array('success' => false, 'error' => $reconcile_error);
+	if ($line['serial_id']) {
+		$serial = get_serial_number_by_code($line['serial_no'], $stock_id);
+		if (!$serial || $serial['id'] != $line['serial_id'] || $serial['grn_id'] != $grn || $serial['wh_loc_id']
+			|| $serial['loc_code'] !== $line['site'] || $serial['batch_id'] != $line['batch_id']
+			|| ($type === 'putaway' && $serial['status'] !== 'available'))
+			return $error;
 	}
-
-	// Capacity check if bin specified
-	if ($bin_loc_id > 0) {
-		$weight = $stock_item ? (float)$stock_item['item_weight'] * $qty : 0;
-		$volume = $stock_item ? (float)$stock_item['item_volume'] * $qty : 0;
-		$cap = check_can_store($bin_loc_id, $stock_id, $qty, $weight, $volume, $batch_id);
-		if (!$cap['ok'])
-			return array('success' => false, 'error' => implode(' ', $cap['errors']));
+	if ($type === 'receipt') {
+		if (!$line['next_op_id'])
+			return $error;
+	} else {
+		if (!tracking_can_release($stock_id, $line['serial_id'], $line['batch_id']))
+			return $error;
+		$result = mobile_complete_putaway_operation_lines($line, $item, $qty, $expiry);
+		if (!$result['success'])
+			return $result;
 	}
-
-	begin_transaction();
-
-	// Update bin stock
-	if ($bin_loc_id > 0) {
-		$bin_qty = ($serial_id && !empty($serial_reconcile['already_in_target'])) ? 0 : $qty;
-		update_bin_stock($bin_loc_id, $stock_id, $bin_qty, $batch_id, $serial_id, null, $received_stock_status);
-	}
-
-	// Update serial location if applicable
-	if ($serial_id) {
-		$serial_state_changed = !empty($serial_reconcile['moved_from_bin_ids'])
-			|| empty($serial_reconcile['already_in_target'])
-			|| $serial['status'] !== $received_stock_status
-			|| (int)$serial['wh_loc_id'] !== $bin_loc_id
-			|| $serial['loc_code'] !== $loc_code;
-
-		update_serial_received_location($serial_id, $loc_code, $bin_loc_id, $received_stock_status);
-		if ($serial_state_changed) {
-			add_serial_movement($serial_id, ST_SUPPRECEIVE, 0, $serial['loc_code'], $loc_code,
-				$serial['status'], $received_stock_status, Today(), 'Mobile receive', 'Received via mobile scanner');
-		}
-	}
-
-	if ($batch_id && $batch) {
-		$desired_batch_status = $received_stock_status === 'quarantine' ? 'quarantine' : 'active';
-		if (!isset($batch['status']) || $batch['status'] !== $desired_batch_status)
-			update_batch_status($batch_id, $desired_batch_status, 'Mobile receive');
-	}
-
-	// Update operation status if provided
-	if ($op_id > 0) {
-		complete_wh_operation($op_id);
-	}
-
-	commit_transaction();
-
-	return array(
-		'success' => true,
-		'message' => sprintf(_('%s x %s received into bin'), $stock_id, number_format2($qty, get_qty_dec($stock_id))),
-	);
+	mobile_record_line_progress($line, $qty);
+	return array('success' => true, 'message' => sprintf($type === 'receipt' ? _('%s × %s received at %s') : _('%s × %s put away to %s'),
+		$stock_id, number_format2($qty, get_qty_dec($stock_id)), $line['destination']));
 }
 
 /**
@@ -704,44 +657,19 @@ function mobile_confirm_receive() {
  * @return array JSON response
  */
 function mobile_confirm_ship() {
-	$serial_no = isset($_POST['serial_no']) ? trim($_POST['serial_no']) : '';
-	$stock_id = isset($_POST['stock_id']) ? trim($_POST['stock_id']) : '';
-	$op_id = isset($_POST['op_id']) ? (int)$_POST['op_id'] : 0;
+	return mobile_confirm_transaction(function() {
+		$line = mobile_selected_line('ship');
+		$error = array('success' => false, 'error' => _('Scan the serial issued for this open delivery task.'));
+		if (!$line || !$line['serial_id'] || $line['serial_no'] !== mobile_scan_field('serial_no'))
+			return $error;
+		if (mobile_serial_has_bin_stock($line['serial_id']))
+			return $error;
 
-	if (empty($serial_no) || empty($stock_id))
-		return array('success' => false, 'error' => _('Serial number and item are required'));
-
-	$operation_validation = mobile_validate_operation_for_completion($op_id, array('ship'));
-	if (!$operation_validation['success'])
-		return $operation_validation;
-
-	$serial = get_serial_number_by_code($serial_no, $stock_id);
-	if (!$serial)
-		return array('success' => false, 'error' => sprintf(_('Serial "%s" not found for item %s'), $serial_no, $stock_id));
-
-	if ($serial['status'] !== 'available' && $serial['status'] !== 'reserved')
-		return array('success' => false, 'error' => sprintf(_('Serial "%s" status is %s — cannot ship'), $serial_no, $serial['status']));
-
-	begin_transaction();
-
-	// Mark serial as delivered
-	update_serial_status($serial['id'], 'delivered', ST_CUSTDELIVERY, 0,
-		$serial['loc_code'], '', Today(), 'Mobile ship', 'Shipped via mobile scanner');
-
-	// Remove from bin stock
-	if ($serial['wh_loc_id']) {
-		update_bin_stock($serial['wh_loc_id'], $stock_id, -1, null, $serial['id'], null, 'available');
-	}
-
-	if ($op_id > 0)
-		complete_wh_operation($op_id);
-
-	commit_transaction();
-
-	return array(
-		'success' => true,
-		'message' => sprintf(_('Serial %s shipped'), $serial_no),
-	);
+		// Sales has already posted the issue, serial history and bin depletion.
+		mobile_record_line_progress($line, 1);
+		return array('success' => true, 'message' => sprintf(_('Serial %s shipped on delivery #%d'),
+			$line['serial_no'], $line['source_doc_no']));
+	});
 }
 
 /**
@@ -750,85 +678,90 @@ function mobile_confirm_ship() {
  * @return array JSON response
  */
 function mobile_confirm_transfer() {
-	$stock_id = isset($_POST['stock_id']) && is_scalar($_POST['stock_id']) ? trim((string)$_POST['stock_id']) : '';
-	$qty = null;
-	if (!mobile_parse_positive_numeric(isset($_POST['qty']) ? $_POST['qty'] : null, $qty))
-		return array('success' => false, 'error' => _('Quantity must be a positive finite number'));
-	$from_bin_id = isset($_POST['from_bin_id']) ? (int)$_POST['from_bin_id'] : 0;
-	$to_bin_id = isset($_POST['to_bin_id']) ? (int)$_POST['to_bin_id'] : 0;
-	$serial_no = isset($_POST['serial_no']) && is_scalar($_POST['serial_no']) ? trim((string)$_POST['serial_no']) : '';
-	$batch_no = isset($_POST['batch_no']) && is_scalar($_POST['batch_no']) ? trim((string)$_POST['batch_no']) : '';
-	$loc_code = isset($_POST['loc_code']) && is_scalar($_POST['loc_code']) ? trim((string)$_POST['loc_code']) : '';
+	$scan_id = mobile_scan_field('scan_id');
+	if (empty($_SESSION['mobile_transfer_forms'][$scan_id]))
+		return array('success' => false, 'error' => _('Start a new transfer before confirming again.'));
+	$result = mobile_confirm_transaction('mobile_move_bin_stock');
+	if ($result['success'])
+		unset($_SESSION['mobile_transfer_forms'][$scan_id]);
+	return $result;
+}
 
-	if (empty($stock_id) || $qty <= 0 || $from_bin_id <= 0 || $to_bin_id <= 0)
-		return array('success' => false, 'error' => _('Item, quantity, source bin, and destination bin are required'));
+/** Lock both bins in a consistent order, then move only free stock of the scanned identity. */
+function mobile_move_bin_stock() {
+	$stock_id = mobile_scan_field('stock_id');
+	$site = mobile_scan_field('loc_code');
+	$from = (int)mobile_scan_field('from_bin_id');
+	$to = (int)mobile_scan_field('to_bin_id');
+	$serial_no = mobile_scan_field('serial_no');
+	$batch_no = mobile_scan_field('batch_no');
+	$error = array('success' => false, 'error' => _('Check warehouse, bins, tracking and available stock.'));
+	if (!$from || !$to || $from === $to || !mobile_parse_positive_numeric(mobile_scan_field('qty'), $qty)
+		|| round($qty, 4) != $qty)
+		return $error;
 
-	if (mobile_has_control_chars($stock_id) || mobile_has_control_chars($serial_no) || mobile_has_control_chars($batch_no) || mobile_has_control_chars($loc_code))
-		return array('success' => false, 'error' => _('Input contains unsupported control characters'));
+	$bins = mobile_lock_transfer_bins($from, $to, $site);
+	if (db_num_rows($bins) !== 2)
+		return $error;
 
-	if ($from_bin_id === $to_bin_id)
-		return array('success' => false, 'error' => _('Source and destination bins cannot be the same'));
-
-	$item = stock_master_entity::find($stock_id);
-	if (!$item || (isset($item['inactive']) && (int)$item['inactive'] !== 0))
-		return array('success' => false, 'error' => sprintf(_('Item "%s" not found'), $stock_id));
-
-	$tracking_validation = mobile_validate_tracking_payload($item, $qty, $serial_no, $batch_no, 'transfer');
-	if (!$tracking_validation['success'])
-		return $tracking_validation;
-
-	$serial_id = null;
-	$batch_id = null;
-
-	if (!empty($serial_no)) {
-		$serial = get_serial_number_by_code($serial_no, $stock_id);
-		if (!$serial)
-			return array('success' => false, 'error' => sprintf(_('Serial "%s" not found'), $serial_no));
-		$serial_id = $serial['id'];
-	}
-
-	if (!empty($batch_no)) {
-		$batch = get_stock_batch_by_code($batch_no, $stock_id);
+	$serial_id = $batch_id = null;
+	if ($batch_no !== '') {
+		$batch = mobile_lock_transfer_batch($batch_no, $stock_id);
 		if (!$batch)
-			return array('success' => false, 'error' => sprintf(_('Batch "%s" not found'), $batch_no));
+			return $error;
 		$batch_id = $batch['id'];
 	}
+	if ($serial_no !== '') {
+		$serial = mobile_lock_transfer_serial($serial_no, $stock_id, $site, $from);
+		if (!$serial || $qty != 1 || $serial['batch_id'] != $batch_id)
+			return $error;
+		$serial_id = $serial['id'];
+	}
+	if (!tracking_can_release($stock_id, $serial_id, $batch_id))
+		return $error;
+	$source = mobile_lock_bin_stock($from, $stock_id, $batch_id, $serial_id);
+	$target = mobile_lock_bin_stock($to, $stock_id, $batch_id, $serial_id);
+	if (count($source) !== 1 || count($target) > 1)
+		return $error;
+	foreach (array_merge($source, $target) as $row) {
+		if ($row['stock_status'] !== 'available' || $row['qty_reserved'] != 0 || $row['qty_on_hand'] < 0
+			|| $row['qty_available'] != $row['qty_on_hand'])
+			return $error;
+	}
+	if ($source[0]['qty_available'] < $qty || ($serial_id && ($source[0]['qty_on_hand'] != 1
+		|| ($target && $target[0]['qty_on_hand'] != 0))))
+		return $error;
 
-	// Capacity check on destination bin
-	$weight = $item ? (float)$item['item_weight'] * $qty : 0;
-	$volume = $item ? (float)$item['item_volume'] * $qty : 0;
-	$cap = check_can_store($to_bin_id, $stock_id, $qty, $weight, $volume, $batch_id);
+	$check = mobile_validate_stock_item($stock_id, $item);
+	if (!$check['success'])
+		return $check;
+	$tracking = mobile_validate_tracking_payload($item, $qty, $serial_no, $batch_no, 'transfer');
+	if (!$tracking['success'])
+		return $tracking;
+	if ($tracking['requires_serial'] !== (bool)$serial_id || $tracking['requires_batch'] !== (bool)$batch_id)
+		return $error;
+	$cap = check_can_store($to, $stock_id, $qty, $item['item_weight'] * $qty, $item['item_volume'] * $qty, $batch_id);
 	if (!$cap['ok'])
 		return array('success' => false, 'error' => implode(' ', $cap['errors']));
 
-	begin_transaction();
-
-	// Remove from source bin
-	update_bin_stock($from_bin_id, $stock_id, -$qty, $batch_id, $serial_id, null, 'available');
-
-	// Add to destination bin
-	update_bin_stock($to_bin_id, $stock_id, $qty, $batch_id, $serial_id, null, 'available');
-
-	// Update serial location if applicable
+	$op = add_wh_operation('transfer', 'in_progress', null, null, null, $from, $to, null,
+		$_SESSION['wa_current_user']->user, 5, null, _('Mobile bin transfer'));
+	add_wh_operation_line($op, $stock_id, $qty, $qty, $from, $to, $batch_id, $serial_id);
+	update_bin_stock($from, $stock_id, -$qty, $batch_id, $serial_id);
+	update_bin_stock($to, $stock_id, $qty, $batch_id, $serial_id, $source[0]['expiry_date']);
+	$reference = sprintf(_('Bin transfer #%d'), $op);
 	if ($serial_id) {
-		update_serial_bin($serial_id, $to_bin_id);
-		add_serial_movement($serial_id, ST_LOCTRANSFER, 0,
-			$loc_code, $loc_code, 'available', 'available',
-			Today(), 'Mobile transfer', 'Bin-to-bin transfer via mobile');
+		update_serial_bin($serial_id, $to);
+		add_serial_movement($serial_id, ST_WH_INTERNAL_MOVE, $op, $site, $site, 'available', 'available', Today(), $reference);
 	}
-
-	commit_transaction();
-
-	$from_bin = get_warehouse_location($from_bin_id);
-	$to_bin = get_warehouse_location($to_bin_id);
-
-	return array(
-		'success' => true,
-		'message' => sprintf(_('%s x %s moved from %s to %s'),
-			$stock_id, number_format2($qty, get_qty_dec($stock_id)),
-			$from_bin ? $from_bin['loc_code'] : $from_bin_id,
-			$to_bin ? $to_bin['loc_code'] : $to_bin_id),
-	);
+	if ($batch_id) {
+		add_batch_movement($batch_id, ST_WH_INTERNAL_MOVE, $op, $site, $from, -$qty, Today(), $reference);
+		add_batch_movement($batch_id, ST_WH_INTERNAL_MOVE, $op, $site, $to, $qty, Today(), $reference);
+	}
+	update_wh_operation_status($op, 'done');
+	return array('success' => true, 'message' => sprintf(_('%s × %s moved from %s to %s'),
+		$stock_id, number_format2($qty, get_qty_dec($stock_id)),
+		get_warehouse_location($from)['loc_code'], get_warehouse_location($to)['loc_code']));
 }
 
 /**
@@ -956,135 +889,6 @@ function mobile_serial_lookup() {
 }
 
 /**
- * Confirm putaway to specific bin.
- *
- * @return array JSON response
- */
-function mobile_confirm_putaway() {
-	$serial_no = isset($_POST['serial_no']) && is_scalar($_POST['serial_no']) ? trim((string)$_POST['serial_no']) : '';
-	$batch_no = isset($_POST['batch_no']) && is_scalar($_POST['batch_no']) ? trim((string)$_POST['batch_no']) : '';
-	$op_id = isset($_POST['op_id']) ? (int)$_POST['op_id'] : 0;
-	$loc_code = isset($_POST['loc_code']) && is_scalar($_POST['loc_code']) ? trim((string)$_POST['loc_code']) : '';
-
-	$qty = null;
-	if (!mobile_parse_positive_numeric(isset($_POST['qty']) ? $_POST['qty'] : null, $qty))
-		return array('success' => false, 'error' => _('Quantity must be a positive finite number'));
-
-	$stock_item = null;
-	$stock_validation = mobile_validate_stock_item(isset($_POST['stock_id']) ? $_POST['stock_id'] : '', $stock_item);
-	if (!$stock_validation['success'])
-		return $stock_validation;
-	$stock_id = $stock_validation['stock_id'];
-
-	$bin_loc_id = 0;
-	$bin_validation = mobile_validate_storable_bin(isset($_POST['bin_loc_id']) ? $_POST['bin_loc_id'] : 0, $bin_loc_id);
-	if (!$bin_validation['success'])
-		return $bin_validation;
-
-	if (mobile_has_control_chars($loc_code) || mobile_has_control_chars($serial_no) || mobile_has_control_chars($batch_no))
-		return array('success' => false, 'error' => _('Input contains unsupported control characters'));
-
-	$operation_validation = mobile_validate_operation_for_completion($op_id, array('putaway'));
-	if (!$operation_validation['success'])
-		return $operation_validation;
-
-	$tracking_validation = mobile_validate_tracking_payload($stock_item, $qty, $serial_no, $batch_no, 'putaway');
-	if (!$tracking_validation['success'])
-		return $tracking_validation;
-
-	$serial_id = null;
-	$batch_id = null;
-	$batch = null;
-
-	if (!empty($serial_no)) {
-		$serial = get_serial_number_by_code($serial_no, $stock_id);
-		if (!$serial)
-			return array('success' => false, 'error' => sprintf(_('Serial "%s" not found'), $serial_no));
-		if (isset($serial['status']) && $serial['status'] === 'quarantine') {
-			return array(
-				'success' => false,
-				'error' => sprintf(_('Serial "%s" is in quarantine. Complete quality inspection before putaway.'), $serial_no),
-			);
-		}
-		$serial_id = $serial['id'];
-	}
-
-	if (!empty($batch_no)) {
-		$batch = get_stock_batch_by_code($batch_no, $stock_id);
-		if (!$batch)
-			return array('success' => false, 'error' => sprintf(_('Batch "%s" not found'), $batch_no));
-		if (isset($batch['status']) && $batch['status'] === 'quarantine') {
-			return array(
-				'success' => false,
-				'error' => sprintf(_('Batch "%s" is in quarantine. Complete quality inspection before putaway.'), $batch_no),
-			);
-		}
-		$batch_id = $batch['id'];
-	}
-
-	$serial_reconcile = array('success' => true, 'already_in_target' => false, 'moved_from_bin_ids' => array());
-	if ($serial_id) {
-		$reconcile_error = '';
-		$serial_reconcile = reconcile_serial_bin_stock_location(
-			$stock_id,
-			$serial_id,
-			$bin_loc_id,
-			true,
-			$serial_no,
-			$reconcile_error
-		);
-		if (!$serial_reconcile['success'])
-			return array('success' => false, 'error' => $reconcile_error);
-	}
-
-	// Capacity check
-	$weight = $stock_item ? (float)$stock_item['item_weight'] * $qty : 0;
-	$volume = $stock_item ? (float)$stock_item['item_volume'] * $qty : 0;
-	$cap = check_can_store($bin_loc_id, $stock_id, $qty, $weight, $volume, $batch_id);
-	if (!$cap['ok'])
-		return array('success' => false, 'error' => implode(' ', $cap['errors']));
-
-	begin_transaction();
-
-	$line_completion = mobile_complete_putaway_operation_lines($op_id, $stock_id, $bin_loc_id, $qty, $batch_id, $serial_id);
-	if (!$line_completion['success']) {
-		cancel_transaction();
-		return $line_completion;
-	}
-
-	$bin_qty = ($serial_id && !empty($serial_reconcile['already_in_target'])) ? 0 : $qty;
-	update_bin_stock($bin_loc_id, $stock_id, $bin_qty, $batch_id, $serial_id, null, 'available');
-
-	if ($serial_id) {
-		$serial_state_changed = !empty($serial_reconcile['moved_from_bin_ids'])
-			|| empty($serial_reconcile['already_in_target'])
-			|| $serial['status'] !== 'available'
-			|| (int)$serial['wh_loc_id'] !== $bin_loc_id
-			|| $serial['loc_code'] !== $loc_code;
-
-		update_serial_put_away_location($serial_id, $loc_code, $bin_loc_id);
-		if ($serial_state_changed) {
-			add_serial_movement($serial_id, ST_INVADJUST, 0, $serial['loc_code'], $loc_code,
-				$serial['status'], 'available', Today(), 'Mobile putaway', 'Putaway via mobile scanner');
-		}
-	}
-
-	if ($batch_id && $batch && isset($batch['status']) && $batch['status'] !== 'active') {
-		update_batch_status($batch_id, 'active', 'Mobile putaway');
-	}
-
-	commit_transaction();
-
-	$bin = get_warehouse_location($bin_loc_id);
-	return array(
-		'success' => true,
-		'message' => sprintf(_('%s x %s put away to %s'),
-			$stock_id, number_format2($qty, get_qty_dec($stock_id)),
-			$bin ? $bin['loc_code'] : $bin_loc_id),
-	);
-}
-
-/**
  * Confirm pick from bin.
  *
  * @return array JSON response
@@ -1122,6 +926,14 @@ function mobile_confirm_pick() {
 	}
 
 	begin_transaction();
+
+	$bins = mobile_lock_bin_stock($bin_loc_id, $stock_id, $batch_id, $serial_id);
+	if (count($bins) !== 1 || $bins[0]['stock_status'] !== 'available' || $bins[0]['qty_reserved'] != 0
+		|| $bins[0]['qty_available'] < $qty || $bins[0]['qty_on_hand'] < $qty || ($serial_id && $qty != 1)
+		|| !tracking_can_release($stock_id, $serial_id, $batch_id)) {
+		cancel_transaction();
+		return array('success' => false, 'error' => _('Stock is held or unavailable for picking.'));
+	}
 
 	// Remove from bin stock
 	update_bin_stock($bin_loc_id, $stock_id, -$qty, $batch_id, $serial_id, null, 'available');

@@ -281,7 +281,7 @@ if (isset($_POST['do_split']) && $_POST['do_split'] != '') {
 	$input_error = 0;
 
 	$split_batch_id = (int)get_post('split_batch_id');
-	$split_qty = (float)get_post('split_qty');
+	$split_qty = input_num('split_qty');
 	$split_new_no = get_post('split_new_batch_no');
 	$split_loc = get_post('split_loc_code', '');
 
@@ -298,10 +298,10 @@ if (isset($_POST['do_split']) && $_POST['do_split'] != '') {
 
 	if ($input_error == 0) {
 		$new_id = split_batch($split_batch_id, $split_qty, $split_new_no ? $split_new_no : null,
-			$split_loc, get_post('split_notes', ''));
+			$split_loc, get_post('split_notes', ''), (int)get_post('split_movement', -1));
 
 		if ($new_id === false)
-			display_error(_('Split failed. Check that the source batch has enough quantity.'));
+			display_error(_('Split failed. Refresh the batch and check the new number and available stock at this location.'));
 		else {
 			$new_batch = get_stock_batch($new_id);
 			display_notification(sprintf(_('Batch split successful. New batch: %s (ID: %d)'),
@@ -632,10 +632,11 @@ if ($selected_id != -1 && $is_edit) {
 
 	start_table(TABLESTYLE2);
 	hidden('split_batch_id', $selected_id);
+	hidden('split_movement', batch_last_movement_id($selected_id));
 
 	small_amount_row(_('Quantity to Split:'), 'split_qty', '', null, null, 2);
 	text_row_ex(_('New Batch # (blank=auto):'), 'split_new_batch_no', 50, 100);
-	locations_list_row(_('Location:'), 'split_loc_code', null, true);
+	locations_list_row(_('Location:'), 'split_loc_code', null, false);
 	textarea_row(_('Notes:'), 'split_notes', '', 40, 2);
 
 	end_table(1);

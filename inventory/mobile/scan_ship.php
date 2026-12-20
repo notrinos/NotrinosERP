@@ -63,6 +63,11 @@ while ($loc = db_fetch($wms_locs)) {
 		<select id="loc_code"><?php echo $loc_options; ?></select>
 	</div>
 
+	<?php
+	include_once($path_to_root . '/inventory/warehouse/includes/db/warehouse_operations_db.inc');
+	mobile_operation_selector('ship');
+	?>
+
 	<!-- Step 1: Select Item -->
 	<div id="step1">
 		<div class="mobile-scan-area">
@@ -71,7 +76,7 @@ while ($loc = db_fetch($wms_locs)) {
 				placeholder="<?php echo _('Scan barcode or item ID...'); ?>"
 				autocomplete="off" autofocus>
 		</div>
-		<button type="button" class="mobile-btn mobile-btn-primary" onclick="lookupItem()">
+		<button type="button" class="mobile-btn mobile-btn-primary" data-action="lookupItem">
 			<?php echo _('Look Up Item'); ?>
 		</button>
 		<div id="item-result"></div>
@@ -93,8 +98,8 @@ while ($loc = db_fetch($wms_locs)) {
 		</div>
 
 		<div class="mobile-btn-row">
-			<button type="button" class="mobile-btn mobile-btn-secondary" onclick="goStep(1)"><?php echo _('Back'); ?></button>
-			<button type="button" class="mobile-btn mobile-btn-success" onclick="confirmShip()">
+			<button type="button" class="mobile-btn mobile-btn-secondary" data-action="goStep1"><?php echo _('Back'); ?></button>
+			<button type="button" class="mobile-btn mobile-btn-success" data-action="confirmShip">
 				<?php echo _('Confirm Ship'); ?>
 			</button>
 		</div>
@@ -104,7 +109,7 @@ while ($loc = db_fetch($wms_locs)) {
 	<!-- Step 3: Done -->
 	<div id="step3" style="display:none;">
 		<div id="final-result"></div>
-		<button type="button" class="mobile-btn mobile-btn-primary" onclick="resetForm()">
+		<button type="button" class="mobile-btn mobile-btn-primary" data-action="resetForm">
 			<?php echo _('Ship Next Item'); ?>
 		</button>
 	</div>
@@ -160,7 +165,10 @@ function confirmShip() {
 	var stockId = currentItem ? (currentItem.stock_id || '') : '';
 	mh.post('confirm_ship', {
 		serial_no: serialNo,
-		stock_id: stockId
+		stock_id: stockId,
+		line_id: document.getElementById('operation_line').value,
+		expected_done: document.getElementById('operation_line').selectedOptions[0].dataset.done,
+		loc_code: document.getElementById('loc_code').value
 	}, function(resp) {
 		if (resp.success) {
 			mh.showResult('final-result', resp.message, 'success');
@@ -174,13 +182,7 @@ function confirmShip() {
 }
 
 function resetForm() {
-	currentItem = null;
-	document.getElementById('scan_item').value = '';
-	document.getElementById('scan_serial').value = '';
-	mh.clearResult('item-result');
-	mh.clearResult('ship-result');
-	mh.clearResult('final-result');
-	goStep(1);
+	window.location.reload();
 }
 
 mh.initScanner(function(code) {
@@ -199,6 +201,10 @@ document.getElementById('scan_item').addEventListener('keypress', function(e) {
 document.getElementById('scan_serial').addEventListener('keypress', function(e) {
 	if (e.key === 'Enter') { e.preventDefault(); confirmShip(); }
 });
+document.querySelector('[data-action=lookupItem]').addEventListener('click', function() { lookupItem(); });
+document.querySelector('[data-action=goStep1]').addEventListener('click', function() { goStep(1); });
+document.querySelector('[data-action=confirmShip]').addEventListener('click', function() { confirmShip(); });
+document.querySelector('[data-action=resetForm]').addEventListener('click', function() { resetForm(); });
 </script>
 
 <?php end_page(); ?>

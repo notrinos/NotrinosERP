@@ -65,6 +65,11 @@ while ($loc = db_fetch($wms_locs)) {
 		<select id="loc_code"><?php echo $loc_options; ?></select>
 	</div>
 
+	<?php
+	include_once($path_to_root . '/inventory/warehouse/includes/db/warehouse_operations_db.inc');
+	mobile_operation_selector('putaway');
+	?>
+
 	<!-- Step 1: Scan Item -->
 	<div id="step1">
 		<div class="mobile-scan-area">
@@ -72,7 +77,7 @@ while ($loc = db_fetch($wms_locs)) {
 			<input type="text" class="mobile-scan-input" id="scan_item"
 				placeholder="<?php echo _('Scan barcode...'); ?>" autocomplete="off" autofocus>
 		</div>
-		<button type="button" class="mobile-btn mobile-btn-primary" onclick="lookupItem()">
+		<button type="button" class="mobile-btn mobile-btn-primary" data-action="lookupItem">
 			<?php echo _('Look Up'); ?>
 		</button>
 		<div id="item-result"></div>
@@ -117,8 +122,8 @@ while ($loc = db_fetch($wms_locs)) {
 		</div>
 
 		<div class="mobile-btn-row">
-			<button type="button" class="mobile-btn mobile-btn-secondary" onclick="goStep(1)"><?php echo _('Back'); ?></button>
-			<button type="button" class="mobile-btn mobile-btn-success" onclick="confirmPutaway()">
+			<button type="button" class="mobile-btn mobile-btn-secondary" data-action="goStep1"><?php echo _('Back'); ?></button>
+			<button type="button" class="mobile-btn mobile-btn-success" data-action="confirmPutaway">
 				<?php echo _('Confirm Putaway'); ?>
 			</button>
 		</div>
@@ -128,7 +133,7 @@ while ($loc = db_fetch($wms_locs)) {
 	<!-- Step 3: Done -->
 	<div id="step3" style="display:none;">
 		<div id="final-result"></div>
-		<button type="button" class="mobile-btn mobile-btn-primary" onclick="resetForm()">
+		<button type="button" class="mobile-btn mobile-btn-primary" data-action="resetForm">
 			<?php echo _('Putaway Another'); ?>
 		</button>
 	</div>
@@ -189,7 +194,7 @@ function confirmPutaway() {
 
 	// Resolve bin
 	mh.showLoading('putaway-result');
-	mh.post('scan_lookup', { scan: binCode }, function(resp) {
+	mh.post('scan_lookup', { scan: binCode, loc_code: document.getElementById('loc_code').value }, function(resp) {
 		if (resp.success && resp.matches && resp.matches.length > 0 && resp.matches[0].type === 'bin') {
 			var bin = resp.matches[0];
 			doPutaway(bin.loc_id);
@@ -206,6 +211,8 @@ function doPutaway(binLocId) {
 		bin_loc_id: binLocId,
 		serial_no: document.getElementById('put_serial').value.trim(),
 		batch_no: document.getElementById('put_batch').value.trim(),
+		line_id: document.getElementById('operation_line').value,
+		expected_done: document.getElementById('operation_line').selectedOptions[0].dataset.done,
 		loc_code: document.getElementById('loc_code').value
 	}, function(resp) {
 		if (resp.success) {
@@ -220,16 +227,7 @@ function doPutaway(binLocId) {
 }
 
 function resetForm() {
-	currentItem = null;
-	document.getElementById('scan_item').value = '';
-	document.getElementById('put_qty').value = '1';
-	document.getElementById('put_serial').value = '';
-	document.getElementById('put_batch').value = '';
-	document.getElementById('scan_bin').value = '';
-	mh.clearResult('item-result');
-	mh.clearResult('putaway-result');
-	mh.clearResult('final-result');
-	goStep(1);
+	window.location.reload();
 }
 
 mh.initScanner(function(code) {
@@ -248,6 +246,10 @@ document.getElementById('scan_item').addEventListener('keypress', function(e) {
 document.getElementById('scan_bin').addEventListener('keypress', function(e) {
 	if (e.key === 'Enter') { e.preventDefault(); confirmPutaway(); }
 });
+document.querySelector('[data-action=lookupItem]').addEventListener('click', function() { lookupItem(); });
+document.querySelector('[data-action=goStep1]').addEventListener('click', function() { goStep(1); });
+document.querySelector('[data-action=confirmPutaway]').addEventListener('click', function() { confirmPutaway(); });
+document.querySelector('[data-action=resetForm]').addEventListener('click', function() { resetForm(); });
 </script>
 
 <?php end_page(); ?>

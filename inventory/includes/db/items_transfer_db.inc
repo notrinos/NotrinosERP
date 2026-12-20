@@ -29,18 +29,18 @@ function transfer_remove_batch_quantity_from_bin_stock($stock_id, $batch_id, $lo
 	$remaining_qty = (float)$qty;
 	$removed_qty = 0;
 
-	$sql = "SELECT bs.wh_loc_id, bs.qty_on_hand, bs.stock_status
+	$sql = "SELECT bs.wh_loc_id, bs.qty_available, bs.stock_status
 		FROM " . TB_PREF . "wh_bin_stock bs
 		INNER JOIN " . TB_PREF . "wh_locations wl ON wl.loc_id = bs.wh_loc_id
 		WHERE wl.warehouse_loc_code=" . db_escape($location_code)
 			. " AND bs.stock_id=" . db_escape($stock_id)
 			. " AND bs.batch_id=" . (int)$batch_id
-			. " AND bs.qty_on_hand > 0
-		ORDER BY CASE WHEN bs.stock_status='available' THEN 0 ELSE 1 END, bs.id";
+			. " AND bs.serial_id IS NULL AND bs.qty_available > 0 AND bs.stock_status='available'
+		ORDER BY bs.id FOR UPDATE";
 	$result = db_query($sql, 'could not get tracked batch bin stock for transfer');
 
 	while (($row = db_fetch($result)) && $remaining_qty > 0) {
-		$pick_qty = min($remaining_qty, (float)$row['qty_on_hand']);
+		$pick_qty = min($remaining_qty, (float)$row['qty_available']);
 		if ($pick_qty <= 0)
 			continue;
 
@@ -76,6 +76,7 @@ function validate_transfer_tracking_input($items, $location_from, &$error_messag
 	include_once($path_to_root . '/inventory/includes/db/stock_batches_db.inc');
 
 	$error_message = '';
+	$batch_totals = array();
 	$line_no = 0;
 
 	foreach ($items as $line_item) {
@@ -119,7 +120,8 @@ function validate_transfer_tracking_input($items, $location_from, &$error_messag
 				$seen_serials[$serial_no] = true;
 
 				$serial = get_serial_number_by_code($serial_no, $stock_id);
-				if (!$serial || $serial['status'] !== 'available' || $serial['loc_code'] !== $location_from) {
+				if (!$serial || $serial['loc_code'] !== $location_from
+					|| !tracking_can_release($stock_id, $serial['id'], $serial['batch_id'])) {
 					$error_message = sprintf(_('Serial %s is not available at location %s for item %s.'), $serial_no, $location_from, $stock_id);
 					return false;
 				}
@@ -175,6 +177,12 @@ function validate_transfer_tracking_input($items, $location_from, &$error_messag
 				}
 
 				$alloc_qty = min($batch_qty, $remaining_qty);
+				$batch_totals[$batch_id] = ($batch_totals[$batch_id] ?? 0) + $alloc_qty;
+				if (!tracking_can_release($stock_id, null, $batch_id)
+					|| $batch_totals[$batch_id] > batch_dispatch_quantity($batch_id, $location_from) + 0.000001) {
+					$error_message = _('The batch is held or does not have enough inspected stock for transfer.');
+					return false;
+				}
 				$allocated_qty += $alloc_qty;
 				$remaining_qty -= $alloc_qty;
 			}
@@ -247,7 +255,10 @@ function add_stock_transfer($Items, $location_from, $location_to, $date_, $refer
 	}
 
 	// --- Serial/batch tracking for simple transfers ---
-	process_transfer_tracking($Items, $transfer_id, $location_from, $location_to, $date_, $reference);
+	if (process_transfer_tracking($Items, $transfer_id, $location_from, $location_to, $date_, $reference) === false) {
+		cancel_transaction();
+		return false;
+	}
 
 	add_comments(ST_LOCTRANSFER, $transfer_id, $date_, $memo_);
 
@@ -342,6 +353,9 @@ function process_transfer_tracking($items, $transfer_id, $location_from, $locati
 	include_once($path_to_root . '/inventory/includes/db/stock_batches_db.inc');
 	include_once($path_to_root . '/inventory/warehouse/includes/warehouse_operations.inc');
 
+	// Recheck under the posting transaction, including previously prepared transfers.
+	if (!validate_transfer_tracking_input($items, $location_from, $tracking_error))
+		return false;
 	$line_no = 0;
 	foreach ($items as $line_item) {
 		$stock_id = $line_item->stock_id;
@@ -459,12 +473,17 @@ function process_transfer_tracking($items, $transfer_id, $location_from, $locati
 							sprintf(_('Transfer in from %s'), $location_from)
 						);
 
-						transfer_remove_batch_quantity_from_bin_stock(
+						if (item_has_serial_tracking($stock_id))
+							continue;
+						$removed = transfer_remove_batch_quantity_from_bin_stock(
 							$stock_id,
 							$bid,
 							$location_from,
 							$alloc_qty
 						);
+						if ($removed + 0.000001 < $alloc_qty
+							&& get_wms_location_settings($location_from))
+							return false;
 					}
 				}
 			}
@@ -472,4 +491,5 @@ function process_transfer_tracking($items, $transfer_id, $location_from, $locati
 
 		$line_no++;
 	}
+	return true;
 }

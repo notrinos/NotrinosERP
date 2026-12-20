@@ -667,3 +667,42 @@ function get_transfer_batches($trans_no, $stock_id)
 		. " ORDER BY sb.batch_no";
 	return db_query($batch_sql, 'could not get transfer batches');
 }
+
+/** Check the current campaign, including older executions with no physical hold. */
+function tracking_has_open_recall($serial_id, $batch_id)
+{
+	$matches = array();
+	if ($serial_id)
+		$matches[] = 'i.serial_id='.(int)$serial_id;
+	if ($batch_id)
+		$matches[] = '(i.serial_id IS NULL AND i.batch_id='.(int)$batch_id.')';
+	if (!$matches)
+		return false;
+	$sql = "SELECT i.id FROM ".TB_PREF."recall_items i JOIN ".TB_PREF."recall_campaigns c ON c.id=i.recall_id
+		WHERE c.status IN ('active','in_progress') AND (".implode(' OR ', $matches).") LIMIT 1 FOR UPDATE";
+	$rows = db_query($sql, 'could not check recall holds');
+	return !$rows || db_num_rows($rows) > 0;
+}
+
+/** Lock the tracked identity before releasing stock, even for a previously allocated task. */
+function tracking_can_release($stock_id, $serial_id, $batch_id)
+{
+	if ($serial_id) {
+		$serial = db_fetch(db_query("SELECT status,batch_id FROM ".TB_PREF."serial_numbers WHERE id=".(int)$serial_id
+			." AND stock_id=".db_escape($stock_id)." AND inactive=0 FOR UPDATE", 'could not lock serial for release'));
+		if (!$serial || $serial['status'] !== 'available' || ($batch_id && $serial['batch_id'] != $batch_id))
+			return false;
+		$pending = db_query("SELECT id FROM ".TB_PREF."quality_inspections WHERE serial_id=".(int)$serial_id
+			." AND inspection_type='incoming' AND result='pending' FOR UPDATE", 'could not check serial inspection');
+		if (db_num_rows($pending))
+			return false;
+		$batch_id = $serial['batch_id'];
+	}
+	if ($batch_id) {
+		$batch = db_fetch(db_query("SELECT status FROM ".TB_PREF."stock_batches WHERE id=".(int)$batch_id
+			." AND stock_id=".db_escape($stock_id)." AND inactive=0 FOR UPDATE", 'could not lock batch for release'));
+		if (!$batch || $batch['status'] !== 'active')
+			return false;
+	}
+	return !tracking_has_open_recall($serial_id, $batch_id);
+}
