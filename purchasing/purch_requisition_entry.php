@@ -152,12 +152,24 @@ if ((isset($_POST['ADD_ITEM']) || isset($_POST['UPDATE_ITEM'])) && can_save_purc
 	$reference = trim(get_post('reference'));
 	$dimension_id = get_post('dimension_id', null);
 	$dimension2_id = get_post('dimension2_id', null);
-	// DIM-PUR-002: carry the explicit header decision (including an explicit blank) into the writer.
-	$header_intents = purchasing_classification_intents_from_values($dimension_id, $dimension2_id,
-		get_post('_classification_unassigned_1', 0), get_post('_classification_unassigned_2', 0),
-		'requisition_header');
+	// A disabled selector is absent. Only a submitted zero can clear a category.
+	$header_intents = array();
+	foreach (array(1 => $dimension_id, 2 => $dimension2_id) as $axis => $value) {
+		$blank = get_post('_classification_unassigned_'.$axis, 0);
+		if ($value === null && isset($_POST['UPDATE_ITEM']) && !$blank)
+			continue;
+		$decision = purchasing_classification_intent_from_values($value, $blank, $axis, 'requisition_header');
+		if ($decision !== null && !$decision['ok']) {
+			display_error($decision['errors'][0]);
+			set_focus($axis === 1 ? 'dimension_id' : 'dimension2_id');
+			$header_intents = false;
+			break;
+		}
+		$header_intents[$axis] = $decision === null
+			? dimension_resolution_inherit('requisition_header')['intent'] : $decision['intent'];
+	}
 	if ($header_intents === false) {
-		display_error(_('A header category cannot be both selected and explicitly unassigned.'));
+		// The field-specific error above prevents both create and update.
 	} elseif (isset($_POST['ADD_ITEM'])) {
 		$selected_id = add_purch_requisition(
 			$requester_id,
@@ -196,7 +208,7 @@ if ((isset($_POST['ADD_ITEM']) || isset($_POST['UPDATE_ITEM'])) && can_save_purc
 			$reference,
 			$request_date,
 			null,
-			$header_intents
+			$header_intents ?: null
 		)) {
 			display_notification(_('Purchase requisition has been updated.'));
 		} else {

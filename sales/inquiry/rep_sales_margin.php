@@ -36,7 +36,13 @@ $group_by  = get_post('group_by', 'product');
 
 $group_options = array('product' => _('By Product'), 'customer' => _('By Customer'), 'salesman' => _('By Salesman'));
 
-$data = get_margin_analysis($date_from, $date_to, $group_by);
+$data = array();
+if (!is_date($date_from) || !is_date($date_to) || date1_greater_date2($date_from, $date_to))
+    display_error(_('Enter a valid date range.'));
+else
+    $data = get_margin_analysis(date2sql($date_from), date2sql($date_to), $group_by);
+if (isset($_POST['RefreshMargin']))
+    $Ajax->activate('_page_body');
 
 start_form();
 

@@ -532,22 +532,20 @@ function get_matching_exception_submission_data($id, $target_status, $notes = ''
  * @param int $exception_id
  * @return bool
  */
-function has_pending_matching_exception_approval($exception_id)
+function has_pending_matching_exception_approval($exception_id, $lock = false)
 {
-    $raw_pattern = '%\"exception_id\":' . (int)$exception_id . '%';
-    $encoded_pattern = '%&quot;exception_id&quot;:' . (int)$exception_id . '%';
-
-    $sql = "SELECT id FROM " . TB_PREF . "approval_drafts
-        WHERE trans_type = " . ST_PURCHMATCHEXCEPTION . "
-            AND status = " . APPROVAL_STATUS_PENDING . "
-            AND (
-                draft_data LIKE " . db_escape($raw_pattern) . "
-                OR draft_data LIKE " . db_escape($encoded_pattern) . "
-            )
-        ORDER BY id DESC LIMIT 1";
-
-    $result = db_query($sql, 'could not check pending matching exception approval draft');
-    return (bool)db_fetch($result);
+    $sql = "SELECT draft_data FROM ".TB_PREF."approval_drafts
+        WHERE trans_type = ".ST_PURCHMATCHEXCEPTION." AND status = ".APPROVAL_STATUS_PENDING
+        ." ORDER BY id".($lock ? " FOR UPDATE" : "");
+    $result = db_query($sql, 'Cannot check pending matching exception review');
+    if (!$result)
+        return true;
+    while ($row = db_fetch($result)) {
+        $data = get_approval_workflow_service()->decodeStoredDraftData($row['draft_data']);
+        if (!$data || (int)($data['exception_id'] ?? 0) === (int)$exception_id)
+            return true;
+    }
+    return false;
 }
 
 /**
@@ -599,7 +597,9 @@ function submit_matching_exception_for_core_approval($id, $target_status, $notes
         $approval_required = $approval->isApprovalRequired(ST_PURCHMATCHEXCEPTION, $approval_amount);
     }
 
-    if (!$approval_registered || !$approval_required) {
+    if (!$approval_registered)
+        return false;
+    if (!$approval_required) {
         if (!apply_matching_exception_decision($id, $target_status, (int)$_SESSION['wa_current_user']->user, $notes))
             return false;
 
@@ -610,11 +610,12 @@ function submit_matching_exception_for_core_approval($id, $target_status, $notes
     if ($draft_data === false)
         return false;
 
-    return $approval->submit(
+    $result = $approval->submit(
         ST_PURCHMATCHEXCEPTION,
         $draft_data,
         $approval_amount,
         array(
+            'exception_id' => (int)$id,
             'summary' => sprintf(_('Matching Exception #%d (%s)'), (int)$id, ucfirst($target_status)),
             'currency' => get_company_pref('curr_default'),
             'person_type' => PT_SUPPLIER,
@@ -622,6 +623,7 @@ function submit_matching_exception_for_core_approval($id, $target_status, $notes
             'loc_code' => '',
         )
     );
+    return in_array($result['status'] ?? '', array('pending', 'auto_approved'), true) ? $result : false;
 }
 
 /**

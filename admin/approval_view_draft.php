@@ -537,12 +537,14 @@ if ($is_pending) {
 		echo "<div style='border:1px solid #dee2e6;border-radius:6px;padding:16px;margin:8px 0;"
 			. "background:#f8f9fa;'>\n";
 
-		start_table(TABLESTYLE2);
-		textarea_row(_('Approval Comments') . ':', 'approve_comments', '', 50, 3);
-		end_table(1);
+		if ($approval_service->meetsMakerCheckerPolicy($draft)) {
+			start_table(TABLESTYLE2);
+			textarea_row(_('Approval Comments') . ':', 'approve_comments', '', 50, 3);
+			end_table(1);
 
-		submit_center_first('ApproveDraft', _('Approve'), '', 'default');
-		echo "&nbsp;&nbsp;";
+			submit_center_first('ApproveDraft', _('Approve'), '', 'default');
+			echo "&nbsp;&nbsp;";
+		}
 
 		start_table(TABLESTYLE2);
 		textarea_row(_('Rejection Comments') . ':', 'reject_comments', '', 50, 3);

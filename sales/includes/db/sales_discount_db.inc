@@ -310,23 +310,25 @@ function generate_coupons($program_id, $count, $prefix = '', $debtor_no = 0,
  * @param string $date      Check date (display format or YYYY-MM-DD)
  * @return array ['valid'=>bool, 'program'=>row|null, 'coupon'=>row|null, 'message'=>string]
  */
-function validate_coupon($code, $debtor_no, $date) {
+function validate_coupon($code, $debtor_no, $date, $lock = false) {
 	$result = array('valid' => false, 'program' => null, 'coupon' => null, 'message' => '');
 
 	// Allow hook to override validation
 	hook_invoke_all('sales_coupon_validate', $result, array('code' => $code, 'debtor_no' => $debtor_no));
-	if ($result['valid'])
+	if (!$lock && $result['valid'])
 		return $result; // hook already resolved it
+	$result['valid'] = false;
 
 	$date_sql = date2sql($date);
 
 	$sql = "SELECT c.*, p.name AS program_name, p.status AS prog_status,
 			p.reward_type, p.reward_value, p.reward_max_amount,
 			p.min_order_amount, p.inactive AS prog_inactive,
-			p.per_customer_limit, p.stackable
+			p.per_customer_limit, p.stackable, p.date_start, p.date_end,
+			p.usage_count AS program_count, p.usage_limit AS program_limit
 		FROM ".TB_PREF."sales_coupons c
 		JOIN ".TB_PREF."sales_discount_programs p ON p.id = c.program_id
-		WHERE c.code = ".db_escape($code);
+		WHERE c.code = ".db_escape($code).($lock ? ' FOR UPDATE' : '');
 	$res = db_query($sql, 'Cannot validate coupon');
 	$coupon = db_fetch($res);
 
@@ -342,6 +344,13 @@ function validate_coupon($code, $debtor_no, $date) {
 
 	if ($coupon['prog_status'] !== 'active' || $coupon['prog_inactive']) {
 		$result['message'] = _('The promotion associated with this coupon is not active.');
+		return $result;
+	}
+
+	if (($coupon['date_start'] && $coupon['date_start'] > $date_sql)
+		|| ($coupon['date_end'] && $coupon['date_end'] < $date_sql)
+		|| ($coupon['program_limit'] > 0 && $coupon['program_count'] >= $coupon['program_limit'])) {
+		$result['message'] = _('This promotion is outside its validity period or has reached its limit.');
 		return $result;
 	}
 
@@ -364,8 +373,7 @@ function validate_coupon($code, $debtor_no, $date) {
 	if ($coupon['per_customer_limit'] > 0) {
 		$used_sql = "SELECT COUNT(*) AS cnt FROM ".TB_PREF."sales_discount_usage
 			WHERE program_id = ".db_escape($coupon['program_id'])."
-			  AND coupon_id  = ".db_escape($coupon['id'])."
-			  AND debtor_no  = ".db_escape($debtor_no);
+			  AND debtor_no  = ".db_escape($debtor_no).($lock ? ' FOR UPDATE' : '');
 		$used_res = db_query($used_sql, 'Cannot check coupon usage');
 		$used_row = db_fetch($used_res);
 		if ($used_row['cnt'] >= $coupon['per_customer_limit']) {
@@ -382,7 +390,7 @@ function validate_coupon($code, $debtor_no, $date) {
 
 	$result['valid']   = true;
 	$result['coupon']  = $coupon;
-	$result['program'] = get_discount_program($coupon['program_id']);
+	$result['program'] = $lock ? $coupon : get_discount_program($coupon['program_id']);
 	$result['message'] = _('Coupon is valid.');
 	return $result;
 }
@@ -510,6 +518,11 @@ function apply_discount_to_cart(&$cart, $program_id, $coupon_code = '') {
 			return array('success' => false, 'message' => $validation['message'], 'discount_amount' => 0);
 		$coupon_row = $validation['coupon'];
 		$coupon_id  = $coupon_row['id'];
+		if ((int)$coupon_row['program_id'] !== (int)$program_id || $order_amount < $coupon_row['min_order_amount'])
+			return array('success'=>false, 'message'=>_('The minimum order amount for this coupon has not been reached.'), 'discount_amount'=>0);
+		foreach ($cart->applied_discounts as $applied)
+			if ((int)($applied['coupon_id'] ?? 0) === (int)$coupon_id)
+				return array('success'=>false, 'message'=>_('This coupon is already applied.'), 'discount_amount'=>0);
 	}
 
 	// Check non-stackable conflict
@@ -785,13 +798,49 @@ function record_cart_discount_usage(&$cart, $trans_type, $trans_no) {
 			WHERE program_id = ".db_escape($program_id)."
 				AND coupon_id = ".db_escape($coupon_id)."
 				AND trans_type = ".db_escape($trans_type)."
-				AND trans_no = ".db_escape($trans_no);
+				AND trans_no = ".db_escape($trans_no)." FOR UPDATE";
 		$result = db_query($sql, 'Cannot validate existing discount usage');
 		$row = db_fetch($result);
 
 		if (!empty($row['existing_count']))
 			continue;
 
+		if ($coupon_id || !empty($discount_entry['coupon_code'])) {
+			if (!sales_cart_coupon_is_current($cart, $discount_entry, true))
+				dimension_financial_reference_failure();
+			$sql = "UPDATE ".TB_PREF."sales_coupons SET usage_count = usage_count + 1 WHERE id = ".$coupon_id."
+				AND (usage_limit = 0 OR usage_count < usage_limit)";
+			if (!sales_dimension_custody_write('sales_coupons', $coupon_id, array(), function() use ($sql) {
+				return db_query($sql, 'Cannot record coupon use') && db_num_affected_rows() === 1;
+			}))
+				dimension_financial_reference_failure();
+		}
 		record_discount_usage($program_id, $coupon_id, $cart->customer_id, $trans_type, $trans_no, $amount);
 	}
+}
+
+/** Verify the reviewed coupon identity and reward against the current cart and program. */
+function sales_cart_coupon_is_current($cart, $entry, $lock)
+{
+	if ($lock && empty($GLOBALS['transaction_level']))
+		return false;
+	$validation = validate_coupon($entry['coupon_code'] ?? '', $cart->customer_id, $cart->document_date, $lock);
+	if (!$validation['valid'])
+		return false;
+	$coupon = $validation['coupon'];
+	$items = $cart->get_items_total();
+	return (int)$coupon['id'] === (int)($entry['coupon_id'] ?? 0)
+		&& (int)$coupon['program_id'] === (int)$entry['program_id']
+		&& $items >= $coupon['min_order_amount']
+		&& (float)_compute_discount_amount($coupon, $items) === (float)$entry['discount_amount'];
+}
+
+/** A pending submission must still qualify, but reserves no coupon use. */
+function sales_cart_coupons_are_current($cart, $lock = false)
+{
+	foreach ($cart->applied_discounts ?? array() as $entry)
+		if ((!empty($entry['coupon_id']) || !empty($entry['coupon_code']))
+			&& !sales_cart_coupon_is_current($cart, $entry, $lock))
+			return false;
+	return true;
 }

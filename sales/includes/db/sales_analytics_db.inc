@@ -442,7 +442,7 @@ function get_margin_analysis($date_from, $date_to, $group_by = 'product')
     } elseif ($group_by == 'salesman') {
         $select = "COALESCE(sm.salesman_name, 'Unassigned') AS group_name";
         $group  = "sm.salesman_name";
-        $join   = "INNER JOIN ".TB_PREF."sales_orders so ON so.order_no = trans.order_
+        $join   = "LEFT JOIN ".TB_PREF."sales_orders so ON so.order_no = trans.order_
                     AND so.trans_type = ".ST_SALESORDER."
                    LEFT JOIN ".TB_PREF."salesman sm ON sm.salesman_code = so.salesman_code";
     } else {
@@ -452,35 +452,18 @@ function get_margin_analysis($date_from, $date_to, $group_by = 'product')
         $join   = "";
     }
 
-    $detail_join = $group_by == 'product'
-        ? ""
-        : "INNER JOIN ".TB_PREF."debtor_trans_details detail
-              ON detail.debtor_trans_no = trans.trans_no
-                AND detail.debtor_trans_type = trans.type";
-
+    // Use the historical invoice lines once in every grouping. ov_discount is
+    // signed and applies to the whole invoice, so allocate it by line value.
     $sql = "SELECT ".$select.",
-                COALESCE(SUM(trans.ov_amount + trans.ov_gst + trans.ov_freight + trans.ov_freight_tax + trans.ov_discount), 0) AS revenue,
-                COALESCE(SUM(
-                    ".($group_by == 'product' ? "
-                    detail.quantity * COALESCE(stock.material_cost + stock.labour_cost + stock.overhead_cost, 0)
-                    " : "
-                    (SELECT SUM(dtd.quantity * COALESCE(sm3.material_cost + sm3.labour_cost + sm3.overhead_cost, 0))
-                     FROM ".TB_PREF."debtor_trans_details dtd
-                     LEFT JOIN ".TB_PREF."stock_master sm3 ON sm3.stock_id = dtd.stock_id
-                     WHERE dtd.debtor_trans_no = trans.trans_no
-                       AND dtd.debtor_trans_type = trans.type)
-                    ")."
-                ), 0) AS cost
+                COALESCE(SUM(detail.quantity * (detail.unit_price - trans.tax_included * detail.unit_tax)
+                    * (1 - detail.discount_percent)
+                    * (1 + COALESCE(trans.ov_discount / NULLIF(trans.ov_amount, 0), 0))), 0) AS revenue,
+                COALESCE(SUM(detail.quantity * detail.standard_cost), 0) AS cost
             FROM ".TB_PREF."debtor_trans trans
-            $detail_join
+            INNER JOIN ".TB_PREF."debtor_trans_details detail
+                ON detail.debtor_trans_no = trans.trans_no AND detail.debtor_trans_type = trans.type
+            LEFT JOIN ".TB_PREF."stock_master stock ON stock.stock_id = detail.stock_id
             LEFT JOIN ".TB_PREF."voided v ON v.type = trans.type AND v.id = trans.trans_no
-            ".($group_by == 'product'
-                ? "LEFT JOIN ".TB_PREF."debtor_trans_details detail
-                      ON detail.debtor_trans_no = trans.trans_no
-                        AND detail.debtor_trans_type = trans.type
-                   LEFT JOIN ".TB_PREF."stock_master stock ON stock.stock_id = detail.stock_id"
-                : ""
-              )."
             ".$join."
             WHERE trans.type = ".ST_SALESINVOICE."
                 AND v.id IS NULL

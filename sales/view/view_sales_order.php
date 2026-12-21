@@ -225,6 +225,11 @@ if ($_SESSION['View']->freight_cost != 0.0)
 	label_row(_('Shipping'), price_format($_SESSION['View']->freight_cost), 'align=right colspan=6', 'nowrap align=right', 1);
 
 $sub_tot = $_SESSION['View']->get_items_total() + $_SESSION['View']->freight_cost;
+$promotion = $_SESSION['View']->get_items_total_discount();
+if ($promotion > 0) {
+	label_row(_('Promotions Discount'), price_format(-$promotion), 'align=right colspan=6', 'nowrap align=right', 1);
+	$sub_tot -= $promotion;
+}
 $display_sub_tot = price_format($sub_tot);
 
 label_row(_('Sub Total'), $display_sub_tot, 'align=right colspan=6', 'nowrap align=right', 1);

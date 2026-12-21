@@ -16,6 +16,7 @@ include_once($path_to_root.'/includes/session.inc');
 include_once($path_to_root.'/includes/date_functions.inc');
 include_once($path_to_root.'/includes/data_checks.inc');
 include_once($path_to_root.'/sales/includes/sales_db.inc');
+include_once($path_to_root.'/sales/includes/db/sales_discount_db.inc');
 include_once($path_to_root.'/taxes/tax_calc.inc');
 
 //----------------------------------------------------------------------------------------------------
@@ -123,6 +124,15 @@ function print_sales_orders() {
 		$rep->TextCol(3, 6, _('Sub-total'), -2);
 		$rep->TextCol(6, 7,	$DisplaySubTot, -2);
 		$rep->NewLine();
+		$discount_cart = new stdClass();
+		restore_cart_discount_state($discount_cart, $myrow['custom_data'] ?? null);
+		$promotion = get_cart_total_discount($discount_cart);
+		if ($promotion > 0) {
+			$SubTotal -= $promotion;
+			$rep->TextCol(3, 6, _('Promotions Discount'), -2);
+			$rep->TextCol(6, 7, number_format2(-$promotion, $dec), -2);
+			$rep->NewLine();
+		}
 		if ($myrow['freight_cost'] != 0.0) {
 			$DisplayFreight = number_format2($myrow['freight_cost'], $dec);
 			$rep->TextCol(3, 6, _('Shipping'), -2);

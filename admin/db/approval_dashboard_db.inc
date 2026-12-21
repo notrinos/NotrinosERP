@@ -73,7 +73,7 @@ function get_sql_for_approval_dashboard($user_id, $role_id, $filters = array())
 	$sql = "SELECT d.id, d.trans_type, d.reserved_trans_no, d.reference,
 			d.amount, d.currency, d.status, d.current_level,
 			d.submitted_date, d.completed_date, d.summary,
-			w.name AS workflow_name,
+			d.submitted_by, w.allow_self_approve, w.name AS workflow_name,
 			u.real_name AS submitted_by_name
 		FROM " . TB_PREF . "approval_drafts d
 		LEFT JOIN " . TB_PREF . "approval_workflows w ON w.id = d.workflow_id

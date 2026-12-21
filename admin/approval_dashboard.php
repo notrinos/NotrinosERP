@@ -64,11 +64,8 @@ $can_draft_decision = static function ($draft, string $action) use ($current_use
 		return false;
 	if ($action === 'cancel')
 		return (int)$draft['submitted_by'] === (int)$current_user_id;
-	if ($action === 'approve' && (int)$draft['submitted_by'] === (int)$current_user_id) {
-		$config = ApprovalWorkflow::getTypeConfig($draft['trans_type']);
-		if (!$draft['allow_self_approve'] || !empty($config['independent_approval']))
-			return false;
-	}
+	if ($action === 'approve' && !get_approval_workflow_service()->meetsMakerCheckerPolicy($draft))
+		return false;
 	return get_approval_workflow_service()->canActOnDraft((int)$draft['id']);
 };
 
@@ -261,9 +258,10 @@ function dashboard_action_buttons($row)
 	if ((int)$row['status'] !== APPROVAL_STATUS_PENDING)
 		return '-';
 
-	return button('ApproveRow' . $row['id'], _('Approve'), _('Approve this draft'), ICON_OK, 'process')
-		. ' '
-		. button('RejectRow' . $row['id'], _('Reject'), _('Reject this draft'), ICON_CANCEL, 'cancel')
+	$approve = get_approval_workflow_service()->meetsMakerCheckerPolicy($row)
+		? button('ApproveRow' . $row['id'], _('Approve'), _('Approve this draft'), ICON_OK, 'process') . ' '
+		: '';
+	return $approve . button('RejectRow' . $row['id'], _('Reject'), _('Reject this draft'), ICON_CANCEL, 'cancel')
 		. ' '
 		. button('DelegateRow' . $row['id'], _('Delegate'), _('Delegate this draft to another approver'), ICON_ALLOC, '');
 }

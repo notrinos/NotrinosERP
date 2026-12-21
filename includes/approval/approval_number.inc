@@ -19,6 +19,22 @@
 	prevent number conflicts with normal transaction flow.
 ***********************************************************************/
 
+/** Reserve independently of a source row that already exists and may return for another decision. */
+function next_source_decision_number($type, $source_id)
+{
+	$last = $source_id;
+	foreach (array('SELECT id FROM '.TB_PREF.'voided WHERE type='.$type.' ORDER BY id DESC LIMIT 1 FOR UPDATE',
+		'SELECT reserved_trans_no FROM '.TB_PREF.'approval_drafts WHERE trans_type='.$type
+			.' ORDER BY reserved_trans_no DESC, id DESC LIMIT 1 FOR UPDATE') as $sql) {
+		$result = db_query($sql);
+		if (!$result)
+			return false;
+		if ($row = db_fetch_row($result))
+			$last = max($last, (int)$row[0]);
+	}
+	return $last < 2147483647 ? $last + 1 : false;
+}
+
 /**
  * Reserve the next transaction number for an approval draft.
  *
@@ -62,6 +78,29 @@ function reserve_approval_trans_number($trans_type, $context = array())
 		$native_reference = $row['reference'];
 	}
 	$native_number = null;
+	// Commission entries have a native key and no reference column or refline.
+	if (defined('ST_SALES_COMMISSION') && (int)$trans_type === ST_SALES_COMMISSION && isset($context['entry_id'])) {
+		$id = $context['entry_id'];
+		if (!is_int($id) || $id <= 0 || empty($GLOBALS['transaction_level']))
+			return false;
+		$result = db_query('SELECT id FROM '.TB_PREF.'sales_commission_entries WHERE id='.$id
+			." AND status='calculated' FOR UPDATE");
+		if (!$result || !db_fetch_row($result) || has_pending_sales_commission_approval($id, true))
+			return false;
+		$native_reference = 'COM-'.$id;
+		$native_number = next_source_decision_number(ST_SALES_COMMISSION, $id);
+	}
+	if (defined('ST_PURCHMATCHEXCEPTION') && (int)$trans_type === ST_PURCHMATCHEXCEPTION && isset($context['exception_id'])) {
+		$id = $context['exception_id'];
+		if (!is_int($id) || $id <= 0 || empty($GLOBALS['transaction_level']))
+			return false;
+		$result = db_query('SELECT id FROM '.TB_PREF.'purch_matching_exceptions WHERE id='.$id
+			." AND status='open' FOR UPDATE");
+		if (!$result || !db_fetch_row($result) || has_pending_matching_exception_approval($id, true))
+			return false;
+		$native_reference = 'PME-'.$id;
+		$native_number = next_source_decision_number(ST_PURCHMATCHEXCEPTION, $id);
+	}
 	// The RMA is already numbered. Reserve a workflow number but retain its native reference.
 	if (defined('ST_SALESRETURN') && (int)$trans_type === ST_SALESRETURN && isset($context['rma_id'])) {
 		if (empty($GLOBALS['transaction_level']) || !is_int($context['rma_id']) || $context['rma_id'] <= 0)

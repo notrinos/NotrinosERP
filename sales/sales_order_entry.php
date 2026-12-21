@@ -567,6 +567,10 @@ function can_process() {
 	if (!db_has_currency_rates($_SESSION['Items']->customer_currency, $_POST['OrderDate']))
 		return false;
 	
+	if (!$_SESSION['Items']->trans_no && !sales_cart_coupons_are_current($_SESSION['Items'])) {
+		display_error(_('The coupon no longer qualifies. Remove it or apply a valid coupon before saving.'));
+		return false;
+	}
 	if ($_SESSION['Items']->get_items_total() < 0) {
 		display_error('Invoice total amount cannot be less than zero.');
 		return false;
@@ -662,6 +666,9 @@ if (isset($_POST['ProcessOrder']) && can_process()) {
 		}
 		set_focus('ref');
 	}
+	elseif ($ret == -4) {
+		display_error(_('The coupon no longer qualifies. Remove it or apply a valid coupon before saving.'));
+	}
 	elseif ($ret == -3) {
 		display_error(_('Financial or warranty provision validation failed. No document changes were saved. Review its accounts, tracking values and retained provision history.'));
 	}
@@ -722,6 +729,15 @@ function check_item_data() {
 	elseif (isset($_POST['LineNo']) && isset($_SESSION['Items']->line_items[$_POST['LineNo']]) && !check_num('qty', $_SESSION['Items']->line_items[$_POST['LineNo']]->qty_done)) {
 		display_field_error('qty', _('You attempting to make the quantity ordered a quantity less than has already been delivered. The quantity delivered cannot be modified retrospectively.'));
 		return false;
+	}
+
+	// Only replace the automatic suggestion. Preserve a negotiated unit price.
+	$order = $_SESSION['Items'];
+	if (get_company_pref('use_advanced_pricelists')) {
+		$line = $order->line_items[get_post('LineNo', -1)] ?? null;
+		$old_qty = $line ? $line->quantity : 1;
+		if (input_num('qty') != $old_qty && input_num('price') == sales_entry_unit_price($order, get_post('stock_id'), $old_qty))
+			$_POST['price'] = price_format(sales_entry_unit_price($order, get_post('stock_id'), input_num('qty')));
 	}
 
 	$cost_home = get_unit_cost(get_post('stock_id'));
@@ -848,7 +864,7 @@ function handle_checkout_scan(Cart $order) {
 		display_error(_('No active sales item matches this code.'));
 		return;
 	}
-	$price = get_kit_price($code, $order->customer_currency, $order->sales_type, $order->price_factor, get_post('OrderDate'));
+	$price = sales_entry_unit_price($order, $code, 1);
 	if ($price <= 0) {
 		display_error(_('This item has no positive checkout price. Use the item line to enter its price.'));
 		return;

@@ -17,6 +17,22 @@ $serial_batch_db_path = $path_to_root . '/inventory/includes/db/serial_batch_db.
 if (file_exists($serial_batch_db_path))
 	include_once($serial_batch_db_path);
 
+/**
+ * Quote the item in the customer's currency at the selected quantity.
+ * Keep kit distribution and the standard fallback independent of the rule.
+ */
+function sales_entry_unit_price($order, $stock_id, $quantity)
+{
+	$date = get_post('OrderDate', $order->document_date);
+	if ($order->customer_id > 0 && $stock_id !== '' && get_company_pref('use_advanced_pricelists')) {
+		$quote = compute_pricelist_price($stock_id, $quantity, $order->customer_id,
+			$order->Branch, $order->sales_type, $order->customer_currency, $date);
+		if ($quote['source'] === 'pricelist')
+			return round2($quote['price'], user_price_dec());
+	}
+	return get_kit_price($stock_id, $order->customer_currency, $order->sales_type, $order->price_factor, $date);
+}
+
 function add_to_order(&$order, $new_item, $new_item_qty, $price, $discount, $description='') {
 	// calculate item price to sum of kit element prices factor for value distribution over all exploded kit items
 	$std_price = get_kit_price($new_item, $order->customer_currency, $order->sales_type, $order->price_factor, get_post('OrderDate'), true);
@@ -385,7 +401,8 @@ function display_order_header(&$order, $editable, $date_text) {
 				}
 				// change prices if necessary
 				// what about discount in template case?
-				if ($old_order->customer_currency != $order->customer_currency)
+				if ($old_order->customer_currency != $order->customer_currency
+					|| (get_company_pref('use_advanced_pricelists') && ($old_order->customer_id != $order->customer_id || $old_order->Branch != $order->Branch)))
 					$change_prices = 1;
 				
 				if ($old_order->sales_type != $order->sales_type) {
@@ -474,7 +491,8 @@ function display_order_header(&$order, $editable, $date_text) {
 
 		date_row($date_text, 'OrderDate', _('Date of order receive'), $order->trans_no==0, 0, 0, 0, null, true);
 		if (isset($_POST['_OrderDate_changed']) || list_updated('payment')) {
-			if (!is_company_currency($order->customer_currency) && (get_base_sales_type() > 0))
+			if ((!is_company_currency($order->customer_currency) && (get_base_sales_type() > 0))
+				|| (isset($_POST['_OrderDate_changed']) && get_company_pref('use_advanced_pricelists')))
 				$change_prices = 1;
 			
 			$Ajax->activate('_ex_rate');
@@ -529,7 +547,7 @@ function display_order_header(&$order, $editable, $date_text) {
 	if ($change_prices != 0) {
 		foreach ($order->line_items as $line_no=>$item) {
 			$line = &$order->line_items[$line_no];
-			$line->price = get_kit_price($line->stock_id, $order->customer_currency, $order->sales_type, $order->price_factor, get_post('OrderDate'));
+			$line->price = sales_entry_unit_price($order, $line->stock_id, $line->quantity);
 		}
 		$Ajax->activate('items_table');
 	}
@@ -633,7 +651,7 @@ function sales_order_item_controls(&$order, &$rowcounter, $line_no=-1) {
 			$dec = $item_info['decimals'];
 		}
 		$_POST['qty'] = number_format2(1, $dec);
-		$price = get_kit_price($_POST['stock_id'], $order->customer_currency, $order->sales_type, $order->price_factor, get_post('OrderDate'));
+		$price = sales_entry_unit_price($order, $_POST['stock_id'], 1);
 		$_POST['price'] = price_format($price);
 		// default to the customer's discount %
 		$_POST['Disc'] = percent_format($order->default_discount * 100);

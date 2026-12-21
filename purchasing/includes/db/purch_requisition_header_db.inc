@@ -88,8 +88,15 @@ function write_purch_requisition_header($operation, $key, $data)
                 if ($data['custom_data'] === null) $data['custom_data'] = $old['custom_data'];
                 // A disabled/omitted page selector is not an explicit clear.
                 // Direct callers retain the native explicit zero-clear contract.
-                foreach (array('dimension_id','dimension2_id') as $field)
-                    if ($data[$field] === null) $data[$field] = $old[$field];
+                foreach (array(1=>'dimension_id', 2=>'dimension2_id') as $axis=>$field) {
+                    if ($data[$field] !== null) continue;
+                    $data[$field] = $old[$field];
+                    if (is_array($data['classification_intents'] ?? null) && !isset($data['classification_intents'][$axis])) {
+                        $stored = purchasing_classification_load_header_intents(ST_PURCHREQUISITION, $identity);
+                        if (!isset($stored[$axis])) { cancel_transaction(); return false; }
+                        $data['classification_intents'][$axis] = $stored[$axis];
+                    }
+                }
             }
             hook_invoke_all('purch_requisition_before_save', $data);
             if (purch_requisition_header_context() !== $context || !purch_requisition_header_values_valid($data)

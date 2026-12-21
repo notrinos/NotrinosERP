@@ -590,9 +590,7 @@ class ApprovalWorkflow {
 
 		// Registration may require an independent checker even if legacy setup
 		// permits self approval. Keep the policy default for other families.
-		$config = self::getTypeConfig($draft['trans_type']);
-		if ((!$draft['allow_self_approve'] || ($config && !empty($config['independent_approval'])))
-			&& (int)$draft['submitted_by'] === $this->user_id) {
+		if (!$this->meetsMakerCheckerPolicy($draft)) {
 			cancel_transaction();
 			return array('status' => 'error', 'trans_no' => null, 'message' => _('You cannot approve your own submission.'));
 		}
@@ -1105,6 +1103,15 @@ class ApprovalWorkflow {
 		}
 
 		return false;
+	}
+
+	/** Apply the same independence rule to the approval control and the locked decision. */
+	public function meetsMakerCheckerPolicy($draft)
+	{
+		if ((int)$draft['submitted_by'] !== (int)$this->user_id)
+			return true;
+		$config = self::getTypeConfig($draft['trans_type']);
+		return !empty($draft['allow_self_approve']) && empty($config['independent_approval']);
 	}
 
 	/**

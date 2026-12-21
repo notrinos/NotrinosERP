@@ -603,17 +603,20 @@ function get_sales_commission_entry($entry_id)
  * @param int $entry_id
  * @return bool
  */
-function has_pending_sales_commission_approval($entry_id)
+function has_pending_sales_commission_approval($entry_id, $lock = false)
 {
-    $sql = "SELECT id FROM " . TB_PREF . "approval_drafts
-        WHERE trans_type = " . ST_SALES_COMMISSION . "
-            AND status = " . APPROVAL_STATUS_PENDING . "
-            AND draft_data LIKE " . db_escape('%\"entry_id\":' . (int)$entry_id . '%') . "
-        ORDER BY id DESC
-        LIMIT 1";
-
+    $sql = "SELECT draft_data FROM ".TB_PREF."approval_drafts
+        WHERE trans_type = ".ST_SALES_COMMISSION." AND status = ".APPROVAL_STATUS_PENDING
+        ." ORDER BY id".($lock ? " FOR UPDATE" : "");
     $result = db_query($sql, 'Cannot check pending commission approval draft');
-    return (bool)db_fetch($result);
+    if (!$result)
+        return true;
+    while ($row = db_fetch($result)) {
+        $data = get_approval_workflow_service()->decodeStoredDraftData($row['draft_data']);
+        if (!$data || (int)($data['entry_id'] ?? 0) === (int)$entry_id)
+            return true;
+    }
+    return false;
 }
 
 /**
@@ -682,6 +685,7 @@ function submit_sales_commission_entry_for_core_approval($entry_id)
         $draft_data,
         $approval_amount,
         array(
+            'entry_id' => (int)$entry['id'],
             'summary' => sprintf(_('Sales Commission Entry #%d'), (int)$entry['id']),
             'currency' => get_company_pref('curr_default')
         )

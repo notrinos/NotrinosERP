@@ -168,11 +168,11 @@ while ($row = db_fetch($result)) {
 
     if ($row['status'] === 'open' && !$pending_core_approval) {
         echo "<td nowrap>";
-        submit('Approve' . $row['id'], _('Approve'), false, _('Approve exception'));
+        submit('Approve' . $row['id'], _('Approve'), true, _('Approve exception'));
         echo '&nbsp;';
-        submit('Reject' . $row['id'], _('Reject'), false, _('Reject exception'));
+        submit('Reject' . $row['id'], _('Reject'), true, _('Reject exception'));
         echo '&nbsp;';
-        submit('Resolve' . $row['id'], _('Resolve'), false, _('Mark as resolved'));
+        submit('Resolve' . $row['id'], _('Resolve'), true, _('Mark as resolved'));
         echo "</td>";
     } else
         label_cell('');

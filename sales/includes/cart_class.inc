@@ -352,6 +352,14 @@ class Cart {
         foreach($original->line_items as $index=>$line)$original->line_items[$index]=clone $line;
         try {
 		begin_transaction(); // prevents partial database changes in case of direct delivery/invoice
+		// Serialize competing redemptions before either quote reads its next document number.
+		if ($this->trans_type == ST_SALESQUOTE && !$this->trans_no && !empty($this->applied_discounts)) {
+			require_once __DIR__.'/db/sales_discount_db.inc';
+			if (!sales_cart_coupons_are_current($this, true)) {
+				cancel_transaction();
+				return -4;
+			}
+		}
 		$classification_source = in_array($this->trans_type, array(ST_SALESORDER, ST_SALESQUOTE), true);
 		if ($this->reference != 'auto' && $this->trans_no == 0 && !is_new_reference($this->reference, $this->trans_type)) {
 			if (!empty($SysPrefs->prefs['ref_no_auto_increase']))

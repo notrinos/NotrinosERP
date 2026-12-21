@@ -380,6 +380,8 @@ function get_sales_draft_amount($draft_data)
 		}
 	}
 	$total += isset($draft_data['freight_cost']) ? (float)$draft_data['freight_cost'] : 0;
+	foreach ($draft_data['sales_discount_state']['applied_discounts'] ?? array() as $promotion)
+		$total -= (float)$promotion['discount_amount'];
 
 	return $total;
 }
@@ -449,6 +451,13 @@ function render_sales_draft($draft_data)
 			$html .= '<td align="right">' . number_format((float)$draft_data['freight_cost'], 2) . '</td></tr>';
 		}
 
+		// Keep the policy threshold on the original amount, and show what the customer owes.
+		$net_total = get_sales_draft_amount($draft_data);
+		if ($grand_total > $net_total) {
+			$html .= '<tr><td colspan="5">' . _('Promotions Discount') . '</td>';
+			$html .= '<td align="right">' . number_format($net_total - $grand_total, 2) . '</td></tr>';
+			$grand_total = $net_total;
+		}
 		$html .= '<tr><td colspan="5"><b>' . _('Total') . '</b></td>';
 		$html .= '<td align="right"><b>' . number_format($grand_total, 2) . '</b></td></tr>';
 		$html .= '</table>';

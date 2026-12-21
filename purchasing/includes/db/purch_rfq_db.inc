@@ -929,6 +929,8 @@ function add_rfq_item($rfq_id, $stock_id, $quantity, $target_price, $specificati
 			purchasing_classification_capture_document_line(ST_PURCHRFQ, (int)$rfq_id,
 				array('id' => $item_id, 'stock_id' => $stock_id, 'quantity' => $quantity),
 				$classification_intents);
+		// Classification may issue other inserts. Publish the RFQ line to the enclosing writer.
+		if (!db_preserve_insert_id($item_id)) return false;
 		return $item_id;
 	});
 }
@@ -1793,8 +1795,12 @@ function create_rfq_from_requisition($requisition_id, $supplier_ids = array(), $
             if (count($snapshot[$key]) !== 1) throw new RuntimeException('Requisition supplier is unavailable.');
         }
         $description = sprintf(_('Created from Purchase Requisition %s'), $requisition['reference']);
+        // Do not propose a response deadline later than the approved delivery date.
+        $deadline = get_default_purch_rfq_deadline_date(date2sql(Today()));
+        if (!empty($requisition['required_date']) && $requisition['required_date'] < $deadline)
+            $deadline = $requisition['required_date'];
         $rfq_id = add_purch_rfq('standard', $description,
-            get_default_purch_rfq_deadline_date(date2sql(Today())), (int)$requisition_id,
+            $deadline, (int)$requisition_id,
             $requisition['notes'] ? $requisition['notes'] : '', '', $requisition['location'],
             $requisition['required_date'], '', null, (int)$requisition['dimension_id'],
             (int)$requisition['dimension2_id'], '', date2sql(Today()), array('created_from_requisition'=>1));
