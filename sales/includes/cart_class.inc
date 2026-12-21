@@ -354,7 +354,7 @@ class Cart {
 		begin_transaction(); // prevents partial database changes in case of direct delivery/invoice
 		// Serialize competing redemptions before either quote reads its next document number.
 		if ($this->trans_type == ST_SALESQUOTE && !$this->trans_no && !empty($this->applied_discounts)) {
-			require_once __DIR__.'/db/sales_discount_db.inc';
+			require_once($GLOBALS['path_to_root'].'/sales/includes/db/sales_discount_db.inc');
 			if (!sales_cart_coupons_are_current($this, true)) {
 				cancel_transaction();
 				return -4;

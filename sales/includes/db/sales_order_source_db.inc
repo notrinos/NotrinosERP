@@ -32,7 +32,7 @@ function prepare_native_sales_order($cart)
         || !method_exists($cart,'is_current_company') || !$cart->is_current_company() || (int)$cart->trans_type!==ST_SALESORDER
         || $cart->trans_no!=0 || !is_array($cart->line_items) || !$cart->line_items)throw new RuntimeException('Current Sales order entry is unavailable.');
     if (!empty($cart->applied_discounts)) {
-        require_once __DIR__.'/sales_discount_db.inc';
+        require_once($GLOBALS['path_to_root'].'/sales/includes/db/sales_discount_db.inc');
         if (!sales_cart_coupons_are_current($cart, true))
             throw new RuntimeException('The reviewed coupon no longer qualifies.');
     }
