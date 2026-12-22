@@ -844,3 +844,107 @@ function sales_cart_coupons_are_current($cart, $lock = false)
 			return false;
 	return true;
 }
+
+
+/**
+ * Split the saved promotion by net merchandise value. Keep freight and tax out
+ * of the ratio. The last posting takes the actual unallocated minor units.
+ */
+function sales_promotion_share($approved, $basis, $portion, $remaining, $used, $precision)
+{
+	$balance = round($approved - $used, $precision);
+	if ($basis <= 0 || $portion <= 0 || $balance <= 0)
+		return 0;
+	if ($remaining - $portion < 0.00000001)
+		return $balance;
+	return min($balance, round($approved * $portion / $basis, $precision));
+}
+
+/**
+ * Read each source independently, including for a combined delivery invoice.
+ * Only the posting path locks the source. Re-edits exclude their old quantities
+ * and amounts. Voided documents have zero quantity and zero header discount.
+ */
+function sales_fulfillment_discounts($cart, $type, $lock = false)
+{
+	$entries = array();
+	if (empty($cart->src_docs) || ($type == ST_SALESINVOICE && $cart->is_prepaid()))
+		return $entries;
+
+	$order = $type == ST_CUSTDELIVERY;
+	$parent = get_parent_type($type);
+	$numbers = is_array($cart->src_docs) ? array_keys($cart->src_docs) : array($cart->src_docs);
+	sort($numbers, SORT_NUMERIC);
+	$current = is_array($cart->trans_no) ? key($cart->trans_no) : $cart->trans_no;
+	$quantities = array();
+	foreach ($cart->line_items as $line) {
+		$id = (int)$line->src_id;
+		$quantities[$id] = ($quantities[$id] ?? 0) + $line->qty_dispatched;
+	}
+	$suffix = $lock ? ' FOR UPDATE' : '';
+	foreach ($numbers as $number) {
+		$number = (int)$number;
+		$sql = $order
+			? 'SELECT custom_data FROM '.TB_PREF.'sales_orders WHERE trans_type='.$parent.' AND order_no='.$number
+			: 'SELECT ov_discount FROM '.TB_PREF.'debtor_trans WHERE type='.$parent.' AND trans_no='.$number;
+		$row = db_fetch(db_query($sql.' AND debtor_no='.(int)$cart->customer_id.$suffix, 'Could not read promotion source'));
+		if (!$row)
+			continue;
+		if ($order) {
+			$source = new stdClass();
+			restore_cart_discount_state($source, $row['custom_data']);
+			$approved = get_cart_total_discount($source);
+		} else {
+			$approved = -(float)$row['ov_discount'];
+		}
+		if ($approved <= 0)
+			continue;
+
+		$sql = 'SELECT id, quantity, unit_price, discount_percent FROM '.TB_PREF.($order
+			? 'sales_order_details WHERE trans_type='.$parent.' AND order_no='.$number
+			: 'debtor_trans_details WHERE debtor_trans_type='.$parent.' AND debtor_trans_no='.$number);
+		$rows = db_query($sql.' ORDER BY id'.$suffix, 'Could not read promotion lines');
+		$basis = $portion = $used = 0;
+		$prices = array();
+		while ($line = db_fetch($rows)) {
+			$id = (int)$line['id'];
+			$price = $line['unit_price'] * (1 - $line['discount_percent']);
+			if ($price <= 0 || $line['quantity'] <= 0)
+				continue;
+			$prices[$id] = $price;
+			$basis += $price * $line['quantity'];
+			$portion += $price * ($quantities[$id] ?? 0);
+		}
+		if (!$prices || $portion <= 0)
+			continue;
+
+		$rows = db_query('SELECT h.trans_no,h.ov_discount,h.custom_data,d.src_id,d.quantity FROM '
+			.TB_PREF.'debtor_trans_details d JOIN '.TB_PREF.'debtor_trans h ON h.type=d.debtor_trans_type
+			AND h.trans_no=d.debtor_trans_no WHERE h.type='.(int)$type.' AND h.debtor_no='.(int)$cart->customer_id
+			.' AND h.trans_no<>'.(int)$current.' AND d.quantity>0 AND d.src_id IN ('.implode(',', array_keys($prices)).')'
+			.$suffix, 'Could not reconcile prior promotion allocations');
+		$remaining = $basis;
+		$seen = array();
+		while ($prior = db_fetch($rows)) {
+			$remaining -= $prior['quantity'] * $prices[$prior['src_id']];
+			if (isset($seen[$prior['trans_no']]))
+				continue;
+			$seen[$prior['trans_no']] = true;
+			if ($type == ST_SALESINVOICE) {
+				$previous = new stdClass();
+				restore_cart_discount_state($previous, $prior['custom_data']);
+				foreach ($previous->applied_discounts as $allocation)
+					if (($allocation['delivery_no'] ?? 0) == $number)
+						$used += $allocation['discount_amount'];
+			} else {
+				$used -= $prior['ov_discount'];
+			}
+		}
+		$share = sales_promotion_share($approved, $basis, $portion, $remaining, $used, user_price_dec());
+		if ($share > 0)
+			$entries[] = array('name'=>_('Promotion discount'), 'reward_type'=>'fixed_discount',
+				'discount_amount'=>$share, 'coupon_code'=>'', 'program_id'=>0, 'coupon_id'=>0,
+				'delivery_no'=>$type == ST_SALESINVOICE ? $number : 0);
+	}
+	return $entries;
+}

@@ -51,7 +51,7 @@
  * @param string|null $rule_type         Filter by rule type (null = all)
  * @return array List of suggestion arrays
  */
-function evaluate_replenishment_rules($warehouse_loc_code = null, $rule_type = null) {
+function evaluate_replenishment_rules($warehouse_loc_code = null, $rule_type = null, $include_near = false) {
 	$suggestions = array();
 
 	// Get all active rules matching filters
@@ -62,10 +62,10 @@ function evaluate_replenishment_rules($warehouse_loc_code = null, $rule_type = n
 
 		switch ($rule['rule_type']) {
 			case 'min_max':
-				$rule_suggestions = evaluate_min_max_rule($rule);
+				$rule_suggestions = evaluate_min_max_rule($rule, $include_near);
 				break;
 			case 'reorder_point':
-				$rule_suggestions = evaluate_reorder_point_rule($rule);
+				$rule_suggestions = evaluate_reorder_point_rule($rule, $include_near);
 				break;
 			case 'mto':
 				$rule_suggestions = evaluate_mto_rule($rule);
@@ -94,7 +94,7 @@ function evaluate_replenishment_rules($warehouse_loc_code = null, $rule_type = n
  * Evaluate a Min/Max rule.
  *
  * Trigger: on_hand < min_qty
- * Quantity: max_qty - on_hand
+ * Quantity: max_qty - on_hand - incoming
  *
  * If the rule targets a specific item, check that item only.
  * If the rule targets a category, check all items in that category at the warehouse.
@@ -102,7 +102,7 @@ function evaluate_replenishment_rules($warehouse_loc_code = null, $rule_type = n
  * @param array $rule Rule row from DB
  * @return array List of suggestions
  */
-function evaluate_min_max_rule($rule) {
+function evaluate_min_max_rule($rule, $include_near = false) {
 	$suggestions = array();
 	$items = get_rule_target_items($rule);
 
@@ -114,11 +114,16 @@ function evaluate_min_max_rule($rule) {
 
 		$effective_stock = $on_hand + $incoming;
 
-		if ($effective_stock < (float)$rule['min_qty']) {
-			$suggested_qty = (float)$rule['max_qty'] - $on_hand;
+		$minimum = (float)$rule['min_qty'];
+		if ($include_near && $minimum > 0 && $effective_stock >= $minimum && $effective_stock <= $minimum * 1.2) {
+			$suggestions[] = build_suggestion($rule, $item, array(
+				'current_qty' => $on_hand, 'incoming_qty' => $incoming,
+				'reason' => _('Projected stock is near the minimum.')));
+		} elseif ($effective_stock < $minimum) {
+			$suggested_qty = (float)$rule['max_qty'] - $effective_stock;
 
 			if ($suggested_qty > 0) {
-				$priority = calculate_priority($on_hand, (float)$rule['min_qty'], (float)$rule['safety_stock']);
+				$priority = calculate_priority($effective_stock, (float)$rule['min_qty'], (float)$rule['safety_stock']);
 
 				$suggestions[] = build_suggestion($rule, $item, array(
 					'current_qty' => $on_hand,
@@ -145,7 +150,7 @@ function evaluate_min_max_rule($rule) {
  * @param array $rule Rule row from DB
  * @return array List of suggestions
  */
-function evaluate_reorder_point_rule($rule) {
+function evaluate_reorder_point_rule($rule, $include_near = false) {
 	$suggestions = array();
 	$items = get_rule_target_items($rule);
 
@@ -160,11 +165,15 @@ function evaluate_reorder_point_rule($rule) {
 		$safety = (float)$rule['safety_stock'];
 		$reorder_point = (float)$rule['reorder_qty'] + $safety;
 
-		if ($available <= $reorder_point) {
+		if ($include_near && $available > $reorder_point && $available <= $reorder_point * 1.2) {
+			$suggestions[] = build_suggestion($rule, $item, array(
+				'current_qty' => $on_hand, 'incoming_qty' => $incoming, 'outgoing_qty' => $outgoing,
+				'reason' => _('Projected stock is near the reorder point.')));
+		} elseif ($available <= $reorder_point) {
 			$suggested_qty = (float)$rule['reorder_qty'];
 			if ($rule['max_qty'] > 0) {
 				// Cap at max if set
-				$suggested_qty = min($suggested_qty, (float)$rule['max_qty'] - $on_hand);
+				$suggested_qty = min($suggested_qty, (float)$rule['max_qty'] - $available);
 			}
 
 			if ($suggested_qty > 0) {
@@ -488,6 +497,9 @@ function build_suggestion($rule, $item, $overrides) {
 		'supply_warehouse'    => $rule['supply_warehouse'],
 		'preferred_supplier'  => $rule['preferred_supplier'],
 		'auto_execute'        => (int)$rule['auto_execute'],
+		'min_qty'             => (float)($rule['min_qty'] ?? 0),
+		'reorder_qty'         => (float)($rule['reorder_qty'] ?? 0),
+		'safety_stock'        => (float)($rule['safety_stock'] ?? 0),
 		'current_qty'         => 0,
 		'incoming_qty'        => 0,
 		'outgoing_qty'        => 0,

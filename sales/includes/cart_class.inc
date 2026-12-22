@@ -894,6 +894,17 @@ class Cart {
 		return $breakdown;
 	}
 
+	/** Allocate a source discount without redeeming its coupon again. */
+	function fulfillment_discount($lock = false)
+	{
+		require_once __DIR__.'/db/sales_discount_db.inc';
+		if ($this->src_docs && !($this->trans_type == ST_SALESINVOICE && $this->is_prepaid())) {
+			$this->applied_discounts = sales_fulfillment_discounts($this, $this->trans_type, $lock);
+			$this->coupon_code = '';
+		}
+		return $this->get_items_total_discount();
+	}
+
 	/**
 	 * Get the total discount amount from all entries in $applied_discounts.
 	 *

@@ -227,7 +227,9 @@ if ($myrow['ov_freight'] != 0.0) {
 $tax_items = get_trans_tax_details(ST_SALESINVOICE, $trans_id);
 display_customer_trans_tax_details($tax_items, 6);
 
-$display_total = price_format($myrow['ov_freight']+$myrow['ov_gst']+$myrow['ov_amount']+$myrow['ov_freight_tax']);
+if ($myrow['ov_discount'])
+	label_row(_('Promotion discount'), price_format($myrow['ov_discount']), 'colspan=6 align=right', 'nowrap align=right');
+$display_total = price_format($myrow['ov_discount']+$myrow['ov_freight']+$myrow['ov_gst']+$myrow['ov_amount']+$myrow['ov_freight_tax']);
 
 label_row(_('TOTAL INVOICE'), $display_total, 'colspan=6 align=right', 'nowrap align=right');
 if ($myrow['prep_amount'])

@@ -570,7 +570,10 @@ label_row(_('Sub-total'), $display_sub_total, "colspan=$colspan align=right","al
 $taxes = $_SESSION['Items']->get_taxes(input_num('ChargeFreightCost'));
 $tax_total = display_edit_tax_items($taxes, $colspan, $_SESSION['Items']->tax_included);
 
-$display_total = price_format(($inv_items_total + input_num('ChargeFreightCost') + $tax_total));
+$promotion = $_SESSION['Items']->fulfillment_discount();
+if ($promotion)
+	label_row(_('Promotion discount'), price_format(-$promotion), "colspan=$colspan align=right", "align=right");
+$display_total = price_format(($inv_items_total + input_num('ChargeFreightCost') + $tax_total - $promotion));
 
 label_row(_('Amount Total'), $display_total, "colspan=$colspan align=right","align=right");
 

@@ -736,6 +736,7 @@ function void_supp_invoice($type, $type_no) {
 							return db_query($sql, 'a purchase order details record could not be updated. This receipt of goods has not been processed ')
 								&& db_query($grn_sql, 'a grn item record could not be updated');
 						});
+					\Notrinos\Warehouse\MaterialPurchaseReceipts::reconcile($grn['purch_order_no']);
 				}
 				else {
 					$diff = get_diff_in_home_currency($grn['supplier_id'], $old_date, sql2date($trans['tran_date']), $old[2], $details_row['FullUnitPrice']);
@@ -819,6 +820,7 @@ function remove_not_invoice_item($id) {
 				&& db_query($grn_sql, 'The quantity invoiced off the items received record could not be updated');
 		});
 
+	\Notrinos\Warehouse\MaterialPurchaseReceipts::reconcile($grn['purch_order_no']);
 	update_average_material_cost($grn['supplier_id'], $myrow['item_code'], $myrow['unit_price'], -$myrow['QtyOstdg'], Today());
 
 	$price = $myrow['unit_price'];

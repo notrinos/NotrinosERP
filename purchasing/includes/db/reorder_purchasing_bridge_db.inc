@@ -179,16 +179,21 @@ function get_items_needing_reorder_by_supplier($location = '')
  *
  * @return resource Rows with stock_id, description and units, by item code
  */
-function get_items_without_reorder_rule()
+function get_items_without_reorder_rule($location = '')
 {
 	$no_rule_sql = "SELECT stock.stock_id, stock.description, stock.units
 	FROM " . TB_PREF . "stock_master stock
 	WHERE stock.inactive = 0
 	AND stock.mb_flag <> 'D'
-	AND stock.stock_id NOT IN (
-		SELECT DISTINCT rule.stock_id
-		FROM " . TB_PREF . "wh_replenishment_rules rule
-		WHERE rule.stock_id IS NOT NULL AND rule.stock_id <> ''
+	AND NOT EXISTS (
+		SELECT 1 FROM " . TB_PREF . "wh_replenishment_rules rule
+		WHERE rule.active=1 " . ($location !== '' ? 'AND rule.warehouse_loc_code='.db_escape($location) : '') . "
+		AND (rule.stock_id = stock.stock_id OR (COALESCE(rule.stock_id,'') = '' AND (
+			rule.category_id = stock.category_id OR (COALESCE(rule.category_id,0) = 0 AND EXISTS (
+				SELECT 1 FROM " . TB_PREF . "stock_moves movement
+				WHERE movement.stock_id=stock.stock_id AND movement.loc_code=rule.warehouse_loc_code
+			))
+		)))
 	)
 	ORDER BY stock.stock_id";
 	return db_query($no_rule_sql, 'could not get items with no reorder rule');

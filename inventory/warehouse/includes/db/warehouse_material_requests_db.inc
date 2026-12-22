@@ -587,6 +587,7 @@ function prepare_material_request_purchase_order($request_id, $supplier_id, $ord
 	$cart->delivery_address = $location['delivery_address'] !== '' ? $location['delivery_address'] : $location['location_name'];
 	$cart->Comments = sprintf(_('Created from Material Request %s'), format_material_request_no($mr['request_no']));
 	get_supplier_details_to_order($cart, (int)$supplier_id, true);
+	$cart->dimension = $cart->dimension2 = 0;
 	$cart->reference = 'auto';
 	$line_query = 'SELECT line.*, item.description AS item_description, item.units AS item_units,
 		item.editable AS item_editable, item.tax_type_id AS item_tax_type, tax.name AS item_tax_name,
@@ -642,7 +643,7 @@ function write_material_request_purchase_order($snapshot, $approval_draft_id = 0
 	$intent = json_decode(json_encode($cart), true);
 	if (!is_array($intent) || json_last_error() !== JSON_ERROR_NONE)
 		throw new RuntimeException('Material purchase intent could not be encoded.');
-	$po_no = add_po($cart, $approval_draft_id);
+	$po_no = add_po($cart, $approval_draft_id, false, $intent);
 	if (!$po_no || !$cart->is_current_company()
 		|| !$_SESSION['wa_current_user']->can_access('SA_MATERIALREQUEST')
 		|| !$_SESSION['wa_current_user']->can_access('SA_PURCHASEORDER'))

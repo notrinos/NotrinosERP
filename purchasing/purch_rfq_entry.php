@@ -429,7 +429,8 @@ if ($rfq_header_save_failed && can_save_purchase_rfq_header()) {
 			$created_date,
 			null,
 			$rfq_error_message,
-			$header_intents
+			$header_intents,
+			$_POST['rfq_revision'] ?? ''
 		)) {
 			$rfq_header_save_failed = false;
 			display_notification(_('Purchase RFQ has been updated.'));
@@ -747,6 +748,10 @@ if ($editable) {
 end_outer_table();
 
 hidden('selected_id', $selected_id);
+if ($rfq && $editable) {
+	$revision = $rfq_header_save_failed ? ($_POST['rfq_revision'] ?? '') : purch_rfq_header_revision($rfq);
+	hidden('rfq_revision', is_string($revision) && preg_match('/^[a-f0-9]{64}$/D', $revision) ? $revision : '');
+}
 
 if ($editable) {
 	if ($rfq)

@@ -137,6 +137,11 @@ function print_deliveries() {
 			$rep->TextCol(3, 6, _('Sub-total'), -2);
 			$rep->TextCol(6, 7,	$DisplaySubTot, -2);
 			$rep->NewLine();
+			if ($myrow['ov_discount']) {
+				$rep->TextCol(3, 6, _('Promotion discount'), -2);
+				$rep->TextCol(6, 7, number_format2($myrow['ov_discount'], $dec), -2);
+				$rep->NewLine();
+			}
 			if ($myrow['ov_freight'] != 0.0) {
 				$DisplayFreight = number_format2($myrow['ov_freight'],$dec);
 				$rep->TextCol(3, 6, _('Shipping'), -2);
@@ -176,7 +181,7 @@ function print_deliveries() {
 				$rep->NewLine();
 			}
 			$rep->NewLine();
-			$DisplayTotal = number_format2($myrow['ov_freight'] +$myrow['ov_freight_tax'] + $myrow['ov_gst'] + $myrow['ov_amount'],$dec);
+			$DisplayTotal = number_format2($myrow['ov_freight'] +$myrow['ov_freight_tax'] + $myrow['ov_gst'] + $myrow['ov_amount'] + $myrow['ov_discount'],$dec);
 			$rep->Font('bold');
 			$rep->TextCol(3, 6, _('TOTAL DELIVERY INCL. VAT'), - 2);
 			$rep->TextCol(6, 7,	$DisplayTotal, -2);

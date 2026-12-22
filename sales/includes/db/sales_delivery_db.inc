@@ -42,6 +42,7 @@ function write_sales_delivery(&$delivery,$bo_policy) {
 	$freight_tax = $delivery->get_shipping_tax();
 
 // mark sales order for concurrency conflicts check
+	$promotion = isset($delivery->applied_discounts) ? $delivery->fulfillment_discount(true) : 0;
 	update_sales_order_version($delivery->src_docs);
 
 	// DIM-SAL-002: resolve every delivered line from its order-line snapshot before any row is
@@ -59,7 +60,7 @@ function write_sales_delivery(&$delivery,$bo_policy) {
 	/* Insert/update the debtor_trans */
 	$delivery_no = write_customer_trans(ST_CUSTDELIVERY, $trans_no, $delivery->customer_id,
 		$delivery->Branch, $delivery->document_date, $delivery->reference,
-		$delivery_items_total, 0,
+		$delivery_items_total, -$promotion,
 		$delivery->tax_included ? 0 : $tax_total-$freight_tax,
 		$delivery->freight_cost,
 		$delivery->tax_included ? 0 : $freight_tax,

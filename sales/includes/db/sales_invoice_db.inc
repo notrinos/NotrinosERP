@@ -50,6 +50,8 @@ function write_sales_invoice(&$invoice) {
 	$classification_plan = sales_fulfillment_plan($invoice, ST_SALESINVOICE);
 	sales_fulfillment_apply_header($invoice, $classification_plan);
 
+	if (isset($invoice->applied_discounts))
+		$invoice->fulfillment_discount(true);
 	if (!$invoice->is_prepaid())
 		update_customer_trans_version(get_parent_type(ST_SALESINVOICE), $invoice->src_docs);
 	elseif (count($invoice->prepayments)) {	// partial invoice
@@ -193,12 +195,13 @@ function write_sales_invoice(&$invoice) {
 		} /*quantity dispatched is more than 0 */
 	} /*end of delivery_line loop */
 
-	if (($items_total + $charge_shipping - $discount_total) != 0) {
+	// A full merchandise discount can still leave tax payable on the approved basis.
+	$to_allocate = (($items_total + $charge_shipping + $items_added_tax + $freight_added_tax)*$prepaid_factor) - $posted_discount_total;
+	if ($to_allocate != 0) {
 		$total += add_gl_trans_customer(ST_SALESINVOICE, $invoice_no, $date_, $branch_data['receivables_account'], $invoice->dimension_id, $invoice->dimension2_id,
-			(($items_total + $charge_shipping + $items_added_tax + $freight_added_tax)*$prepaid_factor) - $posted_discount_total,
+			$to_allocate,
 			$invoice->customer_id, 'The total debtor GL posting could not be inserted');
 	}
-	$to_allocate = (($items_total + $charge_shipping + $items_added_tax + $freight_added_tax)*$prepaid_factor) - $posted_discount_total;
 
 	if ($posted_discount_total != 0) {
 		$total += add_gl_trans_customer(ST_SALESINVOICE, $invoice_no, $date_, $branch_data['sales_discount_account'],

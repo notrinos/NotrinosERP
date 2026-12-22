@@ -39,9 +39,14 @@ function get_reorder_risk_level($current_stock, $threshold)
 	return 'ok';
 }
 
-$filter_location = get_post('filter_location', '');
+if (list_updated('filter_location') || isset($_POST['SearchStatus']))
+	$Ajax->activate('reorder_results');
 
-$suggestions = evaluate_replenishment_rules($filter_location !== '' ? $filter_location : null, null);
+$filter_location = get_post('filter_location', '');
+if ($filter_location === ALL_TEXT)
+	$filter_location = '';
+
+$suggestions = evaluate_replenishment_rules($filter_location !== '' ? $filter_location : null, null, true);
 $below_items = array();
 $near_items = array();
 
@@ -50,12 +55,15 @@ foreach ($suggestions as $suggestion) {
 	if ($suggestion['rule_type'] === 'min_max')
 		$threshold = isset($suggestion['min_qty']) ? (float)$suggestion['min_qty'] : 0;
 	elseif ($suggestion['rule_type'] === 'reorder_point')
-		$threshold = isset($suggestion['reorder_qty']) ? (float)$suggestion['reorder_qty'] : 0;
+		$threshold = $suggestion['reorder_qty'] + $suggestion['safety_stock'];
 	else
 		$threshold = (float)$suggestion['suggested_qty'];
 
 	$current_stock = isset($suggestion['current_qty']) ? (float)$suggestion['current_qty'] : 0;
-	$risk_level = get_reorder_risk_level($current_stock, $threshold);
+	$projected = $current_stock + $suggestion['incoming_qty'] - $suggestion['outgoing_qty'];
+	$risk_level = get_reorder_risk_level($projected, $threshold);
+	if ($suggestion['rule_type'] === 'min_max' && $projected == $threshold && $threshold > 0)
+		$risk_level = 'near';
 
 	$suggestion['risk_level'] = $risk_level;
 	$suggestion['threshold'] = $threshold;
@@ -65,7 +73,7 @@ foreach ($suggestions as $suggestion) {
 		$near_items[] = $suggestion;
 }
 
-$no_rule_result = get_items_without_reorder_rule();
+$no_rule_result = get_items_without_reorder_rule($filter_location);
 
 start_form();
 
@@ -76,6 +84,7 @@ start_row();
 end_row();
 end_table(1);
 
+div_start('reorder_results');
 display_heading(_('Items Below Reorder Point'));
 start_table(TABLESTYLE, "width='100%'");
 table_header(array(_('Rule'), _('Item'), _('Warehouse'), _('Current'), _('Suggested Qty'), _('Reason')));
@@ -91,7 +100,7 @@ foreach ($below_items as $item) {
 	label_cell($item['reason']);
 	end_row();
 }
-if ($k == 0)
+if (!$below_items)
 	label_row('', _('No items are currently below reorder point.'), 'colspan=6 align=center');
 end_table(2);
 
@@ -110,7 +119,7 @@ foreach ($near_items as $item) {
 	label_cell($item['reason']);
 	end_row();
 }
-if ($k == 0)
+if (!$near_items)
 	label_row('', _('No items are currently approaching reorder point.'), 'colspan=6 align=center');
 end_table(2);
 
@@ -126,9 +135,10 @@ while ($row = db_fetch($no_rule_result)) {
 	label_cell($row['units']);
 	end_row();
 }
-if ($k == 0)
+if (!db_num_rows($no_rule_result))
 	label_row('', _('All active items are covered by a specific reorder rule.'), 'colspan=3 align=center');
 end_table(1);
 
+div_end();
 end_form();
 end_page();

@@ -348,7 +348,7 @@ function write_agreement_purchase_order($snapshot, $approval_draft_id = 0) {
 	// Preserve the agreement converter's location-aware native reference context.
 	$purchase_order->reference=$Refs->get_next(ST_PURCHORDER, null, array('supplier_id'=>$purchase_order->supplier_id,
 		'date'=>$purchase_order->orig_order_date, 'location'=>$purchase_order->Location));
-	$po_number = add_po($purchase_order, $approval_draft_id);
+	$po_number = add_po($purchase_order, $approval_draft_id, false, $intent);
 	if (!$po_number)
 		throw new RuntimeException('Purchase order conversion was not completed.');
 	if (!($purchase_order->is_current_company() && $_SESSION['wa_current_user']->can_access('SA_PURCHASEORDER'))

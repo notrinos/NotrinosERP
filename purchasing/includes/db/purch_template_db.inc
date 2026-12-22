@@ -132,7 +132,8 @@ function add_purch_template($name, $description, $supplier_id, $location, $payme
 		// DIM-PUR-002: the durable source decision is part of this same writer transaction.
 		if ($template_id > 0 && function_exists('purchasing_classification_schema_ready') && purchasing_classification_schema_ready())
 			purchasing_classification_capture_template($template_id, $header_intents);
-		return $template_id;
+		// The metadata writer must re-read the template, not the last revision insert.
+		return db_preserve_insert_id($template_id) ? $template_id : false;
 	});
 }
 
@@ -230,10 +231,11 @@ function add_template_line($template_id, $stock_id, $description, $default_qty, 
 		$line_id = (int)db_insert_id();
 		// DIM-PUR-002: the line decision is appended in this same transaction.
 		if ($line_id > 0 && function_exists('purchasing_classification_schema_ready') && purchasing_classification_schema_ready())
-			purchasing_classification_capture_template_line($template_id,
+			if (!purchasing_classification_capture_template_line($template_id,
 				array('id' => $line_id, 'stock_id' => $stock_id, 'default_quantity' => $default_qty),
-				$line_intents);
-		return $line_id;
+				$line_intents))
+				return false;
+		return db_preserve_insert_id($line_id) ? $line_id : false;
 	});
 }
 

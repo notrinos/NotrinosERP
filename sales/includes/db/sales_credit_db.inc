@@ -125,7 +125,8 @@ function write_credit_note(&$credit_note, $write_off_acc) {
 	$classification_plan = sales_credit_plan($credit_note, $credit_type);
 	sales_fulfillment_apply_header($credit_note, $classification_plan);
 
-	$credit_note_total = $credit_note->get_items_total_dispatch();
+	$promotion = $credit_invoice && isset($credit_note->applied_discounts) ? $credit_note->fulfillment_discount(true) : 0;
+	$credit_note_total = $credit_note->get_items_total_dispatch() - $promotion;
 	$freight_tax = $credit_note->get_shipping_tax();
 
 	$taxes = $credit_note->get_taxes();
@@ -158,7 +159,7 @@ function write_credit_note(&$credit_note, $write_off_acc) {
 	// all amounts in debtor's currency
 	$credit_no = write_customer_trans(ST_CUSTCREDIT, $trans_no, $credit_note->customer_id,
 		$credit_note->Branch, $credit_date, $credit_note->reference,
-		$credit_note_total, 0, $items_added_tax,
+		$credit_note_total + $promotion, -$promotion, $items_added_tax,
 		$credit_note->freight_cost, $freight_added_tax,
 		$credit_note->sales_type, $credit_note->order_no, $credit_note->ship_via,
 		null, $alloc, 0, $credit_note->dimension_id, $credit_note->dimension2_id,
@@ -230,7 +231,12 @@ function write_credit_note(&$credit_note, $write_off_acc) {
 	/*Post credit note transaction to GL credit debtors,
 	debit freight re-charged and debit sales */
 
-	if (($credit_note_total + $credit_note->freight_cost) != 0) {
+	if ($promotion != 0)
+		$total += add_gl_trans_customer(ST_CUSTCREDIT, $credit_no, $credit_date,
+			$branch_data['sales_discount_account'], $credit_note->dimension_id, $credit_note->dimension2_id,
+			-$promotion, $credit_note->customer_id, 'The promotion discount reversal could not be inserted');
+
+	if (($credit_note_total + $credit_note->freight_cost + $items_added_tax + $freight_added_tax) != 0) {
 
 		$total += add_gl_trans_customer(ST_CUSTCREDIT, $credit_no, $credit_date, $branch_data['receivables_account'], $credit_note->dimension_id, $credit_note->dimension2_id,
 			-($credit_note_total + $credit_note->freight_cost + $items_added_tax + $freight_added_tax),
@@ -272,7 +278,7 @@ function write_credit_note(&$credit_note, $write_off_acc) {
 		global $path_to_root;
 		if (!function_exists('reverse_commission_for_credit'))
 			include_once($path_to_root . '/sales/includes/db/sales_commission_db.inc');
-		$credit_base = $credit_note->get_items_total_dispatch() + $credit_note->freight_cost;
+		$credit_base = $credit_note_total + $credit_note->freight_cost;
 		reverse_commission_for_credit((int)$credit_note->salesman, $credit_no,
 			$credit_note->customer_id, $credit_base, $credit_date);
 	}

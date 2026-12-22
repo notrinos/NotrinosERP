@@ -407,6 +407,32 @@ function apply_purchasing_line_classification_post($line) {
 	return true;
 }
 
+/**
+ * Reprice an unchanged supplier quote at the entered quantity. Retain negotiated
+ * prices, agreement pricing and amounts already used by a receipt or invoice.
+ */
+function purchase_order_quantity_price($line = null)
+{
+	$order = $_SESSION['PO'];
+	$price = input_num('price');
+	$date = get_post('OrderDate', Today());
+	if ($order->trans_type != ST_PURCHORDER || !get_company_pref('use_vendor_pricelists')
+		|| !empty($order->agreement_id) || $order->fixed_asset || !is_date($date)
+		|| ($line && ($line->qty_received || $line->qty_inv)))
+		return $price;
+
+	$stock = $line ? $line->stock_id : $_POST['stock_id'];
+	$initial = $line ? $line->quantity : get_purchase_conversion_factor($order->supplier_id, $stock);
+	$quantity = input_num('qty');
+	if ($quantity == $initial)
+		return $price;
+	$quoted = get_purchase_price($order->supplier_id, $stock, $initial, date2sql($date));
+	if (round($quoted, 6) != $price || ($line && round($line->price, 6) != $price))
+		return $price;
+	$updated = get_purchase_price($order->supplier_id, $stock, $quantity, date2sql($date));
+	return $updated > 0 ? round($updated, 6) : $price;
+}
+
 function handle_update_item() {
 	$allow_update = check_data(); 
 
@@ -420,7 +446,8 @@ function handle_update_item() {
 	
 		if (!apply_purchasing_line_classification_post($_SESSION['PO']->line_items[$_POST['line_no']]))
 			return;
-		$_SESSION['PO']->update_order_item($_POST['line_no'], input_num('qty'), input_num('price'), @$_POST['req_del_date'], $_POST['item_description'] );
+		$_SESSION['PO']->update_order_item($_POST['line_no'], input_num('qty'),
+			purchase_order_quantity_price($_SESSION['PO']->line_items[$_POST['line_no']]), @$_POST['req_del_date'], $_POST['item_description'] );
 		unset_form_variables();
 	}	
 	line_start_focus();
@@ -451,7 +478,7 @@ function handle_add_new_item() {
 			if ($allow_update) {
 				$_SESSION['PO']->add_to_order (count($_SESSION['PO']->line_items), $_POST['stock_id'], input_num('qty'), 
 					get_post('stock_id_text'), //$myrow['description'], 
-					input_num('price'), '', // $myrow['units'], (retrived in cart)
+					purchase_order_quantity_price(), '', // $myrow['units'], (retrived in cart)
 					$_SESSION['PO']->trans_type == ST_PURCHORDER ? $_POST['req_del_date'] : '', 0, 0);
 				$added_line = $_SESSION['PO']->line_items[count($_SESSION['PO']->line_items) - 1];
 				if (!apply_purchasing_line_classification_post($added_line)) {

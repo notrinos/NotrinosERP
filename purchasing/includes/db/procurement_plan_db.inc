@@ -108,11 +108,19 @@ function generate_procurement_plan($plan_type, $location = '', $date_range = nul
 		return false;
 	}
 
+	// The warehouse engine and the purchase plan use different names for two priorities.
+	$priorities = array('critical'=>'urgent', 'high'=>'high', 'medium'=>'normal',
+		'low'=>'low', 'normal'=>'normal', 'urgent'=>'urgent');
 	$line_count = 0;
 	foreach ($suggestions as $suggestion) {
 		if ((float)$suggestion['suggested_qty'] <= 0)
 			continue;
 
+		$priority = $suggestion['priority'] ?? 'normal';
+		if (!isset($priorities[$priority])) {
+			cancel_transaction();
+			return false;
+		}
 		$supplier_id = resolve_reorder_suggestion_supplier_id($suggestion);
 		$pricing_context = get_best_vendor_price(
 			$suggestion['stock_id'],
@@ -147,7 +155,7 @@ function generate_procurement_plan($plan_type, $location = '', $date_range = nul
 			. db_escape((int)$supplier_id) . ","
 			. db_escape($estimated_price) . ","
 			. db_escape($estimated_lead_time) . ","
-			. db_escape(isset($suggestion['priority']) ? $suggestion['priority'] : 'normal') . ","
+			. db_escape($priorities[$priority]) . ","
 			. "'pending',0,"
 			. sql_purchasing_custom_data($line_custom_data)
 			. ")";
@@ -166,7 +174,8 @@ function generate_procurement_plan($plan_type, $location = '', $date_range = nul
 		return false;
 	}
 
-	commit_transaction();
+	if (!commit_transaction())
+		return false;
 	hook_invoke_all('procurement_plan_generated', $plan_id);
 	return $plan_id;
 }

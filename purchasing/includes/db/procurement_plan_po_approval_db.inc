@@ -105,7 +105,10 @@ function prepare_plan_purchase_order($id, $supplier_id, $line_ids = array(), $or
  if (!is_string($order_date) || !is_date($order_date)) throw new RuntimeException('Plan purchase date is invalid.');
  $cart->trans_type = ST_PURCHORDER; $cart->orig_order_date = $order_date; $cart->due_date = $order_date;
  $cart->Location = $location_id; $cart->Comments = sprintf(_('Created from Procurement Plan %s'), (int)$id);
- get_supplier_details_to_order($cart, $supplier_id, true); $cart->reference = 'auto';
+ get_supplier_details_to_order($cart, $supplier_id, true);
+ // A new plan has no assigned axes before the source classification is applied.
+ $cart->dimension = $cart->dimension2 = 0;
+ $cart->reference = 'auto';
  $classification_lines = array();
  foreach ($lines as $line) {
   $quantity = (float)$line['suggested_order_qty']; $price = (float)$line['estimated_price'];
@@ -221,7 +224,7 @@ function write_plan_purchase_order($snapshot,$approval_draft_id = 0,$defer_compl
  if (!$approval_draft_id && !purchase_order_conversion_direct_authorized($cart)) throw new RuntimeException('Plan PO approval is required.');
  $intent = json_decode(json_encode($cart),true);
  $cart->reference = $Refs->get_next(ST_PURCHORDER,null,array('supplier_id'=>$cart->supplier_id,'date'=>$cart->orig_order_date));
- $number = add_po($cart,$approval_draft_id); if (!$number) throw new RuntimeException('Plan native purchase order failed.');
+ $number = add_po($cart,$approval_draft_id,false,$intent); if (!$number) throw new RuntimeException('Plan native purchase order failed.');
  verify_agreement_purchase_order_effect($intent,$cart,$number);
  foreach (array('header','lines','all_lines','location','supplier') as $key) {
   $rows = read_plan_purchase_rows($snapshot['queries'][$key]); if ($key === 'header') $rows = $rows[0];

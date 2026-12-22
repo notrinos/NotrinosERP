@@ -670,6 +670,21 @@ function add_purch_rfq($rfq_type, $description, $deadline_date, $requisition_id,
 }
 
 /**
+ * Identify the editable header without relying on timestamp precision or joined labels.
+ */
+function purch_rfq_header_revision($row)
+{
+	$values = array();
+	foreach (array('id', 'status', 'reference', 'created_date', 'deadline_date', 'validity_date',
+		'rfq_type', 'requisition_id', 'description', 'notes', 'terms_and_conditions',
+		'delivery_location', 'required_delivery_date', 'evaluation_criteria', 'dimension_id',
+		'dimension2_id', 'custom_data') as $field)
+		$values[] = isset($row[$field]) ? (string)$row[$field] : null;
+
+	return hash('sha256', serialize($values));
+}
+
+/**
  * Update an RFQ header.
  *
  * @param int         $rfq_id
@@ -690,13 +705,14 @@ function add_purch_rfq($rfq_type, $description, $deadline_date, $requisition_id,
  * @param mixed       $custom_data
  * @param string|null $error_message
  * @param array|null  $classification_intents DIM-PUR-002 explicit header intent
+ * @param string|null $opened_revision Required for edits submitted from the RFQ form.
  * @return bool
  */
 function update_purch_rfq($rfq_id, $rfq_type, $description, $deadline_date, $requisition_id,
 	$notes = '', $terms_and_conditions = '', $delivery_location = '',
 	$required_delivery_date = null, $evaluation_criteria = '', $validity_date = null,
 	$dimension_id = 0, $dimension2_id = 0, $reference = '', $created_date = null,
-	$custom_data = null, &$error_message = null, $classification_intents = null)
+	$custom_data = null, &$error_message = null, $classification_intents = null, $opened_revision = null)
 {
 	try {
 		if (!begin_transaction()) return false;
@@ -706,6 +722,13 @@ function update_purch_rfq($rfq_id, $rfq_type, $description, $deadline_date, $req
 		$rfq = $rows ? db_fetch($rows) : false;
 		if (!$rfq || !in_array($rfq['status'], get_purch_rfq_editable_statuses(), true))
 			{ cancel_transaction(); return false; }
+
+		if ($opened_revision !== null && (!is_string($opened_revision)
+			|| !hash_equals(purch_rfq_header_revision($rfq), $opened_revision))) {
+			$error_message = _('This RFQ has changed. Reopen it and review the latest details before updating.');
+			cancel_transaction();
+			return false;
+		}
 
 		$rfq_type = trim((string)$rfq_type) !== '' ? trim((string)$rfq_type) : $rfq['rfq_type'];
 		$description = trim((string)$description);

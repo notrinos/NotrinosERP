@@ -328,6 +328,7 @@ function add_grn(&$po, $preserve_approved_intent = false) {
 	if ($preserve_approved_intent)
 		direct_purchase_assert_native_effects($native_effects,
 			direct_purchase_native_effect_state(ST_SUPPRECEIVE, $grn, $effect_context));
+	\Notrinos\Warehouse\MaterialPurchaseReceipts::reconcile($po->order_no);
 	commit_transaction();
 	if (!empty($po->agreement_id) && function_exists('update_agreement_fulfillment'))
 		update_agreement_fulfillment((int)$po->agreement_id);
@@ -421,6 +422,7 @@ function set_grn_item_credited(&$entered_grn, $supplier, $transno, $date, $taxfr
 				&& db_query($grn_sql, 'A GRN detail item could not be credited.');
 		});
 
+	\Notrinos\Warehouse\MaterialPurchaseReceipts::reconcile($myrow['purch_order_no']);
 	// --- Advanced Inventory: serial/batch tracking for supplier credit ---
 	$extended = array();
 	$serial_batch_db_path = dirname(dirname(dirname(dirname(__FILE__))))
@@ -646,6 +648,8 @@ function void_grn($grn_batch) {
 	// clear the stock move items
 	void_stock_move(ST_SUPPRECEIVE, $grn_batch);
 
+	$batch = get_grn_batch($grn_batch);
+	\Notrinos\Warehouse\MaterialPurchaseReceipts::reconcile($batch['purch_order_no']);
 	purchase_document_dimension_verify($dimension_before);
 	if (!commit_transaction())
 		dimension_financial_reference_failure();

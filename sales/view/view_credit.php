@@ -171,7 +171,9 @@ else
 	display_note(_('There are no line items on this credit note.'), 1, 2);
 
 $display_sub_tot = price_format($sub_total);
-$credit_total = $myrow['ov_freight']+$myrow['ov_gst']+$myrow['ov_amount']+$myrow['ov_freight_tax'];
+if ($myrow['ov_discount'])
+	label_row(_('Promotion discount'), price_format($myrow['ov_discount']), 'colspan=6 align=right', 'nowrap align=right');
+$credit_total = $myrow['ov_discount']+$myrow['ov_freight']+$myrow['ov_gst']+$myrow['ov_amount']+$myrow['ov_freight_tax'];
 $display_total = price_format($credit_total);
 
 /*Print out the invoice text entered */

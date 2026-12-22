@@ -179,7 +179,7 @@ function delete_po($po) {
  * An optional approved source draft binds its validated reservation to the native key.
  * Approved ordinary POs can additionally preserve business intent across prewrite hooks.
  */
-function add_po(&$po_obj, $approval_draft_id = 0, $preserve_approved_intent = false) {
+function add_po(&$po_obj, $approval_draft_id = 0, $preserve_approved_intent = false, &$conversion_intent = null) {
 	global $Refs;
 	if (!purchase_order_creation_authorized($po_obj))
 		return false;
@@ -216,6 +216,14 @@ function add_po(&$po_obj, $approval_draft_id = 0, $preserve_approved_intent = fa
 			|| purchase_order_creation_context($working_order) !== $creation_context
 			|| ($preserve_approved_intent && purchase_order_creation_cart_state($working_order) !== $approved_intent))
 			throw new RuntimeException('Purchase order admission changed.');
+		if ($conversion_intent !== null) {
+			$before_capture = json_decode(json_encode($working_order), true);
+			if (!is_array($before_capture))
+				throw new RuntimeException('Purchase conversion intent is unavailable.');
+			$before_capture['reference'] = $conversion_intent['reference'];
+			if ($before_capture !== $conversion_intent)
+				throw new RuntimeException('Purchase conversion changed before classification.');
+		}
 		// DIM-PUR-002: capture the exact classified draft source before any native row exists.
 		// An install that has not applied the accepted companion upgrade keeps its legacy behavior.
 		$classification_captured = false;
@@ -297,6 +305,22 @@ function add_po(&$po_obj, $approval_draft_id = 0, $preserve_approved_intent = fa
 		if ($classification_captured
 			&& !purchasing_classification_bind_cart($working_order, $working_order->order_no))
 			throw new RuntimeException('Purchase order classification could not be bound.');
+
+		// A conversion must compare the exact generated revisions at every later hook.
+		// Retain the original business fields, source identities, intents and line tokens.
+		if ($classification_captured && $conversion_intent !== null) {
+			$bound = json_decode(json_encode($working_order), true);
+			if (!is_array($bound))
+				throw new RuntimeException('Purchase conversion binding is unavailable.');
+			foreach (array('classification_draft_token', 'classification_draft_revisions',
+				'classification_revision_id', 'classification_lineage_state') as $field)
+				$conversion_intent[$field] = $bound[$field];
+			foreach ($bound['line_items'] as $key => $line) {
+				foreach (array('draft_line_key', 'classification_draft_revision_id',
+					'classification_revision_id', 'classification_lineage_state') as $field)
+					$conversion_intent['line_items'][$key][$field] = $line[$field];
+			}
+		}
 
 		$Refs->save(ST_PURCHORDER, $working_order->order_no, $working_order->reference);
 
