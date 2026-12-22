@@ -105,8 +105,15 @@ if ($resolve_id > 0) {
 $filter_status = get_post('filter_status', 'open');
 $filter_supplier_id = (int)get_post('filter_supplier_id', 0);
 $filter_type = get_post('filter_type', ALL_TEXT);
-$filter_from = get_post('filter_from', begin_month(Today()));
-$filter_to = get_post('filter_to', Today());
+$filter_from = $_POST['filter_from'] = get_post('filter_from') ?: begin_month(Today());
+$filter_to = $_POST['filter_to'] = get_post('filter_to') ?: Today();
+$valid_dates = is_date($filter_from) && is_date($filter_to) && !date1_greater_date2($filter_from, $filter_to);
+if (!$valid_dates)
+    display_error(_('Enter a valid date range.'));
+
+if (isset($_POST['SearchExceptions']) || list_updated('filter_supplier_id')
+    || $approve_id > 0 || $reject_id > 0 || $resolve_id > 0)
+    $Ajax->activate('_page_body');
 
 start_form();
 
@@ -123,7 +130,7 @@ submit_cells('SearchExceptions', _('Search'), '', _('Apply filters'), 'default')
 end_row();
 end_table(1);
 
-$result = get_matching_exceptions($filter_status, $filter_supplier_id, $filter_type, $filter_from, $filter_to);
+$result = $valid_dates ? get_matching_exceptions($filter_status, $filter_supplier_id, $filter_type, $filter_from, $filter_to) : false;
 
 display_heading(_('Matching Exception List'));
 start_table(TABLESTYLE, "width='100%'");
@@ -143,7 +150,7 @@ $th = array(
 table_header($th);
 
 $k = 0;
-while ($row = db_fetch($result)) {
+while ($result && ($row = db_fetch($result))) {
     alt_table_row_color($k);
     $pending_core_approval = has_pending_matching_exception_approval((int)$row['id']);
 

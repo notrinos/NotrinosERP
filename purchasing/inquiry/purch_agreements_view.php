@@ -30,21 +30,26 @@ page(_($help_context = 'Purchase Agreements Inquiry'), false, false, '', $js);
 $filter_supplier = get_post('filter_supplier', 0);
 $filter_status = get_post('filter_status', '');
 $filter_type = get_post('filter_type', '');
-$filter_date_from = get_post('filter_date_from', '');
-$filter_date_to = get_post('filter_date_to', '');
+$filter_date_from = $_POST['filter_date_from'] = get_post('filter_date_from') ?: add_days(Today(), -user_transaction_days());
+$filter_date_to = $_POST['filter_date_to'] = get_post('filter_date_to') ?: Today();
+$valid_dates = is_date($filter_date_from) && is_date($filter_date_to) && !date1_greater_date2($filter_date_from, $filter_date_to);
+if (!$valid_dates)
+	display_error(_('Enter a valid date range.'));
+if (isset($_POST['SearchAgreements']) || list_updated('filter_supplier'))
+	$Ajax->activate('_page_body');
 
-$agreements = get_purch_agreements(
+$agreements = !$valid_dates ? false : get_purch_agreements(
 	$filter_supplier == ALL_TEXT ? 0 : (int)$filter_supplier,
 	$filter_status,
 	false,
 	$filter_type,
-	$filter_date_from !== '' ? date2sql($filter_date_from) : '',
-	$filter_date_to !== '' ? date2sql($filter_date_to) : ''
+	date2sql($filter_date_from),
+	date2sql($filter_date_to)
 );
 
 $rows = array();
 $status_summary = array();
-while ($row = db_fetch($agreements)) {
+while ($agreements && ($row = db_fetch($agreements))) {
 	$rows[] = $row;
 	if (!isset($status_summary[$row['status']])) {
 		$status_summary[$row['status']] = array(
@@ -72,8 +77,8 @@ echo '<td>'.array_selector('filter_type', $filter_type, $types, array('class' =>
 end_row();
 
 start_row();
-date_cells(_('from:'), 'filter_date_from', $filter_date_from, null, -user_transaction_days());
-date_cells(_('to:'), 'filter_date_to', $filter_date_to);
+date_cells(_('from:'), 'filter_date_from');
+date_cells(_('to:'), 'filter_date_to');
 submit_cells('SearchAgreements', _('Apply Filter'), '', _('Filter agreements'), 'default');
 echo '<td>';
 	hyperlink_params($path_to_root . '/purchasing/purch_agreement_entry.php', _('New Purchase Agreement'), 'New=1&sel_app=AP');
@@ -130,7 +135,7 @@ foreach ($rows as $row) {
 	end_row();
 }
 
-if ($k == 0)
+if ($valid_dates && !$rows)
 	label_row('', _('No purchase agreements matched the selected filters.'), 'colspan=12 align=center');
 
 end_table(1);

@@ -111,6 +111,9 @@ function prepare_plan_purchase_order($id, $supplier_id, $line_ids = array(), $or
  $cart->reference = 'auto';
  $classification_lines = array();
  foreach ($lines as $line) {
+  $metadata = json_decode((string)$line['custom_data'], true);
+  if (isset($metadata['price_currency']) && $metadata['price_currency'] !== $cart->curr_code)
+   throw new RuntimeException('The approved plan supplier currency changed.');
   $quantity = (float)$line['suggested_order_qty']; $price = (float)$line['estimated_price'];
   if ($price <= 0) {
    if (!function_exists('get_purchase_price')) include_once($GLOBALS['path_to_root'].'/purchasing/includes/purchasing_db.inc');

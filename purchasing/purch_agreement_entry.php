@@ -701,8 +701,10 @@ if ($agreement) {
 		echo '&nbsp;';
 		submit('CancelAgreement', _('Cancel Agreement'), true, _('Cancel this agreement'));
 	} elseif ($agreement['status'] === 'active') {
-		submit('CreatePO', _('Create Purchase Order'), true, _('Create purchase order from this agreement'));
-		echo '&nbsp;';
+		if ((float)$agreement['remaining_qty'] > 0) {
+			submit('CreatePO', _('Create Purchase Order'), true, _('Create purchase order from this agreement'));
+			echo '&nbsp;';
+		}
 		submit('ExpireAgreement', _('Expire Agreement'), true, _('Expire this agreement'));
 		echo '&nbsp;';
 		submit('CancelAgreement', _('Cancel Agreement'), true, _('Cancel this agreement'));

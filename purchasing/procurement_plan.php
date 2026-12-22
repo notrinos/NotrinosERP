@@ -19,6 +19,7 @@ include_once($path_to_root . '/includes/date_functions.inc');
 include_once($path_to_root . '/includes/ui.inc');
 include_once($path_to_root . '/includes/ui/ui_lists.inc');
 include_once($path_to_root . '/purchasing/includes/purchasing_db.inc');
+require_once __DIR__ . '/includes/db/purchasing_custom_data.inc';
 
 $js = '';
 if (user_use_date_picker())
@@ -36,26 +37,6 @@ function can_generate_procurement_plan()
 	$plan_type = get_post('plan_type', 'auto_reorder');
 	if (!in_array($plan_type, array('auto_reorder', 'demand_based', 'manual'))) {
 		display_error(_('Select a valid procurement plan type.'));
-		return false;
-	}
-
-	return true;
-}
-
-/**
- * Validate approve line fields.
- *
- * @param int $line_id
- * @return bool
- */
-function can_approve_plan_line($line_id)
-{
-	if ((int)$line_id <= 0)
-		return false;
-
-	if (input_num('approve_qty_' . $line_id) < 0) {
-		display_error(_('Selected quantity must be zero or greater.'));
-		set_focus('approve_qty_' . $line_id);
 		return false;
 	}
 
@@ -87,31 +68,35 @@ if ($submit_plan) {
 	if ($selected_plan_id <= 0)
 		display_error(_('Select a procurement plan before submitting for approval.'));
 	else {
-		$result = submit_procurement_plan_for_core_approval($selected_plan_id);
-		if ($result) {
-			if (is_array($result) && isset($result['status']) && $result['status'] === 'pending')
-				display_notification(_('Procurement plan has been submitted to the core approval workflow.'));
-			elseif (is_array($result) && isset($result['status']) && $result['status'] === 'auto_approved')
-				display_notification(_('Procurement plan has been auto-approved by the core approval workflow.'));
-			else
-				display_notification(_('Procurement plan has been submitted for approval.'));
-		} else
-			display_error(_('This procurement plan cannot be submitted right now. It must be draft/submitted with lines and no pending approval draft.'));
+		$result = submit_procurement_plan_for_core_approval($selected_plan_id, (string)get_post('plan_revision'));
+		$status = $result['status'] ?? '';
+		if ($status === 'pending' && !empty($result['draft_id']))
+			display_notification(_('Procurement plan has been submitted to the core approval workflow.'));
+		elseif ($status === 'auto_approved')
+			display_notification(_('Procurement plan has been auto-approved by the core approval workflow.'));
+		elseif ($status === 'unpriced')
+			display_error(_('Check supplier prices and exchange rates for the plan date, then include the lines again.'));
+		elseif ($status === 'incomplete_lines')
+			display_error(_('Include at least one line and include or skip every remaining line before submitting.'));
+		elseif ($status === 'reservation_failed')
+			display_error(_('Submission failed. Check the Procurement Plan reference in Transaction References before retrying.'));
+		else
+			display_error(_('Submission failed. Reopen the plan and check its lines and approval setup.'));
 	}
 }
 
-if ($approve_line_id > 0 && can_approve_plan_line($approve_line_id)) {
-	approve_plan_line(
-		$approve_line_id,
-		input_num('approve_qty_' . $approve_line_id),
-		(int)get_post('approve_supplier_' . $approve_line_id)
-	);
-	display_notification(_('Plan line has been included. Submit the plan to the core approval workflow for confirmation.'));
-}
-
-if ($skip_line_id > 0) {
-	skip_plan_line($skip_line_id, trim(get_post('skip_reason_' . $skip_line_id)));
-	display_notification(_('Plan line has been skipped.'));
+if ($approve_line_id > 0 || $skip_line_id > 0) {
+	$include = $approve_line_id > 0;
+	$id = $include ? $approve_line_id : $skip_line_id;
+	if ($include && (!check_num('approve_qty_' . $id) || input_num('approve_qty_' . $id) <= 0
+		|| (int)get_post('approve_supplier_' . $id) <= 0))
+		display_error(_('Choose a supplier and enter a positive quantity.'));
+	elseif (!decide_procurement_plan_line((int)get_post('selected_plan_id'), $id,
+		(string)get_post('line_revision_' . $id), input_num('approve_qty_' . $id),
+		(int)get_post('approve_supplier_' . $id), $include ? null : trim(get_post('skip_reason_' . $id))))
+		display_error(_('The line could not be changed. Reopen the plan and check its status, supplier price and exchange rate for the plan date.'));
+	else
+		display_notification($include ? _('Plan line has been included.') : _('Plan line has been skipped.'));
 }
 
 if ($create_pos) {
@@ -151,6 +136,9 @@ $filter_status = get_post('filter_status', '');
 $filter_date_from = get_post('filter_date_from', begin_month(Today()));
 $filter_date_to = get_post('filter_date_to', Today());
 $filter_location = get_post('filter_location', '');
+
+if ($generate_plan || $approve_line_id > 0 || $skip_line_id > 0 || $submit_plan || $create_pos || $open_plan_id > 0)
+	$Ajax->activate('_page_body');
 
 $plans = get_procurement_plans(
 	$filter_status,
@@ -192,7 +180,7 @@ $th = array(
 	_('Type'),
 	_('Status'),
 	_('Lines'),
-	_('Estimated Total'),
+	_('Estimated Total') . ' (' . get_company_pref('curr_default') . ')',
 	''
 );
 table_header($th);
@@ -208,20 +196,24 @@ while ($plan = db_fetch($plans)) {
 		$status_label .= ' (' . _('Pending Core Approval') . ')';
 	label_cell($status_label);
 	label_cell((int)$plan['line_count'], 'align=right');
-	amount_cell((float)$plan['estimated_total']);
+	if ($plan['estimated_total'] === null)
+		label_cell(_('Check prices and rates'));
+	else
+		amount_cell((float)$plan['estimated_total']);
 	submit_cells('OpenPlan' . $plan['id'], _('Open'));
 	end_row();
 }
 
-if ($k == 0)
+if (db_num_rows($plans) == 0)
 	label_row('', _('No procurement plans matched the selected filters.'), 'colspan=7 align=center');
 
 end_table(2);
 
 if ($selected_plan) {
 	$plan_pending_core_approval = has_pending_procurement_plan_approval($selected_plan_id);
-	$plan_can_edit_lines = in_array($selected_plan['status'], array('draft', 'submitted')) && !$plan_pending_core_approval;
-	$plan_can_create_pos = in_array($selected_plan['status'], array('confirmed', 'in_progress', 'completed')) && !$plan_pending_core_approval;
+	$plan_can_edit_lines = $selected_plan['status'] === 'draft' && !$plan_pending_core_approval;
+	$plan_can_create_pos = (int)$selected_plan['approved_count'] > 0 && $_SESSION['wa_current_user']->can_access('SA_PURCHASEORDER')
+		&& in_array($selected_plan['status'], array('confirmed', 'in_progress', 'completed')) && !$plan_pending_core_approval;
 
 	display_heading(sprintf(_('Plan Details: %s'), $selected_plan['reference']));
 	if ($plan_pending_core_approval)
@@ -232,8 +224,11 @@ if ($selected_plan) {
 		label_cell($selected_plan['created_by_name'] ? $selected_plan['created_by_name'] : '-');
 		label_cell(_('Line Count:'));
 		label_cell((int)$selected_plan['line_count']);
-		label_cell(_('Estimated Total:'));
-		amount_cell((float)$selected_plan['estimated_total']);
+		label_cell(_('Estimated Total') . ' (' . get_company_pref('curr_default') . ')');
+		if ($selected_plan['estimated_total'] === null)
+			label_cell(_('Check prices and rates'));
+		else
+			amount_cell((float)$selected_plan['estimated_total']);
 	end_row();
 	start_row();
 		label_cell(_('Pending / Included / Ordered / Skipped:'));
@@ -271,23 +266,26 @@ if ($selected_plan) {
 		amount_cell((float)$line['suggested_order_qty']);
 
 		if (($line['status'] === 'pending' || $line['status'] === 'approved') && $plan_can_edit_lines)
-			supplier_list_cells(null, 'approve_supplier_' . $line['id'], (int)$line['supplier_id'], true, true);
+			supplier_list_cells(null, 'approve_supplier_' . $line['id'], (int)$line['supplier_id'], _('-- Select supplier --'), false);
 		else
 			label_cell($line['supplier_name'] ? $line['supplier_name'] : '-');
 
-		amount_cell((float)$line['estimated_price']);
+		$metadata = decode_purchasing_custom_data($line['custom_data']);
+		label_cell(number_format2($line['estimated_price'], user_price_dec()) . ' '
+			. htmlspecialchars($metadata['price_currency'] ?? '', ENT_QUOTES, 'UTF-8'), 'align=right');
 		label_cell(ucfirst($line['priority']));
 		label_cell(isset(get_procurement_plan_line_statuses()[$line['status']]) ? get_procurement_plan_line_statuses()[$line['status']] : $line['status']);
 
 		echo '<td nowrap>';
 		if (($line['status'] === 'pending' || $line['status'] === 'approved') && $plan_can_edit_lines) {
-			amount_cells(null, 'approve_qty_' . $line['id'], (float)$line['suggested_order_qty'], null, null, 7);
-			submit('ApproveLine' . $line['id'], _('Include'), false, _('Include this line in the plan for core approval'));
+			hidden('line_revision_' . $line['id'], procurement_line_revision($line));
+			echo text_input('approve_qty_' . $line['id'], number_format2($line['suggested_order_qty'], 7), 12, 24, _('Quantity'));
+			submit('ApproveLine' . $line['id'], _('Include'), true, _('Include this line in the plan for core approval'));
 			echo '&nbsp;';
-			text_cells(null, 'skip_reason_' . $line['id'], '', 10, 40);
-			submit('SkipLine' . $line['id'], _('Skip'), false, _('Skip this line'));
+			echo text_input('skip_reason_' . $line['id'], '', 10, 40, _('Reason for skipping'));
+			submit('SkipLine' . $line['id'], _('Skip'), true, _('Skip this line'));
 		} else {
-			label_cell($line['po_number'] > 0 ? sprintf(_('PO #%s'), $line['po_number']) : '-');
+			echo $line['po_number'] > 0 ? sprintf(_('PO #%s'), (int)$line['po_number']) : '-';
 		}
 		echo '</td>';
 
@@ -295,8 +293,10 @@ if ($selected_plan) {
 	}
 	end_table(1);
 
-	if ($plan_can_edit_lines && in_array($selected_plan['status'], array('draft', 'submitted')))
+	if ($plan_can_edit_lines) {
+		hidden('plan_revision', procurement_plan_revision($selected_plan_id));
 		submit_center('SubmitPlanForApproval', _('Submit Plan For Core Approval'));
+	}
 
 	if ($plan_can_create_pos)
 		submit_center('CreatePOs', _('Create Purchase Orders From Core-Approved Plan'));

@@ -63,9 +63,9 @@ if (!isset($_POST['bank_account'])) { // first page call
 	$_SESSION['alloc'] = new allocation(ST_SUPPAYMENT, 0, get_post('supplier_id'));
 
 	if (isset($_GET['PInvoice'])) {
-		$supp = isset($_POST['supplier_id']) ? $_POST['supplier_id'] : null;
-		//  get date and supplier
-		$inv = get_supp_trans($_GET['PInvoice'], $_GET['trans_type'], $supp);
+		// Only an explicit supplier in the link may disambiguate a document number.
+		$un_allocated = 0;
+		$inv = get_supplier_payment_source($_GET['PInvoice'], $_GET['trans_type'] ?? null, $_GET['supplier_id'] ?? null);
 		if ($inv) {
 			$_SESSION['alloc']->person_id = $_POST['supplier_id'] = $inv['supplier_id'];
 			$_SESSION['alloc']->read();
@@ -79,10 +79,12 @@ if (!isset($_POST['bank_account'])) { // first page call
 					break;
 				}
 			}
-			unset($inv);
 		}
-		else
-			display_error(_('Invalid purchase invoice number.'));
+		if (!$inv || $un_allocated <= 0) {
+			display_error(_('The document is unavailable or ambiguous. Select an open document in Supplier Allocation Inquiry.'));
+			end_page();
+			exit;
+		}
 	}
 }
 if (isset($_GET['AddedID'])) {
@@ -246,6 +248,11 @@ start_outer_table(TABLESTYLE2, "data-order-header='1'");
 table_section(1);
 
 supplier_list_row(_('Payment To:'), 'supplier_id', null, false, true);
+
+// On a fresh visit the supplier selector can choose its first row after the cart was built.
+if (!isset($_POST['bank_account']) && (int)$_SESSION['alloc']->person_id !== (int)get_post('supplier_id')) {
+	$_SESSION['alloc'] = new allocation(ST_SUPPAYMENT, 0, get_post('supplier_id'));
+}
 
 if (list_updated('supplier_id')) {
 	$_POST['amount'] = price_format(0);

@@ -16,6 +16,40 @@ include_once($path_to_root . '/purchasing/includes/po_class.inc');
 include_once($path_to_root . '/purchasing/includes/db/po_db.inc');
 require_once __DIR__ . '/purch_policy_tracking_db.inc';
 require_once __DIR__ . '/purchasing_custom_data.inc';
+require_once __DIR__ . '/suppliers_db.inc';
+require_once __DIR__ . '/../../../gl/includes/db/gl_db_rates.inc';
+
+/** Keep PO prices in supplier currency and snapshot the dated conversion for review. */
+function procurement_plan_quote($stock, $quantity, $supplier, $date)
+{
+	$home = get_company_pref('curr_default');
+	$currency = $supplier > 0 ? get_supplier_currency($supplier) : '';
+	$price = get_best_vendor_price($stock, $quantity, $currency, $date, $supplier);
+	$rate = $currency === $home ? 1.0 : 0.0;
+	if ($currency !== '' && $currency !== $home) {
+		$row = get_last_exchange_rate($currency, sql2date($date));
+		$rate = (float)($row['rate_buy'] ?? 0);
+	}
+	return array(
+		'price' => (float)($price['price'] ?? 0),
+		'lead_time_days' => (int)($price['lead_time_days'] ?? 0),
+		'price_source' => $price['source'] ?? '',
+		'price_currency' => $currency,
+		'home_currency' => $home,
+		'home_rate' => is_finite($rate) && $rate > 0 ? $rate : 0,
+	);
+}
+
+/** Never show a partial sum when even one non-skipped estimate lacks a conversion. */
+function procurement_plan_total_sql()
+{
+	$rate = "JSON_EXTRACT(line.custom_data, '$.home_rate')";
+	$home = db_escape(get_company_pref('curr_default'));
+	return "CASE WHEN SUM(CASE WHEN line.status <> 'skipped' AND
+		(COALESCE($rate,0) <= 0 OR COALESCE(JSON_UNQUOTE(JSON_EXTRACT(line.custom_data, '$.home_currency')), '') <> $home)
+		THEN 1 ELSE 0 END) > 0 THEN NULL ELSE
+		SUM(CASE WHEN line.status = 'skipped' THEN 0 ELSE line.suggested_order_qty * line.estimated_price * $rate END) END";
+}
 
 /**
  * Generate the next procurement plan reference.
@@ -122,13 +156,8 @@ function generate_procurement_plan($plan_type, $location = '', $date_range = nul
 			return false;
 		}
 		$supplier_id = resolve_reorder_suggestion_supplier_id($suggestion);
-		$pricing_context = get_best_vendor_price(
-			$suggestion['stock_id'],
-			(float)$suggestion['suggested_qty'],
-			'',
-			date2sql(Today()),
-			$supplier_id
-		);
+		$pricing_context = procurement_plan_quote($suggestion['stock_id'], (float)$suggestion['suggested_qty'],
+			$supplier_id, date2sql(Today()));
 
 		$estimated_price = isset($pricing_context['price']) ? (float)$pricing_context['price'] : 0;
 		$estimated_lead_time = isset($pricing_context['lead_time_days']) ? (int)$pricing_context['lead_time_days'] : 0;
@@ -138,7 +167,10 @@ function generate_procurement_plan($plan_type, $location = '', $date_range = nul
 			'rule_name' => isset($suggestion['rule_name']) ? $suggestion['rule_name'] : '',
 			'reason' => isset($suggestion['reason']) ? $suggestion['reason'] : '',
 			'priority' => isset($suggestion['priority']) ? $suggestion['priority'] : 'normal',
-			'price_source' => isset($pricing_context['source']) ? $pricing_context['source'] : '',
+			'price_source' => $pricing_context['price_source'],
+			'price_currency' => $pricing_context['price_currency'],
+			'home_currency' => $pricing_context['home_currency'],
+			'home_rate' => $pricing_context['home_rate'],
 		);
 
 		$sql = "INSERT INTO " . TB_PREF . "procurement_plan_lines
@@ -195,7 +227,7 @@ function get_procurement_plan($id)
 		SUM(CASE WHEN line.status = 'approved' THEN 1 ELSE 0 END) AS approved_count,
 		SUM(CASE WHEN line.status = 'ordered' THEN 1 ELSE 0 END) AS ordered_count,
 		SUM(CASE WHEN line.status = 'skipped' THEN 1 ELSE 0 END) AS skipped_count,
-		COALESCE(SUM(line.suggested_order_qty * line.estimated_price), 0) AS estimated_total
+		" . procurement_plan_total_sql() . " AS estimated_total
 	FROM " . TB_PREF . "procurement_plan plan
 	LEFT JOIN " . TB_PREF . "users user ON user.id = plan.created_by
 	LEFT JOIN " . TB_PREF . "procurement_plan_lines line ON line.plan_id = plan.id
@@ -217,7 +249,7 @@ function get_procurement_plans($status = '', $date_from = '', $date_to = '')
 {
 	$sql = "SELECT plan.*,
 		COUNT(line.id) AS line_count,
-		COALESCE(SUM(line.suggested_order_qty * line.estimated_price), 0) AS estimated_total
+		" . procurement_plan_total_sql() . " AS estimated_total
 	FROM " . TB_PREF . "procurement_plan plan
 	LEFT JOIN " . TB_PREF . "procurement_plan_lines line ON line.plan_id = plan.id
 	WHERE 1=1";
@@ -244,7 +276,7 @@ function get_plan_lines($plan_id)
 	$sql = "SELECT line.*,
 		stock.description AS stock_description,
 		stock.units AS stock_units,
-		supplier.supp_name AS supplier_name,
+		supplier.supp_name AS supplier_name, supplier.curr_code AS supplier_currency, supplier.inactive AS supplier_inactive,
 		location.location_name AS location_name
 	FROM " . TB_PREF . "procurement_plan_lines line
 	LEFT JOIN " . TB_PREF . "stock_master stock ON stock.stock_id = line.stock_id
@@ -281,7 +313,8 @@ function get_procurement_plan_submission_data($plan_id)
 		'approved_count' => (int)$plan['approved_count'],
 		'ordered_count' => (int)$plan['ordered_count'],
 		'skipped_count' => (int)$plan['skipped_count'],
-		'estimated_total' => (float)$plan['estimated_total'],
+		'estimated_total' => $plan['estimated_total'] === null ? null : (float)$plan['estimated_total'],
+		'currency' => get_company_pref('curr_default'),
 		'created_by' => (int)$plan['created_by'],
 		'created_by_name' => isset($plan['created_by_name']) ? $plan['created_by_name'] : '',
 		'lines' => array(),
@@ -289,7 +322,14 @@ function get_procurement_plan_submission_data($plan_id)
 
 	$lines = get_plan_lines($plan_id);
 	while ($line = db_fetch($lines)) {
+		$metadata = decode_purchasing_custom_data($line['custom_data']);
+		if ($line['status'] === 'approved' && (!$line['supplier_currency'] || $line['supplier_inactive']
+			|| ($metadata['price_currency'] ?? '') !== $line['supplier_currency']
+			|| (float)$line['estimated_price'] <= 0 || (float)$line['suggested_order_qty'] <= 0))
+			$data['estimated_total'] = null;
 		$data['lines'][] = array(
+			'currency' => $metadata['price_currency'] ?? '',
+			'home_rate' => (float)($metadata['home_rate'] ?? 0),
 			'id' => (int)$line['id'],
 			'stock_id' => $line['stock_id'],
 			'stock_description' => isset($line['stock_description']) ? $line['stock_description'] : '',
@@ -311,6 +351,48 @@ function get_procurement_plan_submission_data($plan_id)
 	return $data;
 }
 
+/** Bind a review to the exact persisted plan without translated display labels. */
+function procurement_plan_revision($plan_id, $lock = false)
+{
+	$rows = array();
+	foreach (array('procurement_plan' => 'id', 'procurement_plan_lines' => 'plan_id') as $table => $key) {
+		$result = db_query('SELECT * FROM ' . TB_PREF . $table . ' WHERE ' . $key . '=' . (int)$plan_id
+			. ' ORDER BY id' . ($lock ? ' FOR UPDATE' : ''), 'could not check procurement plan revision');
+		if (!$result || !db_num_rows($result))
+			return false;
+		while ($row = db_fetch_assoc($result))
+			$rows[] = $row;
+	}
+	return hash('sha256', serialize($rows));
+}
+
+/** The core draft owns pending status. The install schema leaves the plan in draft until confirmation. */
+function procurement_plan_review_matches($data, $confirm)
+{
+	$id = (int)($data['plan_id'] ?? 0);
+	if (!$id || empty($GLOBALS['transaction_level']))
+		return false;
+	$current = procurement_plan_revision($id, true);
+	if (!$current)
+		return false;
+	if (isset($data['plan_revision'])) {
+		if (!hash_equals($current, (string)$data['plan_revision']))
+			return false;
+	} elseif ($confirm) {
+		// Earlier unpriced submissions need a fresh review before any order can be created.
+		return false;
+	}
+	$plan = get_procurement_plan($id);
+	if (!$plan || $plan['status'] !== 'draft' || $plan['reference'] !== ($data['reference'] ?? null))
+		return false;
+	if (!$confirm)
+		return true;
+	$live = get_procurement_plan_submission_data($id);
+	return $live && $live['estimated_total'] !== null && $live['currency'] === ($data['currency'] ?? null)
+		&& $live['estimated_total'] === (float)($data['estimated_total'] ?? -1)
+		&& $live['approved_count'] > 0 && $live['approved_count'] + $live['skipped_count'] === $live['line_count'];
+}
+
 /**
  * Check whether a procurement plan already has a pending core approval draft.
  *
@@ -319,20 +401,58 @@ function get_procurement_plan_submission_data($plan_id)
  */
 function has_pending_procurement_plan_approval($plan_id)
 {
-	$raw_pattern = '%\"plan_id\":' . (int)$plan_id . '%';
-	$encoded_pattern = '%&quot;plan_id&quot;:' . (int)$plan_id . '%';
-
+	if (!function_exists('approval_draft_current_json_sql'))
+		return true;
+	$json = approval_draft_current_json_sql();
 	$sql = "SELECT id FROM " . TB_PREF . "approval_drafts
-		WHERE trans_type = " . ST_PROCUREMENTPLAN . "
-			AND status = " . APPROVAL_STATUS_PENDING . "
-			AND (
-				draft_data LIKE '" . db_escape_function($raw_pattern) . "'
-				OR draft_data LIKE '" . db_escape_function($encoded_pattern) . "'
-			)
-		ORDER BY id DESC LIMIT 1";
-
+		WHERE trans_type = " . ST_PROCUREMENTPLAN . " AND status = " . APPROVAL_STATUS_PENDING . "
+		AND CASE WHEN JSON_VALID($json) THEN JSON_UNQUOTE(JSON_EXTRACT($json, '$.plan_id')) = "
+		. db_escape((string)(int)$plan_id) . " ELSE 1 END LIMIT 1";
 	$result = db_query($sql, 'could not check pending procurement plan approval draft');
-	return (bool)db_fetch($result);
+	return !$result || (bool)db_fetch($result);
+}
+
+/** Serialize line decisions and submission against the same saved plan. */
+function lock_editable_procurement_plan($plan_id)
+{
+	$result = db_query("SELECT status FROM " . TB_PREF . "procurement_plan WHERE id="
+		. (int)$plan_id . " FOR UPDATE", 'could not lock procurement plan');
+	$plan = $result ? db_fetch($result) : false;
+	return $plan && $plan['status'] === 'draft' && !has_pending_procurement_plan_approval($plan_id);
+}
+
+/** Compare the editable facts the planner actually saw, including the owning plan. */
+function procurement_line_revision($line)
+{
+	return hash('sha256', serialize(array($line['plan_id'], $line['id'], $line['status'],
+		$line['stock_id'], $line['location'], $line['supplier_id'], $line['suggested_order_qty'],
+		$line['estimated_price'], $line['custom_data'], $line['po_number'])));
+}
+
+/** Apply one displayed line decision only while the plan is still available for editing. */
+function decide_procurement_plan_line($plan_id, $line_id, $revision, $quantity, $supplier, $reason = null)
+{
+	if (!begin_transaction())
+		return false;
+	if (!lock_editable_procurement_plan($plan_id)) {
+		cancel_transaction();
+		return false;
+	}
+	$result = db_query("SELECT * FROM " . TB_PREF . "procurement_plan_lines WHERE plan_id="
+		. (int)$plan_id . " AND id=" . (int)$line_id . " FOR UPDATE", 'could not lock plan line');
+	$line = $result ? db_fetch($result) : false;
+	if (!$line || !in_array($line['status'], array('pending', 'approved'), true)
+		|| (int)$line['po_number'] || !hash_equals(procurement_line_revision($line), $revision)) {
+		cancel_transaction();
+		return false;
+	}
+	$saved = $reason !== null ? skip_plan_line($line_id, $reason)
+		: ($supplier > 0 && $quantity > 0 && is_finite($quantity) && approve_plan_line($line_id, $quantity, $supplier, true));
+	if (!$saved || !commit_transaction()) {
+		cancel_transaction();
+		return false;
+	}
+	return true;
 }
 
 /**
@@ -373,56 +493,53 @@ function reopen_procurement_plan($plan_id)
  * @param int $plan_id
  * @return array|bool
  */
-function submit_procurement_plan_for_core_approval($plan_id)
+function submit_procurement_plan_for_core_approval($plan_id, $revision)
 {
-	$plan = get_procurement_plan($plan_id);
-	if (!$plan || !in_array($plan['status'], array('draft', 'submitted')))
+	if (!class_exists('ApprovalWorkflow') || !ApprovalWorkflow::isRegistered(ST_PROCUREMENTPLAN)
+		|| !begin_transaction())
 		return false;
-
-	if ((int)$plan['line_count'] <= 0)
+	if (!lock_editable_procurement_plan($plan_id)) {
+		cancel_transaction();
 		return false;
-
-	if (has_pending_procurement_plan_approval($plan_id))
+	}
+	$current = procurement_plan_revision($plan_id, true);
+	if (!$current || !hash_equals($current, $revision)) {
+		cancel_transaction();
 		return false;
-
-	$approval_registered = class_exists('ApprovalWorkflow') && ApprovalWorkflow::isRegistered(ST_PROCUREMENTPLAN);
-	$approval_amount = (float)$plan['estimated_total'];
-	$approval_required = false;
-	$approval = null;
-
-	if ($approval_registered) {
-		$approval = get_approval_workflow_service();
-		$approval_required = $approval->isApprovalRequired(ST_PROCUREMENTPLAN, $approval_amount);
+	}
+	$data = get_procurement_plan_submission_data($plan_id);
+	if (!$data || !$data['approved_count'] || $data['approved_count'] + $data['skipped_count'] !== $data['line_count']) {
+		cancel_transaction();
+		return array('status' => 'incomplete_lines');
 	}
 
-	if (!$approval_registered || !$approval_required) {
-		if (!confirm_procurement_plan($plan_id))
-			return false;
-
-		return array('status' => 'auto_approved', 'plan_id' => (int)$plan_id);
+	if ($data['estimated_total'] === null || !is_finite($data['estimated_total']) || $data['estimated_total'] <= 0) {
+		cancel_transaction();
+		return array('status' => 'unpriced');
 	}
-
-	$reloaded = get_procurement_plan($plan_id);
-	$draft_data = get_procurement_plan_submission_data($plan_id);
-	if ($draft_data === false)
-		return false;
-
-	$result = $approval->submit(
-		ST_PROCUREMENTPLAN,
-		$draft_data,
-		$approval_amount,
-		array(
-			'summary' => sprintf(_('Procurement Plan %s'), $reloaded['reference']),
+	$data['plan_revision'] = $current;
+	$approval = get_approval_workflow_service();
+	$amount = $data['estimated_total'];
+	if ($approval->isApprovalRequired(ST_PROCUREMENTPLAN, $amount, true)) {
+		$result = $approval->submit(ST_PROCUREMENTPLAN, $data, $amount, array(
+			'summary' => sprintf(_('Procurement Plan %s'), $data['reference']),
 			'currency' => get_company_pref('curr_default'),
 			'person_type' => PT_MISC,
-			'person_id' => $reloaded['created_by'],
+			'person_id' => $data['created_by'],
 			'loc_code' => '',
-		)
-	);
-
-	if (isset($result['status']) && $result['status'] === 'execution_failed')
-		reopen_procurement_plan($plan_id);
-
+		), true);
+	} else {
+		$result = confirm_procurement_plan($plan_id)
+			? array('status' => 'auto_approved', 'plan_id' => (int)$plan_id) : false;
+	}
+	if (!in_array($result['status'] ?? '', array('pending', 'auto_approved'), true)) {
+		cancel_transaction();
+		return $result;
+	}
+	if (!commit_transaction()) {
+		cancel_transaction();
+		return false;
+	}
 	return $result;
 }
 
@@ -434,7 +551,7 @@ function submit_procurement_plan_for_core_approval($plan_id)
  * @param int   $supplier_id
  * @return bool
  */
-function approve_plan_line($line_id, $approved_qty = 0, $supplier_id = 0)
+function approve_plan_line($line_id, $approved_qty = 0, $supplier_id = 0, $refresh_quote = false)
 {
 	$line_id = (int)$line_id;
 	if (!begin_transaction())
@@ -451,12 +568,31 @@ function approve_plan_line($line_id, $approved_qty = 0, $supplier_id = 0)
 	$effective_qty = (float)$approved_qty > 0 ? (float)$approved_qty : (float)$line['suggested_order_qty'];
 	$effective_supplier = (int)$supplier_id > 0 ? (int)$supplier_id : (int)$line['supplier_id'];
 
-	$sql = "UPDATE " . TB_PREF . "procurement_plan_lines SET
+	$changes = array();
+	$pricing = '';
+	if ($refresh_quote) {
+		$plan = get_procurement_plan($line['plan_id']);
+		$quote = procurement_plan_quote($line['stock_id'], $effective_qty, $effective_supplier, $plan['plan_date']);
+		$metadata = decode_purchasing_custom_data($line['custom_data']);
+		if ((!$metadata && !empty($line['custom_data'])) || !$quote['home_rate'] || $quote['price'] <= 0) {
+			cancel_transaction();
+			return false;
+		}
+		$pricing = 'estimated_price=' . db_escape($quote['price']) . ', estimated_lead_time=' . $quote['lead_time_days'] . ', ';
+		unset($quote['price'], $quote['lead_time_days']);
+		$changes['custom_data'] = encode_purchasing_custom_data(array_replace($metadata, $quote));
+		if (!$changes['custom_data']) {
+			cancel_transaction();
+			return false;
+		}
+		$pricing .= 'custom_data=' . sql_purchasing_custom_data($changes['custom_data']) . ', ';
+	}
+	$sql = "UPDATE " . TB_PREF . "procurement_plan_lines SET " . $pricing . "
 		suggested_order_qty = " . db_escape($effective_qty) . ",
 		supplier_id = " . db_escape($effective_supplier) . ",
 		status = 'approved'
 	WHERE id = " . $line_id;
-	if (!purch_policy_dimension_write('procurement_plan_lines', $line_id, array(), function() use ($sql) {
+	if (!purch_policy_dimension_write('procurement_plan_lines', $line_id, $changes, function() use ($sql) {
 		return db_query($sql, 'could not approve procurement plan line') ? true : false;
 	}) || !commit_transaction()) {
 		cancel_transaction();

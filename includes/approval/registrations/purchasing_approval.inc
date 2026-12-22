@@ -449,7 +449,7 @@ function execute_approved_procurement_plan($draft_data, $reserved_trans_no, $dra
 	if ($plan_id <= 0)
 		return false;
 
-	return confirm_procurement_plan($plan_id) ? $plan_id : false;
+	return procurement_plan_review_matches($draft_data, true) && confirm_procurement_plan($plan_id) ? $plan_id : false;
 }
 
 /**
@@ -576,7 +576,7 @@ function reject_procurement_plan_draft($draft_data, $draft_id, $comments)
 	if ($plan_id <= 0)
 		return false;
 
-	return reopen_procurement_plan($plan_id);
+	return procurement_plan_review_matches($draft_data, false);
 }
 
 /**
@@ -934,7 +934,7 @@ function render_procurement_plan_draft($draft_data)
 	$html .= '<tr><th>' . _('Reference') . '</th><td>' . htmlspecialchars(isset($draft_data['reference']) ? $draft_data['reference'] : '') . '</td>';
 	$html .= '<th>' . _('Plan Date') . '</th><td>' . htmlspecialchars(isset($draft_data['plan_date']) ? $draft_data['plan_date'] : '') . '</td></tr>';
 	$html .= '<tr><th>' . _('Plan Type') . '</th><td>' . htmlspecialchars(isset($draft_data['plan_type']) ? ucwords(str_replace('_', ' ', $draft_data['plan_type'])) : '') . '</td>';
-	$html .= '<th>' . _('Estimated Total') . '</th><td><b>' . number_format(get_procurement_plan_draft_amount($draft_data), 2) . '</b></td></tr>';
+	$html .= '<th>' . _('Estimated Total') . '</th><td><b>' . number_format(get_procurement_plan_draft_amount($draft_data), 2) . ' ' . htmlspecialchars($draft_data['currency'] ?? '') . '</b></td></tr>';
 	$html .= '<tr><th>' . _('Line Count') . '</th><td>' . (isset($draft_data['line_count']) ? (int)$draft_data['line_count'] : 0) . '</td>';
 	$html .= '<th>' . _('Pending/Approved/Ordered/Skipped') . '</th><td>'
 		. (isset($draft_data['pending_count']) ? (int)$draft_data['pending_count'] : 0) . ' / '
@@ -954,7 +954,7 @@ function render_procurement_plan_draft($draft_data)
 			$html .= '<td>' . htmlspecialchars(isset($line['location_name']) && $line['location_name'] !== '' ? $line['location_name'] : (isset($line['location']) ? $line['location'] : '')) . '</td>';
 			$html .= '<td align="right">' . number_format(isset($line['suggested_order_qty']) ? (float)$line['suggested_order_qty'] : 0, 2) . '</td>';
 			$html .= '<td>' . htmlspecialchars(isset($line['supplier_name']) ? $line['supplier_name'] : '') . '</td>';
-			$html .= '<td align="right">' . number_format(isset($line['estimated_price']) ? (float)$line['estimated_price'] : 0, 2) . '</td>';
+			$html .= '<td align="right">' . number_format(isset($line['estimated_price']) ? (float)$line['estimated_price'] : 0, 2) . ' ' . htmlspecialchars($line['currency'] ?? '') . '</td>';
 			$html .= '<td>' . htmlspecialchars(isset($line['status_label']) ? $line['status_label'] : '') . '</td></tr>';
 		}
 

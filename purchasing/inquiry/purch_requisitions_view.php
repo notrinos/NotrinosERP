@@ -29,21 +29,26 @@ page(_($help_context = 'Purchase Requisitions Inquiry'), false, false, '', $js);
 $filter_status = get_post('filter_status', '');
 $filter_requester = get_post('filter_requester', 0);
 $filter_department = get_post('filter_department', 0);
-$filter_date_from = get_post('filter_date_from', '');
-$filter_date_to = get_post('filter_date_to', '');
+$filter_date_from = $_POST['filter_date_from'] = get_post('filter_date_from') ?: add_days(Today(), -user_transaction_days());
+$filter_date_to = $_POST['filter_date_to'] = get_post('filter_date_to') ?: Today();
+$valid_dates = is_date($filter_date_from) && is_date($filter_date_to) && !date1_greater_date2($filter_date_from, $filter_date_to);
+if (!$valid_dates)
+	display_error(_('Enter a valid date range.'));
+if (isset($_POST['SearchRequests']))
+	$Ajax->activate('_page_body');
 
 $rows = array();
 $department_summary = array();
 
-$requests = get_purch_requisitions(
+$requests = !$valid_dates ? false : get_purch_requisitions(
 	$filter_requester == ALL_TEXT ? 0 : (int)$filter_requester,
 	$filter_status,
-	$filter_date_from !== '' ? date2sql($filter_date_from) : '',
-	$filter_date_to !== '' ? date2sql($filter_date_to) : '',
+	date2sql($filter_date_from),
+	date2sql($filter_date_to),
 	$filter_department == ALL_TEXT ? 0 : (int)$filter_department
 );
 
-while ($row = db_fetch($requests)) {
+while ($requests && ($row = db_fetch($requests))) {
 	$rows[] = $row;
 	$department_key = $row['department_name'] ? $row['department_name'] : _('Unassigned');
 	if (!isset($department_summary[$department_key])) {
@@ -71,8 +76,8 @@ departments_list_cells(_('Department:'), 'filter_department', $filter_department
 end_row();
 start_row();
 
-date_cells(_('from:'), 'filter_date_from', $filter_date_from, null, -user_transaction_days());
-date_cells(_('to:'), 'filter_date_to', $filter_date_to);
+date_cells(_('from:'), 'filter_date_from');
+date_cells(_('to:'), 'filter_date_to');
 submit_cells('SearchRequests', _('Apply Filter'), '', _('Filter requisitions'), 'default');
 	echo '<td>';
 	hyperlink_params($path_to_root . '/purchasing/purch_requisition_entry.php', _('New Purchase Requisition'), 'New=1');
@@ -129,7 +134,7 @@ foreach ($rows as $row) {
 	end_row();
 }
 
-if ($k == 0)
+if ($valid_dates && !$rows)
 	label_row('', _('No purchase requisitions matched the selected filters.'), 'colspan=12 align=center');
 
 end_table(1);

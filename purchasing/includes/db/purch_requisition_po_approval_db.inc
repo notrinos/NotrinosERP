@@ -363,7 +363,8 @@ function write_requisition_purchase_order($snapshot, $approval_draft_id = 0, $de
  if (!$approval_draft_id && !purchase_order_conversion_direct_authorized($cart)) throw new RuntimeException('Requisition PO approval is required.');
  $intent = json_decode(json_encode($cart), true);
  $cart->reference = $Refs->get_next(ST_PURCHORDER, null, array('supplier_id'=>$cart->supplier_id,'date'=>$cart->orig_order_date,'location'=>$cart->Location));
- $number = add_po($cart, $approval_draft_id);
+ // Reconcile the native classification revisions bound during posting with the original business intent.
+ $number = add_po($cart, $approval_draft_id, false, $intent);
  if (!$number) throw new RuntimeException('Requisition native purchase order failed.');
  verify_agreement_purchase_order_effect($intent, $cart, $number);
  if ($snapshot['material'] && !$_SESSION['wa_current_user']->can_access('SA_MATERIALREQUEST')) throw new RuntimeException('Linked Warehouse authority changed.');

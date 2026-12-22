@@ -87,12 +87,19 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 		display_error(_('Invalid rule type selected.'));
 	}
 
+	foreach (array('min_qty', 'max_qty', 'reorder_qty', 'safety_stock') as $field) {
+		if (get_post($field, '') !== '' && !check_num($field, 0)) {
+			$input_error = 1;
+			display_error(_('Enter non-negative quantities in the company number format.'));
+			break;
+		}
+	}
 	if ($rule_type == 'min_max' || $rule_type == 'inter_warehouse' || $rule_type == 'pick_face') {
 		if (get_post('min_qty') === '' || get_post('max_qty') === '') {
 			$input_error = 1;
 			display_error(_('Min and Max quantities are required for this rule type.'));
 		}
-		if ((float)get_post('min_qty') >= (float)get_post('max_qty')) {
+		if (input_num('min_qty') >= input_num('max_qty')) {
 			$input_error = 1;
 			display_error(_('Min quantity must be less than Max quantity.'));
 		}
@@ -122,10 +129,10 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 				get_post('category_id') ? get_post('category_id') : null,
 				get_post('warehouse_loc_code') ? get_post('warehouse_loc_code') : null,
 				get_post('bin_loc_id') ? get_post('bin_loc_id') : null,
-				get_post('min_qty') !== '' ? get_post('min_qty') : null,
-				get_post('max_qty') !== '' ? get_post('max_qty') : null,
-				get_post('reorder_qty') !== '' ? get_post('reorder_qty') : null,
-				get_post('safety_stock') !== '' ? get_post('safety_stock') : null,
+				input_num('min_qty', null),
+				input_num('max_qty', null),
+				input_num('reorder_qty', null),
+				input_num('safety_stock', null),
 				get_post('lead_time_days') !== '' ? get_post('lead_time_days') : null,
 				get_post('supply_warehouse') ? get_post('supply_warehouse') : null,
 				get_post('supply_method', 'purchase'),
@@ -145,20 +152,21 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 				get_post('category_id') ? get_post('category_id') : null,
 				get_post('warehouse_loc_code') ? get_post('warehouse_loc_code') : null,
 				get_post('bin_loc_id') ? get_post('bin_loc_id') : null,
-				get_post('min_qty') !== '' ? get_post('min_qty') : null,
-				get_post('max_qty') !== '' ? get_post('max_qty') : null,
-				get_post('reorder_qty') !== '' ? get_post('reorder_qty') : null,
-				get_post('safety_stock') !== '' ? get_post('safety_stock') : null,
+				input_num('min_qty', null),
+				input_num('max_qty', null),
+				input_num('reorder_qty', null),
+				input_num('safety_stock', null),
 				get_post('lead_time_days') !== '' ? get_post('lead_time_days') : null,
 				get_post('supply_warehouse') ? get_post('supply_warehouse') : null,
 				get_post('supply_method', 'purchase'),
 				get_post('preferred_supplier') ? get_post('preferred_supplier') : null,
 				check_value('auto_execute') ? 1 : 0,
-								check_value('rule_active') ? 1 : 0
+								check_value('rule_active') ? 1 : 0,
+				(string)get_post('rule_revision', '')
 			))
 				display_notification(_('Replenishment rule has been updated.'));
 			else
-				display_error(_('The replenishment rule could not be updated.'));
+				display_error(_('The rule changed or could not be updated. Reopen it and try again.'));
 			$Ajax->activate('_page_body');
 		}
 		$Mode = 'RESET';
@@ -573,21 +581,22 @@ function display_rules_tab($selected_id, $Mode) {
  */
 function display_rule_form($selected_id, $Mode) {
 	// Load data for edit mode
-	$editing = ($selected_id > 0 && $Mode == 'Edit');
+	$editing = $selected_id > 0;
 	$rule = null;
-	if ($editing) {
+	if ($editing && $Mode == 'Edit') {
 		$rule = get_replenishment_rule($selected_id);
 		if ($rule) {
+			$_POST['rule_revision'] = hash('sha256', serialize($rule));
 			$_POST['rule_name'] = $rule['rule_name'];
 			$_POST['rule_type'] = $rule['rule_type'];
 			$_POST['stock_id'] = $rule['stock_id'];
 			$_POST['category_id'] = $rule['category_id'];
 			$_POST['warehouse_loc_code'] = $rule['warehouse_loc_code'];
 			$_POST['bin_loc_id'] = $rule['bin_loc_id'];
-			$_POST['min_qty'] = $rule['min_qty'];
-			$_POST['max_qty'] = $rule['max_qty'];
-			$_POST['reorder_qty'] = $rule['reorder_qty'];
-			$_POST['safety_stock'] = $rule['safety_stock'];
+			$_POST['min_qty'] = $rule['min_qty'] === null ? '' : number_format2($rule['min_qty'], 4);
+			$_POST['max_qty'] = $rule['max_qty'] === null ? '' : number_format2($rule['max_qty'], 4);
+			$_POST['reorder_qty'] = $rule['reorder_qty'] === null ? '' : number_format2($rule['reorder_qty'], 4);
+			$_POST['safety_stock'] = $rule['safety_stock'] === null ? '' : number_format2($rule['safety_stock'], 4);
 			$_POST['lead_time_days'] = $rule['lead_time_days'];
 			$_POST['supply_warehouse'] = $rule['supply_warehouse'];
 			$_POST['supply_method'] = $rule['supply_method'];
@@ -595,6 +604,11 @@ function display_rule_form($selected_id, $Mode) {
 			$_POST['auto_execute'] = $rule['auto_execute'];
 			$_POST['rule_active'] = $rule['active'];
 		}
+	}
+
+	if ($editing) {
+		hidden('selected_id', (int)$selected_id);
+		hidden('rule_revision', htmlspecialchars((string)get_post('rule_revision', ''), ENT_QUOTES, 'UTF-8'));
 	}
 
 	start_outer_table(TABLESTYLE2);
@@ -659,7 +673,7 @@ function display_rule_form($selected_id, $Mode) {
 	// Preferred supplier (for purchase supply)
 	if (get_post('supply_method', 'purchase') == 'purchase') {
 		supplier_list_row(_('Preferred Supplier:'), 'preferred_supplier', get_post('preferred_supplier'),
-			false, false, true);
+			_('-- None --'), false, true);
 	}
 
 	// Toggles

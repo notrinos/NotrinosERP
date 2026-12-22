@@ -43,14 +43,21 @@ function verify_material_request_purchase_order_effect($intent, $cart, $number) 
 function material_request_purchase_order_has_pending($request_id) {
 	if (empty($GLOBALS['transaction_level']) || !function_exists('approval_draft_current_json_sql'))
 		throw new RuntimeException('Pending conversion custody requires an owning transaction.');
+	return material_purchase_pending_lookup($request_id, true);
+}
+
+/** Use the same exact request identity for the display hint and the mandatory locking check. */
+function material_purchase_pending_lookup($request_id, $lock = false) {
+	if (!function_exists('approval_draft_current_json_sql'))
+		return true;
 	$json = approval_draft_current_json_sql();
 	$sql = 'SELECT id FROM '.TB_PREF.'approval_drafts WHERE trans_type='.ST_PURCHORDER
 		.' AND status=0 AND CASE WHEN JSON_VALID('.$json.') THEN '
 		."JSON_UNQUOTE(JSON_EXTRACT(".$json.", '$.material_request_conversion.request_id'))="
-		.db_escape((string)$request_id).' ELSE 1 END ORDER BY id FOR UPDATE';
+		.db_escape((string)$request_id).' ELSE 1 END ORDER BY id' . ($lock ? ' FOR UPDATE' : ' LIMIT 1');
 	$result = db_query($sql, 'could not verify pending material purchase conversion');
 	if (!$result)
-		throw new RuntimeException('Pending conversion custody is unavailable.');
+		return true;
 	return db_num_rows($result) > 0;
 }
 

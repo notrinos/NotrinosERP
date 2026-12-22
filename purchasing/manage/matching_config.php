@@ -217,6 +217,7 @@ if (isset($_POST['SaveMatch']) && can_save_matching_config()) {
             display_error(_('The matching configuration could not be added.'));
     }
     reset_matching_config_form();
+    $Ajax->activate('_page_body');
 }
 
 if (isset($_POST['ResetMatch']))

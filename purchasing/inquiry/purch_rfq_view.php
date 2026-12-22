@@ -36,20 +36,25 @@ if ($send_rfq_id > 0) {
 
 $filter_status = get_post('filter_status', '');
 $filter_type = get_post('filter_type', '');
-$filter_date_from = get_post('filter_date_from', '');
-$filter_date_to = get_post('filter_date_to', '');
+$filter_date_from = $_POST['filter_date_from'] = get_post('filter_date_from') ?: add_days(Today(), -user_transaction_days());
+$filter_date_to = $_POST['filter_date_to'] = get_post('filter_date_to') ?: Today();
+$valid_dates = is_date($filter_date_from) && is_date($filter_date_to) && !date1_greater_date2($filter_date_from, $filter_date_to);
+if (!$valid_dates)
+	display_error(_('Enter a valid date range.'));
+if (isset($_POST['SearchRFQ']) || $send_rfq_id > 0)
+	$Ajax->activate('_page_body');
 
 $rows = array();
 $status_summary = array();
 
-$rfq_result = get_purch_rfqs(
+$rfq_result = !$valid_dates ? false : get_purch_rfqs(
 	$filter_status,
-	$filter_date_from !== '' ? date2sql($filter_date_from) : '',
-	$filter_date_to !== '' ? date2sql($filter_date_to) : '',
+	date2sql($filter_date_from),
+	date2sql($filter_date_to),
 	$filter_type
 );
 
-while ($row = db_fetch($rfq_result)) {
+while ($rfq_result && ($row = db_fetch($rfq_result))) {
 	$rows[] = $row;
 	if (!isset($status_summary[$row['status']]))
 		$status_summary[$row['status']] = array('count' => 0, 'target_total' => 0);
@@ -72,8 +77,8 @@ echo '<td>'.array_selector('filter_type', $filter_type, $types, array('class' =>
 end_row();
 start_row();
 
-date_cells(_('from:'), 'filter_date_from', $filter_date_from, null, -user_transaction_days());
-date_cells(_('to:'), 'filter_date_to', $filter_date_to);
+date_cells(_('from:'), 'filter_date_from');
+date_cells(_('to:'), 'filter_date_to');
 submit_cells('SearchRFQ', _('Apply Filter'), '', _('Filter RFQs'), 'default');
 echo '<td>';
 hyperlink_params($path_to_root . '/purchasing/purch_rfq_entry.php', _('New Purchase RFQ'), 'New=1');
@@ -140,7 +145,7 @@ foreach ($rows as $row) {
 	end_row();
 }
 
-if ($k == 0)
+if ($valid_dates && !$rows)
 	label_row('', _('No purchase RFQs matched the selected filters.'), 'colspan=13 align=center');
 
 end_table(1);

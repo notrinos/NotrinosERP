@@ -243,18 +243,21 @@ function add_grn(&$po, $preserve_approved_intent = false) {
 			if (function_exists('update_last_purchase_price'))
 				update_last_purchase_price($po->supplier_id, $order_line->stock_id, $order_line->price, $date_);
 
-			/*Need to insert a grn item */ // also need to check for over-receive.(within allowance)
-			if ($order_line->receive_qty + $order_line->qty_received > $order_line->quantity)
-				$order_line->quantity = $order_line->receive_qty + $order_line->qty_received;
+			// Keep the original basis for matching before expanding the PO for an allowed over-receipt.
+			$ordered_qty = (float)$order_line->quantity;
+			$received_to_date = $order_line->qty_received + $order_line->receive_qty;
+			if ($received_to_date > $ordered_qty)
+				$order_line->quantity = $received_to_date;
 			$grn_item = add_grn_detail_item($grn, $order_line->po_detail_rec, $order_line->stock_id, $order_line->item_description, $order_line->standard_cost,	$order_line->receive_qty, $order_line->price, $order_line->quantity);
 
-			if (function_exists('get_company_pref') && get_company_pref('use_3way_matching')
+			// A positive outstanding balance is still deliverable. Only an excess can be a receipt variance.
+			if ($received_to_date > $ordered_qty && function_exists('get_company_pref') && get_company_pref('use_3way_matching')
 				&& function_exists('get_matching_tolerance') && function_exists('build_matching_exception_entry')) {
 				$qty_tolerance = get_matching_tolerance('quantity_variance', (int)$po->supplier_id);
 				$qty_check = check_quantity_match(
-					array('ordered_qty' => (float)$order_line->quantity),
-					array('received_qty' => (float)$order_line->quantity, 'already_invoiced_qty' => 0),
-					array('quantity' => (float)$order_line->receive_qty),
+					array('ordered_qty' => $ordered_qty),
+					array('received_qty' => $ordered_qty, 'already_invoiced_qty' => 0),
+					array('quantity' => $received_to_date),
 					$qty_tolerance
 				);
 

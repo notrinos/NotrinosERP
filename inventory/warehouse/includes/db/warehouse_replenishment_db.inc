@@ -133,7 +133,7 @@ function add_replenishment_rule($rule_name, $rule_type, $stock_id = null,
 		. db_escape($rule_name) . ","
 		. db_escape($rule_type) . ","
 		. ($stock_id ? db_escape($stock_id) : 'NULL') . ","
-		. ($category_id ? (int)$category_id : 'NULL') . ","
+		. ((string)$category_id === '-1' || !$category_id ? 'NULL' : (int)$category_id) . ","
 		. ($warehouse_loc_code ? db_escape($warehouse_loc_code) : 'NULL') . ","
 		. ($bin_loc_id ? (int)$bin_loc_id : 'NULL') . ","
 		. ($min_qty !== null && $min_qty !== '' ? (float)$min_qty : 'NULL') . ","
@@ -180,13 +180,13 @@ function update_replenishment_rule($rule_id, $rule_name, $rule_type,
 	$bin_loc_id = null, $min_qty = null, $max_qty = null, $reorder_qty = null,
 	$safety_stock = null, $lead_time_days = null, $supply_warehouse = null,
 	$supply_method = 'purchase', $preferred_supplier = null,
-	$auto_execute = 0, $active = 1)
+	$auto_execute = 0, $active = 1, $expected_revision = null)
 {
 	$sql = "UPDATE " . TB_PREF . "wh_replenishment_rules SET "
 		. "rule_name=" . db_escape($rule_name) . ","
 		. "rule_type=" . db_escape($rule_type) . ","
 		. "stock_id=" . ($stock_id ? db_escape($stock_id) : 'NULL') . ","
-		. "category_id=" . ($category_id ? (int)$category_id : 'NULL') . ","
+		. "category_id=" . ((string)$category_id === '-1' || !$category_id ? 'NULL' : (int)$category_id) . ","
 		. "warehouse_loc_code=" . ($warehouse_loc_code ? db_escape($warehouse_loc_code) : 'NULL') . ","
 		. "bin_loc_id=" . ($bin_loc_id ? (int)$bin_loc_id : 'NULL') . ","
 		. "min_qty=" . ($min_qty !== null && $min_qty !== '' ? (float)$min_qty : 'NULL') . ","
@@ -201,7 +201,13 @@ function update_replenishment_rule($rule_id, $rule_name, $rule_type,
 		. "active=" . (int)$active
 		. " WHERE rule_id=" . (int)$rule_id;
 
-		return warehouse_config_dimension_write('wh_replenishment_rules', (int)$rule_id, array(), function() use ($sql) {
+	return warehouse_config_dimension_write('wh_replenishment_rules', (int)$rule_id, array(), function() use ($sql, $rule_id, $expected_revision) {
+		// The Dimension writer holds the rule lock until commit.
+		if ($expected_revision !== null) {
+			$current = get_replenishment_rule($rule_id, true);
+			if (!$current || !hash_equals(hash('sha256', serialize($current)), $expected_revision))
+				return false;
+		}
 		return db_query($sql, 'could not update replenishment rule') ? true : false;
 	}) ? true : false;
 }
@@ -212,7 +218,7 @@ function update_replenishment_rule($rule_id, $rule_name, $rule_type,
  * @param int $rule_id Rule ID
  * @return array|false Rule row or false
  */
-function get_replenishment_rule($rule_id) {
+function get_replenishment_rule($rule_id, $lock = false) {
 	$sql = "SELECT r.*,
 		sm.description AS item_description, sm.units AS item_units,
 		sc.description AS category_name,
@@ -227,7 +233,7 @@ function get_replenishment_rule($rule_id) {
 		LEFT JOIN " . TB_PREF . "wh_locations wl ON r.bin_loc_id = wl.loc_id
 		LEFT JOIN " . TB_PREF . "locations sl ON r.supply_warehouse = sl.loc_code
 		LEFT JOIN " . TB_PREF . "suppliers sup ON r.preferred_supplier = sup.supplier_id
-		WHERE r.rule_id=" . (int)$rule_id;
+		WHERE r.rule_id=" . (int)$rule_id . ($lock ? ' FOR UPDATE' : '');
 
 	$result = db_query($sql, 'could not get replenishment rule');
 	return db_fetch($result);
@@ -342,7 +348,7 @@ function get_applicable_replenishment_rules($stock_id, $category_id, $warehouse_
 		AND (
 			r.stock_id = " . db_escape($stock_id) . "
 			OR r.category_id = " . (int)$category_id . "
-			OR (r.stock_id IS NULL AND r.category_id IS NULL)
+			OR (r.stock_id IS NULL AND COALESCE(r.category_id,0) IN (-1,0))
 		)";
 
 	if ($warehouse_loc_code) {
@@ -353,7 +359,7 @@ function get_applicable_replenishment_rules($stock_id, $category_id, $warehouse_
 	// Item-specific first, then category, then global
 	$sql .= " ORDER BY
 		CASE WHEN r.stock_id IS NOT NULL THEN 0
-		     WHEN r.category_id IS NOT NULL THEN 1
+		     WHEN COALESCE(r.category_id,0) NOT IN (-1,0) THEN 1
 		     ELSE 2 END,
 		CASE WHEN r.warehouse_loc_code IS NOT NULL THEN 0 ELSE 1 END";
 
@@ -506,7 +512,7 @@ function get_stocked_items_at_location($loc_code) {
 		FROM " . TB_PREF . "stock_moves sm
 		JOIN " . TB_PREF . "stock_master sm2 ON sm.stock_id = sm2.stock_id
 		WHERE sm.loc_code=" . db_escape($loc_code)
-		. " AND sm2.mb_flag <> 'D'"
+		. " AND sm2.mb_flag <> 'D' AND sm2.inactive=0"
 		. " ORDER BY sm2.description";
 
 	return db_query($sql, 'could not get stocked items');

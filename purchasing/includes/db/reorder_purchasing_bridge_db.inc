@@ -189,7 +189,7 @@ function get_items_without_reorder_rule($location = '')
 		SELECT 1 FROM " . TB_PREF . "wh_replenishment_rules rule
 		WHERE rule.active=1 " . ($location !== '' ? 'AND rule.warehouse_loc_code='.db_escape($location) : '') . "
 		AND (rule.stock_id = stock.stock_id OR (COALESCE(rule.stock_id,'') = '' AND (
-			rule.category_id = stock.category_id OR (COALESCE(rule.category_id,0) = 0 AND EXISTS (
+			rule.category_id = stock.category_id OR (COALESCE(rule.category_id,0) IN (-1,0) AND EXISTS (
 				SELECT 1 FROM " . TB_PREF . "stock_moves movement
 				WHERE movement.stock_id=stock.stock_id AND movement.loc_code=rule.warehouse_loc_code
 			))

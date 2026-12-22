@@ -410,7 +410,7 @@ while ($row = db_fetch($requests)) {
 	end_row();
 }
 
-if ($k == 0) {
+if (db_num_rows($requests) == 0) {
 	label_row('', _('No material requests found.'), 'colspan=12 align=center');
 }
 
@@ -572,7 +572,7 @@ if ($selected_id > 0 || $is_new_request) {
 			end_row();
 		}
 
-		if ($k == 0) {
+		if (db_num_rows($lines) == 0) {
 			$colspan = $editing ? 9 : 8;
 			label_row('', _('No line items.'), 'colspan=' . $colspan . ' align=center');
 		}
@@ -637,7 +637,15 @@ if ($selected_id > 0 || $is_new_request) {
 
 		$can_convert_transfer = (int)$mr['requested_by'] === (int)$_SESSION['wa_current_user']->user
 			&& $_SESSION['wa_current_user']->can_access('SA_TRANSFERORDERS');
-		if ($mr['status'] === 'approved'
+		$pending_order = false;
+		if ($mr['status'] === 'approved' && $mr['request_type'] === 'purchase'
+			&& $_SESSION['wa_current_user']->can_access('SA_PURCHASEORDER')) {
+			include_once($path_to_root.'/inventory/warehouse/includes/db/warehouse_material_po_approval_db.inc');
+			$pending_order = material_purchase_pending_lookup($selected_id);
+			if ($pending_order)
+				display_notification(_('Purchase order conversion is awaiting approval or verification.'));
+		}
+		if ($mr['status'] === 'approved' && !$pending_order
 			&& ($mr['request_type'] !== 'transfer' || $can_convert_transfer)
 			&& ($mr['request_type'] !== 'purchase' || $_SESSION['wa_current_user']->can_access('SA_PURCHASEORDER'))) {
 			// Conversion options based on request type

@@ -451,7 +451,7 @@ function get_rule_target_items($rule) {
 		$result = db_query($sql, 'could not get rule target item');
 		$row = db_fetch($result);
 		if ($row) $items[] = $row;
-	} elseif ($rule['category_id']) {
+	} elseif ($rule['category_id'] && (int)$rule['category_id'] !== -1) { // Older forms saved None as -1.
 		// Category-wide rule — get all active items in the category
 		$sql = "SELECT stock_id, description, category_id, units
 			FROM " . TB_PREF . "stock_master

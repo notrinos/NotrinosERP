@@ -131,6 +131,29 @@ function get_supp_payment_before($supplier_id, $date) {
 
 //----------------------------------------------------------------------------------------
 
+/**
+ * Find exactly one open payment target in this company, independent of the last supplier viewed.
+ * Supplier identity is part of the transaction key, including on older imported invoices.
+ */
+function get_supplier_payment_source($number, $type, $supplier_id = null) {
+	if (!is_numeric($number) || (string)(int)$number !== (string)$number || (int)$number <= 0
+		|| !is_numeric($type) || (string)(int)$type !== (string)$type
+		|| !in_array((int)$type, array(ST_SUPPINVOICE, ST_SUPPCREDIT, ST_JOURNAL), true))
+		return false;
+	if ($supplier_id !== null && (!is_numeric($supplier_id) || (string)(int)$supplier_id !== (string)$supplier_id
+		|| (int)$supplier_id <= 0))
+		return false;
+
+	$sql = 'SELECT t.supplier_id,t.tran_date,t.supp_reference,s.inactive,ROUND(t.ov_amount+t.ov_gst+t.ov_discount-t.alloc,6) AS outstanding FROM '.TB_PREF.'supp_trans t JOIN '
+		.TB_PREF.'suppliers s ON s.supplier_id=t.supplier_id WHERE t.type='.(int)$type.' AND t.trans_no='.(int)$number
+		.($supplier_id === null ? '' : ' AND t.supplier_id='.(int)$supplier_id);
+	$result = db_query($sql, 'Cannot resolve supplier payment document');
+	if (!$result || db_num_rows($result) !== 1)
+		return false;
+	$row = db_fetch_assoc($result);
+	return !$row['inactive'] && $row['outstanding'] > 0 ? $row : false;
+}
+
 function exists_supp_trans($type, $type_no) {
 	if ($type == ST_SUPPRECEIVE)
 		return exists_grn($type_no);
