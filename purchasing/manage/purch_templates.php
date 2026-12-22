@@ -24,6 +24,40 @@ include_once($path_to_root . '/purchasing/includes/purchasing_db.inc');
 page(_($help_context = 'Purchase Order Templates'));
 
 /**
+ * Keep recent forms separate so buyers can work in multiple tabs.
+ * A new header uses ID zero. An existing template can only receive a line.
+ */
+function purchase_template_insert_key($template_id)
+{
+	$actor = $_SESSION['wa_current_user'];
+	$key = get_post('template_insert_key');
+	if (is_string($key) && isset($_SESSION['purchase_template_forms'][$key])
+		&& $_SESSION['purchase_template_forms'][$key] === array($actor->cur_con, $actor->user, $template_id))
+		return $key;
+
+	$key = bin2hex(random_bytes(16));
+	$_SESSION['purchase_template_forms'][$key] = array($actor->cur_con, $actor->user, $template_id);
+	if (count($_SESSION['purchase_template_forms']) > 32)
+		array_shift($_SESSION['purchase_template_forms']);
+	return $key;
+}
+
+/** Claim the form once under the session lock before inserting a header or line. */
+function claim_purchase_template_insert($template_id)
+{
+	$key = get_post('template_insert_key');
+	$actor = $_SESSION['wa_current_user'];
+	if (!is_string($key) || !isset($_SESSION['purchase_template_forms'][$key])
+		|| $_SESSION['purchase_template_forms'][$key] !== array($actor->cur_con, $actor->user, $template_id)) {
+		display_error(_('This template form has expired or was already submitted. Refresh and try again.'));
+		return false;
+	}
+
+	unset($_SESSION['purchase_template_forms'][$key]);
+	return true;
+}
+
+/**
  * Validate the purchase template header inputs.
  *
  * @return bool
@@ -67,7 +101,8 @@ if (!$selected_id && isset($_GET['template_id']))
 if (isset($_GET['New']))
 	$selected_id = 0;
 
-if (isset($_POST['save_template']) && can_save_purchase_template_header()) {
+if (isset($_POST['save_template']) && $selected_id === 0 && can_save_purchase_template_header()
+	&& claim_purchase_template_insert(0)) {
 	$template_header_intents = purchasing_classification_intents_from_values(
 		get_post('template_dimension_id', 0), get_post('template_dimension2_id', 0),
 		get_post('_template_unassigned_1', 0), get_post('_template_unassigned_2', 0),
@@ -132,7 +167,8 @@ if (isset($_POST['delete_template']) && $selected_id > 0) {
 	}
 }
 
-if (isset($_POST['AddLine']) && $selected_id > 0 && can_save_purchase_template_line()) {
+if (isset($_POST['AddLine']) && $selected_id > 0 && can_save_purchase_template_line()
+	&& claim_purchase_template_insert($selected_id)) {
 	$template_line_intents = purchasing_classification_intents_from_values(
 		get_post('line_dimension_id', 0), get_post('line_dimension2_id', 0),
 		get_post('_line_classification_unassigned_1', 0),
@@ -198,7 +234,8 @@ $template = $selected_id > 0 ? get_purch_template($selected_id) : false;
 if ($template) {
 	$_POST['template_name'] = $template['name'];
 	$_POST['template_description'] = $template['description'];
-	$_POST['template_supplier_id'] = $template['supplier_id'];
+	if (!list_updated('template_supplier_id'))
+		$_POST['template_supplier_id'] = $template['supplier_id'];
 	$_POST['template_delivery_location'] = $template['delivery_location'];
 	$_POST['template_payment_terms'] = $template['default_payment_terms'];
 	$_POST['template_notes'] = $template['notes'];
@@ -223,6 +260,7 @@ if ($template) {
 
 start_form();
 hidden('selected_id', $selected_id);
+hidden('template_insert_key', purchase_template_insert_key($selected_id));
 
 echo '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">';
 echo '<div><h2 style="margin:0;">' . ($template ? htmlspecialchars($template['name'], ENT_QUOTES, 'UTF-8') : _('New Purchase Template')) . '</h2></div>';
@@ -239,7 +277,11 @@ table_section(1);
 text_row(_('Template Name:'), 'template_name', get_post('template_name'), 40, 100);
 text_row(_('Description:'), 'template_description', get_post('template_description'), 50, 255);
 echo '<tr><td class="label">' . _('Default Supplier:') . '</td>';
-supplier_list_cells(null, 'template_supplier_id', get_post('template_supplier_id'), true, true);
+// Refresh only the supplier control. A late response must not replace the buyer's other inputs.
+filter_cell_open(null, '', 'template_supplier_id');
+echo supplier_list('template_supplier_id', get_post('template_supplier_id'), true, true, false, false,
+	array('cells' => true, 'async' => true));
+filter_cell_close();
 echo '</tr>';
 locations_list_row(_('Delivery Location:'), 'template_delivery_location', get_post('template_delivery_location'), true);
 
