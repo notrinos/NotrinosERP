@@ -592,13 +592,31 @@
 
 	function bindCollapsedSidebarDropmenus() {
 		var appShell = getAppShell();
-		if (!appShell) {
+		var sidebar = document.getElementById('modern-sidebar');
+		if (!appShell || !sidebar) {
 			return;
 		}
 
 		var activeDropmenu = null;
 		var activeAppLink = null;
 		var hideTimer = null;
+
+		/** Keep the icon alignment unless the open menu needs to move up to fit. */
+		function positionActiveDropmenu() {
+			if (!activeDropmenu) {
+				return;
+			}
+
+			var sidebarRect = sidebar.getBoundingClientRect();
+			var preferredTop = Math.round(activeAppLink.getBoundingClientRect().top) - 30;
+			var bottomLimit = window.innerHeight - 10;
+			activeDropmenu.style.left = Math.round(sidebarRect.right) + 'px';
+			activeDropmenu.style.maxHeight = Math.max(0, bottomLimit - sidebarRect.top) + 'px';
+
+			// Measure after opening so the height includes padding, borders and wrapped links.
+			var latestTop = bottomLimit - activeDropmenu.getBoundingClientRect().height;
+			activeDropmenu.style.top = Math.max(sidebarRect.top, Math.min(preferredTop, latestTop)) + 'px';
+		}
 
 		function showDropmenu(appLink, appId) {
 			if (!appShell.classList.contains('modern-sidebar-collapsed') || isMobileLayout()) {
@@ -620,26 +638,11 @@
 				return;
 			}
 
-			// Position dropmenu right of the sidebar, aligned with the hovered icon minus one link height
-			var sidebarRect = document.getElementById('modern-sidebar').getBoundingClientRect();
-			var linkRect = appLink.getBoundingClientRect();
-			var dropTop = Math.round(linkRect.top) - 30;
-			// Clamp top so the menu never goes above the header
-			if (dropTop < 56) {
-				dropTop = 56;
-			}
-			dropmenu.style.position = 'fixed';
-			dropmenu.style.top = dropTop + 'px';
-			dropmenu.style.left = Math.round(sidebarRect.right) + 'px';
-			dropmenu.style.maxHeight = (window.innerHeight - dropTop) + 'px';
-
 			dropmenu.classList.add('is-open');
 			activeDropmenu = dropmenu;
 			activeAppLink = appLink;
-
-			if (appLink) {
-				appLink.classList.add('is-hover');
-			}
+			appLink.classList.add('is-hover');
+			positionActiveDropmenu();
 		}
 
 		function hideDropmenu() {
@@ -652,6 +655,9 @@
 				activeAppLink = null;
 			}
 		}
+
+		window.addEventListener('resize', positionActiveDropmenu);
+		sidebar.addEventListener('scroll', positionActiveDropmenu);
 
 		// Attach hover listeners to each app link
 		var appLinks = document.querySelectorAll('.modern-app-link');
