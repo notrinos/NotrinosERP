@@ -102,7 +102,7 @@ function check_leave($employee_id, $date) {
 	$sql_date = date2sql($date);
 	$sql = "SELECT COUNT(*) FROM ".TB_PREF."leave_details
 		WHERE employee_id = ".db_escape($employee_id)."
-		AND '".$sql_date."' BETWEEN from_date AND to_date
+		AND '".$sql_date."' BETWEEN from_date AND `to_date`
 		AND approval_status <> 'rejected'";
 
 	return check_empty_result($sql);
@@ -155,7 +155,7 @@ function write_attendance($employee_id, $time_id, $hours_no, $rate, $date, $leav
 		$existing_leave = "SELECT id FROM ".TB_PREF."leave_details
 			WHERE employee_id = ".db_escape($employee_id)."
 			AND from_date = '".$sql_date."'
-			AND to_date = '".$sql_date."'
+			AND `to_date` = '".$sql_date."'
 			LIMIT 1";
 		$existing_leave_result = db_query($existing_leave, 'Could not check leave data');
 		$existing_leave_row = db_fetch($existing_leave_result);
@@ -170,7 +170,7 @@ function write_attendance($employee_id, $time_id, $hours_no, $rate, $date, $leav
 				WHERE id = ".db_escape($existing_leave_row['id']);
 		} else {
 			$sql = "INSERT INTO ".TB_PREF."leave_details
-				(employee_id, leave_type_id, from_date, to_date, days, approval_status, approved_by, approved_date)
+				(employee_id, leave_type_id, from_date, `to_date`, days, approval_status, approved_by, approved_date)
 				VALUES (
 					".db_escape($employee_id).",
 					".db_escape($leave_id).",
@@ -243,7 +243,7 @@ function check_date_paid($person_id, $date) {
 	return check_empty_result(
 		"SELECT COUNT(*) FROM ".TB_PREF."payslips
 		WHERE employee_id = ".db_escape($person_id)."
-		AND '".date2sql($date)."' BETWEEN from_date AND to_date"
+		AND '".date2sql($date)."' BETWEEN from_date AND `to_date`"
 	);
 }
 
@@ -351,7 +351,7 @@ function get_month_holidays($year, $month) {
 
 	$sql = "SELECT * FROM ".TB_PREF."holidays
 		WHERE (holiday_date BETWEEN '".$from_sql."' AND '".$to_sql."')
-		   OR (to_date IS NOT NULL AND to_date >= '".$from_sql."' AND holiday_date <= '".$to_sql."')
+		   OR (`to_date` IS NOT NULL AND `to_date` >= '".$from_sql."' AND holiday_date <= '".$to_sql."')
 		   OR (recurring = 1 AND DATE_FORMAT(holiday_date, '%m-%d') BETWEEN
 		       DATE_FORMAT('".$from_sql."', '%m-%d') AND DATE_FORMAT('".$to_sql."', '%m-%d'))";
 
@@ -446,9 +446,9 @@ function hrm_upsert_attendance_meta($employee_id, $date, $status, $shift_id, $cl
  * @return array
  */
 function hrm_get_leave_coverage_flags($employee_id, $date_sql) {
-	$sql = "SELECT from_date, to_date FROM ".TB_PREF."leave_details
+	$sql = "SELECT from_date, `to_date` FROM ".TB_PREF."leave_details
 		WHERE employee_id = ".db_escape($employee_id)."
-		AND '".$date_sql."' BETWEEN from_date AND to_date
+		AND '".$date_sql."' BETWEEN from_date AND `to_date`
 		AND approval_status <> 'rejected'";
 	$result = db_query($sql, 'could not get leave coverage flags');
 
@@ -480,7 +480,7 @@ function hrm_delete_single_day_leave_records($employee_id, $date_sql) {
 	$sql = "DELETE FROM ".TB_PREF."leave_details
 		WHERE employee_id = ".db_escape($employee_id)."
 		AND from_date = ".db_escape($date_sql)."
-		AND to_date = ".db_escape($date_sql)."
+		AND `to_date` = ".db_escape($date_sql)."
 		AND approval_status <> 'rejected'";
 	db_query($sql, 'could not delete single-day leave records');
 }

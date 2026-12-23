@@ -117,7 +117,7 @@ function get_hrm_lifecycle_attendance_mutation_guard_for_update($employee_id, $m
     $has_attendance = (int)db_num_rows($attendance_result) > 0;
 
     $leave_sql = "SELECT id FROM ".TB_PREF."leave_details WHERE employee_id=".db_escape($employee_id)
-        ." AND ".db_escape($mutation_date)." BETWEEN from_date AND to_date"
+        ." AND ".db_escape($mutation_date)." BETWEEN from_date AND `to_date`"
         ." AND approval_status<>'rejected' ORDER BY id FOR UPDATE";
     $leave_result = db_query($leave_sql, 'could not lock Suspension attendance leave evidence');
     if (!$leave_result)
@@ -127,7 +127,7 @@ function get_hrm_lifecycle_attendance_mutation_guard_for_update($employee_id, $m
     $has_leave = (int)db_num_rows($leave_result) > 0;
 
     $payslip_sql = "SELECT payslip_id FROM ".TB_PREF."payslips WHERE employee_id=".db_escape($employee_id)
-        ." AND ".db_escape($mutation_date)." BETWEEN from_date AND to_date ORDER BY payslip_id FOR UPDATE";
+        ." AND ".db_escape($mutation_date)." BETWEEN from_date AND `to_date` ORDER BY payslip_id FOR UPDATE";
     $payslip_result = db_query($payslip_sql, 'could not lock Suspension attendance payroll evidence');
     if (!$payslip_result)
         return hrm_lifecycle_attendance_mutation_guard_denied(

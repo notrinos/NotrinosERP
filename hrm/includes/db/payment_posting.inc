@@ -626,7 +626,7 @@ function get_locked_payroll_period_payment_set_sql($period_id, $table_name) {
 	return array(
 		'period' => get_payroll_period_for_update_sql($period_id),
 		'payslips' => "SELECT payslip_id, payroll_period_id, trans_no, reference, "
-			."employee_id, tran_date, from_date, to_date, department_id, position_id, "
+			."employee_id, tran_date, from_date, `to_date`, department_id, position_id, "
 			."grade_id, basic_salary, total_earnings, gross_salary, total_deductions, "
 			."net_salary, employer_contributions, total_cost, working_days, worked_days, "
 			."overtime_hours, leave_days, absent_days, leaves, deductable_leaves, "

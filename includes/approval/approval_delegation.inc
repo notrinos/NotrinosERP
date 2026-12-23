@@ -288,7 +288,7 @@ function get_delegation_summary($user_id)
 		WHERE from_user_id = " . db_escape($user_id) . "
 		AND is_active = 1
 		AND from_date <= CURDATE()
-		AND (to_date IS NULL OR to_date >= CURDATE())";
+		AND (`to_date` IS NULL OR `to_date` >= CURDATE())";
 
 	$result = db_query($sql_from, 'could not count delegations from user');
 	$row = db_fetch($result);
@@ -298,7 +298,7 @@ function get_delegation_summary($user_id)
 		WHERE to_user_id = " . db_escape($user_id) . "
 		AND is_active = 1
 		AND from_date <= CURDATE()
-		AND (to_date IS NULL OR to_date >= CURDATE())";
+		AND (`to_date` IS NULL OR `to_date` >= CURDATE())";
 
 	$result = db_query($sql_to, 'could not count delegations to user');
 	$row = db_fetch($result);

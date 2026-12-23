@@ -352,7 +352,7 @@ function hrm_pay_core_010_project_period($period_id,array $contexts,$command_key
 function hrm_pay_core_010_legacy_projection_set($period_id,&$error=null)
 {
     $error=null;
-    $h=db_query('SELECT payslip_id,employee_id,from_date,to_date,tran_date,department_id,position_id,grade_id,basic_salary,total_earnings,gross_salary,total_deductions,net_salary,employer_contributions,total_cost,working_days,worked_days,overtime_hours,leave_days,absent_days,leaves,deductable_leaves,loan_deduction,payable_amount,salary_amount FROM '
+    $h=db_query('SELECT payslip_id,employee_id,from_date,`to_date`,tran_date,department_id,position_id,grade_id,basic_salary,total_earnings,gross_salary,total_deductions,net_salary,employer_contributions,total_cost,working_days,worked_days,overtime_hours,leave_days,absent_days,leaves,deductable_leaves,loan_deduction,payable_amount,salary_amount FROM '
       .TB_PREF.'payslips WHERE payroll_period_id='.(int)$period_id.' ORDER BY employee_id,payslip_id','could not read legacy projection headers');
     if(!$h){
       $error='legacy_projection_header_read_failed';

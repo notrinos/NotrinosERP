@@ -146,7 +146,7 @@ function add_approval_delegation($from_user_id, $to_user_id, $trans_type = null,
 		$from_date = date('Y-m-d');
 
 	$sql = "INSERT INTO " . TB_PREF . "approval_delegations
-		(from_user_id, to_user_id, trans_type, from_date, to_date, reason,
+		(from_user_id, to_user_id, trans_type, from_date, `to_date`, reason,
 		 is_active, created_date)
 		VALUES ("
 		. db_escape($from_user_id) . ", "

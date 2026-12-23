@@ -223,11 +223,11 @@ function payslip_period_overlap_condition($table_name, $from_date, $to_date, $ta
 	$prefix = $table_alias !== '' ? $table_alias.'.' : '';
 	if (payslip_has_column($table_name, 'from_date') && payslip_has_column($table_name, 'to_date')) {
 		return $prefix."from_date <= ".db_escape($to_sql)
-			." AND ".$prefix."to_date >= ".db_escape($from_sql);
+			." AND ".$prefix."`to_date` >= ".db_escape($from_sql);
 	}
 
 	$date_column = payslip_has_column($table_name, 'tran_date') ? 'tran_date'
-		: (payslip_has_column($table_name, 'from_date') ? 'from_date' : 'to_date');
+		: (payslip_has_column($table_name, 'from_date') ? 'from_date' : '`to_date`');
 	return $prefix.$date_column." >= ".db_escape($from_sql)
 		." AND ".$prefix.$date_column." <= ".db_escape($to_sql);
 }
@@ -339,7 +339,7 @@ function add_payslip(&$payslip_doc) {
 		$values[] = db_escape($from_date);
 	}
 	if (isset($columns['to_date']) && $to_date !== '') {
-		$fields[] = 'to_date';
+		$fields[] = '`to_date`';
 		$values[] = db_escape($to_date);
 	}
 	if (isset($columns['tran_date'])) {
@@ -599,7 +599,7 @@ function update_payslip($payslip_id, $data) {
 
 		if (in_array($field, $date_fields)) {
 			$sql_date = input_date_to_sql_date($value);
-			$sets[] = $field." = ".($sql_date === '' ? 'NULL' : db_escape($sql_date));
+			$sets[] = "`".$field."` = ".($sql_date === '' ? 'NULL' : db_escape($sql_date));
 		} else {
 			$sets[] = $field." = ".(is_null($value) ? 'NULL' : db_escape($value));
 		}
@@ -629,7 +629,7 @@ function get_payslip_projection_sql($payslip_id, $table_name) {
 	if ($payslip_id === 0 || $table_name !== 'payslips')
 		return false;
 
-	$fields = implode(', ', array_keys(payslip_default_header_columns()));
+	$fields = "`".implode('`, `', array_keys(payslip_default_header_columns()))."`";
 	return "SELECT ".$fields." FROM ".TB_PREF.$table_name
 		." WHERE payslip_id = ".db_escape($payslip_id);
 }
@@ -756,7 +756,7 @@ function get_payslips_for_period($period_id) {
 
 	$where = "payroll_period_id = ".db_escape((int)$period_id);
 
-	$sql = "SELECT * FROM ".TB_PREF.$table_name." WHERE ".$where." ORDER BY from_date, to_date";
+	$sql = "SELECT * FROM ".TB_PREF.$table_name." WHERE ".$where." ORDER BY from_date, `to_date`";
 	return db_query($sql, 'could not get payslips for period');
 }
 
@@ -776,11 +776,11 @@ function get_payslips_for_employee($employee_id, $from=null, $to=null) {
 	$where = array(payslip_employee_where($employee_id));
 
 	if ($from !== null && $from !== '' && payslip_has_column($table_name, 'to_date'))
-		$where[] = "to_date >= ".db_escape(input_date_to_sql_date($from));
+		$where[] = "`to_date` >= ".db_escape(input_date_to_sql_date($from));
 	if ($to !== null && $to !== '' && payslip_has_column($table_name, 'from_date'))
 		$where[] = "from_date <= ".db_escape(input_date_to_sql_date($to));
 
-	$sql = "SELECT * FROM ".TB_PREF.$table_name." WHERE ".implode(' AND ', $where)." ORDER BY from_date DESC, to_date DESC";
+	$sql = "SELECT * FROM ".TB_PREF.$table_name." WHERE ".implode(' AND ', $where)." ORDER BY from_date DESC, `to_date` DESC";
 	return db_query($sql, 'could not get payslips for employee');
 }
 
@@ -917,7 +917,7 @@ function payslip_exists_for_period($employee_id, $from_date, $to_date) {
 		return false;
 
 	$sql = "SELECT COUNT(*) FROM ".TB_PREF.$table_name." WHERE ".payslip_employee_where($employee_id)." AND "
-		."(from_date <= ".db_escape($to_sql)." AND to_date >= ".db_escape($from_sql).") AND ".payslip_non_voided_condition($table_name);
+		."(from_date <= ".db_escape($to_sql)." AND `to_date` >= ".db_escape($from_sql).") AND ".payslip_non_voided_condition($table_name);
 
 	return check_empty_result($sql);
 }
@@ -939,7 +939,7 @@ function payslip_generated_for_date($date, $employee) {
 		return false;
 
 	$sql = "SELECT COUNT(*) FROM ".TB_PREF.$table_name." WHERE ".payslip_employee_where($employee)
-		." AND (".db_escape($sql_date)." BETWEEN from_date AND to_date)"
+		." AND (".db_escape($sql_date)." BETWEEN from_date AND `to_date`)"
 		." AND ".payslip_non_voided_condition($table_name);
 
 	return check_empty_result($sql);
@@ -973,7 +973,7 @@ function payslip_generated_for_period($from_date, $to_date, $employee) {
 	// existing ends after requested starts. This catches partial overlaps,
 	// full enclosures, and edge-to-edge cases.
 	$sql = "SELECT COUNT(*) FROM ".TB_PREF.$table_name." WHERE ".payslip_employee_where($employee)
-		." AND (from_date <= ".db_escape($to_sql)." AND to_date >= ".db_escape($from_sql).")"
+		." AND (from_date <= ".db_escape($to_sql)." AND `to_date` >= ".db_escape($from_sql).")"
 		." AND ".payslip_non_voided_condition($table_name);
 
 	return check_empty_result($sql);
@@ -1247,7 +1247,7 @@ function get_sql_for_payslip_inquiry($table_name, $employee_filter, $from_date, 
         CONCAT(p.".$employee_col.", ' ', TRIM(CONCAT(COALESCE(e.first_name,''), ' ', COALESCE(e.last_name,'')))) employee_label,
         p.".$employee_col." AS employee_id,
         ".$from_expr." AS from_date,
-        ".$to_expr." AS to_date,
+        ".$to_expr." AS `to_date`,
         ".$gross_expr." AS gross_amount,
         ".$ded_expr." AS deduction_amount,
         ".$net_expr." AS net_amount,

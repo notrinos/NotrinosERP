@@ -3774,7 +3774,7 @@ function _payroll_is_holiday($sql_date) {
     $sql = "SELECT holiday_id
         FROM ".TB_PREF."holidays
         WHERE (
-            (holiday_date <= ".db_escape($sql_date)." AND (to_date IS NULL OR to_date >= ".db_escape($sql_date)."))
+            (holiday_date <= ".db_escape($sql_date)." AND (`to_date` IS NULL OR `to_date` >= ".db_escape($sql_date)."))
             OR (recurring = 1 AND DATE_FORMAT(holiday_date, '%m-%d') = ".db_escape($month_day).")
         )
         LIMIT 1";

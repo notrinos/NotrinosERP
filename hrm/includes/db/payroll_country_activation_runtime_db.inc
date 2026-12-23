@@ -262,7 +262,7 @@ function pay_ctry_002_capture_run_binding($run_id,$company,$legal_entity_id,$fro
       'snapshot_sha256'=>$snapshot,'captured_by'=>(int)$actor);
     if(!pay_ctry_002_validate_runtime_snapshot($descriptor,$error))return false;
     $existing=db_query_single_row('SELECT * FROM '.TB_PREF.'pay_ctry_activation_run_bindings WHERE run_id='.(int)$run_id.' LIMIT 2 FOR UPDATE');if($existing!==false){return pay_ctry_002_activation_hash_equals((string)$existing['snapshot_sha256'],$snapshot)?$existing:false;}
-    $sql='INSERT INTO '.TB_PREF.'pay_ctry_activation_run_bindings (run_id,binding_id,activation_id,company_id,scope_type,legal_entity_id,payroll_scope_key,from_date,to_date,resolution_state,binding_sha256,snapshot_sha256,captured_by,created_at) VALUES ('
+    $sql='INSERT INTO '.TB_PREF.'pay_ctry_activation_run_bindings (run_id,binding_id,activation_id,company_id,scope_type,legal_entity_id,payroll_scope_key,from_date,`to_date`,resolution_state,binding_sha256,snapshot_sha256,captured_by,created_at) VALUES ('
       .(int)$run_id.','.($binding_id===null?'NULL':(int)$binding_id).','.($activation_id===null?'NULL':(int)$activation_id)
       .','.(int)$company.','.db_escape($scope_type).','.(empty($legal_entity_id)?'NULL':(int)$legal_entity_id).',NULL,'.db_escape($from_date)
       .','.db_escape($to_date).','.db_escape($state).','.($binding_sha===null?'NULL':db_escape($binding_sha)).','.db_escape($snapshot)

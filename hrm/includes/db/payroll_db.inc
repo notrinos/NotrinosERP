@@ -52,7 +52,7 @@ function ensure_payroll_periods_table() {
         period_id int(11) NOT NULL AUTO_INCREMENT,
         period_name varchar(60) NOT NULL,
         from_date date NOT NULL,
-        to_date date NOT NULL,
+        `to_date` date NOT NULL,
         pay_date date DEFAULT NULL,
         department_id int(11) DEFAULT NULL,
         status tinyint(1) NOT NULL DEFAULT 0,
@@ -118,7 +118,7 @@ function add_payroll_period($period_name, $from_date, $to_date, $department_id=n
             $created_by = (int)$user->id;
     }
 
-    $fields = array('period_name', 'from_date', 'to_date');
+    $fields = array('period_name', 'from_date', '`to_date`');
     $values = array(db_escape($period_name), db_escape($from_sql), db_escape($to_sql));
 
     if ($department_id !== null && $department_id !== '') {
@@ -141,7 +141,7 @@ function add_payroll_period($period_name, $from_date, $to_date, $department_id=n
         $lookup = "SELECT period_id FROM ".TB_PREF."payroll_periods WHERE "
             ."period_name = ".db_escape($period_name)
             ." AND from_date = ".db_escape($from_sql)
-            ." AND to_date = ".db_escape($to_sql);
+            ." AND `to_date` = ".db_escape($to_sql);
 
         if ($department_id !== null && $department_id !== '')
             $lookup .= " AND department_id = ".db_escape((int)$department_id);
@@ -169,7 +169,7 @@ function add_payroll_period($period_name, $from_date, $to_date, $department_id=n
  * @return string
  */
 function get_payroll_period_for_update_sql($period_id) {
-    return "SELECT period_id, period_name, from_date, to_date, pay_date, "
+    return "SELECT period_id, period_name, from_date, `to_date`, pay_date, "
         ."department_id, status, total_gross, total_deductions, total_net, "
         ."total_employer_cost, approved_by, approval_date, gl_trans_no, "
         ."created_by, created_date, notes "
@@ -247,7 +247,7 @@ function get_payroll_period_sql($period_id) {
     if ($period_id === 0)
         return false;
 
-    return "SELECT period_id, period_name, from_date, to_date, pay_date, "
+    return "SELECT period_id, period_name, from_date, `to_date`, pay_date, "
         ."department_id, status, total_gross, total_deductions, total_net, "
         ."total_employer_cost, approved_by, approval_date, gl_trans_no, "
         ."created_by, created_date, notes "
@@ -1403,7 +1403,7 @@ function get_payroll_period_approval_payslips_sql($period_id, $lock=true) {
         return false;
 
     return "SELECT payslip_id,payroll_period_id,trans_no,reference,employee_id,"
-        ."tran_date,from_date,to_date,department_id,position_id,grade_id,basic_salary,"
+        ."tran_date,from_date,`to_date`,department_id,position_id,grade_id,basic_salary,"
         ."total_earnings,gross_salary,total_deductions,net_salary,employer_contributions,"
         ."total_cost,working_days,worked_days,overtime_hours,leave_days,absent_days,"
         ."leaves,deductable_leaves,loan_deduction,payable_amount,salary_amount,status,"
@@ -1694,11 +1694,11 @@ function get_payroll_period_approval_leave_requests_sql($contract_version, $empl
         $employee_sql[] = db_escape($employee_id);
     }
 
-    return "SELECT request_id,employee_id,leave_id,from_date,to_date,days,half_day,status"
+    return "SELECT request_id,employee_id,leave_id,from_date,`to_date`,days,half_day,status"
         ." FROM ".TB_PREF."leave_requests"
         ." WHERE employee_id IN (".implode(',', $employee_sql).")"
         ." AND status IN (0,1)"
-        ." ORDER BY employee_id,from_date,to_date,leave_id,request_id"
+        ." ORDER BY employee_id,from_date,`to_date`,leave_id,request_id"
         .($lock ? ' FOR UPDATE' : '');
 }
 
@@ -2477,7 +2477,7 @@ function count_payroll_periods($status=null) {
  * @return string
  */
 function get_payroll_periods_sql($status=null, $limit=null, $offset=0) {
-    $sql = "SELECT period_id, period_name, from_date, to_date, pay_date, "
+    $sql = "SELECT period_id, period_name, from_date, `to_date`, pay_date, "
         ."department_id, status, total_gross, total_deductions, total_net, "
         ."total_employer_cost, approved_by, approval_date, gl_trans_no, "
         ."created_by, created_date, notes FROM ".TB_PREF."payroll_periods";
@@ -3088,7 +3088,7 @@ function update_payroll_period_status_for_linked_reversal($period_id) {
  * @return string SQL
  */
 function get_sql_for_payroll_period_summary($status) {
-	$sql = "SELECT period_id, period_name, from_date, to_date, pay_date, "
+	$sql = "SELECT period_id, period_name, from_date, `to_date`, pay_date, "
 		."department_id, status, total_gross, total_deductions, total_net, "
 		."total_employer_cost, approved_by, approval_date, gl_trans_no, "
 		."created_by, created_date, notes FROM ".TB_PREF."payroll_periods WHERE 1=1";

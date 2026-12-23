@@ -44,7 +44,7 @@ function pay_api_001_dispatch_authorized_read($request,$preroute,&$error=null)
     $spec=pay_api_001_payroll_period_summary_request($request['resource_key']??null,$request['contract_version']??null,$request['object_scope_type']??null,$request['object_scope_key']??null,$request['cursor_sha256']??null);
     if($spec===false)return array('ok'=>false,'status'=>404,'code'=>'business_data_not_found');
     $resource_sha=hash('sha256',$spec['resource_key'].':'.$spec['contract_version']);$scope_sha=hash('sha256',$spec['scope_type'].':'.$spec['scope_key']);
-    $sql='SELECT period_id,from_date,to_date,pay_date,status,CAST(total_gross AS CHAR) total_gross,CAST(total_deductions AS CHAR) total_deductions,CAST(total_net AS CHAR) total_net,CAST(total_employer_cost AS CHAR) total_employer_cost FROM '.TB_PREF.'payroll_periods WHERE period_id='.(int)$spec['period_id'].' AND status IN (2,3,4,5,6) LIMIT 2';
+    $sql='SELECT period_id,from_date,`to_date`,pay_date,status,CAST(total_gross AS CHAR) total_gross,CAST(total_deductions AS CHAR) total_deductions,CAST(total_net AS CHAR) total_net,CAST(total_employer_cost AS CHAR) total_employer_cost FROM '.TB_PREF.'payroll_periods WHERE period_id='.(int)$spec['period_id'].' AND status IN (2,3,4,5,6) LIMIT 2';
     $q=db_query($sql,'could not read PAY-API-001 payroll-period summary');if(!$q||db_num_rows($q)>1){$error='payroll_period_summary_read_failed';return false;}
     if(db_num_rows($q)===0){
       $ae=null;

@@ -98,7 +98,7 @@ function add_leave_request($employee_id, $leave_id, $from_date, $to_date, $days,
     $doc_sql = ($doc_attachment === '') ? 'NULL' : db_escape($doc_attachment);
 
     $sql = "INSERT INTO ".TB_PREF."leave_requests
-        (employee_id, leave_id, from_date, to_date, days, half_day, reason, doc_attachment, status)
+        (employee_id, leave_id, from_date, `to_date`, days, half_day, reason, doc_attachment, status)
         VALUES (
             ".db_escape($employee_id).",
             ".db_escape((int)$leave_id).",
@@ -139,7 +139,7 @@ function update_leave_request($request_id, $leave_id, $from_date, $to_date, $day
     $sql = "UPDATE ".TB_PREF."leave_requests SET
             leave_id = ".db_escape((int)$leave_id).",
             from_date = ".db_escape(date2sql($from_date)).",
-            to_date = ".db_escape(date2sql($to_date)).",
+            `to_date` = ".db_escape(date2sql($to_date)).",
             days = ".db_escape((float)$days).",
             half_day = ".db_escape((int)$half_day).",
             reason = ".db_escape($reason).",
@@ -208,7 +208,7 @@ function sync_leave_request_to_leave_details($request_id) {
     $sql = "SELECT id FROM ".TB_PREF."leave_details
         WHERE employee_id = ".db_escape($request['employee_id'])."
             AND from_date = ".db_escape($request['from_date'])."
-            AND to_date = ".db_escape($request['to_date'])."
+            AND `to_date` = ".db_escape($request['to_date'])."
         LIMIT 1";
     $result = db_query($sql, 'could not check leave_details row');
     $row = db_fetch($result);
@@ -235,7 +235,7 @@ function sync_leave_request_to_leave_details($request_id) {
         return db_query($update, 'could not update leave_details from request') !== false;
     } else {
         $insert = "INSERT INTO ".TB_PREF."leave_details
-            (employee_id, leave_type_id, from_date, to_date, days, approval_status, approved_by, approved_date)
+            (employee_id, leave_type_id, from_date, `to_date`, days, approval_status, approved_by, approved_date)
             VALUES (
                 ".db_escape($request['employee_id']).",
                 ".db_escape((int)$request['leave_id']).",
@@ -268,7 +268,7 @@ function leave_request_projection_status_matches($request_id, $expected_status) 
     $sql = "SELECT approval_status FROM ".TB_PREF."leave_details
         WHERE employee_id = ".db_escape($request['employee_id'])."
             AND from_date = ".db_escape($request['from_date'])."
-            AND to_date = ".db_escape($request['to_date'])."
+            AND `to_date` = ".db_escape($request['to_date'])."
         LIMIT 1";
     $result = db_query($sql, 'could not verify leave_details status');
     $row = $result ? db_fetch($result) : false;

@@ -515,7 +515,7 @@ function hrm_migration_profile_check_catalog() {
 			'description' => 'Payroll periods with invalid boundaries or a pay date before the period start.',
 			'recommendation' => 'Review the payroll calendar and retain the original period as historical evidence.',
 			'requires' => array('payroll_periods' => array('from_date', 'to_date', 'pay_date')),
-			'sql' => "SELECT COUNT(*) AS anomaly_count FROM ".TB_PREF."payroll_periods WHERE from_date > to_date OR (pay_date IS NOT NULL AND pay_date <> '0000-00-00' AND pay_date < from_date)"
+			'sql' => "SELECT COUNT(*) AS anomaly_count FROM ".TB_PREF."payroll_periods WHERE from_date > `to_date` OR (pay_date IS NOT NULL AND pay_date <> '0000-00-00' AND pay_date < from_date)"
 		),
 		array(
 			'key' => 'HRM.REFERENCES.EMPLOYEE_ORGANIZATION_ORPHAN', 'family' => 'references',
