@@ -44,6 +44,11 @@ label_cells(_('Invoice Date'), $supp_trans->tran_date, "class='tableheader2'");
 label_cells(_('Due Date'), $supp_trans->due_date, "class='tableheader2'");
 label_cells(_('Currency'), get_supplier_currency($supp_trans->supplier_id), "class='tableheader2'");
 end_row();
+if ($supp_trans->replacement_expected) {
+	start_row();
+	label_cells(_('Replacement expected'), _('Yes'), "class='tableheader2'", 'colspan=5');
+	end_row();
+}
 comments_display_row(ST_SUPPCREDIT, $trans_no);
 end_table(1);
 

@@ -349,6 +349,10 @@ function add_supp_invoice(&$supp_trans, $options = array()) {
 	/*First insert the invoice into the supp_trans table*/
 	$invoice_id = write_supp_trans($trans_type, 0, $supp_trans->supplier_id, $date_, $supp_trans->due_date, $supp_trans->reference, $supp_trans->supp_reference, $invoice_items_total, $item_added_tax, $supp_trans->ov_discount, '', 0, $supp_trans->tax_included);
 
+	$replacement_expected = $trans_type == ST_SUPPCREDIT && !empty($supp_trans->replacement_expected) && count($supp_trans->grn_items) > 0;
+	if ($replacement_expected)
+		\Notrinos\Purchasing\CreditReplacement::remember((int)$invoice_id, (int)$supp_trans->supplier_id);
+
 	if ($trans_no)
 		move_trans_attachments($trans_type, $trans_no, $invoice_id);
 
@@ -423,7 +427,7 @@ function add_supp_invoice(&$supp_trans, $options = array()) {
 
 		if ($trans_type == ST_SUPPCREDIT) {
 			$entered_grn->this_quantity_inv = -$entered_grn->this_quantity_inv;
-			set_grn_item_credited($entered_grn, $supp_trans->supplier_id, $invoice_id, $date_, $taxfree_line);
+			set_grn_item_credited($entered_grn, $supp_trans->supplier_id, $invoice_id, $date_, $taxfree_line, $replacement_expected);
 		}
 
 		// For tax included pricelist the net price is calculated down from tax_included price.
@@ -656,6 +660,8 @@ function read_supp_invoice($trans_no, $trans_type, &$supp_trans) {
 		$supp_trans->dimension = $trans_row['dimension_id'];
 		$supp_trans->dimension2 = $trans_row['dimension2_id'];
 		$supp_trans->currency = $trans_row['curr_code'];
+		if ($trans_type == ST_SUPPCREDIT)
+			$supp_trans->replacement_expected = \Notrinos\Purchasing\CreditReplacement::isExpected($trans_row['custom_data']);
 
 		$id = $trans_row['trans_no'];
 
@@ -696,8 +702,16 @@ function void_supp_invoice($type, $type_no) {
 		return false;
 	}
 
-	hook_db_prevoid($type, $type_no);
 	$trans = get_supp_trans($type_no, $type);
+	$replacement_expected = (int)$type === ST_SUPPCREDIT && \Notrinos\Purchasing\CreditReplacement::isExpected($trans['custom_data']);
+	$refusal = $replacement_expected ? \Notrinos\Purchasing\CreditReplacement::voidRefusal((int)$type_no) : null;
+	if ($refusal !== null) {
+		cancel_transaction();
+		display_error($refusal);
+		return false;
+	}
+
+	hook_db_prevoid($type, $type_no);
 
 	void_bank_trans($type, $type_no, true);
 
@@ -726,7 +740,7 @@ function void_supp_invoice($type, $type_no) {
 					// We must get the corresponding invoice item to check for price chg.
 					$match = get_matching_invoice_item($details_row['stock_id'], $details_row['po_detail_item_id']);
 
-					$sql = "UPDATE ".TB_PREF."purch_order_details SET quantity_ordered = quantity_ordered + ".-$details_row['quantity'].", ";
+					$sql = "UPDATE ".TB_PREF."purch_order_details SET ".($replacement_expected ? '' : "quantity_ordered = quantity_ordered + ".-$details_row['quantity'].", ");
 					if ($match !== false)
 						$sql .= "act_price=".$match['unit_price'].", ";
 					$sql .= "quantity_received = quantity_received + ".-$details_row['quantity']." WHERE po_detail_item = ".$details_row['po_detail_item_id'];

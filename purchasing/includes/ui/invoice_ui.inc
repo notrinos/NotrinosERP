@@ -21,6 +21,7 @@ function copy_from_trans(&$supp_trans) {
 	$_POST['supplier_id'] = $supp_trans->supplier_id;
 	$_POST['dimension'] = $supp_trans->dimension;
 	$_POST['dimension2'] = $supp_trans->dimension2;
+	$_POST['replacement_expected'] = $supp_trans->replacement_expected ? 1 : 0;
 
 	$_POST['_ex_rate'] = $supp_trans->ex_rate;
 	if (isset($supp_trans->tax_overrides))
@@ -36,6 +37,7 @@ function copy_to_trans(&$supp_trans) {
 	$supp_trans->reference = $_POST['reference'];
 	$supp_trans->dimension = @$_POST['dimension'];
 	$supp_trans->dimension2 =  @$_POST['dimension2'];
+	$supp_trans->replacement_expected = $supp_trans->trans_type == ST_SUPPCREDIT && check_value('replacement_expected');
 
 	$supp_trans->ex_rate = input_num('_ex_rate', null);
 
@@ -103,6 +105,8 @@ function invoice_header(&$supp_trans) {
 	if ($supp_trans->trans_type == ST_SUPPCREDIT)
 		label_row(_('Source Invoices:'), $supp_trans->src_docs ? implode(',' ,$supp_trans->src_docs) : '&nbsp;', '', '', 'src_docs');
 	text_row(_("Supplier's Ref.:"), 'supp_reference', $_POST['supp_reference'], 20, 60);
+	if ($supp_trans->trans_type == ST_SUPPCREDIT)
+		check_row(_('Replacement expected:'), 'replacement_expected', null, false, _('Keep the credited quantity open on the purchase order, so that the replacement can be received.'));
 
 	set_global_supplier($_POST['supplier_id']);
 

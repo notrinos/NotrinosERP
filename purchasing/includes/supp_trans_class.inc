@@ -34,6 +34,7 @@ class supp_trans {
 	var $tran_date;
 	var $due_date;
 	var $src_docs = array();		// source invoice for this credit note (if any)
+	var $replacement_expected = false;	// credit note: the supplier replaces the credited goods on the same order
 
 	var $supp_reference;
 	var $reference;

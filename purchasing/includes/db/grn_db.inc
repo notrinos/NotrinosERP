@@ -385,7 +385,12 @@ function get_grn_batch($grn) {
 	return db_fetch($result);
 }
 
-function set_grn_item_credited(&$entered_grn, $supplier, $transno, $date, $taxfree_line) {
+/**
+ * Take credited goods off their receipt, order and stock.
+ *
+ * The order gives up the credited quantity, unless a replacement is expected: then it stays open for that delivery.
+ */
+function set_grn_item_credited(&$entered_grn, $supplier, $transno, $date, $taxfree_line, $replacement_expected = false) {
 	// The credit quantity is already negative. The cost helper removes supplier tax itself.
 	if ($entered_grn->this_quantity_inv >= 0)
 		dimension_financial_reference_failure();
@@ -406,9 +411,8 @@ function set_grn_item_credited(&$entered_grn, $supplier, $transno, $date, $taxfr
 
 	$sql = "UPDATE ".TB_PREF."purch_order_details
 		SET quantity_received = quantity_received + "
-			.db_escape($entered_grn->this_quantity_inv).",
-		quantity_ordered = quantity_ordered + "
-		.db_escape($entered_grn->this_quantity_inv).",
+			.db_escape($entered_grn->this_quantity_inv).","
+		.($replacement_expected ? '' : " quantity_ordered = quantity_ordered + ".db_escape($entered_grn->this_quantity_inv).",")."
 		qty_invoiced = qty_invoiced + ".db_escape($entered_grn->this_quantity_inv).",
 		std_cost_unit=".db_escape($mcost).",
 		act_price=".db_escape($entered_grn->chg_price)."
