@@ -151,8 +151,8 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 	$location_code = trim(get_post('loc_code'));
 	$location_name = trim(get_post('loc_name'));
 	$location_type_id = get_post('location_type_id');
-	$max_weight = trim(get_post('max_weight', ''));
-	$max_volume = trim(get_post('max_volume', ''));
+	$max_weight = warehouse_post_decimal('max_weight');
+	$max_volume = warehouse_post_decimal('max_volume');
 	$max_units = trim(get_post('max_units', ''));
 	$storage_category_id = get_post('storage_category_id');
 	$zone_type = get_post('zone_type', '');
@@ -580,8 +580,8 @@ if ($selected_id != -1 && $Mode == 'Edit') {
 		$_POST['loc_code'] = $loc['loc_code'];
 		$_POST['loc_name'] = $loc['loc_name'];
 		$_POST['location_type_id'] = $loc['location_type_id'];
-		$_POST['max_weight'] = $loc['max_weight'];
-		$_POST['max_volume'] = $loc['max_volume'];
+		$_POST['max_weight'] = warehouse_decimal_for_entry($loc['max_weight'], 4);
+		$_POST['max_volume'] = warehouse_decimal_for_entry($loc['max_volume'], 4);
 		$_POST['max_units'] = $loc['max_units'];
 		$_POST['storage_category_id'] = $loc['storage_category_id'];
 		$_POST['zone_type'] = $loc['zone_type'];
@@ -630,7 +630,7 @@ warehouse_location_type_list_row(_('Location Type:'), 'location_type_id', get_po
 
 // Capacity fields
 table_section_title(_('Capacity Limits'));
-small_amount_row(_('Max Weight (kg):'), 'max_weight', get_post('max_weight', ''), null, null, 2);
+small_amount_row(_('Max Weight (kg):'), 'max_weight', get_post('max_weight', ''), null, null, 4);
 small_amount_row(_('Max Volume (m³):'), 'max_volume', get_post('max_volume', ''), null, null, 4);
 text_row_ex(_('Max Units:'), 'max_units', 10, 10);
 

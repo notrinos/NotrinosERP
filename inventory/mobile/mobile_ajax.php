@@ -109,7 +109,6 @@ function mobile_get_action_security_areas($action) {
 		'serial_lookup' => array('SA_SERIALINQUIRY'),
 		'confirm_putaway' => array('SA_WAREHOUSE_OPERATIONS'),
 		'confirm_pick' => array('SA_WAREHOUSE_PICKING'),
-		'get_pending_receive' => array('SA_WAREHOUSE_OPERATIONS'),
 		'get_pending_picks' => array('SA_WAREHOUSE_PICKING'),
 		'get_pending_counts' => array('SA_WAREHOUSE_CYCLE_COUNT'),
 		'get_bin_contents' => array('SA_WAREHOUSE_OPERATIONS', 'SA_LOCATIONTRANSFER', 'SA_WAREHOUSE_PICKING', 'SA_WAREHOUSE_CYCLE_COUNT'),
@@ -179,10 +178,6 @@ switch ($action) {
 
 	case 'confirm_pick':
 		$response = mobile_confirm_pick();
-		break;
-
-	case 'get_pending_receive':
-		$response = mobile_get_pending_receive();
 		break;
 
 	case 'get_pending_picks':
@@ -390,46 +385,6 @@ function mobile_validate_stock_item($stock_id_raw, &$item_row) {
 
 	$item_row = $item;
 	return array('success' => true, 'stock_id' => $stock_id);
-}
-
-/**
- * Validate a mobile action's operation linkage before completion.
- *
- * @param int   $op_id             Operation id from payload.
- * @param array $allowed_op_types  Allowed operation types for the action.
- * @return array Validation result array with success/error.
- */
-function mobile_validate_operation_for_completion($op_id, $allowed_op_types) {
-	if ($op_id <= 0)
-		return array('success' => true, 'operation' => null);
-
-	$operation = get_wh_operation($op_id);
-	if (!$operation)
-		return array('success' => false, 'error' => _('Operation not found'));
-
-	if (!in_array($operation['op_type'], $allowed_op_types)) {
-		return array(
-			'success' => false,
-			'error' => sprintf(
-				_('Operation #%d type %s is invalid for this action.'),
-				$op_id,
-				$operation['op_type']
-			)
-		);
-	}
-
-	if (!in_array($operation['op_status'], array('draft', 'ready', 'in_progress'))) {
-		return array(
-			'success' => false,
-			'error' => sprintf(
-				_('Operation #%d is already %s and cannot be completed again.'),
-				$op_id,
-				$operation['op_status']
-			)
-		);
-	}
-
-	return array('success' => true, 'operation' => $operation);
 }
 
 /** Confirm a scan and its stock effects in one transaction. */
@@ -728,7 +683,7 @@ function mobile_move_bin_stock() {
 		return $tracking;
 	if ($tracking['requires_serial'] !== (bool)$serial_id || $tracking['requires_batch'] !== (bool)$batch_id)
 		return $error;
-	$cap = check_can_store($to, $stock_id, $qty, $item['item_weight'] * $qty, $item['item_volume'] * $qty, $batch_id);
+	$cap = check_can_store($to, $stock_id, $qty, null, null, $batch_id);
 	if (!$cap['ok'])
 		return array('success' => false, 'error' => implode(' ', $cap['errors']));
 
@@ -753,57 +708,50 @@ function mobile_move_bin_stock() {
 }
 
 /**
- * Submit a cycle count line.
+ * Record what was counted in a bin. Counting the same goods again replaces the quantity.
  *
  * @return array JSON response
  */
 function mobile_count_line() {
-	$count_id = isset($_POST['count_id']) ? (int)$_POST['count_id'] : 0;
-	$stock_id = isset($_POST['stock_id']) ? trim($_POST['stock_id']) : '';
-	$bin_loc_id = isset($_POST['bin_loc_id']) ? (int)$_POST['bin_loc_id'] : 0;
-	$counted_qty = isset($_POST['counted_qty']) ? (float)$_POST['counted_qty'] : 0;
-	$batch_no = isset($_POST['batch_no']) ? trim($_POST['batch_no']) : '';
-	$serial_no = isset($_POST['serial_no']) ? trim($_POST['serial_no']) : '';
+	$item_check = mobile_validate_stock_item(mobile_scan_field('stock_id'), $item);
+	if (!$item_check['success'])
+		return $item_check;
+	$stock_id = $item_check['stock_id'];
+	$counted = mobile_scan_field('counted_qty');
+	if (!is_numeric($counted) || !((float)$counted >= 0 && (float)$counted <= 99999999999) || round((float)$counted, 4) != (float)$counted)
+		return array('success' => false, 'error' => _('Enter the counted quantity, 0 or more.'));
+	$counted = (float)$counted;
 
-	if ($count_id <= 0 || empty($stock_id))
-		return array('success' => false, 'error' => _('Count session and item are required'));
-
-	$batch_id = null;
-	$serial_id = null;
-
-	if (!empty($batch_no)) {
-		$batch = get_stock_batch_by_code($batch_no, $stock_id);
-		if ($batch) $batch_id = $batch['id'];
+	$batch_id = $serial_id = null;
+	if (mobile_item_has_batch_tracking($item['track_by'])) {
+		$batch = mobile_scan_field('batch_no') !== '' ? get_stock_batch_by_code(mobile_scan_field('batch_no'), $stock_id) : false;
+		if (!$batch)
+			return array('success' => false, 'tracked' => true, 'error' => sprintf(_('Enter the batch number of item "%s".'), $stock_id));
+		$batch_id = (int)$batch['id'];
+	}
+	if (mobile_item_has_serial_tracking($item['track_by'])) {
+		$serial = mobile_scan_field('serial_no') !== '' ? get_serial_number_by_code(mobile_scan_field('serial_no'), $stock_id) : false;
+		if (!$serial)
+			return array('success' => false, 'tracked' => true, 'error' => sprintf(_('Enter the serial number of item "%s".'), $stock_id));
+		if ($counted != 0 && $counted != 1)
+			return array('success' => false, 'tracked' => true, 'error' => _('Count 1 for a serial number that is in the bin, or 0.'));
+		$serial_id = (int)$serial['id'];
 	}
 
-	if (!empty($serial_no)) {
-		$serial = get_serial_number_by_code($serial_no, $stock_id);
-		if ($serial) $serial_id = $serial['id'];
-	}
+	$count_id = (int)mobile_scan_field('count_id');
+	$line = record_cycle_count_scan($count_id, mobile_scan_field('loc_code'), (int)mobile_scan_field('bin_loc_id'), $stock_id, $counted, $batch_id, $serial_id);
+	if (!$line)
+		return array('success' => false, 'error' => _('Choose a count session in progress and a bin of its warehouse.'));
 
-	// Get system qty from bin stock for variance calculation
-	$system_qty = 0;
-	if ($bin_loc_id > 0) {
-		$system_qty = get_bin_stock_qty($bin_loc_id, $stock_id, $batch_id, $serial_id);
-	}
-
-	$variance = $counted_qty - $system_qty;
-
-	if (function_exists('add_cycle_count_line')) {
-		add_cycle_count_line($count_id, $stock_id, $bin_loc_id, $system_qty, $counted_qty,
-			$batch_id, $serial_id);
-	}
+	$decimals = get_qty_dec($stock_id);
+	if (cycle_count_hides_expected(get_cycle_count($count_id)))
+		return array('success' => true, 'message' => sprintf(_('Counted %s: %s'), $stock_id, number_format2($counted, $decimals)));
 
 	return array(
 		'success' => true,
-		'message' => sprintf(_('Counted %s: %s (system: %s, variance: %s)'),
-			$stock_id,
-			number_format2($counted_qty, get_qty_dec($stock_id)),
-			number_format2($system_qty, get_qty_dec($stock_id)),
-			number_format2($variance, get_qty_dec($stock_id))),
-		'system_qty' => $system_qty,
-		'counted_qty' => $counted_qty,
-		'variance' => $variance,
+		'message' => sprintf(_('Counted %s: %s (system: %s, variance: %s)'), $stock_id, number_format2($counted, $decimals),
+			number_format2($line['system_qty'], $decimals), number_format2($line['variance_qty'], $decimals)),
+		'variance' => (float)$line['variance_qty'],
 	);
 }
 
@@ -877,99 +825,26 @@ function mobile_serial_lookup() {
 }
 
 /**
- * Confirm pick from bin.
+ * Record what was picked from the bin of a task line. The delivery already took the goods out of the bin when it was posted.
  *
  * @return array JSON response
  */
 function mobile_confirm_pick() {
-	$stock_id = isset($_POST['stock_id']) ? trim($_POST['stock_id']) : '';
-	$qty = isset($_POST['qty']) ? (float)$_POST['qty'] : 0;
-	$bin_loc_id = isset($_POST['bin_loc_id']) ? (int)$_POST['bin_loc_id'] : 0;
-	$serial_no = isset($_POST['serial_no']) ? trim($_POST['serial_no']) : '';
-	$batch_no = isset($_POST['batch_no']) ? trim($_POST['batch_no']) : '';
-	$op_id = isset($_POST['op_id']) ? (int)$_POST['op_id'] : 0;
+	$line = db_fetch(mobile_open_pick_lines(mobile_scan_field('loc_code'), (int)mobile_scan_field('line_id')));
+	if (!$line)
+		return array('success' => false, 'error' => _('This pick is closed or belongs to another warehouse. Load the picks again.'));
+	if ($line['bin_code'] !== '' && strcasecmp($line['bin_code'], mobile_scan_field('bin_code')) !== 0)
+		return array('success' => false, 'error' => sprintf(_('Scan bin %s to confirm this pick.'), $line['bin_code']));
+	if ((string)$line['serial_no'] !== mobile_scan_field('serial_no'))
+		return array('success' => false, 'error' => $line['serial_no'] ? sprintf(_('Scan serial %s, which was issued for this delivery.'), $line['serial_no']) : _('This item has no serial number on the task.'));
+	if ((string)$line['batch_no'] !== mobile_scan_field('batch_no'))
+		return array('success' => false, 'error' => $line['batch_no'] ? sprintf(_('Scan batch %s, which was issued for this delivery.'), $line['batch_no']) : _('This item has no batch number on the task.'));
+	if (!mobile_parse_positive_numeric(mobile_scan_field('qty'), $qty) || !is_numeric(mobile_scan_field('expected_done')))
+		return array('success' => false, 'error' => _('Enter the picked quantity.'));
 
-	if (empty($stock_id) || $qty <= 0 || $bin_loc_id <= 0)
-		return array('success' => false, 'error' => _('Item, quantity, and bin are required'));
-
-	$operation_validation = mobile_validate_operation_for_completion($op_id, array('pick'));
-	if (!$operation_validation['success'])
-		return $operation_validation;
-
-	$serial_id = null;
-	$batch_id = null;
-
-	if (!empty($serial_no)) {
-		$serial = get_serial_number_by_code($serial_no, $stock_id);
-		if (!$serial)
-			return array('success' => false, 'error' => sprintf(_('Serial "%s" not found'), $serial_no));
-		$serial_id = $serial['id'];
-	}
-
-	if (!empty($batch_no)) {
-		$batch = get_stock_batch_by_code($batch_no, $stock_id);
-		if (!$batch)
-			return array('success' => false, 'error' => sprintf(_('Batch "%s" not found'), $batch_no));
-		$batch_id = $batch['id'];
-	}
-
-	begin_transaction();
-
-	$bins = mobile_lock_bin_stock($bin_loc_id, $stock_id, $batch_id, $serial_id);
-	if (count($bins) !== 1 || $bins[0]['stock_status'] !== 'available' || $bins[0]['qty_reserved'] != 0
-		|| $bins[0]['qty_available'] < $qty || $bins[0]['qty_on_hand'] < $qty || ($serial_id && $qty != 1)
-		|| !tracking_can_release($stock_id, $serial_id, $batch_id)) {
-		cancel_transaction();
-		return array('success' => false, 'error' => _('Stock is held or unavailable for picking.'));
-	}
-
-	// Remove from bin stock
-	update_bin_stock($bin_loc_id, $stock_id, -$qty, $batch_id, $serial_id, null, 'available');
-
-	if ($serial_id) {
-		update_serial_status($serial_id, 'reserved', ST_CUSTDELIVERY, 0,
-			'', '', Today(), 'Mobile pick', 'Picked via mobile scanner');
-	}
-
-	if ($op_id > 0)
-		complete_wh_operation($op_id);
-
-	commit_transaction();
-
-	$bin = get_warehouse_location($bin_loc_id);
-	return array(
-		'success' => true,
-		'message' => sprintf(_('%s x %s picked from %s'),
-			$stock_id, number_format2($qty, get_qty_dec($stock_id)),
-			$bin ? $bin['loc_code'] : $bin_loc_id),
-	);
-}
-
-/**
- * Get pending receipt operations for a warehouse.
- *
- * @return array JSON response
- */
-function mobile_get_pending_receive() {
-	$loc_code = isset($_POST['loc_code']) ? trim($_POST['loc_code']) : '';
-	if (empty($loc_code))
-		return array('success' => false, 'error' => _('Location code is required'));
-
-	$ops = get_wh_operations_by_type('receipt', $loc_code, 'pending');
-	$items = array();
-	while ($op = db_fetch($ops)) {
-		$items[] = array(
-			'op_id' => $op['op_id'],
-			'op_type' => $op['op_type'],
-			'status' => $op['op_status'],
-			'source_doc_type' => $op['source_doc_type'],
-			'source_doc_no' => $op['source_doc_no'],
-			'scheduled_date' => $op['scheduled_date'],
-			'notes' => $op['memo'],
-		);
-	}
-
-	return array('success' => true, 'operations' => $items);
+	$result = confirm_pick_line($line['line_id'], $qty, (float)mobile_scan_field('expected_done'));
+	return $result['success'] ? array('success' => true, 'message' => $result['message'], 'done' => $result['qty_picked'], 'open' => $result['shortfall'])
+		: array('success' => false, 'error' => $result['message']);
 }
 
 /**
@@ -978,33 +853,29 @@ function mobile_get_pending_receive() {
  * @return array JSON response
  */
 function mobile_get_pending_picks() {
-	$loc_code = isset($_POST['loc_code']) ? trim($_POST['loc_code']) : '';
-	if (empty($loc_code))
+	$loc_code = mobile_scan_field('loc_code');
+	if ($loc_code === '')
 		return array('success' => false, 'error' => _('Location code is required'));
 
-	$ops = get_wh_operations_by_type('pick', $loc_code, 'pending');
-	$items = array();
-	while ($op = db_fetch($ops)) {
-		$lines = get_wh_operation_lines($op['op_id']);
-		$line_items = array();
-		while ($line = db_fetch($lines)) {
-			$line_items[] = array(
-				'stock_id' => $line['stock_id'],
-				'description' => $line['item_description'],
-				'qty' => $line['qty_planned'],
-				'from_bin_id' => $line['from_loc_id'],
-				'from_bin_code' => $line['from_bin_code'],
-			);
-		}
-		$items[] = array(
-			'op_id' => $op['op_id'],
-			'status' => $op['op_status'],
-			'source_doc_no' => $op['source_doc_no'],
-			'lines' => $line_items,
+	$picks = array();
+	$lines = mobile_open_pick_lines($loc_code);
+	while ($line = db_fetch($lines)) {
+		$op_id = (int)$line['op_id'];
+		if (!isset($picks[$op_id]))
+			$picks[$op_id] = array('op_id' => $op_id, 'source_doc_no' => $line['source_doc_no'], 'wave_id' => $line['wave_id'], 'lines' => array());
+		$picks[$op_id]['lines'][] = array(
+			'line_id' => (int)$line['line_id'],
+			'stock_id' => $line['stock_id'],
+			'description' => $line['item_description'],
+			'open' => round($line['qty_planned'] - $line['qty_done'], 4),
+			'done' => (float)$line['qty_done'],
+			'bin_code' => $line['bin_code'],
+			'serial_no' => (string)$line['serial_no'],
+			'batch_no' => (string)$line['batch_no'],
 		);
 	}
 
-	return array('success' => true, 'operations' => $items);
+	return array('success' => true, 'operations' => array_values($picks));
 }
 
 /**
@@ -1013,21 +884,18 @@ function mobile_get_pending_picks() {
  * @return array JSON response
  */
 function mobile_get_pending_counts() {
-	$loc_code = isset($_POST['loc_code']) ? trim($_POST['loc_code']) : '';
-
-	if (!function_exists('get_cycle_counts'))
-		return array('success' => false, 'error' => _('Cycle counting module not available'));
+	$loc_code = mobile_scan_field('loc_code');
+	if ($loc_code === '')
+		return array('success' => false, 'error' => _('Location code is required'));
 
 	$counts = get_cycle_counts($loc_code, 'in_progress');
 	$items = array();
 	while ($count = db_fetch($counts)) {
 		$items[] = array(
-			'count_id' => $count['count_id'],
-			'count_no' => $count['count_no'],
-			'count_date' => $count['count_date'],
-			'loc_code' => $count['loc_code'],
-			'status' => $count['status'],
-			'notes' => $count['notes'],
+			'count_id' => (int)$count['count_id'],
+			'count_date' => sql2date($count['count_date']),
+			'plan' => (string)$count['plan_name'],
+			'progress' => (int)$count['counted_lines'] . '/' . (int)$count['total_lines'],
 		);
 	}
 
@@ -1051,9 +919,14 @@ function mobile_get_bin_contents() {
 	if ($bin_loc_id <= 0)
 		return array('success' => false, 'error' => _('Bin ID or code is required'));
 
+	// A counter of a blind count sees what is in the bin, not how much.
+	$counting = isset($_POST['count_id']) || !mobile_user_has_any_access(array('SA_WAREHOUSE_OPERATIONS', 'SA_LOCATIONTRANSFER', 'SA_WAREHOUSE_PICKING'));
+	$hidden = $counting && (bin_is_in_open_blind_count($bin_loc_id) || cycle_count_hides_expected(get_cycle_count((int)mobile_scan_field('count_id'))));
 	$result = get_bin_stock_contents($bin_loc_id);
 	$items = array();
 	while ($row = db_fetch($result)) {
+		if ($hidden)
+			$row['qty_on_hand'] = $row['qty_available'] = $row['qty_reserved'] = null;
 		$items[] = array(
 			'stock_id' => $row['stock_id'],
 			'description' => $row['description'],

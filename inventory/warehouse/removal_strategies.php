@@ -80,9 +80,9 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 	}
 
 	$sequence = get_post('sequence');
-	if ($sequence === '' || !is_numeric($sequence) || (int)$sequence < 0) {
+	if (!warehouse_is_non_negative_integer($sequence)) {
 		$input_error = 1;
-		display_error(_('Sequence must be a non-negative number.'));
+		display_error(_('Sequence must be a whole number of 0 or more.'));
 		set_focus('sequence');
 	}
 

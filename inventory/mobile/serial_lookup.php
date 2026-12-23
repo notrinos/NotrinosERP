@@ -157,7 +157,7 @@ mh.initScanner(function(code) {
 	lookupSerial();
 });
 
-document.getElementById('scan_serial').addEventListener('keypress', function(e) {
+document.getElementById('scan_serial').addEventListener('keydown', function(e) {
 	if (e.key === 'Enter') { e.preventDefault(); lookupSerial(); }
 });
 </script>

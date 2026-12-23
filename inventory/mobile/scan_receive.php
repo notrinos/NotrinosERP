@@ -273,10 +273,10 @@ mh.initScanner(function(code) {
 });
 
 // Enter key handling on scan inputs
-document.getElementById('scan_item').addEventListener('keypress', function(e) {
+document.getElementById('scan_item').addEventListener('keydown', function(e) {
 	if (e.key === 'Enter') { e.preventDefault(); lookupItem(); }
 });
-document.getElementById('scan_bin').addEventListener('keypress', function(e) {
+document.getElementById('scan_bin').addEventListener('keydown', function(e) {
 	if (e.key === 'Enter') { e.preventDefault(); confirmReceive(); }
 });
 document.querySelector('[data-action=lookupItem]').addEventListener('click', function() { lookupItem(); });

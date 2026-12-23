@@ -121,6 +121,7 @@ end_table(1);
 //----------------------------------------------------------------------
 // Variance Summary Cards (only when counting has started)
 //----------------------------------------------------------------------
+$hide_expected = cycle_count_hides_expected($count);
 if ($count['status'] != 'draft') {
     $var_summary = get_count_variance_summary($count_id);
     $total_lines = intval($count['total_lines']);
@@ -141,6 +142,7 @@ if ($count['status'] != 'draft') {
     echo '<div style="font-size:11px;">' . _('Counted') . '</div>';
     echo '</div>';
 
+    if (!$hide_expected) {
     echo '<div style="flex:1;min-width:120px;padding:10px;background:'
         . ($var_summary['variance_lines'] > 0 ? '#dc3545' : '#28a745') . ';color:#fff;'
         . 'border-radius:6px;text-align:center;">';
@@ -161,6 +163,7 @@ if ($count['status'] != 'draft') {
         . number_format2(abs($var_summary['total_variance_value']), user_price_dec()) . '</div>';
     echo '<div style="font-size:11px;">' . _('Total Variance Value') . '</div>';
     echo '</div>';
+    }
 
     echo '</div>';
 }
@@ -178,15 +181,6 @@ if ($enter_mode && $count['status'] == 'in_progress') {
 
 $lines = get_cycle_count_lines($count_id);
 
-// Determine blind mode by checking if all system_qty are 0 on a draft that was generated blind
-$blind = false;
-if ($count['status'] == 'in_progress') {
-    // Check if first line has system_qty visible = 0 and there is actual bin_stock
-    // We use a simpler approach: look at count plan or just check if system_qty shown
-    // For now, we show system qty only when not in enter_mode OR when count is past in_progress
-    $blind = $enter_mode; // In enter mode, we'll check if system_qty is all 0
-}
-
 start_table(TABLESTYLE, "width='95%'");
 
 if ($enter_mode && $count['status'] == 'in_progress') {
@@ -200,7 +194,7 @@ table_header($th);
 
 $k = 0;
 $line_num = 0;
-$all_blind = true;
+$hidden = '<span style="color:#999;font-style:italic;">' . _('Hidden') . '</span>';
 while ($line = db_fetch($lines)) {
     $line_num++;
     alt_table_row_color($k);
@@ -210,18 +204,9 @@ while ($line = db_fetch($lines)) {
     label_cell($line['stock_id']);
     label_cell($line['item_description']);
 
-    // System qty — respect blind mode
-    $sys_qty = floatval($line['system_qty']);
+    // Expected quantity, hidden while a blind count is open
     $dec = get_qty_dec($line['stock_id']);
-
-    if ($sys_qty != 0) $all_blind = false;
-
-    if ($enter_mode && $count['status'] == 'in_progress' && $sys_qty == 0 && !$line['counted_qty']) {
-        // Possibly blind mode — show "Hidden"
-        label_cell('<span style="color:#999;font-style:italic;">' . _('Hidden') . '</span>', 'align=right');
-    } else {
-        label_cell(number_format2($sys_qty, $dec), 'align=right');
-    }
+    label_cell($hide_expected ? $hidden : number_format2($line['system_qty'], $dec), 'align=right');
 
     // Counted qty
     if ($enter_mode && $count['status'] == 'in_progress') {
@@ -239,7 +224,9 @@ while ($line = db_fetch($lines)) {
     }
 
     // Variance
-    if ($line['counted_qty'] !== null) {
+    if ($hide_expected) {
+        label_cell($hidden, 'align=right');
+    } elseif ($line['counted_qty'] !== null) {
         $variance = floatval($line['variance_qty']);
         if (abs($variance) > 0.001) {
             $vcolor = $variance > 0 ? '#28a745' : '#dc3545';

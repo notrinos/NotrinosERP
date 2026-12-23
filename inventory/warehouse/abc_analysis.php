@@ -31,50 +31,32 @@ include_once($path_to_root . '/inventory/warehouse/includes/db/warehouse_locatio
 include_once($path_to_root . '/inventory/warehouse/includes/warehouse_ui.inc');
 
 //-------------------------------------------------------------------------------------
-// Handle "Run Analysis" action
+// Handle "Run Analysis" and "Apply Classification"
 //-------------------------------------------------------------------------------------
 
 $analysis_results = null;
 
-if (isset($_POST['RunAnalysis'])) {
-	$months = (int)get_post('months', 12);
-	$a_threshold = (float)get_post('a_threshold', 80);
-	$b_threshold = (float)get_post('b_threshold', 95);
-	$loc_code = get_post('loc_code');
-	$analysis_method = in_array(get_post('analysis_method'), array('value', 'turnover'))
+if (isset($_POST['RunAnalysis']) || isset($_POST['ApplyClassification'])) {
+	$months = trim(get_post('months', '12'));
+	$a_threshold = trim(get_post('a_threshold', '80'));
+	$b_threshold = trim(get_post('b_threshold', '95'));
+	$analysis_method = in_array(get_post('analysis_method'), array('value', 'turnover'), true)
 		? get_post('analysis_method') : 'value';
 
-	// Basic validation
-	if ($months < 1 || $months > 120) {
-		display_error(_('Analysis period must be between 1 and 120 months.'));
-	} elseif ($a_threshold <= 0 || $a_threshold >= 100) {
-		display_error(_('Class A threshold must be between 0 and 100.'));
-	} elseif ($b_threshold <= $a_threshold || $b_threshold >= 100) {
-		display_error(_('Class A+B threshold must be greater than Class A threshold and less than 100.'));
+	$parameter_error = get_abc_parameter_error($months, $a_threshold, $b_threshold);
+	if ($parameter_error !== '') {
+		display_error($parameter_error);
 	} else {
-		$analysis_results = calculate_abc_classification($months, $a_threshold, $b_threshold, $loc_code, $analysis_method);
-	}
-}
+		$classifications = calculate_abc_classification((int)$months, (float)$a_threshold, (float)$b_threshold, get_post('loc_code'), $analysis_method);
 
-//-------------------------------------------------------------------------------------
-// Handle "Apply Classification" action
-//-------------------------------------------------------------------------------------
-
-if (isset($_POST['ApplyClassification'])) {
-	$months = (int)get_post('months', 12);
-	$a_threshold = (float)get_post('a_threshold', 80);
-	$b_threshold = (float)get_post('b_threshold', 95);
-	$loc_code = get_post('loc_code');
-	$analysis_method = in_array(get_post('analysis_method'), array('value', 'turnover'))
-		? get_post('analysis_method') : 'value';
-
-	$classifications = calculate_abc_classification($months, $a_threshold, $b_threshold, $loc_code, $analysis_method);
-
-	if (!empty($classifications)) {
-		$count = apply_abc_classification($classifications);
-		display_notification(sprintf(_('%d items have been classified and updated.'), $count));
-	} else {
-		display_warning(_('No items to classify.'));
+		if (!abc_classification_has_history($classifications, $analysis_method)) {
+			display_warning(_('No goods with a value were issued in this period at the selected location. The classes of the items stay as they are.'));
+		} elseif (isset($_POST['ApplyClassification'])) {
+			$count = apply_abc_classification($classifications);
+			display_notification(sprintf(_('%d items have been classified and updated.'), $count));
+		} else {
+			$analysis_results = $classifications;
+		}
 	}
 }
 

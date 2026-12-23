@@ -724,26 +724,27 @@ function check_can_store($loc_id, $stock_id, $qty, $weight = null, $volume = nul
 
 	$add_weight = $weight * $qty;
 	$add_volume = $volume * $qty;
-	$add_units  = (int)$qty;
+	$add_units  = (float)$qty;
+	$load = get_bin_load($loc_id);
 
 	// Check bin-level capacity limits
-	if ($loc['max_weight'] && ($loc['current_weight'] + $add_weight) > (float)$loc['max_weight']) {
+	if (exceeds_bin_limit($load['weight'], $add_weight, $loc['max_weight'])) {
 		$errors[] = sprintf(_('Weight capacity exceeded. Max: %s kg, Current: %s kg, Adding: %s kg.'),
 			number_format2($loc['max_weight'], 2),
-			number_format2($loc['current_weight'], 2),
+			number_format2($load['weight'], 2),
 			number_format2($add_weight, 2));
 	}
 
-	if ($loc['max_volume'] && ($loc['current_volume'] + $add_volume) > (float)$loc['max_volume']) {
+	if (exceeds_bin_limit($load['volume'], $add_volume, $loc['max_volume'])) {
 		$errors[] = sprintf(_('Volume capacity exceeded. Max: %s m³, Current: %s m³, Adding: %s m³.'),
 			number_format2($loc['max_volume'], 4),
-			number_format2($loc['current_volume'], 4),
+			number_format2($load['volume'], 4),
 			number_format2($add_volume, 4));
 	}
 
-	if ($loc['max_units'] && ($loc['current_units'] + $add_units) > (int)$loc['max_units']) {
-		$errors[] = sprintf(_('Unit capacity exceeded. Max: %d, Current: %d, Adding: %d.'),
-			$loc['max_units'], $loc['current_units'], $add_units);
+	if (exceeds_bin_limit($load['units'], $add_units, $loc['max_units'])) {
+		$errors[] = sprintf(_('Unit capacity exceeded. Max: %s, Current: %s, Adding: %s.'),
+			$loc['max_units'], round($load['units'], 4), round($add_units, 4));
 	}
 
 	// Check storage category constraints
@@ -753,6 +754,46 @@ function check_can_store($loc_id, $stock_id, $qty, $weight = null, $volume = nul
 	}
 
 	return array('ok' => empty($errors), 'errors' => $errors);
+}
+
+/**
+ * Weight, volume and units of the stock in a bin.
+ *
+ * @param int $loc_id The bin location ID.
+ * @return array weight, volume and units
+ */
+function get_bin_load($loc_id) {
+	$sql = "SELECT COALESCE(SUM(bs.qty_on_hand * COALESCE(sm.item_weight, 0)), 0) AS weight,
+			COALESCE(SUM(bs.qty_on_hand * COALESCE(sm.item_volume, 0)), 0) AS volume, COALESCE(SUM(bs.qty_on_hand), 0) AS units
+		FROM " . TB_PREF . "wh_bin_stock bs LEFT JOIN " . TB_PREF . "stock_master sm ON sm.stock_id = bs.stock_id
+		WHERE bs.wh_loc_id = " . (int)$loc_id;
+	$load = db_fetch(db_query($sql, 'could not get the load of the bin'));
+	return array('weight' => (float)$load['weight'], 'volume' => (float)$load['volume'], 'units' => (float)$load['units']);
+}
+
+/**
+ * Whether goods exceed a limit. Quantities have four decimals and an empty or zero limit is none.
+ *
+ * @param float      $load  Weight, volume or units in the bin.
+ * @param float      $add   What is added.
+ * @param float|null $limit Limit of the bin or storage category.
+ * @return bool
+ */
+function exceeds_bin_limit($load, $add, $limit) {
+	return (float)$limit > 0 && round($load + $add - (float)$limit, 4) > 0;
+}
+
+/**
+ * Whether a bin holds stock of an item other than the given one.
+ *
+ * @param int    $loc_id   The bin location ID.
+ * @param string $stock_id The item stock_id.
+ * @return bool
+ */
+function bin_holds_other_item($loc_id, $stock_id) {
+	$sql = "SELECT stock_id FROM " . TB_PREF . "wh_bin_stock WHERE wh_loc_id = " . db_escape($loc_id)
+		. " AND qty_on_hand > 0 AND stock_id <> " . db_escape($stock_id) . " LIMIT 1";
+	return db_num_rows(db_query($sql, 'could not check mixed items')) > 0;
 }
 
 /**
@@ -776,38 +817,23 @@ function check_storage_category_constraints($category_id, $loc_id, $stock_id, $q
 	if (!$cat) return $errors;
 
 	// Category-level capacity limits (override bin if stricter)
-	if ($cat['max_weight']) {
-		$loc = get_warehouse_location_raw($loc_id);
-		if ($loc && ($loc['current_weight'] + $add_weight) > (float)$cat['max_weight']) {
-			$errors[] = sprintf(_('Storage category "%s" weight limit exceeded. Max: %s kg.'),
-				$cat['category_name'], number_format2($cat['max_weight'], 2));
-		}
+	$load = get_bin_load($loc_id);
+	if (exceeds_bin_limit($load['weight'], $add_weight, $cat['max_weight'])) {
+		$errors[] = sprintf(_('Storage category "%s" weight limit exceeded. Max: %s kg.'),
+			$cat['category_name'], number_format2($cat['max_weight'], 2));
 	}
-
-	if ($cat['max_volume']) {
-		$loc = get_warehouse_location_raw($loc_id);
-		if ($loc && ($loc['current_volume'] + $add_volume) > (float)$cat['max_volume']) {
-			$errors[] = sprintf(_('Storage category "%s" volume limit exceeded. Max: %s m³.'),
-				$cat['category_name'], number_format2($cat['max_volume'], 4));
-		}
+	if (exceeds_bin_limit($load['volume'], $add_volume, $cat['max_volume'])) {
+		$errors[] = sprintf(_('Storage category "%s" volume limit exceeded. Max: %s m³.'),
+			$cat['category_name'], number_format2($cat['max_volume'], 4));
 	}
-
-	if ($cat['max_units']) {
-		$loc = get_warehouse_location_raw($loc_id);
-		if ($loc && ($loc['current_units'] + (int)$qty) > (int)$cat['max_units']) {
-			$errors[] = sprintf(_('Storage category "%s" unit limit exceeded. Max: %d.'),
-				$cat['category_name'], $cat['max_units']);
-		}
+	if (exceeds_bin_limit($load['units'], (float)$qty, $cat['max_units'])) {
+		$errors[] = sprintf(_('Storage category "%s" unit limit exceeded. Max: %d.'),
+			$cat['category_name'], $cat['max_units']);
 	}
 
 	// Mixing rules
 	if (!$cat['allow_mixed_items']) {
-		$sql = "SELECT DISTINCT stock_id FROM " . TB_PREF . "wh_bin_stock "
-			. "WHERE wh_loc_id = " . db_escape($loc_id)
-			. " AND qty_on_hand > 0"
-			. " AND stock_id <> " . db_escape($stock_id);
-		$result = db_query($sql, 'could not check mixed items');
-		if (db_fetch($result)) {
+		if (bin_holds_other_item($loc_id, $stock_id)) {
 			$errors[] = sprintf(_('Storage category "%s" does not allow mixed items in the same bin.'),
 				$cat['category_name']);
 		}
@@ -1325,6 +1351,43 @@ function calculate_abc_classification($months = 12, $a_threshold = 80, $b_thresh
 	unset($item);
 
 	return $items;
+}
+
+/**
+ * Why the parameters of an ABC analysis cannot be used, or an empty string. Preview and apply share these rules.
+ *
+ * @param string $months      Months of history as entered.
+ * @param string $a_threshold Cumulative percentage of class A as entered.
+ * @param string $b_threshold Cumulative percentage of classes A and B as entered.
+ * @return string
+ */
+function get_abc_parameter_error($months, $a_threshold, $b_threshold) {
+	if (!preg_match('/^[0-9]{1,3}$/D', $months) || (int)$months < 1 || (int)$months > 120) {
+		return _('Analysis period must be a whole number of months between 1 and 120.');
+	}
+	if (!is_numeric($a_threshold) || !((float)$a_threshold > 0 && (float)$a_threshold < 100)) {
+		return _('Class A threshold must be between 0 and 100.');
+	}
+	if (!is_numeric($b_threshold) || !((float)$b_threshold > (float)$a_threshold && (float)$b_threshold < 100)) {
+		return _('Class A+B threshold must be greater than Class A threshold and less than 100.');
+	}
+	return '';
+}
+
+/**
+ * Whether an analysis found issues to rank. Without any, every item would become class C.
+ *
+ * @param array  $classifications Array from calculate_abc_classification().
+ * @param string $method          Analysis method: 'value' or 'turnover'.
+ * @return bool
+ */
+function abc_classification_has_history($classifications, $method = 'value') {
+	foreach ($classifications as $item) {
+		if ($item[$method === 'turnover' ? 'total_qty' : 'total_value'] > 0) {
+			return true;
+		}
+	}
+	return false;
 }
 
 /**

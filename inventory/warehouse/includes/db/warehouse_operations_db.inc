@@ -777,6 +777,29 @@ function mobile_operation_lines($type, $line_id = null)
 	return db_query($sql, 'could not read open scanner tasks');
 }
 
+/**
+ * Pick lines of a warehouse that are still open for the signed-in user, or one of them.
+ *
+ * @param string   $warehouse_loc_code Warehouse location code
+ * @param int|null $line_id            Operation line id, or null for all
+ * @return resource Lines with their delivery, bin, serial and lot, in walking order of each task
+ */
+function mobile_open_pick_lines($warehouse_loc_code, $line_id = null)
+{
+	return db_query("SELECT l.*, o.source_doc_no, o.wave_id, COALESCE(b.loc_code, '') AS bin_code, s.serial_no, t.batch_no, i.description AS item_description
+		FROM ".TB_PREF."wh_operation_lines l
+		JOIN ".TB_PREF."wh_operations o ON o.op_id=l.op_id
+		LEFT JOIN ".TB_PREF."wh_locations b ON b.loc_id=l.from_loc_id
+		LEFT JOIN ".TB_PREF."stock_master i ON i.stock_id=l.stock_id
+		LEFT JOIN ".TB_PREF."serial_numbers s ON s.id=l.serial_id
+		LEFT JOIN ".TB_PREF."stock_batches t ON t.id=l.batch_id
+		WHERE o.op_type='pick' AND o.op_status IN ('ready','in_progress') AND l.qty_done < l.qty_planned
+		AND (o.assigned_to IS NULL OR o.assigned_to=".(int)$_SESSION['wa_current_user']->user.")
+		AND ".get_wh_operation_warehouse_condition($warehouse_loc_code, 'o')
+		.($line_id === null ? "" : " AND l.line_id=".(int)$line_id)
+		." ORDER BY o.priority, o.op_id, b.pick_sequence, l.line_id", 'could not read open picks');
+}
+
 /** Lock both active storage bins at one enabled site, in stable order. */
 function mobile_lock_transfer_bins($from, $to, $site) {
 	return db_query("SELECT b.loc_id FROM ".TB_PREF."wh_locations b

@@ -157,9 +157,9 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
         display_error(_('Please select a warehouse.'));
     } else {
         if ($Mode == 'ADD_ITEM') {
-                        $new_count_id = add_cycle_count($count_date, $count_warehouse, $count_plan_id, $count_memo);
+                        $new_count_id = add_cycle_count($count_date, $count_warehouse, $count_plan_id, $count_memo, $blind_mode);
             if ($new_count_id) {
-                $lines = generate_count_lines($new_count_id, $count_plan_id, $blind_mode);
+                $lines = generate_count_lines($new_count_id, $count_plan_id);
                 display_notification(sprintf(_('Count session #%d created with %d lines.'), $new_count_id, $lines));
             } else {
                 display_error(_('The count session could not be created.'));
@@ -217,16 +217,19 @@ if (isset($_POST['SubmitReview'])) {
 if (isset($_POST['SubmitApproval'])) {
     $cid = key($_POST['SubmitApproval']);
     $result = submit_cycle_count_for_core_approval($cid);
-    if ($result) {
-        if (is_array($result) && isset($result['status']) && $result['status'] === 'pending')
-            display_notification(sprintf(_('Count #%d has been submitted to the core approval workflow.'), $cid));
-        elseif (is_array($result) && isset($result['status']) && $result['status'] === 'auto_approved')
-            display_notification(sprintf(_('Count #%d has been auto-approved by the core approval workflow.'), $cid));
-        else
-            display_notification(sprintf(_('Count #%d has been submitted for approval.'), $cid));
-    } else {
-        display_error(_('Cannot submit this count for approval. It must be in Review status and pass approval setup validation.'));
-    }
+    $status = is_array($result) ? $result['status'] : '';
+    if ($status === 'pending')
+        display_notification(sprintf(_('Count #%d has been submitted to the core approval workflow.'), $cid));
+    elseif ($status === 'auto_approved')
+        display_notification(sprintf(_('Count #%d is approved. Its adjustments can be posted.'), $cid));
+    elseif ($status === '')
+        display_error(_('Cannot submit this count for approval. It must be in Review status.'));
+    elseif (!empty($result['message']))
+        display_error($result['message']);
+    elseif ($status === 'no_approvers')
+        display_error(_('No user can approve this count. It stays in Review. Check the approvers of the Cycle Count workflow.'));
+    else
+        display_error(_('The approval request could not be saved. The count stays in Review.'));
     $Ajax->activate('_page_body');
 }
 
@@ -318,7 +321,9 @@ if (isset($_POST['AutoGenerate'])) {
     if ($generated > 0)
         display_notification(sprintf(_('%d count sessions auto-generated from due plans.'), $generated));
     else
-        display_notification(_('No plans are currently due for counting.'));
+        display_notification(get_due_plans_count() > 0
+            ? _('No new count sessions. Every due plan still has an open session. Post or delete it first.')
+            : _('No plans are currently due for counting.'));
     $Ajax->activate('_page_body');
 }
 
@@ -557,7 +562,9 @@ if ($active_tab == 'plans') {
         echo '</td>';
 
         // Variance summary
-        if ($row['status'] != 'draft' && $total > 0) {
+        if (cycle_count_hides_expected($row)) {
+            label_cell(_('Hidden'));
+        } elseif ($row['status'] != 'draft' && $total > 0) {
             $var_summary = get_count_variance_summary($row['count_id']);
             if ($var_summary['variance_lines'] > 0) {
                 echo '<td style="color:#dc3545;font-weight:600;">'

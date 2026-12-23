@@ -186,7 +186,7 @@ function get_storage_categories_list() {
 //----------------------------------------------------------------------
 
 /**
- * Validate that a storage category's capacity limits are logical.
+ * Validate the limits of a storage category as entered. An empty limit, like 0 for weight, volume and units, means no limit.
  *
  * @param float|null $max_weight Max weight.
  * @param float|null $max_volume Max volume.
@@ -198,30 +198,22 @@ function get_storage_categories_list() {
  */
 function validate_storage_category_limits($max_weight, $max_volume, $max_units, $temp_min = null, $temp_max = null, $humidity = null) {
 	$errors = array();
-
-	if ($max_weight !== null && $max_weight !== '' && (float)$max_weight < 0) {
-		$errors[] = _('Maximum weight must be a positive number.');
+	$limits = array(
+		array($max_weight, 4, 0, 99999999999, _('Max weight must be a number of 0 or more with at most 4 decimals.')),
+		array($max_volume, 4, 0, 99999999999, _('Max volume must be a number of 0 or more with at most 4 decimals.')),
+		array($max_units, 0, 0, 2147483647, _('Max units must be a whole number of 0 or more.')),
+		array($temp_min, 2, -999.99, 999.99, _('Temperature minimum must be a number with at most 2 decimals.')),
+		array($temp_max, 2, -999.99, 999.99, _('Temperature maximum must be a number with at most 2 decimals.')),
+		array($humidity, 2, 0, 100, _('Humidity must be between 0 and 100 with at most 2 decimals.')),
+	);
+	foreach ($limits as list($value, $decimals, $lowest, $highest, $message)) {
+		if ($value === null || $value === '')
+			continue;
+		if (!is_numeric($value) || !((float)$value >= $lowest && (float)$value <= $highest) || round((float)$value, $decimals) != (float)$value)
+			$errors[] = $message;
 	}
-
-	if ($max_volume !== null && $max_volume !== '' && (float)$max_volume < 0) {
-		$errors[] = _('Maximum volume must be a positive number.');
-	}
-
-	if ($max_units !== null && $max_units !== '' && (int)$max_units < 0) {
-		$errors[] = _('Maximum units must be a positive number.');
-	}
-
-	if ($temp_min !== null && $temp_min !== '' && $temp_max !== null && $temp_max !== '') {
-		if ((float)$temp_min > (float)$temp_max) {
-			$errors[] = _('Minimum temperature cannot be greater than maximum temperature.');
-		}
-	}
-
-	if ($humidity !== null && $humidity !== '') {
-		if ((float)$humidity < 0 || (float)$humidity > 100) {
-			$errors[] = _('Maximum humidity must be between 0 and 100.');
-		}
-	}
+	if (empty($errors) && $temp_min !== null && $temp_min !== '' && $temp_max !== null && $temp_max !== '' && (float)$temp_min > (float)$temp_max)
+		$errors[] = _('Temperature minimum cannot be greater than maximum.');
 
 	return $errors;
 }

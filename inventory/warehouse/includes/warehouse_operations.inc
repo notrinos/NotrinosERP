@@ -936,20 +936,23 @@ function get_putaway_assignments_for_item($stock_id, $warehouse_loc_code, $qty) 
 		}
 	}
 
+	// No rule chose a bin: take the first one that can hold the whole quantity.
 	$sql = "SELECT wl.loc_id FROM " . TB_PREF . "wh_locations wl
 		INNER JOIN " . TB_PREF . "wh_location_types lt ON wl.location_type_id = lt.id
 		WHERE wl.warehouse_loc_code = " . db_escape($warehouse_loc_code)
 		. " AND lt.can_store = 1
 		AND lt.type_code = 'bin'
 		AND wl.is_active = 1
-		ORDER BY wl.pick_sequence ASC, wl.loc_id ASC
-		LIMIT 1";
+		ORDER BY wl.pick_sequence ASC, wl.loc_id ASC";
 	$result = db_query($sql, 'could not find fallback bin');
-	$row = db_fetch($result);
-	if (!$row)
-		return array();
+	while ($row = db_fetch($result)) {
+		$capacity = check_can_store($row['loc_id'], $stock_id, $qty);
+		$conditions = check_storage_compatibility($row['loc_id'], $stock_id);
+		if ($capacity['ok'] && $conditions['ok'])
+			return array(array('bin_loc_id' => (int)$row['loc_id'], 'qty' => $qty));
+	}
 
-	return array(array('bin_loc_id' => (int)$row['loc_id'], 'qty' => $qty));
+	return array();
 }
 
 /**
@@ -2231,7 +2234,7 @@ function process_delivery_tracking_and_wms($delivery, $delivery_no, $date_, $loc
 				if ($allocated_total + 0.000001 < (float)$qty) {
 					if (function_exists('display_error')) {
 						display_error(sprintf(
-							_('Item %s does not have enough batch quantity available at location %s for requested dispatch quantity %.2f.'),
+							_('Item %s does not have enough batch quantity available at location %s for requested dispatch quantity %.2f. Expired lots are not chosen automatically.'),
 							$stock_id,
 							$location,
 							(float)$qty
@@ -2308,7 +2311,7 @@ function process_delivery_tracking_and_wms($delivery, $delivery_no, $date_, $loc
 			if ($allocated_qty + 0.000001 < (float)$qty) {
 				if (function_exists('display_error')) {
 					display_error(sprintf(
-						_('Item %s does not have enough available bin stock in warehouse %s for requested dispatch quantity %.2f.'),
+						_('Item %s does not have enough available bin stock in warehouse %s for requested dispatch quantity %.2f. Expired stock is not issued.'),
 						$stock_id,
 						$location,
 						(float)$qty

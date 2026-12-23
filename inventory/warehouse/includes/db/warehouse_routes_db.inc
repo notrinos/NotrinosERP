@@ -349,6 +349,66 @@ function route_matches_resolution_context($route, $route_type, $warehouse_loc_co
 	return empty($route['warehouse_loc_code']) || $route['warehouse_loc_code'] === $warehouse_loc_code;
 }
 
+/**
+ * Whether a route can be used at a warehouse: it has an active step, and every location that its active steps name is an
+ * active one of this warehouse.
+ *
+ * @param int    $route_id           Route ID
+ * @param string $warehouse_loc_code Warehouse code
+ * @return bool
+ */
+function route_is_usable_at($route_id, $warehouse_loc_code) {
+	$here = db_escape($warehouse_loc_code);
+	$sql = "SELECT COUNT(*) AS steps,
+			SUM((rr.from_loc_id IS NOT NULL AND NOT (COALESCE(fl.warehouse_loc_code, '') = " . $here . " AND COALESCE(fl.is_active, 0) = 1))
+				OR (rr.to_loc_id IS NOT NULL AND NOT (COALESCE(tl.warehouse_loc_code, '') = " . $here . " AND COALESCE(tl.is_active, 0) = 1))) AS elsewhere
+		FROM " . TB_PREF . "wh_route_rules rr
+		LEFT JOIN " . TB_PREF . "wh_locations fl ON rr.from_loc_id = fl.loc_id
+		LEFT JOIN " . TB_PREF . "wh_locations tl ON rr.to_loc_id = tl.loc_id
+		WHERE rr.active=1 AND rr.route_id=" . (int)$route_id;
+	$row = db_fetch(db_query($sql, 'could not check the steps of the route'));
+	return $row['steps'] > 0 && !(int)$row['elsewhere'];
+}
+
+/**
+ * Why a location cannot be a step of a route, or an empty string. A global route serves every warehouse, so its steps
+ * leave the locations to each warehouse.
+ *
+ * @param int|null    $loc_id             Location ID, or empty for any
+ * @param string|null $warehouse_loc_code Warehouse of the route, or empty when global
+ * @return string
+ */
+function get_route_location_refusal($loc_id, $warehouse_loc_code) {
+	if (!$loc_id)
+		return '';
+	if (!$warehouse_loc_code)
+		return _('A global route applies to every warehouse. Choose Any / Auto for its locations, or create a route for the warehouse.');
+	$row = db_fetch(db_query("SELECT loc_code, warehouse_loc_code, is_active FROM " . TB_PREF . "wh_locations WHERE loc_id=" . (int)$loc_id, 'could not check the location of the step'));
+	if (!$row || !$row['is_active'])
+		return _('The location of a step must be an active warehouse location.');
+	if ($row['warehouse_loc_code'] !== $warehouse_loc_code)
+		return sprintf(_('Location %s belongs to warehouse %s and cannot be a step of a route for warehouse %s.'), $row['loc_code'], $row['warehouse_loc_code'], $warehouse_loc_code);
+	return '';
+}
+
+/**
+ * Why the warehouse of a route cannot change, or an empty string: its steps must not keep locations of another warehouse.
+ *
+ * @param int         $route_id           Route ID
+ * @param string|null $warehouse_loc_code New warehouse, or empty for global
+ * @return string
+ */
+function get_route_warehouse_refusal($route_id, $warehouse_loc_code) {
+	$rules = get_route_rules($route_id);
+	while ($rule = db_fetch($rules))
+		foreach (array('from_loc_id', 'to_loc_id') as $end) {
+			$refusal = get_route_location_refusal($rule[$end], $warehouse_loc_code);
+			if ($refusal !== '')
+				return sprintf(_('Step %s: %s Delete this step first.'), $rule['sequence'], $refusal);
+		}
+	return '';
+}
+
 //----------------------------------------------------------------------
 // CRUD: Route Rules
 //----------------------------------------------------------------------
@@ -468,8 +528,8 @@ function route_rule_belongs_to_route($rule_id, $route_id) {
  */
 function get_route_rules($route_id, $active_only = false) {
 	$sql = "SELECT rr.*,
-		fl.loc_name AS from_loc_name, fl.loc_code AS from_loc_code,
-		tl.loc_name AS to_loc_name, tl.loc_code AS to_loc_code
+		fl.loc_name AS from_loc_name, fl.loc_code AS from_loc_code, fl.warehouse_loc_code AS from_warehouse,
+		tl.loc_name AS to_loc_name, tl.loc_code AS to_loc_code, tl.warehouse_loc_code AS to_warehouse
 		FROM " . TB_PREF . "wh_route_rules rr
 		LEFT JOIN " . TB_PREF . "wh_locations fl ON rr.from_loc_id = fl.loc_id
 		LEFT JOIN " . TB_PREF . "wh_locations tl ON rr.to_loc_id = tl.loc_id
@@ -529,6 +589,7 @@ function delete_route_rules($route_id) {
  * 3. Route marked is_default=1 for this type + global (warehouse IS NULL)
  * 4. Fallback: first active route matching type + warehouse, sorted by sequence
  * 5. Fallback: first active global route matching type
+ * A route without active steps, or with a step at another warehouse, is passed over.
  *
  * @param string      $warehouse_loc_code  Warehouse code (0_locations.loc_code)
  * @param string      $route_type          Route type (inbound/outbound/internal)
@@ -550,60 +611,29 @@ function resolve_route($warehouse_loc_code, $route_type, $stock_id = null) {
 		$loc = db_fetch($result);
 		if ($loc && $loc[$route_col]) {
 			$route = get_route((int)$loc[$route_col]);
-			if (route_matches_resolution_context($route, $route_type, $warehouse_loc_code)) {
+			if (route_matches_resolution_context($route, $route_type, $warehouse_loc_code) && route_is_usable_at($route['route_id'], $warehouse_loc_code)) {
 				return $route;
 			}
 		}
 	}
 
-	// 2. Warehouse-specific default route
+	// 2. to 5. Defaults before the others, routes of the warehouse before global ones, then by sequence
 	$sql = "SELECT r.*, l.location_name AS warehouse_name
 		FROM " . TB_PREF . "wh_routes r
 		LEFT JOIN " . TB_PREF . "locations l ON r.warehouse_loc_code = l.loc_code
 		WHERE r.route_type=" . db_escape($route_type)
-		. " AND r.warehouse_loc_code=" . db_escape($warehouse_loc_code)
-		. " AND r.is_default=1 AND r.active=1
-		LIMIT 1";
-	$result = db_query($sql, 'could not resolve warehouse default route');
-	$row = db_fetch($result);
-	if ($row) return $row;
-
-	// 3. Global default route
-	$sql = "SELECT r.*, l.location_name AS warehouse_name
-		FROM " . TB_PREF . "wh_routes r
-		LEFT JOIN " . TB_PREF . "locations l ON r.warehouse_loc_code = l.loc_code
-		WHERE r.route_type=" . db_escape($route_type)
-		. " AND r.warehouse_loc_code IS NULL
-		AND r.is_default=1 AND r.active=1
-		LIMIT 1";
-	$result = db_query($sql, 'could not resolve global default route');
-	$row = db_fetch($result);
-	if ($row) return $row;
-
-	// 4. First active route for warehouse by sequence
-	$sql = "SELECT r.*, l.location_name AS warehouse_name
-		FROM " . TB_PREF . "wh_routes r
-		LEFT JOIN " . TB_PREF . "locations l ON r.warehouse_loc_code = l.loc_code
-		WHERE r.route_type=" . db_escape($route_type)
-		. " AND r.warehouse_loc_code=" . db_escape($warehouse_loc_code)
-		. " AND r.active=1
-		ORDER BY r.sequence ASC
-		LIMIT 1";
-	$result = db_query($sql, 'could not resolve warehouse route');
-	$row = db_fetch($result);
-	if ($row) return $row;
-
-	// 5. First active global route by sequence
-	$sql = "SELECT r.*, l.location_name AS warehouse_name
-		FROM " . TB_PREF . "wh_routes r
-		LEFT JOIN " . TB_PREF . "locations l ON r.warehouse_loc_code = l.loc_code
-		WHERE r.route_type=" . db_escape($route_type)
-		. " AND r.warehouse_loc_code IS NULL
+		. " AND (r.warehouse_loc_code=" . db_escape($warehouse_loc_code) . " OR r.warehouse_loc_code IS NULL)
 		AND r.active=1
-		ORDER BY r.sequence ASC
-		LIMIT 1";
-	$result = db_query($sql, 'could not resolve global route');
-	return db_fetch($result);
+		ORDER BY r.is_default DESC, r.warehouse_loc_code IS NULL, r.sequence ASC, r.route_id ASC";
+	$result = db_query($sql, 'could not resolve warehouse route');
+	$routes = array();
+	while ($row = db_fetch($result))
+		$routes[] = $row;
+	foreach ($routes as $row)
+		if (route_is_usable_at($row['route_id'], $warehouse_loc_code))
+			return $row;
+
+	return false;
 }
 
 /**
@@ -895,22 +925,15 @@ function get_routes_combo_sql($route_type = null) {
 
 /**
  * Choice query for the from and to locations of a route rule (combo_input source): the active locations of the
- * route's warehouse, or of every warehouse with the warehouse name when the route has none.
+ * route's warehouse, and none for a global route.
  *
  * @param string|null $warehouse_loc_code Route warehouse, or empty
  * @return string SELECT of loc_id, display_name and inactive, by location path
  */
-function get_route_location_choice_sql($warehouse_loc_code = null)
+function get_route_location_choice_sql($warehouse_loc_code)
 {
-	if ($warehouse_loc_code) {
-		return "SELECT wl.loc_id, CONCAT(wl.loc_code, ' - ', wl.loc_name) AS display_name, 0 AS inactive
+	return "SELECT wl.loc_id, CONCAT(wl.loc_code, ' - ', wl.loc_name) AS display_name, 0 AS inactive
 			FROM " . TB_PREF . "wh_locations wl
-			WHERE wl.warehouse_loc_code = " . db_escape($warehouse_loc_code) . " AND wl.is_active = 1
-			ORDER BY wl.location_path";
-	}
-	return "SELECT wl.loc_id, CONCAT(wl.loc_code, ' - ', wl.loc_name, ' [', COALESCE(l.location_name,''), ']') AS display_name, 0 AS inactive
-			FROM " . TB_PREF . "wh_locations wl
-			LEFT JOIN " . TB_PREF . "locations l ON wl.warehouse_loc_code = l.loc_code
-			WHERE wl.is_active = 1
+			WHERE wl.warehouse_loc_code = " . db_escape((string)$warehouse_loc_code) . " AND wl.is_active = 1
 			ORDER BY wl.location_path";
 }

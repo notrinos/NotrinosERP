@@ -148,6 +148,17 @@ function reserve_approval_trans_number($trans_type, $context = array())
 		}
 		$native_number++;
 	}
+	// A cycle count has a native key and no reference column or refline. A rejected count can be submitted again.
+	if (defined('ST_WH_CYCLE_COUNT') && (int)$trans_type === ST_WH_CYCLE_COUNT && isset($context['count_id'])) {
+		$id = $context['count_id'];
+		if (!is_int($id) || $id <= 0 || empty($GLOBALS['transaction_level']))
+			return false;
+		$result = db_query('SELECT count_id FROM '.TB_PREF.'wh_cycle_counts WHERE count_id='.$id." AND status='submitted' FOR UPDATE");
+		if (!$result || !db_fetch_row($result))
+			return false;
+		$native_reference = 'CC-'.$id;
+		$native_number = next_source_decision_number(ST_WH_CYCLE_COUNT, $id);
+	}
 	// A recall keeps its own reference. One campaign can have several requests, so only the number is new.
 	if (defined('ST_RECALL_OUTCOME') && (int)$trans_type === ST_RECALL_OUTCOME && isset($context['recall_id'])) {
 		$id = $context['recall_id'];

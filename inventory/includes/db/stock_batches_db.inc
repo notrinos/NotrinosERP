@@ -839,7 +839,7 @@ function resolve_batch_allocation_strategy($stock_id, $loc_code = '') {
 }
 
 /**
- * Allocate batch quantities using the configured removal strategy hierarchy.
+ * Allocate batch quantities using the configured removal strategy hierarchy. Expired lots are never chosen automatically.
  *
  * @param string $stock_id  Item code
  * @param float  $qty       Quantity to allocate
@@ -866,6 +866,8 @@ function allocate_batches($stock_id, $qty, $loc_code = '') {
 	foreach ($available as $batch) {
 		if ($remaining <= 0)
 			break;
+		if ($batch['expiry_date'] && $batch['expiry_date'] < date('Y-m-d'))
+			continue;
 
 		if ($loc_code !== '')
 			$batch['qty_available'] = min($batch['qty_available'], batch_dispatch_quantity($batch['batch_id'], $loc_code));

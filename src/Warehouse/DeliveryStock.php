@@ -106,7 +106,7 @@ final class DeliveryStock
 						update_bin_stock($line['from_loc_id'], $line['stock_id'], (float)$line['qty_planned'], $line['batch_id'] ? (int)$line['batch_id'] : null, $line['serial_id'] ? (int)$line['serial_id'] : null);
 						if ($line['serial_id'])
 							$serial_bins[(int)$line['serial_id']] = (int)$line['from_loc_id'];
-					} elseif (!$line['serial_id'] && function_exists('display_warning'))
+					} elseif (!$line['serial_id'])
 						display_warning(sprintf(_('This delivery did not record the bins of item %s. Check where the returned goods are.'), $line['stock_id']));
 				}
 			}

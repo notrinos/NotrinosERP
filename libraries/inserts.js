@@ -282,6 +282,14 @@ function fix_date(date, last) {
 }
 
 /*
+	Run the click handler that a button has in its own markup, before the shared one replaces it.
+	Returns false when it refuses the click, for example after a confirmation.
+*/
+function own_click_allows(e, ev) {
+	return !e._own_click || e._own_click.call(e, ev) !== false;
+}
+
+/*
  Behaviour definitions
 */
 var inserts = {
@@ -321,8 +329,10 @@ var inserts = {
 		e.style.display = 'block';
 	},
 	'button': function(e) {
-		e.onclick = function(){
-			if (validate(e)) {
+		if (e._own_click === undefined)
+			e._own_click = e.getAttribute('onclick') ? e.onclick : null;
+		e.onclick = function(ev){
+			if (validate(e) && own_click_allows(e, ev)) {
 				setTimeout(function() {	var asp = e.getAttribute('aspect');
 					if (asp && asp.indexOf('download') === -1 && asp.indexOf('popup') === -1)
 						set_mark((asp && ((asp.indexOf('process') !== -1) || (asp.indexOf('nonajax') !== -1))) ? 'progressbar.gif' : 'ajax-loader.gif');
@@ -343,8 +353,8 @@ var inserts = {
 	// '.ajaxsubmit,.editbutton,.navibutton': // much slower on IE7
 	'button.ajaxsubmit,input.ajaxsubmit,input.editbutton,button.editbutton,button.navibutton':
 	function(e) {
-		e.onclick = function() {
-			if (validate(e)) {
+		e.onclick = function(ev) {
+			if (validate(e) && own_click_allows(e, ev)) {
 				save_focus(e);
 				var asp = e.getAttribute('aspect');
 				if (asp && (asp.indexOf('process') !== -1))

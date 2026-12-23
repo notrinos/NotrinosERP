@@ -147,6 +147,7 @@ function goStep(n) {
 	for (var i = 1; i <= 3; i++)
 		document.getElementById('step' + i).style.display = (i === n) ? '' : 'none';
 	mh.setStep(n, 3);
+	if (n === 1) loadPicks();
 }
 
 function loadPicks() {
@@ -162,7 +163,7 @@ function loadPicks() {
 				html += '<li class="mobile-list-item" data-op-idx="' + i + '" onclick="selectPick(' + i + ')">';
 				html += '<div class="mobile-list-item-main">';
 				html += '<div class="mobile-list-item-title">Pick #' + op.op_id + '</div>';
-				html += '<div class="mobile-list-item-sub">Order #' + (op.source_doc_no || '') + ' — ' + lineCount + ' line(s)</div>';
+				html += '<div class="mobile-list-item-sub">Delivery #' + (op.source_doc_no || '') + (op.wave_id ? ' — Wave #' + op.wave_id : '') + ' — ' + lineCount + ' line(s)</div>';
 				html += '</div>';
 				html += '<div class="mobile-list-item-action">&#8250;</div>';
 				html += '</li>';
@@ -188,27 +189,31 @@ function selectPick(idx) {
 
 	document.getElementById('pick-header').innerHTML =
 		'<div class="mobile-card-title">Pick #' + currentOp.op_id + '</div>' +
-		mh.cardRow('Order', '#' + (currentOp.source_doc_no || '')) +
+		mh.cardRow('Delivery', '#' + (currentOp.source_doc_no || '')) +
 		mh.cardRow('Lines', pickLines.length);
 
 	showPickLines();
 	goStep(2);
 }
 
+function selectLine(idx) {
+	if (pickLines[idx].open <= 0) return;
+	currentLineIdx = idx;
+	showPickLines();
+}
+
 function showPickLines() {
 	var html = '';
 	for (var i = 0; i < pickLines.length; i++) {
 		var line = pickLines[i];
-		var status = (i < currentLineIdx) ? 'done' :
-			(i === currentLineIdx) ? 'active' : '';
-		var badge = (i < currentLineIdx) ? mh.badge('Picked', 'green') :
+		var badge = (line.open <= 0) ? mh.badge('Picked', 'green') :
 			(i === currentLineIdx) ? mh.badge('Next', 'blue') : '';
 
-		html += '<div class="mobile-list-item" style="cursor:default;">';
+		html += '<div class="mobile-list-item" onclick="selectLine(' + i + ')">';
 		html += '<div class="mobile-list-item-main">';
 		html += '<div class="mobile-list-item-title">' + mh.escapeHtml(line.stock_id) + ' ' + badge + '</div>';
-		html += '<div class="mobile-list-item-sub">Qty: ' + line.qty +
-			(line.from_bin_code ? ' — Bin: ' + mh.escapeHtml(line.from_bin_code) : '') + '</div>';
+		html += '<div class="mobile-list-item-sub">Open: ' + line.open + (line.done ? ' — Picked: ' + line.done : '') +
+			(line.bin_code ? ' — Bin: ' + mh.escapeHtml(line.bin_code) : '') + '</div>';
 		html += '</div></div>';
 	}
 	document.getElementById('pick-lines').innerHTML = html;
@@ -218,9 +223,16 @@ function showPickLines() {
 		document.getElementById('current-pick').style.display = '';
 		document.getElementById('current-pick-info').innerHTML =
 			mh.cardRow('Item', cl.stock_id) +
-			mh.cardRow('Qty', cl.qty) +
-			mh.cardRow('From Bin', cl.from_bin_code || 'Any');
-		document.getElementById('pick_qty').value = cl.qty;
+			mh.cardRow('Open', String(cl.open)) +
+			mh.cardRow('From Bin', cl.bin_code || 'Not recorded') +
+			(cl.serial_no ? mh.cardRow('Serial', cl.serial_no) : '') +
+			(cl.batch_no ? mh.cardRow('Batch', cl.batch_no) : '');
+		document.getElementById('pick_qty').value = cl.open;
+		document.getElementById('pick_bin_confirm').value = '';
+		document.getElementById('pick_serial').value = '';
+		document.getElementById('pick_batch').value = '';
+		document.getElementById('pick-serial-field').style.display = cl.serial_no ? '' : 'none';
+		document.getElementById('pick-batch-field').style.display = cl.batch_no ? '' : 'none';
 		mh.focusScan('pick_bin_confirm');
 	} else {
 		document.getElementById('current-pick').style.display = 'none';
@@ -232,57 +244,51 @@ function confirmPick() {
 	if (currentLineIdx >= pickLines.length) return;
 	var line = pickLines[currentLineIdx];
 
-	var binConfirm = document.getElementById('pick_bin_confirm').value.trim();
-
-	// Resolve bin code to ID
 	mh.showLoading('pick-result');
-	mh.post('scan_lookup', { scan: binConfirm || (line.from_bin_code || '') }, function(resp) {
-		var binId = 0;
-		if (resp.success && resp.matches && resp.matches.length > 0 && resp.matches[0].type === 'bin') {
-			binId = resp.matches[0].loc_id;
-		} else if (line.from_bin_id) {
-			binId = line.from_bin_id;
-		}
-
-		if (binId <= 0) {
-			mh.showResult('pick-result', 'Could not identify bin', 'error');
+	mh.post('confirm_pick', {
+		line_id: line.line_id,
+		expected_done: line.done,
+		loc_code: document.getElementById('loc_code').value,
+		bin_code: document.getElementById('pick_bin_confirm').value.trim(),
+		qty: document.getElementById('pick_qty').value,
+		serial_no: document.getElementById('pick_serial').value.trim(),
+		batch_no: document.getElementById('pick_batch').value.trim()
+	}, function(resp) {
+		if (!resp.success) {
+			mh.showResult('pick-result', resp.error, 'error');
+			mh.toast(resp.error, 'error');
 			return;
 		}
-
-		mh.post('confirm_pick', {
-			stock_id: line.stock_id,
-			qty: document.getElementById('pick_qty').value,
-			bin_loc_id: binId,
-			serial_no: document.getElementById('pick_serial').value.trim(),
-			batch_no: document.getElementById('pick_batch').value.trim(),
-			op_id: (currentLineIdx === pickLines.length - 1) ? currentOp.op_id : 0
-		}, function(pickResp) {
-			if (pickResp.success) {
-				mh.toast(pickResp.message, 'success');
-				currentLineIdx++;
-				// Reset fields
-				document.getElementById('pick_bin_confirm').value = '';
-				document.getElementById('pick_qty').value = '';
-				document.getElementById('pick_serial').value = '';
-				document.getElementById('pick_batch').value = '';
-				mh.clearResult('pick-result');
-				showPickLines();
-			} else {
-				mh.showResult('pick-result', pickResp.error, 'error');
-				mh.toast(pickResp.error, 'error');
-			}
-		});
+		mh.toast(resp.message, 'success');
+		line.done = resp.done;
+		line.open = resp.open;
+		// A short pick stays open. Tap another line to go on with that one.
+		if (line.open > 0)
+			mh.showResult('pick-result', resp.message, 'info');
+		else {
+			mh.clearResult('pick-result');
+			currentLineIdx = 0;
+			while (currentLineIdx < pickLines.length && pickLines[currentLineIdx].open <= 0) currentLineIdx++;
+		}
+		showPickLines();
 	});
 }
 
 mh.initScanner(function(code) {
 	if (document.getElementById('step2').style.display !== 'none') {
-		document.getElementById('pick_bin_confirm').value = code;
-		confirmPick();
+		// The bin comes first, then the serial or batch number of a tracked item.
+		var fields = ['pick_bin_confirm', 'pick-serial-field', 'pick-batch-field'].map(function(id) { return document.getElementById(id); });
+		var next = fields.filter(function(field) {
+			var input = field.tagName === 'INPUT' ? field : field.querySelector('input');
+			return field.style.display !== 'none' && !input.value.trim();
+		})[0] || fields[0];
+		(next.tagName === 'INPUT' ? next : next.querySelector('input')).value = code;
+		if (!fields.some(function(field) { return field.style.display !== 'none' && !(field.tagName === 'INPUT' ? field : field.querySelector('input')).value.trim(); }))
+			confirmPick();
 	}
 });
 
-document.getElementById('pick_bin_confirm').addEventListener('keypress', function(e) {
+document.getElementById('pick_bin_confirm').addEventListener('keydown', function(e) {
 	if (e.key === 'Enter') { e.preventDefault(); confirmPick(); }
 });
 </script>

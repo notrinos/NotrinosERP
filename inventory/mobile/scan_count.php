@@ -176,11 +176,10 @@ function loadSessions() {
 			var html = '<ul class="mobile-list">';
 			for (var i = 0; i < resp.counts.length; i++) {
 				var c = resp.counts[i];
-				html += '<li class="mobile-list-item" onclick="selectSession(' + c.count_id + ', \'' +
-					mh.escapeHtml(c.count_no || '#' + c.count_id) + '\')">';
+				html += '<li class="mobile-list-item" onclick="selectSession(' + c.count_id + ')">';
 				html += '<div class="mobile-list-item-main">';
-				html += '<div class="mobile-list-item-title">' + mh.escapeHtml(c.count_no || '#' + c.count_id) + '</div>';
-				html += '<div class="mobile-list-item-sub">' + mh.escapeHtml(c.count_date || '') + ' — ' + mh.escapeHtml(c.status) + '</div>';
+				html += '<div class="mobile-list-item-title">' + 'Count #' + c.count_id + '</div>';
+				html += '<div class="mobile-list-item-sub">' + mh.escapeHtml(c.count_date + (c.plan ? ' — ' + c.plan : '') + ' — ' + c.progress) + '</div>';
 				html += '</div>';
 				html += '<div class="mobile-list-item-action">&#8250;</div>';
 				html += '</li>';
@@ -195,11 +194,10 @@ function loadSessions() {
 	});
 }
 
-function selectSession(id, label) {
+function selectSession(id) {
 	currentCountId = id;
 	document.getElementById('session-card').innerHTML =
 		'<div class="mobile-card-title">Count Session</div>' +
-		mh.cardRow('Session', label) +
 		mh.cardRow('ID', '#' + id);
 	goStep(2);
 }
@@ -209,7 +207,7 @@ function lookupBin() {
 	if (!code) return;
 
 	mh.showLoading('bin-result');
-	mh.post('scan_lookup', { scan: code }, function(resp) {
+	mh.post('scan_lookup', { scan: code, loc_code: document.getElementById('loc_code').value }, function(resp) {
 		if (resp.success && resp.matches && resp.matches.length > 0 && resp.matches[0].type === 'bin') {
 			var bin = resp.matches[0];
 			currentBinId = bin.loc_id;
@@ -230,7 +228,7 @@ function lookupBin() {
 }
 
 function loadBinContents(binId) {
-	mh.post('get_bin_contents', { bin_loc_id: binId }, function(resp) {
+	mh.post('get_bin_contents', { bin_loc_id: binId, count_id: currentCountId }, function(resp) {
 		if (resp.success && resp.items && resp.items.length > 0) {
 			var html = '';
 			for (var i = 0; i < resp.items.length; i++) {
@@ -240,7 +238,7 @@ function loadBinContents(binId) {
 				if (item.batch_no) html += ' [' + mh.escapeHtml(item.batch_no) + ']';
 				if (item.serial_no) html += ' SN:' + mh.escapeHtml(item.serial_no);
 				html += '</span>';
-				html += '<span class="mobile-card-value">' + item.qty_on_hand + '</span>';
+				html += '<span class="mobile-card-value">' + (item.qty_on_hand === null ? mh.escapeHtml(<?php echo json_encode(_('Hidden')); ?>) : item.qty_on_hand) + '</span>';
 				html += '</div>';
 			}
 			document.getElementById('bin-contents').innerHTML = html;
@@ -258,6 +256,7 @@ function submitCount() {
 
 	mh.post('count_line', {
 		count_id: currentCountId,
+		loc_code: document.getElementById('loc_code').value,
 		stock_id: stockId,
 		bin_loc_id: currentBinId,
 		counted_qty: qty,
@@ -268,15 +267,8 @@ function submitCount() {
 			mh.showResult('count-result', resp.message, 'success');
 			mh.toast(resp.message, 'success');
 
-			// Add to history
-			var varClass = resp.variance > 0 ? 'mobile-variance-pos' :
-				(resp.variance < 0 ? 'mobile-variance-neg' : 'mobile-variance-zero');
-			countedItems.push({
-				stock_id: stockId,
-				counted: qty,
-				system: resp.system_qty,
-				variance: resp.variance
-			});
+			// Add to history. A blind count answers without a variance.
+			countedItems.push({ stock_id: stockId, counted: qty, variance: resp.variance });
 			var histHtml = '';
 			for (var i = countedItems.length - 1; i >= 0; i--) {
 				var ci = countedItems[i];
@@ -284,8 +276,8 @@ function submitCount() {
 					(ci.variance < 0 ? 'mobile-variance-neg' : 'mobile-variance-zero');
 				histHtml += '<div class="mobile-card-row">';
 				histHtml += '<span class="mobile-card-label">' + mh.escapeHtml(ci.stock_id) + '</span>';
-				histHtml += '<span class="mobile-card-value">' +
-					ci.counted + ' <span class="' + vc + '">(var: ' + (ci.variance > 0 ? '+' : '') + ci.variance + ')</span></span>';
+				histHtml += '<span class="mobile-card-value">' + mh.escapeHtml(ci.counted) +
+					(ci.variance === undefined ? '' : ' <span class="' + vc + '">(var: ' + (ci.variance > 0 ? '+' : '') + ci.variance + ')</span>') + '</span>';
 				histHtml += '</div>';
 			}
 			document.getElementById('count-history').innerHTML = histHtml;
@@ -298,6 +290,7 @@ function submitCount() {
 			document.getElementById('count_batch').value = '';
 			mh.focusScan('count_item');
 		} else {
+			if (resp.tracked) document.getElementById('tracking-fields').style.display = '';
 			mh.showResult('count-result', resp.error, 'error');
 			mh.toast(resp.error, 'error');
 		}
@@ -310,24 +303,34 @@ mh.initScanner(function(code) {
 		lookupBin();
 	} else if (document.getElementById('step3').style.display !== 'none') {
 		document.getElementById('count_item').value = code;
-		// Auto-lookup item to show tracking fields
-		mh.post('scan_lookup', { scan: code }, function(resp) {
-			if (resp.success && resp.matches && resp.matches.length > 0) {
-				var tb = resp.matches[0].track_by || 'none';
-				document.getElementById('tracking-fields').style.display =
-					(tb !== 'none') ? '' : 'none';
-			}
-		});
+		lookupItem();
 	}
 });
 
-document.getElementById('scan_bin').addEventListener('keypress', function(e) {
+// Resolve what was scanned or typed to an item, and ask for its serial or batch number when it has one.
+function lookupItem() {
+	var code = document.getElementById('count_item').value.trim();
+	if (!code) return;
+	mh.post('scan_lookup', { scan: code }, function(resp) {
+		if (resp.success && resp.matches && resp.matches.length > 0 && resp.matches[0].stock_id) {
+			var match = resp.matches[0];
+			document.getElementById('count_item').value = match.stock_id;
+			document.getElementById('tracking-fields').style.display = (match.track_by || 'none') !== 'none' ? '' : 'none';
+			if (match.serial_no) document.getElementById('count_serial').value = match.serial_no;
+			if (match.batch_no) document.getElementById('count_batch').value = match.batch_no;
+			mh.focusScan('count_qty');
+		} else
+			mh.showResult('count-result', resp.error || 'Item not found: ' + code, 'error');
+	});
+}
+
+document.getElementById('scan_bin').addEventListener('keydown', function(e) {
 	if (e.key === 'Enter') { e.preventDefault(); lookupBin(); }
 });
-document.getElementById('count_item').addEventListener('keypress', function(e) {
-	if (e.key === 'Enter') { e.preventDefault(); document.getElementById('count_qty').focus(); }
+document.getElementById('count_item').addEventListener('keydown', function(e) {
+	if (e.key === 'Enter') { e.preventDefault(); lookupItem(); }
 });
-document.getElementById('count_qty').addEventListener('keypress', function(e) {
+document.getElementById('count_qty').addEventListener('keydown', function(e) {
 	if (e.key === 'Enter') { e.preventDefault(); submitCount(); }
 });
 </script>

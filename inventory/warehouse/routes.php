@@ -88,6 +88,13 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 		set_focus('warehouse_loc_code');
 	}
 
+	$refusal = $input_error == 0 && $selected_id != -1 ? get_route_warehouse_refusal($selected_id, $warehouse_loc_code) : '';
+	if ($refusal !== '') {
+		$input_error = 1;
+		display_error($refusal);
+		set_focus('warehouse_loc_code');
+	}
+
 	if ($input_error != 1) {
 		$is_default = check_value('is_default') ? true : false;
 		$active = check_value('active') ? true : false;
@@ -213,8 +220,14 @@ if (isset($_POST['AddRule']) && get_post('edit_route_id')) {
 		$from_loc_id = ($from_loc_id && $from_loc_id !== '' && $from_loc_id != 0 && $from_loc_id != -1) ? (int)$from_loc_id : null;
 		$to_loc_id = ($to_loc_id && $to_loc_id !== '' && $to_loc_id != 0 && $to_loc_id != -1) ? (int)$to_loc_id : null;
 		$delay_days = (int)$delay_days;
+		$route = get_route($edit_route_id);
+		$refusal = get_route_location_refusal($from_loc_id, $route['warehouse_loc_code']);
+		if ($refusal === '')
+			$refusal = get_route_location_refusal($to_loc_id, $route['warehouse_loc_code']);
 
-				if (add_route_rule(
+		if ($refusal !== '')
+			display_error($refusal);
+		elseif (add_route_rule(
 			$edit_route_id,
 			$rule_type,
 			(int)$rule_sequence,
@@ -524,12 +537,12 @@ if ($selected_id != -1) {
 
 		// From location
 		label_cell($rule_row['from_loc_name']
-			? htmlspecialchars($rule_row['from_loc_code'] . ' - ' . $rule_row['from_loc_name'], ENT_QUOTES)
+			? htmlspecialchars($rule_row['from_loc_code'] . ' - ' . $rule_row['from_loc_name'] . ' [' . $rule_row['from_warehouse'] . ']', ENT_QUOTES)
 			: '<em>' . _('Any / Auto') . '</em>');
 
 		// To location
 		label_cell($rule_row['to_loc_name']
-			? htmlspecialchars($rule_row['to_loc_code'] . ' - ' . $rule_row['to_loc_name'], ENT_QUOTES)
+			? htmlspecialchars($rule_row['to_loc_code'] . ' - ' . $rule_row['to_loc_name'] . ' [' . $rule_row['to_warehouse'] . ']', ENT_QUOTES)
 			: '<em>' . _('Any / Auto') . '</em>');
 
 		// Trigger
@@ -720,7 +733,7 @@ if ($test_result !== null && $test_result !== false) {
 } elseif (isset($_POST['TestResolve'])) {
 	echo "<div style='background:#f8d7da;border:1px solid #f5c6cb;border-radius:4px;padding:12px;margin-top:10px;'>";
 	echo "<i class='fa fa-exclamation-triangle' style='color:#dc3545;'></i> "
-		. _('No route found for the selected warehouse and direction. Create one or install a template.');
+		. _('No route found for the selected warehouse and direction. Create one or install a template. Routes without active steps, or with a step at another warehouse, are not used.');
 	echo "</div>";
 }
 

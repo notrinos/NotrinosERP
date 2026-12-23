@@ -195,10 +195,10 @@ mh.initScanner(function(code) {
 	}
 });
 
-document.getElementById('scan_item').addEventListener('keypress', function(e) {
+document.getElementById('scan_item').addEventListener('keydown', function(e) {
 	if (e.key === 'Enter') { e.preventDefault(); lookupItem(); }
 });
-document.getElementById('scan_serial').addEventListener('keypress', function(e) {
+document.getElementById('scan_serial').addEventListener('keydown', function(e) {
 	if (e.key === 'Enter') { e.preventDefault(); confirmShip(); }
 });
 document.querySelector('[data-action=lookupItem]').addEventListener('click', function() { lookupItem(); });

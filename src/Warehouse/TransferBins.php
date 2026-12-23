@@ -119,7 +119,7 @@ final class TransferBins
 					: !$stock['serial_id'] && $stock['batch_id'] == $row['batch_id']))
 					$allocations[] = array('bin_loc_id' => $stock['wh_loc_id'], 'qty_to_pick' => (float)$stock['qty_available'], 'batch_id' => $stock['batch_id'], 'serial_id' => $stock['serial_id']);
 		} else
-			$allocations = execute_removal($stock_id, $site, $row['quantity']);
+			$allocations = execute_removal($stock_id, $site, $row['quantity'], null, true);
 		$left = (float)$row['quantity'];
 		foreach ($allocations as $allocation) {
 			$quantity = min($left, $allocation['qty_to_pick']);

@@ -27,6 +27,7 @@ page($_SESSION['page_title']);
 
 include_once($path_to_root . '/includes/ui.inc');
 include_once($path_to_root . '/inventory/warehouse/includes/db/warehouse_storage_categories_db.inc');
+include_once($path_to_root . '/inventory/warehouse/includes/warehouse_ui.inc');
 
 simple_page_mode(true);
 
@@ -44,42 +45,15 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 	}
 
 	// Validate numeric fields
-	$max_weight = get_post('max_weight');
-	$max_volume = get_post('max_volume');
-	$max_units = get_post('max_units');
-	$temp_min = get_post('temperature_min');
-	$temp_max = get_post('temperature_max');
-	$humidity_max = get_post('humidity_max');
-
-	if ($max_weight !== '' && !is_numeric($max_weight)) {
+	$max_weight = warehouse_post_decimal('max_weight');
+	$max_volume = warehouse_post_decimal('max_volume');
+	$max_units = trim(get_post('max_units'));
+	$temp_min = warehouse_post_decimal('temperature_min');
+	$temp_max = warehouse_post_decimal('temperature_max');
+	$humidity_max = warehouse_post_decimal('humidity_max');
+	foreach (validate_storage_category_limits($max_weight, $max_volume, $max_units, $temp_min, $temp_max, $humidity_max) as $error) {
 		$input_error = 1;
-		display_error(_('Max weight must be a number.'));
-		set_focus('max_weight');
-	}
-	if ($max_volume !== '' && !is_numeric($max_volume)) {
-		$input_error = 1;
-		display_error(_('Max volume must be a number.'));
-		set_focus('max_volume');
-	}
-	if ($max_units !== '' && (!is_numeric($max_units) || (int)$max_units < 0)) {
-		$input_error = 1;
-		display_error(_('Max units must be a positive integer.'));
-		set_focus('max_units');
-	}
-	if ($temp_min !== '' && !is_numeric($temp_min)) {
-		$input_error = 1;
-		display_error(_('Temperature minimum must be a number.'));
-		set_focus('temperature_min');
-	}
-	if ($temp_max !== '' && !is_numeric($temp_max)) {
-		$input_error = 1;
-		display_error(_('Temperature maximum must be a number.'));
-		set_focus('temperature_max');
-	}
-	if ($temp_min !== '' && $temp_max !== '' && is_numeric($temp_min) && is_numeric($temp_max) && (float)$temp_min > (float)$temp_max) {
-		$input_error = 1;
-		display_error(_('Temperature minimum cannot be greater than maximum.'));
-		set_focus('temperature_min');
+		display_error($error);
 	}
 
 	if ($input_error != 1) {
@@ -196,14 +170,14 @@ if ($selected_id != -1) {
 	if ($Mode == 'Edit') {
 		$myrow = get_storage_category($selected_id);
 		$_POST['category_name'] = $myrow['category_name'];
-		$_POST['max_weight'] = $myrow['max_weight'];
-		$_POST['max_volume'] = $myrow['max_volume'];
+		$_POST['max_weight'] = warehouse_decimal_for_entry($myrow['max_weight'], 4);
+		$_POST['max_volume'] = warehouse_decimal_for_entry($myrow['max_volume'], 4);
 		$_POST['max_units'] = $myrow['max_units'];
 		$_POST['allow_mixed_items'] = $myrow['allow_mixed_items'];
 		$_POST['allow_mixed_lots'] = $myrow['allow_mixed_lots'];
-		$_POST['temperature_min'] = $myrow['temperature_min'];
-		$_POST['temperature_max'] = $myrow['temperature_max'];
-		$_POST['humidity_max'] = $myrow['humidity_max'];
+		$_POST['temperature_min'] = warehouse_decimal_for_entry($myrow['temperature_min'], 2);
+		$_POST['temperature_max'] = warehouse_decimal_for_entry($myrow['temperature_max'], 2);
+		$_POST['humidity_max'] = warehouse_decimal_for_entry($myrow['humidity_max'], 2);
 		$_POST['is_hazmat'] = $myrow['is_hazmat'];
 	}
 	hidden('selected_id', $selected_id);
@@ -212,7 +186,7 @@ if ($selected_id != -1) {
 text_row_ex(_('Category Name:'), 'category_name', 50, 60);
 
 echo "<tr><td colspan='2' style='padding-top:10px;'><strong>" . _('Capacity Limits') . "</strong></td></tr>\n";
-small_amount_row(_('Max Weight (kg):'), 'max_weight', get_post('max_weight', ''), null, null, 2);
+small_amount_row(_('Max Weight (kg):'), 'max_weight', get_post('max_weight', ''), null, null, 4);
 small_amount_row(_('Max Volume (m³):'), 'max_volume', get_post('max_volume', ''), null, null, 4);
 text_row_ex(_('Max Units:'), 'max_units', 10, 10);
 

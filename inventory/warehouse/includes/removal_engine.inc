@@ -186,11 +186,12 @@ function resolve_removal_strategy($stock_id, $warehouse_loc_code) {
  * @param string      $warehouse_loc_code The warehouse location code.
  * @param float       $quantity           Desired quantity to pick.
  * @param string|null $force_strategy     Force a specific strategy (bypass hierarchy).
+ * @param bool        $include_expired    Whether expired stock may be chosen, for moves that do not issue it.
  * @return array Array of allocations: ['bin_loc_id', 'bin_code', 'bin_name', 'stock_id',
  *               'batch_id', 'batch_no', 'expiry_date', 'qty_available', 'qty_to_pick',
  *               'pick_sequence', 'strategy', 'source']
  */
-function execute_removal($stock_id, $warehouse_loc_code, $quantity, $force_strategy = null) {
+function execute_removal($stock_id, $warehouse_loc_code, $quantity, $force_strategy = null, $include_expired = false) {
 	if ((float)$quantity <= 0) {
 		return array();
 	}
@@ -214,28 +215,28 @@ function execute_removal($stock_id, $warehouse_loc_code, $quantity, $force_strat
 	// Get bin stock sorted by strategy
 	switch ($strategy) {
 		case 'fifo':
-			$bins = get_bin_stock_fifo($stock_id, $warehouse_loc_code);
+			$bins = get_bin_stock_fifo($stock_id, $warehouse_loc_code, $include_expired);
 			break;
 
 		case 'fefo':
-			$bins = get_bin_stock_fefo($stock_id, $warehouse_loc_code);
+			$bins = get_bin_stock_fefo($stock_id, $warehouse_loc_code, $include_expired);
 			break;
 
 		case 'lifo':
-			$bins = get_bin_stock_lifo($stock_id, $warehouse_loc_code);
+			$bins = get_bin_stock_lifo($stock_id, $warehouse_loc_code, $include_expired);
 			break;
 
 		case 'closest':
-			$bins = get_bin_stock_closest($stock_id, $warehouse_loc_code);
+			$bins = get_bin_stock_closest($stock_id, $warehouse_loc_code, $include_expired);
 			break;
 
 		case 'least_packages':
-			$bins = get_bin_stock_least_packages($stock_id, $warehouse_loc_code);
+			$bins = get_bin_stock_least_packages($stock_id, $warehouse_loc_code, $include_expired);
 			break;
 
 		default:
 			// Unknown strategy — fallback to FIFO
-			$bins = get_bin_stock_fifo($stock_id, $warehouse_loc_code);
+			$bins = get_bin_stock_fifo($stock_id, $warehouse_loc_code, $include_expired);
 			$strategy = 'fifo';
 			$source = _('Fallback (FIFO)');
 			break;
@@ -253,7 +254,7 @@ function execute_removal($stock_id, $warehouse_loc_code, $quantity, $force_strat
  * @param float  $quantity           Desired quantity.
  * @param string|null $force_strategy Force a specific strategy.
  * @return array ['resolution' => [...], 'allocations' => [...], 'message' => string,
- *               'total_available' => float, 'total_to_pick' => float, 'shortfall' => float]
+ *               'total_available' => float, 'expired' => float, 'total_to_pick' => float, 'shortfall' => float]
  */
 function test_removal($stock_id, $warehouse_loc_code, $quantity, $force_strategy = null) {
 	$result = array(
@@ -261,6 +262,7 @@ function test_removal($stock_id, $warehouse_loc_code, $quantity, $force_strategy
 		'allocations'     => array(),
 		'message'         => '',
 		'total_available' => 0,
+		'expired'         => 0,
 		'total_to_pick'   => 0,
 		'shortfall'       => 0,
 	);
@@ -291,8 +293,9 @@ function test_removal($stock_id, $warehouse_loc_code, $quantity, $force_strategy
 	}
 	$result['resolution'] = $resolution;
 
-	// Get total available
-	$total_sql = "SELECT COALESCE(SUM(bs.qty_available), 0) AS total "
+	// Get total available, and what of it has expired
+	$total_sql = "SELECT COALESCE(SUM(bs.qty_available), 0) AS total, "
+		. "COALESCE(SUM(CASE WHEN COALESCE(b.expiry_date, bs.expiry_date) < '" . date('Y-m-d') . "' THEN bs.qty_available ELSE 0 END), 0) AS expired "
 		. "FROM " . TB_PREF . "wh_bin_stock bs "
 		. "INNER JOIN " . TB_PREF . "wh_locations wl ON bs.wh_loc_id = wl.loc_id "
 		. "LEFT JOIN " . TB_PREF . "stock_batches b ON bs.batch_id = b.id "
@@ -301,10 +304,11 @@ function test_removal($stock_id, $warehouse_loc_code, $quantity, $force_strategy
 		. " AND wl.is_active = 1"
 		. " AND bs.stock_status = 'available'"
 		. " AND bs.qty_available > 0"
-		. " AND (bs.batch_id IS NULL OR (b.id IS NOT NULL AND b.status = 'active' AND b.inactive = 0))";
+		. get_removal_stock_condition(true);
 	$total_result = db_query($total_sql, 'could not get total available');
 	$total_row = db_fetch($total_result);
-	$result['total_available'] = (float)$total_row['total'];
+	$result['expired'] = (float)$total_row['expired'];
+	$result['total_available'] = (float)$total_row['total'] - $result['expired'];
 
 	// Execute removal
 	$allocations = execute_removal($stock_id, $warehouse_loc_code, $quantity, $force_strategy);
@@ -355,6 +359,9 @@ function test_removal($stock_id, $warehouse_loc_code, $quantity, $force_strategy
 
 		$result['message'] = $msg;
 	}
+	if ($result['expired'] > 0) {
+		$result['message'] .= "\n" . sprintf(_('Expired stock is left out: %s.'), round($result['expired'], 4));
+	}
 
 	return $result;
 }
@@ -364,13 +371,27 @@ function test_removal($stock_id, $warehouse_loc_code, $quantity, $force_strategy
 // =====================================================================
 
 /**
+ * SQL condition for the bin stock that may be chosen: untracked stock or an active lot that has not expired. The expiry
+ * date of the lot counts before that of the bin. Goods can be used on the date itself.
+ *
+ * @param bool $include_expired Whether expired stock counts too.
+ * @return string Condition with a leading AND, for the aliases bs (bin stock) and b (lot).
+ */
+function get_removal_stock_condition($include_expired = false) {
+	$condition = " AND (bs.batch_id IS NULL OR (b.id IS NOT NULL AND b.status = 'active' AND b.inactive = 0))";
+	return $include_expired ? $condition
+		: $condition . " AND COALESCE(b.expiry_date, bs.expiry_date, '9999-12-31') >= '" . date('Y-m-d') . "'";
+}
+
+/**
  * FIFO: Get bin stock ordered by oldest receipt (updated_at or id as proxy).
  *
  * @param string $stock_id           Item code.
  * @param string $warehouse_loc_code Warehouse code.
+ * @param bool   $include_expired    Whether expired stock counts.
  * @return array Array of bin stock rows.
  */
-function get_bin_stock_fifo($stock_id, $warehouse_loc_code) {
+function get_bin_stock_fifo($stock_id, $warehouse_loc_code, $include_expired = false) {
 	$sql = "SELECT bs.id, bs.wh_loc_id, bs.stock_id, bs.qty_on_hand, bs.qty_available, "
 		. "bs.batch_id, bs.serial_id, bs.expiry_date, bs.stock_status, bs.updated_at, "
 		. "wl.loc_code AS bin_code, wl.loc_name AS bin_name, wl.pick_sequence, "
@@ -384,7 +405,7 @@ function get_bin_stock_fifo($stock_id, $warehouse_loc_code) {
 		. " AND wl.is_active = 1"
 		. " AND bs.stock_status = 'available'"
 		. " AND bs.qty_available > 0"
-		. " AND (bs.batch_id IS NULL OR (b.id IS NOT NULL AND b.status = 'active' AND b.inactive = 0))"
+		. get_removal_stock_condition($include_expired)
 		. " ORDER BY bs.id ASC, wl.pick_sequence ASC"; // id ASC = oldest first
 
 	$result = db_query($sql, 'could not get FIFO bin stock');
@@ -403,9 +424,10 @@ function get_bin_stock_fifo($stock_id, $warehouse_loc_code) {
  *
  * @param string $stock_id           Item code.
  * @param string $warehouse_loc_code Warehouse code.
+ * @param bool   $include_expired    Whether expired stock counts.
  * @return array Array of bin stock rows.
  */
-function get_bin_stock_fefo($stock_id, $warehouse_loc_code) {
+function get_bin_stock_fefo($stock_id, $warehouse_loc_code, $include_expired = false) {
 	$sql = "SELECT bs.id, bs.wh_loc_id, bs.stock_id, bs.qty_on_hand, bs.qty_available, "
 		. "bs.batch_id, bs.serial_id, bs.expiry_date, bs.stock_status, bs.updated_at, "
 		. "wl.loc_code AS bin_code, wl.loc_name AS bin_name, wl.pick_sequence, "
@@ -421,8 +443,7 @@ function get_bin_stock_fefo($stock_id, $warehouse_loc_code) {
 		. " AND wl.is_active = 1"
 		. " AND bs.stock_status = 'available'"
 		. " AND bs.qty_available > 0"
-		. " AND (bs.batch_id IS NULL OR (b.id IS NOT NULL AND b.status = 'active' AND b.inactive = 0))"
-		// Exclude already expired batches in quarantine status
+		. get_removal_stock_condition($include_expired)
 		. " ORDER BY "
 		// Sort NULLs (no expiry) last, then by earliest expiry
 		. "CASE WHEN COALESCE(b.expiry_date, bs.expiry_date) IS NULL THEN 1 ELSE 0 END ASC, "
@@ -442,9 +463,10 @@ function get_bin_stock_fefo($stock_id, $warehouse_loc_code) {
  *
  * @param string $stock_id           Item code.
  * @param string $warehouse_loc_code Warehouse code.
+ * @param bool   $include_expired    Whether expired stock counts.
  * @return array Array of bin stock rows.
  */
-function get_bin_stock_lifo($stock_id, $warehouse_loc_code) {
+function get_bin_stock_lifo($stock_id, $warehouse_loc_code, $include_expired = false) {
 	$sql = "SELECT bs.id, bs.wh_loc_id, bs.stock_id, bs.qty_on_hand, bs.qty_available, "
 		. "bs.batch_id, bs.serial_id, bs.expiry_date, bs.stock_status, bs.updated_at, "
 		. "wl.loc_code AS bin_code, wl.loc_name AS bin_name, wl.pick_sequence, "
@@ -458,7 +480,7 @@ function get_bin_stock_lifo($stock_id, $warehouse_loc_code) {
 		. " AND wl.is_active = 1"
 		. " AND bs.stock_status = 'available'"
 		. " AND bs.qty_available > 0"
-		. " AND (bs.batch_id IS NULL OR (b.id IS NOT NULL AND b.status = 'active' AND b.inactive = 0))"
+		. get_removal_stock_condition($include_expired)
 		. " ORDER BY bs.id DESC, wl.pick_sequence ASC"; // id DESC = newest first
 
 	$result = db_query($sql, 'could not get LIFO bin stock');
@@ -474,9 +496,10 @@ function get_bin_stock_lifo($stock_id, $warehouse_loc_code) {
  *
  * @param string $stock_id           Item code.
  * @param string $warehouse_loc_code Warehouse code.
+ * @param bool   $include_expired    Whether expired stock counts.
  * @return array Array of bin stock rows.
  */
-function get_bin_stock_closest($stock_id, $warehouse_loc_code) {
+function get_bin_stock_closest($stock_id, $warehouse_loc_code, $include_expired = false) {
 	$sql = "SELECT bs.id, bs.wh_loc_id, bs.stock_id, bs.qty_on_hand, bs.qty_available, "
 		. "bs.batch_id, bs.serial_id, bs.expiry_date, bs.stock_status, bs.updated_at, "
 		. "wl.loc_code AS bin_code, wl.loc_name AS bin_name, wl.pick_sequence, "
@@ -490,7 +513,7 @@ function get_bin_stock_closest($stock_id, $warehouse_loc_code) {
 		. " AND wl.is_active = 1"
 		. " AND bs.stock_status = 'available'"
 		. " AND bs.qty_available > 0"
-		. " AND (bs.batch_id IS NULL OR (b.id IS NOT NULL AND b.status = 'active' AND b.inactive = 0))"
+		. get_removal_stock_condition($include_expired)
 		. " ORDER BY wl.pick_sequence ASC, wl.loc_code ASC, bs.id ASC";
 
 	$result = db_query($sql, 'could not get Closest bin stock');
@@ -509,9 +532,10 @@ function get_bin_stock_closest($stock_id, $warehouse_loc_code) {
  *
  * @param string $stock_id           Item code.
  * @param string $warehouse_loc_code Warehouse code.
+ * @param bool   $include_expired    Whether expired stock counts.
  * @return array Array of bin stock rows.
  */
-function get_bin_stock_least_packages($stock_id, $warehouse_loc_code) {
+function get_bin_stock_least_packages($stock_id, $warehouse_loc_code, $include_expired = false) {
 	$sql = "SELECT bs.id, bs.wh_loc_id, bs.stock_id, bs.qty_on_hand, bs.qty_available, "
 		. "bs.batch_id, bs.serial_id, bs.expiry_date, bs.stock_status, bs.updated_at, "
 		. "wl.loc_code AS bin_code, wl.loc_name AS bin_name, wl.pick_sequence, "
@@ -532,7 +556,7 @@ function get_bin_stock_least_packages($stock_id, $warehouse_loc_code) {
 		. " AND wl.is_active = 1"
 		. " AND bs.stock_status = 'available'"
 		. " AND bs.qty_available > 0"
-		. " AND (bs.batch_id IS NULL OR (b.id IS NOT NULL AND b.status = 'active' AND b.inactive = 0))"
+		. get_removal_stock_condition($include_expired)
 		. " ORDER BY COALESCE(pkg.item_count, 0) ASC, wl.pick_sequence ASC, bs.id ASC";
 
 	$result = db_query($sql, 'could not get Least Packages bin stock');

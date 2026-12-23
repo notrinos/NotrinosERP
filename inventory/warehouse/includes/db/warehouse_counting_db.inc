@@ -262,22 +262,24 @@ function delete_cycle_count_plan($plan_id) {
  * @param string      $warehouse_loc_code
  * @param int|null    $plan_id
  * @param string      $memo
+ * @param bool        $blind                Hide the expected quantities from the counter
  * @return int new count_id
  */
-function add_cycle_count($count_date, $warehouse_loc_code, $plan_id = null, $memo = '') {
-    global $path_to_root;
+function add_cycle_count($count_date, $warehouse_loc_code, $plan_id = null, $memo = '', $blind = false) {
+    $custom_data = $blind ? '{"blind_count":true}' : null;
 
     $sql = "INSERT INTO " . TB_PREF . "wh_cycle_counts
-        (count_date, status, warehouse_loc_code, plan_id, memo)
+        (count_date, status, warehouse_loc_code, plan_id, custom_data, memo)
         VALUES ("
         . "'" . date2sql($count_date) . "', "
         . "'draft', "
         . db_escape($warehouse_loc_code) . ", "
         . ($plan_id ? db_escape(intval($plan_id)) : "NULL") . ", "
+        . ($blind ? db_escape_json($custom_data) : "NULL") . ", "
         . db_escape($memo) . ")";
 
-        // The native birth writes no metadata: the stored default must stay NULL.
-    return warehouse_config_dimension_write('wh_cycle_counts', null, array('custom_data' => null), function() use ($sql) {
+    // Only a blind count writes metadata: the stored default of the others must stay NULL.
+    return warehouse_config_dimension_write('wh_cycle_counts', null, array('custom_data' => $custom_data), function() use ($sql) {
         return db_query($sql, 'could not add cycle count') ? db_insert_id() : false;
     });
 }
@@ -423,6 +425,95 @@ function delete_cycle_count($count_id) {
     }, true) ? true : false;
 }
 
+/**
+ * SQL condition for a blind count that is still being counted. Its expected quantities and variances stay hidden.
+ *
+ * @param string $count Alias of wh_cycle_counts in the query
+ * @return string
+ */
+function get_open_blind_count_condition($count = 'c') {
+    return $count . ".status IN ('draft', 'in_progress') AND " . $count . ".custom_data LIKE '%\"blind_count\":true%'";
+}
+
+/**
+ * Whether the expected quantities of a count are hidden: it was created blind and is not submitted for review yet.
+ *
+ * @param array|false $count Count header
+ * @return bool
+ */
+function cycle_count_hides_expected($count) {
+    if (!$count || !in_array($count['status'], array('draft', 'in_progress'), true))
+        return false;
+    $custom = json_decode((string)$count['custom_data'], true);
+    return !empty($custom['blind_count']);
+}
+
+/**
+ * Whether an open blind count includes a bin.
+ *
+ * @param int $wh_loc_id Bin location id
+ * @return bool
+ */
+function bin_is_in_open_blind_count($wh_loc_id) {
+    $result = db_query("SELECT c.count_id FROM " . TB_PREF . "wh_cycle_counts c
+        INNER JOIN " . TB_PREF . "wh_cycle_count_lines l ON l.count_id = c.count_id
+        WHERE l.wh_loc_id = " . intval($wh_loc_id) . " AND " . get_open_blind_count_condition() . " LIMIT 1", 'could not check blind counts');
+    return db_num_rows($result) > 0;
+}
+
+/**
+ * Record what a scanner counted in a bin of a session in progress. Goods that are not on the list get a line of their own.
+ *
+ * @param int      $count_id
+ * @param string   $warehouse_loc_code Warehouse chosen on the scanner
+ * @param int      $wh_loc_id          Bin location id
+ * @param string   $stock_id
+ * @param float    $counted_qty
+ * @param int|null $batch_id
+ * @param int|null $serial_id
+ * @return array|false Saved line, or false when the session is not counted at this bin
+ */
+function record_cycle_count_scan($count_id, $warehouse_loc_code, $wh_loc_id, $stock_id, $counted_qty, $batch_id = null, $serial_id = null) {
+    if (!begin_transaction())
+        return false;
+    $session = db_fetch(db_query("SELECT c.count_id FROM " . TB_PREF . "wh_cycle_counts c
+        INNER JOIN " . TB_PREF . "wh_locations b ON b.warehouse_loc_code = c.warehouse_loc_code
+        INNER JOIN " . TB_PREF . "wh_location_types t ON t.id = b.location_type_id
+        WHERE c.count_id = " . intval($count_id) . " AND c.status = 'in_progress' AND c.warehouse_loc_code = " . db_escape($warehouse_loc_code) . "
+        AND b.loc_id = " . intval($wh_loc_id) . " AND b.is_active = 1 AND t.can_store = 1 FOR UPDATE", 'could not lock the count session'));
+    if (!$session) {
+        cancel_transaction();
+        return false;
+    }
+    $line = db_fetch(db_query("SELECT line_id, memo FROM " . TB_PREF . "wh_cycle_count_lines
+        WHERE count_id = " . intval($count_id) . " AND wh_loc_id = " . intval($wh_loc_id) . " AND stock_id = " . db_escape($stock_id) . "
+        AND COALESCE(batch_id, 0) = " . intval($batch_id) . " AND COALESCE(serial_id, 0) = " . intval($serial_id) . " ORDER BY line_id LIMIT 1", 'could not find the count line'));
+    if ($line) {
+        $line_id = $line['line_id'];
+        record_count_line($line_id, $counted_qty, (string)$line['memo']);
+    } else
+        $line_id = add_manual_count_line($count_id, $wh_loc_id, $stock_id, $counted_qty, $batch_id, $serial_id, _('Manually added — unexpected item'));
+    if (!commit_transaction()) {
+        cancel_transaction();
+        return false;
+    }
+
+    return get_cycle_count_line($line_id);
+}
+
+/**
+ * Take the expected quantity of every line from the bins. Goods may have moved since the session was created or last counted.
+ *
+ * @param int $count_id
+ * @return bool
+ */
+function refresh_cycle_count_expected($count_id) {
+    return db_query("UPDATE " . TB_PREF . "wh_cycle_count_lines l SET l.system_qty = (SELECT COALESCE(SUM(b.qty_on_hand), 0)
+            FROM " . TB_PREF . "wh_bin_stock b WHERE b.wh_loc_id = l.wh_loc_id AND b.stock_id = l.stock_id
+            AND COALESCE(b.batch_id, 0) = COALESCE(l.batch_id, 0) AND COALESCE(b.serial_id, 0) = COALESCE(l.serial_id, 0))
+        WHERE l.count_id = " . intval($count_id), 'could not refresh the expected quantities') ? true : false;
+}
+
 //----------------------------------------------------------------------
 // Cycle Count Line Operations
 //----------------------------------------------------------------------
@@ -532,10 +623,9 @@ function record_count_line($line_id, $counted_qty, $memo = '') {
  *
  * @param int      $count_id
  * @param int|null $plan_id   If provided, uses the plan's method to filter
- * @param bool     $blind     If true, system_qty is set to 0 (blind count)
  * @return int number of lines generated
  */
-function generate_count_lines($count_id, $plan_id = null, $blind = false) {
+function generate_count_lines($count_id, $plan_id = null) {
     $count = get_cycle_count($count_id);
     if (!$count) return 0;
 
@@ -569,12 +659,11 @@ function generate_count_lines($count_id, $plan_id = null, $blind = false) {
 
     $lines_created = 0;
     while ($row = db_fetch($result)) {
-        $system_qty = $blind ? 0 : $row['qty_on_hand'];
         add_cycle_count_line(
             $count_id,
             $row['wh_loc_id'],
             $row['stock_id'],
-            $system_qty,
+            $row['qty_on_hand'],
             $row['batch_id'] ? $row['batch_id'] : null,
             $row['serial_id'] ? $row['serial_id'] : null
         );
@@ -611,9 +700,9 @@ function start_cycle_count($count_id) {
     $sql = "UPDATE " . TB_PREF . "wh_cycle_counts SET "
         . "status = 'in_progress', "
         . "counted_by = " . db_escape($_SESSION['wa_current_user']->user)
-        . " WHERE count_id = " . db_escape(intval($count_id));
-        return warehouse_config_dimension_write('wh_cycle_counts', intval($count_id), array(), function() use ($sql) {
-        return db_query($sql, 'could not start cycle count') ? true : false;
+        . " WHERE count_id = " . db_escape(intval($count_id)) . " AND status = 'draft'";
+    return warehouse_config_dimension_write('wh_cycle_counts', intval($count_id), array(), function() use ($sql, $count_id) {
+        return db_query($sql, 'could not start cycle count') && db_num_affected_rows() === 1 && refresh_cycle_count_expected($count_id);
     }) ? true : false;
 }
 
@@ -811,10 +900,12 @@ function get_cycle_count_submission_data($count_id)
 }
 
 /**
- * Submit a review-ready cycle count to core approval.
+ * Submit a review-ready cycle count to core approval, or approve it when no approval is required.
+ *
+ * The status, the draft and its first decision are one unit: the count stays in review unless they are all saved.
  *
  * @param int $count_id
- * @return array|bool
+ * @return array|bool Approval result with its status, or false when the count is not in review
  */
 function submit_cycle_count_for_core_approval($count_id)
 {
@@ -832,33 +923,36 @@ function submit_cycle_count_for_core_approval($count_id)
         $approval_required = $approval->isApprovalRequired(ST_WH_CYCLE_COUNT, $approval_amount);
     }
 
-    if (!$approval_registered || !$approval_required) {
-        if (!approve_cycle_count($count_id))
-            return false;
-        return array('status' => 'auto_approved', 'count_id' => (int)$count_id);
-    }
-
     // DIM-INV-002: capture the reviewed pair before the count leaves review, so a refusal changes nothing.
-    $classification = warehouse_cycle_count_classification_draft($count_id);
+    $classification = $approval_required ? warehouse_cycle_count_classification_draft($count_id) : null;
 
+    if (!begin_transaction())
+        return false;
     $sql = "UPDATE " . TB_PREF . "wh_cycle_counts SET "
         . "status = 'submitted'"
         . " WHERE count_id = " . db_escape((int)$count_id)
         . " AND status = 'review'";
-        if (!warehouse_config_dimension_status_write('wh_cycle_counts', (int)$count_id, $sql, 'could not mark cycle count as submitted'))
+    if (!warehouse_config_dimension_status_write('wh_cycle_counts', (int)$count_id, $sql, 'could not mark cycle count as submitted')) {
+        cancel_transaction();
         return false;
+    }
+
+    if (!$approval_required) {
+        if (!approve_cycle_count($count_id) || !commit_transaction()) {
+            cancel_transaction();
+            return false;
+        }
+        return array('status' => 'auto_approved', 'count_id' => (int)$count_id);
+    }
 
     $reloaded = get_cycle_count($count_id);
-    $draft_data = get_cycle_count_submission_data($count_id);
-    if ($draft_data === false)
-        return false;
-    $draft_data = array_merge($draft_data, $classification['payload']);
-
+    $draft_data = array_merge(get_cycle_count_submission_data($count_id), $classification['payload']);
     $result = $approval->submit(
         ST_WH_CYCLE_COUNT,
         $draft_data,
         $approval_amount,
         array_merge(array(
+            'count_id' => (int)$count_id,
             'summary' => sprintf(_('Cycle Count #%d'), (int)$reloaded['count_id']),
             'currency' => get_company_pref('curr_default'),
             'person_type' => PT_MISC,
@@ -867,12 +961,10 @@ function submit_cycle_count_for_core_approval($count_id)
         ), $classification['context'])
     );
 
-    if (isset($result['status']) && $result['status'] === 'execution_failed') {
-        $rollback_sql = "UPDATE " . TB_PREF . "wh_cycle_counts SET "
-            . "status = 'review'"
-            . " WHERE count_id = " . db_escape((int)$count_id)
-            . " AND status = 'submitted'";
-                warehouse_config_dimension_status_write('wh_cycle_counts', (int)$count_id, $rollback_sql, 'could not rollback cycle count review status after approval execution failure');
+    // Without a saved decision the count goes back to review.
+    if (!is_array($result) || !in_array($result['status'], array('pending', 'auto_approved'), true) || !commit_transaction()) {
+        cancel_transaction();
+        return is_array($result) && !in_array($result['status'], array('pending', 'auto_approved'), true) ? $result : false;
     }
 
     return $result;
@@ -944,7 +1036,7 @@ function recount_cycle_count($count_id) {
         counted_qty = NULL, variance_qty = NULL
         WHERE count_id = " . db_escape(intval($count_id));
     db_query($sql, 'could not reset count lines');
-
+    refresh_cycle_count_expected($count_id);
 
     $sql = "UPDATE " . TB_PREF . "wh_cycle_counts SET "
         . "status = 'in_progress', approved_by = NULL"
@@ -1010,8 +1102,14 @@ function post_cycle_count_adjustments($count_id) {
     $count = get_cycle_count($count_id);
     if (!$count || $count['status'] != 'approved') return false;
 
-    // Get only variance lines
-    $lines = get_cycle_count_lines($count_id, true);
+    // Another session may have posted or reopened the count since it was read.
+    if (!begin_transaction())
+        return false;
+    $locked = db_fetch(db_query("SELECT status FROM " . TB_PREF . "wh_cycle_counts WHERE count_id = " . intval($count_id) . " FOR UPDATE", 'could not lock the cycle count'));
+    if (!$locked || $locked['status'] != 'approved') {
+        cancel_transaction();
+        return false;
+    }
     $has_variances = false;
 
     // Pre-check: any variances to post?
@@ -1027,8 +1125,6 @@ function post_cycle_count_adjustments($count_id) {
             status = 'posted',
             posted_date = NOW()
             WHERE count_id = " . db_escape(intval($count_id));
-                if (!begin_transaction())
-            return false;
         if (!warehouse_config_dimension_write('wh_cycle_counts', intval($count_id), array(), function() use ($sql) {
             return db_query($sql, 'could not mark count as posted') ? true : false;
         })) {
@@ -1047,8 +1143,6 @@ function post_cycle_count_adjustments($count_id) {
 
         return 0;
     }
-
-    begin_transaction();
 
     // Create an inventory adjustment transaction
     $adj_id = get_next_trans_no(ST_INVADJUST);
@@ -1244,39 +1338,51 @@ function update_plan_count_dates($plan_id) {
 /**
  * Auto-generate count sessions for all plans that are due (next_count_date <= today).
  *
+ * A plan stays due until a session of it is posted, so a warehouse that still has an open session of the plan gets no
+ * second one. The plan is locked, so two users generating at the same time create one session.
+ *
  * @param bool $blind   If true, generated counts use blind mode
  * @return int number of counts generated
  */
 function auto_generate_due_counts($blind = false) {
-    $today = date('Y-m-d');
-
-    $sql = "SELECT * FROM " . TB_PREF . "wh_cycle_count_plans
-        WHERE active = 1 AND next_count_date <= '" . $today . "'";
-    $result = db_query($sql, 'could not get due plans');
+    $due = "active = 1 AND next_count_date <= '" . date('Y-m-d') . "'";
+    $result = db_query("SELECT plan_id FROM " . TB_PREF . "wh_cycle_count_plans WHERE " . $due . " ORDER BY plan_id", 'could not get due plans');
+    $plans = array();
+    while ($plan = db_fetch($result))
+        $plans[] = intval($plan['plan_id']);
 
     $count = 0;
-    while ($plan = db_fetch($result)) {
-        // Determine warehouse — if plan is global, generate for each WMS-enabled warehouse
-        if ($plan['warehouse_loc_code']) {
-            $warehouses = array($plan['warehouse_loc_code']);
-        } else {
-            $warehouses = array();
-            $wh_sql = "SELECT loc_code FROM " . TB_PREF . "locations WHERE wh_enabled = 1";
-            $wh_result = db_query($wh_sql, 'could not get warehouses');
-            while ($wh = db_fetch($wh_result)) {
-                $warehouses[] = $wh['loc_code'];
-            }
+    foreach ($plans as $plan_id) {
+        if (!begin_transaction())
+            break;
+        $plan = db_fetch(db_query("SELECT * FROM " . TB_PREF . "wh_cycle_count_plans WHERE plan_id = " . $plan_id . " AND " . $due . " FOR UPDATE", 'could not lock the due plan'));
+        if (!$plan) {
+            cancel_transaction();
+            continue;
         }
+        // A global plan covers each WMS-enabled warehouse.
+        $sql = "SELECT l.loc_code FROM " . TB_PREF . "locations l WHERE "
+            . ($plan['warehouse_loc_code'] ? "l.loc_code = " . db_escape($plan['warehouse_loc_code']) : "l.wh_enabled = 1")
+            . " AND NOT EXISTS (SELECT 1 FROM " . TB_PREF . "wh_cycle_counts c WHERE c.plan_id = " . $plan_id
+            . " AND c.warehouse_loc_code = l.loc_code AND c.status <> 'posted') ORDER BY l.loc_code";
+        $wh_result = db_query($sql, 'could not get warehouses');
+        $warehouses = array();
+        while ($wh = db_fetch($wh_result))
+            $warehouses[] = $wh['loc_code'];
 
+        $created = 0;
         foreach ($warehouses as $wh_code) {
-            $count_date = Today();
-            $count_id = add_cycle_count($count_date, $wh_code, $plan['plan_id'],
-                                sprintf(_("Auto-generated from plan: %s"), $plan['plan_name']));
+            $count_id = add_cycle_count(Today(), $wh_code, $plan_id, sprintf(_("Auto-generated from plan: %s"), $plan['plan_name']), $blind);
             if (!$count_id)
-                continue;
-            generate_count_lines($count_id, $plan['plan_id'], $blind);
-            $count++;
+                break;
+            generate_count_lines($count_id, $plan_id);
+            $created++;
         }
+        // A refused session has rolled back those of its plan.
+        if ($created === count($warehouses) && commit_transaction())
+            $count += $created;
+        else
+            cancel_transaction();
     }
 
     return $count;
@@ -1367,8 +1473,11 @@ function get_due_plans_count() {
 function add_manual_count_line($count_id, $wh_loc_id, $stock_id, $counted_qty,
     $batch_id = null, $serial_id = null, $memo = '') {
 
-    // System qty is 0 since this item wasn't expected at this bin
-    $system_qty = 0;
+    // Usually 0, but the goods may have come into the bin after the session was started.
+    $stock = db_fetch(db_query("SELECT COALESCE(SUM(qty_on_hand), 0) AS qty FROM " . TB_PREF . "wh_bin_stock WHERE wh_loc_id = " . intval($wh_loc_id)
+        . " AND stock_id = " . db_escape($stock_id) . " AND COALESCE(batch_id, 0) = " . intval($batch_id) . " AND COALESCE(serial_id, 0) = " . intval($serial_id),
+        'could not read the quantity in the bin'));
+    $system_qty = (float)$stock['qty'];
     $variance = $counted_qty - $system_qty;
 
     $sql = "INSERT INTO " . TB_PREF . "wh_cycle_count_lines

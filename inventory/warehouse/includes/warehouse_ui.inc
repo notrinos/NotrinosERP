@@ -574,6 +574,29 @@ function warehouse_is_non_negative_integer($value, $max_value = 2147483647) {
 }
 
 /**
+ * A decimal entered in the number format of the user, as text for the database. Text that is no number is returned unchanged.
+ *
+ * @param string $name Name of the posted field
+ * @return string
+ */
+function warehouse_post_decimal($name) {
+	$text = trim(get_post($name, ''));
+	$number = $text === '' ? false : user_numeric($text);
+	return $number === false ? $text : (string)$number;
+}
+
+/**
+ * A stored decimal in the number format of the user, for an entry field.
+ *
+ * @param string|null $value    Stored value
+ * @param int         $decimals Decimals of the field
+ * @return string
+ */
+function warehouse_decimal_for_entry($value, $decimals) {
+	return $value === null || $value === '' ? '' : number_format2($value, $decimals);
+}
+
+/**
  * Check that the named request fields, when submitted, are single values and not arrays.
  *
  * @param array $field_names Field names.

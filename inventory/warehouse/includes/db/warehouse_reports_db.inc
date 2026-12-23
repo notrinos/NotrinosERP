@@ -18,6 +18,8 @@
  *   transfer order status, cycle count accuracy.
  */
 
+include_once(dirname(__FILE__) . '/warehouse_counting_db.inc');
+
 /**
  * Get bin-level stock contents.
  *
@@ -410,7 +412,7 @@ function get_cycle_count_accuracy_data($from_date = null, $to_date = null, $loc_
 		LEFT JOIN " . TB_PREF . "locations loc ON loc.loc_code = cc.warehouse_loc_code
 		LEFT JOIN " . TB_PREF . "wh_cycle_count_lines ccl ON ccl.count_id = cc.count_id
 		LEFT JOIN " . TB_PREF . "stock_master si ON si.stock_id = ccl.stock_id
-		WHERE 1=1";
+		WHERE COALESCE(" . get_open_blind_count_condition('cc') . ", 0) = 0";
 
 	if ($from_date)
 		$sql .= " AND cc.count_date >= '" . date2sql($from_date) . "'";

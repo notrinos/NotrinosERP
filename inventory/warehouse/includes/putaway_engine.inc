@@ -31,6 +31,8 @@
  */
 
 include_once(dirname(__FILE__) . '/db/warehouse_putaway_db.inc');
+include_once(dirname(__FILE__) . '/db/warehouse_locations_db.inc');
+include_once(dirname(__FILE__) . '/db/warehouse_storage_categories_db.inc');
 
 /**
  * Check whether a putaway quantity is safe for engine calculations.
@@ -57,8 +59,8 @@ function is_valid_putaway_quantity($quantity) {
  * @param string     $stock_id            The item code.
  * @param string     $warehouse_loc_code  The warehouse code.
  * @param float      $quantity            Quantity to put away.
- * @param float|null $item_weight         Weight per unit (kg). Null = not checked.
- * @param float|null $item_volume         Volume per unit (m³). Null = not checked.
+ * @param float|null $item_weight         Weight per unit (kg). Null = the weight of the item.
+ * @param float|null $item_volume         Volume per unit (m³). Null = the volume of the item.
  * @return array Array of assignments, each: ['bin_loc_id'=>int, 'bin_code'=>string,
  *               'bin_name'=>string, 'qty'=>float, 'rule_name'=>string, 'strategy'=>string]
  *               Empty array if no suitable bin found.
@@ -74,6 +76,12 @@ function execute_putaway($stock_id, $warehouse_loc_code, $quantity, $item_weight
 	if (!$rule) {
 		return array(); // No rule matches
 	}
+
+	$item = db_fetch(db_query("SELECT item_weight, item_volume FROM " . TB_PREF . "stock_master WHERE stock_id = " . db_escape($stock_id), 'could not get item weight/volume'));
+	if ($item_weight === null)
+		$item_weight = (float)$item['item_weight'];
+	if ($item_volume === null)
+		$item_volume = (float)$item['item_volume'];
 
 	$strategy = $rule['strategy'];
 	$assignments = array();
@@ -270,7 +278,7 @@ function putaway_strategy_fixed_bin($rule, $stock_id, $quantity, $item_weight, $
 	}
 
 	$usage_sql = get_putaway_bin_usage_subquery();
-	$sql = "SELECT wl.loc_id, wl.loc_code, wl.loc_name, wl.max_weight, wl.max_volume, wl.max_units, "
+	$sql = "SELECT wl.loc_id, wl.loc_code, wl.loc_name, wl.max_weight, wl.max_volume, wl.max_units, wl.storage_category_id, "
 		. "COALESCE(bs.total_qty, 0) AS current_qty, "
 		. "COALESCE(bs.total_weight, 0) AS current_weight, "
 		. "COALESCE(bs.total_volume, 0) AS current_volume "
@@ -286,7 +294,7 @@ function putaway_strategy_fixed_bin($rule, $stock_id, $quantity, $item_weight, $
 		return array();
 	}
 
-	$available_qty = calculate_available_capacity($bin, $quantity, $item_weight, $item_volume);
+	$available_qty = get_putaway_bin_quantity($bin, $stock_id, $quantity, $item_weight, $item_volume);
 	if ($available_qty <= 0) {
 		return array();
 	}
@@ -320,7 +328,7 @@ function putaway_strategy_first_available($rule, $stock_id, $warehouse_loc_code,
 		$bins_result = get_all_bins_for_putaway($warehouse_loc_code, $rule['storage_category_id']);
 	}
 
-	return allocate_to_bins($bins_result, $quantity, $item_weight, $item_volume, 'empty_first');
+	return allocate_to_bins($bins_result, $stock_id, $quantity, $item_weight, $item_volume, 'empty_first');
 }
 
 /**
@@ -344,7 +352,7 @@ function putaway_strategy_add_to_existing($rule, $stock_id, $warehouse_loc_code,
 		$rule['target_zone_id'] ? (int)$rule['target_zone_id'] : null,
 		$rule['storage_category_id'] ? (int)$rule['storage_category_id'] : null
 	);
-	$assignments = allocate_to_bins($existing_result, $quantity, $item_weight, $item_volume, 'any');
+	$assignments = allocate_to_bins($existing_result, $stock_id, $quantity, $item_weight, $item_volume, 'any');
 
 	$assigned_qty = 0;
 	foreach ($assignments as $a) {
@@ -359,7 +367,7 @@ function putaway_strategy_add_to_existing($rule, $stock_id, $warehouse_loc_code,
 		} else {
 			$bins_result = get_all_bins_for_putaway($warehouse_loc_code, $rule['storage_category_id']);
 		}
-		$extra = allocate_to_bins($bins_result, $remaining, $item_weight, $item_volume, 'empty_first');
+		$extra = allocate_to_bins($bins_result, $stock_id, $remaining, $item_weight, $item_volume, 'empty_first', $assignments);
 		$assignments = merge_putaway_assignments($assignments, $extra);
 	}
 
@@ -388,7 +396,7 @@ function putaway_strategy_nearest_available($rule, $stock_id, $warehouse_loc_cod
 		$bins_result = get_all_bins_for_putaway($warehouse_loc_code, $rule['storage_category_id']);
 	}
 
-	return allocate_to_bins($bins_result, $quantity, $item_weight, $item_volume, 'any');
+	return allocate_to_bins($bins_result, $stock_id, $quantity, $item_weight, $item_volume, 'any');
 }
 
 /**
@@ -418,7 +426,7 @@ function putaway_strategy_abc_class($rule, $stock_id, $warehouse_loc_code, $quan
 		$warehouse_loc_code,
 		$rule['target_zone_id'] ? (int)$rule['target_zone_id'] : null
 	);
-	$assignments = allocate_to_bins($bins_result, $quantity, $item_weight, $item_volume, 'any');
+	$assignments = allocate_to_bins($bins_result, $stock_id, $quantity, $item_weight, $item_volume, 'any');
 
 	// Fallback if no matching ABC bins
 	$assigned_qty = 0;
@@ -433,7 +441,7 @@ function putaway_strategy_abc_class($rule, $stock_id, $warehouse_loc_code, $quan
 		} else {
 			$all_bins = get_all_bins_for_putaway($warehouse_loc_code, null);
 		}
-		$extra = allocate_to_bins($all_bins, $remaining, $item_weight, $item_volume, 'empty_first');
+		$extra = allocate_to_bins($all_bins, $stock_id, $remaining, $item_weight, $item_volume, 'empty_first', $assignments);
 		$assignments = merge_putaway_assignments($assignments, $extra);
 	}
 
@@ -467,7 +475,7 @@ function putaway_strategy_storage_category_match($rule, $stock_id, $warehouse_lo
 		} else {
 			$bins_result = get_all_bins_for_putaway($warehouse_loc_code, $storage_cat);
 		}
-		$assignments = allocate_to_bins($bins_result, $quantity, $item_weight, $item_volume, 'any');
+		$assignments = allocate_to_bins($bins_result, $stock_id, $quantity, $item_weight, $item_volume, 'any');
 
 		$assigned_qty = 0;
 		foreach ($assignments as $a) {
@@ -485,7 +493,7 @@ function putaway_strategy_storage_category_match($rule, $stock_id, $warehouse_lo
 		} else {
 			$all_bins = get_all_bins_for_putaway($warehouse_loc_code, null);
 		}
-		$extra = allocate_to_bins($all_bins, $remaining, $item_weight, $item_volume, 'empty_first');
+		$extra = allocate_to_bins($all_bins, $stock_id, $remaining, $item_weight, $item_volume, 'empty_first', $assignments);
 		return merge_putaway_assignments($assignments, $extra);
 	}
 
@@ -495,7 +503,7 @@ function putaway_strategy_storage_category_match($rule, $stock_id, $warehouse_lo
 	} else {
 		$bins_result = get_all_bins_for_putaway($warehouse_loc_code, null);
 	}
-	return allocate_to_bins($bins_result, $quantity, $item_weight, $item_volume, 'empty_first');
+	return allocate_to_bins($bins_result, $stock_id, $quantity, $item_weight, $item_volume, 'empty_first');
 }
 
 /**
@@ -538,7 +546,7 @@ function putaway_strategy_least_packages($rule, $stock_id, $warehouse_loc_code, 
 	$sql .= " ORDER BY COALESCE(bs.item_count, 0), wl.pick_sequence, wl.loc_code";
 
 	$bins_result = db_query($sql, 'could not get bins for least packages');
-	return allocate_to_bins($bins_result, $quantity, $item_weight, $item_volume, 'any');
+	return allocate_to_bins($bins_result, $stock_id, $quantity, $item_weight, $item_volume, 'any');
 }
 
 // =====================================================================
@@ -570,7 +578,7 @@ function calculate_available_capacity($bin, $quantity, $item_weight = null, $ite
 	if ($item_weight && $item_weight > 0 && $bin['max_weight'] !== null && $bin['max_weight'] !== '' && (float)$bin['max_weight'] > 0) {
 		$current_weight = isset($bin['current_weight']) ? (float)$bin['current_weight'] : 0;
 		$remaining_weight = (float)$bin['max_weight'] - $current_weight;
-		$units_by_weight = floor($remaining_weight / $item_weight);
+		$units_by_weight = floor(round($remaining_weight / $item_weight, 6));
 		$max_available = min($max_available, max(0, $units_by_weight));
 	}
 
@@ -578,11 +586,39 @@ function calculate_available_capacity($bin, $quantity, $item_weight = null, $ite
 	if ($item_volume && $item_volume > 0 && $bin['max_volume'] !== null && $bin['max_volume'] !== '' && (float)$bin['max_volume'] > 0) {
 		$current_volume = isset($bin['current_volume']) ? (float)$bin['current_volume'] : 0;
 		$remaining_volume = (float)$bin['max_volume'] - $current_volume;
-		$units_by_volume = floor($remaining_volume / $item_volume);
+		$units_by_volume = floor(round($remaining_volume / $item_volume, 6));
 		$max_available = min($max_available, max(0, $units_by_volume));
 	}
 
 	return $max_available;
+}
+
+/**
+ * Quantity of an item that a bin accepts by its own limits and by those of its storage category, its mixing rule and
+ * the storage conditions the item needs. A putaway confirms the same limits with check_can_store().
+ *
+ * @param array      $bin         Bin row with its limits, storage_category_id and current usage.
+ * @param string     $stock_id    The item code.
+ * @param float      $quantity    Quantity being considered.
+ * @param float|null $item_weight Weight per unit (kg).
+ * @param float|null $item_volume Volume per unit (m³).
+ * @return float
+ */
+function get_putaway_bin_quantity($bin, $stock_id, $quantity, $item_weight, $item_volume) {
+	$available = calculate_available_capacity($bin, $quantity, $item_weight, $item_volume);
+	$category = $available > 0 && $bin['storage_category_id'] ? get_storage_category($bin['storage_category_id']) : false;
+	if ($category) {
+		$limits = array('max_weight' => $category['max_weight'], 'max_volume' => $category['max_volume'], 'max_units' => $category['max_units']);
+		$available = min($available, calculate_available_capacity($limits + $bin, $quantity, $item_weight, $item_volume));
+		if (!$category['allow_mixed_items'] && bin_holds_other_item($bin['loc_id'], $stock_id)) {
+			return 0;
+		}
+	}
+	if ($available <= 0) {
+		return 0;
+	}
+	$conditions = check_storage_compatibility($bin['loc_id'], $stock_id);
+	return $conditions['ok'] ? $available : 0;
 }
 
 /**
@@ -594,20 +630,28 @@ function calculate_available_capacity($bin, $quantity, $item_weight = null, $ite
  *   'any'         — assign in order regardless of current stock
  *
  * @param resource    $bins_result  DB result of candidate bins.
+ * @param string      $stock_id     The item code.
  * @param float       $quantity     Total quantity to allocate.
  * @param float|null  $item_weight  Weight per unit.
  * @param float|null  $item_volume  Volume per unit.
  * @param string      $preference   'empty_first' or 'any'.
+ * @param array       $filled       Assignments of an earlier pass. Their bins are full.
  * @return array Array of assignments.
  */
-function allocate_to_bins($bins_result, $quantity, $item_weight, $item_volume, $preference = 'any') {
+function allocate_to_bins($bins_result, $stock_id, $quantity, $item_weight, $item_volume, $preference = 'any', $filled = array()) {
 	if (!is_valid_putaway_quantity($quantity)) {
 		return array();
 	}
 
+	$full = array();
+	foreach ($filled as $assignment) {
+		$full[(int)$assignment['bin_loc_id']] = true;
+	}
 	$bins = array();
 	while ($row = db_fetch($bins_result)) {
-		$bins[] = $row;
+		if (!isset($full[(int)$row['loc_id']])) {
+			$bins[] = $row;
+		}
 	}
 
 	// Sort empty bins first if preferred
@@ -633,7 +677,7 @@ function allocate_to_bins($bins_result, $quantity, $item_weight, $item_volume, $
 			break;
 		}
 
-		$available = calculate_available_capacity($bin, $remaining, $item_weight, $item_volume);
+		$available = get_putaway_bin_quantity($bin, $stock_id, $remaining, $item_weight, $item_volume);
 		if ($available <= 0) {
 			continue;
 		}
