@@ -358,10 +358,34 @@ function validate_putaway_rule_definition($warehouse_loc_code, $stock_id, $categ
 }
 
 /**
+ * Whether a putaway rule may choose a bin at a warehouse: it is not limited to another warehouse, and its target bin or
+ * zone is at this one.
+ *
+ * @param array  $rule               Putaway rule row.
+ * @param string $warehouse_loc_code Warehouse that receives the goods.
+ * @return bool
+ */
+function putaway_rule_applies_at($rule, $warehouse_loc_code) {
+	if ((string)$rule['warehouse_loc_code'] !== '' && $rule['warehouse_loc_code'] !== $warehouse_loc_code) {
+		return false;
+	}
+	foreach (array('target_loc_id', 'target_zone_id') as $target) {
+		if ($rule[$target]) {
+			$location = get_putaway_rule_location($rule[$target]);
+			if (!$location || $location['warehouse_loc_code'] !== $warehouse_loc_code) {
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
+/**
  * Find matching putaway rules for a given item and warehouse.
  *
  * Resolves rules in priority order: item-specific -> category -> warehouse -> default.
- * Returns the first matching active rule or null if no rule matches.
+ * Returns the first active rule that matches and applies at the warehouse, or null if there is none.
+ * A rule assigned to the item for another warehouse is passed over, so the next matching rule decides.
  *
  * @param string $stock_id           The item code.
  * @param string $warehouse_loc_code The warehouse code.
@@ -385,7 +409,7 @@ function find_putaway_rule_for_item($stock_id, $warehouse_loc_code) {
 	$specific = db_fetch($specific_result);
 	if ($specific && $specific['putaway_rule_id']) {
 		$rule = get_putaway_rule($specific['putaway_rule_id']);
-		if ($rule && $rule['active']) {
+		if ($rule && $rule['active'] && putaway_rule_applies_at($rule, $warehouse_loc_code)) {
 			return $rule;
 		}
 	}
@@ -397,9 +421,10 @@ function find_putaway_rule_for_item($stock_id, $warehouse_loc_code) {
 		. "AND stock_id = " . db_escape($stock_id) . " "
 		. "ORDER BY sequence, rule_id";
 	$item_rule_result = db_query($item_rule_sql, 'could not find item-scoped putaway rules');
-	$item_rule = db_fetch($item_rule_result);
-	if ($item_rule) {
-		return $item_rule;
+	while ($item_rule = db_fetch($item_rule_result)) {
+		if (putaway_rule_applies_at($item_rule, $warehouse_loc_code)) {
+			return $item_rule;
+		}
 	}
 
 	// Find all remaining matching rules sorted by sequence.
@@ -411,6 +436,10 @@ function find_putaway_rule_for_item($stock_id, $warehouse_loc_code) {
 	$result = db_query($sql, 'could not find putaway rules');
 
 	while ($rule = db_fetch($result)) {
+		if (!putaway_rule_applies_at($rule, $warehouse_loc_code)) {
+			continue;
+		}
+
 		// Check category match
 		if ($rule['category_id'] !== null && $rule['category_id'] !== '' && $rule['category_id'] != -1 && $rule['category_id'] != 0) {
 			if ($rule['category_id'] != $item['category_id']) {

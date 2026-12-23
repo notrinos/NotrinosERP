@@ -627,6 +627,12 @@ function void_grn($grn_batch) {
 	// Void keeps every retained PO/GRN payload; hooks and quantity SQL cannot erase it.
 	$dimension_before = purchase_document_dimension_snapshot(purchase_grn_batch_dimension_identities($grn_batch));
 	hook_db_prevoid(ST_SUPPRECEIVE, $grn_batch);
+	$refusal = \Notrinos\Warehouse\ReceiptStock::takeBack($grn_batch);
+	if ($refusal !== '') {
+		cancel_transaction();
+		display_error($refusal);
+		return false;
+	}
 
 	void_bank_trans(ST_SUPPRECEIVE, $grn_batch, true);
 	void_gl_trans(ST_SUPPRECEIVE, $grn_batch, true);

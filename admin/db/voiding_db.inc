@@ -119,6 +119,9 @@ function void_transaction($type, $type_no, $date_, $memo_) {
 					if ($childs && db_num_rows($childs))
 						return _('This delivery cannot be voided because it was already invoiced.');
 				}
+				$refusal = \Notrinos\Warehouse\DeliveryStock::refusal($type_no);
+				if ($refusal !== '')
+					return $refusal;
 			}
 			if (post_void_customer_trans($type, $type_no) === false) {
 				cancel_transaction(); return _('The customer transaction could not be voided. Review its retained warranty provision history.');
@@ -138,7 +141,9 @@ function void_transaction($type, $type_no, $date_, $memo_) {
 		case ST_INVADJUST : // it's a stock adjustment
 			if (get_stock_adjustment_items($type_no) == null)
 				return _('Selected transaction does not exists.');
-			void_stock_adjustment($type_no);
+			$refusal = \Notrinos\Warehouse\ConsignmentConsumption::voidAdjustment($type_no, $date_, $memo_);
+			if ($refusal !== '')
+				return $refusal;
 			break;
 
 		case ST_PURCHORDER : // it's a PO
@@ -157,6 +162,12 @@ function void_transaction($type, $type_no, $date_, $memo_) {
 		case ST_SUPPAYMENT : // it's a supplier payment
 			if (!exists_supp_trans($type, $type_no))
 				return _('Selected transaction does not exists.');
+			if ($type == ST_SUPPINVOICE && \Notrinos\Warehouse\ConsignmentConsumption::billedBy($type_no)) {
+				$refusal = \Notrinos\Warehouse\ConsignmentConsumption::voidInvoice($type_no, $date_, $memo_);
+				if ($refusal !== '')
+					return $refusal;
+				break;
+			}
 			if (!post_void_supp_trans($type, $type_no))
 				return _('Error encountered when voiding transaction.');
 			break;

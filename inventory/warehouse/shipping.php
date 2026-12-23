@@ -62,8 +62,11 @@ if (isset($_POST['ADD_ITEM'])) {
 
 	if (empty($warehouse)) {
 		display_error(_('Please select a warehouse.'));
+	} elseif (!is_date($ship_date)) {
+		display_error(_('The entered date is invalid.'));
+		set_focus('ship_date');
 	} else {
-		$new_id = add_shipment($warehouse, $carrier, $tracking, $ship_date, null, $memo);
+		$new_id = add_shipment($warehouse, $carrier, $tracking, date2sql($ship_date), null, $memo);
 		display_notification(sprintf(_('Shipment #%d created.'), $new_id));
 		$_POST['view_shipment'] = $new_id;
 		$Mode = 'RESET';
@@ -79,9 +82,14 @@ if (isset($_POST['UPDATE_ITEM'])) {
 	$ship_date = get_post('ship_date');
 	$memo = trim(get_post('ship_memo'));
 
-	update_shipment($ship_id, $carrier, $tracking, $ship_date, null, $memo);
-	display_notification(_('Shipment has been updated.'));
-	$Mode = 'RESET';
+	if (!is_date($ship_date)) {
+		display_error(_('The entered date is invalid.'));
+		set_focus('ship_date');
+	} else {
+		update_shipment($ship_id, $carrier, $tracking, date2sql($ship_date), null, $memo);
+		display_notification(_('Shipment has been updated.'));
+		$Mode = 'RESET';
+	}
 	$Ajax->activate('_page_body');
 }
 
@@ -282,7 +290,7 @@ if ($view_shipment > 0) {
 			label_cell($sp['location_name'] ? htmlspecialchars($sp['location_name']) : '-');
 
 			echo '<td>';
-			if (in_array($shipment['op_status'], array('draft', 'ready'))) {
+			if ($sp['was_added'] && in_array($shipment['op_status'], array('draft', 'ready'))) {
 				echo "<button class='inputsubmit' type='submit' aspect='default' name='RemovePkg' value='" . $sp['package_id'] . "' title='" . _('Remove from shipment') . "'>" . set_icon(ICON_DELETE) . "<span>" . _('Remove') . "</span></button>\n";
 			} else {
 				echo '-';

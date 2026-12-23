@@ -63,21 +63,28 @@ if (isset($_POST['CreatePackOp'])) {
 	$Ajax->activate('_page_body');
 }
 
+// --- Open a pack operation ---
+if (isset($_POST['OpenPackOp'])) {
+	$_POST['view_pack_op'] = (int)$_POST['OpenPackOp'];
+	$Ajax->activate('_page_body');
+}
+
 // --- Pack a line into a package ---
 if (isset($_POST['PackLine'])) {
 	$line_id = (int)$_POST['PackLine'];
 	$pkg_id = (int)get_post('pack_into_' . $line_id);
-	$pack_qty = (float)get_post('pack_qty_' . $line_id);
+	$pack_qty = input_num('pack_qty_' . $line_id);
 
 	if ($pkg_id <= 0) {
 		display_error(_('Please select a package to pack into.'));
 	} elseif ($pack_qty <= 0) {
 		display_error(_('Pack quantity must be greater than zero.'));
 	} else {
-		if (confirm_pack_line($line_id, $pkg_id, $pack_qty))
+		$refusal = confirm_pack_line($line_id, $pkg_id, $pack_qty);
+		if ($refusal === '')
 			display_notification(_('Item packed successfully.'));
 		else
-			display_error(_('Could not pack item. Check that the package is open.'));
+			display_error($refusal);
 	}
 	$Ajax->activate('_page_body');
 }
@@ -165,7 +172,8 @@ if (isset($_POST['UPDATE_ITEM'])) {
 	} elseif (!is_package_code_unique($pkg_code, $pkg_id)) {
 		display_error(_('Package code already exists.'));
 	} else {
-		if (update_package($pkg_id, $pkg_code, $pkg_type, null, $weight, $length, $width, $height, $carrier, $tracking))
+		$pkg = get_package($pkg_id); // The form has no field for the place of the package.
+		if (update_package($pkg_id, $pkg_code, $pkg_type, $pkg ? $pkg['current_loc_id'] : null, $weight, $length, $width, $height, $carrier, $tracking))
 			display_notification(_('Package has been updated.'));
 		else
 			display_error(_('The package could not be updated.'));
@@ -280,9 +288,35 @@ if ($num_picks > 0) {
 
 		// Create Pack Op button
 		echo '<td>';
-		submit('CreatePackOp', $pick['op_id'], false, _('Create Pack Operation'), 'default');
+		echo "<button class='inputsubmit' type='submit' name='CreatePackOp' value='" . (int)$pick['op_id'] . "'>" . set_icon(ICON_SUBMIT) . "<span>" . _('Create Pack Operation') . "</span></button>\n";
 		echo '</td>';
 
+		end_row();
+	}
+	end_table(1);
+}
+
+// =====================================================================
+// Pack operations to continue, including those of a pick, pack and ship delivery
+// =====================================================================
+
+$open_packs = get_open_pack_operations($wh_filter);
+if (db_num_rows($open_packs) > 0) {
+	display_heading(_('Pack Operations'));
+	start_table(TABLESTYLE, "width='100%'");
+	table_header(array(_('Pack Op'), _('Source'), _('Status'), _('Planned'), _('Packed'), ''));
+
+	$k = 0;
+	while ($pack = db_fetch($open_packs)) {
+		alt_table_row_color($k);
+		label_cell('#' . $pack['op_id']);
+		label_cell($pack['source_doc_type'] == ST_CUSTDELIVERY ? 'DN #' . (int)$pack['source_doc_no'] : '-');
+		label_cell($pack['op_status'] === 'in_progress' ? _('In Progress') : _('Ready'));
+		label_cell(number_format2((float)$pack['planned_qty'], get_qty_dec('')));
+		label_cell(number_format2((float)$pack['packed_qty'], get_qty_dec('')));
+		echo '<td>';
+		echo "<button class='inputsubmit' type='submit' name='OpenPackOp' value='" . (int)$pack['op_id'] . "'>" . set_icon(ICON_VIEW) . "<span>" . _('Pack') . "</span></button>\n";
+		echo '</td>';
 		end_row();
 	}
 	end_table(1);
@@ -296,6 +330,7 @@ $view_pack_op = get_post('view_pack_op');
 if ($view_pack_op > 0) {
 	$pack_op = get_wh_operation((int)$view_pack_op);
 	if ($pack_op && $pack_op['op_type'] === 'pack') {
+		hidden('view_pack_op', (int)$view_pack_op); // Keep the operation open after each step.
 		$progress = get_packing_progress((int)$view_pack_op);
 
 		display_heading(sprintf(_('Pack Operation #%d'), (int)$view_pack_op));
@@ -356,7 +391,7 @@ if ($view_pack_op > 0) {
 				$dec = get_qty_dec($line['stock_id']);
 				echo '<input type="text" name="pack_qty_' . $line['line_id'] . '" size="6" maxlength="12" '
 					. 'value="' . number_format2((float)$line['qty_planned'], $dec) . '"> ';
-				submit('PackLine', $line['line_id'], false, _('Pack'), 'default');
+				echo "<button class='inputsubmit' type='submit' name='PackLine' value='" . (int)$line['line_id'] . "'>" . set_icon(ICON_SUBMIT) . "<span>" . _('Pack') . "</span></button>\n";
 				echo '</td>';
 			} else {
 				label_cell('-');
@@ -370,7 +405,7 @@ if ($view_pack_op > 0) {
 		// Action buttons
 		if ($pack_op['op_status'] !== 'done' && $pack_op['op_status'] !== 'cancelled') {
 			echo '<div style="margin:8px 0;">';
-			submit('CompletePack', (int)$view_pack_op, false, _('Complete Pack Operation'), 'default');
+			echo "<button class='inputsubmit' type='submit' name='CompletePack' value='" . (int)$view_pack_op . "'>" . set_icon(ICON_SUBMIT) . "<span>" . _('Complete Pack Operation') . "</span></button>\n";
 			echo '</div>';
 		}
 

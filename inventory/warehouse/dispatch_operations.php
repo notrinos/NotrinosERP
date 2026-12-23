@@ -29,6 +29,7 @@ include_once($path_to_root . '/includes/ui.inc');
 include_once($path_to_root . '/includes/data_checks.inc');
 include_once($path_to_root . '/inventory/includes/inventory_db.inc');
 include_once($path_to_root . '/inventory/warehouse/includes/db/warehouse_operations_db.inc');
+include_once($path_to_root . '/inventory/warehouse/includes/db/warehouse_shipping_db.inc');
 include_once($path_to_root . '/inventory/warehouse/includes/warehouse_ui.inc');
 include_once($path_to_root . '/inventory/warehouse/includes/db/warehouse_locations_db.inc');
 
@@ -79,6 +80,12 @@ if (isset($_POST['complete_op'])) {
 		display_error(_('Invalid operation id for Complete action.'));
 	} elseif ($operation['op_status'] !== 'in_progress') {
 		display_error(sprintf(_('Operation #%d can only be completed from In Progress status.'), $op_id));
+	} elseif ($operation['wave_id']) {
+		display_error(sprintf(_('Operation #%d belongs to picking wave #%d. Record what was picked on Picking Operations.'), $op_id, $operation['wave_id']));
+	} elseif ($operation['op_type'] === 'pack' && ($packing = get_packing_progress($op_id)) && $packing['packed_qty'] > 0 && $packing['pct'] < 100) {
+		display_error(sprintf(_('Operation #%d is partly packed. Finish it on Packing Station.'), $op_id));
+	} elseif ($operation['op_type'] === 'ship' && count_shipment_packages($op_id)) {
+		display_error(sprintf(_('The delivery of operation #%d is packed. Ship its packages on Shipping Management.'), $op_id));
 	} else {
 		complete_wh_operation($op_id);
 		display_notification(sprintf(_('Operation #%d completed.'), $op_id));

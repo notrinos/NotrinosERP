@@ -477,12 +477,38 @@ function release_picking_wave($wave_id) {
 }
 
 /**
- * Complete a wave: mark all pick operations as done, update wave status.
+ * Quantity of a wave that is planned but not picked yet.
  *
- * @param int $wave_id Wave ID.
+ * @param int  $wave_id Wave ID.
+ * @param bool $lock    Lock the lines until the transaction ends.
+ * @return array ['open' => quantity, 'lines' => number of short lines, 'picked' => quantity].
+ */
+function get_wave_open_quantity($wave_id, $lock = false) {
+	$sql = "SELECT ol.qty_planned, ol.qty_done FROM " . TB_PREF . "wh_operation_lines ol "
+		. "INNER JOIN " . TB_PREF . "wh_operations op ON ol.op_id = op.op_id "
+		. "WHERE op.wave_id=" . (int)$wave_id . " AND op.op_status <> 'cancelled' ORDER BY ol.line_id"
+		. ($lock ? " FOR UPDATE" : "");
+	$result = db_query($sql, 'could not get open pick quantity');
+	$totals = array('open' => 0.0, 'lines' => 0, 'picked' => 0.0);
+	while ($row = db_fetch($result)) {
+		$open = max(0, round($row['qty_planned'] - $row['qty_done'], 4));
+		$totals['open'] += $open;
+		$totals['lines'] += $open > 0 ? 1 : 0;
+		$totals['picked'] += (float)$row['qty_done'];
+	}
+	return $totals;
+}
+
+/**
+ * Complete a wave with the quantities that were picked. Nothing is filled in.
+ *
+ * A wave with open quantities is only completed when the caller accepts the shortage and something was picked.
+ *
+ * @param int  $wave_id      Wave ID.
+ * @param bool $accept_short Finish although some quantities were not picked.
  * @return bool True on success.
  */
-function complete_picking_wave($wave_id) {
+function complete_picking_wave($wave_id, $accept_short = false) {
 	$wave = get_picking_wave($wave_id);
 	if (!$wave)
 		return false;
@@ -492,12 +518,18 @@ function complete_picking_wave($wave_id) {
 
 	begin_transaction();
 
-	// Complete all non-cancelled pick operations in this wave
+	$quantity = get_wave_open_quantity($wave_id, true);
+	if ($quantity['open'] > 0 && (!$accept_short || $quantity['picked'] <= 0)) {
+		cancel_transaction();
+		return false;
+	}
+
+	// Close all pick operations of this wave
 	$sql = "SELECT op_id FROM " . TB_PREF . "wh_operations "
 		. "WHERE wave_id=" . (int)$wave_id . " AND op_status <> 'cancelled' AND op_status <> 'done'";
 	$result = db_query($sql, 'could not get wave operations');
 	while ($row = db_fetch($result)) {
-		complete_wh_operation($row['op_id']);
+		update_wh_operation_status($row['op_id'], 'done');
 	}
 
 	// Update wave status
@@ -689,7 +721,7 @@ function get_wave_pick_operations($wave_id) {
 }
 
 /**
- * Get wave progress: count operations by status.
+ * Get wave progress: count operations by status, and the picked share of the planned quantity.
  *
  * @param int $wave_id Wave ID.
  * @return array ['total', 'done', 'in_progress', 'ready', 'cancelled', 'pct_complete'].
@@ -708,18 +740,15 @@ function get_wave_progress($wave_id) {
 	if (!$row)
 		return array('total' => 0, 'done' => 0, 'in_progress' => 0, 'ready' => 0, 'cancelled' => 0, 'pct_complete' => 0);
 
-	$total = (int)$row['total'];
-	$done = (int)$row['done'];
-	$active = $total - (int)$row['cancelled'];
-	$pct = $active > 0 ? round(($done / $active) * 100) : 0;
+	$quantities = get_wave_lines_progress($wave_id);
 
 	return array(
-		'total' => $total,
-		'done' => $done,
+		'total' => (int)$row['total'],
+		'done' => (int)$row['done'],
 		'in_progress' => (int)$row['in_progress'],
 		'ready' => (int)$row['ready'],
 		'cancelled' => (int)$row['cancelled'],
-		'pct_complete' => $pct,
+		'pct_complete' => $quantities['pct_lines_complete'],
 	);
 }
 
@@ -741,7 +770,8 @@ function get_wave_lines_progress($wave_id) {
 	$row = db_fetch($result);
 	$planned = (float)$row['total_planned'];
 	$done = (float)$row['total_done'];
-	$pct = $planned > 0 ? round(($done / $planned) * 100) : 0;
+	// Only a wave without any open quantity is complete.
+	$pct = $planned > 0 ? floor(round(($done / $planned) * 100, 4)) : 0;
 
 	return array(
 		'total_planned' => $planned,
@@ -793,42 +823,59 @@ function generate_pick_list($wave_id) {
 // =====================================================================
 
 /**
- * Confirm a pick line (full or partial).
+ * Record a pick: the quantity taken now is added to what was picked on the line before.
  *
- * If qty_picked < qty_planned, this is a "short pick". The function records
- * the actual picked quantity and returns shortfall info.
+ * When less than the open quantity is taken this is a "short pick". The line stays open and the result names the
+ * shortfall and other bins with stock. The pick operation is done once all its lines are fully picked.
  *
- * @param int   $line_id    Operation line ID.
- * @param float $qty_picked Actual quantity picked.
- * @return array Result: ['success', 'shortfall', 'alternate_bins'].
+ * @param int        $line_id       Operation line ID.
+ * @param float      $qty_picked    Quantity picked now.
+ * @param float|null $picked_before Picked quantity the operator saw, to refuse a repeated or outdated form.
+ * @return array Result: ['success', 'message', 'qty_picked', 'shortfall', 'alternate_bins'].
  */
-function confirm_pick_line($line_id, $qty_picked) {
-	$sql = "SELECT ol.*, op.wave_id, op.source_doc_no, "
+function confirm_pick_line($line_id, $qty_picked, $picked_before = null) {
+	require_once $GLOBALS['path_to_root'].'/inventory/includes/db/serial_batch_db.inc';
+	if (!begin_transaction())
+		return array('success' => false, 'message' => _('Could not start picking.'));
+	$sql = "SELECT ol.*, op.wave_id, op.source_doc_no, op.op_type, op.op_status, "
 		. "wl.warehouse_loc_code, wl.loc_code AS bin_code "
 		. "FROM " . TB_PREF . "wh_operation_lines ol "
 		. "INNER JOIN " . TB_PREF . "wh_operations op ON ol.op_id = op.op_id "
 		. "LEFT JOIN " . TB_PREF . "wh_locations wl ON ol.from_loc_id = wl.loc_id "
-		. "WHERE ol.line_id=" . (int)$line_id;
+		. "WHERE ol.line_id=" . (int)$line_id . " FOR UPDATE";
 	$result = db_query($sql, 'could not get pick line');
 	$line = db_fetch($result);
 
-	if (!$line)
-		return array('success' => false, 'message' => _('Pick line not found.'));
-
-	require_once $GLOBALS['path_to_root'].'/inventory/includes/db/serial_batch_db.inc';
-	if (!begin_transaction())
-		return array('success' => false, 'message' => _('Could not start picking.'));
-	if (!tracking_can_release($line['stock_id'], $line['serial_id'], $line['batch_id'])) {
+	$refusal = '';
+	$open = $line ? round($line['qty_planned'] - $line['qty_done'], 4) : 0;
+	if (!$line || $line['op_type'] !== 'pick')
+		$refusal = _('Pick line not found.');
+	elseif (!in_array($line['op_status'], array('ready', 'in_progress')))
+		$refusal = _('This pick is already closed.');
+	elseif ($picked_before !== null && round($line['qty_done'] - $picked_before, 4) != 0)
+		$refusal = _('The picked quantity changed in the meantime. Check the line and enter what you pick now.');
+	elseif (!is_numeric($qty_picked) || $qty_picked <= 0 || round($qty_picked, 4) != $qty_picked || round($qty_picked - $open, 4) > 0)
+		$refusal = sprintf(_('Enter a quantity up to %s, which is still to be picked.'), number_format2($open, get_qty_dec($line['stock_id'])));
+	elseif (!tracking_can_release($line['stock_id'], $line['serial_id'], $line['batch_id']))
+		$refusal = _('Stock is held or unavailable for picking.');
+	if ($refusal !== '') {
 		cancel_transaction();
-		return array('success' => false, 'message' => _('Stock is held or unavailable for picking.'));
+		return array('success' => false, 'message' => $refusal);
 	}
+
 	$planned = (float)$line['qty_planned'];
-	$picked = min((float)$qty_picked, $planned);
-	$shortfall = $planned - $picked;
+	$picked = round($line['qty_done'] + $qty_picked, 4);
+	$shortfall = round($planned - $picked, 4);
 
 	// Update the line's qty_done
 	update_wh_operation_line_done($line_id, $picked);
-	commit_transaction();
+	$completion = get_wh_operation_completion($line['op_id']);
+	update_wh_operation_status($line['op_id'], $completion && !$completion['open_lines'] ? 'done' : 'in_progress');
+	if (!commit_transaction()) {
+		cancel_transaction();
+		return array('success' => false, 'message' => _('Could not start picking.'));
+	}
+	$decimals = get_qty_dec($line['stock_id']);
 
 	$alternate_bins = array();
 
@@ -863,9 +910,9 @@ function confirm_pick_line($line_id, $qty_picked) {
 		'shortfall'      => $shortfall,
 		'alternate_bins' => $alternate_bins,
 		'message'        => $shortfall > 0
-			? sprintf(_('Short pick: %.4f of %.4f picked. %.4f remaining.'), $picked, $planned, $shortfall)
+			? sprintf(_('Short pick: %s of %s picked. %s remaining.'), number_format2($picked, $decimals), number_format2($planned, $decimals), number_format2($shortfall, $decimals))
 				. (!empty($alternate_bins) ? ' ' . sprintf(_('%d alternate bin(s) available.'), count($alternate_bins)) : '')
-			: sprintf(_('Pick confirmed: %.4f picked.'), $picked),
+			: sprintf(_('Pick confirmed: %s picked.'), number_format2($picked, $decimals)),
 	);
 }
 

@@ -96,11 +96,12 @@ if (isset($_POST['CompleteOp'])) {
 
 	if (!$operation) {
 		display_error(_('Invalid operation id for Complete action.'));
-	} elseif ($operation['op_status'] !== 'in_progress') {
-		display_error(sprintf(_('Operation #%d can only be completed from In Progress status.'), $op_id));
 	} else {
-		complete_wh_operation($op_id);
-		display_notification(sprintf(_('Operation #%d completed.'), $op_id));
+		$refusal = \Notrinos\Warehouse\PutawayTasks::complete($op_id);
+		if ($refusal === '')
+			display_notification(sprintf(_('Operation #%d completed.'), $op_id));
+		else
+			display_error($refusal);
 	}
 	$Ajax->activate('_page_body');
 }
@@ -256,6 +257,10 @@ while ($row = db_fetch($result)) {
 		$receipt_label = sprintf(_('GRN #%d'), $doc_no);
 		label_cell($_SESSION['wa_current_user']->can_access('SA_SUPPTRANSVIEW')
 			? get_trans_view_str($doc_type, $doc_no, $receipt_label) : $receipt_label);
+	} elseif ($doc_type == ST_LOCTRANSFER) {
+		$transfer_label = sprintf(_('Transfer #%d'), $doc_no);
+		label_cell($_SESSION['wa_current_user']->can_access('SA_ITEMSTRANSVIEW')
+			? get_trans_view_str($doc_type, $doc_no, $transfer_label) : $transfer_label);
 	} else {
 		label_cell($doc_type . '-' . $doc_no);
 	}

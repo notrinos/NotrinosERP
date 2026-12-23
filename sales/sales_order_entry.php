@@ -673,7 +673,7 @@ if (isset($_POST['ProcessOrder']) && can_process()) {
 		display_error(_('Financial or warranty provision validation failed. No document changes were saved. Review its accounts, tracking values and retained provision history.'));
 	}
 	elseif ($ret == -2) {
-		display_error(_('Delivery tracking validation failed. Please correct serial/batch input and try again.'));
+		display_error(_('The delivery was not saved. Check the available bin stock and any serial or batch numbers, then try again.'));
 	}
 	else {
 		if (count($messages)) { // abort on failure or error messages are lost

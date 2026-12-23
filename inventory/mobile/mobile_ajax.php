@@ -467,27 +467,15 @@ function mobile_selected_line($type) {
 function mobile_record_line_progress($line, $qty) {
 	update_wh_operation_line_done($line['line_id'], round($line['qty_done'] + $qty, 4));
 	$totals = get_wh_operation_completion($line['op_id']);
-	update_wh_operation_status($line['op_id'], $totals && !$totals['open_lines'] ? 'done' : 'in_progress');
+	update_wh_operation_status($line['op_id'], 'in_progress'); // Keeps the time at which somebody worked on it.
+	if ($totals && !$totals['open_lines'])
+		update_wh_operation_status($line['op_id'], 'done');
 }
 
 /** Only final storage adds bin stock. The GRN already posted the site and tracking movements. */
-function mobile_complete_putaway_operation_lines($line, $item, $qty, $expiry) {
-	$bin = $line['to_loc_id'];
-	if (!is_valid_putaway_bin_location($bin, $line['site']))
-		return array('success' => false, 'error' => _('Choose an active storage bin in this warehouse.'));
-	$stock_id = $line['stock_id'];
-	$rows = mobile_lock_bin_stock($bin, $stock_id, $line['batch_id'], $line['serial_id']);
-	if (count($rows) > 1 || ($rows && ($rows[0]['stock_status'] !== 'available' || $rows[0]['qty_reserved'] != 0)))
-		return array('success' => false, 'error' => _('The bin stock is held or reserved.'));
-	if ($line['serial_id'] && mobile_serial_has_bin_stock($line['serial_id']))
-		return array('success' => false, 'error' => _('The serial is already assigned to a bin.'));
-	$cap = check_can_store($bin, $stock_id, $qty, $item['item_weight'] * $qty, $item['item_volume'] * $qty, $line['batch_id']);
-	if (!$cap['ok'])
-		return array('success' => false, 'error' => implode(' ', $cap['errors']));
-	update_bin_stock($bin, $stock_id, $qty, $line['batch_id'], $line['serial_id'], $expiry);
-	if ($line['serial_id'])
-		update_serial_put_away_location($line['serial_id'], $line['site'], $bin);
-	return array('success' => true);
+function mobile_complete_putaway_operation_lines($line, $qty, $expiry) {
+	$refusal = \Notrinos\Warehouse\PutawayTasks::store($line, $line['site'], $qty, $expiry);
+	return $refusal === '' ? array('success' => true) : array('success' => false, 'error' => $refusal);
 }
 
 /**
@@ -642,7 +630,7 @@ function mobile_confirm_inbound_line($type) {
 	} else {
 		if (!tracking_can_release($stock_id, $line['serial_id'], $line['batch_id']))
 			return $error;
-		$result = mobile_complete_putaway_operation_lines($line, $item, $qty, $expiry);
+		$result = mobile_complete_putaway_operation_lines($line, $qty, $expiry);
 		if (!$result['success'])
 			return $result;
 	}

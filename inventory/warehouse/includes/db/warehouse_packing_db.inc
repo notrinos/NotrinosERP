@@ -628,7 +628,10 @@ function deliver_package($package_id) {
 }
 
 /**
- * Cancel a package — contents are removed, status set to cancelled.
+ * Cancel a package — its goods go back to packing, status set to cancelled.
+ *
+ * The pack operation counts them as not packed again, is reopened when it was completed, and keeps a note of what the
+ * package held.
  *
  * @param int $package_id Package ID.
  * @return array Result: ['success' => bool, 'message' => string].
@@ -641,8 +644,31 @@ function cancel_package($package_id) {
 	if (in_array($pkg['status'], array('shipped', 'delivered')))
 		return array('success' => false, 'message' => _('Cannot cancel a shipped or delivered package.'));
 
-		if (!begin_transaction())
+	if (!begin_transaction())
 		return array('success' => false, 'message' => _('The package could not be cancelled.'));
+
+	$lines = db_query("SELECT ol.*, op.op_type, op.op_status, op.memo FROM " . TB_PREF . "wh_operation_lines ol
+		INNER JOIN " . TB_PREF . "wh_operations op ON op.op_id = ol.op_id
+		WHERE ol.package_id=" . (int)$package_id . " AND op.op_status <> 'cancelled' ORDER BY ol.line_id FOR UPDATE", 'could not lock the tasks of the package');
+	$released = array();
+	while ($line = db_fetch($lines)) {
+		if ($line['op_type'] === 'ship') {
+			cancel_transaction();
+			return array('success' => false, 'message' => sprintf(_('Package is already assigned to shipment #%d.'), $line['op_id']) . ' '
+				. _('Remove it from the shipment first.'));
+		}
+		warehouse_config_dimension_update('wh_operation_lines', (int)$line['line_id'], "UPDATE " . TB_PREF . "wh_operation_lines SET qty_done=0, package_id=NULL
+			WHERE line_id=" . (int)$line['line_id'], 'could not release the packed line');
+		$released[$line['op_id']]['task'] = $line;
+		$released[$line['op_id']]['goods'][] = (float)$line['qty_done'] . ' x ' . $line['stock_id'];
+	}
+	foreach ($released as $op_id => $pack) {
+		$memo = trim($pack['task']['memo'] . "\n" . sprintf(_('Package %s cancelled, back to packing: %s'), $pkg['package_code'], implode(', ', $pack['goods'])));
+		warehouse_config_dimension_update('wh_operations', (int)$op_id, "UPDATE " . TB_PREF . "wh_operations SET memo=" . db_escape($memo)
+			. " WHERE op_id=" . (int)$op_id, 'could not note the cancelled package');
+		if ($pack['task']['op_status'] === 'done')
+			update_wh_operation_status($op_id, 'in_progress');
+	}
 
 	// Remove all contents
 	$sql = "DELETE FROM " . TB_PREF . "wh_package_contents WHERE package_id=" . (int)$package_id;
@@ -690,12 +716,8 @@ function get_picks_ready_for_packing($warehouse_loc_code = '') {
 		AND child.op_status <> 'cancelled'
 	)";
 
-	if (!empty($warehouse_loc_code)) {
-		$where[] = "op.from_loc_id IN (
-			SELECT loc_id FROM " . TB_PREF . "wh_locations
-			WHERE warehouse_loc_code=" . db_escape($warehouse_loc_code)
-		. ")";
-	}
+	if (!empty($warehouse_loc_code))
+		$where[] = get_wh_operation_warehouse_condition($warehouse_loc_code);
 
 	$sql = "SELECT op.*,
 			pw.wave_name,
@@ -706,9 +728,31 @@ function get_picks_ready_for_packing($warehouse_loc_code = '') {
 		LEFT JOIN " . TB_PREF . "wh_operation_lines ol ON op.op_id = ol.op_id
 		WHERE " . implode(' AND ', $where)
 		. " GROUP BY op.op_id"
+		. " HAVING total_picked_qty > 0"
 		. " ORDER BY op.priority ASC, op.completed_at ASC";
 
 	return db_query($sql, 'could not get picks ready for packing');
+}
+
+/**
+ * Pack operations whose goods are picked and that still have to be packed.
+ *
+ * @param string $warehouse_loc_code Filter by warehouse. Empty for all.
+ * @return resource DB result with planned_qty and packed_qty, by priority
+ */
+function get_open_pack_operations($warehouse_loc_code = '') {
+	$sql = "SELECT op.*,
+			COALESCE(SUM(ol.qty_planned), 0) AS planned_qty,
+			COALESCE(SUM(ol.qty_done), 0) AS packed_qty
+		FROM " . TB_PREF . "wh_operations op
+		LEFT JOIN " . TB_PREF . "wh_operations pick ON pick.op_id = op.parent_op_id
+		LEFT JOIN " . TB_PREF . "wh_operation_lines ol ON ol.op_id = op.op_id
+		WHERE op.op_type='pack' AND op.op_status IN ('draft','ready','in_progress')
+			AND (op.parent_op_id IS NULL OR pick.op_status='done')"
+		. (empty($warehouse_loc_code) ? '' : ' AND ' . get_wh_operation_warehouse_condition($warehouse_loc_code))
+		. " GROUP BY op.op_id ORDER BY op.priority ASC, op.op_id ASC";
+
+	return db_query($sql, 'could not get open pack operations');
 }
 
 /**
@@ -733,22 +777,27 @@ function get_picked_items_for_packing($pick_op_id) {
 }
 
 /**
- * Create a pack operation linked to a pick operation.
+ * Create a pack operation linked to a completed pick operation.
  *
- * Creates a warehouse operation of type 'pack' with the same lines
- * as the completed pick operation.
+ * Creates a warehouse operation of type 'pack' with the picked quantities. A task that followed the pick, such as the
+ * shipping task of the delivery, now follows the packing.
  *
  * @param int      $pick_op_id  Source pick operation ID.
  * @param int|null $assigned_to Assigned packer user ID.
  * @param string   $memo        Notes.
- * @return int The new pack operation ID.
+ * @return int The new pack operation ID, or 0 when the pick is not completed, empty or already has a pack operation.
  */
 function create_pack_operation($pick_op_id, $assigned_to = null, $memo = '') {
-	$pick_op = get_wh_operation($pick_op_id);
-	if (!$pick_op)
-		return 0;
-
 	begin_transaction();
+
+	$pick_op = db_fetch(db_query("SELECT * FROM " . TB_PREF . "wh_operations WHERE op_id=" . (int)$pick_op_id . " FOR UPDATE", 'could not lock pick operation'));
+	$packed = db_query("SELECT op_id FROM " . TB_PREF . "wh_operations WHERE parent_op_id=" . (int)$pick_op_id
+		. " AND op_type='pack' AND op_status <> 'cancelled' FOR UPDATE", 'could not check pack operations');
+	$picked = db_fetch(db_query("SELECT COALESCE(SUM(qty_done), 0) AS qty FROM " . TB_PREF . "wh_operation_lines WHERE op_id=" . (int)$pick_op_id, 'could not check picked quantity'));
+	if (!$pick_op || $pick_op['op_type'] !== 'pick' || $pick_op['op_status'] !== 'done' || db_num_rows($packed) || $picked['qty'] <= 0) {
+		cancel_transaction();
+		return 0;
+	}
 
 	$pack_op_id = add_wh_operation(
 		'pack',           // op_type
@@ -765,8 +814,18 @@ function create_pack_operation($pick_op_id, $assigned_to = null, $memo = '') {
 		$memo
 	);
 
-	// Link pick → pack
+	// Link pick → pack → whatever followed the pick
 	link_wh_operations($pick_op_id, $pack_op_id);
+	if ($pick_op['next_op_id']) {
+		$next = get_wh_operation($pick_op['next_op_id']);
+		if ($next && $next['op_status'] !== 'cancelled') {
+			link_wh_operations($pack_op_id, $next['op_id']);
+			$sql = "UPDATE " . TB_PREF . "wh_operations SET parent_op_id=" . (int)$pack_op_id . " WHERE op_id=" . (int)$next['op_id'];
+			warehouse_config_dimension_guard('wh_operations', (int)$next['op_id'], array(), function() use ($sql) {
+				return db_query($sql, 'could not link the task after packing') ? true : false;
+			});
+		}
+	}
 
 	// Copy picked lines to pack operation
 	$lines = get_wh_operation_lines($pick_op_id);
@@ -793,67 +852,82 @@ function create_pack_operation($pick_op_id, $assigned_to = null, $memo = '') {
 }
 
 /**
- * Confirm packing of a line into a package.
+ * Pack a quantity of a line into a package.
  *
- * Sets the package_id on the operation line and marks qty_done.
- * Also adds the item to the package contents.
+ * Every operation line belongs to one package. When less than the line is packed, the rest continues on a line of its
+ * own that can go into another package. The package takes the place of the goods it holds.
  *
  * @param int   $line_id    Operation line ID.
  * @param int   $package_id Package to pack into.
  * @param float $qty        Quantity packed.
- * @return bool Success.
+ * @return string Refusal, or an empty string when the goods were packed.
  */
 function confirm_pack_line($line_id, $package_id, $qty) {
-	// Get the line details
-	$sql = "SELECT * FROM " . TB_PREF . "wh_operation_lines WHERE line_id=" . (int)$line_id;
-	$result = db_query($sql, 'could not get operation line');
-	$line = db_fetch($result);
-	if (!$line)
-		return false;
-
-	// Verify package is open
-	$pkg = get_package($package_id);
-	if (!$pkg || $pkg['status'] !== 'open')
-		return false;
-
-	$packed_qty = min((float)$qty, (float)$line['qty_planned']);
-
 	begin_transaction();
 
-	// Update operation line: set qty_done and package_id
-	$sql = "UPDATE " . TB_PREF . "wh_operation_lines SET "
-		. "qty_done=" . $packed_qty . ", "
-		. "package_id=" . (int)$package_id
+	$line = db_fetch(db_query("SELECT ol.*, op.op_type, op.op_status, pick.op_status AS pick_status,
+			COALESCE(tl.loc_id, fl.loc_id) AS place_id, COALESCE(tl.warehouse_loc_code, fl.warehouse_loc_code) AS warehouse
+		FROM " . TB_PREF . "wh_operation_lines ol
+		INNER JOIN " . TB_PREF . "wh_operations op ON op.op_id = ol.op_id
+		LEFT JOIN " . TB_PREF . "wh_operations pick ON pick.op_id = op.parent_op_id
+		LEFT JOIN " . TB_PREF . "wh_locations tl ON tl.loc_id = ol.to_loc_id
+		LEFT JOIN " . TB_PREF . "wh_locations fl ON fl.loc_id = ol.from_loc_id
+		WHERE ol.line_id=" . (int)$line_id . " FOR UPDATE", 'could not lock pack line'));
+	$pkg = db_fetch(db_query("SELECT p.*, wl.warehouse_loc_code AS warehouse FROM " . TB_PREF . "wh_packages p
+		LEFT JOIN " . TB_PREF . "wh_locations wl ON wl.loc_id = p.current_loc_id
+		WHERE p.package_id=" . (int)$package_id . " FOR UPDATE", 'could not lock package'));
+
+	$refusal = '';
+	if (!$line || $line['op_type'] !== 'pack' || !in_array($line['op_status'], array('draft', 'ready', 'in_progress')))
+		$refusal = _('This pack operation is not open.');
+	elseif ($line['pick_status'] !== null && $line['pick_status'] !== 'done')
+		$refusal = _('Complete the pick before packing.');
+	elseif ((float)$line['qty_done'] > 0)
+		$refusal = _('This line is already packed.');
+	elseif (!$pkg || $pkg['status'] !== 'open')
+		$refusal = _('Choose an open package.');
+	elseif ($pkg['warehouse'] && $line['warehouse'] && $pkg['warehouse'] !== $line['warehouse'])
+		$refusal = _('This package is at another warehouse.');
+	elseif (!is_numeric($qty) || $qty <= 0 || round($qty, 4) != $qty || round($qty - $line['qty_planned'], 4) > 0
+		|| ($line['serial_id'] && $qty != 1))
+		$refusal = sprintf(_('Enter a quantity up to %s.'), number_format2($line['qty_planned'], get_qty_dec($line['stock_id'])));
+	if ($refusal !== '') {
+		cancel_transaction();
+		return $refusal;
+	}
+
+	$batch_id = $line['batch_id'] ? (int)$line['batch_id'] : null;
+	$serial_id = $line['serial_id'] ? (int)$line['serial_id'] : null;
+	$rest = round($line['qty_planned'] - $qty, 4);
+
+	$sql = "UPDATE " . TB_PREF . "wh_operation_lines SET qty_planned=" . (float)$qty . ", qty_done=" . (float)$qty . ", package_id=" . (int)$package_id
 		. " WHERE line_id=" . (int)$line_id;
 		// A refusal throws after the fence has rolled the whole packing step back.
 	warehouse_config_dimension_guard('wh_operation_lines', (int)$line_id, array(), function() use ($sql) {
 		return db_query($sql, 'could not confirm pack line') ? true : false;
 	});
+	if ($rest > 0)
+		add_wh_operation_line($line['op_id'], $line['stock_id'], $rest, 0, $line['from_loc_id'], $line['to_loc_id'], $batch_id, $serial_id, null, (float)$line['unit_cost']);
 
+	add_package_content($package_id, $line['stock_id'], (float)$qty, $batch_id, $serial_id);
+	if (!$pkg['current_loc_id'] && $line['place_id'])
+		warehouse_config_dimension_update('wh_packages', (int)$package_id, "UPDATE " . TB_PREF . "wh_packages SET current_loc_id=" . (int)$line['place_id']
+			. " WHERE package_id=" . (int)$package_id, 'could not place the package');
+	if ($line['op_status'] !== 'in_progress')
+		update_wh_operation_status($line['op_id'], 'in_progress');
 
-	// Add to package contents
-	add_package_content(
-		$package_id,
-		$line['stock_id'],
-		$packed_qty,
-		$line['batch_id'] ? (int)$line['batch_id'] : null,
-		$line['serial_id'] ? (int)$line['serial_id'] : null
-	);
-
-	commit_transaction();
-
-	return true;
+	return commit_transaction() ? '' : _('The goods could not be packed.');
 }
 
 /**
- * Complete a pack operation — all lines must be packed.
+ * Complete a pack operation — the full quantity of all lines must be packed.
  *
  * @param int $pack_op_id Pack operation ID.
  * @return array Result: ['success' => bool, 'message' => string].
  */
 function complete_pack_operation($pack_op_id) {
 	$op = get_wh_operation($pack_op_id);
-	if (!$op || $op['op_type'] !== 'pack')
+	if (!$op || $op['op_type'] !== 'pack' || $op['op_status'] === 'cancelled')
 		return array('success' => false, 'message' => _('Invalid pack operation.'));
 
 	if ($op['op_status'] === 'done')
@@ -861,7 +935,7 @@ function complete_pack_operation($pack_op_id) {
 
 	// Check all lines are packed
 	$sql = "SELECT COUNT(*) AS total, "
-		. "SUM(CASE WHEN qty_done > 0 THEN 1 ELSE 0 END) AS packed "
+		. "SUM(CASE WHEN qty_done + 0.000001 >= qty_planned THEN 1 ELSE 0 END) AS packed "
 		. "FROM " . TB_PREF . "wh_operation_lines WHERE op_id=" . (int)$pack_op_id;
 	$result = db_query($sql, 'could not check pack lines');
 	$row = db_fetch($result);
@@ -931,7 +1005,7 @@ function get_packages_for_delivery($delivery_no) {
  */
 function get_packing_progress($pack_op_id) {
 	$sql = "SELECT COUNT(*) AS total_lines,
-			SUM(CASE WHEN qty_done > 0 THEN 1 ELSE 0 END) AS packed_lines,
+			SUM(CASE WHEN qty_done + 0.000001 >= qty_planned THEN 1 ELSE 0 END) AS packed_lines,
 			COALESCE(SUM(qty_planned), 0) AS total_qty,
 			COALESCE(SUM(qty_done), 0) AS packed_qty
 		FROM " . TB_PREF . "wh_operation_lines
@@ -941,7 +1015,8 @@ function get_packing_progress($pack_op_id) {
 
 	$total = (int)$row['total_lines'];
 	$packed = (int)$row['packed_lines'];
-	$pct = $total > 0 ? round(($packed / $total) * 100, 1) : 0;
+	// The packed share of the quantity. Only a fully packed operation shows 100.
+	$pct = $row['total_qty'] > 0 ? floor(round($row['packed_qty'] / $row['total_qty'] * 1000, 4)) / 10 : 0;
 
 	return array(
 		'total_lines' => $total,

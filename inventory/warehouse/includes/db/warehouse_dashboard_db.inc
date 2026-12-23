@@ -10,6 +10,8 @@
 	See the License here <http://www.gnu.org/licenses/gpl-3.0.html>.
 ***********************************************************************/
 
+require_once __DIR__ . '/warehouse_operations_db.inc';
+
 /**
  * Warehouse Dashboard data aggregation functions.
  *
@@ -85,10 +87,8 @@ function get_dashboard_stock_summary($warehouse_loc_code = '') {
 function get_dashboard_operations_pipeline($warehouse_loc_code = '') {
 	$where_parts = array("op.op_status IN ('ready', 'in_progress')");
 
-	if ($warehouse_loc_code) {
-		$where_parts[] = "(op.from_loc_id IN (SELECT loc_id FROM " . TB_PREF . "wh_locations WHERE warehouse_loc_code=" . db_escape($warehouse_loc_code) . ")"
-			. " OR op.to_loc_id IN (SELECT loc_id FROM " . TB_PREF . "wh_locations WHERE warehouse_loc_code=" . db_escape($warehouse_loc_code) . "))";
-	}
+	if ($warehouse_loc_code)
+		$where_parts[] = get_wh_operation_warehouse_condition($warehouse_loc_code);
 
 	$where = implode(' AND ', $where_parts);
 
@@ -132,10 +132,8 @@ function get_dashboard_operations_pipeline($warehouse_loc_code = '') {
 function get_dashboard_recent_operations($warehouse_loc_code = '', $limit = 10) {
 	$where_parts = array("op.op_status = 'done'");
 
-	if ($warehouse_loc_code) {
-		$where_parts[] = "(op.from_loc_id IN (SELECT loc_id FROM " . TB_PREF . "wh_locations WHERE warehouse_loc_code=" . db_escape($warehouse_loc_code) . ")"
-			. " OR op.to_loc_id IN (SELECT loc_id FROM " . TB_PREF . "wh_locations WHERE warehouse_loc_code=" . db_escape($warehouse_loc_code) . "))";
-	}
+	if ($warehouse_loc_code)
+		$where_parts[] = get_wh_operation_warehouse_condition($warehouse_loc_code);
 
 	$sql = "SELECT op.op_id, op.op_type, op.op_status, op.source_doc_type, op.source_doc_no,
 			op.completed_at, op.created_at,
@@ -216,11 +214,15 @@ function get_dashboard_alert_counts($warehouse_loc_code = '') {
 	$row = db_fetch_row($result);
 	$alerts['low_stock'] = (int)$row[0];
 
+	// Lots of a warehouse are those it still holds.
+	$held_here = $warehouse_loc_code ? " AND id IN (SELECT batch_id FROM " . TB_PREF . "batch_movements WHERE loc_code = " . db_escape($warehouse_loc_code)
+		. " GROUP BY batch_id HAVING SUM(quantity) > 0)" : '';
+
 	// Expiring soon (within 30 days)
 	$sql = "SELECT COUNT(*) FROM " . TB_PREF . "stock_batches
 		WHERE status = 'active' AND inactive = 0
 		AND expiry_date IS NOT NULL AND expiry_date >= CURDATE()
-		AND expiry_date <= DATE_ADD(CURDATE(), INTERVAL 30 DAY)";
+		AND expiry_date <= DATE_ADD(CURDATE(), INTERVAL 30 DAY)" . $held_here;
 	$result = db_query($sql, 'alert count');
 	$row = db_fetch_row($result);
 	$alerts['expiring_soon'] = (int)$row[0];
@@ -228,7 +230,7 @@ function get_dashboard_alert_counts($warehouse_loc_code = '') {
 	// Expired but still active
 	$sql = "SELECT COUNT(*) FROM " . TB_PREF . "stock_batches
 		WHERE status = 'active' AND inactive = 0
-		AND expiry_date IS NOT NULL AND expiry_date < CURDATE()";
+		AND expiry_date IS NOT NULL AND expiry_date < CURDATE()" . $held_here;
 	$result = db_query($sql, 'alert count');
 	$row = db_fetch_row($result);
 	$alerts['expired'] = (int)$row[0];
@@ -252,14 +254,16 @@ function get_dashboard_alert_counts($warehouse_loc_code = '') {
 
 	// Pending QC inspections
 	$sql = "SELECT COUNT(*) FROM " . TB_PREF . "quality_inspections
-		WHERE result IN ('pending', 'in_progress')";
+		WHERE result IN ('pending', 'in_progress')"
+		. ($warehouse_loc_code ? " AND loc_code = " . db_escape($warehouse_loc_code) : '');
 	$result = db_query($sql, 'alert count');
 	$row = db_fetch_row($result);
 	$alerts['pending_inspections'] = (int)$row[0];
 
 	// Overdue cycle counts
 	$sql = "SELECT COUNT(*) FROM " . TB_PREF . "wh_cycle_count_plans
-		WHERE active = 1 AND next_count_date IS NOT NULL AND next_count_date < CURDATE()";
+		WHERE active = 1 AND next_count_date IS NOT NULL AND next_count_date < CURDATE()"
+		. ($warehouse_loc_code ? " AND warehouse_loc_code = " . db_escape($warehouse_loc_code) : '');
 	$result = db_query($sql, 'alert count');
 	$row = db_fetch_row($result);
 	$alerts['overdue_counts'] = (int)$row[0];
@@ -441,7 +445,8 @@ function get_dashboard_stock_forecast($warehouse_loc_code = '', $days_ahead = 30
 		INNER JOIN " . TB_PREF . "sales_orders so ON sol.order_no = so.order_no AND sol.trans_type = so.trans_type
 		WHERE sol.quantity > sol.qty_sent
 		AND so.trans_type = " . ST_SALESORDER
-		. " AND so.delivery_date <= DATE_ADD(CURDATE(), INTERVAL " . (int)$days_ahead . " DAY)";
+		. " AND so.delivery_date <= DATE_ADD(CURDATE(), INTERVAL " . (int)$days_ahead . " DAY)"
+		. ($warehouse_loc_code ? " AND so.from_stk_loc = " . db_escape($warehouse_loc_code) : '');
 
 	$result = db_query($sql, 'could not get SO forecast');
 	$row = db_fetch($result);
@@ -458,7 +463,8 @@ function get_dashboard_stock_forecast($warehouse_loc_code = '', $days_ahead = 30
 		FROM " . TB_PREF . "workorders wo
 		WHERE wo.closed = 0
 		AND (wo.units_reqd - wo.units_issued) > 0
-		AND wo.required_by <= DATE_ADD(CURDATE(), INTERVAL " . (int)$days_ahead . " DAY)";
+		AND wo.required_by <= DATE_ADD(CURDATE(), INTERVAL " . (int)$days_ahead . " DAY)"
+		. ($warehouse_loc_code ? " AND wo.loc_code = " . db_escape($warehouse_loc_code) : '');
 
 	$result = db_query($sql, 'could not get WO forecast');
 	$row = db_fetch($result);
@@ -513,10 +519,8 @@ function get_dashboard_operations_by_type($warehouse_loc_code = '', $days = 7) {
 		"op.completed_at >= DATE_SUB(NOW(), INTERVAL " . (int)$days . " DAY)"
 	);
 
-	if ($warehouse_loc_code) {
-		$where_parts[] = "(op.from_loc_id IN (SELECT loc_id FROM " . TB_PREF . "wh_locations WHERE warehouse_loc_code=" . db_escape($warehouse_loc_code) . ")"
-			. " OR op.to_loc_id IN (SELECT loc_id FROM " . TB_PREF . "wh_locations WHERE warehouse_loc_code=" . db_escape($warehouse_loc_code) . "))";
-	}
+	if ($warehouse_loc_code)
+		$where_parts[] = get_wh_operation_warehouse_condition($warehouse_loc_code);
 
 	$sql = "SELECT op.op_type, COUNT(*) AS cnt
 		FROM " . TB_PREF . "wh_operations op

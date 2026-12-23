@@ -323,6 +323,8 @@ function void_stock_transfer($type_no) {
 	try {
 		if (!begin_transaction()) return false;
 		if (!warehouse_transfer_stock_void_allowed($type_no)) { cancel_transaction(); return false; }
+		$refusal = \Notrinos\Warehouse\TransferBins::takeBack($type_no);
+		if ($refusal !== '') { cancel_transaction(); display_error($refusal); return false; }
 		hook_db_prevoid(ST_LOCTRANSFER, $type_no);
 		if (void_stock_move(ST_LOCTRANSFER, $type_no) === false || !commit_transaction()) {
 			cancel_transaction(); return false;
@@ -336,7 +338,8 @@ function void_stock_transfer($type_no) {
  * Process serial/batch tracking for simple inventory transfers.
  *
  * Reads POST data (transfer_serial_{line_no}, transfer_batch_{line_no}) and
- * updates serial locations, logs batch movements, and updates bin stock.
+ * updates serial locations, logs batch movements, and updates bin stock. Goods without tracking leave
+ * their bins here too, and goods that arrive at a site with bins get a putaway task.
  *
  * @param array  $items         Line items from cart
  * @param int    $transfer_id   Transaction number
@@ -357,12 +360,14 @@ function process_transfer_tracking($items, $transfer_id, $location_from, $locati
 	if (!validate_transfer_tracking_input($items, $location_from, $tracking_error))
 		return false;
 	$line_no = 0;
+	$goods = array(); // What arrives, by item and lot.
 	foreach ($items as $line_item) {
 		$stock_id = $line_item->stock_id;
 		$qty = $line_item->quantity;
 		$tracking_mode = get_item_tracking_mode($stock_id);
 
 		if ($tracking_mode === 'none') {
+			$goods[] = array('stock_id' => $stock_id, 'quantity' => $qty, 'batch_id' => null, 'serial_ids' => array());
 			$line_no++;
 			continue;
 		}
@@ -382,6 +387,12 @@ function process_transfer_tracking($items, $transfer_id, $location_from, $locati
 					$serial = get_serial_number_by_code($sn, $stock_id);
 					if ($serial && $serial['status'] === 'available') {
 						$sid = (int)$serial['id'];
+						$lot = $stock_id.'/'.(int)$serial['batch_id'];
+						if (!isset($goods[$lot]))
+							$goods[$lot] = array('stock_id' => $stock_id, 'quantity' => 0,
+								'batch_id' => $serial['batch_id'] ? (int)$serial['batch_id'] : null, 'serial_ids' => array());
+						$goods[$lot]['quantity']++;
+						$goods[$lot]['serial_ids'][] = $sid;
 
 						if (!empty($serial['wh_loc_id']) && function_exists('update_bin_stock')) {
 							update_bin_stock(
@@ -475,6 +486,7 @@ function process_transfer_tracking($items, $transfer_id, $location_from, $locati
 
 						if (item_has_serial_tracking($stock_id))
 							continue;
+						$goods[] = array('stock_id' => $stock_id, 'quantity' => $alloc_qty, 'batch_id' => $bid, 'serial_ids' => array());
 						$removed = transfer_remove_batch_quantity_from_bin_stock(
 							$stock_id,
 							$bid,
@@ -490,6 +502,16 @@ function process_transfer_tracking($items, $transfer_id, $location_from, $locati
 		}
 
 		$line_no++;
+	}
+
+	// Serial numbers and lots already left their bins above.
+	$untracked = array_filter($goods, function($row) { return !$row['batch_id'] && !$row['serial_ids']; });
+	$refusal = \Notrinos\Warehouse\TransferBins::leave($transfer_id, $location_from, $location_to, $untracked);
+	if ($refusal === '')
+		$refusal = \Notrinos\Warehouse\TransferBins::arrive($transfer_id, $location_from, $location_to, $goods);
+	if ($refusal !== '') {
+		display_error($refusal);
+		return false;
 	}
 	return true;
 }

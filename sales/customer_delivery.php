@@ -123,6 +123,11 @@ if (isset($_GET['OrderNumber']) && is_numeric($_GET['OrderNumber']) && $_GET['Or
 elseif (isset($_GET['ModifyDelivery']) && is_numeric($_GET['ModifyDelivery']) && $_GET['ModifyDelivery'] > 0) {
 
 	check_is_editable(ST_CUSTDELIVERY, $_GET['ModifyDelivery']);
+	$refusal = \Notrinos\Warehouse\DeliveryStock::refusal($_GET['ModifyDelivery']);
+	if ($refusal !== '') {
+		display_error($refusal);
+		display_footer_exit();
+	}
 	$_SESSION['Items'] = new Cart(ST_CUSTDELIVERY,$_GET['ModifyDelivery']);
 
 	if (!$_SESSION['Items']->prepaid && $_SESSION['Items']->count_items() == 0) {
@@ -306,7 +311,7 @@ if (isset($_POST['process_delivery']) && check_data()) {
 		display_error(_('Financial or warranty provision validation failed. No delivery changes were saved. Review its accounts, tracking values and retained provision history.'));
 	}
 	elseif ($delivery_no == -2) {
-		display_error(_('Dispatch validation failed. Please correct serial/batch input and try again.'));
+		display_error(_('The delivery was not saved. Check the available bin stock and any serial or batch numbers, then try again.'));
 	}
 	else {
 		$is_prepaid = $dn->is_prepaid() ? '&prepaid=Yes' : '';

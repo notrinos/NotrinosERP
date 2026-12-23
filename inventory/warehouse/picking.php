@@ -69,8 +69,24 @@ if (isset($_POST['StartWave'])) {
 
 if (isset($_POST['CompleteWave'])) {
 	$wid = (int)$_POST['CompleteWave'];
+	$quantity = get_wave_open_quantity($wid);
 	if (complete_picking_wave($wid))
 		display_notification(sprintf(_('Wave #%d completed.'), $wid));
+	elseif ($quantity['open'] > 0)
+		display_error(sprintf(_('%s units on %d line(s) were not picked. Use Record Picks to enter them, or Close Short to finish with the picked quantities.'),
+			number_format2($quantity['open'], user_qty_dec()), $quantity['lines']));
+	else
+		display_error(_('Could not complete wave.'));
+	$Ajax->activate('_page_body');
+}
+
+if (isset($_POST['CloseShort'])) {
+	$wid = (int)$_POST['CloseShort'];
+	$quantity = get_wave_open_quantity($wid);
+	if (complete_picking_wave($wid, true))
+		display_notification(sprintf(_('Wave #%d completed short: %s units were not picked.'), $wid, number_format2($quantity['open'], user_qty_dec())));
+	elseif ($quantity['picked'] <= 0)
+		display_error(_('Nothing was picked for this wave. Cancel it instead.'));
 	else
 		display_error(_('Could not complete wave.'));
 	$Ajax->activate('_page_body');
@@ -91,8 +107,7 @@ if (isset($_POST['CancelWave'])) {
 
 if (isset($_POST['ConfirmPickLine'])) {
 	$line_id = (int)$_POST['ConfirmPickLine'];
-	$qty_picked = (float)$_POST['qty_picked_' . $line_id];
-	$result = confirm_pick_line($line_id, $qty_picked);
+	$result = confirm_pick_line($line_id, input_num('qty_picked_' . $line_id), input_num('picked_before_' . $line_id));
 	if ($result['success']) {
 		display_notification($result['message']);
 		if ($result['shortfall'] > 0 && !empty($result['alternate_bins'])) {
@@ -339,6 +354,9 @@ while ($row = db_fetch($waves)) {
 	echo '<td nowrap>';
 	$status = $row['status'];
 	$wid = $row['wave_id'];
+	$record_picks = '<a href="picking.php?view_wave=' . $wid . get_sel_app_param('&') . '" '
+		. 'style="padding:2px 8px;background:#00796b;color:#fff;border-radius:3px;text-decoration:none;font-size:12px;">'
+		. _('Record Picks') . '</a> ';
 
 	if ($status === 'draft') {
 		// Edit / Delete / Release
@@ -354,6 +372,7 @@ while ($row = db_fetch($waves)) {
 		echo '<button type="submit" name="StartWave" value="' . $wid . '" class="inputsubmit" '
 			. 'style="padding:2px 8px;background:#1976d2;color:#fff;border:none;border-radius:3px;cursor:pointer;">'
 			. _('Start') . '</button> ';
+		echo $record_picks;
 		echo '<a href="' . $path_to_root . '/inventory/warehouse/view/view_pick_list.php?wave_id=' . $wid . '" target="_blank" '
 			. 'style="padding:2px 8px;background:#455a64;color:#fff;border-radius:3px;text-decoration:none;font-size:12px;">'
 			. _('Pick List') . '</a> ';
@@ -365,6 +384,11 @@ while ($row = db_fetch($waves)) {
 		echo '<button type="submit" name="CompleteWave" value="' . $wid . '" class="inputsubmit" '
 			. 'style="padding:2px 8px;background:#388e3c;color:#fff;border:none;border-radius:3px;cursor:pointer;">'
 			. _('Complete') . '</button> ';
+		if ($progress['pct_complete'] > 0 && $progress['pct_complete'] < 100)
+			echo '<button type="submit" name="CloseShort" value="' . $wid . '" class="inputsubmit" '
+				. 'style="padding:2px 8px;background:#e65100;color:#fff;border:none;border-radius:3px;cursor:pointer;">'
+				. _('Close Short') . '</button> ';
+		echo $record_picks;
 		echo '<a href="' . $path_to_root . '/inventory/warehouse/view/view_pick_list.php?wave_id=' . $wid . '" target="_blank" '
 			. 'style="padding:2px 8px;background:#455a64;color:#fff;border-radius:3px;text-decoration:none;font-size:12px;">'
 			. _('Pick List') . '</a> ';
@@ -475,6 +499,7 @@ if (isset($_GET['view_wave']) || isset($_POST['ViewPickList'])) {
 
 	if (!empty($pick_lines)) {
 		div_start('pick_list_view');
+		hidden('ViewPickList', $view_wave_id); // Keep the list open after a pick was recorded.
 		display_heading2(sprintf(_('Pick List — Wave #%d'), $view_wave_id));
 
 		echo '<div style="margin:8px 0;">';
@@ -517,16 +542,17 @@ if (isset($_GET['view_wave']) || isset($_POST['ViewPickList'])) {
 
 			// Qty to pick
 			$planned = (float)$pl['qty_planned'];
-			echo '<td align="right"><b>' . number_format2($planned, 2) . '</b></td>';
+			$decimals = get_qty_dec($pl['stock_id']);
+			echo '<td align="right"><b>' . number_format2($planned, $decimals) . '</b></td>';
 
 			// Qty picked
 			$done = (float)$pl['qty_done'];
 			if ($done >= $planned) {
-				echo '<td align="right" style="color:#28a745;font-weight:bold;">' . number_format2($done, 2) . '</td>';
+				echo '<td align="right" style="color:#28a745;font-weight:bold;">' . number_format2($done, $decimals) . '</td>';
 			} elseif ($done > 0) {
-				echo '<td align="right" style="color:#e65100;">' . number_format2($done, 2) . '</td>';
+				echo '<td align="right" style="color:#e65100;">' . number_format2($done, $decimals) . '</td>';
 			} else {
-				echo '<td align="right">' . number_format2($done, 2) . '</td>';
+				echo '<td align="right">' . number_format2($done, $decimals) . '</td>';
 			}
 
 			// Batch
@@ -547,11 +573,15 @@ if (isset($_GET['view_wave']) || isset($_POST['ViewPickList'])) {
 			// Confirm pick (only for non-completed lines)
 			echo '<td nowrap>';
 			if ($done < $planned && $pl['op_status'] !== 'done' && $pl['op_status'] !== 'cancelled') {
-				echo '<input type="number" name="qty_picked_' . $pl['line_id'] . '" value="' . number_format2($planned, 2) . '" '
-					. 'step="0.01" min="0" max="' . number_format2($planned, 2) . '" style="width:60px;font-size:11px;"> ';
+				// What is picked now is added to the earlier picks of the line.
+				hidden('picked_before_' . $pl['line_id'], number_format2($done, 4));
+				echo '<input type="text" class="amount" name="qty_picked_' . $pl['line_id'] . '" value="' . number_format2($planned - $done, $decimals) . '" '
+					. 'title="' . html_specials_encode(_('Quantity picked now')) . '" maxlength="12" style="width:60px;font-size:11px;"> ';
 				echo '<button type="submit" name="ConfirmPickLine" value="' . $pl['line_id'] . '" class="inputsubmit" '
 					. 'style="padding:1px 6px;background:#1976d2;color:#fff;border:none;border-radius:3px;cursor:pointer;font-size:11px;">'
 					. _('Pick') . '</button>';
+			} elseif ($done < $planned) {
+				echo '<span style="color:#e65100;">' . _('Short') . '</span>';
 			} else {
 				echo '<span style="color:#28a745;">&#10003;</span>';
 			}

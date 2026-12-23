@@ -232,10 +232,8 @@ function get_shipments($filters = array(), $limit = 50, $offset = 0) {
 	else
 		$op_filters['op_status'] = array('draft', 'ready', 'in_progress', 'done');
 
-	if (!empty($filters['warehouse_loc_code'])) {
+	if (!empty($filters['warehouse_loc_code']))
 		$op_filters['warehouse_loc_code'] = $filters['warehouse_loc_code'];
-		$op_filters['include_shipment_warehouse'] = true;
-	}
 
 	if (!empty($filters['from_date']))
 		$op_filters['from_date'] = $filters['from_date'];
@@ -353,7 +351,11 @@ function remove_package_from_shipment($shipment_id, $package_id) {
 	if (!in_array($op['op_status'], array('draft', 'ready')))
 		return array('success' => false, 'message' => _('Can only remove packages from draft or confirmed shipments.'));
 
-		// Each line is removed under the writer fence (a retained line refuses and throws).
+	$sql = "SELECT line_id FROM " . TB_PREF . "wh_operation_lines WHERE op_id=" . (int)$shipment_id . " AND package_id=" . (int)$package_id;
+	if (!db_num_rows(db_query($sql, 'could not check shipment package')))
+		return array('success' => false, 'message' => _('The package was not added to this shipment.'));
+
+	// Each line is removed under the writer fence (a retained line refuses and throws).
 	warehouse_operation_lines_each($shipment_id, function($pkg_line_id) {
 		return "DELETE FROM " . TB_PREF . "wh_operation_lines WHERE line_id=" . (int)$pkg_line_id;
 	}, 'could not remove package from shipment', ' AND package_id=' . (int)$package_id, true);
@@ -363,21 +365,39 @@ function remove_package_from_shipment($shipment_id, $package_id) {
 }
 
 /**
- * Get packages in a shipment.
+ * SQL condition for the packages of a shipment: those that were added to it and, for the shipping task of a delivery,
+ * those that the delivery was packed into.
  *
  * @param int $shipment_id Shipment operation ID.
- * @return resource DB result.
+ * @return string Condition on wh_packages p
  */
-function get_shipment_packages($shipment_id) {
-	$sql = "SELECT ol.line_id, ol.package_id, ol.qty_planned, ol.qty_done,
-			p.package_code, p.package_type, p.status AS package_status,
+function get_shipment_package_condition($shipment_id) {
+	return "(p.package_id IN (SELECT ol.package_id FROM " . TB_PREF . "wh_operation_lines ol WHERE ol.op_id=" . (int)$shipment_id . " AND ol.package_id IS NOT NULL)"
+		. " OR (p.status <> 'cancelled' AND p.package_id IN (SELECT ol.package_id FROM " . TB_PREF . "wh_operations ship"
+		. " INNER JOIN " . TB_PREF . "wh_operations pack ON pack.op_type='pack' AND pack.op_status <> 'cancelled'"
+		. " AND pack.source_doc_type = ship.source_doc_type AND pack.source_doc_no = ship.source_doc_no"
+		. " INNER JOIN " . TB_PREF . "wh_operation_lines ol ON ol.op_id = pack.op_id"
+		. " WHERE ship.op_id=" . (int)$shipment_id . " AND ship.source_doc_type=" . ST_CUSTDELIVERY . " AND ol.package_id IS NOT NULL)))";
+}
+
+/**
+ * Get packages in a shipment.
+ *
+ * @param int  $shipment_id Shipment operation ID.
+ * @param bool $lock        Lock the packages until the transaction ends.
+ * @return resource DB result. was_added is 0 for a package that belongs to the shipment through its delivery;
+ *                  content_qty is what it holds now.
+ */
+function get_shipment_packages($shipment_id, $lock = false) {
+	$sql = "SELECT p.package_id, p.package_code, p.package_type, p.status AS package_status,
 			p.weight, p.carrier, p.tracking_number,
+			(SELECT COALESCE(SUM(pc.qty), 0) FROM " . TB_PREF . "wh_package_contents pc WHERE pc.package_id = p.package_id) AS content_qty,
+			EXISTS (SELECT 1 FROM " . TB_PREF . "wh_operation_lines own WHERE own.op_id=" . (int)$shipment_id . " AND own.package_id = p.package_id) AS was_added,
 			wl.loc_name AS location_name, wl.loc_code AS location_code
-		FROM " . TB_PREF . "wh_operation_lines ol
-		INNER JOIN " . TB_PREF . "wh_packages p ON ol.package_id = p.package_id
+		FROM " . TB_PREF . "wh_packages p
 		LEFT JOIN " . TB_PREF . "wh_locations wl ON p.current_loc_id = wl.loc_id
-		WHERE ol.op_id=" . (int)$shipment_id
-		. " ORDER BY ol.line_id";
+		WHERE " . get_shipment_package_condition($shipment_id)
+		. " ORDER BY p.package_id" . ($lock ? " FOR UPDATE" : "");
 	return db_query($sql, 'could not get shipment packages');
 }
 
@@ -388,11 +408,74 @@ function get_shipment_packages($shipment_id) {
  * @return int Package count.
  */
 function count_shipment_packages($shipment_id) {
-	$sql = "SELECT COUNT(*) AS cnt FROM " . TB_PREF . "wh_operation_lines "
-		. "WHERE op_id=" . (int)$shipment_id . " AND package_id IS NOT NULL";
+	$sql = "SELECT COUNT(*) AS cnt FROM " . TB_PREF . "wh_packages p WHERE " . get_shipment_package_condition($shipment_id);
 	$result = db_query($sql, 'could not count shipment packages');
 	$row = db_fetch($result);
 	return (int)$row['cnt'];
+}
+
+/**
+ * Why the packages of a shipment cannot leave, or an empty string. Call it inside the shipping transaction.
+ *
+ * @param int   $shipment_id Shipment operation ID.
+ * @param array $packages    Receives the packages that leave now. One that already left with another shipment is not repeated.
+ * @return string
+ */
+function shipment_package_refusal($shipment_id, &$packages) {
+	$packages = array();
+	$found = 0;
+	$result = get_shipment_packages($shipment_id, true);
+	while ($pkg = db_fetch($result)) {
+		$found++;
+		if (!$pkg['was_added'] && in_array($pkg['package_status'], array('shipped', 'delivered')))
+			continue;
+		if ($pkg['package_status'] !== 'sealed' || $pkg['content_qty'] <= 0)
+			return sprintf(_('Package %s is not sealed or is empty. Seal it again or remove it from the shipment.'), $pkg['package_code']);
+		$other = db_fetch(db_query("SELECT op.op_id FROM " . TB_PREF . "wh_operation_lines ol INNER JOIN " . TB_PREF . "wh_operations op ON op.op_id = ol.op_id
+			WHERE op.op_type='ship' AND op.op_status IN ('draft','ready','in_progress') AND ol.package_id=" . (int)$pkg['package_id']
+			. " AND op.op_id <> " . (int)$shipment_id . " LIMIT 1", 'could not check package in other shipment'));
+		if ($other)
+			return sprintf(_('Package %s is already assigned to shipment #%d.'), $pkg['package_code'], $other['op_id']);
+		$packages[] = $pkg;
+	}
+	return $found ? '' : _('This shipment has no packages. Add packages first.');
+}
+
+/**
+ * Finish the shipping tasks of deliveries once all their packages have left.
+ *
+ * @param array $package_ids Packages that were just shipped
+ */
+function complete_shipped_deliveries($package_ids) {
+	if (!$package_ids)
+		return;
+	$result = db_query("SELECT DISTINCT ship.op_id FROM " . TB_PREF . "wh_operation_lines ol
+		INNER JOIN " . TB_PREF . "wh_operations pack ON pack.op_id = ol.op_id AND pack.op_type='pack' AND pack.op_status='done' AND pack.source_doc_type=" . ST_CUSTDELIVERY . "
+		INNER JOIN " . TB_PREF . "wh_operations ship ON ship.op_type='ship' AND ship.op_status IN ('draft','ready','in_progress')
+			AND ship.source_doc_type = pack.source_doc_type AND ship.source_doc_no = pack.source_doc_no
+		WHERE ol.package_id IN (" . implode(',', array_map('intval', $package_ids)) . ")", 'could not find the deliveries of the packages');
+	while ($task = db_fetch($result)) {
+		$waiting = false;
+		$rows = get_shipment_packages($task['op_id']);
+		while ($pkg = db_fetch($rows))
+			$waiting = $waiting || !in_array($pkg['package_status'], array('shipped', 'delivered'));
+		if (!$waiting && !get_unfinished_packing($task['op_id']))
+			complete_wh_operation($task['op_id']);
+	}
+}
+
+/**
+ * Pack operation of a delivery that is still open while its shipping task is to be finished.
+ *
+ * @param int $shipment_id Shipment operation ID.
+ * @return int Pack operation ID, or 0
+ */
+function get_unfinished_packing($shipment_id) {
+	$row = db_fetch(db_query("SELECT pack.op_id FROM " . TB_PREF . "wh_operations ship INNER JOIN " . TB_PREF . "wh_operations pack
+			ON pack.op_type='pack' AND pack.op_status IN ('draft','ready','in_progress')
+			AND pack.source_doc_type = ship.source_doc_type AND pack.source_doc_no = ship.source_doc_no
+		WHERE ship.op_id=" . (int)$shipment_id . " AND ship.source_doc_type=" . ST_CUSTDELIVERY . " LIMIT 1", 'could not check packing'));
+	return $row ? (int)$row['op_id'] : 0;
 }
 
 // =====================================================================
@@ -417,7 +500,14 @@ function confirm_shipment($shipment_id) {
 	if ($pkg_count === 0)
 		return array('success' => false, 'message' => _('Cannot confirm an empty shipment. Add packages first.'));
 
+	begin_transaction();
+	$refusal = shipment_package_refusal($shipment_id, $packages);
+	if ($refusal !== '') {
+		cancel_transaction();
+		return array('success' => false, 'message' => $refusal);
+	}
 	update_wh_operation_status($shipment_id, 'ready');
+	commit_transaction();
 
 	return array('success' => true, 'message' => sprintf(
 		_('Shipment #%d confirmed with %d package(s).'), $shipment_id, $pkg_count
@@ -433,30 +523,44 @@ function confirm_shipment($shipment_id) {
  * @return array Result: ['success' => bool, 'message' => string].
  */
 function ship_shipment($shipment_id, $carrier = '', $tracking = '') {
-	$op = get_wh_operation($shipment_id);
-	if (!$op || $op['op_type'] !== 'ship')
-		return array('success' => false, 'message' => _('Invalid shipment.'));
-
-	if (!in_array($op['op_status'], array('ready', 'in_progress')))
-		return array('success' => false, 'message' => _('Only confirmed shipments can be shipped.'));
-
 	begin_transaction();
 
+	$op = db_fetch(db_query("SELECT * FROM " . TB_PREF . "wh_operations WHERE op_id=" . (int)$shipment_id . " FOR UPDATE", 'could not lock shipment'));
+	if (!$op || $op['op_type'] !== 'ship')
+		$refusal = _('Invalid shipment.');
+	elseif (!in_array($op['op_status'], array('ready', 'in_progress')))
+		$refusal = _('Only confirmed shipments can be shipped.');
+	elseif ($unfinished = get_unfinished_packing($shipment_id))
+		$refusal = sprintf(_('Finish pack operation #%d of this delivery first.'), $unfinished);
+	else
+		$refusal = shipment_package_refusal($shipment_id, $packages);
+	if ($refusal !== '') {
+		cancel_transaction();
+		return array('success' => false, 'message' => $refusal);
+	}
+
 	// Update all packages in this shipment to shipped
-	$packages = get_shipment_packages($shipment_id);
-	$pkg_count = 0;
-	while ($pkg_row = db_fetch($packages)) {
-		$pkg_carrier = !empty($carrier) ? $carrier : '';
-		$pkg_tracking = !empty($tracking) ? $tracking : '';
+	$shipped = array();
+	foreach ($packages as $pkg_row) {
 		try {
-			ship_package((int)$pkg_row['package_id'], $pkg_carrier, $pkg_tracking);
+			$result = ship_package((int)$pkg_row['package_id'], $carrier, $tracking);
 		} catch (DimensionFinancialReferenceWriteException $e) {
 			// The fence has already rolled the whole shipment back.
 			cancel_transaction();
 			return array('success' => false, 'message' => _("The shipment could not be shipped: a package's retained tracking metadata could not be certified."));
 		}
-		$pkg_count++;
+		if (!$result['success']) {
+			cancel_transaction();
+			return $result;
+		}
+		$shipped[] = (int)$pkg_row['package_id'];
+		// The contents may have changed since the package was added.
+		if ($pkg_row['was_added'])
+			warehouse_operation_lines_each($shipment_id, function($ship_line_id) use ($pkg_row) {
+				return "UPDATE " . TB_PREF . "wh_operation_lines SET qty_planned=" . (float)$pkg_row['content_qty'] . " WHERE line_id=" . (int)$ship_line_id;
+			}, 'could not update shipped quantity', ' AND package_id=' . (int)$pkg_row['package_id']);
 	}
+	$pkg_count = count_shipment_packages($shipment_id);
 
 	// Update carrier/tracking if provided
 	if (!empty($carrier) || !empty($tracking)) {
@@ -487,8 +591,12 @@ function ship_shipment($shipment_id, $carrier = '', $tracking = '') {
 
 	// Mark shipment as done
 	update_wh_operation_status($shipment_id, 'done');
+	complete_shipped_deliveries($shipped);
 
-	commit_transaction();
+	if (!commit_transaction()) {
+		cancel_transaction();
+		return array('success' => false, 'message' => _('The shipment could not be shipped.'));
+	}
 
 	return array('success' => true, 'message' => sprintf(
 		_('Shipment #%d shipped with %d package(s).'), $shipment_id, $pkg_count

@@ -78,6 +78,10 @@ function write_sales_delivery(&$delivery,$bo_policy) {
         if (reverse_delivery_warranty_provisions(ST_CUSTDELIVERY, $delivery_no) === false) {
             cancel_transaction(); $delivery->trans_no = $original_trans_no; return -3;
         }
+		$refusal = \Notrinos\Warehouse\DeliveryStock::takeBack($delivery_no);
+		if ($refusal !== '') {
+			cancel_transaction(); $delivery->trans_no = $original_trans_no; display_error($refusal); return -2;
+		}
 		void_stock_move(ST_CUSTDELIVERY, $delivery_no);
 		void_trans_tax_details(ST_CUSTDELIVERY, $delivery_no);
 		delete_comments(ST_CUSTDELIVERY, $delivery_no);
@@ -341,6 +345,12 @@ function adjust_shipping_charge(&$delivery, $trans_no) {
 function void_sales_delivery($type, $type_no, $transactions=true) {
 	if ($transactions)
 		begin_transaction();
+
+	// The goods go back while their stock movements still name the site.
+	$refusal = \Notrinos\Warehouse\DeliveryStock::takeBack($type_no);
+	if ($refusal !== '') {
+		cancel_transaction(); display_error($refusal); return false;
+	}
 
 	hook_db_prevoid($type, $type_no);
 	

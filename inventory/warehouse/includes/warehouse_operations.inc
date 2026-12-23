@@ -468,11 +468,19 @@ function create_operations_from_route($route, $source_doc_type, $source_doc_no, 
 
 		// Add operation lines
 		if ($op_id) {
-			foreach ($normalized_items as $item) {
+			foreach ($normalized_items as $item_index => $item) {
 				$stock_id = $item['stock_id'];
 				$qty = $item['qty'];
 				$std_cost = isset($item['std_cost']) ? $item['std_cost'] : 0;
 				$batch_id = isset($item['batch_id']) ? $item['batch_id'] : null;
+
+				// The first task of a delivery names the bins that the goods were taken from.
+				if ($idx === 0 && $source_doc_type == ST_CUSTDELIVERY && !empty($items[$item_index]['bin_allocations'])) {
+					foreach ($items[$item_index]['bin_allocations'] as $allocation)
+						add_wh_operation_line($op_id, $stock_id, $allocation['qty_to_pick'], 0, $allocation['bin_loc_id'], $to_loc,
+							$allocation['batch_id'], $allocation['serial_id'], null, $std_cost);
+					continue;
+				}
 
 				$line_assignments = array();
 				if (($rule['operation_type'] === 'putaway' && !$to_loc)
@@ -2947,103 +2955,15 @@ function process_supp_credit_tracking($entered_grn, $transno, $date_, $location,
 }
 
 /**
- * Process GRN removal serial/batch tracking: reverses serial/batch records
- * when uninvoiced GRN quantities are removed.
+ * Take a removed goods receipt quantity out of the warehouse: open putaway, bins, serial numbers and lots.
  *
  * Called from remove_not_invoice_item() in invoice_db.inc.
  *
  * @param array $grn_item  The GRN item row (from get_grn_item_detail)
  * @param array $grn       The GRN batch row
  * @param float $qty       Quantity being removed (negative)
+ * @return string Refusal, or an empty string
  */
 function process_grn_removal_tracking($grn_item, $grn, $qty) {
-	$root = dirname(dirname(dirname(__FILE__))); // → inventory/
-	include_once($root . '/includes/db/serial_batch_db.inc');
-	include_once($root . '/includes/db/serial_numbers_db.inc');
-	include_once($root . '/includes/db/stock_batches_db.inc');
-
-	$stock_id = $grn_item['item_code'];
-	$location = $grn['loc_code'];
-	$abs_qty = abs($qty);
-	$date_ = sql2date($grn['delivery_date']);
-	$tracking_mode = get_item_tracking_mode($stock_id);
-
-	if ($tracking_mode === 'none')
-		return;
-
-	// --- Serial Removal ---
-	if (item_has_serial_tracking($stock_id)) {
-		$serial_ids = array();
-		if (function_exists('get_grn_serial_ids_from_json'))
-			$serial_ids = get_grn_serial_ids_from_json($grn_item['serial_numbers_json'], $stock_id);
-
-		if (!empty($serial_ids) && is_array($serial_ids)) {
-			$removed = 0;
-			foreach ($serial_ids as $sid) {
-				if ($removed >= $abs_qty) break;
-				$sid = (int)$sid;
-				$serial = get_serial_number($sid);
-				if (!$serial || $serial['status'] !== 'available') continue;
-
-				update_serial_status(
-					$sid,
-					'scrapped',
-					ST_SUPPRECEIVE,
-					$grn_item['grn_batch_id'],
-					$location,
-					'',
-					$date_,
-					'',
-					sprintf(_('Removed via GRN removal (GRN #%d)'), $grn_item['grn_batch_id'])
-				);
-
-				// Remove from bin stock if WMS
-				$wms_settings = get_wms_location_settings($location);
-				if ($wms_settings && !empty($serial['wh_loc_id'])) {
-					update_bin_stock($serial['wh_loc_id'], $stock_id, -1,
-						!empty($serial['batch_id']) ? (int)$serial['batch_id'] : null,
-						$sid);
-				}
-				$removed++;
-			}
-		}
-	}
-
-	// --- Batch Removal ---
-	if (item_has_batch_tracking($stock_id)) {
-		$batch_id = isset($grn_item['batch_id']) ? (int)$grn_item['batch_id'] : 0;
-
-		if ($batch_id > 0) {
-			add_batch_movement(
-				$batch_id,
-				ST_SUPPRECEIVE,
-				$grn_item['grn_batch_id'],
-				$location,
-				null,
-				-$abs_qty,
-				$date_,
-				'',
-				sprintf(_('Removed via GRN removal (GRN #%d)'), $grn_item['grn_batch_id'])
-			);
-
-			// Update bin stock if WMS
-			$wms_settings = get_wms_location_settings($location);
-			if ($wms_settings) {
-				$sql = "SELECT bs.wh_loc_id, bs.qty_available FROM " . TB_PREF . "wh_bin_stock bs "
-					. "INNER JOIN " . TB_PREF . "wh_locations wl ON wl.loc_id = bs.wh_loc_id "
-					. "WHERE bs.stock_id = " . db_escape($stock_id)
-					. " AND bs.batch_id = " . (int)$batch_id
-					. " AND bs.qty_available > 0"
-					. " ORDER BY bs.id ASC";
-				$bin_result = db_query($sql, 'could not get batch bin stock');
-				$remaining = $abs_qty;
-				while ($bin_row = db_fetch($bin_result)) {
-					if ($remaining <= 0) break;
-					$deduct = min($remaining, (float)$bin_row['qty_available']);
-					update_bin_stock($bin_row['wh_loc_id'], $stock_id, -$deduct, $batch_id, null);
-					$remaining -= $deduct;
-				}
-			}
-		}
-	}
+	return \Notrinos\Warehouse\ReceiptStock::remove($grn_item, $grn, abs($qty));
 }

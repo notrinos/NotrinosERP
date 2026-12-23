@@ -509,6 +509,13 @@ function reject_transfer_order($transfer_id)
     return false;
 }
 
+/** Goods of a transfer order line, as TransferBins expects them. */
+function transfer_order_line_goods($line, $quantity)
+{
+	return array('stock_id' => $line['stock_id'], 'quantity' => (float)$quantity, 'batch_id' => $line['batch_id'] ? (int)$line['batch_id'] : null,
+		'serial_ids' => $line['serial_id'] ? array((int)$line['serial_id']) : array());
+}
+
 /**
  * Ship a transfer order: creates stock moves (out from source),
  * updates serial/batch statuses, marks as shipped/in_transit.
@@ -563,6 +570,7 @@ function ship_transfer_order($transfer_id, $ship_date) {
 	$lines = get_transfer_order_lines($identity);
     if (!$lines) { cancel_transaction(); return false; }
 
+	$unassigned = array(); // Lines without a bin leave whatever bins their goods are in.
 	while ($line = db_fetch($lines)) {
 		$qty = $line['qty_requested'];
 		$stock_id = $line['stock_id'];
@@ -644,8 +652,11 @@ function ship_transfer_order($transfer_id, $ship_date) {
 				$line['batch_id'] ? (int)$line['batch_id'] : null,
 				$line['serial_id'] ? (int)$line['serial_id'] : null
 			);
-		}
+		} elseif (!$line['from_bin_id'])
+			$unassigned[] = transfer_order_line_goods($line, $qty);
 	}
+	$refusal = \Notrinos\Warehouse\TransferBins::leave($transfer_trans_no, $order['from_loc_code'], $order['to_loc_code'], $unassigned);
+	if ($refusal !== '') { cancel_transaction(); display_error($refusal); return false; }
 
 	// Update order status
 	$sql = "UPDATE " . TB_PREF . "wh_transfer_orders SET "
@@ -787,6 +798,7 @@ function receive_transfer_order($transfer_id, $recv_date, $received = array(), $
 
 	$lines = get_transfer_order_lines($identity);
     if (!$lines) { cancel_transaction(); return $result; }
+	$unassigned = array(); // Lines without a bin wait for putaway.
 	while ($line = db_fetch($lines)) {
 		$line_id = (int)$line['line_id'];
 		$qty_shipped = (float)$line['qty_shipped'];
@@ -908,12 +920,15 @@ function receive_transfer_order($transfer_id, $recv_date, $received = array(), $
 				$line['serial_id'] ? (int)$line['serial_id'] : null,
 				$expiry
 			);
-		}
+		} elseif (!$line['to_bin_id'])
+			$unassigned[] = transfer_order_line_goods($line, $qty_recv);
 
 		// Check for shortage (partial receipt)
 		$shortage = round($qty_shipped - $new_recv, 4);
         if ($shortage > 0) $has_shortage = true;
 	}
+	$refusal = \Notrinos\Warehouse\TransferBins::arrive($transfer_trans_no, $order['from_loc_code'], $order['to_loc_code'], $unassigned);
+	if ($refusal !== '') { cancel_transaction(); $result['message'] = $refusal; return $result; }
 
     if (!$has_shortage) {
 	// Mark order as received

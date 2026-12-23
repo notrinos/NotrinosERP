@@ -323,6 +323,28 @@ function get_wh_operation_lines($op_id) {
 }
 
 /**
+ * SQL condition for the operations of one warehouse.
+ *
+ * Most tasks of a delivery or receipt name their bins on the lines only, and a shipment created on Shipping Management
+ * names its warehouse in its custom data. A task without any bin belongs to the site of its source document.
+ *
+ * @param string $warehouse_loc_code Warehouse location code
+ * @param string $operation Alias of wh_operations in the query
+ * @return string
+ */
+function get_wh_operation_warehouse_condition($warehouse_loc_code, $operation = 'op') {
+	$warehouse = db_escape($warehouse_loc_code);
+	$bins = "SELECT loc_id FROM " . TB_PREF . "wh_locations WHERE warehouse_loc_code=" . $warehouse;
+	return "(" . $operation . ".from_loc_id IN (" . $bins . ") OR " . $operation . ".to_loc_id IN (" . $bins . ")"
+		. " OR EXISTS (SELECT 1 FROM " . TB_PREF . "wh_operation_lines wl WHERE wl.op_id=" . $operation . ".op_id"
+		. " AND (wl.from_loc_id IN (" . $bins . ") OR wl.to_loc_id IN (" . $bins . ")))"
+		. " OR (" . $operation . ".op_type='ship' AND CASE WHEN JSON_VALID(" . $operation . ".custom_data) THEN "
+		. "JSON_UNQUOTE(JSON_EXTRACT(" . $operation . ".custom_data, '$.warehouse')) END=" . $warehouse . ")"
+		. " OR (" . $operation . ".source_doc_type IN (" . ST_CUSTDELIVERY . "," . ST_SUPPRECEIVE . ") AND EXISTS (SELECT 1 FROM " . TB_PREF . "stock_moves sm"
+		. " WHERE sm.type=" . $operation . ".source_doc_type AND sm.trans_no=" . $operation . ".source_doc_no AND sm.loc_code=" . $warehouse . ")))";
+}
+
+/**
  * Get operations filtered by various criteria.
  *
  * @param array $filters Associative array of filter criteria:
@@ -368,16 +390,8 @@ function get_wh_operations_filtered($filters = array(), $limit = 50, $offset = 0
 	if (!empty($filters['to_date']))
 		$where[] = "op.created_at <= " . db_escape($filters['to_date'] . ' 23:59:59');
 
-	// Filter by warehouse: operations where from/to bin belongs to a specific warehouse
 	if (!empty($filters['warehouse_loc_code'])) {
-		$warehouse = db_escape($filters['warehouse_loc_code']);
-		$bins = "SELECT loc_id FROM " . TB_PREF . "wh_locations WHERE warehouse_loc_code=" . $warehouse;
-		$location = "op.from_loc_id IN (" . $bins . ") OR op.to_loc_id IN (" . $bins . ")";
-		// Shipping Management also creates standalone shipments without source or destination bins.
-		if (!empty($filters['include_shipment_warehouse']))
-			$location .= " OR (op.op_type='ship' AND CASE WHEN JSON_VALID(op.custom_data) THEN "
-				. "JSON_UNQUOTE(JSON_EXTRACT(op.custom_data, '$.warehouse')) END=" . $warehouse . ")";
-		$where[] = "(" . $location . ")";
+		$where[] = get_wh_operation_warehouse_condition($filters['warehouse_loc_code']);
 	}
 
 	// Exclude cancelled by default unless explicitly requested
@@ -411,31 +425,29 @@ function count_wh_operations_filtered($filters = array()) {
 	if (!empty($filters['op_type'])) {
 		if (is_array($filters['op_type'])) {
 			$escaped = array_map('db_escape', $filters['op_type']);
-			$where[] = "op_type IN (" . implode(',', $escaped) . ")";
+			$where[] = "op.op_type IN (" . implode(',', $escaped) . ")";
 		} else {
-			$where[] = "op_type=" . db_escape($filters['op_type']);
+			$where[] = "op.op_type=" . db_escape($filters['op_type']);
 		}
 	}
 	if (!empty($filters['op_status'])) {
 		if (is_array($filters['op_status'])) {
 			$escaped = array_map('db_escape', $filters['op_status']);
-			$where[] = "op_status IN (" . implode(',', $escaped) . ")";
+			$where[] = "op.op_status IN (" . implode(',', $escaped) . ")";
 		} else {
-			$where[] = "op_status=" . db_escape($filters['op_status']);
+			$where[] = "op.op_status=" . db_escape($filters['op_status']);
 		}
 	}
 	if (!empty($filters['source_doc_type']))
-		$where[] = "source_doc_type=" . db_escape($filters['source_doc_type']);
+		$where[] = "op.source_doc_type=" . db_escape($filters['source_doc_type']);
 
-	if (!empty($filters['warehouse_loc_code'])) {
-		$where[] = "(from_loc_id IN (SELECT loc_id FROM " . TB_PREF . "wh_locations WHERE warehouse_loc_code=" . db_escape($filters['warehouse_loc_code']) . ")"
-			. " OR to_loc_id IN (SELECT loc_id FROM " . TB_PREF . "wh_locations WHERE warehouse_loc_code=" . db_escape($filters['warehouse_loc_code']) . "))";
-	}
+	if (!empty($filters['warehouse_loc_code']))
+		$where[] = get_wh_operation_warehouse_condition($filters['warehouse_loc_code']);
 
 	if (!isset($filters['include_cancelled']) || !$filters['include_cancelled'])
-		$where[] = "op_status <> 'cancelled'";
+		$where[] = "op.op_status <> 'cancelled'";
 
-	$sql = "SELECT COUNT(*) FROM " . TB_PREF . "wh_operations WHERE " . implode(' AND ', $where);
+	$sql = "SELECT COUNT(*) FROM " . TB_PREF . "wh_operations op WHERE " . implode(' AND ', $where);
 	$result = db_query($sql, 'could not count operations');
 	$row = db_fetch_row($result);
 	return (int)$row[0];
@@ -497,10 +509,8 @@ function get_pending_inbound_operations($warehouse_loc_code = null, $limit = 50)
 		"op.op_status IN ('ready', 'in_progress')"
 	);
 
-	if ($warehouse_loc_code) {
-		$where[] = "(op.from_loc_id IN (SELECT loc_id FROM " . TB_PREF . "wh_locations WHERE warehouse_loc_code=" . db_escape($warehouse_loc_code) . ")"
-			. " OR op.to_loc_id IN (SELECT loc_id FROM " . TB_PREF . "wh_locations WHERE warehouse_loc_code=" . db_escape($warehouse_loc_code) . "))";
-	}
+	if ($warehouse_loc_code)
+		$where[] = get_wh_operation_warehouse_condition($warehouse_loc_code);
 
 	$sql = "SELECT op.*,
 			fl.loc_name AS from_loc_name,
@@ -528,13 +538,11 @@ function get_pending_inbound_operations($warehouse_loc_code = null, $limit = 50)
 function get_inbound_operation_summary($warehouse_loc_code = null) {
 	$where = array("op_type IN ('receipt', 'quality_check', 'putaway')");
 
-	if ($warehouse_loc_code) {
-		$where[] = "(from_loc_id IN (SELECT loc_id FROM " . TB_PREF . "wh_locations WHERE warehouse_loc_code=" . db_escape($warehouse_loc_code) . ")"
-			. " OR to_loc_id IN (SELECT loc_id FROM " . TB_PREF . "wh_locations WHERE warehouse_loc_code=" . db_escape($warehouse_loc_code) . "))";
-	}
+	if ($warehouse_loc_code)
+		$where[] = get_wh_operation_warehouse_condition($warehouse_loc_code);
 
 	$sql = "SELECT op_status, op_type, COUNT(*) AS cnt
-		FROM " . TB_PREF . "wh_operations
+		FROM " . TB_PREF . "wh_operations op
 		WHERE " . implode(' AND ', $where)
 		. " GROUP BY op_status, op_type";
 	$result = db_query($sql, 'could not get inbound summary');
