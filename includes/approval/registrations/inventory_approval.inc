@@ -92,6 +92,17 @@ ApprovalWorkflow::registerTransactionType(ST_WH_CYCLE_COUNT, array(
 	'edit_url'       => 'inventory/warehouse/cycle_counts.php',
 ));
 
+// The request cannot be edited: the requester cancels it and sends a new one from the campaign.
+ApprovalWorkflow::registerTransactionType(ST_RECALL_OUTCOME, array(
+	'action_validator' => 'validate_recall_outcome_request',
+	'independent_approval' => true,
+	'label'          => _('Recall Outcome'),
+	'application'    => 'stock',
+	'executor'       => 'execute_approved_recall_outcomes',
+	'amount_getter'  => 'get_recall_outcome_draft_amount',
+	'draft_renderer' => 'render_recall_outcome_draft',
+));
+
 // =====================================================
 // EXECUTOR CALLBACKS
 // =====================================================
@@ -169,6 +180,37 @@ function execute_approved_inventory_transfer($draft_data, $reserved_trans_no, $d
 	);
 
 	return $trans_no;
+}
+
+/**
+ * Check who may act on a recall outcome request.
+ *
+ * @param string     $action   Workflow action
+ * @param array      $data     Decoded draft data
+ * @param array|null $draft    Approval draft
+ * @param array      $actor    user_id and role_id of the person acting
+ * @param string     $comments Comments
+ * @return bool
+ */
+function validate_recall_outcome_request($action, $data, $draft, $actor, $comments)
+{
+	return \Notrinos\Inventory\RecallOutcomes::validate($action, $data, $draft, $actor, $comments);
+}
+
+/**
+ * Apply approved recall outcomes.
+ *
+ * @param array $draft_data Decoded JSON draft data
+ * @param int   $reserved_trans_no Reserved transaction number
+ * @param int   $draft_id Approval draft ID
+ * @return int|false
+ */
+function execute_approved_recall_outcomes($draft_data, $reserved_trans_no, $draft_id)
+{
+	global $path_to_root;
+	include_once($path_to_root . '/inventory/includes/inventory_db.inc');
+
+	return \Notrinos\Inventory\RecallOutcomes::apply($draft_data);
 }
 
 /**
@@ -268,6 +310,12 @@ function execute_approved_warehouse_scrap_entry($draft_data, $reserved_trans_no,
 
 	if ($stock_id === '' || $qty <= 0 || $loc_code === '' || $date_ === '' || $reason_code === '')
 		return false;
+
+	// Damaged units of a completed return are checked against the return line again.
+	if (!empty($draft_data['return_line_id']))
+		return \Notrinos\Warehouse\DamagedReturns::scrap((int)$draft_data['return_line_id'], $qty, $date_,
+			isset($draft_data['reason_detail']) ? $draft_data['reason_detail'] : '', $approved_by,
+			warehouse_scrap_classification_carriers($draft_data, $draft_id));
 
 	return add_scrap_entry(
 		$stock_id,
@@ -665,6 +713,54 @@ function render_warehouse_transfer_order_draft($draft_data)
 	}
 
 	return $html;
+}
+
+/**
+ * Book value of the goods in a recall outcome request. The value is fixed when the request is made.
+ *
+ * @param array $draft_data
+ * @return float
+ */
+function get_recall_outcome_draft_amount($draft_data)
+{
+	$quantity = 0;
+	foreach (isset($draft_data['items']) && is_array($draft_data['items']) ? $draft_data['items'] : array() as $item)
+		$quantity += (float)$item['quantity'];
+
+	return $quantity * (isset($draft_data['stock_id']) ? (float)get_unit_cost($draft_data['stock_id']) : 0);
+}
+
+/**
+ * Render recall outcome request details.
+ *
+ * @param array $draft_data
+ * @return string
+ */
+function render_recall_outcome_draft($draft_data)
+{
+	global $path_to_root;
+	include_once($path_to_root . '/inventory/includes/db/warranty_recall_db.inc');
+
+	$html = '<table class="tablestyle" width="100%">';
+	$html .= '<tr><th>' . _('Recall Campaign') . '</th><td>' . htmlspecialchars($draft_data['reference'] . ' ' . $draft_data['title']) . '</td>';
+	$html .= '<th>' . _('Item') . '</th><td>' . htmlspecialchars($draft_data['stock_id']) . '</td></tr>';
+	$html .= '<tr><th>' . _('Reason') . '</th><td colspan="3">' . nl2br(htmlspecialchars($draft_data['reason'])) . '</td></tr></table>';
+	$names = array();
+	$items = get_recall_items($draft_data['recall_id']);
+	while ($item = db_fetch($items))
+		$names[(int)$item['id']] = $item;
+	$html .= '<br><table class="tablestyle" width="100%"><tr><th>#</th><th>' . _('Serial No') . '</th><th>' . _('Batch No') . '</th><th>'
+		. _('Customer') . '</th><th>' . _('Quantity on site') . '</th><th>' . _('Outcome') . '</th></tr>';
+	foreach ($draft_data['items'] as $line) {
+		$item = isset($names[(int)$line['item_id']]) ? $names[(int)$line['item_id']] : array();
+		$html .= '<tr><td>' . (int)$line['item_id'] . '</td>';
+		foreach (array('serial_no', 'batch_no', 'customer_name') as $field)
+			$html .= '<td>' . htmlspecialchars(isset($item[$field]) ? $item[$field] : '') . '</td>';
+		$html .= '<td align="right">' . ($line['quantity'] ? number_format2($line['quantity'], user_qty_dec()) : '') . '</td>'
+			. '<td><b>' . htmlspecialchars($line['outcome_label']) . '</b></td></tr>';
+	}
+
+	return $html . '</table>';
 }
 
 /**

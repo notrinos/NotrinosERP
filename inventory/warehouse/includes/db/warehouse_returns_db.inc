@@ -727,14 +727,17 @@ function receive_return_order($return_id, $date_ = null, $quarantine_bin = 0) {
 					update_serial_status($line['serial_id'], 'returned', ST_INVADJUST, $adj_id,
 						null, $order['warehouse_loc_code'], $date_, $ref, _('Customer return received'));
 				}
+				// Record the quarantine bin so that the unit can be moved or scrapped from it.
+				if ($line['to_bin_id'] && function_exists('update_serial_bin'))
+					update_serial_bin($line['serial_id'], $line['to_bin_id']);
 			}
 
 			// Log batch movement
 			if ($line['batch_id']) {
 				include_once($path_to_root . '/inventory/includes/db/stock_batches_db.inc');
 				if (function_exists('add_batch_movement')) {
-					add_batch_movement($line['batch_id'], 'return', ST_INVADJUST, $adj_id,
-						null, $order['warehouse_loc_code'], $qty, _('Customer return received'));
+					add_batch_movement($line['batch_id'], ST_INVADJUST, $adj_id, $order['warehouse_loc_code'],
+						$line['to_bin_id'] ?: null, $qty, $date_, $ref, _('Customer return received'));
 				}
 			}
 
@@ -903,6 +906,7 @@ function mark_return_inspected($return_id) {
  *   - qty_good: restock (move to available bin, update serial to 'available')
  *   - qty_damaged: keep in quarantine for refurbishment
  *   - qty_scrap: create scrap entry (negative stock move + GL)
+ * The lines of a supplier return leave stock, bin, serial and lot, and their value leaves inventory.
  *
  * @param int    $return_id Return order ID
  * @param string $date_     Completion date (display format)
@@ -929,6 +933,8 @@ function complete_return_order($return_id, $date_ = null) {
 		cancel_transaction();
 		return false;
 	}
+	if (!function_exists('add_scrap_entry'))
+		require_once $path_to_root.'/inventory/warehouse/includes/db/warehouse_scrap_db.inc';
 	while ($line = db_fetch($lines)) {
 		$error_message = '';
 		if (!validate_return_line_quantities($line['line_id'], $line['qty_good'], $line['qty_damaged'], $line['qty_scrap'], true, $error_message)) {
@@ -936,14 +942,29 @@ function complete_return_order($return_id, $date_ = null) {
 			return false;
 		}
 
+		if ($line['serial_id'] || $line['batch_id']) {
+			require_once $path_to_root.'/inventory/includes/db/serial_batch_db.inc';
+			if ($order['return_type'] === 'customer' && $line['qty_good'] > 0 && recall_blocks_restock($line['serial_id'], $line['batch_id'], $order['customer_id'])) {
+				cancel_transaction();
+				display_error(_('These goods are recalled and cannot go back into stock. Record them as damaged so that they stay in quarantine until the recall decides.'));
+				return false;
+			}
+			if ($order['return_type'] !== 'customer' && tracking_has_open_recall($line['serial_id'], $line['batch_id'])) {
+				cancel_transaction();
+				display_error(_('These goods are recalled. Request the outcome Return to supplier on the recall first.'));
+				return false;
+			}
+		}
+		// Goods for the supplier are not received or routed here. They leave below, as a whole line.
+		if ($order['return_type'] !== 'customer')
+			continue;
+
 		// Dispose of the inspected share before making any remaining goods available.
 		if ($line['qty_scrap'] > 0) {
 			if ($order['return_type'] === 'customer' && $order['status'] !== 'inspected') {
 				cancel_transaction();
 				return false;
 			}
-			if (!function_exists('add_scrap_entry'))
-				require_once $path_to_root.'/inventory/warehouse/includes/db/warehouse_scrap_db.inc';
 			// A refused scrap entry has already rolled the whole processing back; throw so
 			// the remaining steps never run outside a transaction.
 			add_scrap_entry(
@@ -978,9 +999,9 @@ function complete_return_order($return_id, $date_ = null) {
 			if ($line['batch_id']) {
 				include_once($path_to_root . '/inventory/includes/db/stock_batches_db.inc');
 				if (function_exists('add_batch_movement')) {
-					add_batch_movement($line['batch_id'], 'return', 0, 0,
-						null, $order['warehouse_loc_code'], $line['qty_good'],
-						_('Restocked from return order RO#') . $order['return_no']);
+					// The receipt already added the goods to the lot. Record the release without a second quantity.
+					add_batch_movement($line['batch_id'], 0, 0, $order['warehouse_loc_code'], $line['to_bin_id'] ?: null, 0,
+						$date_, '', _('Restocked from return order RO#') . $order['return_no']);
 				}
 			}
 			// Update bin stock status to available
@@ -1001,8 +1022,8 @@ function complete_return_order($return_id, $date_ = null) {
 			}
 		}
 
-		// Handle qty_damaged — keep in quarantine area (no stock move needed; already in quarantine from receive)
-		// A separate refurbishment workflow could be added later.
+		// Damaged units stay in quarantine. The completed return offers Scrap and Restock After Repair for them
+		// (Notrinos\Warehouse\DamagedReturns).
 	}
 
 	// For supplier returns, create negative stock moves (shipping items back)
@@ -1018,6 +1039,13 @@ function complete_return_order($return_id, $date_ = null) {
 		foreach ($return_rows as $line_index => $line) {
 			$qty = $line['qty_expected'];
 			$cost = get_unit_cost($line['stock_id']);
+			$source = \Notrinos\Warehouse\SupplierReturns::lockSource($order, $line);
+			if (!$source || !scrap_stock_is_available($line['stock_id'], $order['warehouse_loc_code'], $date_, $qty)) {
+				cancel_transaction();
+				if ($source)
+					display_error(_('Insufficient stock at this warehouse for the return date and quantity.'));
+				return false;
+			}
 
 			update_average_material_cost(null, $line['stock_id'], $cost, -$qty, $date_);
 
@@ -1026,22 +1054,11 @@ function complete_return_order($return_id, $date_ = null) {
 			if ($line['batch_id']) $extended['batch_id'] = $line['batch_id'];
 			if ($line['to_bin_id']) $extended['from_bin_id'] = $line['to_bin_id'];
 
-			add_stock_move_extended(ST_INVADJUST, $line['stock_id'], $adj_id,
+			$stock_move_id = add_stock_move_extended(ST_INVADJUST, $line['stock_id'], $adj_id,
 				$order['warehouse_loc_code'], $date_, $ref, -$qty, $cost, 0, $extended);
+			\Notrinos\Warehouse\SupplierReturns::record($order, $line, $source, $adj_id, $date_, $ref, $stock_move_id);
 
-			// Update bin stock
-			if ($line['to_bin_id']) {
-				$wh_ops_path = $path_to_root . '/inventory/warehouse/includes/warehouse_operations.inc';
-				if (file_exists($wh_ops_path)) {
-					include_once($wh_ops_path);
-				}
-				if (function_exists('update_bin_stock')) {
-					update_bin_stock($line['to_bin_id'], $line['stock_id'], -$qty,
-						$line['batch_id'], $line['serial_id']);
-				}
-			}
-
-			// GL: debit purchase returns account, credit inventory
+			// GL: debit adjustment account, credit inventory
 			$stock_gl_codes = inventory_event_classification_apply_pair(get_stock_gl_code($line['stock_id']), $captured, $line_index);
 			$value = round2($cost * $qty, user_price_dec());
 			if ($value > 0) {
@@ -1049,11 +1066,11 @@ function complete_return_order($return_id, $date_ = null) {
 				add_gl_trans_std_cost(ST_INVADJUST, $adj_id, $date_,
 					$stock_gl_codes['adjustment_account'],
 					$stock_gl_codes['dimension_id'], $stock_gl_codes['dimension2_id'],
-					$gl_memo, -$value);
+					$gl_memo, $value);
 				add_gl_trans_std_cost(ST_INVADJUST, $adj_id, $date_,
 					$stock_gl_codes['inventory_account'],
 					$stock_gl_codes['dimension_id'], $stock_gl_codes['dimension2_id'],
-					$gl_memo, $value);
+					$gl_memo, -$value);
 			}
 		}
 

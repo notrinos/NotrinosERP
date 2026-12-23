@@ -37,9 +37,11 @@ final class MaterialPurchaseReceipts
 			dimension_financial_reference_failure();
 		$request = $requests[0];
 		$id = (int)$request['request_id'];
+		// Nobody waits for the goods any more. The delivery itself is still valid.
+		if ($request['status'] === 'cancelled')
+			return;
 		if ($request['request_type'] !== 'purchase'
-			|| !in_array($request['status'], array('ordered','fulfilled'), true)
-			|| $request['warehouse_loc_code'] !== $header['into_stock_location'])
+			|| !in_array($request['status'], array('ordered','fulfilled'), true))
 			dimension_financial_reference_failure();
 		if ($pair) {
 			self::reconcilePairedRequest($pair, $request, $number);
@@ -50,7 +52,14 @@ final class MaterialPurchaseReceipts
 		$history = material_core_history($id);
 		$lines = db_query_rows('SELECT * FROM '.TB_PREF.'wh_material_request_lines WHERE request_id='.$id.' ORDER BY line_id FOR UPDATE');
 		$details = db_query_rows('SELECT * FROM '.TB_PREF.'purch_order_details WHERE order_no='.$number.' ORDER BY po_detail_item FOR UPDATE');
-		if (!$history || !$history['drafts'] || !$history['actions'] || !$lines || !$details || count($details) !== count($lines))
+		if (!$history)
+			dimension_financial_reference_failure();
+		// Requests approved before the signed approval record existed have no evidence to compare.
+		// Accept the delivery and leave their progress as it is.
+		if (!self::hasSignedApproval($history))
+			return;
+		if ($request['warehouse_loc_code'] !== $header['into_stock_location']
+			|| !$lines || !$details || count($details) !== count($lines))
 			dimension_financial_reference_failure();
 
 		// Verify the reviewed demand, including repeated SKUs, before deriving progress.
@@ -87,23 +96,39 @@ final class MaterialPurchaseReceipts
 		self::updateProgress($request, $lines, $details);
 	}
 
+	/** Tell a request from before the signed record apart from one whose record no longer matches. */
+	private static function hasSignedApproval($history)
+	{
+		$service = get_approval_workflow_service();
+		foreach ($history['drafts'] as $draft)
+			if (!empty($service->decodeStoredDraftData($draft['draft_data'])['material_source_sha256']))
+				return true;
+		foreach ($history['actions'] as $action)
+			if (isset($service->decodeStoredDraftData($action['draft_data_snapshot'])['schema']))
+				return true;
+		return false;
+	}
+
 	/** Use the signed-off requisition quantities and exact PO source revisions, even for repeated items. */
 	private static function reconcilePairedRequest($pair, $request, $number)
 	{
 		require_once __DIR__.'/../../purchasing/includes/db/purchasing_classification_db.inc';
 		$id = (int)$request['request_id'];
 		$requisition = (int)$pair['id'];
-		if ((int)$pair['material_request_id'] !== $id || (int)$request['linked_doc_type'] !== ST_PURCHORDER
-			|| $pair['location'] !== $request['warehouse_loc_code'] || !$pair['approved_by']
-			|| $pair['approved_by'] !== $request['approved_by']
-			|| !in_array($pair['status'], array('partially_ordered','ordered'), true))
-			dimension_financial_reference_failure();
 		$draft = db_query_single_row('SELECT d.draft_data FROM '.TB_PREF.'approval_drafts d JOIN '
 			.TB_PREF."approval_actions a ON a.draft_id=d.id AND a.action_type='approve' AND a.level=d.current_level"
 			.' WHERE d.trans_type='.ST_PURCHREQUISITION.' AND d.approved_trans_no='.$requisition
 			.' AND d.status='.APPROVAL_STATUS_APPROVED.' AND a.user_id='.(int)$pair['approved_by']
 			.' AND d.submitted_by<>a.user_id FOR UPDATE');
 		$data = $draft ? get_approval_workflow_service()->decodeStoredDraftData($draft['draft_data']) : null;
+		// A requisition approved before the signed source existed cannot be compared. See hasSignedApproval().
+		if (empty($data['requisition_source_sha256']))
+			return;
+		if ((int)$pair['material_request_id'] !== $id || (int)$request['linked_doc_type'] !== ST_PURCHORDER
+			|| $pair['location'] !== $request['warehouse_loc_code'] || !$pair['approved_by']
+			|| $pair['approved_by'] !== $request['approved_by']
+			|| !in_array($pair['status'], array('partially_ordered','ordered'), true))
+			dimension_financial_reference_failure();
 		$lines = db_query_rows('SELECT * FROM '.TB_PREF.'wh_material_request_lines WHERE request_id='.$id.' ORDER BY line_id FOR UPDATE');
 		$orders = db_query_rows('SELECT * FROM '.TB_PREF.'purch_requisition_lines WHERE requisition_id='.$requisition.' ORDER BY id FOR UPDATE');
 		if (!$lines || !$orders || (int)($data['requisition_id'] ?? 0) !== $requisition
@@ -181,6 +206,8 @@ final class MaterialPurchaseReceipts
 			}
 			$detail = $details[$index];
 			$number = (int)$detail['order_no'];
+			if ($detail['quantity_ordered'] - $line['qty_requested'] > 0.00000001)
+				dimension_financial_reference_failure();
 			$received = 0;
 			$items = db_query_rows('SELECT i.item_code,i.qty_recd,g.purch_order_no,g.supplier_id,g.loc_code FROM '
 				.TB_PREF.'grn_items i JOIN '.TB_PREF.'grn_batch g ON g.id=i.grn_batch_id WHERE i.po_detail_item='

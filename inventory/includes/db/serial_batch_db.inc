@@ -668,20 +668,67 @@ function get_transfer_batches($trans_no, $stock_id)
 	return db_query($batch_sql, 'could not get transfer batches');
 }
 
-/** Check the current campaign, including older executions with no physical hold. */
+/**
+ * Check the current campaign, including older executions with no physical hold. An item with an approved outcome no
+ * longer counts. A lot on site waits for its own item; the items of its customers count only when it has none.
+ */
 function tracking_has_open_recall($serial_id, $batch_id)
 {
 	$matches = array();
 	if ($serial_id)
 		$matches[] = 'i.serial_id='.(int)$serial_id;
 	if ($batch_id)
-		$matches[] = '(i.serial_id IS NULL AND i.batch_id='.(int)$batch_id.')';
+		$matches[] = '(i.serial_id IS NULL AND i.batch_id='.(int)$batch_id.' AND (i.customer_id IS NULL OR NOT EXISTS (SELECT s.id FROM '
+			.TB_PREF.'recall_items s WHERE s.recall_id=i.recall_id AND s.batch_id=i.batch_id AND s.serial_id IS NULL AND s.customer_id IS NULL)))';
 	if (!$matches)
 		return false;
 	$sql = "SELECT i.id FROM ".TB_PREF."recall_items i JOIN ".TB_PREF."recall_campaigns c ON c.id=i.recall_id
-		WHERE c.status IN ('active','in_progress') AND (".implode(' OR ', $matches).") LIMIT 1 FOR UPDATE";
+		WHERE c.status IN ('active','in_progress')
+		AND i.status NOT IN ('released','scrapped','supplier_return','repaired','replaced','refunded','unreachable') AND (".implode(' OR ', $matches).") LIMIT 1 FOR UPDATE";
 	$rows = db_query($sql, 'could not check recall holds');
 	return !$rows || db_num_rows($rows) > 0;
+}
+
+/**
+ * Whether goods released from a recall still wait for their inspection or failed it. Nobody can edit them back into use.
+ *
+ * @param int|null $serial_id Serial ID
+ * @param int|null $batch_id Lot ID, for lots without serials
+ * @return bool
+ */
+function recall_release_not_passed($serial_id, $batch_id)
+{
+	$row = db_fetch(db_query("SELECT SUM(result='pending') AS pending,SUM(accepted_qty) AS accepted,COUNT(*) AS checks FROM ".TB_PREF."quality_inspections
+		WHERE inspection_type='recall' AND trans_no=(SELECT MAX(trans_no) FROM ".TB_PREF."quality_inspections WHERE inspection_type='recall' AND "
+		.($serial_id ? 'serial_id='.(int)$serial_id : 'serial_id IS NULL AND batch_id='.(int)$batch_id).")", 'could not check recall inspections'));
+	return $row && $row['checks'] > 0 && ($row['pending'] > 0 || $row['accepted'] <= 0);
+}
+
+/**
+ * Whether a customer return may not put goods back into available stock because of a recall.
+ *
+ * @param int|null $serial_id   Serial ID
+ * @param int|null $batch_id    Lot ID
+ * @param int      $customer_id Customer of the return
+ * @return bool
+ */
+function recall_blocks_restock($serial_id, $batch_id, $customer_id)
+{
+	if (!$serial_id && !$batch_id)
+		return false;
+	if (tracking_has_open_recall($serial_id, $batch_id))
+		return true;
+	$held = db_query($serial_id
+		? "SELECT id FROM ".TB_PREF."serial_numbers WHERE status='recalled' AND id=".(int)$serial_id
+		: "SELECT id FROM ".TB_PREF."stock_batches WHERE status='recalled' AND id=".(int)$batch_id, 'could not check recall hold');
+	if (db_num_rows($held))
+		return true;
+	if ($serial_id)
+		return false;
+	$open = db_query("SELECT i.id FROM ".TB_PREF."recall_items i JOIN ".TB_PREF."recall_campaigns c ON c.id=i.recall_id
+		WHERE c.status IN ('active','in_progress') AND i.serial_id IS NULL AND i.batch_id=".(int)$batch_id." AND i.customer_id=".(int)$customer_id."
+		AND i.status NOT IN ('released','scrapped','supplier_return','repaired','replaced','refunded','unreachable')", 'could not check recalled customer lot');
+	return db_num_rows($open) > 0;
 }
 
 /** Lock the tracked identity before releasing stock, even for a previously allocated task. */
@@ -693,7 +740,7 @@ function tracking_can_release($stock_id, $serial_id, $batch_id)
 		if (!$serial || $serial['status'] !== 'available' || ($batch_id && $serial['batch_id'] != $batch_id))
 			return false;
 		$pending = db_query("SELECT id FROM ".TB_PREF."quality_inspections WHERE serial_id=".(int)$serial_id
-			." AND inspection_type='incoming' AND result='pending' FOR UPDATE", 'could not check serial inspection');
+			." AND inspection_type IN ('incoming','recall') AND result='pending' FOR UPDATE", 'could not check serial inspection');
 		if (db_num_rows($pending))
 			return false;
 		$batch_id = $serial['batch_id'];

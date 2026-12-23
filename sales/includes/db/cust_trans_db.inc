@@ -365,7 +365,7 @@ function get_sql_for_sales_deliveries_view($from, $to, $customer_id, $stock_item
 		sorder.customer_ref,
 		trans.tran_date,
 		trans.due_date,
-		(ov_amount+ov_gst+ov_freight+ov_freight_tax) AS DeliveryValue,
+		(ov_amount+ov_gst+ov_freight+ov_freight_tax+ov_discount) AS DeliveryValue,
 		debtor.curr_code,
 		Sum(line.quantity-line.qty_done) AND sorder.prep_amount=0 AND trans.prep_amount=0 AS Outstanding,
 		Sum(line.qty_done) AS Done

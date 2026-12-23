@@ -128,6 +128,8 @@ if (!defined('ST_SALESQUOTE_TEMPLATE'))
 define('ST_SALESQUOTE_TEMPLATE', 65);
 if (!defined('ST_PURCHTEMPLATE'))
 define('ST_PURCHTEMPLATE', 66);
+if (!defined('ST_RECALL_OUTCOME'))
+define('ST_RECALL_OUTCOME', 67); // Outcomes of recalled items, always approved by a second person
 
 // Human resources and payroll
 if (!defined('ST_PAYSLIP'))

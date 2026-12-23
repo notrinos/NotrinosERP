@@ -19,6 +19,7 @@
  *   - Create/edit campaigns with affected scope (serial range, batch IDs, date range)
  *   - Execute recall: auto-identify affected items, quarantine in-stock serials
  *   - Track individual affected items through recall lifecycle
+ *   - Close or cancel only when every item has an approved outcome (requested on the campaign view)
  *   - Status transitions: Draft → Active → In Progress → Completed/Cancelled
  */
 $page_security = 'SA_RECALL';
@@ -419,7 +420,7 @@ while ($row = db_fetch($result)) {
 	}
 	// Execute recall button and status change (in a combined action cell)
 	echo '<td nowrap>';
-	if (in_array($row['status'], array('draft', 'active'))) {
+	if (can_execute_recall_campaign($row['id']) === true) {
 		submit("exec_recall_" . $row['id'], _('Execute'), true,
 			_('Execute recall to identify affected items'), 'fa-bolt');
 	}

@@ -114,6 +114,7 @@ function get_qc_inspection_types()
 		'outgoing'   => _('Outgoing (Delivery)'),
 		'in_process' => _('In-Process'),
 		'periodic'   => _('Periodic'),
+		'recall'     => _('Recall Release'),
 	);
 }
 
@@ -142,6 +143,7 @@ function get_qc_type_color($type)
 		'outgoing'   => '#6f42c1',
 		'in_process' => '#fd7e14',
 		'periodic'   => '#20c997',
+		'recall'     => '#b02a37',
 	);
 	return isset($colors[$type]) ? $colors[$type] : '#6c757d';
 }
@@ -642,7 +644,8 @@ function can_delete_quality_inspection($inspection_id)
 {
 	$insp = get_quality_inspection($inspection_id);
 	if (!$insp) return false;
-	return ($insp['result'] === 'pending');
+	// The inspection of goods released from a recall is their only way out of quarantine.
+	return $insp['result'] === 'pending' && !($insp['inspection_type'] === 'recall' && $insp['trans_no']);
 }
 
 /**
@@ -901,6 +904,14 @@ function complete_quality_inspection($inspection_id, $result = '', $accepted_qty
 		cancel_transaction();
 		return $return;
 	}
+	$recall_release = $insp['inspection_type'] === 'recall' && $insp['trans_no'];
+	if ($recall_release) {
+		if (tracking_has_open_recall($insp['serial_id'], $insp['batch_id'])) {
+			cancel_transaction();
+			$return['message'] = _('These goods belong to another open recall. Its outcome comes first.');
+			return $return;
+		}
+	}
 	$incoming = $insp['inspection_type'] === 'incoming' && $insp['trans_type'] == ST_SUPPRECEIVE && $insp['trans_no'];
 
 	// Auto-determine result from readings if not specified
@@ -998,6 +1009,8 @@ function complete_quality_inspection($inspection_id, $result = '', $accepted_qty
 
 	if ($incoming)
 		apply_receipt_quality_quantities($insp, $accepted_qty);
+	if ($recall_release)
+		\Notrinos\Inventory\RecallOutcomes::freeInspected($insp, $accepted_qty);
 
 	if (!commit_transaction()) {
 		cancel_transaction();

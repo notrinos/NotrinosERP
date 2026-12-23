@@ -599,6 +599,17 @@ function can_update_recall_campaign_status($id, $status)
 			get_recall_campaign_status_label($campaign['status']),
 			get_recall_campaign_status_label($status));
 
+	if (in_array($status, array('completed', 'cancelled'))) {
+		$summary = get_recall_item_status_summary($id);
+		$undecided = 0;
+		foreach (recall_undecided_statuses() as $item_status)
+			$undecided += isset($summary[$item_status]) ? $summary[$item_status] : 0;
+		if ($undecided)
+			return sprintf(_('Items without an approved outcome: %d. Open the campaign and request their outcomes first.'), $undecided);
+		if (!$summary && $status === 'completed')
+			return _('This recall has no items. Execute it first, or cancel it.');
+	}
+
 	return true;
 }
 
@@ -613,7 +624,9 @@ function can_execute_recall_campaign($id)
 	$campaign = get_recall_campaign($id);
 	if (!$campaign)
 		return _('Recall campaign not found.');
-	if (!in_array($campaign['status'], array('draft', 'active')))
+	// A campaign moved on by hand without execution has no items yet and can still be executed.
+	if (!in_array($campaign['status'], array('draft', 'active'))
+		&& !($campaign['status'] === 'in_progress' && !get_recall_item_status_summary($id)))
 		return _('Only draft or active recall campaigns can be executed.');
 	return true;
 }
@@ -709,11 +722,25 @@ function get_recall_item_statuses()
 		'replaced'    => _('Replaced'),
 		'refunded'    => _('Refunded'),
 		'unreachable' => _('Unreachable'),
+		'released'    => _('Released'),
+		'scrapped'    => _('Scrapped'),
+		'supplier_return' => _('Return to supplier'),
 	);
 }
 
 /**
- * Get allowed status transitions for a recall item status.
+ * Item statuses that still wait for an outcome. Every other status is an approved outcome.
+ *
+ * @return string[]
+ */
+function recall_undecided_statuses()
+{
+	return array('identified', 'notified', 'returned');
+}
+
+/**
+ * Get allowed status transitions for a recall item status. Outcomes are not among them: they need an
+ * approved request (Notrinos\Inventory\RecallOutcomes).
  *
  * @param string $status Current item status
  * @return array List of allowed target status codes
@@ -721,13 +748,16 @@ function get_recall_item_statuses()
 function get_recall_item_status_transitions($status)
 {
 	$transitions = array(
-		'identified'  => array('notified', 'unreachable'),
-		'notified'    => array('returned', 'unreachable'),
-		'returned'    => array('repaired', 'replaced', 'refunded'),
+		'identified'  => array('notified'),
+		'notified'    => array('returned'),
+		'returned'    => array(),
 		'repaired'    => array(),
 		'replaced'    => array(),
 		'refunded'    => array(),
 		'unreachable' => array(),
+		'released'    => array(),
+		'scrapped'    => array(),
+		'supplier_return' => array(),
 	);
 	return isset($transitions[$status]) ? $transitions[$status] : array();
 }
@@ -775,6 +805,9 @@ function can_update_recall_item_status($id, $status, $campaign_id = 0)
 	if ($item['status'] === $status)
 		return true;
 
+	if (!in_array($status, recall_undecided_statuses()))
+		return _('Request this outcome on the campaign. It takes effect after approval.');
+
 	$allowed = get_recall_item_status_transitions($item['status']);
 	if (!in_array($status, $allowed))
 		return sprintf(_('Cannot change recall item status from %s to %s.'),
@@ -812,6 +845,9 @@ function get_recall_item_status_color($status)
 		'replaced'    => '#28a745',
 		'refunded'    => '#28a745',
 		'unreachable' => '#dc3545',
+		'released'    => '#28a745',
+		'scrapped'    => '#343a40',
+		'supplier_return' => '#6610f2',
 	);
 	return isset($colors[$status]) ? $colors[$status] : '#6c757d';
 }
@@ -985,18 +1021,36 @@ function update_recall_campaign($id, $title, $description, $stock_id,
  */
 function update_recall_campaign_status($id, $status)
 {
+	if (!begin_transaction())
+		return _('Could not change the recall campaign status.');
+	// Outcomes and execution lock the same row, so no item can change while the campaign closes.
+	db_query("SELECT id FROM ".TB_PREF."recall_campaigns WHERE id=".(int)$id." FOR UPDATE", 'could not lock recall campaign');
+	if (in_array($status, array('completed', 'cancelled'))) {
+		if (\Notrinos\Inventory\RecallOutcomes::addMissingSiteItems($id)) {
+			update_recall_campaign_totals($id);
+			commit_transaction();
+			return _('Stock of a recalled lot is still on site. It was added to the affected items and needs an outcome first.');
+		}
+	}
 	$can = can_update_recall_campaign_status($id, $status);
-	if ($can !== true)
+	if ($can !== true) {
+		cancel_transaction();
 		return $can;
+	}
 
 	$sql = "UPDATE " . TB_PREF . "recall_campaigns SET status=" . db_escape($status)
 		. " WHERE id=" . (int)$id;
 		// Callers treat anything but true as the refusal message to display.
 	if (!quality_dimension_write('recall_campaigns', (int)$id, array(), function() use ($sql) {
 		return db_query($sql, 'could not update recall campaign status') ? true : false;
-	}))
+	})) {
+		cancel_transaction();
 		return _('The recall campaign status could not be changed: its retained tracking metadata could not be certified.');
-	return true;
+	}
+	if (commit_transaction())
+		return true;
+	cancel_transaction();
+	return _('Could not change the recall campaign status.');
 }
 
 /**
@@ -1362,6 +1416,11 @@ function execute_recall_campaign($campaign_id)
 				$serial['loc_code'], $serial['loc_code'], null,
 				'RC-' . $campaign_id, _('Auto-quarantined by recall campaign'));
 			$result['serials_quarantined']++;
+		} else {
+			// Record who ran the recall for units that another hold or document already keeps.
+			require_once $GLOBALS['path_to_root'].'/inventory/includes/db/serial_numbers_db.inc';
+			add_serial_movement($serial['id'], 0, 0, $serial['loc_code'], $serial['loc_code'], $serial['status'], $serial['status'],
+				Today(), 'RC-' . $campaign_id, _('Identified by recall campaign'));
 		}
 	}
 
@@ -1370,6 +1429,7 @@ function execute_recall_campaign($campaign_id)
 	foreach ($batches as $batch) {
 		if ($batch['status'] === 'active')
 			update_batch_status($batch['id'], 'recalled');
+		add_batch_movement($batch['id'], 0, 0, '', null, 0, null, 'RC-' . $campaign_id, _('Recalled by recall campaign'));
 		hold_recalled_bin_stock($batch['stock_id'], null, $batch['id']);
 		if (isset($covered_batch_ids[(int)$batch['id']]))
 			continue;
@@ -1378,8 +1438,9 @@ function execute_recall_campaign($campaign_id)
 		$recipients = array();
 		foreach (trace_batch_forward_to_customers($batch['id']) as $shipment)
 			$recipients[(int)$shipment['customer_id']] = true;
-		if (!$recipients)
-			$recipients[0] = true; // Stock on site with no known deliveries.
+		// Stock on site needs its own outcome, whoever received the rest of the lot.
+		if (!$recipients || round(get_batch_quantity_on_hand($batch['id']), 4) > 0)
+			$recipients[0] = true;
 
 		$existing = db_query("SELECT customer_id FROM ".TB_PREF."recall_items
 			WHERE recall_id=".(int)$campaign_id." AND batch_id=".(int)$batch['id']."
@@ -1419,7 +1480,7 @@ function execute_recall_campaign($campaign_id)
  */
 function update_recall_campaign_totals($campaign_id)
 {
-	$resolved_statuses = "('returned','repaired','replaced','refunded')";
+	$resolved_statuses = "('returned','repaired','replaced','refunded','released','scrapped','supplier_return')";
 
 	$sql = "UPDATE " . TB_PREF . "recall_campaigns SET
 		total_affected_units = (SELECT COUNT(*) FROM " . TB_PREF . "recall_items WHERE recall_id=" . (int)$campaign_id . "),
@@ -1553,6 +1614,13 @@ function transition_warranty_claim($id, $status, $description, $date, $cost)
 			cancel_transaction();
 			return false;
 		}
+	}
+	elseif ($status === 'rejected' && $claim['status'] === 'in_repair' && $serial_id) {
+		// The refused unit leaves the workshop. A hold placed during the repair stays in force.
+		$serial = db_fetch(db_query("SELECT status FROM ".TB_PREF."serial_numbers WHERE id=".(int)$serial_id
+			." AND stock_id=".db_escape($claim['stock_id'])." FOR UPDATE", 'could not lock warranty serial'));
+		if ($serial && $serial['status'] === 'in_repair')
+			$next = 'delivered';
 	}
 	if (!update_warranty_claim_status($id, $status, $description === '' ? null : $description,
 		$date === '' ? null : $date, $cost)) {

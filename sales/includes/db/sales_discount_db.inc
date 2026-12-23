@@ -308,9 +308,11 @@ function generate_coupons($program_id, $count, $prefix = '', $debtor_no = 0,
  * @param string $code      Coupon code
  * @param int    $debtor_no Customer debtor number
  * @param string $date      Check date (display format or YYYY-MM-DD)
+ * @param bool   $lock      Read the current rows under lock inside a posting transaction
+ * @param int    $reserved  Uses already counted for the quotation being converted
  * @return array ['valid'=>bool, 'program'=>row|null, 'coupon'=>row|null, 'message'=>string]
  */
-function validate_coupon($code, $debtor_no, $date, $lock = false) {
+function validate_coupon($code, $debtor_no, $date, $lock = false, $reserved = 0) {
 	$result = array('valid' => false, 'program' => null, 'coupon' => null, 'message' => '');
 
 	// Allow hook to override validation
@@ -349,7 +351,7 @@ function validate_coupon($code, $debtor_no, $date, $lock = false) {
 
 	if (($coupon['date_start'] && $coupon['date_start'] > $date_sql)
 		|| ($coupon['date_end'] && $coupon['date_end'] < $date_sql)
-		|| ($coupon['program_limit'] > 0 && $coupon['program_count'] >= $coupon['program_limit'])) {
+		|| ($coupon['program_limit'] > 0 && $coupon['program_count'] - $reserved >= $coupon['program_limit'])) {
 		$result['message'] = _('This promotion is outside its validity period or has reached its limit.');
 		return $result;
 	}
@@ -364,7 +366,7 @@ function validate_coupon($code, $debtor_no, $date, $lock = false) {
 		return $result;
 	}
 
-	if ($coupon['usage_limit'] > 0 && $coupon['usage_count'] >= $coupon['usage_limit']) {
+	if ($coupon['usage_limit'] > 0 && $coupon['usage_count'] - $reserved >= $coupon['usage_limit']) {
 		$result['message'] = _('This coupon has reached its usage limit.');
 		return $result;
 	}
@@ -376,7 +378,7 @@ function validate_coupon($code, $debtor_no, $date, $lock = false) {
 			  AND debtor_no  = ".db_escape($debtor_no).($lock ? ' FOR UPDATE' : '');
 		$used_res = db_query($used_sql, 'Cannot check coupon usage');
 		$used_row = db_fetch($used_res);
-		if ($used_row['cnt'] >= $coupon['per_customer_limit']) {
+		if ($used_row['cnt'] - $reserved >= $coupon['per_customer_limit']) {
 			$result['message'] = _('You have already used this coupon the maximum number of times.');
 			return $result;
 		}
@@ -805,6 +807,17 @@ function record_cart_discount_usage(&$cart, $trans_type, $trans_no) {
 		if (!empty($row['existing_count']))
 			continue;
 
+		// The quotation already counted this promotion. The order takes that use over.
+		$reserved = sales_quotation_discount_use($cart, $discount_entry, true);
+		if ($reserved) {
+			if (($coupon_id || !empty($discount_entry['coupon_code'])) && !sales_cart_coupon_is_current($cart, $discount_entry, true))
+				dimension_financial_reference_failure();
+			if (!db_query("UPDATE ".TB_PREF."sales_discount_usage SET trans_type=".(int)$trans_type.", trans_no=".(int)$trans_no.",
+					discount_amount=".db_escape($amount).", applied_date=NOW() WHERE id=".$reserved, 'Cannot carry discount usage to the order'))
+				dimension_financial_reference_failure();
+			continue;
+		}
+
 		if ($coupon_id || !empty($discount_entry['coupon_code'])) {
 			if (!sales_cart_coupon_is_current($cart, $discount_entry, true))
 				dimension_financial_reference_failure();
@@ -819,12 +832,34 @@ function record_cart_discount_usage(&$cart, $trans_type, $trans_no) {
 	}
 }
 
+/**
+ * Find the use that a quotation recorded for the promotion now being ordered.
+ *
+ * @param object $cart  New sales order that may come from a quotation
+ * @param array  $entry Applied discount
+ * @param bool   $lock  Lock the usage row for the posting transaction
+ * @return int Usage row, or 0 when the order must count its own use
+ */
+function sales_quotation_discount_use($cart, $entry, $lock)
+{
+	if (($cart->trans_type ?? null) != ST_SALESORDER || empty($cart->src_docs) || !is_array($cart->src_docs))
+		return 0;
+	$result = db_query("SELECT id FROM ".TB_PREF."sales_discount_usage WHERE trans_type=".ST_SALESQUOTE."
+		AND trans_no IN (".implode(',', array_map('intval', array_keys($cart->src_docs))).")
+		AND program_id=".(int)($entry['program_id'] ?? 0)." AND coupon_id=".(int)($entry['coupon_id'] ?? 0)."
+		AND debtor_no=".(int)$cart->customer_id." ORDER BY id LIMIT 1".($lock ? ' FOR UPDATE' : ''),
+		'Cannot check the quotation discount usage');
+	$row = $result ? db_fetch($result) : false;
+	return $row ? (int)$row['id'] : 0;
+}
+
 /** Verify the reviewed coupon identity and reward against the current cart and program. */
 function sales_cart_coupon_is_current($cart, $entry, $lock)
 {
 	if ($lock && empty($GLOBALS['transaction_level']))
 		return false;
-	$validation = validate_coupon($entry['coupon_code'] ?? '', $cart->customer_id, $cart->document_date, $lock);
+	$validation = validate_coupon($entry['coupon_code'] ?? '', $cart->customer_id, $cart->document_date, $lock,
+		sales_quotation_discount_use($cart, $entry, $lock) ? 1 : 0);
 	if (!$validation['valid'])
 		return false;
 	$coupon = $validation['coupon'];

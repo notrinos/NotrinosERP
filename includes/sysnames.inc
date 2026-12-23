@@ -74,6 +74,7 @@ $systypes_array = array (
 	ST_WH_RETURN_ORDER => _('Return Order'),
 	ST_WH_CYCLE_COUNT => _('Cycle Count Adjustment'),
 	ST_WH_INTERNAL_MOVE => _('Internal Bin Move'),
+	ST_RECALL_OUTCOME => _('Recall Outcome'),
 	ST_PURCHREQUISITION => _('Purchase Requisition'),
 	ST_PURCHRFQ => _('Purchase RFQ'),
 	ST_PURCHAGREEMENT => _('Purchase Agreement'),
@@ -126,7 +127,8 @@ $type_shortcuts = array(
 	ST_PROCUREMENTPLAN => _('PPL'),
 	ST_PURCHMATCHEXCEPTION => _('PME'),
 	ST_VENDOR_EVALUATION => _('VEV'),
-	ST_LOAN_REQUEST => _('LRQ')
+	ST_LOAN_REQUEST => _('LRQ'),
+	ST_RECALL_OUTCOME => _('RCO')
 );
 
 //----------------------------------------------------------------------------------

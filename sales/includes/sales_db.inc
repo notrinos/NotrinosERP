@@ -298,9 +298,6 @@ function get_sales_child_lines($trans_type, $trans_no, $lines=true) {
 	$par_tbl = $trans_type == ST_SALESORDER ? 'sales_order_details' : 'debtor_trans_details';
 	$par_no = $trans_type == ST_SALESORDER ? 'trans.order_no' : 'trans.debtor_trans_no';
 
-	foreach($trans_no as $n => $trans) {
-		$trans_no[$n] = db_escape($trans);
-	}
 	$sql = "SELECT child.*
 			FROM
 				".TB_PREF."debtor_trans_details child

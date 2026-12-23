@@ -148,6 +148,19 @@ function reserve_approval_trans_number($trans_type, $context = array())
 		}
 		$native_number++;
 	}
+	// A recall keeps its own reference. One campaign can have several requests, so only the number is new.
+	if (defined('ST_RECALL_OUTCOME') && (int)$trans_type === ST_RECALL_OUTCOME && isset($context['recall_id'])) {
+		$id = $context['recall_id'];
+		if (!is_int($id) || $id <= 0 || empty($GLOBALS['transaction_level']))
+			return false;
+		$result = db_query('SELECT reference FROM '.TB_PREF.'recall_campaigns WHERE id='.$id
+			." AND status IN ('active','in_progress') FOR UPDATE");
+		$row = $result ? db_fetch_assoc($result) : false;
+		if (!$row)
+			return false;
+		$native_reference = $row['reference'];
+		$native_number = next_source_decision_number(ST_RECALL_OUTCOME, $id);
+	}
 	if (defined('ST_WH_MATERIAL_REQUEST') && (int)$trans_type === ST_WH_MATERIAL_REQUEST && isset($context['material_request_id'])) {
 		// Demand already owns a native number, even when its optional reference
 		// is blank. Approval must not depend on a second, absent refline setup.

@@ -121,6 +121,9 @@ function count_recall_notified_customers($campaign_id)
  */
 function batch_update_recall_items_by_customer($campaign_id, $customer_id, $new_status, $notes = null)
 {
+	// An outcome needs an approved request.
+	if (!in_array($new_status, recall_undecided_statuses()))
+		return 0;
 	$sets = array("status=" . db_escape($new_status));
 
 	if ($new_status === 'notified')
@@ -154,6 +157,9 @@ function batch_update_recall_items_by_customer($campaign_id, $customer_id, $new_
  */
 function batch_update_recall_items_by_status($campaign_id, $from_status, $to_status, $notes = null)
 {
+	// An outcome needs an approved request.
+	if (!in_array($to_status, recall_undecided_statuses()))
+		return 0;
 	$sets = array("status=" . db_escape($to_status));
 
 	if ($to_status === 'notified')
@@ -232,6 +238,8 @@ function get_recall_campaign_progress($campaign_id)
 	$unreachable = isset($summary['unreachable']) ? $summary['unreachable'] : 0;
 
 	$resolved = $returned + $repaired + $replaced + $refunded;
+	foreach (array('released', 'scrapped', 'supplier_return') as $outcome)
+		$resolved += isset($summary[$outcome]) ? $summary[$outcome] : 0;
 	$pct_recovered = $total > 0 ? round(($resolved / $total) * 100, 1) : 0;
 	$pct_notified = $total > 0 ? round((($notified + $resolved + $unreachable) / $total) * 100, 1) : 0;
 
@@ -292,7 +300,7 @@ function get_recall_campaigns_with_progress($stock_id = '', $status = '', $sever
 		(SELECT COUNT(*) FROM " . TB_PREF . "recall_items ri WHERE ri.recall_id = rc.id) AS total_items,
 		(SELECT COUNT(*) FROM " . TB_PREF . "recall_items ri WHERE ri.recall_id = rc.id AND ri.status = 'identified') AS cnt_identified,
 		(SELECT COUNT(*) FROM " . TB_PREF . "recall_items ri WHERE ri.recall_id = rc.id AND ri.status = 'notified') AS cnt_notified,
-		(SELECT COUNT(*) FROM " . TB_PREF . "recall_items ri WHERE ri.recall_id = rc.id AND ri.status IN ('returned','repaired','replaced','refunded')) AS cnt_resolved,
+		(SELECT COUNT(*) FROM " . TB_PREF . "recall_items ri WHERE ri.recall_id = rc.id AND ri.status IN ('returned','repaired','replaced','refunded','released','scrapped','supplier_return')) AS cnt_resolved,
 		(SELECT COUNT(*) FROM " . TB_PREF . "recall_items ri WHERE ri.recall_id = rc.id AND ri.status = 'unreachable') AS cnt_unreachable,
 		(SELECT COUNT(DISTINCT ri.customer_id) FROM " . TB_PREF . "recall_items ri WHERE ri.recall_id = rc.id AND ri.customer_id IS NOT NULL) AS total_customers,
 		(SELECT COUNT(DISTINCT ri.customer_id) FROM " . TB_PREF . "recall_items ri WHERE ri.recall_id = rc.id AND ri.customer_id IS NOT NULL AND ri.status IN ('notified','returned','repaired','replaced','refunded')) AS notified_customers

@@ -250,10 +250,13 @@ function update_serial_number($id, $serial_no, $status = null, $loc_code = null,
 		. implode(', ', $sets)
 		. " WHERE id=" . (int)$id;
 		return traceability_dimension_write('serial_numbers', (int)$id, array(), function() use ($sql, $id, $status) {
+		// Only an approved recall outcome takes a unit out of Recalled, and only a passed inspection frees it after that.
+		$current = $status !== null ? get_serial_number($id) : false;
+		if ($current && $current['status'] === 'recalled' && $status !== 'recalled')
+			return false;
 		if (in_array($status, array('available', 'reserved'), true)) {
 			require_once $GLOBALS['path_to_root'].'/inventory/includes/db/serial_batch_db.inc';
-			$current = get_serial_number($id);
-			if (!$current || $current['status'] === 'recalled' || tracking_has_open_recall($id, $current['batch_id']))
+			if (!$current || tracking_has_open_recall($id, $current['batch_id']) || recall_release_not_passed($id, null))
 				return false;
 		}
 		return db_query($sql, 'could not update serial number') ? true : false;

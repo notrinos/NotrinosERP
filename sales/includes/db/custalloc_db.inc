@@ -310,7 +310,8 @@ function get_sql_for_customer_allocation_inquiry($from, $to, $customer, $filterT
 
 function credit_sales_invoice_allocate($invoice_no, $credit_no, $amount, $date) {
 
-	$sql = "SELECT ov_freight+ov_gst+ov_amount+ov_freight_tax as total, alloc, debtor_no FROM ".TB_PREF."debtor_trans
+	// A promotion is a negative ov_discount: leaving it out overstates the balance still open to this credit.
+	$sql = "SELECT ov_freight+ov_gst+ov_amount+ov_freight_tax+ov_discount as total, alloc, debtor_no FROM ".TB_PREF."debtor_trans
 		WHERE (`type`=".ST_SALESINVOICE." AND trans_no=".db_escape($invoice_no).")";
 	$result = db_query($sql, "can't retrieve invoice totals");
 	$invoice = db_fetch($result);

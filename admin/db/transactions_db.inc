@@ -233,6 +233,7 @@ function get_systype_db_info($type) {
 		case    ST_WH_TRANSFER_ORDER : return array(TB_PREF."wh_transfer_orders", null, "transfer_no", "reference", "request_date");
 		case    ST_WH_MATERIAL_REQUEST : return array(TB_PREF."wh_material_requests", null, "request_no", "reference", "request_date");
 		case    ST_WH_SCRAP : return array(TB_PREF."wh_scrap", null, "scrap_id", "memo", "scrap_date");
+		case    ST_RECALL_OUTCOME : return array(TB_PREF."recall_campaigns", null, "id", "reference", "start_date");
 		case    ST_WH_CYCLE_COUNT : return array(TB_PREF."wh_cycle_counts", null, "count_id", "memo", "count_date");
 	}
 

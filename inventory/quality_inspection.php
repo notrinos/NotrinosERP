@@ -38,6 +38,7 @@ include_once($path_to_root . '/includes/ui.inc');
 include_once($path_to_root . '/includes/date_functions.inc');
 include_once($path_to_root . '/inventory/includes/db/quality_inspection_db.inc');
 include_once($path_to_root . '/inventory/includes/db/serial_batch_db.inc');
+include_once($path_to_root . '/inventory/includes/db/warranty_recall_db.inc');
 include_once($path_to_root . '/inventory/includes/inventory_db.inc');
 
 //----------------------------------------------------------------------
@@ -68,6 +69,10 @@ if (get_post('create_inspection')) {
 	if (empty($_POST['new_stock_id'])) {
 		$input_error = 1;
 		display_error(_('Please select an item.'));
+	}
+	if (get_post('new_insp_type') === 'recall') {
+		$input_error = 1;
+		display_error(_('Recall releases are created by an approved recall outcome.'));
 	}
 	if (floatval(get_post('new_qty')) <= 0) {
 		$input_error = 1;
@@ -256,7 +261,9 @@ if ($enter_mode && $active_insp_id > 0 && $insp) {
 	while ($p = db_fetch($params))
 		$param_list[] = $p;
 
-	if (empty($param_list)) {
+	// Goods released from a recall can always be decided. Readings are optional when the item has no parameters.
+	$can_complete = !empty($param_list) || $insp['inspection_type'] === 'recall';
+	if (!$can_complete) {
 		display_warning(sprintf(
 			_('No quality parameters defined for item %s. Please <a href="%s">add parameters</a> first.'),
 			$insp['stock_id'],
@@ -280,7 +287,7 @@ if ($enter_mode && $active_insp_id > 0 && $insp) {
 	}
 
 	// Readings entry form
-	if ($insp['result'] === 'pending' && !empty($param_list)) {
+	if ($insp['result'] === 'pending' && $can_complete) {
 
 		hidden('active_insp_id', $active_insp_id);
 		hidden('enter_mode', 1);
@@ -572,6 +579,9 @@ while ($row = db_fetch($inspections)) {
 	if ($row['trans_type'] == ST_SUPPRECEIVE) {
 		label_cell('<a href="' . $path_to_root . '/purchasing/view/view_grn.php?trans_no='
 			. $row['trans_no'] . '" target="_blank">GRN #' . $row['trans_no'] . '</a>');
+	} elseif ($row['inspection_type'] === 'recall' && ($recall_item = get_recall_item($row['trans_no']))) {
+		label_cell('<a href="' . $path_to_root . '/inventory/view/view_recall.php?id=' . (int)$recall_item['recall_id'] . '" target="_blank">'
+			. _('Recall') . ' #' . (int)$recall_item['recall_id'] . '</a>');
 	} else {
 		label_cell('—');
 	}
@@ -617,6 +627,7 @@ echo stock_items_list_cells(null, 'new_stock_id', null, false, false);
 end_row();
 
 $insp_types = get_qc_inspection_types();
+unset($insp_types['recall']); // Created only by an approved recall outcome.
 array_selector_row(_('Inspection Type:'), 'new_insp_type', null, $insp_types);
 
 text_row_ex(_('Quantity:'), 'new_qty', 15, 15);

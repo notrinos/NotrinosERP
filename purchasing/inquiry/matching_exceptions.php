@@ -105,11 +105,8 @@ if ($resolve_id > 0) {
 $filter_status = get_post('filter_status', 'open');
 $filter_supplier_id = (int)get_post('filter_supplier_id', 0);
 $filter_type = get_post('filter_type', ALL_TEXT);
-$filter_from = $_POST['filter_from'] = get_post('filter_from') ?: begin_month(Today());
-$filter_to = $_POST['filter_to'] = get_post('filter_to') ?: Today();
-$valid_dates = is_date($filter_from) && is_date($filter_to) && !date1_greater_date2($filter_from, $filter_to);
-if (!$valid_dates)
-    display_error(_('Enter a valid date range.'));
+$dates = \Notrinos\Purchasing\InquiryDates::read('filter_from', 'filter_to', begin_month(Today()));
+$valid_dates = $dates['valid'];
 
 if (isset($_POST['SearchExceptions']) || list_updated('filter_supplier_id')
     || $approve_id > 0 || $reject_id > 0 || $resolve_id > 0)
@@ -124,13 +121,12 @@ supplier_list_cells(_('Supplier:'), 'filter_supplier_id', $filter_supplier_id, t
 echo "<td>" . array_selector('filter_type', $filter_type, get_matching_exception_type_options(), array('class' => array('nosearch'))) . "</td>";
 end_row();
 start_row();
-date_cells(_('From:'), 'filter_from', $filter_from);
-date_cells(_('To:'), 'filter_to', $filter_to);
+\Notrinos\Purchasing\InquiryDates::cells('filter_from', 'filter_to');
 submit_cells('SearchExceptions', _('Search'), '', _('Apply filters'), 'default');
 end_row();
 end_table(1);
 
-$result = $valid_dates ? get_matching_exceptions($filter_status, $filter_supplier_id, $filter_type, $filter_from, $filter_to) : false;
+$result = $valid_dates ? get_matching_exceptions($filter_status, $filter_supplier_id, $filter_type, $dates['from'], $dates['to']) : false;
 
 display_heading(_('Matching Exception List'));
 start_table(TABLESTYLE, "width='100%'");

@@ -362,7 +362,7 @@ class FrontReport extends Cpdf {
 			'DebtorName', 'supp_account_no', 'wo_ref', 'debtor_ref','type', 'trans_no', 
 			'StockItemName', 'tax_id', 'order_', 'delivery_date', 'units_issued',
 			'due_date', 'required_by', 'payment_terms', 'curr_code',
-			'ov_freight', 'ov_gst', 'ov_amount', 'prepaid', 'supp_reference', 'contact'),
+			'ov_freight', 'ov_freight_tax', 'ov_gst', 'ov_amount', 'ov_discount', 'prepaid', 'supp_reference', 'contact'),
 		'branch' => array('br_address', 'br_name', 'salesman', 'disable_branch'),
 		'sales_order' => array('deliver_to', 'delivery_address', 'customer_ref'),
 		'bankaccount' => array('bank_name', 'bank_account_number', 'payment_service')
@@ -378,6 +378,9 @@ class FrontReport extends Cpdf {
 		}
 		$this->formData['doctype'] = $doctype;
 		$this->formData['document_amount'] = @$this->formData['ov_amount']+@$this->formData['ov_freight']+@$this->formData['ov_gst'];
+		// An invoice asks for what the customer owes: its freight tax, less any promotion.
+		if ($doctype == ST_SALESINVOICE)
+			$this->formData['document_amount'] += ($this->formData['ov_freight_tax'] ?? 0) + ($this->formData['ov_discount'] ?? 0);
 		if (count($contacts)) {
 			if (!is_array($contacts[0]))
 				$contacts = array($contacts); // change to array when single contact passed

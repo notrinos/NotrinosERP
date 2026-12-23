@@ -221,7 +221,16 @@ function update_stock_batch($id, $batch_no, $status = null,
 	$sql = "UPDATE " . TB_PREF . "stock_batches SET "
 		. implode(', ', $sets)
 		. " WHERE id=" . (int)$id;
-		return traceability_dimension_write('stock_batches', (int)$id, array(), function() use ($sql) {
+		return traceability_dimension_write('stock_batches', (int)$id, array(), function() use ($sql, $id, $status) {
+		// Only an approved recall outcome takes a lot out of Recalled, and only a passed inspection frees it after that.
+		if ($status !== null) {
+			$current = db_fetch_assoc(db_query("SELECT status FROM ".TB_PREF."stock_batches WHERE id=".(int)$id, 'could not read batch status'));
+			if ($status === 'active')
+				require_once $GLOBALS['path_to_root'].'/inventory/includes/db/serial_batch_db.inc';
+			if ($current && $current['status'] !== $status && ($current['status'] === 'recalled'
+				|| ($status === 'active' && (tracking_has_open_recall(null, $id) || recall_release_not_passed(null, $id)))))
+				return false;
+		}
 		return db_query($sql, 'could not update stock batch') ? true : false;
 	}) ? true : false;
 }
@@ -1274,10 +1283,68 @@ function batch_dispatch_quantity($batch_id, $location)
 	$available = 0;
 	while ($row = db_fetch($rows))
 		$available += $row['quantity'];
-	$checks = db_query("SELECT result,inspected_qty,rejected_qty FROM ".TB_PREF."quality_inspections
+	return max(0, round($available - batch_held_quantity($batch_id, $location), 4));
+}
+
+/** Quantity of a lot that inspections and customer returns hold, less the held units already returned to the supplier. */
+function batch_held_quantity($batch_id, $location)
+{
+	$sent = db_fetch(db_query("SELECT SUM(l.qty_damaged) AS qty FROM ".TB_PREF."wh_return_order_lines l
+		JOIN ".TB_PREF."wh_return_orders o ON o.return_id=l.return_id WHERE l.batch_id=".(int)$batch_id." AND l.serial_id IS NULL AND o.return_type='supplier'
+		AND o.status='completed' AND o.warehouse_loc_code=".db_escape($location)." FOR UPDATE", 'could not check lot returned to supplier'));
+	return max(0, round(batch_inspection_hold($batch_id, $location) + batch_return_hold($batch_id, $location) - $sent['qty'], 4));
+}
+
+/**
+ * Received quantity that inspection has not accepted and that is still on site.
+ * Rejected goods stop counting once they are credited to the supplier, voided with their
+ * receipt or scrapped as a QC failure. Otherwise the accepted goods would stay blocked.
+ */
+function batch_inspection_hold($batch_id, $location)
+{
+	$checks = db_query("SELECT trans_no,result,inspected_qty,rejected_qty FROM ".TB_PREF."quality_inspections
 		WHERE inspection_type='incoming' AND trans_type=".ST_SUPPRECEIVE." AND batch_id=".(int)$batch_id
 		." AND loc_code=".db_escape($location)." FOR UPDATE", 'could not check lot quality holds');
+	$inspected = $held = array();
+	while ($check = db_fetch($checks)) {
+		$grn = (int)$check['trans_no'];
+		$inspected[$grn] = ($inspected[$grn] ?? 0) + $check['inspected_qty'];
+		$held[$grn] = ($held[$grn] ?? 0) + ($check['result'] === 'pending' ? $check['inspected_qty'] : $check['rejected_qty']);
+	}
+	$total = 0;
+	foreach ($held as $grn => $quantity) {
+		$kept = db_fetch(db_query("SELECT COUNT(*) AS receipt_lines,SUM(qty_recd) AS qty FROM ".TB_PREF."grn_items
+			WHERE grn_batch_id=".$grn." AND batch_id=".(int)$batch_id." FOR UPDATE", 'could not check the inspected receipt'));
+		$returned = $kept['receipt_lines'] ? max(0, $inspected[$grn] - $kept['qty']) : 0;
+		$total += max(0, $quantity - $returned);
+	}
+	// Goods released from a recall wait for their inspection in the same way.
+	$checks = db_query("SELECT result,inspected_qty,rejected_qty FROM ".TB_PREF."quality_inspections WHERE inspection_type='recall'
+		AND serial_id IS NULL AND batch_id=".(int)$batch_id." AND loc_code=".db_escape($location)." FOR UPDATE", 'could not check recall inspections');
 	while ($check = db_fetch($checks))
-		$available -= $check['result'] === 'pending' ? $check['inspected_qty'] : $check['rejected_qty'];
-	return max(0, round($available, 4));
+		$total += $check['result'] === 'pending' ? $check['inspected_qty'] : $check['rejected_qty'];
+	return $total > 0 ? max(0, $total - batch_scrapped_quantity($batch_id, $location, 'qc_fail')) : 0;
+}
+
+/** Customer returns still in quarantine: awaiting a decision, or kept as damaged. */
+function batch_return_hold($batch_id, $location)
+{
+	$lines = db_query("SELECT o.status,l.qty_received,l.qty_damaged,l.qty_scrap FROM ".TB_PREF."wh_return_order_lines l
+		JOIN ".TB_PREF."wh_return_orders o ON o.return_id=l.return_id WHERE l.batch_id=".(int)$batch_id."
+		AND o.return_type='customer' AND o.warehouse_loc_code=".db_escape($location)."
+		AND o.status IN ('received','inspected','completed') FOR UPDATE", 'could not check returned lot holds');
+	$held = 0;
+	while ($line = db_fetch($lines))
+		$held += $line['status'] === 'completed' ? $line['qty_damaged'] + $line['qty_scrap'] : $line['qty_received'];
+	return $held > 0 ? max(0, $held - batch_scrapped_quantity($batch_id, $location, 'customer_return')) : 0;
+}
+
+/** Quantity of a lot scrapped at one site for the given reason, without voided entries. */
+function batch_scrapped_quantity($batch_id, $location, $reason)
+{
+	$row = db_fetch(db_query("SELECT SUM(s.qty) AS qty FROM ".TB_PREF."wh_scrap s
+		JOIN ".TB_PREF."stock_moves m ON m.trans_id=s.stock_move_id AND m.qty<0
+		WHERE s.batch_id=".(int)$batch_id." AND s.reason_code=".db_escape($reason)."
+		AND m.loc_code=".db_escape($location)." FOR UPDATE", 'could not check scrapped lot quantity'));
+	return (float)$row['qty'];
 }

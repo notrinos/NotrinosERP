@@ -20,6 +20,8 @@
  * @subpackage Inventory/Warehouse
  */
 
+use Notrinos\Warehouse\DamagedReturns;
+
 $page_security = 'SA_WAREHOUSE_RETURNS';
 $path_to_root = '../..';
 
@@ -122,7 +124,9 @@ if (isset($_POST['ADD_LINE']) && $selected_id > 0) {
 		display_error(_('You must select an item.'));
 		$input_error = 1;
 	}
-	if (empty(get_post('line_to_bin_id'))) {
+	$line_order = get_return_order($selected_id);
+	// A supplier return names the bin only for goods that are in one. Completion checks it.
+	if (empty(get_post('line_to_bin_id')) && (!$line_order || $line_order['return_type'] === 'customer')) {
 		display_error(_('You must select a quarantine bin.'));
 		$input_error = 1;
 	}
@@ -212,6 +216,26 @@ if (isset($_POST['COMPLETE_RETURN']) && $selected_id > 0) {
 	$Ajax->activate('_page_body');
 }
 
+// --- Damaged goods of a completed return ---
+$damaged_line = max(find_submit('SCRAP_DAMAGED'), find_submit('RESTOCK_DAMAGED'));
+if ($damaged_line > 0) {
+	$damaged_qty = input_num('damaged_qty_' . $damaged_line, 0);
+	$damaged_note = get_post('damaged_note_' . $damaged_line);
+	if (find_submit('RESTOCK_DAMAGED') > 0)
+		$damaged_result = DamagedReturns::restock($damaged_line, $damaged_qty, get_post('damaged_bin_' . $damaged_line), $damaged_note) ? 'restocked' : false;
+	else
+		$damaged_result = DamagedReturns::requestScrap($damaged_line, $damaged_qty, $damaged_note);
+	if ($damaged_result === 'restocked')
+		display_notification(_('The repaired units are back in available stock.'));
+	elseif ($damaged_result === 'posted')
+		display_notification(_('The damaged units have been scrapped.'));
+	elseif ($damaged_result === 'pending')
+		display_notification(_('The scrap waits for approval. The units stay held until then.'));
+	if ($damaged_result)
+		unset($_POST['damaged_qty_' . $damaged_line], $_POST['damaged_note_' . $damaged_line], $_POST['damaged_bin_' . $damaged_line]);
+	$Ajax->activate('_page_body');
+}
+
 // --- Cancel return ---
 if (isset($_POST['CANCEL_RETURN']) && $selected_id > 0) {
 	if (cancel_return_order($selected_id)) {
@@ -231,6 +255,12 @@ if (isset($_POST['DELETE_RETURN']) && $selected_id > 0) {
 	} else {
 				display_error(_('Cannot delete this return order. Only draft orders without a retained tracking reference can be deleted.'));
 	}
+	$Ajax->activate('_page_body');
+}
+
+// --- Another item: its own serial or lot field ---
+if (list_updated('line_stock_id')) {
+	unset($_POST['line_serial_id'], $_POST['line_batch_id']);
 	$Ajax->activate('_page_body');
 }
 
@@ -399,7 +429,7 @@ if ($selected_id > 0 && $order) {
 		// Serial/Batch selectors based on item tracking
 		$line_stock = get_post('line_stock_id');
 		if ($line_stock) {
-			warehouse_bin_list_row(_('Quarantine Bin:'), 'line_to_bin_id', $order['warehouse_loc_code'], get_post('line_to_bin_id'), true);
+			warehouse_bin_list_row($order['return_type'] === 'customer' ? _('Quarantine Bin:') : _('Bin:'), 'line_to_bin_id', $order['warehouse_loc_code'], get_post('line_to_bin_id'), true);
 
 			$tracking = get_item_tracking_mode($line_stock);
 			if ($tracking === 'serial' || $tracking === 'serial_batch') {
@@ -498,6 +528,41 @@ if ($selected_id > 0 && $order) {
 			label_cell("<span style='color:" . $disp_color . ";font-weight:600;'>" . $disp_label . "</span>");
 			end_row();
 			$line_count++;
+		}
+		end_table(1);
+	}
+
+	// --- Damaged goods still held by a completed return ---
+	$damaged_lines = array();
+	$lines = get_return_order_lines($selected_id);
+	while ($line = db_fetch($lines))
+		if (DamagedReturns::held($order, $line) > 0)
+			$damaged_lines[] = $line;
+	if ($damaged_lines) {
+		echo "<h4>" . _('Damaged Goods Still Held') . "</h4>";
+		start_table(TABLESTYLE, "width='95%'");
+		$th = array(_('Item'), _('Description'), _('Held'), _('Quantity'), _('Note'));
+		if ($order['wh_enabled'])
+			$th[] = _('Restock to Bin');
+		$th[] = '';
+		table_header($th);
+		$k = 0;
+		foreach ($damaged_lines as $line) {
+			$line_id = $line['line_id'];
+			alt_table_row_color($k);
+			label_cell($line['stock_id']);
+			label_cell($line['description']);
+			qty_cell($line['qty_damaged'], false, get_qty_dec($line['stock_id']));
+			small_amount_cells(null, 'damaged_qty_' . $line_id, null, null, null, get_qty_dec($line['stock_id']));
+			text_cells(null, 'damaged_note_' . $line_id, null, 30, 60);
+			if ($order['wh_enabled'])
+				label_cell(warehouse_bin_list('damaged_bin_' . $line_id, $order['warehouse_loc_code'], null, true));
+			echo '<td nowrap>';
+			submit('SCRAP_DAMAGED' . $line_id, _('Scrap'), true, _('Write these units off'), 'default');
+			echo '&nbsp;';
+			submit('RESTOCK_DAMAGED' . $line_id, _('Restock After Repair'), true, _('Put repaired units back into available stock'), 'default');
+			echo '</td>';
+			end_row();
 		}
 		end_table(1);
 	}

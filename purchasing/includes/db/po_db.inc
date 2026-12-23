@@ -614,6 +614,14 @@ function update_po(&$po_obj) {
 		add_audit_trail($po_obj->trans_type, $po_obj->order_no, Today(), _('Updated.'));
 		// Native edit SQL must retain metadata; later extension metadata belongs to its postwrite owner.
 		purchase_order_dimension_verify($dimension_before, $created_line_ids, array_keys($removed));
+		// An order for an approved material request must stay receivable. Refuse the edit, not the later delivery.
+		try {
+			\Notrinos\Warehouse\MaterialPurchaseReceipts::reconcile($order_no);
+		} catch (DimensionFinancialReferenceWriteException $mismatch) {
+			cancel_transaction();
+			display_error(_('This order supplies an approved material request. Keep its items, location and approved quantities, and raise another order for anything else.'));
+			return false;
+		}
 		hook_db_postwrite($po_obj, ST_PURCHORDER);
 		if (!commit_transaction())
 			return false;

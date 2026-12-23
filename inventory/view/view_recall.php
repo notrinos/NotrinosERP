@@ -20,9 +20,12 @@
  *   - Complete list of affected items with per-item status tracking
  *   - Recall timeline of key events
  *   - Batch action buttons for status updates (mark all notified, etc.)
+ *   - Outcome requests for approval, needed before the campaign can close or be cancelled
  *
  * Opened via recall_campaigns.php or directly via ?id=N
  */
+use Notrinos\Inventory\RecallOutcomes;
+
 $page_security = 'SA_RECALL';
 $path_to_root = '../..';
 include_once($path_to_root . '/includes/session.inc');
@@ -116,6 +119,32 @@ foreach ($view_status_map as $prefix => $target_status) {
 	}
 }
 
+// Request outcomes for approval. A row without its own choice takes the choice made for its group.
+if (isset($_POST['request_outcomes'])) {
+	$outcomes = array();
+	$items = get_recall_items($campaign_id);
+	$pending_outcomes = RecallOutcomes::pending();
+	while ($item = db_fetch($items)) {
+		$choices = RecallOutcomes::choices($item);
+		if (!$choices || isset($pending_outcomes[(int)$item['id']]))
+			continue;
+		$outcome = get_post('outcome_' . $item['id']);
+		if (!$outcome)
+			$outcome = get_post('outcome_all_' . RecallOutcomes::position($item));
+		if ($outcome)
+			$outcomes[(int)$item['id']] = $outcome;
+	}
+	$request_result = RecallOutcomes::submit($campaign_id, $outcomes, get_post('outcome_reason'));
+	if ($request_result === true) {
+		display_notification(sprintf(_('Outcomes sent for approval: %d.'), count($outcomes)));
+		foreach (array_keys($_POST) as $field)
+			if (strpos($field, 'outcome_') === 0)
+				unset($_POST[$field]);
+	} else
+		display_error($request_result);
+	$Ajax->activate('_page_body');
+}
+
 // Get comprehensive progress data
 $progress = get_recall_campaign_progress($campaign_id);
 
@@ -167,7 +196,7 @@ if (!in_array($campaign['status'], array('completed', 'cancelled'))) {
 	hidden('id', $campaign_id);
 
 	// Execute Recall button
-	if (in_array($campaign['status'], array('draft', 'active'))) {
+	if (can_execute_recall_campaign($campaign_id) === true) {
 		submit('execute_recall_view', _('Execute Recall'), true,
 			_('Execute recall to identify affected items from serial/batch records'), 'fa-bolt');
 		echo '&nbsp;';
@@ -407,6 +436,62 @@ if (!empty($customers)) {
 echo '<hr class="recall-separator">';
 
 // =====================================================================
+// Outcomes: every item needs one, approved by someone who did not run the recall
+// =====================================================================
+if (in_array($campaign['status'], array('active', 'in_progress'))) {
+	$pending_outcomes = RecallOutcomes::pending();
+	$undecided = array();
+	$waiting = 0;
+	$items = get_recall_items($campaign_id);
+	while ($item = db_fetch($items)) {
+		$choices = RecallOutcomes::choices($item);
+		if (!$choices)
+			continue;
+		if (isset($pending_outcomes[(int)$item['id']]))
+			$waiting++;
+		else
+			$undecided[] = array($item, $choices, RecallOutcomes::position($item));
+	}
+	if ($waiting)
+		display_note(sprintf(_('Items waiting for approval of their outcome: %d.'), $waiting), 0, 1);
+	if ($undecided) {
+		echo '<div class="noprint"><h3>' . _('Outcomes') . '</h3>';
+		display_note(_('Every item needs an approved outcome before the recall can close or be cancelled. Someone who did not run the recall approves it. Released goods go to quarantine for inspection.'), 0, 1);
+		start_form(false, $_SERVER['PHP_SELF'] . '?id=' . $campaign_id);
+		hidden('id', $campaign_id);
+		$groups = array();
+		foreach ($undecided as $row)
+			$groups[$row[2]] = $row[1];
+		$group_labels = array('site' => _('All goods on site:'), 'customer' => _('All goods with customers:'));
+		start_table(TABLESTYLE2);
+		foreach ($group_labels as $position => $label)
+			if (isset($groups[$position]))
+				array_selector_row($label, 'outcome_all_' . $position, null, array('' => _('Choose per item')) + $groups[$position]);
+		textarea_row(_('Reason:'), 'outcome_reason', get_post('outcome_reason'), 60, 3);
+		end_table(1);
+		start_table(TABLESTYLE, "width='100%'");
+		table_header(array(_('#'), _('Serial No'), _('Batch No'), _('Tracked State'), _('Customer'), _('Status'), _('Outcome')));
+		$k = 0;
+		foreach ($undecided as list($item, $choices)) {
+			alt_table_row_color($k);
+			label_cell($item['id']);
+			label_cell(fmt_recall_serial_link($item));
+			label_cell(fmt_recall_batch_link($item));
+			label_cell(fmt_recall_tracked_state($item));
+			label_cell(fmt_recall_customer_link($item));
+			label_cell(recall_item_status_badge($item['status']));
+			label_cell(array_selector('outcome_' . $item['id'], null, array('' => '') + $choices));
+			end_row();
+		}
+		end_table(1);
+		submit_center('request_outcomes', _('Request Approval'), true, _('Send the chosen outcomes for approval'), 'default');
+		end_form();
+		echo '</div>';
+		echo '<hr class="recall-separator">';
+	}
+}
+
+// =====================================================================
 // Section 5: All Affected Items
 // =====================================================================
 echo '<h3>' . _('Affected Items Detail') . '</h3>';
@@ -433,7 +518,7 @@ while ($item = db_fetch($items_result)) {
 	label_cell($item['notification_date'] ? sql2date($item['notification_date']) : '&mdash;');
 	label_cell($item['return_date'] ? sql2date($item['return_date']) : '&mdash;');
 	label_cell($item['resolution_date'] ? sql2date($item['resolution_date']) : '&mdash;');
-	label_cell($item['notes'] ? htmlspecialchars($item['notes']) : '&mdash;');
+	label_cell($item['notes'] ? htmlspecialchars(html_entity_decode($item['notes'], ENT_QUOTES, 'UTF-8')) : '&mdash;');
 
 	end_row();
 }
