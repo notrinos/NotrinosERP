@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 /**********************************************************************
 	Copyright (C) NotrinosERP.
 	Released under the terms of the GNU General Public License, GPL,
@@ -11,7 +11,7 @@
 ***********************************************************************/
 
 /**
- * Scrap Entry â€” Enter scrap with reason codes, serial/batch awareness,
+ * Scrap Entry — Enter scrap with reason codes, serial/batch awareness,
  * bin selection, GL posting, and approval workflow for high-value scraps.
  *
  * @package NotrinosERP
@@ -94,10 +94,12 @@ if (isset($_POST['ADD_SCRAP'])) {
 			$serial_id, $batch_id, $memo
 		);
 
-		if ($result) {
-			if (is_array($result) && isset($result['status']) && $result['status'] === 'pending') {
-				display_notification(_('Scrap entry has been submitted to the core approval workflow.'));
-			} elseif (is_array($result) && isset($result['status']) && $result['status'] === 'auto_approved') {
+		$refusal = scrap_submission_refusal($result);
+		if ($refusal === null) {
+			if ($result['status'] === 'pending') {
+				display_notification(sprintf(_('Scrap entry has been submitted for approval. Draft #%s, reference %s.'),
+					(int)$result['draft_id'], html_specials_encode($result['reference'])));
+			} else {
 				$scrap_id = isset($result['scrap_id']) ? (int)$result['scrap_id'] : 0;
 				if ($scrap_id > 0) {
 					$entry = get_scrap_entry($scrap_id);
@@ -107,8 +109,6 @@ if (isset($_POST['ADD_SCRAP'])) {
 				} else {
 					display_notification(_('Scrap entry has been auto-approved by the core approval workflow.'));
 				}
-			} else {
-				display_notification(_('Scrap entry has been submitted for approval.'));
 			}
 
 			// Reset form
@@ -117,7 +117,7 @@ if (isset($_POST['ADD_SCRAP'])) {
 				$_POST['scrap_loc_id'], $_POST['serial_id'],
 				$_POST['batch_id'], $_POST['memo']);
 		} else {
-			display_error(_('Failed to submit scrap entry for approval.'));
+			display_error($refusal); // The entered values stay in the form.
 		}
 	}
 	$Ajax->activate('_page_body');
@@ -219,7 +219,7 @@ while ($row = db_fetch($result)) {
 	alt_table_row_color($k);
 	label_cell($row['scrap_id']);
 	label_cell(sql2date($row['scrap_date']));
-	label_cell($row['stock_id'] . ' â€” ' . $row['description']);
+	label_cell($row['stock_id'] . ' — ' . $row['description']);
 	qty_cell($row['qty']);
 	amount_cell($row['unit_cost']);
 	amount_cell($row['total_cost']);
@@ -228,10 +228,10 @@ while ($row = db_fetch($result)) {
 	$reason_color = get_scrap_reason_color($row['reason_code']);
 	label_cell("<span style='color:" . $reason_color . ";font-weight:600;'>" . $reason_label . "</span>");
 
-	label_cell($row['from_loc_name'] ? $row['from_loc_name'] : 'â€”');
-	label_cell($row['serial_no'] ? $row['serial_no'] : 'â€”');
-	label_cell($row['batch_no'] ? $row['batch_no'] : 'â€”');
-	label_cell($row['approved_by'] ? _('Yes') : ($row['total_cost'] > 0 && scrap_needs_approval($row['total_cost']) ? "<span style='color:#dc3545;'>" . _('Pending') . "</span>" : 'â€”'));
+	label_cell($row['from_loc_name'] ? $row['from_loc_name'] : '—');
+	label_cell($row['serial_no'] ? $row['serial_no'] : '—');
+	label_cell($row['batch_no'] ? $row['batch_no'] : '—');
+	label_cell($row['approved_by'] ? _('Yes') : ($row['total_cost'] > 0 && scrap_needs_approval($row['total_cost']) ? "<span style='color:#dc3545;'>" . _('Pending') . "</span>" : '—'));
 	label_cell($row['memo'] ? $row['memo'] : '');
 
 	$total_cost += $row['total_cost'];
@@ -276,9 +276,9 @@ if ($wh_code) {
 	warehouse_bin_list_row(_('Source Bin:'), 'from_bin_id', $wh_code, get_post('from_bin_id'), _('-- Select --'));
 }
 
-// Scrap Destination Bin (optional â€” usually a scrap zone)
+// Scrap Destination Bin (optional — usually a scrap zone)
 if ($wh_code) {
-	// Show bins filtered â€” for scrap zone
+	// Show bins filtered — for scrap zone
 	warehouse_bin_list_row(_('Scrap Bin:'), 'scrap_loc_id', $wh_code, get_post('scrap_loc_id'), _('-- None --'));
 }
 
@@ -299,7 +299,7 @@ $stock_id = get_post('stock_id');
 if ($stock_id) {
 	$tracking_mode = get_item_tracking_mode($stock_id);
 	if (in_array($tracking_mode, array('serial', 'both', 'serial_batch'), true)) {
-		// Serial selector â€” show available serials for this item
+		// Serial selector — show available serials for this item
 		$serial_sql = get_scrap_serial_choice_sql($stock_id);
 		echo "<tr><td class='label'>" . _('Serial Number:') . "</td><td>";
 		echo combo_input('serial_id', get_post('serial_id'), $serial_sql, 'id', 'serial_no',
@@ -307,7 +307,7 @@ if ($stock_id) {
 		echo "</td></tr>";
 	}
 	if (in_array($tracking_mode, array('batch', 'both', 'serial_batch'), true)) {
-		// Batch selector â€” show active batches for this item
+		// Batch selector — show active batches for this item
 		$batch_sql = get_scrap_batch_choice_sql($stock_id);
 		echo "<tr><td class='label'>" . _('Batch / Lot:') . "</td><td>";
 		echo combo_input('batch_id', get_post('batch_id'), $batch_sql, 'id', 'batch_no',

@@ -410,6 +410,8 @@ function collect_purchase_order_data($po)
 		$data['direct_finance_binding'] = $po->direct_finance_binding;
 	if (isset($po->approval_gross_amount))
 		$data['approval_gross_amount'] = $po->get_trans_total();
+	if (isset($po->drop_ship_line))
+		$data['drop_ship_line'] = $po->drop_ship_line;
 
 	// Collect line items
 	$data['line_items'] = array();

@@ -393,7 +393,7 @@ function consume_consignment_stock($consignment_id, $qty, $date_, $memo = '')
 
 	// 4. Create supplier transaction for AP tracking
 	$reference = 'CONSIGN-' . $consignment_id;
-	$due_date = add_days($date_, 30); // 30 days payment term
+	$due_date = \Notrinos\Warehouse\ConsignmentConsumption::dueDate($supplier_id, $date_);
 
 	$trans_no = write_supp_trans(ST_SUPPINVOICE, 0, $supplier_id, $date_, $due_date,
 		$reference, $reference, $total_cost, 0, 0,
@@ -736,7 +736,7 @@ function generate_consignment_invoice($supplier_id, $from_date, $to_date)
 
 	// Create supplier invoice (write_supp_trans records its audit trail entry)
 	$reference = 'CONSIGN-INV-' . $supplier_id . '-' . date('Ymd');
-	$due_date = add_days($to_date, 30);
+	$due_date = \Notrinos\Warehouse\ConsignmentConsumption::dueDate($supplier_id, $to_date);
 
 	$trans_no = write_supp_trans(ST_SUPPINVOICE, 0, $supplier_id, $to_date, $due_date,
 		$reference, $reference, $total, 0, 0,
@@ -764,6 +764,19 @@ function generate_consignment_invoice($supplier_id, $from_date, $to_date)
 // =====================================================================
 
 /**
+ * SQL for the consignment stock that one VMI setting covers: its site, or every site when the setting names none.
+ *
+ * @param string $value Column or expression of the consignment stock to add up
+ * @return string Subquery for a query that names the settings table vmi
+ */
+function vmi_consignment_sum_sql($value)
+{
+	return "(SELECT COALESCE(SUM(" . $value . "), 0) FROM " . TB_PREF . "wh_consignment_stock cs
+		WHERE cs.status = 'on_hand' AND cs.stock_id = vmi.stock_id AND cs.supplier_id = vmi.supplier_id
+		AND (COALESCE(vmi.loc_code, '') = '' OR cs.loc_code = vmi.loc_code))";
+}
+
+/**
  * Get VMI levels for items managed by a supplier.
  *
  * @param int    $supplier_id Supplier ID (0 = all)
@@ -774,19 +787,11 @@ function get_vmi_levels($supplier_id = 0, $stock_id = '')
 {
 	$sql = "SELECT vmi.*, sm.description AS item_name, sm.units,
 			supp.supp_name AS supplier_name,
-			COALESCE(cs_sum.total_on_hand, 0) AS current_on_hand,
-			COALESCE(cs_sum.total_value, 0) AS current_value
+			" . vmi_consignment_sum_sql('qty_on_hand') . " AS current_on_hand,
+			" . vmi_consignment_sum_sql('qty_on_hand * unit_cost') . " AS current_value
 		FROM " . TB_PREF . "wh_vmi_levels vmi
 		LEFT JOIN " . TB_PREF . "stock_master sm ON vmi.stock_id = sm.stock_id
 		LEFT JOIN " . TB_PREF . "suppliers supp ON vmi.supplier_id = supp.supplier_id
-		LEFT JOIN (
-			SELECT stock_id, supplier_id,
-				SUM(qty_on_hand) AS total_on_hand,
-				SUM(qty_on_hand * unit_cost) AS total_value
-			FROM " . TB_PREF . "wh_consignment_stock
-			WHERE status = 'on_hand'
-			GROUP BY stock_id, supplier_id
-		) cs_sum ON vmi.stock_id = cs_sum.stock_id AND vmi.supplier_id = cs_sum.supplier_id
 		WHERE 1=1";
 
 	if ($supplier_id > 0)
@@ -795,41 +800,43 @@ function get_vmi_levels($supplier_id = 0, $stock_id = '')
 	if (!empty($stock_id))
 		$sql .= " AND vmi.stock_id = " . db_escape($stock_id);
 
-	$sql .= " ORDER BY supp.supp_name, sm.description";
+	$sql .= " ORDER BY supp.supp_name, sm.description, vmi.loc_code";
 
 	return db_query($sql, 'Could not get VMI levels');
 }
 
 /**
- * Add or update a VMI level setting.
+ * Add or update the VMI level setting of an item, supplier and site.
  *
  * @param string $stock_id    Item code
  * @param int    $supplier_id Supplier ID
  * @param float  $min_level   Minimum stock level (reorder point)
  * @param float  $max_level   Maximum stock level
  * @param float  $reorder_qty Suggested reorder quantity
- * @param string $loc_code    Location code
+ * @param string $loc_code    Location code, or an empty string for a setting that covers every site
  * @return bool Success
  */
 function set_vmi_level($stock_id, $supplier_id, $min_level, $max_level, $reorder_qty, $loc_code = '')
 {
-	// Check if record already exists
+	// Settings of earlier versions can hold NULL instead of an empty site.
 	$sql = "SELECT id FROM " . TB_PREF . "wh_vmi_levels
 		WHERE stock_id = " . db_escape($stock_id) . "
-		AND supplier_id = " . db_escape($supplier_id);
+		AND supplier_id = " . db_escape($supplier_id) . "
+		AND COALESCE(loc_code, '') = " . db_escape($loc_code) . "
+		ORDER BY id LIMIT 1";
 
 	$result = db_query($sql, 'Could not check VMI level');
 	$existing = db_fetch($result);
 
+	$levels = "min_level = " . db_escape($min_level) . ",
+			max_level = " . db_escape($max_level) . ",
+			reorder_qty = " . db_escape($reorder_qty) . ",
+			updated_at = NOW()";
 	if ($existing) {
-		$sql = "UPDATE " . TB_PREF . "wh_vmi_levels
-			SET min_level = " . db_escape($min_level) . ",
-				max_level = " . db_escape($max_level) . ",
-				reorder_qty = " . db_escape($reorder_qty) . ",
-				loc_code = " . db_escape($loc_code) . ",
-				updated_at = NOW()
+		$sql = "UPDATE " . TB_PREF . "wh_vmi_levels SET " . $levels . "
 			WHERE id = " . db_escape($existing['id']);
 	} else {
+		// Another user may save the same setting at this moment.
 		$sql = "INSERT INTO " . TB_PREF . "wh_vmi_levels
 			(stock_id, supplier_id, min_level, max_level, reorder_qty, loc_code, created_at, updated_at)
 			VALUES ("
@@ -839,7 +846,8 @@ function set_vmi_level($stock_id, $supplier_id, $min_level, $max_level, $reorder
 			. db_escape($max_level) . ", "
 			. db_escape($reorder_qty) . ", "
 			. db_escape($loc_code) . ", "
-			. "NOW(), NOW())";
+			. "NOW(), NOW())
+			ON DUPLICATE KEY UPDATE " . $levels;
 	}
 
 	db_query($sql, 'Could not save VMI level');
@@ -870,24 +878,17 @@ function get_vmi_alerts($supplier_id = 0)
 {
 	$sql = "SELECT vmi.*, sm.description AS item_name, sm.units,
 			supp.supp_name AS supplier_name,
-			COALESCE(cs_sum.total_on_hand, 0) AS current_on_hand,
-			(vmi.min_level - COALESCE(cs_sum.total_on_hand, 0)) AS deficit
+			" . vmi_consignment_sum_sql('qty_on_hand') . " AS current_on_hand,
+			(vmi.min_level - " . vmi_consignment_sum_sql('qty_on_hand') . ") AS deficit
 		FROM " . TB_PREF . "wh_vmi_levels vmi
 		LEFT JOIN " . TB_PREF . "stock_master sm ON vmi.stock_id = sm.stock_id
 		LEFT JOIN " . TB_PREF . "suppliers supp ON vmi.supplier_id = supp.supplier_id
-		LEFT JOIN (
-			SELECT stock_id, supplier_id,
-				SUM(qty_on_hand) AS total_on_hand
-			FROM " . TB_PREF . "wh_consignment_stock
-			WHERE status = 'on_hand'
-			GROUP BY stock_id, supplier_id
-		) cs_sum ON vmi.stock_id = cs_sum.stock_id AND vmi.supplier_id = cs_sum.supplier_id
-		WHERE COALESCE(cs_sum.total_on_hand, 0) < vmi.min_level";
+		WHERE " . vmi_consignment_sum_sql('qty_on_hand') . " < vmi.min_level";
 
 	if ($supplier_id > 0)
 		$sql .= " AND vmi.supplier_id = " . db_escape($supplier_id);
 
-	$sql .= " ORDER BY (vmi.min_level - COALESCE(cs_sum.total_on_hand, 0)) DESC";
+	$sql .= " ORDER BY (vmi.min_level - " . vmi_consignment_sum_sql('qty_on_hand') . ") DESC";
 
 	return db_query($sql, 'Could not get VMI alerts');
 }
@@ -902,24 +903,17 @@ function export_vmi_stock_levels($supplier_id)
 {
 	$sql = "SELECT vmi.stock_id, sm.description AS item_name, sm.units,
 			vmi.min_level, vmi.max_level, vmi.reorder_qty, vmi.loc_code,
-			COALESCE(cs_sum.total_on_hand, 0) AS current_on_hand,
-			GREATEST(0, vmi.min_level - COALESCE(cs_sum.total_on_hand, 0)) AS suggested_replenish,
+			" . vmi_consignment_sum_sql('qty_on_hand') . " AS current_on_hand,
+			GREATEST(0, vmi.min_level - " . vmi_consignment_sum_sql('qty_on_hand') . ") AS suggested_replenish,
 			CASE
-				WHEN COALESCE(cs_sum.total_on_hand, 0) < vmi.min_level THEN 'BELOW MIN'
-				WHEN vmi.max_level > 0 AND COALESCE(cs_sum.total_on_hand, 0) > vmi.max_level THEN 'ABOVE MAX'
+				WHEN " . vmi_consignment_sum_sql('qty_on_hand') . " < vmi.min_level THEN 'BELOW MIN'
+				WHEN vmi.max_level > 0 AND " . vmi_consignment_sum_sql('qty_on_hand') . " > vmi.max_level THEN 'ABOVE MAX'
 				ELSE 'OK'
 			END AS status
 		FROM " . TB_PREF . "wh_vmi_levels vmi
 		LEFT JOIN " . TB_PREF . "stock_master sm ON vmi.stock_id = sm.stock_id
-		LEFT JOIN (
-			SELECT stock_id, supplier_id,
-				SUM(qty_on_hand) AS total_on_hand
-			FROM " . TB_PREF . "wh_consignment_stock
-			WHERE status = 'on_hand'
-			GROUP BY stock_id, supplier_id
-		) cs_sum ON vmi.stock_id = cs_sum.stock_id AND vmi.supplier_id = cs_sum.supplier_id
 		WHERE vmi.supplier_id = " . db_escape($supplier_id) . "
-		ORDER BY sm.description";
+		ORDER BY sm.description, vmi.loc_code";
 
 	$result = db_query($sql, 'Could not export VMI stock levels');
 
@@ -953,14 +947,7 @@ function get_vmi_alert_count()
 {
 	$sql = "SELECT COUNT(*)
 		FROM " . TB_PREF . "wh_vmi_levels vmi
-		LEFT JOIN (
-			SELECT stock_id, supplier_id,
-				SUM(qty_on_hand) AS total_on_hand
-			FROM " . TB_PREF . "wh_consignment_stock
-			WHERE status = 'on_hand'
-			GROUP BY stock_id, supplier_id
-		) cs_sum ON vmi.stock_id = cs_sum.stock_id AND vmi.supplier_id = cs_sum.supplier_id
-		WHERE COALESCE(cs_sum.total_on_hand, 0) < vmi.min_level";
+		WHERE " . vmi_consignment_sum_sql('qty_on_hand') . " < vmi.min_level";
 
 	$result = db_query($sql, 'Could not count VMI alerts');
 	$row = db_fetch_row($result);

@@ -25,10 +25,10 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
         set_focus('deduction_name');
     } else {
         if ($selected_id != '') {
-            update_deduction_code($selected_id, $_POST['deduction_name'], $_POST['account_code']);
+            update_deduction_code($selected_id, $_POST['deduction_name'], $_POST['account_code'], check_value('inactive') ? 1 : 0);
             display_notification(_('Selected deduction code has been updated.'));
         } else {
-            add_deduction_code($_POST['deduction_name'], $_POST['account_code']);
+            add_deduction_code($_POST['deduction_name'], $_POST['account_code'], check_value('inactive') ? 1 : 0);
             display_notification(_('New deduction code has been added.'));
         }
         $Mode = 'RESET';
@@ -46,12 +46,13 @@ if ($Mode == 'RESET') {
     $_POST['selected_id'] = '';
     $_POST['deduction_name'] = '';
     $_POST['account_code'] = '';
+    $_POST['inactive'] = 0;
 }
 
 start_form();
 
 start_table(TABLESTYLE, "width='70%'");
-$th = array(_('ID'), _('Deduction Name'), _('Account Code'), '', '');
+$th = array(_('ID'), _('Deduction Name'), _('Account Code'), _('Inactive'), '', '');
 table_header($th);
 
 $result = get_deduction_codes(true);
@@ -61,6 +62,7 @@ while ($row = db_fetch($result)) {
     label_cell($row['deduction_id']);
     label_cell($row['deduction_name']);
     label_cell($row['account_code']);
+    label_cell($row['inactive'] ? _('Yes') : _('No'));
     edit_button_cell('Edit'.$row['deduction_id'], _('Edit'));
     delete_button_cell('Delete'.$row['deduction_id'], _('Delete'));
     end_row();
@@ -73,11 +75,13 @@ if ($selected_id != '' && $Mode == 'Edit') {
     $myrow = get_deduction_code($selected_id);
     $_POST['deduction_name'] = $myrow['deduction_name'];
     $_POST['account_code'] = $myrow['account_code'];
+    $_POST['inactive'] = (int)$myrow['inactive'];
     hidden('selected_id', $selected_id);
 }
 
 text_row_ex(_('Deduction Name:'), 'deduction_name', 40, 100);
 text_row_ex(_('Account Code:'), 'account_code', 20, 30);
+check_row(_('Inactive:'), 'inactive');
 
 end_table(1);
 submit_add_or_update_center($selected_id == '', '', 'both');

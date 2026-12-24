@@ -134,7 +134,7 @@ amount_row(_('To Amount (blank=no limit):'), 'to_amount');
 amount_row(_('Rate (%):'), 'rate');
 amount_row(_('Fixed Amount:'), 'fixed_amount');
 date_row(_('Effective From:'), 'effective_from');
-date_row(_('Effective To:'), 'effective_to');
+date_row(_('Effective To:'), 'effective_to', null, null, 0, 0, 1001); // 1001: an empty end date stays empty
 
 end_table(1);
 submit_add_or_update_center($selected_id == '', '', 'both');

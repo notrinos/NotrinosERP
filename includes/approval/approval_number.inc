@@ -250,6 +250,9 @@ function reserve_approval_trans_number($trans_type, $context = array())
 		$reference = $native_reference;
 	} elseif (is_object($Refs)) {
 		$reference = $Refs->get_next($trans_type, null, $context);
+		// A company has no reference pattern for most request types. The request still needs a name.
+		if ($reference === null)
+			$reference = 'APR-'.(int)$trans_type.'-'.$next_no;
 	}
 
 	if ((int)$trans_type===ST_SALESORDER && !sales_order_reference_available($reference,0))return false;

@@ -34,6 +34,9 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
     } elseif (trim($_POST['effective_to']) !== '' && !is_date($_POST['effective_to'])) {
         display_error(_('Effective to date is invalid.'));
         set_focus('effective_to');
+    } elseif (trim($_POST['effective_to']) !== '' && date1_greater_date2($_POST['effective_from'], $_POST['effective_to'])) {
+        display_error(_('Effective to date cannot be earlier than effective from date.'));
+        set_focus('effective_to');
     } else {
         $effective_to = trim($_POST['effective_to']) == '' ? '' : $_POST['effective_to'];
         $ceiling = trim($_POST['ceiling_amount']) == '' ? null : input_num('ceiling_amount');
@@ -167,7 +170,7 @@ array_selector_row(_('Calculation Base:'), 'calculation_base', null, array(HRM_S
 gl_all_accounts_list_row(_('Employee Account:'), 'employee_account', null, true, true, _('Optional'));
 gl_all_accounts_list_row(_('Employer Account:'), 'employer_account', null, true, true, _('Optional'));
 date_row(_('Effective From:'), 'effective_from');
-date_row(_('Effective To:'), 'effective_to');
+date_row(_('Effective To:'), 'effective_to', null, null, 0, 0, 1001); // 1001: an empty end date stays empty
 check_row(_('Inactive:'), 'inactive');
 
 end_outer_table(1);

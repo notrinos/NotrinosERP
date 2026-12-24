@@ -32,12 +32,12 @@ require_once(__DIR__.'/../../../includes/value_helpers.inc');
  * @param string $effective_from
  * @param string $effective_to
  * @param int $inactive
- * @return int|false
+ * @return int|false The new rule, or false without a start date or with an end date before it
  */
 function add_statutory_deduction($name, $code, $employee_rate, $employer_rate, $employee_fixed, $employer_fixed, $ceiling_amount, $floor_amount, $calculation_base, $employee_account, $employer_account, $effective_from, $effective_to='', $inactive=0) {
     $from_sql = input_date_to_sql_date($effective_from);
     $to_sql = input_date_to_sql_date($effective_to);
-    if ($from_sql === '')
+    if ($from_sql === '' || ($to_sql !== '' && $to_sql < $from_sql))
         return false;
 
     $sql = "INSERT INTO ".TB_PREF."statutory_deductions
@@ -82,12 +82,12 @@ function add_statutory_deduction($name, $code, $employee_rate, $employer_rate, $
  * @param string $effective_from
  * @param string $effective_to
  * @param int $inactive
- * @return bool
+ * @return bool False without a start date or with an end date before it
  */
 function update_statutory_deduction($statutory_id, $name, $code, $employee_rate, $employer_rate, $employee_fixed, $employer_fixed, $ceiling_amount, $floor_amount, $calculation_base, $employee_account, $employer_account, $effective_from, $effective_to='', $inactive=0) {
     $from_sql = input_date_to_sql_date($effective_from);
     $to_sql = input_date_to_sql_date($effective_to);
-    if ($from_sql === '')
+    if ($from_sql === '' || ($to_sql !== '' && $to_sql < $from_sql))
         return false;
 
     $sql = "UPDATE ".TB_PREF."statutory_deductions SET

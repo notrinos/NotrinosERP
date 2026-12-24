@@ -8,6 +8,23 @@ namespace Notrinos\Warehouse;
 final class ConsignmentConsumption
 {
 	/**
+	 * Due date of a consignment invoice under the payment terms of the supplier.
+	 *
+	 * @param int $supplier_id Supplier
+	 * @param string $date Invoice date in the user's format
+	 * @return string Due date in the user's format. Without terms the invoice is due on its own date.
+	 */
+	public static function dueDate($supplier_id, $date)
+	{
+		$terms = db_fetch_assoc(db_query('SELECT t.days_before_due, t.day_in_following_month FROM '.TB_PREF.'suppliers s
+			JOIN '.TB_PREF.'payment_terms t ON t.terms_indicator=s.payment_terms WHERE s.supplier_id='.(int)$supplier_id,
+			'could not read the payment terms of the supplier'));
+		if ($terms && (int)$terms['day_in_following_month'] > 0)
+			return add_days(end_month($date), (int)$terms['day_in_following_month']);
+		return add_days($date, $terms ? (int)$terms['days_before_due'] : 0);
+	}
+
+	/**
 	 * Consumptions that a supplier invoice bills, whether it is their own invoice or a consolidated one.
 	 *
 	 * @param int $invoice_no Supplier invoice number

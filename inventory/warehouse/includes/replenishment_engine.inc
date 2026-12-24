@@ -58,36 +58,38 @@ function evaluate_replenishment_rules($warehouse_loc_code = null, $rule_type = n
 	$rules = get_replenishment_rules($rule_type, $warehouse_loc_code, null, false);
 
 	while ($rule = db_fetch($rules)) {
-		$rule_suggestions = array();
-
-		switch ($rule['rule_type']) {
-			case 'min_max':
-				$rule_suggestions = evaluate_min_max_rule($rule, $include_near);
-				break;
-			case 'reorder_point':
-				$rule_suggestions = evaluate_reorder_point_rule($rule, $include_near);
-				break;
-			case 'mto':
-				$rule_suggestions = evaluate_mto_rule($rule);
-				break;
-			case 'inter_warehouse':
-				$rule_suggestions = evaluate_inter_warehouse_rule($rule);
-				break;
-			case 'pick_face':
-				$rule_suggestions = evaluate_pick_face_rule($rule);
-				break;
-			case 'forecast':
-				$rule_suggestions = evaluate_forecast_rule($rule);
-				break;
-		}
-
-		$suggestions = array_merge($suggestions, $rule_suggestions);
+		$suggestions = array_merge($suggestions, evaluate_replenishment_rule($rule, $include_near));
 	}
 
 	// Sort by priority (critical first)
 	usort($suggestions, 'compare_suggestion_priority');
 
 	return $suggestions;
+}
+
+/**
+ * Evaluate one replenishment rule.
+ *
+ * @param array $rule Rule row from get_replenishment_rules()
+ * @param bool $include_near Also return items that are close to the threshold
+ * @return array List of suggestions
+ */
+function evaluate_replenishment_rule($rule, $include_near = false) {
+	switch ($rule['rule_type']) {
+		case 'min_max':
+			return evaluate_min_max_rule($rule, $include_near);
+		case 'reorder_point':
+			return evaluate_reorder_point_rule($rule, $include_near);
+		case 'mto':
+			return evaluate_mto_rule($rule);
+		case 'inter_warehouse':
+			return evaluate_inter_warehouse_rule($rule);
+		case 'pick_face':
+			return evaluate_pick_face_rule($rule);
+		case 'forecast':
+			return evaluate_forecast_rule($rule);
+	}
+	return array();
 }
 
 /**
@@ -259,7 +261,7 @@ function evaluate_inter_warehouse_rule($rule) {
 			// Check supply warehouse has enough stock
 			$supply_stock = get_replenishment_on_hand_qty($item['stock_id'], $rule['supply_warehouse']);
 
-			$suggested_qty = (float)$rule['max_qty'] - $on_hand;
+			$suggested_qty = (float)$rule['max_qty'] - $effective_stock;
 			// Don't request more than supply warehouse has
 			$suggested_qty = min($suggested_qty, $supply_stock);
 
@@ -287,8 +289,8 @@ function evaluate_inter_warehouse_rule($rule) {
 /**
  * Evaluate a Pick-Face Refill rule.
  *
- * Trigger: bin stock at pick-face bin < min_qty
- * Quantity: max_qty - current_bin_qty
+ * Trigger: bin stock at pick-face bin plus open refills < min_qty
+ * Quantity: max_qty - current_bin_qty - open refills
  * Source: bulk storage bin with highest stock in same warehouse
  *
  * @param array $rule Rule row from DB
@@ -300,10 +302,11 @@ function evaluate_pick_face_rule($rule) {
 	if (!$rule['stock_id'] || !$rule['bin_loc_id']) return $suggestions;
 
 	$bin_qty = get_replenishment_bin_qty($rule['stock_id'], $rule['bin_loc_id']);
+	$incoming = get_replenishment_bin_incoming_qty($rule['stock_id'], $rule['bin_loc_id']);
 	$warehouse_loc_code = $rule['warehouse_loc_code'];
 
-	if ($bin_qty < (float)$rule['min_qty']) {
-		$suggested_qty = (float)$rule['max_qty'] - $bin_qty;
+	if ($bin_qty + $incoming < (float)$rule['min_qty']) {
+		$suggested_qty = (float)$rule['max_qty'] - $bin_qty - $incoming;
 
 		// Find bulk source bin
 		$source_bin = null;
@@ -325,7 +328,7 @@ function evaluate_pick_face_rule($rule) {
 					'units' => '',
 				), array(
 					'current_qty' => $bin_qty,
-					'incoming_qty' => 0,
+					'incoming_qty' => $incoming,
 					'outgoing_qty' => 0,
 					'suggested_qty' => $suggested_qty,
 					'priority' => $priority,
@@ -354,7 +357,7 @@ function evaluate_pick_face_rule($rule) {
  *
  * Estimates average daily consumption over the last 30 days.
  * Trigger: projected stock in lead_time_days <= safety_stock
- * Quantity: average_daily * lead_time_days + safety_stock - current
+ * Quantity: average_daily * lead_time_days + safety_stock - current - incoming
  *
  * @param array $rule Rule row from DB
  * @return array List of suggestions
@@ -379,10 +382,10 @@ function evaluate_forecast_rule($rule) {
 		$projected = $on_hand + $incoming - ($avg_daily * $lead_time);
 
 		if ($projected <= $safety) {
-			$suggested_qty = ($avg_daily * $lead_time) + $safety - $on_hand;
+			$suggested_qty = ($avg_daily * $lead_time) + $safety - $on_hand - $incoming;
 
 			if ($rule['max_qty'] > 0) {
-				$suggested_qty = min($suggested_qty, (float)$rule['max_qty'] - $on_hand);
+				$suggested_qty = min($suggested_qty, (float)$rule['max_qty'] - $on_hand - $incoming);
 			}
 
 			if ($suggested_qty > 0) {
@@ -582,6 +585,40 @@ function get_priority_icon($priority) {
 //----------------------------------------------------------------------
 
 /**
+ * Execute what one rule needs for one item now.
+ *
+ * The suggestion list can be old, and two users can press Execute together. The rules are locked and the need is worked
+ * out again, so one shortage gives one document.
+ *
+ * @param int $rule_id Rule ID
+ * @param string $stock_id Item code
+ * @return array Result with 'success', 'message', 'doc_type', 'doc_no' and 'covered', true when nothing is needed any more
+ */
+function execute_current_replenishment_suggestion($rule_id, $stock_id) {
+	$result = array('success' => false, 'message' => _('The replenishment could not be started.'), 'doc_type' => '', 'doc_no' => 0, 'covered' => false);
+	if (!begin_transaction())
+		return $result;
+	db_query('SELECT rule_id FROM ' . TB_PREF . 'wh_replenishment_rules ORDER BY rule_id FOR UPDATE', 'could not lock the replenishment rules');
+	$rules = get_replenishment_rules(null, null, null, false);
+	while ($rule = db_fetch($rules)) {
+		if ((int)$rule['rule_id'] !== (int)$rule_id)
+			continue;
+		foreach (evaluate_replenishment_rule($rule) as $suggestion) {
+			if ((string)$suggestion['stock_id'] !== (string)$stock_id || $suggestion['suggested_qty'] <= 0)
+				continue;
+			$result = execute_replenishment_suggestion($suggestion) + $result;
+			if ($result['success'])
+				commit_transaction();
+			return $result;
+		}
+	}
+	cancel_transaction();
+	$result['covered'] = true;
+	$result['message'] = sprintf(_('Item %s needs nothing more. Stock, orders and requests already cover the rule.'), $stock_id);
+	return $result;
+}
+
+/**
  * Execute a single replenishment suggestion — create Material Request or Transfer Order.
  *
  * @param array $suggestion Suggestion array from evaluate_replenishment_rules()
@@ -765,7 +802,9 @@ function execute_auto_replenishment($suggestions) {
 	foreach ($suggestions as $suggestion) {
 		if (!$suggestion['auto_execute']) continue;
 
-		$exec = execute_replenishment_suggestion($suggestion);
+		$exec = execute_current_replenishment_suggestion($suggestion['rule_id'], $suggestion['stock_id']);
+		if ($exec['covered'])
+			continue; // An earlier document of this run, or another user, covers it.
 
 		if ($exec['success']) {
 			$results['executed']++;

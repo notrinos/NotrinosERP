@@ -622,6 +622,26 @@ function get_scrap_submission_data($stock_id, $qty, $loc_code, $date_, $reason_c
 }
 
 /**
+ * Why a scrap entry was neither posted nor sent for approval, or null when it was.
+ *
+ * @param array|bool $result Result of submit_scrap_entry_for_core_approval()
+ * @return string|null Message for the user
+ */
+function scrap_submission_refusal($result)
+{
+	$status = is_array($result) && isset($result['status']) ? $result['status'] : '';
+	if ($status === 'pending' || $status === 'auto_approved')
+		return null;
+	if (!empty($result['message']))
+		return $result['message'];
+	if ($status === 'no_approvers')
+		return _('The scrap was not saved or sent. No active user can approve it. Check the approval rule for Scrap Entry.');
+	if ($status === 'execution_failed')
+		return _('The scrap could not be posted. Nothing was saved.');
+	return _('The scrap was not saved or sent for approval. Check the entry and the approval rule for Scrap Entry.');
+}
+
+/**
  * Submit a scrap entry into the core approval workflow.
  *
  * @param string   $stock_id
@@ -636,7 +656,7 @@ function get_scrap_submission_data($stock_id, $qty, $loc_code, $date_, $reason_c
  * @param int|null $batch_id
  * @param string   $memo
  * @param int|null $return_line_id Completed return line whose damaged units are scrapped
- * @return array|bool
+ * @return array|bool Result with a status, or false after a refusal. See scrap_submission_refusal().
  */
 function submit_scrap_entry_for_core_approval($stock_id, $qty, $loc_code, $date_, $reason_code,
 	$reason_detail = '', $from_bin_id = null, $scrap_loc_id = null, $serial_id = null, $batch_id = null, $memo = '', $return_line_id = null)

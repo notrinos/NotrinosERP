@@ -46,13 +46,11 @@ final class DamagedReturns
 		// The posting locks the line again, now or when the approver decides.
 		$result = submit_scrap_entry_for_core_approval($line['stock_id'], $quantity, $order['warehouse_loc_code'], Today(), 'customer_return',
 			$note, $line['to_bin_id'], null, null, null, sprintf(_('Damaged goods of return order RO#%s'), $order['return_no']), $line_id);
-		$status = is_array($result) && isset($result['status']) ? $result['status'] : '';
-		if ($status === 'auto_approved')
-			return 'posted';
-		if ($status === 'pending')
-			return 'pending';
+		$refusal = scrap_submission_refusal($result);
+		if ($refusal === null)
+			return $result['status'] === 'pending' ? 'pending' : 'posted';
 		if ($result)
-			display_error(_('The scrap could not be sent for approval. Check the approval rule for Scrap Entry.'));
+			display_error($refusal);
 		return false;
 	}
 

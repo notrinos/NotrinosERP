@@ -191,6 +191,36 @@ function hrm_ben_001_bind_dependent(array $x,&$error=null){
 	commit_transaction();
 	return array('enrollment_dependant_id'=>$id,'binding_sha256'=>$sha);
 }
+/**
+ * Reason why a new version of a life event type does not fit the versions of its plan, or null.
+ *
+ * The first version of an event type of a plan has no predecessor. Every later one names the version it follows, starts
+ * after it, and is its only successor. Call it inside the transaction that adds the version: the plan stays locked.
+ *
+ * @param array $version Checked values of the new version
+ * @return string|null Reason code
+ */
+function hrm_ben_001_life_event_type_lineage_refusal(array $version){
+	$q=db_query('SELECT v.plan_id FROM '.TB_PREF.'hrm_ben_plan_versions v INNER JOIN '.TB_PREF.'hrm_ben_plans p ON p.plan_id=v.plan_id WHERE v.plan_version_id='
+		.(int)$version['plan_version_id'].' FOR UPDATE');
+	$plan=$q?db_fetch_assoc($q):false;
+	if(!$plan)
+		return 'life_event_type_plan_missing';
+	$types='SELECT t.life_event_type_version_id,t.effective_from FROM '.TB_PREF.'hrm_ben_life_event_type_versions t INNER JOIN '.TB_PREF
+		.'hrm_ben_plan_versions v ON v.plan_version_id=t.plan_version_id WHERE v.plan_id='.(int)$plan['plan_id'].' AND t.event_type_code='
+		.db_escape($version['event_type_code']);
+	$predecessor=$version['predecessor_event_type_version_id'];
+	if($predecessor===null){
+		$q=db_query($types.' LIMIT 1 FOR UPDATE');
+		return $q&&db_num_rows($q)===0?null:'life_event_type_predecessor_required';
+	}
+	$q=db_query($types.' AND t.life_event_type_version_id='.(int)$predecessor.' FOR UPDATE');
+	$row=$q?db_fetch_assoc($q):false;
+	if(!$row||$row['effective_from']>=$version['effective_from'])
+		return 'life_event_type_predecessor_invalid';
+	$q=db_query('SELECT 1 FROM '.TB_PREF.'hrm_ben_life_event_type_versions WHERE predecessor_event_type_version_id='.(int)$predecessor.' FOR UPDATE');
+	return $q&&db_num_rows($q)===0?null:'life_event_type_predecessor_superseded';
+}
 function hrm_ben_001_append_life_event_type(array $x,&$error=null){
 	$error=null;
 	$a=current_user_id_or_zero();
@@ -211,6 +241,13 @@ function hrm_ben_001_append_life_event_type(array $x,&$error=null){
 		'predecessor_event_type_version_id'=>$pred);
 	$sha=hrm_ben_001_hash($p);
 	begin_transaction();
+	// The same entry sent again returns the saved version, so only a new one is checked.
+	$q=db_query('SELECT 1 FROM '.TB_PREF.'hrm_ben_life_event_type_versions WHERE event_type_sha256='.db_escape($sha).' FOR UPDATE');
+	$error=!$q?'idempotency_state_invalid':(db_num_rows($q)?null:hrm_ben_001_life_event_type_lineage_refusal($p));
+	if($error!==null){
+		cancel_transaction();
+		return false;
+	}
 	$sql='INSERT INTO '.TB_PREF.'hrm_ben_life_event_type_versions (plan_version_id,event_type_code,effective_from,effective_to,approval_required,configuration_sha256,predecessor_event_type_version_id,event_type_sha256,created_by) VALUES ('
 		.$p['plan_version_id'].','.db_escape($p['event_type_code']).','.db_escape($from).','.($to===null?'NULL':db_escape($to))
 		.','.$p['approval_required'].','.db_escape($p['configuration_sha256']).','.($pred===null?'NULL':$pred).','.db_escape($sha)

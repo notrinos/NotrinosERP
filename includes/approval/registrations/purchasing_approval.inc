@@ -308,6 +308,8 @@ function execute_approved_purchase_order($draft_data, $reserved_trans_no, $draft
 	include_once($path_to_root . '/purchasing/includes/purchasing_db.inc');
 	$markers = array_intersect(array('plan_conversion','requisition_conversion','rfq_conversion','agreement_conversion','material_request_conversion'), array_keys($draft_data));
 	if (count($markers) > 1) return false;
+	if (array_key_exists('drop_ship_line', $draft_data))
+		return $markers ? false : \Notrinos\Purchasing\DropShipOrders::postApproved($draft_data, restore_purchase_order_from_data($draft_data));
 	if (array_key_exists('plan_conversion', $draft_data)) {
 		include_once($path_to_root.'/purchasing/includes/db/procurement_plan_po_approval_db.inc');
 		return execute_plan_purchase_order($draft_data, $reserved_trans_no, $draft_id);

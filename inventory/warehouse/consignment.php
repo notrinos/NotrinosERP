@@ -309,7 +309,7 @@ if (isset($_POST['SAVE_VMI'])) {
 			$Ajax->activate('_page_body');
 		}
 		unset($_POST['vmi_stock_id'], $_POST['vmi_supplier_id'], $_POST['vmi_min_level'],
-			$_POST['vmi_max_level'], $_POST['vmi_reorder_qty']);
+			$_POST['vmi_max_level'], $_POST['vmi_reorder_qty'], $_POST['vmi_loc_code']);
 	}
 }
 
@@ -770,7 +770,7 @@ if ($current_tab == 'return') {
 
 if ($current_tab == 'vmi') {
 	echo '<h3>' . _('Vendor-Managed Inventory (VMI) Levels') . '</h3>';
-	echo '<p style="color:#666;">' . _('Set min/max stock levels per item-supplier pair. The vendor monitors these levels and replenishes when stock falls below minimum.') . '</p>';
+	echo '<p style="color:#666;">' . _('Set min/max stock levels per item, supplier and location. A setting for any location counts the stock at all of them. The vendor monitors these levels and replenishes when stock falls below minimum.') . '</p>';
 
 	// VMI Alerts
 	$alerts_result = get_vmi_alerts();
@@ -780,7 +780,7 @@ if ($current_tab == 'vmi') {
 	echo '<h4 style="color:#dc3545;"><i class="fa fa-exclamation-triangle"></i> ' . _('VMI Alerts — Below Minimum') . '</h4>';
 
 	start_table(TABLESTYLE, "width='80%'");
-	$th = array(_('Item'), _('Supplier'), _('Min Level'), _('Current On Hand'), _('Deficit'), _('Reorder Qty'));
+	$th = array(_('Item'), _('Supplier'), _('Location'), _('Min Level'), _('Current On Hand'), _('Deficit'), _('Reorder Qty'));
 	table_header($th);
 
 	$k = 0;
@@ -789,6 +789,7 @@ if ($current_tab == 'vmi') {
 		alt_table_row_color($k);
 		label_cell($row['stock_id'] . ' - ' . $row['item_name']);
 		label_cell($row['supplier_name']);
+		label_cell($row['loc_code'] ? $row['loc_code'] : _('Any'));
 		qty_cell($row['min_level']);
 		qty_cell($row['current_on_hand']);
 		echo '<td align="right" style="color:#dc3545;font-weight:600;">'
@@ -798,7 +799,7 @@ if ($current_tab == 'vmi') {
 	}
 	if (!$has_alerts) {
 		label_row('', _('No VMI alerts — all items are above minimum levels.'),
-			'colspan="6" align="center" style="color:#28a745;"');
+			'colspan="7" align="center" style="color:#28a745;"');
 	}
 	end_table(1);
 	echo '</div>';
@@ -825,7 +826,7 @@ if ($current_tab == 'vmi') {
 		qty_cell($row['min_level']);
 		qty_cell($row['max_level']);
 		qty_cell($row['reorder_qty']);
-		label_cell($row['loc_code'] ? $row['loc_code'] : '-');
+		label_cell($row['loc_code'] ? $row['loc_code'] : _('Any'));
 		qty_cell($row['current_on_hand']);
 
 		// Status badge

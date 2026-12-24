@@ -387,23 +387,67 @@ function get_replenishment_on_hand_qty($stock_id, $loc_code) {
 }
 
 /**
- * Get incoming (on-order) quantity for an item at a warehouse.
+ * Get the quantity of an item that is already on its way to a warehouse, ordered or requested.
  *
- * Sums qty ordered minus qty received from open purchase order lines.
+ * Counts open purchase orders, work orders, transfers from other warehouses and material requests. A request stops
+ * counting when it becomes an order. Drop-shipped orders never reach the warehouse.
  *
  * @param string $stock_id  Item code
  * @param string $loc_code  Location code
  * @return float Incoming quantity
  */
 function get_replenishment_incoming_qty($stock_id, $loc_code) {
-	$sql = "SELECT COALESCE(SUM(pod.quantity_ordered - pod.quantity_received), 0) AS incoming
-		FROM " . TB_PREF . "purch_order_details pod
-		JOIN " . TB_PREF . "purch_orders po ON pod.order_no = po.order_no
-		WHERE pod.item_code=" . db_escape($stock_id)
-		. " AND po.into_stock_location=" . db_escape($loc_code)
-		. " AND pod.quantity_ordered > pod.quantity_received";
+	$item = db_escape($stock_id);
+	$location = db_escape($loc_code);
+	// What a purchase request still waits for: its quantity without the part on purchase orders of its requisition.
+	$ordered = "(SELECT COALESCE(SUM(q.qty_ordered), 0) FROM " . TB_PREF . "purch_requisition_lines q WHERE q.material_request_line_id=l.line_id)";
+	$requests = " FROM " . TB_PREF . "wh_material_request_lines l
+			JOIN " . TB_PREF . "wh_material_requests r ON r.request_id=l.request_id
+			WHERE l.stock_id=" . $item . " AND r.warehouse_loc_code=" . $location;
 
+	$sql = "SELECT (SELECT COALESCE(SUM(pod.quantity_ordered - pod.quantity_received), 0)
+			FROM " . TB_PREF . "purch_order_details pod
+			JOIN " . TB_PREF . "purch_orders po ON pod.order_no = po.order_no
+			WHERE pod.item_code=" . $item . " AND po.into_stock_location=" . $location . "
+				AND po.drop_ship=0 AND pod.quantity_ordered > pod.quantity_received)
+		+ (SELECT COALESCE(SUM(units_reqd - units_issued), 0) FROM " . TB_PREF . "workorders
+			WHERE stock_id=" . $item . " AND loc_code=" . $location . " AND closed=0 AND type<>" . WO_UNASSEMBLY . " AND units_reqd > units_issued)
+		+ (SELECT COALESCE(SUM(IF(t.status IN ('shipped','in_transit'), tl.qty_shipped, tl.qty_requested) - tl.qty_received), 0)
+			FROM " . TB_PREF . "wh_transfer_order_lines tl
+			JOIN " . TB_PREF . "wh_transfer_orders t ON t.transfer_id=tl.transfer_id
+			WHERE tl.stock_id=" . $item . " AND t.to_loc_code=" . $location . " AND t.from_loc_code<>t.to_loc_code
+				AND t.status IN ('draft','submitted','approved','shipped','in_transit'))
+		+ (SELECT COALESCE(SUM(GREATEST(0, l.qty_requested - GREATEST(l.qty_fulfilled, " . $ordered . "))), 0)" . $requests . "
+				AND r.request_type IN ('purchase','transfer')
+				AND (r.status IN ('draft','submitted','approved') OR (r.status='ordered' AND EXISTS (SELECT 1
+					FROM " . TB_PREF . "purch_requisition_lines q JOIN " . TB_PREF . "purch_requisitions p ON p.id=q.requisition_id
+					WHERE q.material_request_line_id=l.line_id AND p.status IN ('approved','partially_ordered')))))
+		+ (SELECT GREATEST(0, made.requested - COALESCE((SELECT SUM(w.units_reqd) FROM " . TB_PREF . "workorders w
+				WHERE w.stock_id=" . $item . " AND w.loc_code=" . $location . " AND w.type<>" . WO_UNASSEMBLY . " AND w.date_>=made.since), 0))
+			FROM (SELECT COALESCE(SUM(l.qty_requested - l.qty_fulfilled), 0) AS requested, MIN(r.request_date) AS since" . $requests . "
+				AND r.request_type='manufacturing' AND r.status IN ('draft','submitted','approved')) made) AS incoming";
+
+	// A manufacturing request keeps no link to its work order, so the work orders entered since then are deducted.
 	$result = db_query($sql, 'could not get incoming qty');
+	$row = db_fetch($result);
+	return (float)$row['incoming'];
+}
+
+/**
+ * Get the quantity that open transfer orders still bring into one bin.
+ *
+ * @param string $stock_id   Item code
+ * @param int    $bin_loc_id Bin location ID (wh_locations.loc_id)
+ * @return float Quantity
+ */
+function get_replenishment_bin_incoming_qty($stock_id, $bin_loc_id) {
+	$sql = "SELECT COALESCE(SUM(IF(t.status IN ('shipped','in_transit'), tl.qty_shipped, tl.qty_requested) - tl.qty_received), 0) AS incoming
+		FROM " . TB_PREF . "wh_transfer_order_lines tl
+		JOIN " . TB_PREF . "wh_transfer_orders t ON t.transfer_id=tl.transfer_id
+		WHERE tl.stock_id=" . db_escape($stock_id) . " AND tl.to_bin_id=" . (int)$bin_loc_id . "
+			AND t.status IN ('draft','submitted','approved','shipped','in_transit')";
+
+	$result = db_query($sql, 'could not get incoming bin qty');
 	$row = db_fetch($result);
 	return (float)$row['incoming'];
 }
@@ -411,7 +455,7 @@ function get_replenishment_incoming_qty($stock_id, $loc_code) {
 /**
  * Get outgoing (allocated/committed) quantity for an item at a warehouse.
  *
- * Sums open sales order demand (ordered minus sent).
+ * Sums open sales order demand (ordered minus sent). Drop-shipped lines need no stock.
  *
  * @param string $stock_id  Item code
  * @param string $loc_code  Location code
@@ -423,7 +467,7 @@ function get_replenishment_outgoing_qty($stock_id, $loc_code) {
 		JOIN " . TB_PREF . "sales_orders so ON sod.order_no = so.order_no AND sod.trans_type = so.trans_type
 		WHERE sod.stk_code=" . db_escape($stock_id)
 		. " AND so.from_stk_loc=" . db_escape($loc_code)
-		. " AND so.trans_type=30"
+		. " AND so.trans_type=30 AND sod.drop_ship=0"
 		. " AND sod.quantity > sod.qty_sent";
 
 	$result = db_query($sql, 'could not get outgoing qty');

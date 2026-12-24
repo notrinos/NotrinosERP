@@ -66,49 +66,32 @@ if (!isset($tabs[$current_tab]))
 // HANDLE ACTIONS
 // =====================================================================
 
+// --- Choose the sales order line for a drop-ship PO ---
+$drop_ship_line_id = find_submit('SELECT_DS_LINE');
+if ($drop_ship_line_id > 0) {
+	$_POST['ds_so_line_id'] = $drop_ship_line_id;
+	unset($_POST['ds_qty'], $_POST['ds_supplier_id']);
+	set_focus('ds_qty');
+	$Ajax->activate('_page_body');
+}
+
 // --- Create Drop-Ship PO ---
 if (isset($_POST['CREATE_DS_PO'])) {
-	$input_error = 0;
-
-	$so_no = (int)get_post('ds_so_no');
-	$so_line_id = (int)get_post('ds_so_line_id');
-	$stock_id = get_post('ds_stock_id');
-	$qty = input_num('ds_qty', 0);
-	$supplier_id = (int)get_post('ds_supplier_id');
-	$validation = null;
-
-	if (!$so_no || !$so_line_id) {
-		display_error(_('Invalid sales order reference.'));
-		$input_error = 1;
-	}
-	if (empty($stock_id)) {
-		display_error(_('No item specified.'));
-		$input_error = 1;
-	}
-	if ($qty <= 0) {
+	$so_lines = \Notrinos\Purchasing\DropShipOrders::openLines((int)get_post('ds_so_line_id'));
+	if (!$so_lines)
+		display_error(_('Choose an open sales order line from the list.'));
+	elseif (!check_num('ds_qty', 0) || input_num('ds_qty') <= 0) {
 		display_error(_('Quantity must be greater than zero.'));
-		$input_error = 1;
-	}
-	if ($input_error == 0) {
-		$validation = validate_drop_ship_po_request($so_no, $so_line_id, $stock_id, $qty, $supplier_id);
-		if (!$validation['success']) {
-			display_error($validation['message']);
-			$input_error = 1;
-		}
-	}
-
-	if ($input_error == 0) {
-		$so_line = $validation['line'];
-		$delivery_address = $so_line['delivery_address'];
-		$deliver_to = $so_line['deliver_to'];
-		$loc_code = $so_line['from_stk_loc'];
-
-		$result = create_drop_ship_po($so_no, $so_line_id, $stock_id, $qty,
-			$supplier_id ? $supplier_id : null,
-			$delivery_address, $deliver_to, $loc_code);
+		set_focus('ds_qty');
+	} else {
+		$so_line = $so_lines[0];
+		$supplier_id = (int)get_post('ds_supplier_id');
+		$result = create_drop_ship_po((int)$so_line['order_no'], (int)$so_line['so_line_id'], $so_line['stk_code'], input_num('ds_qty'),
+			$supplier_id ? $supplier_id : null);
 
 		if ($result['success']) {
 			display_notification($result['message']);
+			unset($_POST['ds_so_line_id'], $_POST['ds_qty'], $_POST['ds_supplier_id']);
 		} else {
 			display_error($result['message']);
 		}
@@ -221,20 +204,58 @@ if ($current_tab === 'dropship') {
 	display_heading(_('Create Drop-Ship Purchase Order'));
 	echo '<br>';
 
+	$open_lines = \Notrinos\Purchasing\DropShipOrders::openLines();
+	$chosen_line = null;
+	foreach ($open_lines as $row)
+		if ((int)$row['so_line_id'] === (int)get_post('ds_so_line_id') && !$row['draft_id'])
+			$chosen_line = $row;
+
 	start_table(TABLESTYLE2);
 
-	text_row(_('Sales Order #:'), 'ds_so_no', get_post('ds_so_no', ''), 10, 10);
-	text_row(_('SO Line ID:'), 'ds_so_line_id', get_post('ds_so_line_id', ''), 10, 10);
-	echo "<tr><td class='label'>" . _('Item:') . "</td>";
-	stock_items_list_cells(null, 'ds_stock_id', null, false, true);
-	echo "</tr>";
-	small_qty_row(_('Quantity:'), 'ds_qty', get_post('ds_qty', ''));
+	hidden('ds_so_line_id', $chosen_line ? (int)$chosen_line['so_line_id'] : 0);
+	label_row(_('Sales Order Line:'), $chosen_line
+		? sprintf(_('SO #%s, %s %s for %s, %s outstanding'), $chosen_line['order_no'], $chosen_line['stk_code'],
+			$chosen_line['description'], $chosen_line['customer_name'], number_format2($chosen_line['outstanding_qty'], get_qty_dec($chosen_line['stk_code'])))
+		: _('Choose a line from the list below.'));
+	if ($chosen_line && get_post('ds_supplier_id') === '') {
+		$preferred_supplier = get_drop_ship_supplier($chosen_line['stk_code']);
+		$_POST['ds_supplier_id'] = $preferred_supplier ? $preferred_supplier['supplier_id'] : '';
+	}
+	small_qty_row(_('Quantity:'), 'ds_qty', $chosen_line ? number_format2($chosen_line['outstanding_qty'], get_qty_dec($chosen_line['stk_code'])) : '');
 	echo "<tr><td class='label'>" . _('Supplier:') . "</td>";
-	supplier_list_cells(null, 'ds_supplier_id', null, false, true);
+	supplier_list_cells(null, 'ds_supplier_id', null, false, false);
 	echo "</tr>";
 
 	end_table(1);
 	submit_center('CREATE_DS_PO', _('Create Drop-Ship PO'), true, '', 'default');
+
+	// --- Sales order lines that can be drop-shipped ---
+	display_heading(_('Open Sales Order Lines'));
+	echo '<br>';
+
+	start_table(TABLESTYLE, "width='95%'");
+	table_header(array(_('SO #'), _('Item'), _('Description'), _('Customer'), _('Delivery Date'), _('Qty Outstanding'), ''));
+	$k = 0;
+	foreach ($open_lines as $row) {
+		alt_table_row_color($k);
+		label_cell($row['order_no']);
+		label_cell($row['stk_code']);
+		label_cell($row['description']);
+		label_cell($row['customer_name']);
+		label_cell(sql2date($row['delivery_date']));
+		qty_cell($row['outstanding_qty'], false, get_qty_dec($row['stk_code']));
+		if ($row['draft_id'])
+			label_cell(sprintf(_('Waits for approval, draft #%d'), $row['draft_id']));
+		else
+			button_cell('SELECT_DS_LINE' . $row['so_line_id'], _('Select'), _('Order this line from a supplier'));
+		end_row();
+	}
+	if (!$open_lines) {
+		start_row();
+		label_cell(_('No open order lines. Drop-ship items are set on the Configuration tab.'), "colspan=7 class='centered'");
+		end_row();
+	}
+	end_table(1);
 
 	// --- List existing drop-ship orders ---
 	display_heading(_('Active Drop-Ship Orders'));

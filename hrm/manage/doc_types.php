@@ -35,11 +35,15 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
     } elseif (!isset($security_classes[get_post('security_class')])) {
 		display_error(_('A valid document security class is required.'));
 		set_focus('security_class');
+	} elseif (!check_num('notify_before', 0, 3650) || trim($_POST['notify_before']) === ''
+		|| input_num('notify_before') != floor(input_num('notify_before'))) {
+		display_error(_('Enter the notice period as whole days from 0 to 3650.'));
+		set_focus('notify_before');
 	} else {
         $data = array(
             'type_name'     => $_POST['type_name'],
 			'security_class' => get_post('security_class'),
-            'notify_before' => (int)$_POST['notify_before'],
+            'notify_before' => (int)input_num('notify_before'),
             'is_required'   => check_value('is_required') ? 1 : 0,
         );
         if ($selected_id != '') {
@@ -114,7 +118,7 @@ if ($selected_id != '' && $Mode == 'Edit') {
 
 text_row_ex(_('Document Type Name:'), 'type_name', 40, 100);
 array_selector_row(_('Security Class:'), 'security_class', get_post('security_class', 'restricted'), $security_classes);
-small_amount_row(_('Notify Before (days):'), 'notify_before', get_post('notify_before', 30), 0, 3650);
+text_row_ex(_('Notify Before (days):'), 'notify_before', 6, 6, null, get_post('notify_before', 30));
 check_row(_('Required by default:'), 'is_required');
 
 end_table(1);

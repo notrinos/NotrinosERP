@@ -370,6 +370,7 @@ function load_drop_ship_purchase_dependencies()
 		$path_to_root = dirname(__FILE__) . '/../../../..';
 
 	include_once($path_to_root . '/purchasing/includes/po_class.inc');
+	include_once($path_to_root . '/purchasing/includes/purchasing_db.inc');
 	include_once($path_to_root . '/purchasing/includes/db/suppliers_db.inc');
 	include_once($path_to_root . '/purchasing/includes/db/po_db.inc');
 	include_once($path_to_root . '/inventory/includes/db/items_purchases_db.inc');
@@ -512,7 +513,7 @@ function mark_po_as_drop_ship($po_no, $so_no)
 }
 
 /**
- * Create a drop-ship purchase order for a sales order line.
+ * Create a drop-ship purchase order for a sales order line, or send it for approval when purchase orders need it.
  *
  * Creates a PO with the customer's delivery address. The item goes
  * directly from the supplier to the customer — no warehouse stock moves.
@@ -525,7 +526,7 @@ function mark_po_as_drop_ship($po_no, $so_no)
  * @param string $delivery_address Customer delivery address
  * @param string $deliver_to       Customer company name
  * @param string $loc_code         Warehouse location code (for reference)
- * @return array Result with 'success', 'po_no', 'message'
+ * @return array Result with 'success', 'po_no' (0 while the order waits for approval), 'message'
  */
 function create_drop_ship_po($so_no, $so_line_id, $stock_id, $qty, $supplier_id = null,
 	$delivery_address = '', $deliver_to = '', $loc_code = '')
@@ -533,8 +534,16 @@ function create_drop_ship_po($so_no, $so_line_id, $stock_id, $qty, $supplier_id 
 	$result = array('success' => false, 'po_no' => 0, 'message' => '');
 	load_drop_ship_purchase_dependencies();
 
-	$validation = validate_drop_ship_po_request($so_no, $so_line_id, $stock_id, $qty, $supplier_id);
+	if (!$_SESSION['wa_current_user']->can_access('SA_PURCHASEORDER')) {
+		$result['message'] = _('You need the access right for purchase orders to create a drop-ship order.');
+		return $result;
+	}
+	$source = array('so_no' => (int)$so_no, 'so_line_id' => (int)$so_line_id, 'stock_id' => (string)$stock_id, 'quantity' => (float)$qty);
+	if (!begin_transaction())
+		return $result;
+	$validation = \Notrinos\Purchasing\DropShipOrders::lockAndValidate($source);
 	if (!$validation['success']) {
+		cancel_transaction();
 		$result['message'] = $validation['message'];
 		return $result;
 	}
@@ -552,6 +561,7 @@ function create_drop_ship_po($so_no, $so_line_id, $stock_id, $qty, $supplier_id 
 	if (!$supplier_id) {
 		$supplier_info = get_drop_ship_supplier($stock_id);
 		if (!$supplier_info) {
+			cancel_transaction();
 			$result['message'] = sprintf(_('No supplier found for item %s.'), $stock_id);
 			return $result;
 		}
@@ -561,6 +571,7 @@ function create_drop_ship_po($so_no, $so_line_id, $stock_id, $qty, $supplier_id 
 	// Get supplier details
 	$supplier = suppliers_entity::find($supplier_id);
 	if (!$supplier) {
+		cancel_transaction();
 		$result['message'] = _('Invalid supplier.');
 		return $result;
 	}
@@ -568,6 +579,7 @@ function create_drop_ship_po($so_no, $so_line_id, $stock_id, $qty, $supplier_id 
 	// Get item purchasing data
 	$purch_data = get_item_purchasing_data($supplier_id, $stock_id);
 	if (!$purch_data) {
+		cancel_transaction();
 		$result['message'] = _('The selected supplier does not have purchasing data for this item.');
 		return $result;
 	}
@@ -579,6 +591,8 @@ function create_drop_ship_po($so_no, $so_line_id, $stock_id, $qty, $supplier_id 
 
 	// Build minimal PO object for add_po()
 	$po = new purch_order;
+	$po->trans_type = ST_PURCHORDER;
+	$po->drop_ship_line = $source;
 	$po->orig_order_date = Today();
 	$po->reference = $reference;
 	$po->Comments = sprintf(_('Drop-ship for SO#%d — ship to: %s'), $so_no, $deliver_to);
@@ -607,22 +621,24 @@ function create_drop_ship_po($so_no, $so_line_id, $stock_id, $qty, $supplier_id 
 		0                  // qty_invoiced
 	);
 
-	begin_transaction();
-
-	$po_no = add_po($po);
-	if ($po_no) {
-		mark_po_as_drop_ship($po_no, $so_no);
-		mark_so_line_drop_ship($so_line_id, $supplier_id, $po_no);
-
-		$result['success'] = true;
-		$result['po_no'] = $po_no;
-		$result['message'] = sprintf(_('Drop-ship PO #%d created for SO #%d, item %s.'),
-			$po_no, $so_no, $stock_id);
-	} else {
-		$result['message'] = _('Failed to create purchase order.');
+	$posted = submit_or_post_purchase_document($po, array('summary' => $po->Comments, 'currency' => $po->curr_code,
+		'person_type' => PT_SUPPLIER, 'person_id' => $supplier_id, 'loc_code' => $loc_code));
+	if ($posted === false) {
+		cancel_transaction();
+		$result['message'] = _('The drop-ship purchase order was not created. Nothing was saved.');
+		return $result;
 	}
-
-	commit_transaction();
+	if ($posted['status'] === 'pending')
+		$result['message'] = sprintf(_('The drop-ship purchase order for SO #%d, item %s waits for approval as draft #%d.'),
+			$so_no, $stock_id, $posted['draft_id']);
+	else {
+		$result['po_no'] = (int)$posted['trans_no'];
+		// An order that the workflow approved at once was linked by its approval.
+		if ($posted['status'] === 'posted')
+			\Notrinos\Purchasing\DropShipOrders::link($source, $supplier_id, $result['po_no']);
+		$result['message'] = sprintf(_('Drop-ship PO #%d created for SO #%d, item %s.'), $result['po_no'], $so_no, $stock_id);
+	}
+	$result['success'] = commit_transaction();
 	return $result;
 }
 

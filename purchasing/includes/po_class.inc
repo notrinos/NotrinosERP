@@ -48,6 +48,8 @@ class purch_order {
 	// Approval routing values set on the working copy when a new document is submitted; null until then.
 	var $approval_gross_amount = null;
 	var $direct_finance_binding = null;
+	// Sales order line that this order is drop-shipped for; null for an ordinary order.
+	var $drop_ship_line = null;
 
 	var $reference;
 	var $tax_overrides = array();		// array of taxes manually inserted during sales invoice entry (direct invoice)

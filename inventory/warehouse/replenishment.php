@@ -213,22 +213,14 @@ if (isset($_POST['toggle_active'])) {
 // --- Execute single suggestion ---
 $exec_results = array();
 if (isset($_POST['execute_suggestion'])) {
-	$exec_idx = (int)$_POST['execute_suggestion'];
-	// Re-evaluate to get the suggestion
-	$filter_wh = get_post('filter_warehouse');
-	$filter_type = get_post('filter_rule_type');
-	$all_suggestions = evaluate_replenishment_rules(
-		$filter_wh ? $filter_wh : null,
-		$filter_type ? $filter_type : null
-	);
-	if (isset($all_suggestions[$exec_idx])) {
-		$exec = execute_replenishment_suggestion($all_suggestions[$exec_idx]);
-		if ($exec['success']) {
-			display_notification($exec['message']);
-		} else {
-			display_error($exec['message']);
-		}
-	}
+	list($exec_rule, $exec_item) = array_pad(explode(':', html_entity_decode((string)$_POST['execute_suggestion'], ENT_QUOTES, 'UTF-8'), 2), 2, '');
+	$exec = execute_current_replenishment_suggestion((int)$exec_rule, $exec_item);
+	if ($exec['success'])
+		display_notification($exec['message']);
+	elseif ($exec['covered'])
+		display_warning($exec['message']);
+	else
+		display_error($exec['message']);
 	$active_tab = 'suggestions';
 	$Ajax->activate('_page_body');
 }
@@ -407,7 +399,7 @@ function display_suggestions_tab() {
 		table_header($th);
 
 		$k = 0;
-		foreach ($suggestions as $idx => $s) {
+		foreach ($suggestions as $s) {
 			alt_table_row_color($k);
 
 			// Priority badge
@@ -460,13 +452,14 @@ function display_suggestions_tab() {
 
 			// Execute button
 			echo '<td>';
-			echo '<button type="submit" name="execute_suggestion" value="' . $idx . '" class="ajaxsubmit" style="padding:3px 10px; background:#007bff; color:#fff; border:none; border-radius:3px; cursor:pointer; font-size:11px;">'
+			echo '<button type="submit" name="execute_suggestion" value="' . (int)$s['rule_id'] . ':' . htmlspecialchars($s['stock_id'], ENT_QUOTES, 'UTF-8') . '" class="ajaxsubmit" style="padding:3px 10px; background:#007bff; color:#fff; border:none; border-radius:3px; cursor:pointer; font-size:11px;">'
 				. '<i class="fa fa-play"></i> ' . _('Execute') . '</button>';
 			echo '</td>';
 
 			end_row();
 		}
 		end_table();
+		display_note(_('Incoming includes open purchase orders, work orders, transfers and material requests.'));
 	}
 
 	div_end();
