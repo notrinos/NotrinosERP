@@ -95,11 +95,35 @@ function session_send_transport_security_header($https)
 }
 
 /**
- * Expire the browser session cookie using the same constrained attributes.
+ * Return the name of the cookie that carries the renewed session key next to the session ID.
+ *
+ * @return string
+ */
+function session_key_cookie_name()
+{
+	return session_name().'Key';
+}
+
+/**
+ * Expire the browser session cookies using the same constrained attributes.
  *
  * @return bool
  */
 function session_expire_browser_cookie()
+{
+	return session_send_browser_cookie(session_name(), '', time() - 42000)
+		&& session_send_browser_cookie(session_key_cookie_name(), '', time() - 42000);
+}
+
+/**
+ * Send a cookie with the attributes of the session cookie.
+ *
+ * @param string $name
+ * @param string $value
+ * @param int    $expires Unix time, 0 for the end of the browser session
+ * @return bool
+ */
+function session_send_browser_cookie($name, $value, $expires)
 {
 	if (PHP_SAPI === 'cli' || headers_sent() || session_name() === '')
 		return false;
@@ -109,8 +133,8 @@ function session_expire_browser_cookie()
 	$domain = isset($params['domain']) ? $params['domain'] : '';
 	$secure = !empty($params['secure']);
 	if (version_compare(PHP_VERSION, '7.3.0', '>=')) {
-		return setcookie(session_name(), '', array(
-			'expires' => time() - 42000,
+		return setcookie($name, $value, array(
+			'expires' => $expires,
 			'path' => $path,
 			'domain' => $domain,
 			'secure' => $secure,
@@ -120,7 +144,7 @@ function session_expire_browser_cookie()
 	}
 
 	$legacy_path = rtrim($path, '; ').'; SameSite='.session_cookie_samesite_policy();
-	return setcookie(session_name(), '', time() - 42000, $legacy_path, $domain, $secure, true);
+	return setcookie($name, $value, $expires, $legacy_path, $domain, $secure, true);
 }
 
 /**

@@ -43,11 +43,12 @@ class SessionManager {
 				$_SESSION['IPaddress'] = $_SERVER['REMOTE_ADDR'];
 				$_SESSION['userAgent'] = @$_SERVER['HTTP_USER_AGENT'];
 				$this->regenerateSession();
-
-			// Give a 5% chance of the session id changing on any request
 			}
+			elseif (!$this->acceptSessionKey())
+				$this->startSeparateSession();
+			// Offer a new session key on 5% of the requests
 			elseif (rand(1, 100) <= 5)
-				$this->regenerateSession();
+				$this->offerSessionKey();
 		}
 		else {
 			$_SESSION = array();
@@ -65,6 +66,67 @@ class SessionManager {
 			return false;
 
 		return true;
+	}
+
+	/**
+	 * Offer the browser a new session key. Once a key is in use, a copied session ID opens nothing without it.
+	 *
+	 * The key used so far stays good until the browser sends the new one: a browser that has left the page never gets
+	 * this reply. The session data stays under one ID, so requests that overlap the renewal lose nothing.
+	 *
+	 * @return void
+	 */
+	function offerSessionKey() {
+		$keys = isset($_SESSION['security_session_key']) ? $_SESSION['security_session_key'] : array();
+		// Requests with the previous key may still be under way.
+		if (isset($keys['previous_until']) && time() <= $keys['previous_until'])
+			return;
+		if (!isset($keys['offered']))
+			$keys['offered'] = bin2hex(random_bytes(32));
+		$_SESSION['security_session_key'] = $keys;
+		session_send_browser_cookie(session_key_cookie_name(), $keys['offered'], 0);
+	}
+
+	/**
+	 * Check the session key of this request. The first use of an offered key retires the previous key after 10 seconds.
+	 *
+	 * @return bool False when the browser sent a retired or wrong key
+	 */
+	function acceptSessionKey() {
+		if (!isset($_SESSION['security_session_key']))
+			return true;
+		$keys = $_SESSION['security_session_key'];
+		$name = session_key_cookie_name();
+		$sent = isset($_COOKIE[$name]) && is_string($_COOKIE[$name]) ? $_COOKIE[$name] : '';
+
+		if (isset($keys['offered']) && hash_equals($keys['offered'], $sent)) {
+			$_SESSION['security_session_key'] = array(
+				'current' => $keys['offered'],
+				'previous' => isset($keys['current']) ? $keys['current'] : '',
+				'previous_until' => time() + 10,
+			);
+			return true;
+		}
+		// A session has no key until the browser has used its first one.
+		if (!isset($keys['current']) || hash_equals($keys['current'], $sent))
+			return true;
+		// The arrival time counts: a request can wait longer than 10 seconds for a slow report to release the session.
+		return $_SERVER['REQUEST_TIME'] <= $keys['previous_until']
+			&& ($keys['previous'] === '' || hash_equals($keys['previous'], $sent));
+	}
+
+	/**
+	 * Give a browser with a retired session key an empty session of its own and leave the live session untouched.
+	 *
+	 * @return void
+	 */
+	function startSeparateSession() {
+		session_log_security_event('denied_session_key_retired');
+		session_abort();
+		session_id(session_create_id());
+		session_start();
+		$_SESSION['IPaddress'] = $_SERVER['REMOTE_ADDR'];
+		$_SESSION['userAgent'] = @$_SERVER['HTTP_USER_AGENT'];
 	}
 
 	function regenerateSession($invalidate_old_session = false) {
