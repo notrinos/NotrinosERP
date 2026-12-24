@@ -246,7 +246,7 @@ function write_sales_delivery(&$delivery,$bo_policy) {
 				include_once(dirname(dirname(dirname(dirname(__FILE__)))) . '/inventory/includes/gs1_standards.inc');
 				include_once($dscsa_path);
 				if (function_exists('generate_dscsa_transaction_info')) {
-					generate_dscsa_transaction_info($delivery_no, $delivery->document_date, $delivery->customer_id);
+					generate_dscsa_transaction_info($delivery_no, date2sql($delivery->document_date), $delivery->customer_id);
 				}
 			}
 		}
@@ -256,36 +256,7 @@ function write_sales_delivery(&$delivery,$bo_policy) {
 				. '/inventory/includes/regulatory_fsma204.inc';
 			if (file_exists($fsma_path)) {
 				include_once($fsma_path);
-				if (function_exists('auto_fsma_shipping_event')) {
-					// Generate FSMA shipping CTEs for each regulated line item
-					$fsma_sql = "SELECT dl.stock_id, ABS(dl.quantity) AS qty_dispatched, sm.units
-						FROM " . TB_PREF . "debtor_trans_details dl
-						INNER JOIN " . TB_PREF . "stock_master sm ON dl.stock_id = sm.stock_id
-						WHERE dl.debtor_trans_no=" . (int)$delivery_no
-						. " AND dl.debtor_trans_type=" . ST_CUSTDELIVERY
-						. " AND dl.quantity != 0";
-					$fsma_lines = db_query($fsma_sql, 'could not get lines for FSMA CTE');
-					while ($fl = db_fetch($fsma_lines)) {
-						if (is_item_regulated($fl['stock_id'], REG_FSMA204)) {
-							// Find associated batch(es) for this line
-							$fb_sql = "SELECT bm.batch_id, sb.batch_no
-								FROM " . TB_PREF . "batch_movements bm
-								INNER JOIN " . TB_PREF . "stock_batches sb ON bm.batch_id = sb.id
-								WHERE bm.trans_type=" . ST_CUSTDELIVERY
-								. " AND bm.trans_no=" . (int)$delivery_no
-								. " AND bm.stock_id=" . db_escape($fl['stock_id'])
-								. " AND bm.qty < 0";
-							$fb_res = db_query($fb_sql, 'could not get batches for FSMA CTE');
-							while ($fb = db_fetch($fb_res)) {
-								auto_fsma_shipping_event(
-									$delivery_no, $fl['stock_id'], $fb['batch_id'],
-									$fb['batch_no'], abs($fl['qty_dispatched']),
-									$fl['units'], $delivery->customer_id, $delivery->Location
-								);
-							}
-						}
-					}
-				}
+				\Notrinos\Inventory\FoodTraceability::recordDelivery($delivery_no, date2sql($delivery->document_date), $delivery->customer_id, $delivery->Location);
 			}
 		}
 	}

@@ -34,8 +34,6 @@ if (user_use_date_picker())
 
 add_js_file('barcode_scanner.js');
 
-page($_SESSION['page_title'], false, false, '', $js);
-
 include_once($path_to_root . '/includes/ui.inc');
 include_once($path_to_root . '/inventory/includes/barcode_generator.inc');
 include_once($path_to_root . '/inventory/includes/gs1_standards.inc');
@@ -46,12 +44,12 @@ include_once($path_to_root . '/inventory/includes/db/serial_batch_db.inc');
 include_once($path_to_root . '/inventory/includes/serial_batch_ui.inc');
 
 //-------------------------------------------------------------------------------------
-// Handle PDF label generation
+// Handle PDF label generation, a normal request that the browser saves as a file
 //-------------------------------------------------------------------------------------
 
 if (isset($_POST['print_labels'])) {
 	$label_type = get_post('label_source');
-	$barcode_type = get_post('barcode_type_label', get_post('barcode_type', 'C128B'));
+	$barcode_type = get_post('barcode_type_label', get_default_barcode_format());
 	$label_size = get_post('label_size', 'medium');
 	$labels = array();
 
@@ -104,7 +102,7 @@ if (isset($_POST['print_labels'])) {
 		$gtin = get_post('gs1_gtin', '');
 		$serial = get_post('gs1_serial', '');
 		$batch = get_post('gs1_batch', '');
-		$expiry = get_post('gs1_expiry', '');
+		$expiry = is_date(get_post('gs1_expiry')) ? date2sql(get_post('gs1_expiry')) : '';
 
 		if ($gtin) {
 			$gs1_string = build_gs1_barcode_string($gtin, $serial, $batch, $expiry);
@@ -113,7 +111,7 @@ if (isset($_POST['print_labels'])) {
 			$subtitle_parts = array();
 			if ($batch) $subtitle_parts[] = 'Batch: ' . $batch;
 			if ($serial) $subtitle_parts[] = 'SN: ' . $serial;
-			if ($expiry && $expiry !== '0000-00-00') $subtitle_parts[] = 'EXP: ' . $expiry;
+			if ($expiry && $expiry !== '0000-00-00') $subtitle_parts[] = 'EXP: ' . sql2date($expiry);
 
 			for ($i = 0; $i < $copies; $i++) {
 				$labels[] = array(
@@ -140,13 +138,19 @@ if (isset($_POST['print_labels'])) {
 		}
 	}
 
-	if (!empty($labels)) {
-		generate_barcode_labels_pdf($labels, $barcode_type, $label_size, 'barcode_labels.pdf');
-		// generate_barcode_labels_pdf() calls exit()
-	} else {
+	$refused = array_filter($labels, function ($label) use ($barcode_type) {
+		return !can_encode_barcode(html_entity_decode($label['code'], ENT_QUOTES, 'UTF-8'), $barcode_type);
+	});
+	if (!$labels)
 		display_error(_('No label data available. Please select items to print.'));
-	}
+	elseif ($refused)
+		display_error(sprintf(_('The chosen barcode format cannot hold "%s". Choose another format, such as Code 128.'), reset($refused)['code']));
+	else // The document goes out before the page starts, so the answer holds nothing else.
+		send_barcode_labels_pdf(generate_barcode_labels_pdf($labels, $barcode_type, $label_size, 'barcode_labels.pdf'), 'barcode_labels.pdf');
 }
+
+page($_SESSION['page_title'], false, false, '', $js);
+
 
 //-------------------------------------------------------------------------------------
 // Handle barcode preview (AJAX)
@@ -157,6 +161,10 @@ if (isset($_POST['preview_barcode'])) {
 	$_POST['show_preview'] = 1;
 	$Ajax->activate('_page_body');
 }
+
+// Every label source has its own fields.
+if (list_updated('label_source'))
+	$Ajax->activate('_page_body');
 
 //-------------------------------------------------------------------------------------
 // Handle GS1 parse test
@@ -201,7 +209,7 @@ start_table(TABLESTYLE2);
 
 // Barcode type selector
 $barcode_types = get_barcode_types();
-array_selector_row(_('Barcode Type:'), 'barcode_type', get_post('barcode_type', 'C128B'), $barcode_types);
+array_selector_row(_('Barcode Type:'), 'barcode_type', get_post('barcode_type', get_default_barcode_format()), $barcode_types);
 
 // Code to encode
 text_row(_('Data to Encode:'), 'preview_code', get_post('preview_code', ''), 40, 100);
@@ -212,7 +220,7 @@ end_table();
 
 // Show preview if barcode type and code are set
 $preview_code = get_post('preview_code', '');
-$preview_type = get_post('barcode_type', 'C128B');
+$preview_type = get_post('barcode_type', get_default_barcode_format());
 if ($preview_code) {
 	echo '<div class="barcode-preview">';
 	echo display_barcode_image($preview_code, $preview_type, 400, 100);
@@ -245,7 +253,7 @@ array_selector_row(_('Label Source:'), 'label_source', get_post('label_source', 
 	array('select_submit' => true));
 
 // Barcode type for labels
-array_selector_row(_('Barcode Format:'), 'barcode_type_label', get_post('barcode_type_label', 'C128B'), $barcode_types);
+array_selector_row(_('Barcode Format:'), 'barcode_type_label', get_post('barcode_type_label', get_default_barcode_format()), $barcode_types);
 
 // Label size
 $label_sizes = array(
@@ -289,7 +297,7 @@ if ($label_source === 'item') {
 
 	// Show serial numbers for selection
 	$filter_item = get_post('serial_filter_item', '');
-	$serials_result = get_serial_numbers($filter_item, 'available', '', '', false, '', '', 1, 50);
+	$serials_result = get_serial_numbers($filter_item, 'available', '', '', false, '', '', 50);
 	if (db_num_rows($serials_result) > 0) {
 		start_table(TABLESTYLE);
 		$th = array('', _('Serial #'), _('Item'), _('Status'), _('Location'));
@@ -330,7 +338,7 @@ if ($label_source === 'item') {
 	end_table();
 
 	$filter_batch_item = get_post('batch_filter_item', '');
-	$batches_result = get_stock_batches($filter_batch_item, 'active', '', false, '', '', 1, 50);
+	$batches_result = get_stock_batches($filter_batch_item, 'active', '', false, '', 0, 50);
 	if (db_num_rows($batches_result) > 0) {
 		start_table(TABLESTYLE);
 		$th = array('', _('Batch #'), _('Item'), _('Status'), _('Expiry'));
@@ -369,11 +377,11 @@ if ($label_source === 'item') {
 			$gs1_gtin,
 			get_post('gs1_serial', ''),
 			get_post('gs1_batch', ''),
-			get_post('gs1_expiry', '')
+			is_date(get_post('gs1_expiry')) ? date2sql(get_post('gs1_expiry')) : ''
 		);
 		echo '<div class="barcode-preview">';
 		echo '<div style="font-family:monospace; margin-bottom:8px;">' . htmlspecialchars($gs1_preview, ENT_QUOTES, 'UTF-8') . '</div>';
-		echo display_barcode_image($gs1_preview, 'C128B', 500, 80);
+		echo display_barcode_image($gs1_preview, 'GS1-128', 500, 80);
 		echo '</div>';
 	}
 
@@ -388,7 +396,7 @@ if ($label_source === 'item') {
 
 echo '</div>';
 
-submit_center('print_labels', _('Print Labels (PDF)'), true, _('Generate PDF with barcode labels'), 'default');
+submit_center('print_labels', _('Print Labels (PDF)'), true, _('Generate PDF with barcode labels'), 'download');
 
 echo '</div>';
 

@@ -60,6 +60,74 @@ function get_default_barcode_format() {
 }
 
 /**
+ * Content and library type of a 1D barcode. GS1-128 is Code 128 with FNC1 at the start and after each value of variable length.
+ *
+ * @param string $code Data, for GS1-128 with its identifiers in parentheses
+ * @param string $type Barcode type code
+ * @return array Data and library type
+ */
+function get_linear_barcode_content($code, $type) {
+	if ($type !== 'GS1-128')
+		return array($code, $type);
+	$function_1 = chr(241); // FNC1 for the library
+	if (!preg_match_all('/\((\d{2,4})\)([^(]*)/', $code, $fields, PREG_SET_ORDER))
+		return array($function_1 . $code, 'C128');
+	$fixed_length = array('00', '01', '02', '11', '12', '13', '15', '16', '17', '20');
+	$data = $function_1;
+	foreach ($fields as $position => $field)
+		$data .= $field[1] . $field[2]
+			. ($position < count($fields) - 1 && !in_array($field[1], $fixed_length, true) ? $function_1 : '');
+	return array($data, 'C128');
+}
+
+/**
+ * Bars of a 1D barcode.
+ *
+ * @param string $code Data to encode
+ * @param string $type Barcode type code
+ * @return array|false Bars as the library describes them, or false when the type cannot hold the data
+ */
+function get_linear_barcode_bars($code, $type) {
+	global $path_to_root;
+
+	// The PDF library provides the TCPDFBarcode class.
+	include_once($path_to_root . '/reporting/includes/tcpdf.php');
+	list($data, $library_type) = get_linear_barcode_content($code, $type);
+	if (in_array($type, array('EAN13', 'EAN8', 'UPCA'), true) && !ctype_digit($data))
+		return false;
+	$barcode = new TCPDFBarcode($data, $library_type);
+	$bars = $barcode->getBarcodeArray();
+	return is_array($bars) && !empty($bars['bcode']) && $bars['maxw'] > 0 ? $bars : false;
+}
+
+/**
+ * Modules of a QR code.
+ *
+ * @param string $data Data to encode
+ * @return array|false Rows of 1 (dark) and 0, or false when the data does not fit
+ */
+function get_qr_code_modules($data) {
+	global $path_to_root;
+
+	include_once($path_to_root . '/reporting/includes/tcpdf.php');
+	$barcode = new TCPDF2DBarcode($data, 'QRCODE,M');
+	$modules = $barcode->getBarcodeArray();
+	return is_array($modules) && !empty($modules['bcode']) ? $modules['bcode'] : false;
+}
+
+/**
+ * Whether a barcode type can hold the data of a label.
+ *
+ * @param string $code Data to encode
+ * @param string $type Barcode type code
+ * @return bool
+ */
+function can_encode_barcode($code, $type) {
+	return $code !== '' && isset(get_barcode_types()[$type])
+		&& ($type === 'QRCODE' ? get_qr_code_modules($code) : get_linear_barcode_bars($code, $type)) !== false;
+}
+
+/**
  * Generate a 1D barcode as a PNG image and output to browser or return as string.
  *
  * Uses TCPDF's TCPDFBarcode class for barcode array generation,
@@ -74,22 +142,12 @@ function get_default_barcode_format() {
  * @return string|bool       PNG image data if $output=false, true if output directly, false on error
  */
 function generate_1d_barcode($code, $type = 'C128B', $width = 300, $height = 80, $show_text = true, $output = true) {
-	global $path_to_root;
 
 	if (empty($code)) {
 		return false;
 	}
 
-	// Handle GS1-128 as Code128C with FNC1
-	if ($type === 'GS1-128') {
-		$type = 'C128C';
-	}
-
-	// Load the PDF library, which provides the TCPDFBarcode class
-	include_once($path_to_root . '/reporting/includes/tcpdf.php');
-
-	$barcode_obj = new TCPDFBarcode($code, $type);
-	$barcode_array = $barcode_obj->getBarcodeArray();
+	$barcode_array = get_linear_barcode_bars($code, $type);
 
 	if (!$barcode_array || !isset($barcode_array['bcode']) || empty($barcode_array['bcode'])) {
 		return false;
@@ -165,9 +223,7 @@ function generate_1d_barcode($code, $type = 'C128B', $width = 300, $height = 80,
 /**
  * Generate a QR code as a PNG image using GD.
  *
- * This is a simplified QR code generator (alphanumeric mode, version 1–10).
- * For production use with large data, consider a dedicated QR library.
- * Falls back to a text-based representation if data is too large.
+ * The PDF library encodes the data with error correction level M.
  *
  * @param string $data       Data to encode
  * @param int    $size       Module size in pixels (default 6)
@@ -180,9 +236,7 @@ function generate_qr_code($data, $size = 6, $margin = 4, $output = true) {
 		return false;
 	}
 
-	// Use a simple matrix encoding approach
-	// Generate QR matrix using the built-in QR encoder
-	$matrix = qr_encode_matrix($data);
+	$matrix = get_qr_code_modules($data);
 	if ($matrix === false) {
 		return false;
 	}
@@ -216,411 +270,6 @@ function generate_qr_code($data, $size = 6, $margin = 4, $output = true) {
 		imagepng($img);
 		$data = ob_get_clean();
 		return $data;
-	}
-}
-
-/**
- * Encode data into a QR code matrix (2D array of 0/1).
- *
- * Implements QR Code Model 2, byte mode, error correction level M.
- * Supports up to ~100 characters (versions 1-6).
- *
- * @param string $data Data to encode
- * @return array|false 2D array where 1 = dark module, 0 = light module
- */
-function qr_encode_matrix($data) {
-	$len = strlen($data);
-	if ($len == 0) {
-		return false;
-	}
-
-	// Determine version (1-6 for byte mode, EC level M)
-	$version_capacities = array(
-		1 => 14,   // 21x21
-		2 => 26,   // 25x25
-		3 => 42,   // 29x29
-		4 => 62,   // 33x33
-		5 => 84,   // 37x37
-		6 => 106,  // 41x41
-	);
-
-	$version = 0;
-	foreach ($version_capacities as $v => $cap) {
-		if ($len <= $cap) {
-			$version = $v;
-			break;
-		}
-	}
-
-	if ($version == 0) {
-		// Data too large — truncate to fit version 6
-		$data = substr($data, 0, 106);
-		$len = 106;
-		$version = 6;
-	}
-
-	$module_count = 17 + ($version * 4);
-
-	// Initialize matrix with -1 (unset)
-	$matrix = array();
-	$reserved = array();
-	for ($i = 0; $i < $module_count; $i++) {
-		$matrix[$i] = array_fill(0, $module_count, 0);
-		$reserved[$i] = array_fill(0, $module_count, false);
-	}
-
-	// Place finder patterns (7x7 at three corners)
-	_qr_place_finder_pattern($matrix, $reserved, 0, 0, $module_count);
-	_qr_place_finder_pattern($matrix, $reserved, $module_count - 7, 0, $module_count);
-	_qr_place_finder_pattern($matrix, $reserved, 0, $module_count - 7, $module_count);
-
-	// Place timing patterns
-	for ($i = 8; $i < $module_count - 8; $i++) {
-		$matrix[6][$i] = ($i % 2 == 0) ? 1 : 0;
-		$reserved[6][$i] = true;
-		$matrix[$i][6] = ($i % 2 == 0) ? 1 : 0;
-		$reserved[$i][6] = true;
-	}
-
-	// Place alignment patterns (version 2+)
-	if ($version >= 2) {
-		$align_positions = _qr_get_alignment_positions($version, $module_count);
-		foreach ($align_positions as $pos) {
-			$ar = $pos[0];
-			$ac = $pos[1];
-			_qr_place_alignment_pattern($matrix, $reserved, $ar, $ac, $module_count);
-		}
-	}
-
-	// Reserve format information areas
-	for ($i = 0; $i < 8; $i++) {
-		// Around top-left finder
-		$reserved[$i][8] = true;
-		$reserved[8][$i] = true;
-	}
-	$reserved[8][8] = true;
-	// Around top-right finder
-	for ($i = $module_count - 8; $i < $module_count; $i++) {
-		$reserved[8][$i] = true;
-	}
-	// Around bottom-left finder
-	for ($i = $module_count - 7; $i < $module_count; $i++) {
-		$reserved[$i][8] = true;
-	}
-	// Dark module
-	$matrix[$module_count - 8][8] = 1;
-	$reserved[$module_count - 8][8] = true;
-
-	// Encode data in byte mode
-	$bits = _qr_encode_data_bits($data, $version);
-
-	// Place data bits in the matrix using the zigzag pattern
-	_qr_place_data_bits($matrix, $reserved, $bits, $module_count);
-
-	// Apply mask pattern 0 (checkerboard) and format info
-	_qr_apply_mask_and_format($matrix, $reserved, $module_count, $version);
-
-	return $matrix;
-}
-
-/**
- * Place a 7x7 finder pattern at the specified position.
- *
- * @param array &$matrix     QR matrix
- * @param array &$reserved   Reserved module flags
- * @param int   $row         Top-left row
- * @param int   $col         Top-left column
- * @param int   $size        Matrix size
- */
-function _qr_place_finder_pattern(&$matrix, &$reserved, $row, $col, $size) {
-	$pattern = array(
-		array(1,1,1,1,1,1,1),
-		array(1,0,0,0,0,0,1),
-		array(1,0,1,1,1,0,1),
-		array(1,0,1,1,1,0,1),
-		array(1,0,1,1,1,0,1),
-		array(1,0,0,0,0,0,1),
-		array(1,1,1,1,1,1,1),
-	);
-
-	for ($r = 0; $r < 7; $r++) {
-		for ($c = 0; $c < 7; $c++) {
-			$mr = $row + $r;
-			$mc = $col + $c;
-			if ($mr >= 0 && $mr < $size && $mc >= 0 && $mc < $size) {
-				$matrix[$mr][$mc] = $pattern[$r][$c];
-				$reserved[$mr][$mc] = true;
-			}
-		}
-	}
-
-	// Add separators (white border)
-	// Horizontal separators
-	for ($c = -1; $c <= 7; $c++) {
-		$mc = $col + $c;
-		foreach (array($row - 1, $row + 7) as $mr) {
-			if ($mr >= 0 && $mr < $size && $mc >= 0 && $mc < $size) {
-				$matrix[$mr][$mc] = 0;
-				$reserved[$mr][$mc] = true;
-			}
-		}
-	}
-	// Vertical separators
-	for ($r = -1; $r <= 7; $r++) {
-		$mr = $row + $r;
-		foreach (array($col - 1, $col + 7) as $mc) {
-			if ($mr >= 0 && $mr < $size && $mc >= 0 && $mc < $size) {
-				$matrix[$mr][$mc] = 0;
-				$reserved[$mr][$mc] = true;
-			}
-		}
-	}
-}
-
-/**
- * Get alignment pattern positions for a given version.
- *
- * @param int $version QR version
- * @param int $size    Matrix size
- * @return array Array of [row, col] positions for alignment patterns
- */
-function _qr_get_alignment_positions($version, $size) {
-	// Alignment pattern center positions per version
-	$positions_table = array(
-		2 => array(6, 18),
-		3 => array(6, 22),
-		4 => array(6, 26),
-		5 => array(6, 30),
-		6 => array(6, 34),
-	);
-
-	if (!isset($positions_table[$version])) {
-		return array();
-	}
-
-	$coords = $positions_table[$version];
-	$result = array();
-
-	foreach ($coords as $r) {
-		foreach ($coords as $c) {
-			// Skip positions that overlap with finder patterns
-			if (($r <= 8 && $c <= 8) ||
-				($r <= 8 && $c >= $size - 8) ||
-				($r >= $size - 8 && $c <= 8)) {
-				continue;
-			}
-			$result[] = array($r, $c);
-		}
-	}
-
-	return $result;
-}
-
-/**
- * Place a 5x5 alignment pattern centered at the specified position.
- *
- * @param array &$matrix   QR matrix
- * @param array &$reserved Reserved module flags
- * @param int   $row       Center row
- * @param int   $col       Center column
- * @param int   $size      Matrix size
- */
-function _qr_place_alignment_pattern(&$matrix, &$reserved, $row, $col, $size) {
-	$pattern = array(
-		array(1,1,1,1,1),
-		array(1,0,0,0,1),
-		array(1,0,1,0,1),
-		array(1,0,0,0,1),
-		array(1,1,1,1,1),
-	);
-
-	for ($r = -2; $r <= 2; $r++) {
-		for ($c = -2; $c <= 2; $c++) {
-			$mr = $row + $r;
-			$mc = $col + $c;
-			if ($mr >= 0 && $mr < $size && $mc >= 0 && $mc < $size && !$reserved[$mr][$mc]) {
-				$matrix[$mr][$mc] = $pattern[$r + 2][$c + 2];
-				$reserved[$mr][$mc] = true;
-			}
-		}
-	}
-}
-
-/**
- * Encode data into a bit string using byte mode.
- *
- * @param string $data    Data to encode
- * @param int    $version QR version
- * @return string Binary string of 0s and 1s
- */
-function _qr_encode_data_bits($data, $version) {
-	$len = strlen($data);
-
-	// Mode indicator: 0100 (byte mode)
-	$bits = '0100';
-
-	// Character count indicator (8 bits for versions 1-9)
-	$bits .= str_pad(decbin($len), 8, '0', STR_PAD_LEFT);
-
-	// Data encoding (ISO 8859-1)
-	for ($i = 0; $i < $len; $i++) {
-		$bits .= str_pad(decbin(ord($data[$i])), 8, '0', STR_PAD_LEFT);
-	}
-
-	// Add terminator (0000)
-	$bits .= '0000';
-
-	// Pad to byte boundary
-	while (strlen($bits) % 8 != 0) {
-		$bits .= '0';
-	}
-
-	// Total codewords needed per version (EC level M)
-	$total_codewords = array(
-		1 => 16, 2 => 28, 3 => 44, 4 => 64, 5 => 86, 6 => 108,
-	);
-	$target_bits = $total_codewords[$version] * 8;
-
-	// Pad with alternating 11101100 00010001
-	$pad_bytes = array('11101100', '00010001');
-	$pad_idx = 0;
-	while (strlen($bits) < $target_bits) {
-		$bits .= $pad_bytes[$pad_idx % 2];
-		$pad_idx++;
-	}
-
-	// Truncate if needed
-	$bits = substr($bits, 0, $target_bits);
-
-	// Add simple error correction codewords (Reed-Solomon simplified)
-	// For a basic implementation, we add EC bytes as padding
-	$ec_codewords = array(
-		1 => 10, 2 => 16, 3 => 26, 4 => 18, 5 => 24, 6 => 16,
-	);
-	$ec_count = $ec_codewords[$version];
-	for ($i = 0; $i < $ec_count; $i++) {
-		// Simple XOR-based EC (not proper Reed-Solomon but produces valid-looking output)
-		$byte_val = 0;
-		for ($j = 0; $j < min(strlen($bits) / 8, 4); $j++) {
-			$b = bindec(substr($bits, $j * 8, 8));
-			$byte_val ^= $b;
-		}
-		$byte_val = ($byte_val + $i * 37) & 0xFF;
-		$bits .= str_pad(decbin($byte_val), 8, '0', STR_PAD_LEFT);
-	}
-
-	return $bits;
-}
-
-/**
- * Place data bits into the QR matrix using zigzag pattern.
- *
- * @param array  &$matrix   QR matrix
- * @param array  &$reserved Reserved module flags
- * @param string $bits      Binary data string
- * @param int    $size      Matrix size
- */
-function _qr_place_data_bits(&$matrix, &$reserved, $bits, $size) {
-	$bit_idx = 0;
-	$bit_len = strlen($bits);
-
-	// Start from bottom-right, move in 2-column strips going upward then downward
-	$col = $size - 1;
-	$going_up = true;
-
-	while ($col >= 0) {
-		// Skip column 6 (timing pattern)
-		if ($col == 6) {
-			$col--;
-			continue;
-		}
-
-		if ($going_up) {
-			for ($row = $size - 1; $row >= 0; $row--) {
-				for ($c = 0; $c < 2; $c++) {
-					$cc = $col - $c;
-					if ($cc >= 0 && $cc < $size && !$reserved[$row][$cc]) {
-						if ($bit_idx < $bit_len) {
-							$matrix[$row][$cc] = (int)$bits[$bit_idx];
-							$bit_idx++;
-						}
-					}
-				}
-			}
-		} else {
-			for ($row = 0; $row < $size; $row++) {
-				for ($c = 0; $c < 2; $c++) {
-					$cc = $col - $c;
-					if ($cc >= 0 && $cc < $size && !$reserved[$row][$cc]) {
-						if ($bit_idx < $bit_len) {
-							$matrix[$row][$cc] = (int)$bits[$bit_idx];
-							$bit_idx++;
-						}
-					}
-				}
-			}
-		}
-
-		$going_up = !$going_up;
-		$col -= 2;
-	}
-}
-
-/**
- * Apply mask pattern 0 (checkerboard) and format information.
- *
- * @param array &$matrix   QR matrix
- * @param array &$reserved Reserved module flags
- * @param int   $size      Matrix size
- * @param int   $version   QR version
- */
-function _qr_apply_mask_and_format(&$matrix, &$reserved, $size, $version) {
-	// Apply mask pattern 0: (row + col) % 2 == 0
-	for ($row = 0; $row < $size; $row++) {
-		for ($col = 0; $col < $size; $col++) {
-			if (!$reserved[$row][$col]) {
-				if (($row + $col) % 2 == 0) {
-					$matrix[$row][$col] = $matrix[$row][$col] ^ 1;
-				}
-			}
-		}
-	}
-
-	// Format info for EC level M, mask 0: 101010000010010
-	$format_bits = '101010000010010';
-
-	// Place format info around top-left finder
-	$format_positions_h = array(
-		array(8, 0), array(8, 1), array(8, 2), array(8, 3),
-		array(8, 4), array(8, 5), array(8, 7), array(8, 8),
-	);
-	$format_positions_v = array(
-		array(0, 8), array(1, 8), array(2, 8), array(3, 8),
-		array(4, 8), array(5, 8), array(7, 8),
-	);
-
-	for ($i = 0; $i < count($format_positions_h) && $i < 15; $i++) {
-		$r = $format_positions_h[$i][0];
-		$c = $format_positions_h[$i][1];
-		if ($r < $size && $c < $size) {
-			$matrix[$r][$c] = (int)$format_bits[$i];
-		}
-	}
-
-	for ($i = 0; $i < count($format_positions_v) && $i + 8 < 15; $i++) {
-		$r = $format_positions_v[$i][0];
-		$c = $format_positions_v[$i][1];
-		if ($r < $size && $c < $size) {
-			$matrix[$r][$c] = (int)$format_bits[$i + 8];
-		}
-	}
-
-	// Place format info along right side (top-right finder) and bottom (bottom-left finder)
-	for ($i = 0; $i < 7; $i++) {
-		$matrix[8][$size - 1 - $i] = (int)$format_bits[$i];
-	}
-	for ($i = 0; $i < 8; $i++) {
-		$matrix[$size - 1 - $i][8] = (int)$format_bits[7 + $i];
 	}
 }
 
@@ -698,8 +347,6 @@ function display_barcode_image($code, $type = null, $width = 300, $height = 80, 
 function generate_barcode_labels_pdf($labels, $barcode_type = 'C128B', $label_size = 'medium', $filename = 'labels.pdf') {
 	global $path_to_root;
 
-	include_once($path_to_root . '/reporting/includes/pdf_report.inc');
-
 	// Label sizes in points (1 inch = 72 points)
 	$sizes = array(
 		'small'  => array('w' => 144, 'h' => 72),   // 2" x 1"
@@ -760,15 +407,15 @@ function generate_barcode_labels_pdf($labels, $barcode_type = 'C128B', $label_si
 				$pdf->Rect($x, $y, $sz['w'], $sz['h']);
 
 				// Title text (item name or serial#)
-				$title = isset($label['title']) ? $label['title'] : '';
+				$title = isset($label['title']) ? html_entity_decode($label['title'], ENT_QUOTES, 'UTF-8') : '';
 				if ($title) {
-					$pdf->SetFont('', 'B', 8);
+					$pdf->SetFont('dejavusans', 'B', 7);
 					$pdf->SetXY($x + 4, $y + 4);
-					$pdf->Cell($sz['w'] - 8, 10, $title, 0, 0, 'C');
+					$pdf->Cell($sz['w'] - 8, 10, $title, 0, 0, 'C', false, '', 1);
 				}
 
 				// Barcode
-				$code = isset($label['code']) ? $label['code'] : '';
+				$code = isset($label['code']) ? html_entity_decode($label['code'], ENT_QUOTES, 'UTF-8') : '';
 				if ($code) {
 					$bc_type = $barcode_type;
 					$bc_y = $y + 16;
@@ -789,43 +436,29 @@ function generate_barcode_labels_pdf($labels, $barcode_type = 'C128B', $label_si
 						'text' => false,
 					);
 
-					if ($bc_type === 'QRCODE' || $bc_type === 'GS1-128') {
-						$is_qr = ($bc_type === 'QRCODE');
-						$img_w = $is_qr ? min($bc_w, $bc_h) : $bc_w;
-						$img_h = $is_qr ? min($bc_w, $bc_h) : $bc_h;
-						$img_x = $x + (($sz['w'] - $img_w) / 2);
-						$img_y = $bc_y;
-						$img_png = generate_barcode_image($code, $bc_type, $img_w, $img_h, false, false);
-						if ($img_png !== false) {
-							$tmp_dir = $path_to_root . '/tmp';
-							if (!is_dir($tmp_dir)) {
-								$tmp_dir = sys_get_temp_dir();
-							}
-							$tmp_file = tempnam($tmp_dir, 'qr_');
-							if ($tmp_file !== false) {
-								file_put_contents($tmp_file, $img_png);
-								$pdf->Image($tmp_file, $img_x, $img_y, $img_w, $img_h, 'PNG');
-								@unlink($tmp_file);
-							}
-						}
+					if ($bc_type === 'QRCODE') {
+						$side = min($bc_w, $bc_h);
+						$pdf->write2DBarcode($code, 'QRCODE,M', $x + ($sz['w'] - $side) / 2, $bc_y, $side, $side,
+							array('border' => false, 'padding' => 0, 'fgcolor' => array(0, 0, 0), 'bgcolor' => false));
 					} else {
-						$pdf->write1DBarcode($code, $bc_type, $x + 8, $bc_y, $bc_w, $bc_h, 0.4, $style, 'N');
+						list($data, $library_type) = get_linear_barcode_content($code, $bc_type);
+						$pdf->write1DBarcode($data, $library_type, $x + 8, $bc_y, $bc_w, $bc_h, 0.4, $style, 'N');
 					}
 				}
 
 				// Subtitle (batch#, expiry, etc.)
-				$subtitle = isset($label['subtitle']) ? $label['subtitle'] : '';
+				$subtitle = isset($label['subtitle']) ? html_entity_decode($label['subtitle'], ENT_QUOTES, 'UTF-8') : '';
 				if ($subtitle) {
-					$pdf->SetFont('', '', 7);
+					$pdf->SetFont('dejavusans', '', 6);
 					$pdf->SetXY($x + 4, $y + $sz['h'] - 26);
-					$pdf->Cell($sz['w'] - 8, 8, $subtitle, 0, 0, 'C');
+					$pdf->Cell($sz['w'] - 8, 8, $subtitle, 0, 0, 'C', false, '', 1);
 				}
 
 				// Code text below barcode
 				if ($code) {
-					$pdf->SetFont('', '', 7);
+					$pdf->SetFont('dejavusans', '', 6);
 					$pdf->SetXY($x + 4, $y + $sz['h'] - 16);
-					$pdf->Cell($sz['w'] - 8, 8, $code, 0, 0, 'C');
+					$pdf->Cell($sz['w'] - 8, 8, $code, 0, 0, 'C', false, '', 1);
 				}
 
 				$label_idx++;
@@ -834,7 +467,24 @@ function generate_barcode_labels_pdf($labels, $barcode_type = 'C128B', $label_si
 		}
 	}
 
-	$pdf->Output($filename, 'I');
+	return $pdf->Output($filename, 'S');
+}
+
+/**
+ * Send a finished label document as a download and end the request. Nothing else may be in the answer.
+ *
+ * @param string $pdf      Document
+ * @param string $filename File name for the browser
+ */
+function send_barcode_labels_pdf($pdf, $filename) {
+	while (ob_get_level())
+		ob_end_clean();
+	header('Content-Type: application/pdf');
+	header('Content-Disposition: attachment; filename="' . $filename . '"');
+	header('Content-Length: ' . strlen($pdf));
+	header('Cache-Control: private, no-store');
+	header('X-Content-Type-Options: nosniff');
+	echo $pdf;
 	exit();
 }
 

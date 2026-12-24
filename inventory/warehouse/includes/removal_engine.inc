@@ -76,10 +76,14 @@ function normalize_removal_strategy($strategy, $fallback = 'fifo') {
  */
 function resolve_removal_strategy($stock_id, $warehouse_loc_code) {
 	// 1. Check item-specific override
-	$sql = "SELECT removal_strategy, category_id FROM " . TB_PREF . "stock_master "
+	$sql = "SELECT removal_strategy, category_id, track_by FROM " . TB_PREF . "stock_master "
 		. "WHERE stock_id = " . db_escape($stock_id);
 	$result = db_query($sql, 'could not get item removal strategy');
 	$item = db_fetch($result);
+
+	// Tracking Settings can require the earliest expiry for every item with lots.
+	if ($item && in_array($item['track_by'], array('batch', 'serial_batch'), true) && get_company_pref('enforce_fefo') == 1)
+		return array('strategy' => 'fefo', 'source' => _('Enforce FEFO (Tracking Settings)'), 'rule_id' => null);
 
 	if ($item && !empty($item['removal_strategy']) && is_valid_removal_strategy($item['removal_strategy'])) {
 		return array(

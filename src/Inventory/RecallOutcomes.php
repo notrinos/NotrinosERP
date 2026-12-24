@@ -509,7 +509,7 @@ final class RecallOutcomes
         while ($row = db_fetch($rows))
             $open[] = $row;
         foreach ($open as $inspection)
-            complete_quality_inspection($inspection['id'], 'fail', 0, $inspection['inspected_qty']);
+            complete_quality_inspection($inspection['id'], 'fail', 0, $inspection['inspected_qty'], _('Ended by a recall outcome'), true);
     }
 
     /** A lot recalled together with its serials is free again once every serial has its outcome. Each serial keeps its own hold. */

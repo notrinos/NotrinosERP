@@ -21,6 +21,8 @@
  *   - Complete inspection with pass/fail determination
  *   - Links to View Inspection and COA PDF
  */
+use Notrinos\Inventory\InspectionReadings;
+
 $page_security = 'SA_QC_INSPECTIONS';
 $path_to_root = '..';
 $help_context = 'Inventory'; // Help on access denial, before the page selects its own topic.
@@ -115,53 +117,10 @@ if (get_post('save_readings')) {
 	$insp = get_quality_inspection($active_insp_id);
 
 	if ($insp) {
-		// Get parameters for this item
-		$params = get_quality_parameters_for_item($insp['stock_id']);
-		$saved = 0;
-		while ($param = db_fetch($params)) {
-			$field_name = 'reading_' . $param['parameter_id'];
-			$reading_val = get_post($field_name, '');
-
-			if ($reading_val === '') continue;
-
-			// Auto-evaluate
-			$result = 'pass';
-			switch ($param['parameter_type']) {
-				case 'numeric':
-					$result = evaluate_numeric_reading(
-						(float)$reading_val,
-						$param['min_value'],
-						$param['max_value']
-					);
-					break;
-				case 'boolean':
-					$result = ($reading_val === '1' || strtolower($reading_val) === 'pass') ? 'pass' : 'fail';
-					break;
-				case 'list':
-					$result = evaluate_list_reading($reading_val, $param['acceptable_values']);
-					break;
-				case 'text':
-					$result = 'pass'; // Text parameters always pass (informational)
-					break;
-			}
-
-			// Allow manual override via override field
-			$override = get_post('override_' . $param['parameter_id'], '');
-			if ($override === 'pass' || $override === 'fail')
-				$result = $override;
-
-			$notes = get_post('reading_notes_' . $param['parameter_id'], '');
-
-			if (record_inspection_reading($active_insp_id, $param['parameter_id'],
-				$reading_val, $result, $notes ? $notes : null))
-				$saved++;
-			else
-				display_error(_('Could not save the reading. Check that the inspection is still pending.'));
-		}
-
+		$saved = InspectionReadings::saveEntered($insp);
 		if ($saved > 0)
 			display_notification(sprintf(_('%d reading(s) saved.'), $saved));
-		else
+		elseif ($saved === 0)
 			display_warning(_('No readings entered.'));
 	}
 	$enter_mode = true;
@@ -173,19 +132,18 @@ if (get_post('save_readings')) {
 //----------------------------------------------------------------------
 if (get_post('complete_inspection')) {
 	$active_insp_id = (int)get_post('active_insp_id');
-	$force_result = get_post('force_result', '');
-	$accepted_qty = get_post('accepted_qty', 0);
-	$rejected_qty = get_post('rejected_qty', 0);
-
-	$ret = complete_quality_inspection($active_insp_id, $force_result, $accepted_qty, $rejected_qty);
-
-	if ($ret['success']) {
-		display_notification($ret['message']);
-		$enter_mode = false;
-		$active_insp_id = 0;
-	} else {
-		display_error($ret['message']);
-		$enter_mode = true;
+	$insp = get_quality_inspection($active_insp_id);
+	$enter_mode = true;
+	// What is on the screen counts, not only what was saved before.
+	if (!$insp || $insp['result'] !== 'pending' || InspectionReadings::saveEntered($insp) !== false) {
+		$ret = complete_quality_inspection($active_insp_id, get_post('force_result', ''), get_post('accepted_qty', 0),
+			get_post('rejected_qty', 0), get_post('force_reason', ''));
+		if ($ret['success']) {
+			display_notification($ret['message']);
+			$enter_mode = false;
+			$active_insp_id = 0;
+		} else
+			display_error($ret['message']);
 	}
 	$Ajax->activate('_page_body');
 }
@@ -288,6 +246,7 @@ if ($enter_mode && $active_insp_id > 0 && $insp) {
 
 	// Readings entry form
 	if ($insp['result'] === 'pending' && $can_complete) {
+		$may_override = can_override_inspection_result();
 
 		hidden('active_insp_id', $active_insp_id);
 		hidden('enter_mode', 1);
@@ -335,8 +294,18 @@ if ($enter_mode && $active_insp_id > 0 && $insp) {
 
 			// Reading input
 			$field_name = 'reading_' . $param['parameter_id'];
-			$existing_val = isset($existing_readings[$param['parameter_id']])
-				? $existing_readings[$param['parameter_id']]['reading_value'] : '';
+			$existing = isset($existing_readings[$param['parameter_id']]) ? $existing_readings[$param['parameter_id']] : null;
+			$existing_val = $existing ? $existing['reading_value'] : '';
+			$existing_override = $existing && $existing['result'] !== evaluate_inspection_reading($param, $existing_val) ? $existing['result'] : '';
+
+			if (!$may_override && is_overridden_inspection_reading($param, $existing)) {
+				label_cell($param['parameter_type'] === 'boolean' ? ($existing_val === '1' ? _('Pass') : _('Fail')) : $existing_val);
+				label_cell(qc_result_badge($existing['result']));
+				label_cell($existing['result'] === 'pass' ? _('Force Pass') : _('Force Fail'));
+				label_cell($existing['notes']);
+				end_row();
+				continue;
+			}
 
 			echo '<td>';
 			if ($param['parameter_type'] === 'boolean') {
@@ -378,18 +347,21 @@ if ($enter_mode && $active_insp_id > 0 && $insp) {
 			}
 
 			// Override dropdown
-			echo '<td>';
-			$override_val = get_post('override_' . $param['parameter_id'], '');
-			echo '<select name="override_' . $param['parameter_id'] . '">';
-			echo '<option value="">' . _('Auto') . '</option>';
-			echo '<option value="pass"' . ($override_val === 'pass' ? ' selected' : '') . '>' . _('Force Pass') . '</option>';
-			echo '<option value="fail"' . ($override_val === 'fail' ? ' selected' : '') . '>' . _('Force Fail') . '</option>';
-			echo '</select>';
-			echo '</td>';
+			if ($may_override) {
+				echo '<td>';
+				$override_val = get_post('override_' . $param['parameter_id'], $existing_override);
+				echo '<select name="override_' . $param['parameter_id'] . '">';
+				echo '<option value="">' . _('Auto') . '</option>';
+				echo '<option value="pass"' . ($override_val === 'pass' ? ' selected' : '') . '>' . _('Force Pass') . '</option>';
+				echo '<option value="fail"' . ($override_val === 'fail' ? ' selected' : '') . '>' . _('Force Fail') . '</option>';
+				echo '</select>';
+				echo '</td>';
+			} else
+				label_cell('—');
 
 			// Notes
 			echo '<td>';
-			$note_val = get_post('reading_notes_' . $param['parameter_id'], '');
+			$note_val = get_post('reading_notes_' . $param['parameter_id'], $existing ? (string)$existing['notes'] : '');
 			echo '<input type="text" name="reading_notes_' . $param['parameter_id'] . '" value="'
 				. htmlspecialchars($note_val) . '" size="25">';
 			echo '</td>';
@@ -408,17 +380,22 @@ if ($enter_mode && $active_insp_id > 0 && $insp) {
 		echo '<legend style="font-weight:600;font-size:12px;">' . _('Complete Inspection') . '</legend>';
 		echo '<label>' . _('Force Result:') . ' </label>';
 		echo '<select name="force_result">';
-		echo '<option value="">' . _('Auto-determine') . '</option>';
-		echo '<option value="pass">' . _('Pass') . '</option>';
-		echo '<option value="fail">' . _('Fail') . '</option>';
-		echo '<option value="partial">' . _('Partial') . '</option>';
+		// Without parameters no reading can be overridden, so the user decides.
+		$force_options = $may_override || !$param_list
+			? array('' => _('Auto-determine'), 'pass' => _('Pass'), 'fail' => _('Fail'), 'partial' => _('Partial'))
+			: array('' => _('Auto-determine'), 'fail' => _('Fail without readings'));
+		foreach ($force_options as $value => $label)
+			echo '<option value="' . $value . '"' . (get_post('force_result') === $value ? ' selected' : '') . '>' . $label . '</option>';
 		echo '</select>';
 		echo '&nbsp;';
 		echo '<label>' . _('Accepted Qty:') . ' </label>';
-		echo '<input type="number" name="accepted_qty" value="0" step="any" size="8" style="width:70px;">';
+		echo '<input type="number" name="accepted_qty" value="' . htmlspecialchars(get_post('accepted_qty', '0')) . '" step="any" size="8" style="width:70px;">';
 		echo '&nbsp;';
 		echo '<label>' . _('Rejected Qty:') . ' </label>';
-		echo '<input type="number" name="rejected_qty" value="0" step="any" size="8" style="width:70px;">';
+		echo '<input type="number" name="rejected_qty" value="' . htmlspecialchars(get_post('rejected_qty', '0')) . '" step="any" size="8" style="width:70px;">';
+		echo '&nbsp;';
+		echo '<label>' . ($may_override ? _('Reason if the result differs from the readings:') : _('Reason if rejected without readings:')) . ' </label>';
+		echo '<input type="text" name="force_reason" value="' . get_post('force_reason', '') . '" size="25" maxlength="200">';
 		echo '&nbsp;&nbsp;';
 		submit('complete_inspection', _('Complete Inspection'), true, _('Finalize this inspection'), 'default');
 		echo '</fieldset>';
@@ -453,6 +430,9 @@ if ($enter_mode && $active_insp_id > 0 && $insp) {
 		}
 
 		end_table(1);
+
+		if ($insp['notes'])
+			echo '<div style="margin:10px 0;"><strong>' . _('Notes') . ':</strong> ' . nl2br($insp['notes']) . '</div>';
 
 		// Completion info
 		if ($insp['completion_date']) {

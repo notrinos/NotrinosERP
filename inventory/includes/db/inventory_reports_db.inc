@@ -327,43 +327,43 @@ function get_fefo_compliance_data($from_date = null, $to_date = null, $stock_id 
 {
 	// Find outbound movements (deliveries) where a batch with a later expiry was picked
 	// while an earlier-expiring batch was still available
-	$sql = "SELECT sm.tran_date, sm.stock_id,
+	// Deliveries write one stock movement for all lots of a line. Which lots left, and a later void, is in the lot movements.
+	$sql = "SELECT bm.tran_date, sb.stock_id,
 			si.description AS item_description,
-			sm.loc_code, loc.location_name,
+			bm.loc_code, loc.location_name,
 			sb.batch_no AS picked_batch,
 			sb.expiry_date AS picked_expiry,
-			sm.qty AS qty_picked,
-			sm.type AS trans_type, sm.trans_no,
+			SUM(bm.quantity) AS qty_picked,
+			bm.trans_type, bm.trans_no,
 			(SELECT MIN(sb2.expiry_date)
 			 FROM " . TB_PREF . "stock_batches sb2
-			 WHERE sb2.stock_id = sm.stock_id
+			 WHERE sb2.stock_id = sb.stock_id
 			   AND sb2.expiry_date IS NOT NULL
 			   AND sb2.inactive = 0
 			   AND (SELECT COALESCE(SUM(bm2.quantity), 0)
 					FROM " . TB_PREF . "batch_movements bm2
 					WHERE bm2.batch_id = sb2.id
-					  AND bm2.loc_code = sm.loc_code) > 0
+					  AND bm2.loc_code = bm.loc_code) > 0
 			) AS oldest_available_expiry
-		FROM " . TB_PREF . "stock_moves sm
-		LEFT JOIN " . TB_PREF . "stock_master si ON si.stock_id = sm.stock_id
-		LEFT JOIN " . TB_PREF . "locations loc ON loc.loc_code = sm.loc_code
-		LEFT JOIN " . TB_PREF . "stock_batches sb ON sb.id = sm.batch_id
-		WHERE sm.qty < 0
-		AND sm.batch_id IS NOT NULL
+		FROM " . TB_PREF . "batch_movements bm
+		INNER JOIN " . TB_PREF . "stock_batches sb ON sb.id = bm.batch_id
+		LEFT JOIN " . TB_PREF . "stock_master si ON si.stock_id = sb.stock_id
+		LEFT JOIN " . TB_PREF . "locations loc ON loc.loc_code = bm.loc_code
+		WHERE bm.trans_type > 0
 		AND sb.expiry_date IS NOT NULL";
 
 	if ($from_date)
-		$sql .= " AND sm.tran_date >= '" . date2sql($from_date) . "'";
+		$sql .= " AND bm.tran_date >= '" . date2sql($from_date) . "'";
 	if ($to_date)
-		$sql .= " AND sm.tran_date <= '" . date2sql($to_date) . "'";
+		$sql .= " AND bm.tran_date <= '" . date2sql($to_date) . "'";
 	if ($stock_id)
-		$sql .= " AND sm.stock_id = " . db_escape($stock_id);
+		$sql .= " AND sb.stock_id = " . db_escape($stock_id);
 	if ($location && $location != 'all')
-		$sql .= " AND sm.loc_code = " . db_escape($location);
+		$sql .= " AND bm.loc_code = " . db_escape($location);
 
-	$sql .= " HAVING oldest_available_expiry IS NOT NULL 
-		AND oldest_available_expiry < picked_expiry
-		ORDER BY sm.tran_date DESC, sm.stock_id";
+	$sql .= " GROUP BY bm.batch_id, bm.trans_type, bm.trans_no, bm.loc_code
+		HAVING qty_picked < 0 AND oldest_available_expiry < picked_expiry
+		ORDER BY bm.tran_date DESC, sb.stock_id";
 
 	return db_query($sql, 'Could not retrieve FEFO compliance data');
 }

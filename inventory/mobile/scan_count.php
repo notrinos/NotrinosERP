@@ -311,7 +311,8 @@ mh.initScanner(function(code) {
 function lookupItem() {
 	var code = document.getElementById('count_item').value.trim();
 	if (!code) return;
-	mh.post('scan_lookup', { scan: code }, function(resp) {
+	mh.post('scan_lookup', { scan: code }, function found(resp) {
+		if (mh.offerMatches('count-result', resp, found)) return;
 		if (resp.success && resp.matches && resp.matches.length > 0 && resp.matches[0].stock_id) {
 			var match = resp.matches[0];
 			document.getElementById('count_item').value = match.stock_id;

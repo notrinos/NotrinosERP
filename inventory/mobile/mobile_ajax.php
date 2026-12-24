@@ -218,77 +218,20 @@ function mobile_scan_lookup() {
 	$gs1 = parse_gs1_barcode($scan);
 	if (!empty($gs1)) {
 		$result['gs1'] = $gs1;
-		if (isset($gs1['21'])) {
-			$serial = get_serial_number_by_code($gs1['21']);
-			if ($serial) {
-				$item = stock_master_entity::find($serial['stock_id']);
-				$result['matches'][] = array(
-					'type' => 'serial',
-					'serial_id' => $serial['id'],
-					'serial_no' => $serial['serial_no'],
-					'stock_id' => $serial['stock_id'],
-					'description' => $item ? $item['description'] : '',
-					'track_by' => $item ? $item['track_by'] : 'serial',
-					'status' => $serial['status'],
-					'loc_code' => $serial['loc_code'],
-					'wh_loc_id' => $serial['wh_loc_id'],
-				);
-			}
-		}
-		if (isset($gs1['10'])) {
-			$batch = get_stock_batch_by_code($gs1['10']);
-			if ($batch) {
-				$item = stock_master_entity::find($batch['stock_id']);
-				$result['matches'][] = array(
-					'type' => 'batch',
-					'batch_id' => $batch['id'],
-					'batch_no' => $batch['batch_no'],
-					'stock_id' => $batch['stock_id'],
-					'description' => $item ? $item['description'] : '',
-					'track_by' => $item ? $item['track_by'] : 'batch',
-					'status' => $batch['status'],
-					'expiry_date' => $batch['expiry_date'],
-				);
-			}
-		}
+		if (isset($gs1['21']))
+			$result['matches'] = mobile_serial_matches($gs1['21']);
+		if (isset($gs1['10']))
+			$result['matches'] = array_merge($result['matches'], mobile_batch_matches($gs1['10']));
 		if (!empty($result['matches']))
 			return $result;
 	}
 
-	// 2. Try serial number exact match
-	$serial = get_serial_number_by_code($scan);
-	if ($serial) {
-		$item = stock_master_entity::find($serial['stock_id']);
-		$result['matches'][] = array(
-			'type' => 'serial',
-			'serial_id' => $serial['id'],
-			'serial_no' => $serial['serial_no'],
-			'stock_id' => $serial['stock_id'],
-			'description' => $item ? $item['description'] : '',
-			'track_by' => $item ? $item['track_by'] : 'serial',
-			'status' => $serial['status'],
-			'loc_code' => $serial['loc_code'],
-			'wh_loc_id' => $serial['wh_loc_id'],
-		);
+	// 2. Try serial number exact match, then 3. batch number exact match
+	$result['matches'] = mobile_serial_matches($scan);
+	if (!$result['matches'])
+		$result['matches'] = mobile_batch_matches($scan);
+	if ($result['matches'])
 		return $result;
-	}
-
-	// 3. Try batch number exact match
-	$batch = get_stock_batch_by_code($scan);
-	if ($batch) {
-		$item = stock_master_entity::find($batch['stock_id']);
-		$result['matches'][] = array(
-			'type' => 'batch',
-			'batch_id' => $batch['id'],
-			'batch_no' => $batch['batch_no'],
-			'stock_id' => $batch['stock_id'],
-			'description' => $item ? $item['description'] : '',
-			'track_by' => $item ? $item['track_by'] : 'batch',
-			'status' => $batch['status'],
-			'expiry_date' => $batch['expiry_date'],
-		);
-		return $result;
-	}
 
 	// 4. Try bin location code
 	$bin = get_warehouse_location_by_code($scan, mobile_scan_field('loc_code'));
@@ -319,6 +262,51 @@ function mobile_scan_lookup() {
 	$result['success'] = false;
 	$result['error'] = sprintf(_('No match found for "%s"'), $scan);
 	return $result;
+}
+
+/**
+ * Serial numbers with a scanned code, one entry for each item that uses it.
+ *
+ * @param string $serial_no Serial number
+ * @return array
+ */
+function mobile_serial_matches($serial_no) {
+	$matches = array();
+	foreach (get_serial_numbers_by_code($serial_no) as $serial)
+		$matches[] = array(
+			'type' => 'serial',
+			'serial_id' => $serial['id'],
+			'serial_no' => $serial['serial_no'],
+			'stock_id' => $serial['stock_id'],
+			'description' => (string)$serial['item_description'],
+			'track_by' => $serial['track_by'] ? $serial['track_by'] : 'serial',
+			'status' => $serial['status'],
+			'loc_code' => $serial['loc_code'],
+			'wh_loc_id' => $serial['wh_loc_id'],
+		);
+	return $matches;
+}
+
+/**
+ * Lots with a scanned number, one entry for each item that uses it.
+ *
+ * @param string $batch_no Lot number
+ * @return array
+ */
+function mobile_batch_matches($batch_no) {
+	$matches = array();
+	foreach (get_stock_batches_by_code($batch_no) as $batch)
+		$matches[] = array(
+			'type' => 'batch',
+			'batch_id' => $batch['id'],
+			'batch_no' => $batch['batch_no'],
+			'stock_id' => $batch['stock_id'],
+			'description' => (string)$batch['item_description'],
+			'track_by' => $batch['track_by'] ? $batch['track_by'] : 'batch',
+			'status' => $batch['status'],
+			'expiry_date' => $batch['expiry_date'],
+		);
+	return $matches;
 }
 
 /**
@@ -768,28 +756,23 @@ function mobile_serial_lookup() {
 	if (empty($search))
 		return array('success' => false, 'error' => _('Serial number is required'));
 
-	$serial = get_serial_number_by_code($search);
-	if (!$serial)
+	$serials = get_serial_numbers_by_code($search, mobile_scan_field('stock_id'));
+	if (!$serials)
 		return array('success' => false, 'error' => sprintf(_('Serial "%s" not found'), $search));
-
-	// Get item info
-	$item = stock_master_entity::find($serial['stock_id']);
-
-	// Get location name
-	$loc_name = '';
-	if ($serial['wh_loc_id']) {
-		$loc = get_warehouse_location($serial['wh_loc_id']);
-		if ($loc)
-			$loc_name = $loc['loc_code'] . ' — ' . $loc['loc_name'];
-	}
+	// Several items can use the same code. The user names the item before any detail is shown.
+	if (count($serials) > 1)
+		return array('success' => true, 'matches' => mobile_serial_matches($search));
+	$serial = $serials[0];
+	$loc_name = $serial['bin_code'] ? $serial['bin_code'] . ' — ' . $serial['bin_name'] : '';
 
 	// Get recent movements
 	$movements = array();
-	$movs = get_serial_movements($serial['id'], 0, 5);
-	while ($mov = db_fetch($movs)) {
+	$movs = get_serial_movements($serial['id']);
+	while (count($movements) < 5 && ($mov = db_fetch($movs))) {
 		$movements[] = array(
-			'date' => $mov['tran_date'],
-			'type' => $mov['movement_type'],
+			'date' => sql2date($mov['tran_date']),
+			'type' => $mov['trans_type'] > 0 && isset($GLOBALS['systypes_array'][$mov['trans_type']])
+				? $GLOBALS['systypes_array'][$mov['trans_type']] : _('Manual'),
 			'from_status' => $mov['from_status'],
 			'to_status' => $mov['to_status'],
 			'from_loc' => $mov['from_loc'],
@@ -804,7 +787,7 @@ function mobile_serial_lookup() {
 			'id' => $serial['id'],
 			'serial_no' => $serial['serial_no'],
 			'stock_id' => $serial['stock_id'],
-			'item_description' => $item ? $item['description'] : '',
+			'item_description' => (string)$serial['item_description'],
 			'status' => $serial['status'],
 			'loc_code' => $serial['loc_code'],
 			'location' => $loc_name,

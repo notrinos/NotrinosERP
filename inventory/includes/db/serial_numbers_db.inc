@@ -301,6 +301,29 @@ function get_serial_number_by_code($serial_no, $stock_id=null) {
 }
 
 /**
+ * Every serial number with this code. Different items can use the same code, so a lookup by code alone can find several.
+ *
+ * @param string $serial_no Serial number as scanned or typed
+ * @param string $stock_id  Item code ('' for every item)
+ * @return array Rows with item_description, track_by, location_name and bin_code, active numbers first
+ */
+function get_serial_numbers_by_code($serial_no, $stock_id = '') {
+	$sql = "SELECT sn.*, item.description AS item_description, item.track_by, loc.location_name, bin.loc_code AS bin_code, bin.loc_name AS bin_name
+		FROM " . TB_PREF . "serial_numbers sn
+		LEFT JOIN " . TB_PREF . "stock_master item ON item.stock_id=sn.stock_id
+		LEFT JOIN " . TB_PREF . "locations loc ON loc.loc_code=sn.loc_code
+		LEFT JOIN " . TB_PREF . "wh_locations bin ON bin.loc_id=sn.wh_loc_id
+		WHERE sn.serial_no=" . db_escape($serial_no);
+	if ($stock_id !== '')
+		$sql .= " AND sn.stock_id=" . db_escape($stock_id);
+	$result = db_query($sql . " ORDER BY sn.inactive, sn.stock_id", 'could not get serial numbers by code');
+	$serials = array();
+	while ($row = db_fetch($result))
+		$serials[] = $row;
+	return $serials;
+}
+
+/**
  * Search serial numbers with flexible filters.
  *
  * @param string $stock_id     Filter by item ('' for all)

@@ -21,6 +21,8 @@
  *   - UDI registration management
  *   - Compliance dashboard summary cards
  */
+use Notrinos\Inventory\TrackedNumbers;
+
 $page_security = 'SA_REGULATORY';
 $path_to_root = '../..';
 $help_context = 'Inventory'; // Help on access denial, before the page selects its own topic.
@@ -60,6 +62,35 @@ function save_regulatory_company_pref($preference_name, $type, $length, $value)
 		$_SESSION['SysPrefs']->prefs[$preference_name] = $value;
 	}
 }
+
+/**
+ * Read a posted text as the user typed it. Session start encodes every posted value.
+ * A page that sends its form in the background is not visible to filter_input().
+ *
+ * @param string $name Field name
+ * @return string|false Text, or false when it is not a text value
+ */
+function regulatory_posted_text($name)
+{
+	$text = filter_input(INPUT_POST, $name, FILTER_UNSAFE_RAW);
+	if ($text !== null)
+		return $text;
+	if (!isset($_POST[$name]))
+		return '';
+	return is_string($_POST[$name]) ? htmlspecialchars_decode($_POST[$name], ENT_QUOTES) : false;
+}
+
+/** Empty the fields of a form after it was saved, so that it cannot be saved twice by accident. */
+function clear_regulatory_form($prefix)
+{
+	foreach (array_keys($_POST) as $field)
+		if (strpos($field, $prefix) === 0)
+			unset($_POST[$field]);
+}
+
+// The buttons send the form in the background. Every answer shows the whole page again.
+if ($_SERVER['REQUEST_METHOD'] === 'POST')
+	$Ajax->activate('_page_body');
 
 // =====================================================================
 // DETERMINE ACTIVE TAB
@@ -128,15 +159,17 @@ if (isset($_POST['add_profile'])) {
 	// Build settings from posted framework-specific fields
 	$settings = array();
 	if ($framework === REG_DSCSA) {
-		// Session bootstrap HTML-encodes get_post() values. Read only this
-		// domain string in its original form after page/CSRF authorization;
-		// the JSON writer and settings renderer perform their own escaping.
-		$ndc = filter_input(INPUT_POST, 'profile_ndc', FILTER_UNSAFE_RAW);
+		// The JSON writer and settings renderer perform their own escaping.
+		$ndc = regulatory_posted_text('profile_ndc');
 		if ($ndc === false) {
 			$input_error = 1;
 			display_error(_('NDC must be a text value.'));
+		} elseif (mb_strlen(html_specials_encode(html_entity_decode($ndc, ENT_QUOTES, 'UTF-8')), 'UTF-8') > 20) {
+			// Every drug record stores the code. A longer one would stop deliveries of the item.
+			$input_error = 1;
+			display_error(_('NDC can have at most 20 characters.'));
 		} else {
-			$settings['ndc'] = $ndc === null ? '' : $ndc;
+			$settings['ndc'] = $ndc;
 		}
 	}
 
@@ -147,8 +180,10 @@ if (isset($_POST['add_profile'])) {
 
 		if (add_regulatory_profile($sid, $cid, $framework, $settings, get_post('profile_notes')) === false)
 			display_error(_('Regulatory profile could not be saved. Check the settings and try again.'));
-		else
+		else {
 			display_notification(_('Regulatory profile has been added.'));
+			clear_regulatory_form('profile_');
+		}
 	}
 	$active_tab = 'profiles';
 }
@@ -175,7 +210,7 @@ if (isset($_POST['toggle_profile']) && isset($_POST['sel_profile'])) {
 // =====================================================================
 if (isset($_POST['verify_dscsa']) && isset($_POST['dscsa_id'])) {
 	$status = get_post('verify_status', 'verified');
-		if (update_dscsa_verification((int)$_POST['dscsa_id'], $status))
+		if (in_array($status, array('verified', 'failed'), true) && update_dscsa_verification((int)$_POST['dscsa_id'], $status))
 		display_notification(_('DSCSA verification status updated.'));
 	else
 		display_error(_('The DSCSA verification status could not be updated.'));
@@ -194,21 +229,35 @@ if (isset($_POST['report_suspect'])) {
 		display_error(_('Please provide a reason.'));
 	}
 
+	$found = TrackedNumbers::find(get_post('suspect_stock_id'), get_post('suspect_serial_no'), get_post('suspect_batch_no'));
+	if ($input_error == 0 && $found['error'] !== '') {
+		$input_error = 1;
+		display_error($found['error']);
+	}
+	$hold = check_value('suspect_quarantine');
+	if ($input_error == 0 && $hold && !$found['serial'] && !$found['batch']) {
+		$input_error = 1;
+		display_error(_('Enter the serial or lot number to quarantine, or clear Auto-quarantine.'));
+	}
+
 	if ($input_error == 0) {
-		$serial_id = get_post('suspect_serial_id') ? (int)get_post('suspect_serial_id') : null;
-		$batch_id = get_post('suspect_batch_id') ? (int)get_post('suspect_batch_id') : null;
-				try {
-			report_dscsa_suspect_product(
-				$serial_id, $batch_id,
+		try {
+			$suspect_id = report_dscsa_suspect_product(
+				$found['serial'] ? (int)$found['serial']['id'] : null,
+				$found['batch'] ? (int)$found['batch']['id'] : null,
 				get_post('suspect_stock_id'),
 				get_post('suspect_reason'),
 				get_post('suspect_action', 'quarantine'),
-				check_value('suspect_quarantine')
+				$hold
 			);
-			display_notification(_('Suspect product has been reported and quarantined.'));
 		} catch (DimensionFinancialReferenceWriteException $e) {
-			display_error(_('The suspect product report could not be saved: its retained tracking metadata could not be certified.'));
+			$suspect_id = false;
 		}
+		if ($suspect_id) {
+			display_notification($hold ? _('Suspect product has been reported and quarantined.') : _('Suspect product has been reported. Nothing was quarantined.'));
+			clear_regulatory_form('suspect_');
+		} else
+			display_error(_('The suspect product report could not be saved.'));
 	}
 	$active_tab = 'dscsa';
 }
@@ -222,24 +271,44 @@ if (isset($_POST['add_fsma_event'])) {
 		$input_error = 1;
 		display_error(_('Please select an item.'));
 	}
-	if (get_post('fsma_event_type') === '') {
+	$found = TrackedNumbers::find(get_post('fsma_stock_id'), '', get_post('fsma_batch_no'));
+	$lot_code = trim(get_post('fsma_lot_code'));
+	if ($lot_code === '' && $found['batch'])
+		$lot_code = $found['batch']['batch_no'];
+	if ($input_error == 0 && $found['error'] !== '') {
+		$input_error = 1;
+		display_error($found['error']);
+	} elseif ($input_error == 0 && $lot_code === '') {
+		$input_error = 1;
+		display_error(_('Enter the traceability lot code or the lot number. The recall lookup finds events by it.'));
+	}
+	if (!array_key_exists(get_post('fsma_event_type'), get_fsma_event_types())) {
 		$input_error = 1;
 		display_error(_('Please select an event type.'));
 	}
+	foreach (array('fsma_event_date' => _('Event Date'), 'fsma_harvest_date' => _('Harvest Date'), 'fsma_pack_date' => _('Pack Date')) as $field => $label)
+		if (get_post($field) !== '' && !is_date(get_post($field))) {
+			$input_error = 1;
+			display_error(sprintf(_('%s is not a valid date.'), $label));
+		}
+	if (get_post('fsma_quantity') !== '' && (!check_num('fsma_quantity') || input_num('fsma_quantity') <= 0)) {
+		$input_error = 1;
+		display_error(_('The quantity must be a positive number.'));
+	}
 
 	if ($input_error == 0) {
+		$event_date = get_post('fsma_event_date') !== '' ? date2sql(get_post('fsma_event_date')) : date('Y-m-d');
 		$kde_data = array(
-			'event_date'           => get_post('fsma_event_date') ? sql_date_format(get_post('fsma_event_date')) . ' ' . date('H:i:s') : date('Y-m-d H:i:s'),
-			'quantity'             => get_post('fsma_quantity'),
+			'event_date'           => $event_date . ' ' . date('H:i:s'),
+			'quantity'             => get_post('fsma_quantity') !== '' ? input_num('fsma_quantity') : null,
 			'unit_of_measure'      => get_post('fsma_unit'),
 			'location_description' => get_post('fsma_location'),
-			'loc_code'             => get_post('fsma_loc_code'),
 			'trading_partner_name' => get_post('fsma_partner_name'),
 			'trading_partner_type' => get_post('fsma_partner_type'),
 			'country_of_origin'    => get_post('fsma_country'),
-			'harvest_date'         => get_post('fsma_harvest_date') ? sql_date_format(get_post('fsma_harvest_date')) : null,
-			'pack_date'            => get_post('fsma_pack_date') ? sql_date_format(get_post('fsma_pack_date')) : null,
-			'ship_date'            => get_post('fsma_ship_date') ? sql_date_format(get_post('fsma_ship_date')) : null,
+			'harvest_date'         => get_post('fsma_harvest_date') !== '' ? date2sql(get_post('fsma_harvest_date')) : null,
+			'pack_date'            => get_post('fsma_pack_date') !== '' ? date2sql(get_post('fsma_pack_date')) : null,
+			'ship_date'            => get_post('fsma_event_type') === 'shipping' ? $event_date : null,
 			'notes'                => get_post('fsma_notes'),
 		);
 
@@ -247,16 +316,17 @@ if (isset($_POST['add_fsma_event'])) {
 			$fsma_id = add_fsma_tracking_event(
 				get_post('fsma_event_type'),
 				get_post('fsma_stock_id'),
-				get_post('fsma_batch_id') ? (int)get_post('fsma_batch_id') : null,
-				get_post('fsma_lot_code'),
+				$found['batch'] ? (int)$found['batch']['id'] : null,
+				$lot_code,
 				$kde_data
 			);
 		} catch (DimensionFinancialReferenceWriteException $e) {
 			$fsma_id = false;
 		}
-		if ($fsma_id)
+		if ($fsma_id) {
 			display_notification(_('FSMA 204 tracking event has been recorded.'));
-		else
+			clear_regulatory_form('fsma_');
+		} else
 			display_error(_('The FSMA 204 tracking event could not be recorded.'));
 	}
 	$active_tab = 'fsma';
@@ -295,9 +365,10 @@ if (isset($_POST['add_udi'])) {
 			'fda_premarket_number' => get_post('udi_fda_premarket'),
 			'gtin'                 => get_post('udi_gtin'),
 						'notes'                => get_post('udi_notes'),
-		)))
+		))) {
 			display_notification(_('UDI registration has been added.'));
-		else
+			clear_regulatory_form('udi_');
+		} else
 			display_error(_('The UDI registration could not be added.'));
 	}
 	$active_tab = 'udi';
@@ -534,6 +605,7 @@ if ($active_tab === 'dscsa') {
 	submit_cells('dscsa_filter', _('Apply Filter'), '', '', 'default');
 	end_row();
 	end_table();
+	end_form();
 
 	// --- Transaction listing ---
 	$filters = array();
@@ -605,6 +677,8 @@ if ($active_tab === 'dscsa') {
 	end_table(1);
 
 	// --- Report Suspect Product ---
+	start_form();
+	hidden('tab', 'dscsa');
 	echo '<h3 style="margin-top:20px;">' . _('Report Suspect Product') . '</h3>';
 	echo '<div style="padding:15px; background:#fff3cd; border:1px solid #ffc107; border-radius:8px; margin-bottom:15px;">';
 	echo '<p style="margin:0 0 10px 0; font-size:13px; color:#856404;">'
@@ -614,12 +688,12 @@ if ($active_tab === 'dscsa') {
 	start_table(TABLESTYLE2, "style='background:#fff3cd; border:0'");
 	label_cell(_('Select Item:'));
 	stock_items_list_cells(null, 'suspect_stock_id', null, _('Select item...'), false, true);
-	text_row(_('Serial ID (if known):'), 'suspect_serial_id', '', 10, 11);
-	text_row(_('Batch ID (if known):'), 'suspect_batch_id', '', 10, 11);
+	text_row(_('Serial Number:'), 'suspect_serial_no', '', 30, 100);
+	text_row(_('Lot Number:'), 'suspect_batch_no', '', 30, 100);
 	textarea_row(_('Reason:'), 'suspect_reason', '', 60, 3);
 	$actions = get_dscsa_quarantine_actions();
 	array_selector_row(_('Action:'), 'suspect_action', 'quarantine', $actions);
-	check_row(_('Auto-quarantine the item:'), 'suspect_quarantine', 1);
+	check_row(_('Auto-quarantine the item:'), 'suspect_quarantine', get_post('suspect_stock_id') ? null : 1);
 	end_table(0);
 
 	echo '</div>';
@@ -667,7 +741,7 @@ if ($active_tab === 'fsma') {
 	stock_items_list_cells(null, 'fsma_stock_id', null, _('Select item...'), false, true, false, array('layout_class' => 'combo-layout-equal'));
 	end_row();
 	text_row(_('Traceability Lot Code (TLC):'), 'fsma_lot_code', '', 50, 50);
-	text_row(_('Batch ID:'), 'fsma_batch_id', '', 10, 11);
+	text_row(_('Lot Number:'), 'fsma_batch_no', '', 30, 100);
 	date_row(_('Event Date:'), 'fsma_event_date', '', true);
 	text_row(_('Quantity:'), 'fsma_quantity', '', 15, 20);
 	text_row(_('Unit of Measure:'), 'fsma_unit', '', 20, 20);
@@ -679,8 +753,8 @@ if ($active_tab === 'fsma') {
 	array_selector_row(_('Partner Type:'), 'fsma_partner_type', null, $partner_types);
 
 	text_row(_('Country of Origin:'), 'fsma_country', '', 50, 50);
-	date_row(_('Harvest Date:'), 'fsma_harvest_date', '', true, 0, 0, 0, null, true);
-	date_row(_('Pack Date:'), 'fsma_pack_date', '', true, 0, 0, 0, null, true);
+	date_row(_('Harvest Date:'), 'fsma_harvest_date', '', true, 0, 0, 1001);
+	date_row(_('Pack Date:'), 'fsma_pack_date', '', true, 0, 0, 1001);
 	textarea_row(_('Notes:'), 'fsma_notes', '', 60, 3);
 
 	end_outer_table(1);
@@ -731,23 +805,27 @@ if ($active_tab === 'fsma') {
 	echo '</div>';
 	submit_center('fsma_recall_lookup', _('Lookup'), true, '', 'default');
 
-	if (isset($_POST['fsma_recall_lookup']) && get_post('recall_stock_id') && get_post('recall_lot_code')) {
+	if (isset($_POST['fsma_recall_lookup']) && (!get_post('recall_stock_id') || trim(get_post('recall_lot_code')) === ''))
+		display_error(_('Select an item and enter its lot code.'));
+	elseif (isset($_POST['fsma_recall_lookup'])) {
 		$recall_data = fsma_rapid_recall_lookup(get_post('recall_stock_id'), get_post('recall_lot_code'));
 
 		echo '<div style="margin-top:15px; padding:15px; background:#fff; border:1px solid #dee2e6; border-radius:8px;">';
 		echo '<h4>' . _('Recall Lookup Results') . '</h4>';
-		echo '<p>' . sprintf(_('Total events: %d | Shipping events: %d | Customers affected: %d | Total quantity: %s'),
+		echo '<p>' . sprintf(_('Total events: %d | Shipping events: %d | Customers affected: %d | Quantity in shipping events: %s'),
 			count($recall_data['affected_events']),
 			count($recall_data['shipping_events']),
 			count($recall_data['customer_list']),
 			number_format2($recall_data['total_quantity'], 2)
 		) . '</p>';
 
+		if (!$recall_data['affected_events'] && !$recall_data['customer_list'])
+			echo '<p>' . _('No tracking event and no delivery was found for this item and lot code.') . '</p>';
 		if (!empty($recall_data['customer_list'])) {
 			echo '<h5>' . _('Affected Customers') . '</h5>';
 			echo '<ul>';
 			foreach ($recall_data['customer_list'] as $c) {
-				echo '<li><b>' . htmlspecialchars($c['name'], ENT_QUOTES, 'UTF-8') . '</b> (' . $c['type'] . ')</li>';
+				echo '<li><b>' . htmlspecialchars($c['name'], ENT_QUOTES, 'UTF-8', false) . '</b>' . ($c['type'] ? ' (' . $c['type'] . ')' : '') . '</li>';
 			}
 			echo '</ul>';
 		}
@@ -755,7 +833,7 @@ if ($active_tab === 'fsma') {
 			echo '<h5>' . _('Affected Locations') . '</h5>';
 			echo '<ul>';
 			foreach ($recall_data['location_list'] as $lc => $ln) {
-				echo '<li>' . htmlspecialchars($ln, ENT_QUOTES, 'UTF-8') . ' (' . $lc . ')</li>';
+				echo '<li>' . htmlspecialchars($ln, ENT_QUOTES, 'UTF-8', false) . (strpos((string)$lc, 'text:') === 0 ? '' : ' (' . $lc . ')') . '</li>';
 			}
 			echo '</ul>';
 		}
@@ -803,21 +881,25 @@ if ($active_tab === 'udi') {
 		array('layout_class' => 'combo-layout-equal'));
 	text_row(_('Device Identifier (UDI-DI):'), 'udi_di_input', '', 50, 50);
 	$agencies = get_udi_issuing_agencies();
-	array_selector_row(_('Issuing Agency:'), 'udi_agency', 'GS1', $agencies);
+	if (!isset($_POST['udi_agency']))
+		$_POST['udi_agency'] = get_company_pref('udi_issuing_agency') ?: 'GS1';
+	array_selector_row(_('Issuing Agency:'), 'udi_agency', null, $agencies);
 	text_row(_('GTIN:'), 'udi_gtin', '', 14, 14);
 	textarea_row(_('Device Description:'), 'udi_description', '', 60, 2);
 	text_row(_('Brand Name:'), 'udi_brand', '', 60, 100);
 	text_row(_('Version/Model:'), 'udi_model', '', 60, 100);
-	text_row(_('Company Name:'), 'udi_company', get_company_pref('udi_company_name'), 60, 100);
+	if (!isset($_POST['udi_company']))
+		$_POST['udi_company'] = get_company_pref('udi_company_name');
+	text_row(_('Company Name:'), 'udi_company', null, 60, 100);
 
 	table_section(2);
 	$mri_options = get_udi_mri_safety_options();
 	array_selector_row(_('MRI Safety:'), 'udi_mri', '', $mri_options);
-	check_row(_('Device is Sterile:'), 'udi_sterile', 0);
-	check_row(_('Single Use:'), 'udi_single_use', 0);
-	check_row(_('Implantable:'), 'udi_implantable', 0);
-	check_row(_('Prescription Only (Rx):'), 'udi_rx_only', 0);
-	check_row(_('Over-the-Counter (OTC):'), 'udi_otc', 0);
+	check_row(_('Device is Sterile:'), 'udi_sterile');
+	check_row(_('Single Use:'), 'udi_single_use');
+	check_row(_('Implantable:'), 'udi_implantable');
+	check_row(_('Prescription Only (Rx):'), 'udi_rx_only');
+	check_row(_('Over-the-Counter (OTC):'), 'udi_otc');
 
 	text_row(_('FDA Listing Number:'), 'udi_fda_listing', '', 20, 20);
 	text_row(_('FDA Premarket Number (510(k)/PMA):'), 'udi_fda_premarket', '', 20, 20);
@@ -825,6 +907,7 @@ if ($active_tab === 'udi') {
 
 	end_outer_table(1);
 	submit_center('add_udi', _('Add Registration'), true, '', 'default');
+	end_form();
 
 	// --- UDI Listing ---
 	echo '<h3 style="margin-top:20px;">' . _('UDI Registrations') . '</h3>';
@@ -864,8 +947,6 @@ if ($active_tab === 'udi') {
 		end_row();
 	}
 	end_table(1);
-
-	end_form();
 }
 
 end_page();

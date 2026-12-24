@@ -163,7 +163,9 @@ function render_tracking_number_format($format, $prefix, $seq, $timestamp = null
 }
 
 /**
- * Build a unique generated serial or batch identifier for an item.
+ * Build a unique generated serial or batch identifier for an item. Save it before asking for the next one.
+ *
+ * Inside a transaction the item stays locked until the end, so two users never get the same number.
  *
  * @param string   $stock_id        Item code
  * @param mixed    $format          Stored format value
@@ -171,11 +173,14 @@ function render_tracking_number_format($format, $prefix, $seq, $timestamp = null
  * @param string   $prefix_field    Item column holding the prefix
  * @param string   $default_prefix  Safe fallback prefix
  * @param callable $sequence_getter Callback returning the starting sequence
- * @param callable $duplicate_check Callback checking item-level duplicates
+ * @param string   $table           serial_numbers or stock_batches
+ * @param string   $column          Column that holds the number
  * @return string
  */
 function generate_tracking_identifier($stock_id, $format, $default_format, $prefix_field,
-	$default_prefix, $sequence_getter, $duplicate_check) {
+	$default_prefix, $sequence_getter, $table, $column) {
+	db_query("SELECT stock_id FROM ".TB_PREF."stock_master WHERE stock_id=".db_escape($stock_id)." FOR UPDATE",
+		'could not lock the item for a new number');
 	$item = stock_master_entity::find($stock_id);
 	$resolved_format = resolve_tracking_number_format($format, $default_format);
 	$normalized_prefix = null;
@@ -184,18 +189,17 @@ function generate_tracking_identifier($stock_id, $format, $default_format, $pref
 	if ($normalized_prefix === null)
 		$normalized_prefix = $default_prefix;
 
-	$start_seq = (int)call_user_func($sequence_getter, $stock_id);
-	if ($start_seq < 1)
-		$start_seq = 1;
-
+	$start_seq = max(1, (int)call_user_func($sequence_getter, $stock_id));
 	for ($offset = 0; $offset < 1000; $offset++) {
-		$sequence = $start_seq + $offset;
-		$candidate = render_tracking_number_format($resolved_format, $normalized_prefix, $sequence);
-		if (!call_user_func($duplicate_check, $candidate, $stock_id))
+		$candidate = render_tracking_number_format($resolved_format, $normalized_prefix, $start_seq + $offset);
+		// A locking read also sees numbers that another user saved after this transaction began.
+		$used = db_query("SELECT id FROM ".TB_PREF.$table." WHERE ".$column."=".db_escape($candidate)." AND stock_id=".db_escape($stock_id)
+			." FOR UPDATE", 'could not check the generated number');
+		if (!db_num_rows($used))
 			return $candidate;
 	}
 
-	return render_tracking_number_format($default_format, $normalized_prefix, $start_seq + 1000);
+	return render_tracking_number_format($default_format, $normalized_prefix, $start_seq + 1000).'-'.strtoupper(bin2hex(random_bytes(3)));
 }
 
 /**
@@ -224,7 +228,8 @@ function generate_serial_number($stock_id, $format = null) {
 		'serial_no_prefix',
 		strtoupper(substr($stock_id, 0, 3)),
 		'get_next_serial_sequence',
-		'is_serial_number_duplicate'
+		'serial_numbers',
+		'serial_no'
 	);
 }
 
@@ -248,7 +253,8 @@ function generate_batch_number($stock_id, $format = null) {
 		'batch_no_prefix',
 		'LOT',
 		'get_next_batch_sequence',
-		'is_batch_number_duplicate'
+		'stock_batches',
+		'batch_no'
 	);
 }
 

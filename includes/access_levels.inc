@@ -243,6 +243,7 @@ $security_areas =array(
 	'SA_LOCATIONTRANSFER' => array(SS_ITEMS|4, _('Inventory location transfers')),
 	'SA_INVENTORYADJUSTMENT' => array(SS_ITEMS|5, _('Inventory adjustments')),
 
+	'SA_FEFO_EXCEPTION' => array(SS_ITEMS|6, _('Issue a later lot while Enforce FEFO is on')), // no automatic role grant
 	'SA_ITEMTRACKING' => array(SS_ITEMS_C|5, _('Item tracking configuration')),
 	'SA_TRACKINGSETTINGS' => array(SS_ITEMS_C|6, _('Tracking global settings')),
 	'SA_WAREHOUSE_SETUP' => array(SS_ITEMS_C|7, _('Warehouse locations and hierarchy setup')),
@@ -266,6 +267,7 @@ $security_areas =array(
 	'SA_WAREHOUSE_DASHBOARD' => array(SS_ITEMS_A|7, _('Warehouse dashboard and real-time visibility')),
 	'SA_QC_PARAMETERS' => array(SS_ITEMS_C|23, _('Quality inspection parameters setup')),
 	'SA_QC_INSPECTIONS' => array(SS_ITEMS_C|24, _('Quality inspections entry and management')),
+	'SA_QC_OVERRIDE' => array(SS_ITEMS_C|34, _('Override quality inspection results')), // no automatic role grant
 	'SA_WARRANTY' => array(SS_ITEMS_C|25, _('Warranty claim management')),
 	'SA_RECALL' => array(SS_ITEMS_C|26, _('Recall campaign management')),
 	'SA_TRACEABILITY' => array(SS_ITEMS_A|6, _('Lifecycle traceability and audit trail')),

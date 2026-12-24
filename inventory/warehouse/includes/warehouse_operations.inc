@@ -143,187 +143,98 @@ function normalize_wh_operation_item_payload($item, $item_index, &$error_message
 		}
 	}
 
-	/**
-	 * Resolve the available quantity for a bin-stock row from its status.
-	 *
-	 * @param float  $qty_on_hand Quantity stored in the row.
-	 * @param string $status      Stock status value.
-	 * @return float
-	 */
-	if (!function_exists('get_bin_stock_available_qty_for_status')) {
-		function get_bin_stock_available_qty_for_status($qty_on_hand, $status)
-		{
-			$qty_on_hand = (float)$qty_on_hand;
-			if ($qty_on_hand <= 0)
-				return 0;
-
-			return $status === 'available' ? $qty_on_hand : 0;
-		}
-	}
-
-	/**
-	 * Get all positive bin-stock rows for one serial-tracked item.
-	 *
-	 * @param string $stock_id  Item code.
-	 * @param int    $serial_id Serial id.
-	 * @return array
-	 */
-	if (!function_exists('get_positive_serial_bin_stock_rows')) {
-		function get_positive_serial_bin_stock_rows($stock_id, $serial_id)
-		{
-			$rows = array();
-			if (!$serial_id || $stock_id === '')
-				return $rows;
-
-			$sql = "SELECT bs.id, bs.wh_loc_id, bs.stock_id, bs.batch_id, bs.qty_on_hand, bs.stock_status, "
-				. "COALESCE(wl.loc_code, '') AS loc_code "
-				. "FROM " . TB_PREF . "wh_bin_stock bs "
-				. "LEFT JOIN " . TB_PREF . "wh_locations wl ON bs.wh_loc_id = wl.loc_id "
-				. "WHERE bs.stock_id=" . db_escape($stock_id)
-				. " AND bs.serial_id=" . (int)$serial_id
-				. " AND bs.qty_on_hand > 0 "
-				. "ORDER BY bs.id";
-			$result = db_query($sql, 'could not get positive serial bin stock rows');
-			while ($row = db_fetch($result))
-				$rows[] = $row;
-
-			return $rows;
-		}
-	}
-
-	/**
-	 * Reconcile an inbound serial assignment so one serial cannot stay in multiple bins.
-	 *
-	 * @param string $stock_id             Item code.
-	 * @param int    $serial_id            Serial id.
-	 * @param int    $target_bin_id        Destination bin id.
-	 * @param bool   $allow_move_existing  Remove positive rows from other bins when true.
-	 * @param string $serial_reference     Serial display value for error text.
-	 * @param string &$error_message       Validation error output.
-	 * @return array
-	 */
-	if (!function_exists('reconcile_serial_bin_stock_location')) {
-		function reconcile_serial_bin_stock_location($stock_id, $serial_id, $target_bin_id,
-			$allow_move_existing, $serial_reference, &$error_message)
-		{
-			$error_message = '';
-			$result = array(
-				'success' => true,
-				'already_in_target' => false,
-				'moved_from_bin_ids' => array(),
-			);
-
-			$existing_rows = get_positive_serial_bin_stock_rows($stock_id, $serial_id);
-			if (empty($existing_rows))
-				return $result;
-
-			$has_other_bin = false;
-			$has_target_bin = false;
-			foreach ($existing_rows as $row) {
-				if ((int)$row['wh_loc_id'] === (int)$target_bin_id)
-					$has_target_bin = true;
-				else
-					$has_other_bin = true;
-			}
-
-			if ($has_other_bin && !$allow_move_existing) {
-				$first_row = $existing_rows[0];
-				$serial_label = $serial_reference !== '' ? $serial_reference : ('#' . (int)$serial_id);
-				$bin_label = $first_row['loc_code'] !== '' ? $first_row['loc_code'] : ('#' . (int)$first_row['wh_loc_id']);
-				$error_message = sprintf(_('Serial %s is already stored in bin %s.'), $serial_label, $bin_label);
-				$result['success'] = false;
-				return $result;
-			}
-
-			foreach ($existing_rows as $row) {
-				if ((int)$row['wh_loc_id'] === (int)$target_bin_id)
-					continue;
-
-				update_bin_stock(
-					(int)$row['wh_loc_id'],
-					$stock_id,
-					-(float)$row['qty_on_hand'],
-					$row['batch_id'] !== null ? (int)$row['batch_id'] : null,
-					$serial_id,
-					null,
-					$row['stock_status']
-				);
-				$result['moved_from_bin_ids'][] = (int)$row['wh_loc_id'];
-			}
-
-			$result['already_in_target'] = $has_target_bin;
-			return $result;
-		}
-	}
-
-	/**
-	 * Inserts or updates 0_wh_bin_stock for the given bin/item/batch/serial combo.
-	 * Also updates bin capacity via update_bin_current_capacity() if available.
-	 *
-	 * @param int         $wh_loc_id   Bin location id
-	 * @param string      $stock_id    Item code
-	 * @param float       $qty         Quantity (positive = add, negative = remove)
-	 * @param int|null    $batch_id    Batch id
-	 * @param int|null    $serial_id   Serial id
-	 * @param string|null $expiry_date SQL date
-	 * @param string      $status      Stock status (default 'available')
-	 */
-	if (!function_exists('update_bin_stock')) {
-		function update_bin_stock($wh_loc_id, $stock_id, $qty, $batch_id = null,
-			$serial_id = null, $expiry_date = null, $status = 'available')
-		{
-			if (!$wh_loc_id)
-				return;
-
-			$where = "wh_loc_id=" . (int)$wh_loc_id
-				. " AND stock_id=" . db_escape($stock_id)
-				. " AND " . ($batch_id !== null ? "batch_id=" . (int)$batch_id : "batch_id IS NULL")
-				. " AND " . ($serial_id !== null ? "serial_id=" . (int)$serial_id : "serial_id IS NULL");
-
-			$sql = "SELECT id, qty_on_hand, qty_available, qty_reserved, stock_status FROM " . TB_PREF . "wh_bin_stock WHERE " . $where." FOR UPDATE";
-			$result = db_query($sql, 'could not check bin stock');
-			$existing = db_fetch($result);
-
-			if ($existing) {
-				$new_qty = (float)$existing['qty_on_hand'] + (float)$qty;
-				if (abs($new_qty) < 0.000001)
-					$new_qty = 0;
-				$new_qty_available = get_bin_stock_available_qty_for_status($new_qty, $status);
-				$sql = "UPDATE " . TB_PREF . "wh_bin_stock SET "
-					. "qty_on_hand=" . (float)$new_qty . ","
-					. "qty_available=" . (float)$new_qty_available . ","
-					. "stock_status=" . db_escape($status)
-					. " WHERE id=" . (int)$existing['id'];
-				warehouse_config_dimension_guard('wh_bin_stock', (int)$existing['id'], array(), function() use ($sql) {
-			return db_query($sql, 'could not update bin stock') ? true : false;
-		});
-			} else {
-				if ((float)$qty <= 0)
-					return;
-
-				$insert_qty_available = get_bin_stock_available_qty_for_status((float)$qty, $status);
-				$sql = "INSERT INTO " . TB_PREF . "wh_bin_stock (
-					wh_loc_id, stock_id, qty_on_hand, qty_reserved, qty_available,
-					batch_id, serial_id, expiry_date, stock_status
-				) VALUES (
-					" . (int)$wh_loc_id . ",
-					" . db_escape($stock_id) . ",
-					" . (float)$qty . ",
-					0,
-					" . (float)$insert_qty_available . ",
-					" . ($batch_id !== null ? (int)$batch_id : 'NULL') . ",
-					" . ($serial_id !== null ? (int)$serial_id : 'NULL') . ",
-					" . ($expiry_date ? db_escape($expiry_date) : 'NULL') . ",
-					" . db_escape($status) . "
-				)";
-				warehouse_config_dimension_guard('wh_bin_stock', null, array('custom_data' => null), function() use ($sql) {
-			return db_query($sql, 'could not insert bin stock') ? true : false;
-		});
-			}
-		}
-	}
-
 	return $normalized_item;
+}
+
+/**
+ * Bin stock rows that hold a serial number, with the code of their bin.
+ *
+ * @param string $stock_id  Item code.
+ * @param int    $serial_id Serial id.
+ * @return array
+ */
+function get_positive_serial_bin_stock_rows($stock_id, $serial_id)
+{
+	$rows = array();
+	if (!$serial_id || $stock_id === '')
+		return $rows;
+
+	$sql = "SELECT bs.id, bs.wh_loc_id, bs.stock_id, bs.batch_id, bs.qty_on_hand, bs.stock_status, "
+		. "COALESCE(wl.loc_code, '') AS loc_code "
+		. "FROM " . TB_PREF . "wh_bin_stock bs "
+		. "LEFT JOIN " . TB_PREF . "wh_locations wl ON bs.wh_loc_id = wl.loc_id "
+		. "WHERE bs.stock_id=" . db_escape($stock_id)
+		. " AND bs.serial_id=" . (int)$serial_id
+		. " AND bs.qty_on_hand > 0 "
+		. "ORDER BY bs.id";
+	$result = db_query($sql, 'could not get positive serial bin stock rows');
+	while ($row = db_fetch($result))
+		$rows[] = $row;
+
+	return $rows;
+}
+
+/**
+ * Take a serial number out of the bins that still hold it, so it is never stored twice.
+ *
+ * @param string $stock_id            Item code.
+ * @param int    $serial_id           Serial id.
+ * @param int    $target_bin_id       Destination bin id.
+ * @param bool   $allow_move_existing Remove it from other bins when true, otherwise refuse.
+ * @param string $serial_reference    Serial number for the message.
+ * @param string $error_message       Reason of a refusal.
+ * @return array
+ */
+function reconcile_serial_bin_stock_location($stock_id, $serial_id, $target_bin_id,
+	$allow_move_existing, $serial_reference, &$error_message)
+{
+	$error_message = '';
+	$result = array(
+		'success' => true,
+		'already_in_target' => false,
+		'moved_from_bin_ids' => array(),
+	);
+
+	$existing_rows = get_positive_serial_bin_stock_rows($stock_id, $serial_id);
+	if (empty($existing_rows))
+		return $result;
+
+	$has_other_bin = false;
+	$has_target_bin = false;
+	foreach ($existing_rows as $row) {
+		if ((int)$row['wh_loc_id'] === (int)$target_bin_id)
+			$has_target_bin = true;
+		else
+			$has_other_bin = true;
+	}
+
+	if ($has_other_bin && !$allow_move_existing) {
+		$first_row = $existing_rows[0];
+		$serial_label = $serial_reference !== '' ? $serial_reference : ('#' . (int)$serial_id);
+		$bin_label = $first_row['loc_code'] !== '' ? $first_row['loc_code'] : ('#' . (int)$first_row['wh_loc_id']);
+		$error_message = sprintf(_('Serial %s is already stored in bin %s.'), $serial_label, $bin_label);
+		$result['success'] = false;
+		return $result;
+	}
+
+	foreach ($existing_rows as $row) {
+		if ((int)$row['wh_loc_id'] === (int)$target_bin_id)
+			continue;
+
+		update_bin_stock(
+			(int)$row['wh_loc_id'],
+			$stock_id,
+			-(float)$row['qty_on_hand'],
+			$row['batch_id'] !== null ? (int)$row['batch_id'] : null,
+			$serial_id,
+			null,
+			$row['stock_status']
+		);
+		$result['moved_from_bin_ids'][] = (int)$row['wh_loc_id'];
+	}
+
+	$result['already_in_target'] = $has_target_bin;
+	return $result;
 }
 
 /**
@@ -1567,15 +1478,13 @@ function process_grn_tracking_and_wms($po, $grn_no, $date_, $location) {
 			if (!empty($serial_text)) {
 				$serials = preg_split('/[\r\n,]+/', $serial_text);
 			} elseif ($auto_generate_serial) {
-				$serial_count = (int)round($receive_qty);
-				for ($serial_index = 0; $serial_index < $serial_count; $serial_index++)
-					$serials[] = generate_serial_number($stock_id);
+				$serials = array_fill(0, (int)round($receive_qty), null); // Generated one by one below.
 			}
 
 			if (!empty($serials)) {
 				foreach ($serials as $sn) {
-					$sn = trim($sn);
-					if (empty($sn)) continue;
+					$sn = $sn === null ? generate_serial_number($stock_id) : trim($sn);
+					if ($sn === '') continue;
 
 					$sid = add_serial_number(
 						$sn,
@@ -2063,6 +1972,8 @@ function process_delivery_tracking_and_wms($delivery, $delivery_no, $date_, $loc
 
 	$wms_items = array();
 	$is_wms = false;
+	$refusals = array(); // Read all lines first, so that the user can answer them together.
+	\Notrinos\Warehouse\ExpiredStock::start();
 
 	$wms_settings = get_wms_location_settings($location);
 	if ($wms_settings)
@@ -2206,13 +2117,14 @@ function process_delivery_tracking_and_wms($delivery, $delivery_no, $date_, $loc
 				}
 			} else {
 				// Auto-allocate using removal strategy (FEFO/FIFO)
-				$allocated = allocate_batches($stock_id, $qty, $location);
-				$allocated_total = 0;
+				$allocated = \Notrinos\Warehouse\ExpiredStock::choose($line_no, $stock_id, $location, $qty,
+					allocate_batches($stock_id, PHP_FLOAT_MAX, $location, true), 'qty', $refusals);
+				if (!$allocated)
+					continue;
 				foreach ($allocated as $alloc) {
 					if (!tracking_can_release($stock_id, null, $alloc['batch_id'])
 						|| $alloc['qty'] > batch_dispatch_quantity($alloc['batch_id'], $location) + 0.000001)
 						return false;
-					$allocated_total += (float)$alloc['qty'];
 					$batch_allocations[] = array(
 						'batch_id' => $alloc['batch_id'],
 						'qty' => $alloc['qty'],
@@ -2227,20 +2139,9 @@ function process_delivery_tracking_and_wms($delivery, $delivery_no, $date_, $loc
 						-$alloc['qty'],
 						$date_,
 						$delivery->reference,
-						sprintf(_('Auto-allocated (FEFO/FIFO) via DN #%d'), $delivery_no)
+						sprintf($alloc['expiry_date'] && $alloc['expiry_date'] < date('Y-m-d') ? _('Expired lot, allowed by the user on DN #%d')
+							: _('Auto-allocated (FEFO/FIFO) via DN #%d'), $delivery_no)
 					);
-				}
-
-				if ($allocated_total + 0.000001 < (float)$qty) {
-					if (function_exists('display_error')) {
-						display_error(sprintf(
-							_('Item %s does not have enough batch quantity available at location %s for requested dispatch quantity %.2f. Expired lots are not chosen automatically.'),
-							$stock_id,
-							$location,
-							(float)$qty
-						));
-					}
-					return false;
 				}
 			}
 
@@ -2303,22 +2204,8 @@ function process_delivery_tracking_and_wms($delivery, $delivery_no, $date_, $loc
 				return false;
 			}
 
-			$removal_allocations = execute_removal($stock_id, $location, $qty);
-			$allocated_qty = 0;
-			foreach ($removal_allocations as $allocation)
-				$allocated_qty += isset($allocation['qty_to_pick']) ? (float)$allocation['qty_to_pick'] : 0;
-
-			if ($allocated_qty + 0.000001 < (float)$qty) {
-				if (function_exists('display_error')) {
-					display_error(sprintf(
-						_('Item %s does not have enough available bin stock in warehouse %s for requested dispatch quantity %.2f. Expired stock is not issued.'),
-						$stock_id,
-						$location,
-						(float)$qty
-					));
-				}
-				return false;
-			}
+			$removal_allocations = \Notrinos\Warehouse\ExpiredStock::choose($line_no, $stock_id, $location, $qty,
+				execute_removal($stock_id, $location, PHP_FLOAT_MAX, null, true), 'qty_to_pick', $refusals);
 
 			foreach ($removal_allocations as $allocation) {
 				$pick_qty = isset($allocation['qty_to_pick']) ? (float)$allocation['qty_to_pick'] : 0;
@@ -2359,6 +2246,12 @@ function process_delivery_tracking_and_wms($delivery, $delivery_no, $date_, $loc
 				'batch_id'          => !empty($batch_allocations) ? $batch_allocations[0]['batch_id'] : null,
 			);
 		}
+	}
+
+	if ($refusals) {
+		if (function_exists('display_error'))
+			display_error(implode('<br>', $refusals));
+		return false;
 	}
 
 	// Create WMS outbound operations if warehouse is WMS-enabled
@@ -2402,6 +2295,7 @@ function validate_delivery_tracking_payload($delivery, $location, &$validation_e
 		return true;
 
 	$seen_serial_ids = array();
+	$chosen_lots = $automatic_lots = array(); // By item: an item can be on several lines.
 
 	foreach ($delivery->line_items as $line_no => $delivery_line) {
 		if (!isset($delivery_line->qty_dispatched) || !is_valid_finite_numeric($delivery_line->qty_dispatched)) {
@@ -2533,6 +2427,8 @@ function validate_delivery_tracking_payload($delivery, $location, &$validation_e
 
 				$seen_serial_ids[$serial_id] = true;
 				$line_serial_count++;
+				if ($serial['batch_id'])
+					$chosen_lots[$stock_id][$serial['batch_id']] = ($chosen_lots[$stock_id][$serial['batch_id']] ?? 0) + 1;
 			}
 
 			if ($line_serial_count !== $expected_serial_count) {
@@ -2557,8 +2453,12 @@ function validate_delivery_tracking_payload($delivery, $location, &$validation_e
 			if ($batch_text === '' && isset($_POST[$batch_data_key]) && !is_scalar($_POST[$batch_data_key]))
 				continue;
 
-			if ($batch_text === '')
-				continue; // Auto-allocation path.
+			if ($batch_text === '') {
+				// Auto-allocation path. The lots of items with serial numbers follow from the serials.
+				if (!item_has_serial_tracking($stock_id))
+					$automatic_lots[$stock_id] = ($automatic_lots[$stock_id] ?? 0) + $dispatch_qty;
+				continue;
+			}
 
 			$entries = preg_split('/[\r\n;]+/', $batch_text);
 			$line_batch_ids = array();
@@ -2672,6 +2572,8 @@ function validate_delivery_tracking_payload($delivery, $location, &$validation_e
 				}
 
 				$line_batch_ids[$batch_id] = true;
+				if (!item_has_serial_tracking($stock_id))
+					$chosen_lots[$stock_id][$batch_id] = ($chosen_lots[$stock_id][$batch_id] ?? 0) + $batch_qty;
 				$total_batch_qty += $batch_qty;
 			}
 
@@ -2684,6 +2586,14 @@ function validate_delivery_tracking_payload($delivery, $location, &$validation_e
 				);
 			}
 		}
+	}
+
+	foreach ($chosen_lots as $stock_id => $lots) {
+		$refusal = get_fefo_refusal($stock_id, $location, $lots, $automatic_lots[$stock_id] ?? 0);
+		if ($refusal !== '')
+			$refusal = \Notrinos\Inventory\LaterLotRight::decide($refusal);
+		if ($refusal !== '')
+			$validation_errors[] = $refusal;
 	}
 
 	return empty($validation_errors);
@@ -2736,7 +2646,7 @@ function process_credit_tracking_returns($credit_note, $credit_no, $date_, $loca
 
 						if ($wms_settings) {
 							$destination_bin_id = get_putaway_bin_for_item($stock_id, $location, 1);
-							if ($destination_bin_id && function_exists('reconcile_serial_bin_stock_location')) {
+							if ($destination_bin_id) {
 								$reconcile_error = '';
 								reconcile_serial_bin_stock_location(
 									$stock_id,

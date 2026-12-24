@@ -423,20 +423,26 @@ function get_serial_delivery_history($serial_id) {
 	$serial_id = (int)$serial_id;
 	$deliveries = array();
 
-	$sql = "SELECT smov.trans_no AS delivery_no,
-			smov.tran_date AS delivery_date,
-			smov.stock_id,
+	// A delivery writes one stock movement for its line. Which serial numbers it took is in their own movements.
+	// A voided or changed delivery adds a movement that takes the number back, so the last one of the delivery counts.
+	$sql = "SELECT dt.trans_no AS delivery_no,
+			dt.tran_date AS delivery_date,
+			sn.stock_id,
 			sm.description AS item_description,
-			ABS(smov.qty) AS qty,
+			1 AS qty,
 			dt.debtor_no AS customer_id,
 			dm.name AS customer_name
-		FROM " . TB_PREF . "stock_moves smov
-		INNER JOIN " . TB_PREF . "stock_master sm ON smov.stock_id = sm.stock_id
+		FROM " . TB_PREF . "serial_movements smov
+		INNER JOIN " . TB_PREF . "serial_numbers sn ON sn.id = smov.serial_id
+		INNER JOIN " . TB_PREF . "stock_master sm ON sm.stock_id = sn.stock_id
 		INNER JOIN " . TB_PREF . "debtor_trans dt ON dt.trans_no = smov.trans_no AND dt.type = " . ST_CUSTDELIVERY . "
 		INNER JOIN " . TB_PREF . "debtors_master dm ON dt.debtor_no = dm.debtor_no
-		WHERE smov.type = " . ST_CUSTDELIVERY . "
-		AND smov.serial_id = ".(int)$serial_id."
-		ORDER BY smov.tran_date DESC";
+		WHERE smov.id IN (SELECT MAX(last.id) FROM " . TB_PREF . "serial_movements last
+			WHERE last.serial_id = " . (int)$serial_id . " AND last.trans_type = " . ST_CUSTDELIVERY . " AND NOT (last.from_status <=> last.to_status)
+			GROUP BY last.trans_no)
+		AND smov.to_status = 'delivered'
+		AND NOT EXISTS (SELECT 1 FROM " . TB_PREF . "voided v WHERE v.type = " . ST_CUSTDELIVERY . " AND v.id = dt.trans_no)
+		ORDER BY dt.tran_date DESC, dt.trans_no DESC";
 	$result = db_query($sql, 'could not get serial delivery history');
 	while ($row = db_fetch($result)) {
 		$deliveries[] = $row;

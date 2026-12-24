@@ -79,15 +79,16 @@ include_once($path_to_root . '/includes/ui.inc');
 <script>
 var mh = new MobileHelper({ ajaxUrl: 'mobile_ajax.php' });
 
-function lookupSerial() {
+function lookupSerial(stockId) {
 	var code = document.getElementById('scan_serial').value.trim();
 	if (!code) return;
 
 	mh.showLoading('lookup-result');
 	document.getElementById('serial-detail').style.display = 'none';
 
-	mh.post('serial_lookup', { scan: code }, function(resp) {
+	mh.post('serial_lookup', { scan: code, stock_id: stockId || '' }, function(resp) {
 		mh.clearResult('lookup-result');
+		if (mh.offerMatches('lookup-result', resp, function(chosen) { lookupSerial(chosen.matches[0].stock_id); })) return;
 
 		if (resp.success && resp.serial) {
 			var s = resp.serial;

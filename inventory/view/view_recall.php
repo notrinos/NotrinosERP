@@ -64,7 +64,7 @@ if (isset($_POST['batch_mark_notified'])) {
 	} else {
 		$count = batch_update_recall_items_by_status($campaign_id, 'identified', 'notified',
 			_('Batch notified via recall view'));
-		display_notification(sprintf(_('%d items marked as notified.'), $count));
+		display_notification(sprintf(_('Customer notification recorded for %d items. No message was sent.'), $count));
 		$campaign = get_recall_campaign($campaign_id);
 	}
 }
@@ -76,14 +76,14 @@ if (isset($_POST['mark_customer_notified'])) {
 	} elseif ($cust_id) {
 		$count = mark_customer_notified($campaign_id, $cust_id,
 			_('Marked notified from recall view'));
-		display_notification(sprintf(_('%d items for customer marked as notified.'), $count));
+		display_notification(sprintf(_('Customer notification recorded for %d items. No message was sent.'), $count));
 		$campaign = get_recall_campaign($campaign_id);
 	}
 }
 
 // Handle Execute Recall from view page
 if (isset($_POST['execute_recall_view'])) {
-	$result_exec = execute_recall_campaign($campaign_id);
+	$result_exec = execute_recall_campaign($campaign_id, get_post('preview_signature'));
 	if (isset($result_exec['error'])) {
 		display_error($result_exec['error']);
 	} else {
@@ -195,11 +195,39 @@ if (!in_array($campaign['status'], array('completed', 'cancelled'))) {
 	start_form(false, $_SERVER['PHP_SELF'] . '?id=' . $campaign_id);
 	hidden('id', $campaign_id);
 
-	// Execute Recall button
+	// Preview of the affected goods, and Execute Recall below it
 	if (can_execute_recall_campaign($campaign_id) === true) {
-		submit('execute_recall_view', _('Execute Recall'), true,
-			_('Execute recall to identify affected items from serial/batch records'), 'fa-bolt');
-		echo '&nbsp;';
+		$preview = preview_recall_campaign($campaign_id);
+		echo '<div id="recall-preview"><h3>' . _('Goods This Recall Would Affect') . '</h3>';
+		if ($preview['error'] !== '')
+			display_warning($preview['error']);
+		elseif (!$preview['serials'] && !$preview['batches'])
+			display_note(_('No serial or batch numbers match the scope of this recall.'));
+		else {
+			$labels = get_serial_statuses() + array('active' => _('Active'), 'consumed' => _('Consumed'));
+			start_table(TABLESTYLE);
+			table_header(array(_('Type'), _('Number'), _('Status'), _('Location'), _('Customer'), _('Manufacturing Date')));
+			$k = 0;
+			foreach (array_merge(array_slice($preview['serials'], 0, 50), array_slice($preview['batches'], 0, 50)) as $row) {
+				alt_table_row_color($k);
+				label_cell(isset($row['serial_no']) ? _('Serial') : _('Batch'));
+				label_cell(isset($row['serial_no']) ? $row['serial_no'] : $row['batch_no'] . ' (ID ' . (int)$row['id'] . ')');
+				label_cell(isset($labels[$row['status']]) ? $labels[$row['status']] : $row['status']);
+				label_cell(!empty($row['loc_code']) ? $row['loc_code'] : '-');
+				label_cell(!empty($row['customer_name']) ? $row['customer_name'] : '-');
+				label_cell($row['manufacturing_date'] ? sql2date($row['manufacturing_date']) : '-');
+				end_row();
+			}
+			end_table();
+			echo '<p>' . sprintf(_('Serial numbers: %d. Batches: %d. At most 50 of each are listed.'), count($preview['serials']), count($preview['batches'])) . '</p>';
+			hidden('preview_signature', $preview['signature']);
+			submit('execute_recall_view', _('Execute Recall'), true, _('Recall the goods shown above'), 'fa-bolt');
+			echo '&nbsp;';
+		}
+		if ($preview['undated_serials'] || $preview['undated_batches'])
+			display_warning(sprintf(_('Left out because they have no manufacturing date: %d serial numbers and %d batches. Add the dates, or recall them by number.'),
+				$preview['undated_serials'], $preview['undated_batches']));
+		echo '</div>';
 	}
 
 	// Status change buttons
@@ -265,10 +293,10 @@ if ($campaign['affected_batch_ids']) {
 if ($campaign['affected_serial_from']) {
 	echo '<tr><td class="label">' . _('Serial Range') . ':</td><td colspan="3">' . htmlspecialchars($campaign['affected_serial_from']) . ' &mdash; ' . htmlspecialchars($campaign['affected_serial_to']) . '</td></tr>';
 }
-if ($campaign['affected_date_from']) {
+if ($campaign['affected_date_from'] || $campaign['affected_date_to']) {
 	echo '<tr><td class="label">' . _('Mfg Date Range') . ':</td><td colspan="3">'
-		. sql2date($campaign['affected_date_from'])
-		. ($campaign['affected_date_to'] ? ' &mdash; ' . sql2date($campaign['affected_date_to']) : '')
+		. ($campaign['affected_date_from'] ? sql2date($campaign['affected_date_from']) : _('any'))
+		. ' &mdash; ' . ($campaign['affected_date_to'] ? sql2date($campaign['affected_date_to']) : _('any'))
 		. '</td></tr>';
 }
 if ($campaign['regulatory_reference']) {
@@ -349,21 +377,20 @@ echo '<hr class="recall-separator">';
 // =====================================================================
 // Section 3: Batch Actions (noprint)
 // =====================================================================
-if (!in_array($campaign['status'], array('completed', 'cancelled')) && $progress['identified'] > 0) {
+if (!in_array($campaign['status'], array('completed', 'cancelled')) && $progress['items_to_notify'] > 0) {
 	echo '<div class="noprint">';
 	echo '<h3>' . _('Batch Actions') . '</h3>';
+	display_note(_('Tell the customers first, then record it here. The ERP does not send a message.'), 0, 1);
 
 	start_form(false, $_SERVER['PHP_SELF'] . '?id=' . $campaign_id);
 	hidden('id', $campaign_id);
 
 	echo '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:15px;">';
 
-	if ($progress['identified'] > 0) {
-		echo '<div>';
-		submit('batch_mark_notified', sprintf(_('Mark All Identified as Notified (%d items)'),
-			$progress['identified']), true, '', 'fa-bell');
-		echo '</div>';
-	}
+	echo '<div>';
+	submit('batch_mark_notified', sprintf(_('Record All Customers as Notified (%d items)'),
+		$progress['items_to_notify']), true, '', 'fa-bell');
+	echo '</div>';
 
 	echo '</div>';
 
@@ -389,19 +416,19 @@ if (!empty($customers)) {
 		alt_table_row_color($k);
 
 		label_cell($cust['customer_id']);
-		label_cell(htmlspecialchars($cust['customer_name']));
+		label_cell(htmlspecialchars($cust['customer_name'], ENT_QUOTES, 'UTF-8', false));
 		label_cell(htmlspecialchars($cust['debtor_ref']));
 
 		// Truncate long serial/batch lists
 		$serial_display = $cust['serial_numbers'] ? $cust['serial_numbers'] : '&mdash;';
 		if (strlen($serial_display) > 60)
 			$serial_display = substr($serial_display, 0, 57) . '...';
-		label_cell(htmlspecialchars($serial_display));
+		label_cell($cust['serial_numbers'] ? htmlspecialchars($serial_display, ENT_QUOTES, 'UTF-8', false) : $serial_display);
 
 		$batch_display = $cust['batch_numbers'] ? $cust['batch_numbers'] : '&mdash;';
 		if (strlen($batch_display) > 40)
 			$batch_display = substr($batch_display, 0, 37) . '...';
-		label_cell(htmlspecialchars($batch_display));
+		label_cell($cust['batch_numbers'] ? htmlspecialchars($batch_display, ENT_QUOTES, 'UTF-8', false) : $batch_display);
 
 		label_cell($cust['total_items'], "align='right'");
 		label_cell($cust['first_notified'] ? sql2date($cust['first_notified']) : '&mdash;');
@@ -416,14 +443,12 @@ if (!empty($customers)) {
 
 		// Action: mark as notified
 		echo '<td class="noprint">';
-		if (!$cust['first_notified'] && !in_array($campaign['status'], array('completed', 'cancelled'))) {
-			echo '<form method="POST" action="' . htmlspecialchars($_SERVER['PHP_SELF']) . '?id=' . $campaign_id . '" style="display:inline;">';
-			echo '<input type="hidden" name="id" value="' . $campaign_id . '">';
-			echo '<input type="hidden" name="notify_customer_id" value="' . $cust['customer_id'] . '">';
-			echo '<button type="submit" name="mark_customer_notified" value="1" '
-				. 'style="font-size:11px;padding:2px 8px;" title="' . _('Mark as notified') . '">'
-				. '<i class="fa fa-bell"></i> ' . _('Notified') . '</button>';
-			echo '</form>';
+		if ($cust['items_to_notify'] && !in_array($campaign['status'], array('completed', 'cancelled'))) {
+			start_form(false, $_SERVER['PHP_SELF'] . '?id=' . $campaign_id);
+			hidden('id', $campaign_id);
+			hidden('notify_customer_id', $cust['customer_id']);
+			submit('mark_customer_notified', _('Record as Notified'), true, _('Record that this customer was told. No message is sent.'), 'fa-bell');
+			end_form();
 		}
 		echo '</td>';
 

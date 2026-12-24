@@ -107,10 +107,10 @@ function add_udi_registration($data)
 		. db_escape(isset($data['fda_listing_number']) ? $data['fda_listing_number'] : null) . ", "
 		. db_escape(isset($data['fda_premarket_number']) ? $data['fda_premarket_number'] : null) . ", "
 		. db_escape(isset($data['gtin']) ? $data['gtin'] : null) . ", "
-		. db_escape(isset($data['serial_id']) ? $data['serial_id'] : null) . ", "
-		. db_escape(isset($data['batch_id']) ? $data['batch_id'] : null) . ", "
-		. db_escape(isset($data['manufacturing_date']) ? $data['manufacturing_date'] : null) . ", "
-		. db_escape(isset($data['expiry_date']) ? $data['expiry_date'] : null) . ", "
+		. db_escape(isset($data['serial_id']) ? $data['serial_id'] : null, true) . ", "
+		. db_escape(isset($data['batch_id']) ? $data['batch_id'] : null, true) . ", "
+		. db_escape(isset($data['manufacturing_date']) ? $data['manufacturing_date'] : null, true) . ", "
+		. db_escape(isset($data['expiry_date']) ? $data['expiry_date'] : null, true) . ", "
 		. db_escape(isset($data['notes']) ? $data['notes'] : '') . ", "
 		. (int)$_SESSION['wa_current_user']->user . ", "
 		. "NOW(), "
@@ -140,7 +140,7 @@ function update_udi_registration($id, $data)
 
 	foreach ($fields as $f) {
 		if (isset($data[$f]))
-			$updates[] = "$f=" . db_escape($data[$f]);
+			$updates[] = "$f=" . db_escape($data[$f], in_array($f, array('serial_id', 'batch_id', 'manufacturing_date', 'expiry_date')));
 	}
 
 	$bool_fields = array('device_sterile', 'single_use', 'implantable', 'rx_only', 'otc', 'gudid_submitted');

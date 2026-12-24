@@ -124,6 +124,34 @@
 	};
 
 	/**
+	 * Let the user name the item when a scanned code belongs to several.
+	 *
+	 * @param {string}   containerId  ID of container element
+	 * @param {Object}   resp         Answer of a lookup with a list of matches
+	 * @param {Function} callback     Called with the same answer, reduced to the chosen match
+	 * @return {boolean}              False when there is nothing to choose
+	 */
+	MobileHelper.prototype.offerMatches = function(containerId, resp, callback) {
+		var container = document.getElementById(containerId);
+		if (!container || !resp.success || !resp.matches || resp.matches.length < 2) return false;
+		container.innerHTML = '';
+		resp.matches.forEach(function(match) {
+			var button = document.createElement('button');
+			button.type = 'button';
+			button.className = 'mobile-btn mobile-btn-secondary';
+			button.style.marginTop = '8px';
+			button.setAttribute('data-stock-id', match.stock_id);
+			button.textContent = [match.stock_id, match.description, match.status, match.loc_code].filter(Boolean).join(' — ');
+			button.addEventListener('click', function() {
+				container.innerHTML = '';
+				callback({ success: true, matches: [match] });
+			});
+			container.appendChild(button);
+		});
+		return true;
+	};
+
+	/**
 	 * Clear a result panel.
 	 *
 	 * @param {string} containerId  ID of container element

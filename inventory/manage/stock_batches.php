@@ -152,17 +152,6 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 				$new_id = false;
 			}
 
-			// Log initial creation movement with initial_qty if > 0
-			$init_qty = (float)get_post('initial_qty', 0);
-			if ($new_id && $init_qty > 0) {
-				$init_loc = get_post('init_location', '');
-				add_batch_movement(
-					$new_id, 0, 0,
-					$init_loc, null, $init_qty,
-					Today(), '', _('Batch created manually — initial quantity')
-				);
-			}
-
 						if ($new_id)
 				display_notification(_('New batch has been added.'));
 			else
@@ -312,22 +301,6 @@ if (isset($_POST['do_split']) && $_POST['do_split'] != '') {
 }
 
 //----------------------------------------------------------------------
-// Handle AUTO-EXPIRE
-//----------------------------------------------------------------------
-if (isset($_POST['auto_expire']) && $_POST['auto_expire'] != '') {
-		try {
-		$expired_count = auto_expire_batches();
-		if ($expired_count > 0)
-			display_notification(sprintf(_('%d batches have been marked as expired.'), $expired_count));
-		else
-			display_note(_('No active batches found with past expiry dates.'));
-	} catch (DimensionFinancialReferenceWriteException $e) {
-		display_error(_('The expiry sweep was refused: a batch retained tracking metadata could not be certified.'));
-	}
-	$Ajax->activate('batch_list');
-}
-
-//----------------------------------------------------------------------
 // RESET
 //----------------------------------------------------------------------
 if ($Mode == 'RESET') {
@@ -407,11 +380,13 @@ ref_cells(_('Search:'), 'filter_search', '', null, _('Enter reference fragment o
 check_cells(_('Show inactive:'), 'show_inactive', $show_inactive, true);
 submit_cells('search_batches', _('Search'), '', _('Filter batch numbers'), 'default');
 
-// Auto-expire button
-submit_cells('auto_expire', _('Auto-Expire'), '', _('Mark past-expiry active batches as expired'), true);
-
 end_row();
 end_table();
+
+// The dashboard lists the batches that are due before anything changes.
+if (user_check_access('SA_BATCHINQUIRY'))
+	echo '<p><a href="' . $path_to_root . '/inventory/inquiry/expiry_dashboard.php?stock_id=' . urlencode(get_post('filter_stock_id', '')) . '">'
+		. _('Expired batches still active') . '</a></p>';
 
 //======================================================================
 //  L I S T   T A B L E
@@ -573,11 +548,8 @@ batch_status_list_row(_('Status:'), 'status', get_post('status', 'active'), fals
 
 // Initial Quantity
 small_amount_row(_('Initial Quantity:'), 'initial_qty', get_post('initial_qty', ''), null, null, 2);
-
-// Location for initial quantity (only for new batches)
-if (!$is_edit) {
-	locations_list_row(_('Initial Location:'), 'init_location', get_post('init_location'), false, false);
-}
+if (!$is_edit)
+	label_row('', _('For information only. Registering a batch number adds no stock. Receipts, production and adjustments do.'));
 
 // Dates section
 table_section_title(_('Dates & Shelf Life'));
@@ -663,6 +635,7 @@ if ($selected_id == -1) {
 
 	text_row_ex(_('Quantity (1-1000):'), 'bulk_count', 10, 10);
 	small_amount_row(_('Initial Qty per Batch:'), 'bulk_initial_qty', '', null, null, 2);
+	label_row('', _('For information only. Registering a batch number adds no stock. Receipts, production and adjustments do.'));
 	date_row(_('Manufacturing Date:'), 'bulk_manufacturing_date', '', null, 0, 0, 1001);
 	date_row(_('Expiry Date:'), 'bulk_expiry_date', '', null, 0, 0, 1001);
 
@@ -692,6 +665,7 @@ if ($selected_id == -1) {
 	echo "</td></tr>\n";
 
 	small_amount_row(_('Initial Qty per Batch:'), 'import_initial_qty', '', null, null, 2);
+	label_row('', _('For information only. Registering a batch number adds no stock. Receipts, production and adjustments do.'));
 	date_row(_('Expiry Date:'), 'import_expiry_date', '', null, 0, 0, 1001);
 
 	echo "<tr><td class='label'>" . _('Supplier:') . "</td><td>";

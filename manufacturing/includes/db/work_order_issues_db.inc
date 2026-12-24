@@ -161,12 +161,21 @@ function validate_work_order_issue_tracking($items, $location) {
 					return false;
 				}
 
-				$seen_batches[$batch_id] = true;
+				$seen_batches[$batch_id] = $batch_qty;
 				$total_allocated += $batch_qty;
 			}
 
 			if (abs($total_allocated - $required_qty) > 0.000001) {
 				display_error(sprintf(_('Component %s batch allocations must add up exactly to %s.'), $stock_id, number_format2($required_qty, get_qty_dec($stock_id))));
+				set_focus($batch_key);
+				return false;
+			}
+
+			$refusal = get_fefo_refusal($stock_id, $location, $seen_batches);
+			if ($refusal !== '')
+				$refusal = \Notrinos\Inventory\LaterLotRight::decide($refusal);
+			if ($refusal !== '') {
+				display_error($refusal);
 				set_focus($batch_key);
 				return false;
 			}

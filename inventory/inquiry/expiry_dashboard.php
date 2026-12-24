@@ -39,16 +39,25 @@ include_once($path_to_root . '/inventory/includes/serial_batch_ui.inc');
 //----------------------------------------------------------------------
 start_form();
 
-if (isset($_POST['auto_expire']) && $_POST['auto_expire'] != '') {
+if (isset($_GET['stock_id']) && !isset($_POST['filter_stock_id']))
+	$_POST['filter_stock_id'] = $_GET['stock_id'];
+
+$can_expire = user_check_access('SA_BATCHNUMBER');
+if (get_post('auto_expire')) {
+	if (!$can_expire)
+		display_error(_('You need the right to manage batch numbers to expire batches.'));
+	else {
 		try {
-		$expired_count = auto_expire_batches();
-		if ($expired_count > 0)
-			display_notification(sprintf(_('%d batches have been marked as expired.'), $expired_count));
-		else
-			display_note(_('No active batches found with past expiry dates.'));
-	} catch (DimensionFinancialReferenceWriteException $e) {
-		display_error(_('The expiry sweep was refused: a batch retained tracking metadata could not be certified.'));
+			$expired_count = auto_expire_batches(explode(',', get_post('expire_batch_ids')));
+			if ($expired_count > 0)
+				display_notification(sprintf(_('%d batches have been marked as expired.'), $expired_count));
+			else
+				display_note(_('No active batches found with past expiry dates.'));
+		} catch (DimensionFinancialReferenceWriteException $e) {
+			display_error(_('The expiry sweep was refused: a batch retained tracking metadata could not be certified.'));
+		}
 	}
+	$Ajax->activate('_page_body');
 }
 
 // Filter
@@ -62,7 +71,6 @@ if (list_updated('filter_stock_id'))
 start_table(TABLESTYLE_NOBORDER);
 start_row();
 batch_tracked_items_list_cells(null, 'filter_stock_id', get_post('filter_stock_id'), true, true);
-submit_cells('auto_expire', _('Auto-Expire Past Batches'), '', _('Mark all past-expiry active batches as expired'), true);
 end_row();
 end_table(1);
 
@@ -126,8 +134,10 @@ $th = array(_('Batch #'), _('Item'), _('Expiry Date'), _('Days Past'), _('Initia
 table_header($th);
 
 $k = 0;
+$listed_batches = array();
 while ($row = db_fetch($expired_active)) {
 	$has_expired = true;
+	$listed_batches[] = (int)$row['id'];
 	alt_table_row_color($k);
 
 	$batch_link = '<a href="' . $path_to_root . '/inventory/inquiry/batch_inquiry.php?batch_id='
@@ -151,6 +161,12 @@ end_table();
 
 if (!$has_expired)
 	display_note(_('No expired batches require action. All clear!'), 0, 0, "style='color:green;'");
+elseif ($can_expire) {
+	// Exactly the listed batches change. Any others follow in the next list.
+	hidden('expire_batch_ids', implode(',', $listed_batches));
+	submit_center('auto_expire', sprintf(_('Mark These %d Batches as Expired'), count($listed_batches)), true,
+		_('Change the status of the listed batches to expired'), true);
+}
 
 //======================================================================
 //  E X P I R I N G   S O O N   L I S T

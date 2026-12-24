@@ -54,7 +54,8 @@ function get_recall_customer_notification_list($campaign_id)
 		COUNT(*) AS total_items,
 		GROUP_CONCAT(DISTINCT sn.serial_no ORDER BY sn.serial_no SEPARATOR ', ') AS serial_numbers,
 		GROUP_CONCAT(DISTINCT sb.batch_no ORDER BY sb.batch_no SEPARATOR ', ') AS batch_numbers,
-		MIN(CASE WHEN ri.status = 'notified' THEN ri.notification_date END) AS first_notified,
+		MIN(ri.notification_date) AS first_notified,
+		SUM(ri.status = 'identified') AS items_to_notify,
 		MAX(CASE WHEN ri.status IN ('returned','repaired','replaced','refunded') THEN 1 ELSE 0 END) AS has_resolved
 		FROM " . TB_PREF . "recall_items ri
 		INNER JOIN " . TB_PREF . "debtors_master dm ON ri.customer_id = dm.debtor_no
@@ -100,7 +101,7 @@ function count_recall_notified_customers($campaign_id)
 	$sql = "SELECT COUNT(DISTINCT customer_id) FROM " . TB_PREF . "recall_items
 		WHERE recall_id=" . (int)$campaign_id
 		. " AND customer_id IS NOT NULL
-		AND status IN ('notified','returned','repaired','replaced','refunded')";
+		AND notification_date IS NOT NULL";
 	$result = db_query($sql, 'could not count notified customers');
 	$row = db_fetch_row($result);
 	return (int)$row[0];
@@ -160,11 +161,11 @@ function batch_update_recall_items_by_status($campaign_id, $from_status, $to_sta
 	// An outcome needs an approved request.
 	if (!in_array($to_status, recall_undecided_statuses()))
 		return 0;
+	if ($to_status === 'notified')
+		return $from_status === 'identified' ? record_recall_notifications($campaign_id, 0, $notes) : 0;
 	$sets = array("status=" . db_escape($to_status));
 
-	if ($to_status === 'notified')
-		$sets[] = "notification_date=CURDATE()";
-	elseif ($to_status === 'returned')
+	if ($to_status === 'returned')
 		$sets[] = "return_date=CURDATE()";
 	elseif (in_array($to_status, array('repaired', 'replaced', 'refunded')))
 		$sets[] = "resolution_date=CURDATE()";
@@ -192,22 +193,38 @@ function batch_update_recall_items_by_status($campaign_id, $from_status, $to_sta
  */
 function mark_customer_notified($campaign_id, $customer_id, $notes = null)
 {
-	$sets = array(
-		"status='notified'",
-		"notification_date=CURDATE()"
-	);
-	if ($notes !== null)
-		$sets[] = "notes=" . db_escape($notes);
+	return (int)$customer_id > 0 ? record_recall_notifications($campaign_id, (int)$customer_id, $notes) : 0;
+}
 
-	$sql = "UPDATE " . TB_PREF . "recall_items SET " . implode(',', $sets)
-		. " WHERE recall_id=" . (int)$campaign_id
-		. " AND customer_id=" . (int)$customer_id
-		. " AND status='identified'";
-	db_query($sql, 'could not mark customer notified');
-
+/**
+ * Record that customers were told about their recalled goods. No message is sent. Goods without a customer stay identified.
+ *
+ * @param int         $campaign_id Campaign id
+ * @param int         $customer_id Customer, or 0 for every customer of the campaign
+ * @param string|null $notes       Notes about the notification
+ * @return int Number of items marked as notified, 0 when the campaign is closed
+ */
+function record_recall_notifications($campaign_id, $customer_id = 0, $notes = null)
+{
+	if (!begin_transaction())
+		return 0;
+	// Closing the campaign locks the same row.
+	$campaign = db_fetch(db_query("SELECT status FROM ".TB_PREF."recall_campaigns WHERE id=".(int)$campaign_id." FOR UPDATE",
+		'could not lock recall campaign'));
+	if (!$campaign || in_array($campaign['status'], array('completed', 'cancelled'))) {
+		cancel_transaction();
+		return 0;
+	}
+	db_query("UPDATE ".TB_PREF."recall_items SET status='notified', notification_date=CURDATE()"
+		.($notes !== null ? ", notes=".db_escape($notes) : '')
+		." WHERE recall_id=".(int)$campaign_id." AND status='identified' AND "
+		.($customer_id ? "customer_id=".(int)$customer_id : "customer_id > 0"), 'could not record customer notifications');
 	$affected = db_num_affected_rows();
 	update_recall_campaign_totals($campaign_id);
-	return $affected;
+	if (commit_transaction())
+		return $affected;
+	cancel_transaction();
+	return 0;
 }
 
 // =====================================================================
@@ -219,7 +236,7 @@ function mark_customer_notified($campaign_id, $customer_id, $notes = null)
  *
  * @param int $campaign_id Campaign id
  * @return array Progress metrics: total, identified, notified, returned, resolved, unreachable,
- *               pct_recovered, pct_notified, customers_total, customers_notified, customers_pending
+ *               pct_recovered, pct_notified, customers_total, customers_notified, customers_pending, items_to_notify
  */
 function get_recall_campaign_progress($campaign_id)
 {
@@ -241,17 +258,21 @@ function get_recall_campaign_progress($campaign_id)
 	foreach (array('released', 'scrapped', 'supplier_return') as $outcome)
 		$resolved += isset($summary[$outcome]) ? $summary[$outcome] : 0;
 	$pct_recovered = $total > 0 ? round(($resolved / $total) * 100, 1) : 0;
-	$pct_notified = $total > 0 ? round((($notified + $resolved + $unreachable) / $total) * 100, 1) : 0;
 
 	// Customer stats
 	$customers_total = 0;
 	$customers_notified = 0;
 	$customers_pending = 0;
+	$items_to_notify = 0;
+	$pct_notified = 0;
 
 	$sql = "SELECT
 		COUNT(DISTINCT customer_id) AS total_customers,
-		COUNT(DISTINCT CASE WHEN status IN ('notified','returned','repaired','replaced','refunded') THEN customer_id END) AS notified_customers,
-		COUNT(DISTINCT CASE WHEN status = 'identified' THEN customer_id END) AS pending_customers
+		COUNT(DISTINCT CASE WHEN notification_date IS NOT NULL THEN customer_id END) AS notified_customers,
+		COUNT(DISTINCT CASE WHEN status = 'identified' THEN customer_id END) AS pending_customers,
+		COUNT(*) AS customer_items,
+		SUM(notification_date IS NOT NULL) AS notified_items,
+		SUM(status = 'identified') AS items_to_notify
 		FROM " . TB_PREF . "recall_items
 		WHERE recall_id=" . (int)$campaign_id
 		. " AND customer_id IS NOT NULL";
@@ -261,6 +282,10 @@ function get_recall_campaign_progress($campaign_id)
 		$customers_total = (int)$row['total_customers'];
 		$customers_notified = (int)$row['notified_customers'];
 		$customers_pending = (int)$row['pending_customers'];
+		$items_to_notify = (int)$row['items_to_notify'];
+		// Only goods with a customer can be notified. Stock on site is not part of this figure.
+		if ($row['customer_items'] > 0)
+			$pct_notified = round($row['notified_items'] / $row['customer_items'] * 100, 1);
 	}
 
 	return array(
@@ -278,6 +303,7 @@ function get_recall_campaign_progress($campaign_id)
 		'customers_total'     => $customers_total,
 		'customers_notified'  => $customers_notified,
 		'customers_pending'   => $customers_pending,
+		'items_to_notify'     => $items_to_notify,
 	);
 }
 
@@ -303,7 +329,7 @@ function get_recall_campaigns_with_progress($stock_id = '', $status = '', $sever
 		(SELECT COUNT(*) FROM " . TB_PREF . "recall_items ri WHERE ri.recall_id = rc.id AND ri.status IN ('returned','repaired','replaced','refunded','released','scrapped','supplier_return')) AS cnt_resolved,
 		(SELECT COUNT(*) FROM " . TB_PREF . "recall_items ri WHERE ri.recall_id = rc.id AND ri.status = 'unreachable') AS cnt_unreachable,
 		(SELECT COUNT(DISTINCT ri.customer_id) FROM " . TB_PREF . "recall_items ri WHERE ri.recall_id = rc.id AND ri.customer_id IS NOT NULL) AS total_customers,
-		(SELECT COUNT(DISTINCT ri.customer_id) FROM " . TB_PREF . "recall_items ri WHERE ri.recall_id = rc.id AND ri.customer_id IS NOT NULL AND ri.status IN ('notified','returned','repaired','replaced','refunded')) AS notified_customers
+		(SELECT COUNT(DISTINCT ri.customer_id) FROM " . TB_PREF . "recall_items ri WHERE ri.recall_id = rc.id AND ri.customer_id IS NOT NULL AND ri.notification_date IS NOT NULL) AS notified_customers
 		FROM " . TB_PREF . "recall_campaigns rc
 		LEFT JOIN " . TB_PREF . "stock_master sm ON rc.stock_id = sm.stock_id
 		LEFT JOIN " . TB_PREF . "users u ON rc.created_by = u.id
@@ -391,7 +417,7 @@ function get_recall_campaign_timeline($campaign_id)
 		COUNT(*) AS cnt
 		FROM " . TB_PREF . "recall_items
 		WHERE recall_id=" . (int)$campaign_id
-		. " AND notification_date IS NOT NULL
+		. " AND notification_date IS NOT NULL AND customer_id IS NOT NULL
 		GROUP BY notification_date
 
 		UNION ALL
@@ -418,7 +444,7 @@ function get_recall_campaign_timeline($campaign_id)
 
 	$result = db_query($sql, 'could not get recall timeline');
 	$event_labels = array(
-		'notified' => _('Customers Notified'),
+		'notified' => _('Customer Notification Recorded'),
 		'returned' => _('Items Returned'),
 		'resolved' => _('Items Resolved'),
 	);

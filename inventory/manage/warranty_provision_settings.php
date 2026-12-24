@@ -16,6 +16,8 @@
  *
  * Access: SA_TRACKINGSETTINGS
  */
+use Notrinos\Inventory\WarrantyProvisionAccounts;
+
 $page_security = 'SA_TRACKINGSETTINGS';
 $path_to_root = '../..';
 $help_context = 'Inventory'; // Help on access denial, before the page selects its own topic.
@@ -46,9 +48,10 @@ if (isset($_POST['save'])) {
 		$input_error = 1;
 	}
 
-	// Validate: if enabling, both accounts must be set
-	if ($enabled && ($provision_account == '' || $expense_account == '')) {
-		display_error(_('Both Warranty Provision Account and Warranty Expense Account must be set to enable automatic provisioning.'));
+	list($field, $problem) = WarrantyProvisionAccounts::problem($provision_account, $expense_account, $enabled);
+	if ($problem !== '') {
+		display_error($problem);
+		set_focus($field);
 		$input_error = 1;
 	}
 

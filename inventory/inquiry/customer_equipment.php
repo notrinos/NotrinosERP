@@ -61,6 +61,7 @@ $warranty_options = array(
 	'active'        => _('Active Warranty'),
 	'expiring_soon' => _('Expiring Soon (30 days)'),
 	'expired'       => _('Expired Warranty'),
+	'not_started'   => _('Warranty Not Started'),
 );
 filter_cell_open(_('Warranty:'));
 echo array_selector('warranty_filter', get_post('warranty_filter', 'all'),
@@ -111,6 +112,7 @@ if ($customer_id && $customer_id != '' && $customer_id != ALL_TEXT) {
 	display_summary_card(_('Active Warranty'), $summary['active_warranty'], '#28a745');
 	display_summary_card(_('Expiring Soon'), $summary['expiring_soon'], '#ffc107', '#333');
 	display_summary_card(_('Expired'), $summary['expired_warranty'], '#dc3545');
+	display_summary_card(_('Not Started'), $summary['not_started'], '#0d6efd');
 	display_summary_card(_('No Warranty'), $summary['no_warranty'], '#6c757d');
 	display_summary_card(_('Open Claims'), $summary['open_claims'], '#fd7e14');
 
@@ -174,7 +176,7 @@ if ($customer_id && $customer_id != '' && $customer_id != ALL_TEXT) {
 			label_cell(warranty_claim_status_badge($claim['status']));
 			label_cell($claim['issue_type']);
 			label_cell($claim['is_chargeable'] ? _('Yes') : _('No'), 'align=center');
-			label_cell("<a href='" . $path_to_root
+			label_cell(!can_open_claims() ? '' : "<a href='" . $path_to_root
 				. "/inventory/manage/warranty_claims.php?id=" . $claim['id'] . "'>"
 				. _('View') . "</a>");
 			end_row();
@@ -238,12 +240,14 @@ function fmt_warranty_badge($row) {
 		'active'        => '#28a745',
 		'expiring_soon' => '#ffc107',
 		'expired'       => '#dc3545',
+		'not_started'   => '#0d6efd',
 		'none'          => '#adb5bd',
 	);
 	$labels = array(
 		'active'        => _('Active'),
 		'expiring_soon' => _('Expiring'),
 		'expired'       => _('Expired'),
+		'not_started'   => _('Not started'),
 		'none'          => _('None'),
 	);
 	$ws = $row['warranty_status'];
@@ -268,14 +272,19 @@ function fmt_warranty_days($row) {
 	return sprintf(_('%d days'), $days);
 }
 
+/** Whether the user may open warranty claims. */
+function can_open_claims() {
+	return $_SESSION['wa_current_user']->can_access_page('SA_WARRANTY');
+}
+
 /**
  * Format claim count with link.
  */
 function fmt_claim_count($row) {
 	global $path_to_root;
 	$count = (int)$row['claim_count'];
-	if ($count == 0)
-		return '0';
+	if ($count == 0 || !can_open_claims())
+		return (string)$count;
 	return "<a href='" . $path_to_root
 		. "/inventory/manage/warranty_claims.php?customer_id=" . get_post('customer_id')
 		. "&serial_id=" . $row['id'] . "'>" . $count . "</a>";
@@ -295,6 +304,8 @@ function fmt_delivery_link($row) {
  */
 function fmt_warranty_claim_link($row) {
 	global $path_to_root;
+	if (!can_open_claims())
+		return '';
 	return "<a href='" . $path_to_root
 		. "/inventory/manage/warranty_claims.php?AddNew=1&customer_id=" . get_post('customer_id')
 		. "&serial_id=" . $row['id'] . "&stock_id=" . urlencode($row['stock_id'])

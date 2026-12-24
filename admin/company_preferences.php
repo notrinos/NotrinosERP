@@ -289,11 +289,14 @@ if (!isset($_POST['prepare_workflow']) && isset($_POST['update']) && $_POST['upd
 		set_focus('warranty_provision_rate');
 		$input_error = 1;
 	}
-	if (check_value('warranty_provision_enabled')
-		&& (trim($_POST['warranty_provision_account']) == '' || trim($_POST['warranty_expense_account']) == '')) {
-		display_error(_('Both warranty GL accounts must be selected before enabling automatic warranty provision.'));
-		set_focus('warranty_provision_account');
-		$input_error = 1;
+	if (check_value('warranty_provision_enabled')) {
+		list($warranty_field, $warranty_problem) = \Notrinos\Inventory\WarrantyProvisionAccounts::problem(
+			$_POST['warranty_provision_account'], $_POST['warranty_expense_account'], true);
+		if ($warranty_problem !== '') {
+			display_error($warranty_problem);
+			set_focus($warranty_field);
+			$input_error = 1;
+		}
 	}
 	if ($_POST['add_pct'] != '' && !is_numeric($_POST['add_pct'])) {
 		display_error(_('Add Price from Std Cost field must be number.'));

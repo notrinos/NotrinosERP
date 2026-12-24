@@ -123,15 +123,17 @@ function generate_dscsa_transaction_info($delivery_id, $delivery_date, $customer
 	$receiver_name = $customer ? $customer['name'] : '';
 
 	// Get delivery line items
-	$sql = "SELECT dl.stock_id, ABS(dl.quantity) AS qty_dispatched, dl.standard_cost,
-			sm.description, sm.long_description
+	$sql = "SELECT DISTINCT dl.stock_id
 		FROM " . TB_PREF . "debtor_trans_details dl
-		INNER JOIN " . TB_PREF . "stock_master sm ON dl.stock_id = sm.stock_id
 		WHERE dl.debtor_trans_no=" . (int)$delivery_id
 		. " AND dl.debtor_trans_type=" . ST_CUSTDELIVERY
 		. " AND dl.quantity != 0";
 
 	$lines = db_query($sql, 'could not get delivery lines for DSCSA');
+
+	$recorded = array();
+	foreach (get_dscsa_delivery_transactions($delivery_id) as $earlier)
+		$recorded[(int)$earlier['serial_id'] . '/' . (int)$earlier['batch_id']] = true;
 
 	while ($line = db_fetch($lines)) {
 		$stock_id = $line['stock_id'];
@@ -149,6 +151,8 @@ function generate_dscsa_transaction_info($delivery_id, $delivery_date, $customer
 		if (!empty($serials)) {
 			// Create one TI record per serial number (unit-level traceability)
 			foreach ($serials as $serial) {
+				if (isset($recorded[(int)$serial['id'] . '/' . (int)$serial['batch_id']]))
+					continue;
 				$ti_id = _create_dscsa_transaction(
 					'sale', $delivery_id, null, $stock_id,
 					$serial['id'], $serial['batch_id'],
@@ -164,6 +168,8 @@ function generate_dscsa_transaction_info($delivery_id, $delivery_date, $customer
 			// Batch-level traceability (no individual serials)
 			$batches = _get_delivery_batches($delivery_id, $stock_id);
 			foreach ($batches as $batch) {
+				if (isset($recorded['0/' . (int)$batch['id']]))
+					continue;
 				$ti_id = _create_dscsa_transaction(
 					'sale', $delivery_id, null, $stock_id,
 					null, $batch['id'],
@@ -358,7 +364,7 @@ function verify_dscsa_product($serial_no, $ndc = null, $lot = null, $expiry = nu
 /**
  * Report a product as suspect.
  *
- * Creates a DSCSA transaction record and optionally quarantines the serial/batch.
+ * Creates a DSCSA transaction record and optionally quarantines the serial number, or the lot when no serial number is given.
  *
  * @param int    $serial_id       Serial number id (or null for batch-level)
  * @param int    $batch_id        Batch id (or null for serial-level)
@@ -366,7 +372,7 @@ function verify_dscsa_product($serial_no, $ndc = null, $lot = null, $expiry = nu
  * @param string $reason          Reason for suspect designation
  * @param string $action          quarantine|destroy|return
  * @param bool   $quarantine_item Whether to quarantine the serial/batch
- * @return int DSCSA transaction id
+ * @return int|false DSCSA transaction id, or false when nothing was saved
  */
 function report_dscsa_suspect_product($serial_id, $batch_id, $stock_id, $reason, $action = 'quarantine', $quarantine_item = true)
 {
@@ -422,25 +428,32 @@ function report_dscsa_suspect_product($serial_id, $batch_id, $stock_id, $reason,
 	});
 
 
-	// Quarantine the serial/batch
-	if ($quarantine_item) {
-		if ($serial_id) {
-			$sql = "UPDATE " . TB_PREF . "serial_numbers SET status='quarantine'
-				WHERE id=" . (int)$serial_id;
-						traceability_dimension_update('serial_numbers', $serial_id, $sql, 'could not quarantine serial');
-
-
-			// Log movement
-			if (function_exists('add_serial_movement')) {
-				add_serial_movement($serial_id, 'suspect_quarantine', null, null, null,
-					'DSCSA suspect: ' . $reason);
-			}
+	// One suspect unit is held on its own. A lot is held with the units of it that are in stock.
+	if ($quarantine_item && ($serial_id || $batch_id)) {
+		require_once $GLOBALS['path_to_root'] . '/inventory/includes/db/serial_batch_db.inc';
+		require_once $GLOBALS['path_to_root'] . '/inventory/includes/db/serial_numbers_db.inc';
+		require_once $GLOBALS['path_to_root'] . '/inventory/includes/db/stock_batches_db.inc';
+		require_once $GLOBALS['path_to_root'] . '/inventory/includes/db/warranty_recall_db.inc';
+		require_once $GLOBALS['path_to_root'] . '/inventory/warehouse/includes/db/warehouse_config_tracking_db.inc';
+		$reference = 'DSCSA-' . (int)$id;
+		$units = db_query("SELECT id, status FROM " . TB_PREF . "serial_numbers WHERE "
+			. ($serial_id ? "id=" . (int)$serial_id : "batch_id=" . (int)$batch_id . " AND status IN ('available', 'reserved')")
+			. " ORDER BY id FOR UPDATE", 'could not lock suspect serials');
+		$held = array();
+		while ($unit = db_fetch($units))
+			$held[] = $unit;
+		foreach ($held as $unit) {
+			hold_recalled_bin_stock($stock_id, $unit['id'], null);
+			// A recall or a scrapped unit is not turned into a plain quarantine.
+			if (!in_array($unit['status'], array('recalled', 'quarantine', 'scrapped'), true))
+				update_serial_status($unit['id'], 'quarantine', 0, 0, null, null, null, $reference, 'DSCSA suspect: ' . $reason);
 		}
-		if ($batch_id) {
-			$sql = "UPDATE " . TB_PREF . "stock_batches SET status='quarantine'
-				WHERE id=" . (int)$batch_id;
-									traceability_dimension_update('stock_batches', $batch_id, $sql, 'could not quarantine batch');
-
+		if (!$serial_id) {
+			hold_recalled_bin_stock($stock_id, null, $batch_id);
+			$lot = db_fetch(db_query("SELECT status FROM " . TB_PREF . "stock_batches WHERE id=" . (int)$batch_id . " FOR UPDATE", 'could not lock suspect lot'));
+			if ($lot && $lot['status'] === 'active')
+				update_batch_status($batch_id, 'quarantine');
+			add_batch_movement($batch_id, 0, 0, '', null, 0, null, $reference, 'DSCSA suspect: ' . $reason);
 		}
 	}
 
@@ -752,6 +765,7 @@ function _create_dscsa_transaction($type, $delivery_id, $grn_id, $stock_id,
 		}
 	}
 
+	// A link or date that is not given is stored as NULL.
 	$sql = "INSERT INTO " . TB_PREF . "dscsa_transactions
 		(transaction_type, delivery_id, grn_id, stock_id,
 		 serial_id, batch_id, ndc, gtin, serial_no, lot_number, expiry_date,
@@ -759,16 +773,16 @@ function _create_dscsa_transaction($type, $delivery_id, $grn_id, $stock_id,
 		 transaction_date, verification_status, gs1_barcode, transaction_history)
 		VALUES ("
 		. db_escape($type) . ", "
-		. db_escape($delivery_id) . ", "
-		. db_escape($grn_id) . ", "
+		. db_escape($delivery_id, true) . ", "
+		. db_escape($grn_id, true) . ", "
 		. db_escape($stock_id) . ", "
-		. db_escape($serial_id) . ", "
-		. db_escape($batch_id) . ", "
+		. db_escape($serial_id, true) . ", "
+		. db_escape($batch_id, true) . ", "
 		. db_escape($ndc) . ", "
 		. db_escape($gtin) . ", "
 		. db_escape($serial_no) . ", "
 		. db_escape($lot) . ", "
-		. db_escape($expiry) . ", "
+		. db_escape($expiry, true) . ", "
 		. db_escape($sender_name) . ", "
 		. db_escape($sender_license) . ", "
 		. db_escape($receiver_name) . ", "
@@ -816,13 +830,13 @@ function _get_delivery_serials($delivery_id, $stock_id)
  */
 function _get_delivery_batches($delivery_id, $stock_id)
 {
-	$sql = "SELECT DISTINCT sb.id, sb.batch_no, sb.expiry_date
+	$sql = "SELECT sb.id, sb.batch_no, sb.expiry_date
 		FROM " . TB_PREF . "batch_movements bm
 		INNER JOIN " . TB_PREF . "stock_batches sb ON bm.batch_id = sb.id
 		WHERE bm.trans_type=" . ST_CUSTDELIVERY
 		. " AND bm.trans_no=" . (int)$delivery_id
-		. " AND bm.stock_id=" . db_escape($stock_id)
-		. " AND bm.qty < 0";
+		. " AND sb.stock_id=" . db_escape($stock_id)
+		. " GROUP BY sb.id, sb.batch_no, sb.expiry_date HAVING SUM(bm.quantity) < 0";
 	$result = db_query($sql, 'could not get delivery batches');
 	$rows = array();
 	while ($row = db_fetch($result))

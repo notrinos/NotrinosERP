@@ -551,10 +551,12 @@ foreach ($_SESSION['Items']->line_items as $line=>$ln_itm) {
 			echo '<textarea name="delivery_batch_'.$line.'" id="delivery_batch_'.$line.'" rows="'.$rows.'" cols="40" style="width:350px;margin-top:4px;font-family:monospace;">';
 			echo htmlspecialchars(get_post('delivery_batch_'.$line));
 			echo '</textarea>';
+			\Notrinos\Inventory\LaterLotRight::showTickBox();
 			echo '</td></tr>';
 		}
 	}
 	// --- End serial/batch tracking panels ---
+	echo \Notrinos\Warehouse\ExpiredStock::row($line, $ln_itm->stock_id, $_POST['Location'], count($th));
 }
 
 $_POST['ChargeFreightCost'] =  get_post('ChargeFreightCost', price_format($_SESSION['Items']->freight_cost));

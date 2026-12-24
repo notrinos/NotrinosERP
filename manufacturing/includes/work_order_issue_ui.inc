@@ -145,6 +145,7 @@ function display_issue_items($title, &$order) {
 					echo '<textarea name="' . $key . '" rows="3" cols="50" style="width:90%;">'
 						. (isset($_POST[$key]) ? htmlspecialchars($_POST[$key]) : '')
 						. '</textarea>';
+					\Notrinos\Inventory\LaterLotRight::showTickBox();
 				}
 
 				echo '</div></td>';

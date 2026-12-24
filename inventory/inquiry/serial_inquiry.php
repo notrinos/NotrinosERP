@@ -51,19 +51,30 @@ if (isset($_GET['serial_no']) && isset($_GET['stock_id'])) {
 //----------------------------------------------------------------------
 // Handle search
 //----------------------------------------------------------------------
+$found_serials = array();
 if (isset($_POST['search_serial'])) {
 	$search = trim(get_post('search_text'));
 	if ($search !== '') {
-		// Search by serial number across all items
-		$result = get_serial_numbers('', '', '', $search, false, '', '', 1, 0);
-		$row = db_fetch($result);
-		if ($row) {
-			$_POST['serial_id'] = $row['id'];
-			$Ajax->activate('_page_body');
-		} else {
-			display_error(sprintf(_('No serial number found matching "%s".'), htmlspecialchars($search)));
+		// The details of the previous search must not stay below a message about this one.
+		$_POST['serial_id'] = 0;
+		$found_serials = get_serial_numbers_by_code($search);
+		if (!$found_serials) {
+			$result = get_serial_numbers('', '', '', $search, false, '', '', 51, 0);
+			while ($row = db_fetch($result))
+				$found_serials[] = $row;
 		}
+		if (count($found_serials) == 1) {
+			$_POST['serial_id'] = $found_serials[0]['id'];
+			$found_serials = array();
+		} elseif (!$found_serials)
+			display_error(sprintf(_('No serial number found matching "%s".'), $search));
+		$Ajax->activate('_page_body');
 	}
+}
+$chosen_serial = find_submit('ShowSerial');
+if ($chosen_serial > 0) {
+	$_POST['serial_id'] = $chosen_serial;
+	$Ajax->activate('_page_body');
 }
 
 // Handle serial selector change
@@ -85,6 +96,24 @@ submit_cells('search_serial', _('Find'), '', _('Search for serial number'), 'def
 
 end_row();
 end_table();
+
+if ($found_serials) {
+	display_note(count($found_serials) > 50 ? _('More than 50 serial numbers match. The first 50 are listed. Enter more of the number.')
+		: _('Several serial numbers match. Choose the one to show.'));
+	start_table(TABLESTYLE, "width='80%'");
+	table_header(array(_('Serial Number'), _('Item'), _('Status'), _('Location'), ''));
+	$k = 0;
+	foreach (array_slice($found_serials, 0, 50) as $row) {
+		alt_table_row_color($k);
+		label_cell($row['serial_no']);
+		label_cell($row['stock_id'] . ' - ' . $row['item_description']);
+		label_cell(serial_status_badge($row['status']));
+		label_cell($row['location_name'] ? $row['location_name'] : '-');
+		button_cell('ShowSerial' . $row['id'], _('View'), false, ICON_VIEW);
+		end_row();
+	}
+	end_table(1);
+}
 
 //======================================================================
 //  D I S P L A Y   S E R I A L   D E T A I L S

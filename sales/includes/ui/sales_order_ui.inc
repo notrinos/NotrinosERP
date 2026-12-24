@@ -186,6 +186,7 @@ function display_direct_delivery_tracking_inputs($line_no, $stock_item, $column_
 		echo '<textarea name="' . $batch_input_name . '" id="' . $batch_input_name . '" rows="2" cols="40" style="width:350px;margin-top:4px;font-family:monospace;">';
 		echo htmlspecialchars($batch_input_value, ENT_QUOTES);
 		echo '</textarea>';
+		\Notrinos\Inventory\LaterLotRight::showTickBox();
 		echo '</td></tr>';
 	}
 }
@@ -266,8 +267,10 @@ function display_order_summary($title, &$order, $editable_items=false) {
 		else
 			sales_order_item_controls($order, $k,  $line_no);
 
-		if ($order->trans_type == ST_CUSTDELIVERY || $order->trans_type == ST_SALESINVOICE)
+		if ($order->trans_type == ST_CUSTDELIVERY || $order->trans_type == ST_SALESINVOICE) {
 			display_direct_delivery_tracking_inputs($line_no, $stock_item, count($th));
+			echo \Notrinos\Warehouse\ExpiredStock::row($line_no, $stock_item->stock_id, $_POST['Location'], count($th));
+		}
 
 		$total += $line_total;
 	}

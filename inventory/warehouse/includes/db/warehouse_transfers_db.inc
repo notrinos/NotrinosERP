@@ -896,7 +896,7 @@ function receive_transfer_order($transfer_id, $recv_date, $received = array(), $
 				$batch_data = get_stock_batch($line['batch_id']);
 				$expiry = $batch_data ? $batch_data['expiry_date'] : null;
 			}
-			if ($line['serial_id'] && function_exists('reconcile_serial_bin_stock_location')) {
+			if ($line['serial_id']) {
 				$serial_error = '';
 				$serial_reconcile = reconcile_serial_bin_stock_location(
 					$stock_id,

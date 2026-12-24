@@ -16,10 +16,13 @@
  * Features:
  *   - List warranty claims with filters (item, customer, status, date range)
  *   - Summary cards by status
- *   - Create/edit warranty claims with customer serial selection and warranty validity check
+ *   - Create/edit warranty claims for goods that were delivered to the customer, with a warranty validity check
  *   - Status transitions: Open → Acknowledged → In Repair → Resolved/Replaced/Rejected → Closed
  *   - Repair parts tracking with cost calculation
  */
+use Notrinos\Inventory\TrackedNumbers;
+use Notrinos\Inventory\WarrantyClaimRules;
+
 $page_security = 'SA_WARRANTY';
 $path_to_root = '../..';
 $help_context = 'Inventory'; // Help on access denial, before the page selects its own topic.
@@ -39,6 +42,7 @@ include_once($path_to_root . '/inventory/includes/db/warranty_recall_db.inc');
 include_once($path_to_root . '/inventory/includes/db/serial_numbers_db.inc');
 include_once($path_to_root . '/inventory/includes/serial_batch_ui.inc');
 include_once($path_to_root . '/inventory/includes/inventory_db.inc');
+include_once($path_to_root . '/admin/db/users_db.inc');
 
 simple_page_mode(true);
 
@@ -66,17 +70,27 @@ if (get_post('change_status')) {
 	$new_status = get_post('new_status');
 	$resolution_desc = get_post('resolution_description');
 	$resolution_date = get_post('resolution_date');
-	$repair_cost = get_post('repair_cost_input');
+	// A cost that was not changed on the screen keeps the exact amount of the parts.
+	$changed_claim = get_warranty_claim($claim_id);
+	$repair_cost = input_num('repair_cost_input', null);
+	if ($changed_claim && $repair_cost !== null && price_format($repair_cost) === price_format($changed_claim['repair_cost']))
+		$repair_cost = null;
 
 	$valid_statuses = array_keys(get_warranty_claim_statuses());
-	if (in_array($new_status, $valid_statuses)) {
+	if (get_post('repair_cost_input') !== '' && !check_num('repair_cost_input', 0))
+		display_error(_('The repair cost must be zero or a positive number.'));
+	elseif ($resolution_date !== '' && !is_date($resolution_date))
+		display_error(_('Enter a valid resolution date.'));
+	elseif (in_array($new_status, $valid_statuses)) {
 		if (!transition_warranty_claim($claim_id, $new_status, $resolution_desc, $resolution_date, $repair_cost)) {
 			display_error(_('The claim could not be changed. Check the current status, recall holds and tracking details.'));
 			$new_status = null;
 		}
-		if ($new_status !== null)
+		if ($new_status !== null) {
 			display_notification(sprintf(_('Warranty claim status changed to %s.'),
 				get_warranty_claim_status_label($new_status)));
+			unset($_POST['new_status'], $_POST['resolution_description'], $_POST['resolution_date'], $_POST['repair_cost_input']);
+		}
 	}
 	$Ajax->activate('_page_body');
 }
@@ -87,15 +101,20 @@ if (get_post('change_status')) {
 if (get_post('add_part')) {
 	$claim_id = (int)get_post('part_claim_id');
 	$part_stock_id = get_post('part_stock_id');
-	$part_qty = (float)get_post('part_qty');
-	$part_cost = (float)get_post('part_cost');
+	$part_qty = input_num('part_qty');
+	$part_cost = input_num('part_cost');
 
-	if ($part_stock_id == '' || $part_qty <= 0) {
+	if (!WarrantyClaimRules::partsAreOpen(get_warranty_claim($claim_id))) {
+		display_error(_('The repair parts of this claim can no longer change.'));
+	} elseif ($part_stock_id == '' || !check_num('part_qty') || $part_qty <= 0) {
 		display_error(_('Please select a part and enter a valid quantity.'));
+	} elseif (!check_num('part_cost', 0)) {
+		display_error(_('The unit cost must be zero or a positive number.'));
 	} else {
 		add_warranty_claim_part($claim_id, $part_stock_id, $part_qty, $part_cost);
 		recalculate_warranty_claim_cost($claim_id);
 		display_notification(_('Repair part has been added.'));
+		unset($_POST['part_stock_id'], $_POST['part_qty'], $_POST['part_cost'], $_POST['repair_cost_input']);
 	}
 	$Ajax->activate('_page_body');
 }
@@ -103,13 +122,16 @@ if (get_post('add_part')) {
 //----------------------------------------------------------------------
 // Handle Delete Part
 //----------------------------------------------------------------------
-if (get_post('delete_part')) {
-	$part_id = (int)get_post('delete_part_id');
-	$claim_id = (int)get_post('part_claim_id_del');
-	if ($part_id > 0) {
+$part_id = find_submit('delete_part_');
+if ($part_id > 0) {
+	$claim_id = WarrantyClaimRules::claimOfPart($part_id);
+	if (!WarrantyClaimRules::partsAreOpen(get_warranty_claim($claim_id)))
+		display_error(_('The repair parts of this claim can no longer change.'));
+	else {
 		delete_warranty_claim_part($part_id);
 		recalculate_warranty_claim_cost($claim_id);
 		display_notification(_('Repair part has been removed.'));
+		unset($_POST['repair_cost_input']);
 	}
 	$Ajax->activate('_page_body');
 }
@@ -118,21 +140,27 @@ if (get_post('delete_part')) {
 // Handle Check Warranty
 //----------------------------------------------------------------------
 if (get_post('check_warranty')) {
-	$serial_id = (int)get_post('serial_id');
-	if ($serial_id > 0) {
-		$validity = check_warranty_validity($serial_id);
+	$_POST['warranty_valid'] = 0;
+	$found = TrackedNumbers::find(get_post('stock_id'), get_post('serial_no'), get_post('batch_no'));
+	if ($found['error'] !== '')
+		display_error($found['error']);
+	elseif (!$found['serial'])
+		display_error(_('Enter the serial number to check its warranty.'));
+	elseif (!is_date(get_post('claim_date')))
+		display_error(_('Enter a valid claim date.'));
+	else {
+		$validity = check_warranty_validity($found['serial']['id'], get_post('claim_date'));
 		if ($validity['valid']) {
 			$_POST['warranty_valid'] = 1;
-			display_notification(sprintf(_('Warranty is VALID. Expires: %s (%d days remaining).'),
+			display_notification(sprintf(_('The warranty covers the claim date. It ends on %s (%d days later).'),
 				$validity['warranty_end'], $validity['days_remaining']));
-		} else {
-			$_POST['warranty_valid'] = 0;
-			if ($validity['warranty_end'])
-				display_warning(sprintf(_('Warranty EXPIRED on %s (%d days ago).'),
-					$validity['warranty_end'], abs($validity['days_remaining'])));
-			else
-				display_warning(_('No warranty information found for this serial number.'));
-		}
+		} elseif ($validity['not_started'])
+			display_warning(sprintf(_('The warranty does not cover the claim date. It starts on %s.'), $validity['warranty_start']));
+		elseif ($validity['warranty_end'])
+			display_warning(sprintf(_('The warranty does not cover the claim date. It ended on %s (%d days earlier).'),
+				$validity['warranty_end'], abs($validity['days_remaining'])));
+		else
+			display_warning(_('No warranty information found for this serial number.'));
 	}
 	$Ajax->activate('_page_body');
 }
@@ -156,11 +184,26 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 		$input_error = 1;
 		display_error(_('Please describe the issue.'));
 	}
+	if ($input_error != 1) {
+		$identity = WarrantyClaimRules::check(get_post('stock_id'), (int)get_post('customer_id'), get_post('claim_date'),
+			get_post('serial_no'), get_post('batch_no'), check_value('warranty_valid'));
+		$technician = get_post('assigned_to') !== '' ? get_user_by_login(get_post('assigned_to')) : null;
+		if ($identity['error'] !== '') {
+			$input_error = 1;
+			display_error($identity['error']);
+		} elseif ($technician === false || $technician === array()) {
+			$input_error = 1;
+			display_error(_('The assigned user does not exist.'));
+		} elseif ($Mode == 'UPDATE_ITEM' && !WarrantyClaimRules::isEditable(get_warranty_claim($selected_id))) {
+			$input_error = 1;
+			display_error(_('This claim can no longer be edited.'));
+		}
+	}
 
 	if ($input_error != 1) {
-		$serial_id = get_post('serial_id') ? (int)get_post('serial_id') : null;
-		$batch_id = get_post('batch_id') ? (int)get_post('batch_id') : null;
-		$assigned_to = get_post('assigned_to') ? (int)get_post('assigned_to') : null;
+		$serial_id = $identity['serial_id'];
+		$batch_id = $identity['batch_id'];
+		$assigned_to = $technician ? (int)$technician['id'] : null;
 
 		if ($Mode == 'ADD_ITEM') {
 			$reference = get_next_warranty_claim_reference();
@@ -210,8 +253,8 @@ if ($Mode == 'RESET') {
 	$selected_id = -1;
 	unset($_POST['stock_id']);
 	unset($_POST['customer_id']);
-	unset($_POST['serial_id']);
-	unset($_POST['batch_id']);
+	unset($_POST['serial_no']);
+	unset($_POST['batch_no']);
 	unset($_POST['claim_date']);
 	unset($_POST['issue_type']);
 	unset($_POST['issue_description']);
@@ -222,11 +265,29 @@ if ($Mode == 'RESET') {
 }
 
 //----------------------------------------------------------------------
+// Links from the customer equipment register
+//----------------------------------------------------------------------
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && !isset($_GET['id'])) {
+	$linked_serial = TrackedNumbers::printed('serial_numbers', isset($_GET['serial_id']) ? $_GET['serial_id'] : 0);
+	if (isset($_GET['AddNew'])) {
+		$_POST['serial_no'] = $linked_serial;
+		if (isset($_GET['stock_id']))
+			$_POST['stock_id'] = $_GET['stock_id'];
+		if (isset($_GET['customer_id']))
+			$_POST['customer_id'] = (int)$_GET['customer_id'];
+	} else {
+		$_POST['filter_serial_no'] = $linked_serial;
+		if (isset($_GET['customer_id']))
+			$_POST['filter_customer_id'] = (int)$_GET['customer_id'];
+	}
+}
+
+//----------------------------------------------------------------------
 // View claim detail mode
 //----------------------------------------------------------------------
 $viewing_claim = null;
-if (get_post('view_claim') || isset($_GET['id'])) {
-	$view_id = get_post('view_claim') ? (int)get_post('view_claim_id') : (int)$_GET['id'];
+if (get_post('view_claim_id') || isset($_GET['id'])) {
+	$view_id = get_post('view_claim_id') ? (int)get_post('view_claim_id') : (int)$_GET['id'];
 	$viewing_claim = get_warranty_claim($view_id);
 }
 
@@ -237,6 +298,7 @@ start_form();
 //----------------------------------------------------------------------
 if ($viewing_claim) {
 	$claim = $viewing_claim;
+	hidden('view_claim_id', $claim['id']);
 
 	echo '<div style="margin-bottom:15px;">';
 	echo '<a href="' . $_SERVER['PHP_SELF'] . '">&laquo; ' . _('Back to Claims List') . '</a>';
@@ -298,13 +360,9 @@ if ($viewing_claim) {
 		amount_cell($part['quantity'] * $part['unit_cost']);
 		$total_cost += $part['quantity'] * $part['unit_cost'];
 		// Delete part button (only if claim not closed)
-		if (!in_array($claim['status'], array('closed', 'resolved', 'rejected'))) {
+		if (WarrantyClaimRules::partsAreOpen($claim)) {
 			echo '<td>';
-			echo '<form method="post">';
-			echo '<input type="hidden" name="delete_part_id" value="' . $part['id'] . '">';
-			echo '<input type="hidden" name="part_claim_id_del" value="' . $claim['id'] . '">';
-			submit('delete_part', _('Remove'), true, _('Remove this part'), 'fa-times');
-			echo '</form>';
+			submit('delete_part_' . $part['id'], _('Remove'), true, _('Remove this part'), 'fa-times');
 			echo '</td>';
 		} else {
 			label_cell('');
@@ -319,7 +377,7 @@ if ($viewing_claim) {
 	end_table(1);
 
 	// Add Part form (if claim is in_repair or acknowledged)
-	if (in_array($claim['status'], array('open', 'acknowledged', 'in_repair'))) {
+	if (WarrantyClaimRules::partsAreOpen($claim)) {
 		echo '<h4>' . _('Add Repair Part') . '</h4>';
 		start_table(TABLESTYLE2);
 		label_cell(_('Part Item'));
@@ -344,7 +402,10 @@ if ($viewing_claim) {
 			$options[$st] = get_warranty_claim_status_label($st);
 		}
 		array_selector_row(_('New Status'), 'new_status', null, $options);
-		textarea_row(_('Resolution Notes'), 'resolution_description', '', 40, 3);
+		// What was saved earlier stays on the screen, so closing a claim keeps it.
+		if (!isset($_POST['resolution_date']))
+			$_POST['resolution_date'] = $claim['resolution_date'] ? sql2date($claim['resolution_date']) : '';
+		textarea_row(_('Resolution Notes'), 'resolution_description', $claim['resolution_description'], 40, 3, 0);
 		date_row(_('Resolution Date'), 'resolution_date', '', true, 0, 0, 1001);
 		small_amount_row(_('Override Repair Cost'), 'repair_cost_input', price_format($claim['repair_cost']));
 		hidden('status_claim_id', $claim['id']);
@@ -376,6 +437,7 @@ end_table();
 
 start_table(TABLESTYLE_NOBORDER);
 start_row();
+ref_cells(_('Serial Number:'), 'filter_serial_no', '', null, _('Enter the whole serial number or leave empty'));
 date_cells(_('From:'), 'filter_date_from', '', true, 0, 0, 1001);
 date_cells(_('To:'), 'filter_date_to', '', true, 0, 0, 1001);
 submit_cells('search', _('Search'), '', _('Search warranty claims'), 'default');
@@ -412,7 +474,7 @@ $filter_status = get_post('filter_status');
 $filter_from = get_post('filter_date_from');
 $filter_to = get_post('filter_date_to');
 
-$result = get_warranty_claims($filter_stock, $filter_customer, $filter_status, $filter_from, $filter_to);
+$result = get_warranty_claims($filter_stock, $filter_customer, $filter_status, $filter_from, $filter_to, 0, 0, trim(get_post('filter_serial_no')));
 
 start_table(TABLESTYLE_DATA);
 $th = array(_('#'), _('Reference'), _('Item'), _('Customer'), _('Serial/Batch'),
@@ -472,14 +534,15 @@ if ($is_edit) {
 	if ($claim) {
 		$_POST['stock_id'] = $claim['stock_id'];
 		$_POST['customer_id'] = $claim['customer_id'];
-		$_POST['serial_id'] = $claim['serial_id'];
-		$_POST['batch_id'] = $claim['batch_id'];
+		$_POST['serial_no'] = TrackedNumbers::printed('serial_numbers', $claim['serial_id']);
+		$_POST['batch_no'] = TrackedNumbers::printed('stock_batches', $claim['batch_id']);
 		$_POST['claim_date'] = sql2date($claim['claim_date']);
 		$_POST['issue_type'] = $claim['issue_type'];
 		$_POST['issue_description'] = $claim['issue_description'];
 		$_POST['warranty_valid'] = $claim['warranty_valid'];
 		$_POST['is_chargeable'] = $claim['is_chargeable'];
-		$_POST['assigned_to'] = $claim['assigned_to'];
+		$technician = $claim['assigned_to'] ? get_user($claim['assigned_to']) : null;
+		$_POST['assigned_to'] = $technician ? $technician['login_id'] : '';
 		$_POST['notes'] = $claim['notes'];
 	}
 }
@@ -493,9 +556,9 @@ stock_items_list_cells(null, 'stock_id', null, false, false, true);
 
 customer_list_row(_('Customer:'), 'customer_id', null, false, true);
 
-// Serial number selector — manual text input with ID
-text_row(_('Serial # ID (numeric):'), 'serial_id', get_post('serial_id'), 15, 11);
-text_row(_('Batch ID (numeric):'), 'batch_id', get_post('batch_id'), 15, 11);
+// The numbers printed on the goods
+text_row(_('Serial Number:'), 'serial_no', get_post('serial_no'), 30, 100);
+text_row(_('Lot Number:'), 'batch_no', get_post('batch_no'), 30, 100);
 
 submit_row('check_warranty', _('Check Warranty Validity'), true, '', '', false);
 
@@ -511,7 +574,7 @@ textarea_row(_('Issue Description:'), 'issue_description', get_post('issue_descr
 check_row(_('Warranty Valid:'), 'warranty_valid', get_post('warranty_valid'));
 check_row(_('Chargeable to Customer:'), 'is_chargeable', get_post('is_chargeable'));
 
-users_list_row(_('Assigned To:'), 'assigned_to', get_post('assigned_to'), true, true);
+users_list_row(_('Assigned To:'), 'assigned_to', null, false, _('Nobody'));
 
 textarea_row(_('Notes:'), 'notes', get_post('notes'), 50, 3);
 

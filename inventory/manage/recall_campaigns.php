@@ -61,25 +61,6 @@ if ($Mode == 'Delete') {
 }
 
 //----------------------------------------------------------------------
-// Handle Execute Recall
-//----------------------------------------------------------------------
-$execute_recall_id = find_submit('exec_recall_');
-if ($execute_recall_id > 0) {
-	$result_exec = execute_recall_campaign((int)$execute_recall_id);
-	if (isset($result_exec['error'])) {
-		display_error($result_exec['error']);
-	} else {
-		display_notification(sprintf(
-			_('Recall executed: %d serials added, %d serials flagged recalled, %d batches added.'),
-			$result_exec['serials_added'],
-			$result_exec['serials_quarantined'],
-			$result_exec['batches_added']
-		));
-	}
-	$Ajax->activate('_page_body');
-}
-
-//----------------------------------------------------------------------
 // Handle Campaign Status Change
 //----------------------------------------------------------------------
 $activate_campaign_id = find_submit('activate_campaign_');
@@ -221,6 +202,12 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 	if ($batch_id_error) {
 		$input_error = 1;
 		display_error($batch_id_error);
+	} elseif (get_post('stock_id')) {
+		$scope_error = get_recall_scope_error(get_post('stock_id'), $normalized_batch_ids, get_post('affected_serial_from'));
+		if ($scope_error !== '') {
+			$input_error = 1;
+			display_error($scope_error);
+		}
 	}
 
 	if ($Mode == 'UPDATE_ITEM') {
@@ -421,8 +408,8 @@ while ($row = db_fetch($result)) {
 	// Execute recall button and status change (in a combined action cell)
 	echo '<td nowrap>';
 	if (can_execute_recall_campaign($row['id']) === true) {
-		submit("exec_recall_" . $row['id'], _('Execute'), true,
-			_('Execute recall to identify affected items'), 'fa-bolt');
+		echo '<a class="ajaxsubmit" href="' . $path_to_root . '/inventory/view/view_recall.php?id=' . (int)$row['id'] . '#recall-preview" title="'
+			. _('See the affected goods, then execute the recall') . '">' . _('Preview and Execute') . '</a> ';
 	}
 	$status_transitions = array(
 		'draft'       => array('activate_campaign_', _('Active'), 'fa-play'),

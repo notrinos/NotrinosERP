@@ -288,10 +288,11 @@ function get_warranty_claim($id)
  * @param string $date_to       Filter to date
  * @param int    $limit         Rows per page (0 = all)
  * @param int    $offset        Pagination offset
+ * @param string $serial_no     Filter by printed serial number
  * @return resource DB result set
  */
 function get_warranty_claims($stock_id = '', $customer_id = 0, $status = '',
-	$date_from = '', $date_to = '', $limit = 0, $offset = 0)
+	$date_from = '', $date_to = '', $limit = 0, $offset = 0, $serial_no = '')
 {
 	$sql = "SELECT wc.*, sm.description AS item_description,
 		dm.name AS customer_name,
@@ -315,6 +316,8 @@ function get_warranty_claims($stock_id = '', $customer_id = 0, $status = '',
 		$sql .= " AND wc.claim_date >= " . db_escape(date2sql($date_from));
 	if ($date_to != '')
 		$sql .= " AND wc.claim_date <= " . db_escape(date2sql($date_to));
+	if ($serial_no != '')
+		$sql .= " AND sn.serial_no=" . db_escape($serial_no);
 
 	$sql .= " ORDER BY wc.id DESC";
 
@@ -399,29 +402,28 @@ function delete_warranty_claim($id)
 }
 
 /**
- * Check warranty validity for a serial number based on warranty end date.
+ * Check whether the warranty of a serial number covers a date. Both the first and the last day are covered.
  *
- * @param int $serial_id Serial number id
- * @return array ['valid' => bool, 'warranty_end' => date string or null, 'days_remaining' => int or null]
+ * @param int    $serial_id Serial number id
+ * @param string $date      Date in user format, today when empty
+ * @return array valid, warranty_start and warranty_end in user format or null, days_remaining until the end or null, and
+ *               not_started when the date is before the first day
  */
-function check_warranty_validity($serial_id)
+function check_warranty_validity($serial_id, $date = '')
 {
-	$sql = "SELECT warranty_end FROM " . TB_PREF . "serial_numbers WHERE id=" . (int)$serial_id;
-	$result = db_query($sql, 'could not check warranty');
-	$row = db_fetch($result);
-
+	$row = db_fetch(db_query("SELECT warranty_start, warranty_end FROM " . TB_PREF . "serial_numbers WHERE id=" . (int)$serial_id,
+		'could not check warranty'));
+	$answer = array('valid' => false, 'warranty_start' => null, 'warranty_end' => null, 'days_remaining' => null, 'not_started' => false);
 	if (!$row || !$row['warranty_end'])
-		return array('valid' => false, 'warranty_end' => null, 'days_remaining' => null);
+		return $answer;
 
-	$today = date('Y-m-d');
-	$warranty_end = $row['warranty_end'];
-	$days_remaining = (int)((strtotime($warranty_end) - strtotime($today)) / 86400);
-
-	return array(
-		'valid' => ($days_remaining >= 0),
-		'warranty_end' => sql2date($warranty_end),
-		'days_remaining' => $days_remaining,
-	);
+	$day = date2sql($date === '' ? Today() : $date);
+	$answer['warranty_start'] = $row['warranty_start'] ? sql2date($row['warranty_start']) : null;
+	$answer['warranty_end'] = sql2date($row['warranty_end']);
+	$answer['days_remaining'] = (int)(new DateTime($day))->diff(new DateTime($row['warranty_end']))->format('%r%a');
+	$answer['not_started'] = $row['warranty_start'] && $day < $row['warranty_start'];
+	$answer['valid'] = !$answer['not_started'] && $answer['days_remaining'] >= 0;
+	return $answer;
 }
 
 /**
@@ -805,6 +807,9 @@ function can_update_recall_item_status($id, $status, $campaign_id = 0)
 	if ($item['status'] === $status)
 		return true;
 
+	if ($status === 'notified' && !$item['customer_id'])
+		return _('This item has no customer to notify.');
+
 	if (!in_array($status, recall_undecided_statuses()))
 		return _('Request this outcome on the campaign. It takes effect after approval.');
 
@@ -904,6 +909,33 @@ function normalize_recall_batch_id_list($batch_ids)
 	}
 
 	return array(implode(',', $normalized), '');
+}
+
+/**
+ * Check that the scope of a recall fits its item: known lots of that item, and serial numbers only for an item that has them.
+ *
+ * @param string $stock_id    Affected item code
+ * @param string $batch_ids   Normalized comma-separated lot ids
+ * @param string $serial_from Serial range start
+ * @return string Reason to refuse, or ''
+ */
+function get_recall_scope_error($stock_id, $batch_ids, $serial_from)
+{
+	$item = db_fetch(db_query("SELECT track_by FROM ".TB_PREF."stock_master WHERE stock_id=".db_escape($stock_id), 'could not read recalled item'));
+	if (!$item)
+		return _('Please select an affected item.');
+	if ((string)$serial_from !== '' && !in_array($item['track_by'], array('serial', 'serial_batch'), true))
+		return sprintf(_('Item %s has no serial numbers. Leave the serial range empty.'), $stock_id);
+	if ((string)$batch_ids === '')
+		return '';
+	$ids = array_map('intval', explode(',', $batch_ids));
+	$known = array();
+	$rows = db_query("SELECT id FROM ".TB_PREF."stock_batches WHERE stock_id=".db_escape($stock_id)." AND id IN (".implode(',', $ids).")",
+		'could not check recalled lots');
+	while ($row = db_fetch($rows))
+		$known[] = (int)$row['id'];
+	$unknown = array_diff($ids, $known);
+	return $unknown ? sprintf(_('These batch IDs do not exist for item %s: %s.'), $stock_id, implode(', ', $unknown)) : '';
 }
 
 /**
@@ -1275,15 +1307,38 @@ function get_recall_item_status_summary($recall_id)
 }
 
 /**
+ * What executing a campaign would recall now, and what its dates cannot decide.
+ *
+ * @param int $campaign_id Recall campaign id
+ * @return array serials and batches that match, undated_serials and undated_batches left out because they have no manufacturing
+ *               date, error when the scope does not fit the item, and signature of the matching goods
+ */
+function preview_recall_campaign($campaign_id)
+{
+	$campaign = get_recall_campaign($campaign_id);
+	$preview = array('serials' => identify_recall_affected_serials($campaign_id), 'batches' => identify_recall_affected_batches($campaign_id),
+		'undated_serials' => 0, 'undated_batches' => 0,
+		'error' => $campaign ? get_recall_scope_error($campaign['stock_id'], $campaign['affected_batch_ids'], $campaign['affected_serial_from']) : '');
+	if ($campaign && ($campaign['affected_date_from'] || $campaign['affected_date_to'])) {
+		$preview['undated_serials'] = count(identify_recall_affected_serials($campaign_id, true));
+		$preview['undated_batches'] = count(identify_recall_affected_batches($campaign_id, true));
+	}
+	$preview['signature'] = md5(json_encode(array(array_map('intval', array_column($preview['serials'], 'id')),
+		array_map('intval', array_column($preview['batches'], 'id')))));
+	return $preview;
+}
+
+/**
  * Identify affected serial numbers for a recall campaign.
  *
  * Searches by: serial range, batch association, manufacturing date range.
  * Returns list of serial ids that match the criteria.
  *
- * @param int $campaign_id Recall campaign id
+ * @param int  $campaign_id Recall campaign id
+ * @param bool $undated     Find those that only lack a manufacturing date instead
  * @return array Array of serial rows with id, serial_no, status, customer_id, etc.
  */
-function identify_recall_affected_serials($campaign_id)
+function identify_recall_affected_serials($campaign_id, $undated = false)
 {
 	$campaign = get_recall_campaign($campaign_id);
 	if (!$campaign)
@@ -1304,17 +1359,23 @@ function identify_recall_affected_serials($campaign_id)
 			$conditions[] = "sn.batch_id IN (" . implode(',', $batch_ids) . ")";
 	}
 
-	// Manufacturing date range filter
-	if ($campaign['affected_date_from'])
-		$conditions[] = "sn.manufacturing_date >= " . db_escape($campaign['affected_date_from']);
-	if ($campaign['affected_date_to'])
-		$conditions[] = "sn.manufacturing_date <= " . db_escape($campaign['affected_date_to']);
+	// Manufacturing date range filter. A serial number without its own date has the one of its lot.
+	$made = "COALESCE(sn.manufacturing_date, sb.manufacturing_date)";
+	if ($undated)
+		$conditions[] = $made . " IS NULL";
+	else {
+		if ($campaign['affected_date_from'])
+			$conditions[] = $made . " >= " . db_escape($campaign['affected_date_from']);
+		if ($campaign['affected_date_to'])
+			$conditions[] = $made . " <= " . db_escape($campaign['affected_date_to']);
+	}
 
 	$sql = "SELECT sn.id, sn.serial_no, sn.stock_id, sn.status, sn.loc_code,
 		sn.customer_id, sn.batch_id, sn.manufacturing_date,
 		dm.name AS customer_name
 		FROM " . TB_PREF . "serial_numbers sn
 		LEFT JOIN " . TB_PREF . "debtors_master dm ON sn.customer_id = dm.debtor_no
+		LEFT JOIN " . TB_PREF . "stock_batches sb ON sb.id = sn.batch_id
 		WHERE " . implode(' AND ', $conditions)
 		. " AND sn.status NOT IN ('scrapped')
 		ORDER BY sn.serial_no FOR UPDATE";
@@ -1329,10 +1390,11 @@ function identify_recall_affected_serials($campaign_id)
 /**
  * Identify affected batches for a recall campaign.
  *
- * @param int $campaign_id
+ * @param int  $campaign_id
+ * @param bool $undated     Find those that only lack a manufacturing date instead
  * @return array Array of batch rows
  */
-function identify_recall_affected_batches($campaign_id)
+function identify_recall_affected_batches($campaign_id, $undated = false)
 {
 	$campaign = get_recall_campaign($campaign_id);
 	if (!$campaign)
@@ -1350,10 +1412,14 @@ function identify_recall_affected_batches($campaign_id)
 			$conditions[] = "sb.id IN (" . implode(',', $batch_ids) . ")";
 	}
 
-	if ($campaign['affected_date_from'])
-		$conditions[] = "sb.manufacturing_date >= " . db_escape($campaign['affected_date_from']);
-	if ($campaign['affected_date_to'])
-		$conditions[] = "sb.manufacturing_date <= " . db_escape($campaign['affected_date_to']);
+	if ($undated)
+		$conditions[] = "sb.manufacturing_date IS NULL";
+	else {
+		if ($campaign['affected_date_from'])
+			$conditions[] = "sb.manufacturing_date >= " . db_escape($campaign['affected_date_from']);
+		if ($campaign['affected_date_to'])
+			$conditions[] = "sb.manufacturing_date <= " . db_escape($campaign['affected_date_to']);
+	}
 
 	$sql = "SELECT sb.id, sb.batch_no, sb.stock_id, sb.status,
 		sb.initial_qty, sb.manufacturing_date, sb.expiry_date
@@ -1372,10 +1438,11 @@ function identify_recall_affected_batches($campaign_id)
 /**
  * Execute recall: identify all affected items, add them to recall_items, quarantine in-stock serials.
  *
- * @param int $campaign_id
- * @return array ['serials_added' => int, 'serials_quarantined' => int, 'batches_added' => int]
+ * @param int         $campaign_id
+ * @param string|null $signature   Signature of the preview that the user confirmed, null without a preview
+ * @return array ['serials_added' => int, 'serials_quarantined' => int, 'batches_added' => int], with 'error' when nothing was changed
  */
-function execute_recall_campaign($campaign_id)
+function execute_recall_campaign($campaign_id, $signature = null)
 {
 	$result = array('serials_added' => 0, 'serials_quarantined' => 0, 'batches_added' => 0);
 	$covered_batch_ids = array();
@@ -1391,8 +1458,19 @@ function execute_recall_campaign($campaign_id)
 
 	require_once $GLOBALS['path_to_root'].'/inventory/warehouse/includes/db/warehouse_config_tracking_db.inc';
 	require_once $GLOBALS['path_to_root'].'/inventory/includes/db/stock_batches_db.inc';
+	$scope = preview_recall_campaign($campaign_id);
+	$error = $scope['error'];
+	if ($error === '' && !$scope['serials'] && !$scope['batches'])
+		$error = _('No serial or batch numbers match the scope of this recall. Nothing was changed. Correct the scope first.');
+	elseif ($error === '' && $signature !== null && $signature !== $scope['signature'])
+		$error = _('The affected goods changed since the preview. Check them again.');
+	if ($error !== '') {
+		cancel_transaction();
+		return array_merge($result, array('error' => $error));
+	}
+
 	// Find affected serials
-	$serials = identify_recall_affected_serials($campaign_id);
+	$serials = $scope['serials'];
 	foreach ($serials as $serial) {
 		if (!empty($serial['batch_id']))
 			$covered_batch_ids[(int)$serial['batch_id']] = true;
@@ -1425,7 +1503,7 @@ function execute_recall_campaign($campaign_id)
 	}
 
 	// Find affected batches
-	$batches = identify_recall_affected_batches($campaign_id);
+	$batches = $scope['batches'];
 	foreach ($batches as $batch) {
 		if ($batch['status'] === 'active')
 			update_batch_status($batch['id'], 'recalled');

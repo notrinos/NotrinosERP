@@ -179,7 +179,8 @@ function lookupItem() {
 	if (!code) return;
 
 	mh.showLoading('item-result');
-	mh.post('scan_lookup', { scan: code }, function(resp) {
+	mh.post('scan_lookup', { scan: code }, function found(resp) {
+		if (mh.offerMatches('item-result', resp, found)) return;
 		if (resp.success && resp.matches && resp.matches.length > 0) {
 			var match = resp.matches[0];
 			currentItem = match;

@@ -699,14 +699,81 @@ function get_inspection_status_summary()
 // =====================================================================
 
 /**
+ * Result of a reading by its specification, before anybody overrides it.
+ *
+ * @param array  $parameter     Quality parameter
+ * @param string $reading_value The measured/observed value
+ * @return string|false 'pass', 'fail', or false when a numeric parameter got something else than a number
+ */
+function evaluate_inspection_reading($parameter, $reading_value)
+{
+	switch ($parameter['parameter_type']) {
+		case 'numeric':
+			return is_numeric($reading_value) && is_finite((float)$reading_value)
+				? evaluate_numeric_reading($reading_value, $parameter['min_value'], $parameter['max_value']) : false;
+		case 'boolean':
+			return $reading_value === '1' || strtolower($reading_value) === 'pass' ? 'pass' : 'fail';
+		case 'list':
+			return evaluate_list_reading($reading_value, $parameter['acceptable_values']);
+	}
+	return 'pass'; // Text is informational.
+}
+
+/**
+ * Whether the current user may decide something else than the readings say.
+ *
+ * @return bool
+ */
+function can_override_inspection_result()
+{
+	return (bool)$_SESSION['wa_current_user']->can_access('SA_QC_OVERRIDE');
+}
+
+/**
+ * Whether somebody set the result of a saved reading by hand. Such a reading has a note with the reason.
+ *
+ * @param array       $parameter Quality parameter
+ * @param array|false $reading   Saved reading
+ * @return bool
+ */
+function is_overridden_inspection_reading($parameter, $reading)
+{
+	return $reading && trim((string)$reading['notes']) !== ''
+		&& $reading['result'] !== evaluate_inspection_reading($parameter, html_entity_decode($reading['reading_value'], ENT_QUOTES, 'UTF-8'));
+}
+
+/**
+ * Names of the required parameters of an item that an inspection has no reading for.
+ *
+ * @param int    $inspection_id Inspection ID
+ * @param string $stock_id      Item code
+ * @return array
+ */
+function get_missing_required_readings($inspection_id, $stock_id)
+{
+	$recorded = array();
+	$readings = db_query("SELECT parameter_id FROM ".TB_PREF."quality_inspection_readings WHERE inspection_id=".(int)$inspection_id
+		." AND TRIM(reading_value)<>''", 'could not read inspection readings');
+	while ($row = db_fetch($readings))
+		$recorded[(int)$row['parameter_id']] = true;
+	$missing = array();
+	$parameters = get_quality_parameters_for_item($stock_id);
+	while ($row = db_fetch($parameters))
+		if ($row['mandatory'] && !isset($recorded[(int)$row['parameter_id']]))
+			$missing[] = $row['name'];
+	return $missing;
+}
+
+/**
  * Record a reading for an inspection parameter (upsert).
+ * Setting a result by hand, or replacing such a reading, needs the right to override results.
  *
  * @param int         $inspection_id Inspection ID
  * @param int         $parameter_id  Parameter ID
  * @param string      $reading_value The measured/observed value
  * @param string      $result        pass|fail
- * @param string|null $notes         Reading notes
- * @return void
+ * @param string|null $notes         Reading notes, required when the result differs from the specification
+ * @return bool
  */
 function record_inspection_reading($inspection_id, $parameter_id, $reading_value, $result, $notes = null)
 {
@@ -718,17 +785,23 @@ function record_inspection_reading($inspection_id, $parameter_id, $reading_value
 		cancel_transaction();
 		return false;
 	}
-	$parameter = db_fetch(db_query("SELECT inactive FROM ".TB_PREF."quality_parameters WHERE id="
+	$parameter = db_fetch(db_query("SELECT * FROM ".TB_PREF."quality_parameters WHERE id="
 		.(int)$parameter_id." FOR UPDATE", 'could not lock reading specification'));
-	if (!$parameter || $parameter['inactive']) {
+	$evaluated = $parameter ? evaluate_inspection_reading($parameter, $reading_value) : false;
+	if (!$parameter || $parameter['inactive'] || $evaluated === false
+		|| ($result !== $evaluated && trim((string)$notes) === '')) {
 		cancel_transaction();
 		return false;
 	}
-	$sql = "SELECT id FROM " . TB_PREF . "quality_inspection_readings"
+	$sql = "SELECT * FROM " . TB_PREF . "quality_inspection_readings"
 		. " WHERE inspection_id=" . (int)$inspection_id
 		. " AND parameter_id=" . (int)$parameter_id;
 	$existing = db_query($sql, 'could not check existing reading');
 	$row = db_fetch($existing);
+	if (($result !== $evaluated || is_overridden_inspection_reading($parameter, $row)) && !can_override_inspection_result()) {
+		cancel_transaction();
+		return false;
+	}
 
 	if ($row) {
 		$sql = "UPDATE " . TB_PREF . "quality_inspection_readings SET "
@@ -845,16 +918,6 @@ function evaluate_list_reading($value, $acceptable_values)
 	return in_array(trim($value), $trimmed_list) ? 'pass' : 'fail';
 }
 
-/**
- * Complete an inspection: determine overall result, update accepted/rejected quantities,
- * update GRN inspection_status, and handle batch/serial status changes.
- *
- * @param int    $inspection_id Inspection ID
- * @param string $result        'pass' or 'fail' (or auto-determined if empty)
- * @param float  $accepted_qty  Accepted quantity
- * @param float  $rejected_qty  Rejected quantity
- * @return array Result array with 'success', 'result', 'message'
- */
 function update_quality_tracking_bin_stock_status($stock_id, $stock_status, $batch_id = null, $serial_id = null)
 {
 	$where = array(
@@ -882,12 +945,14 @@ function update_quality_tracking_bin_stock_status($stock_id, $stock_status, $bat
  * update GRN inspection_status, and handle batch/serial status changes.
  *
  * @param int    $inspection_id Inspection ID
- * @param string $result        'pass' or 'fail' (or auto-determined if empty)
+ * @param string $result        'pass', 'fail' or 'partial' (or auto-determined if empty)
  * @param float  $accepted_qty  Accepted quantity
  * @param float  $rejected_qty  Rejected quantity
+ * @param string $reason        Why the result differs from the readings, kept in the notes
+ * @param bool   $decided       An approved outcome decided already, so the user needs no right to override
  * @return array Result array with 'success', 'result', 'message'
  */
-function complete_quality_inspection($inspection_id, $result = '', $accepted_qty = 0, $rejected_qty = 0)
+function complete_quality_inspection($inspection_id, $result = '', $accepted_qty = 0, $rejected_qty = 0, $reason = '', $decided = false)
 {
 	$return = array('success' => false, 'result' => '', 'message' => '');
 
@@ -914,20 +979,35 @@ function complete_quality_inspection($inspection_id, $result = '', $accepted_qty
 	}
 	$incoming = $insp['inspection_type'] === 'incoming' && $insp['trans_type'] == ST_SUPPRECEIVE && $insp['trans_no'];
 
-	// Auto-determine result from readings if not specified
+	// The readings decide, unless somebody gives a reason for another result.
+	$counts = count_inspection_readings($inspection_id);
+	$measured = !$counts['total'] ? '' : ($counts['fail'] ? ($counts['pass'] ? 'partial' : 'fail') : 'pass');
 	if (empty($result)) {
-		$counts = count_inspection_readings($inspection_id);
-		if ($counts['total'] == 0) {
+		if ($measured === '') {
 			cancel_transaction();
 			$return['message'] = _('No readings recorded. Enter at least one reading before completing.');
 			return $return;
 		}
-		if ($counts['fail'] > 0 && $counts['pass'] > 0) {
-			$result = 'partial';
-		} elseif ($counts['fail'] > 0) {
-			$result = 'fail';
-		} else {
-			$result = 'pass';
+		$result = $measured;
+	}
+	$forced = $result !== $measured && count_quality_parameters_for_item($insp['stock_id']) > 0;
+	// Rejecting goods without any reading overrides nothing.
+	if ($forced && ($measured !== '' || $result !== 'fail') && !$decided && !can_override_inspection_result()) {
+		cancel_transaction();
+		$return['message'] = _('The chosen result differs from the readings. This needs the right to override quality inspection results.');
+		return $return;
+	}
+	if ($forced && trim((string)$reason) === '') {
+		cancel_transaction();
+		$return['message'] = _('The chosen result differs from the readings. Enter the reason.');
+		return $return;
+	}
+	if ($result !== 'fail') {
+		$missing = get_missing_required_readings($inspection_id, $insp['stock_id']);
+		if ($missing) {
+			cancel_transaction();
+			$return['message'] = sprintf(_('Goods cannot be accepted without the required readings: %s.'), implode(', ', $missing));
+			return $return;
 		}
 	}
 
@@ -963,6 +1043,8 @@ function complete_quality_inspection($inspection_id, $result = '', $accepted_qty
 		. "result=" . db_escape($result) . ", "
 		. "accepted_qty=" . (float)$accepted_qty . ", "
 		. "rejected_qty=" . (float)$rejected_qty . ", "
+		. ($forced ? "notes=" . db_escape(trim($insp['notes'] . "\n" . sprintf(_('Result set to %s by %s: %s'), get_qc_result_label($result),
+			$_SESSION['wa_current_user']->loginname ?? '#' . (int)$_SESSION['wa_current_user']->user, trim($reason)))) . ", " : '')
 		. "completion_date=CURDATE(), "
 		. "updated_at=NOW()"
 		. " WHERE id=" . (int)$inspection_id;
@@ -1097,8 +1179,7 @@ function auto_create_inspections_from_grn($grn_no, $loc_code)
 			$grn_no,
 			$row['qty_recd'],
 			$loc_code,
-			$batch_id,
-			$serial_id
+			$batch_id
 		);
 		if ($insp_id)
 			$created[] = $insp_id;

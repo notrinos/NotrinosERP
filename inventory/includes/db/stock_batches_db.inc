@@ -269,6 +269,23 @@ function get_stock_batch_by_code($batch_no, $stock_id=null) {
 }
 
 /**
+ * Every lot with this number. Different items can use the same lot number.
+ *
+ * @param string $batch_no Lot number as scanned or typed
+ * @return array Rows with item_description and track_by, active lots first
+ */
+function get_stock_batches_by_code($batch_no) {
+	$result = db_query("SELECT b.*, item.description AS item_description, item.track_by
+		FROM " . TB_PREF . "stock_batches b
+		LEFT JOIN " . TB_PREF . "stock_master item ON item.stock_id=b.stock_id
+		WHERE b.batch_no=" . db_escape($batch_no) . " ORDER BY b.inactive, b.stock_id", 'could not get lots by code');
+	$batches = array();
+	while ($row = db_fetch($result))
+		$batches[] = $row;
+	return $batches;
+}
+
+/**
  * Search batches with flexible filters.
  *
  * @param string $stock_id     Filter by item ('' for all)
@@ -548,32 +565,35 @@ function update_batch_status($batch_id, $new_status, $notes = '') {
 }
 
 /**
- * Auto-expire batches that are past their expiry date.
- * Changes status from 'active' to 'expired' for all batches with expiry_date < today.
+ * Mark reviewed batches as expired when they are still active and past their expiry date, with an entry in their history.
  *
+ * @param array $batch_ids Ids of the batches that the user saw and confirmed
  * @return int Number of batches expired
  */
-function auto_expire_batches() {
-		// Each batch is expired under the writer fence; one refusal unwinds the whole sweep (it throws).
-	if (!begin_transaction())
+function auto_expire_batches($batch_ids) {
+	$ids = implode(',', array_filter(array_map('intval', (array)$batch_ids)));
+	// Each batch is expired under the writer fence; one refusal unwinds the whole sweep (it throws).
+	if ($ids === '' || !begin_transaction())
 		return 0;
 	$rows = db_query("SELECT id FROM " . TB_PREF . "stock_batches
-		WHERE status='active' AND expiry_date IS NOT NULL AND expiry_date < CURDATE() ORDER BY id FOR UPDATE",
+		WHERE id IN (" . $ids . ") AND status='active' AND inactive=0 AND expiry_date IS NOT NULL AND expiry_date < CURDATE() ORDER BY id FOR UPDATE",
 		'could not find expired batches');
-	$ids = array();
+	$expired = array();
 	while ($rows && ($row = db_fetch_assoc($rows)))
-		$ids[] = (int)$row['id'];
-	foreach ($ids as $expired_id) {
+		$expired[] = (int)$row['id'];
+	foreach ($expired as $expired_id) {
 		traceability_dimension_update('stock_batches', $expired_id,
 			"UPDATE " . TB_PREF . "stock_batches SET status='expired' WHERE id=" . $expired_id,
 			'could not auto-expire batches');
+		add_batch_movement($expired_id, 0, 0, '', null, 0, Today(), '', sprintf(_('Status changed from %s to %s'),
+			get_batch_status_label('active'), get_batch_status_label('expired')));
 	}
 	if (!commit_transaction()) {
 		cancel_transaction();
 		return 0;
 	}
 
-	return count($ids);
+	return count($expired);
 }
 
 //----------------------------------------------------------------------
@@ -716,7 +736,7 @@ function get_fefo_batches($stock_id, $loc_code = '', $qty_needed = 0) {
 		GROUP BY b.id
 		HAVING qty_available > 0
 		ORDER BY CASE WHEN b.expiry_date IS NULL THEN 1 ELSE 0 END,
-				 b.expiry_date ASC, b.created_at ASC";
+				 b.expiry_date ASC, b.created_at ASC, b.id ASC";
 
 	$result = db_query($sql, 'could not get FEFO batches');
 	$batches = array();
@@ -753,7 +773,7 @@ function get_fifo_batches($stock_id, $loc_code = '', $qty_needed = 0) {
 		WHERE ".$where."
 		GROUP BY b.id
 		HAVING qty_available > 0
-		ORDER BY b.created_at ASC";
+		ORDER BY b.created_at ASC, b.id ASC";
 
 	$result = db_query($sql, 'could not get FIFO batches');
 	$batches = array();
@@ -839,14 +859,56 @@ function resolve_batch_allocation_strategy($stock_id, $loc_code = '') {
 }
 
 /**
- * Allocate batch quantities using the configured removal strategy hierarchy. Expired lots are never chosen automatically.
+ * When Enforce FEFO is on, name a lot that expires earlier and could be issued instead of the chosen ones.
+ *
+ * @param string $stock_id  Item code
+ * @param string $loc_code  Location code
+ * @param array  $chosen    Chosen quantity by lot id
+ * @param float  $automatic Quantity of the same document that takes the earliest lots without a choice
+ * @return string Reason to refuse the choice, or ''
+ */
+function get_fefo_refusal($stock_id, $loc_code, $chosen, $automatic = 0) {
+	if (get_company_pref('enforce_fefo') != 1 || !$chosen)
+		return '';
+	$earlier = null; // First lot with units left. The lots are sorted, so every other date is later.
+	foreach (get_fefo_batches($stock_id, $loc_code) as $batch) {
+		if ($batch['expiry_date'] && $batch['expiry_date'] < date('Y-m-d'))
+			continue;
+		$taken = isset($chosen[$batch['batch_id']]) ? (float)$chosen[$batch['batch_id']] : 0;
+		if ($taken > 0 && $earlier && $batch['expiry_date'] !== $earlier['expiry_date'])
+			return sprintf(_('Lot %s of item %s expires before lot %s and still has stock at %s. Enforce FEFO is on, so issue it first.'),
+				$earlier['batch_no'], $stock_id, $batch['batch_no'], $loc_code);
+		if ($earlier)
+			continue;
+		$left = get_batch_issuable_quantity($batch['batch_id'], $loc_code) - $taken;
+		$used = min(max(0, $left), $automatic);
+		$automatic -= $used;
+		if ($left - $used > 0.000001)
+			$earlier = $batch;
+	}
+	return '';
+}
+
+/** Quantity of a lot that a document can take now. At a site with bins, goods that wait for putaway do not count. */
+function get_batch_issuable_quantity($batch_id, $loc_code) {
+	$quantity = batch_dispatch_quantity($batch_id, $loc_code);
+	$bins = db_fetch(db_query("SELECT site.wh_enabled, (SELECT SUM(stock.qty_available) FROM ".TB_PREF."wh_bin_stock stock
+			JOIN ".TB_PREF."wh_locations bin ON bin.loc_id=stock.wh_loc_id
+			WHERE bin.warehouse_loc_code=site.loc_code AND stock.batch_id=".(int)$batch_id." AND stock.stock_status='available') AS qty
+		FROM ".TB_PREF."locations site WHERE site.loc_code=".db_escape($loc_code), 'could not read lot quantity in bins'));
+	return $bins && $bins['wh_enabled'] ? min($quantity, (float)$bins['qty']) : $quantity;
+}
+
+/**
+ * Allocate batch quantities using the configured removal strategy hierarchy. Expired lots are left out by default.
  *
  * @param string $stock_id  Item code
  * @param float  $qty       Quantity to allocate
  * @param string $loc_code  Location code
+ * @param bool   $include_expired Whether expired lots may be chosen
  * @return array Array of ['batch_id' => id, 'batch_no' => no, 'qty' => allocated_qty]
  */
-function allocate_batches($stock_id, $qty, $loc_code = '') {
+function allocate_batches($stock_id, $qty, $loc_code = '', $include_expired = false) {
 	if ((float)$qty <= 0)
 		return array();
 
@@ -866,7 +928,7 @@ function allocate_batches($stock_id, $qty, $loc_code = '') {
 	foreach ($available as $batch) {
 		if ($remaining <= 0)
 			break;
-		if ($batch['expiry_date'] && $batch['expiry_date'] < date('Y-m-d'))
+		if (!$include_expired && $batch['expiry_date'] && $batch['expiry_date'] < date('Y-m-d'))
 			continue;
 
 		if ($loc_code !== '')

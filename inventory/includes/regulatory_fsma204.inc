@@ -144,23 +144,23 @@ function add_fsma_tracking_event($event_type, $stock_id, $batch_id, $lot_code, $
 		VALUES ("
 		. db_escape($event_type) . ", "
 		. db_escape($stock_id) . ", "
-		. db_escape($batch_id) . ", "
+		. db_escape($batch_id, true) . ", "
 		. db_escape($lot_code) . ", "
 		. db_escape(isset($kde_data['location_description']) ? $kde_data['location_description'] : '') . ", "
-		. db_escape(isset($kde_data['loc_code']) ? $kde_data['loc_code'] : null) . ", "
+		. db_escape(isset($kde_data['loc_code']) ? $kde_data['loc_code'] : null, true) . ", "
 		. db_escape(isset($kde_data['event_date']) ? $kde_data['event_date'] : date('Y-m-d H:i:s')) . ", "
-		. db_escape(isset($kde_data['quantity']) ? $kde_data['quantity'] : null) . ", "
+		. db_escape(isset($kde_data['quantity']) ? $kde_data['quantity'] : null, true) . ", "
 		. db_escape(isset($kde_data['unit_of_measure']) ? $kde_data['unit_of_measure'] : '') . ", "
 		. db_escape(isset($kde_data['reference_type']) ? $kde_data['reference_type'] : null) . ", "
-		. db_escape(isset($kde_data['reference_id']) ? $kde_data['reference_id'] : null) . ", "
+		. db_escape(isset($kde_data['reference_id']) ? $kde_data['reference_id'] : null, true) . ", "
 		. db_escape(isset($kde_data['trading_partner_type']) ? $kde_data['trading_partner_type'] : null) . ", "
-		. db_escape(isset($kde_data['trading_partner_id']) ? $kde_data['trading_partner_id'] : null) . ", "
+		. db_escape(isset($kde_data['trading_partner_id']) ? $kde_data['trading_partner_id'] : null, true) . ", "
 		. db_escape(isset($kde_data['trading_partner_name']) ? $kde_data['trading_partner_name'] : null) . ", "
 		. db_escape(isset($kde_data['country_of_origin']) ? $kde_data['country_of_origin'] : null) . ", "
-		. db_escape(isset($kde_data['harvest_date']) ? $kde_data['harvest_date'] : null) . ", "
-		. db_escape(isset($kde_data['cooling_date']) ? $kde_data['cooling_date'] : null) . ", "
-		. db_escape(isset($kde_data['pack_date']) ? $kde_data['pack_date'] : null) . ", "
-		. db_escape(isset($kde_data['ship_date']) ? $kde_data['ship_date'] : null) . ", "
+		. db_escape(isset($kde_data['harvest_date']) ? $kde_data['harvest_date'] : null, true) . ", "
+		. db_escape(isset($kde_data['cooling_date']) ? $kde_data['cooling_date'] : null, true) . ", "
+		. db_escape(isset($kde_data['pack_date']) ? $kde_data['pack_date'] : null, true) . ", "
+		. db_escape(isset($kde_data['ship_date']) ? $kde_data['ship_date'] : null, true) . ", "
 		. $temperature_json . ", "
 		. db_escape(isset($kde_data['notes']) ? $kde_data['notes'] : '') . ", "
 		. (int)$_SESSION['wa_current_user']->user . ", "
@@ -275,9 +275,10 @@ function auto_fsma_receiving_event($grn_id, $stock_id, $batch_id, $lot_code, $qu
  * @param string $unit        Unit of measure
  * @param int    $customer_id Customer debtor_no
  * @param string $loc_code    Ship-from location
+ * @param string|null $date   Delivery date in database format, today when null
  * @return int|false Event id or false if not FSMA-regulated
  */
-function auto_fsma_shipping_event($delivery_id, $stock_id, $batch_id, $lot_code, $quantity, $unit, $customer_id, $loc_code)
+function auto_fsma_shipping_event($delivery_id, $stock_id, $batch_id, $lot_code, $quantity, $unit, $customer_id, $loc_code, $date = null)
 {
 	if (!is_item_regulated($stock_id, REG_FSMA204))
 		return false;
@@ -288,8 +289,9 @@ function auto_fsma_shipping_event($delivery_id, $stock_id, $batch_id, $lot_code,
 	$loc = get_item_location($loc_code);
 	$loc_desc = $loc ? $loc['location_name'] : $loc_code;
 
+	$date = $date === null ? date('Y-m-d') : $date;
 	return add_fsma_tracking_event('shipping', $stock_id, $batch_id, $lot_code, array(
-		'event_date'           => date('Y-m-d H:i:s'),
+		'event_date'           => $date . ' ' . date('H:i:s'),
 		'quantity'             => $quantity,
 		'unit_of_measure'      => $unit,
 		'reference_type'       => 'delivery',
@@ -299,7 +301,7 @@ function auto_fsma_shipping_event($delivery_id, $stock_id, $batch_id, $lot_code,
 		'trading_partner_name' => $customer_name,
 		'loc_code'             => $loc_code,
 		'location_description' => $loc_desc,
-		'ship_date'            => date('Y-m-d'),
+		'ship_date'            => $date,
 	));
 }
 
@@ -319,7 +321,7 @@ function auto_fsma_shipping_event($delivery_id, $stock_id, $batch_id, $lot_code,
  *   'receiving_events'  => Receiving CTEs (where product was received)
  *   'customer_list'     => Unique customers affected
  *   'location_list'     => Unique locations affected
- *   'total_quantity'    => Total quantity shipped
+ *   'total_quantity'    => Total quantity of the shipping events
  */
 function fsma_rapid_recall_lookup($stock_id, $lot_code)
 {
@@ -346,7 +348,8 @@ function fsma_rapid_recall_lookup($stock_id, $lot_code)
 
 		if ($row['event_type'] === 'shipping') {
 			$result['shipping_events'][] = $row;
-			$result['total_quantity'] += abs($row['quantity']);
+			// A changed delivery is corrected with a negative quantity.
+			$result['total_quantity'] += $row['quantity'];
 
 			if ($row['trading_partner_name']) {
 				$key = $row['trading_partner_id'] . '_' . $row['trading_partner_type'];
@@ -365,7 +368,8 @@ function fsma_rapid_recall_lookup($stock_id, $lot_code)
 		}
 
 		if ($row['location_description']) {
-			$result['location_list'][$row['loc_code']] = $row['location_description'];
+			$place = $row['loc_code'] ? $row['loc_code'] : 'text:' . $row['location_description'];
+			$result['location_list'][$place] = $row['location_description'];
 		}
 	}
 
@@ -375,7 +379,18 @@ function fsma_rapid_recall_lookup($stock_id, $lot_code)
 		WHERE sb.stock_id=" . db_escape($stock_id)
 		. " AND sb.batch_no=" . db_escape($lot_code);
 	$qr = db_query($sql, 'could not find batches for FSMA recall');
+	require_once $GLOBALS['path_to_root'] . '/inventory/includes/db/serial_audit_db.inc';
 	while ($batch = db_fetch($qr)) {
+		// Customers of deliveries, also from before the food rules were switched on
+		foreach (trace_batch_forward_to_customers($batch['batch_id']) as $shipment) {
+			$key = $shipment['customer_id'] . '_customer';
+			if (!isset($result['customer_list'][$key]))
+				$result['customer_list'][$key] = array(
+					'id'   => $shipment['customer_id'],
+					'name' => $shipment['customer_name'],
+					'type' => 'customer',
+				);
+		}
 		// Get customers from serial numbers in this batch
 		$sql2 = "SELECT DISTINCT sn.customer_id, dm.name AS customer_name
 			FROM " . TB_PREF . "serial_numbers sn
