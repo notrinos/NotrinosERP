@@ -243,7 +243,7 @@ function hrm_person_sensitive_reencrypt_table($record_class, $new_key_id, $new_k
 			$row, $record_class, $type, $new_key_id, $new_key, $company
 		);
 		if ($next === false || !db_query("UPDATE ".TB_PREF.$meta['table']
-			." SET value_ciphertext=".db_escape($next['value_ciphertext'])
+			." SET value_ciphertext=0x".bin2hex($next['value_ciphertext'])
 			.",lookup_token=".db_escape($next['lookup_token'])
 			.",key_id=".db_escape($next['key_id'])
 			." WHERE ".$meta['id']."=".(int)$row[$meta['id']]

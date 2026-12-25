@@ -143,7 +143,7 @@ function hrm_work_authorization_append_version($worker_id, $input)
                 .db_escape($command['authorization_status']).','.db_escape($command['valid_from']).','
                 .($command['valid_to']===null?'NULL':db_escape($command['valid_to'])).','
                 .db_escape(hrm_work_authorization_mask_identifier($command['details']['permit_identifier'])).','
-                .db_escape($active_key['key_id']).','.db_escape($cipher).",'unverified',NULL,NULL,"
+                .db_escape($active_key['key_id']).',0x'.bin2hex($cipher).",'unverified',NULL,NULL,"
                 .($command['employee_document_id']===null?'NULL':(int)$command['employee_document_id'])
                 .',1,'.(int)$actor_id.')';
             $ok=db_query($sql,'could not append Work Authorization version') !== false;

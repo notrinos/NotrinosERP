@@ -677,20 +677,21 @@ function get_monthly_leaves($year, $month, $department_id = 0, $employee_id = ''
 }
 
 /**
- * SQL for the attendance inquiry pager: hours, overtime and absent days per employee between two dates.
+ * SQL for the attendance inquiry pager: hours, overtime and absent days per employee between two dates. The pager takes
+ * its columns in this order.
  *
  * @param string $from_date From date (user date format)
  * @param string $to_date To date (user date format)
  * @param string $employee_id One employee, or '' / ALL_TEXT for all
- * @return string SQL with employee_id, employee_name, regular_hours, overtime_hours, absent_days, records_count
+ * @return string SQL with employee_id, employee_name, records_count, regular_hours, overtime_hours, absent_days
  */
 function get_sql_for_attendance_summary($from_date, $to_date, $employee_id) {
 	$sql = "SELECT a.employee_id,
         TRIM(CONCAT(COALESCE(e.first_name,''), ' ', COALESCE(e.last_name,''))) employee_name,
+        COUNT(*) records_count,
         SUM(IFNULL(a.regular_hours, 0)) regular_hours,
         SUM(IFNULL(a.overtime_hours, 0)) overtime_hours,
-        SUM(CASE WHEN a.status = 1 THEN 1 ELSE 0 END) absent_days,
-        COUNT(*) records_count
+        SUM(CASE WHEN a.status = 1 THEN 1 ELSE 0 END) absent_days
     FROM ".TB_PREF."attendance a
     LEFT JOIN ".TB_PREF."employees e ON e.employee_id = a.employee_id
     WHERE a.date >= ".db_escape(date2sql($from_date))."

@@ -7,6 +7,8 @@ if (!function_exists('get_hrm_lifecycle_attendance_mutation_guard_for_update'))
  * Apply one validated Sheet cell, deletion or working-day fill atomically.
  * Optional page filters are rechecked under the Employee row lock; they never
  * replace lifecycle, leave or payroll custody. Existing callers retain null.
+ *
+ * @return array 'saved' and 'skipped' (bool). A bulk deletion that leaves the entry of a longer leave adds 'kept' (bool).
  */
 function hrm_fnd_005_execute_attendance_sheet_day($employee_id, $sql_date, $operation,
     $regular='', $ot_hours='', $ot_type=0, $leave_id=0, $status=0,
@@ -47,6 +49,15 @@ function hrm_fnd_005_execute_attendance_sheet_day($employee_id, $sql_date, $oper
             if (!$eligible_employee || (string)$eligible_employee['employee_id'] !== (string)$employee_id) {
                 cancel_transaction();
                 return $denied;
+            }
+        }
+        if ($operation === 'bulk_delete') {
+            // Only days with an entry are deleted, and days of a longer leave are left to Leave Request, as for one cell.
+            $leave = hrm_get_leave_coverage_flags($employee_id, $sql_date);
+            $entry = get_attendance_entry($employee_id, sql2date($sql_date));
+            if ($leave['has_multi_day'] || (!$entry && !$leave['has_single_day'])) {
+                cancel_transaction();
+                return array('saved'=>false, 'skipped'=>true, 'kept'=>$leave['has_multi_day'] && $entry);
             }
         }
         foreach ($kinds as $kind) {

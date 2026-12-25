@@ -10,34 +10,32 @@ include($path_to_root . "/includes/session.inc");
 include_once($path_to_root . '/includes/ui.inc');
 include_once($path_to_root . '/hrm/includes/db/hrm_overtime_governance_db.inc');
 include_once($path_to_root . '/hrm/includes/db/attendance_db.inc');
-page(_($help_context = "Import/Export Attendance"));
 
-if (isset($_POST['download_template'])) {
-    header('Content-Type: text/csv; charset=UTF-8');
-    header('Content-Disposition: attachment; filename="attendance_raw_event_import_template.csv"');
-    $out=fopen('php://output','w');
-    fputcsv($out,array('source_item_id','assignment_id','event_kind','event_time_local','timezone_name','utc_offset_minutes'), ',', '"', '\\');
-    fputcsv($out,array('DEVICE-ROW-0001','123','clock_in','2026-03-01 08:00:00','Asia/Bangkok','420'), ',', '"', '\\');
-    fclose($out);return;
-}
+// A download is sent before the page heading, otherwise the heading ends up in the file.
+if (isset($_POST['download_template']))
+    \Notrinos\Hrm\HrmCsvDownload::send('attendance_raw_event_import_template.csv',
+        array('source_item_id','assignment_id','event_kind','event_time_local','timezone_name','utc_offset_minutes'),
+        array(array('DEVICE-ROW-0001','123','clock_in','2026-03-01 08:00:00','Asia/Bangkok','420')));
 
 if (isset($_POST['export_attendance'])) {
-    $from = get_post('from_date', begin_month(Today()));
-    $to = get_post('to_date', end_month(Today()));
-    header('Content-Type: text/csv; charset=UTF-8');
-    header('Content-Disposition: attachment; filename="attendance_export_'.date('Ymd_His').'.csv"');
-    $out=fopen('php://output','w');
-    fputcsv($out,array('employee_id','date','regular_hours','overtime_hours','overtime_type_id','rate','status'), ',', '"', '\\');
-    $result = get_attendance_export_rows($from, $to);
-    while ($row = db_fetch($result)) {
-        fputcsv($out,array(
-            hrm_tim_002_csv_safe_cell($row['employee_id']),
-            hrm_tim_002_csv_safe_cell($row['date']),
-            (float)$row['regular_hours'],(float)$row['overtime_hours'],
-            (int)$row['overtime_type_id'],(float)$row['rate'],(int)$row['status']), ',', '"', '\\');
+    $export_from = get_post('from_date', begin_month(Today()));
+    $export_to = get_post('to_date', end_month(Today()));
+    if (is_date($export_from) && is_date($export_to)) {
+        $export_rows = array();
+        $result = get_attendance_export_rows($export_from, $export_to);
+        while ($row = db_fetch($result))
+            $export_rows[] = array(hrm_tim_002_csv_safe_cell($row['employee_id']), $row['date'],
+                (float)$row['regular_hours'], (float)$row['overtime_hours'], (int)$row['overtime_type_id'],
+                (float)$row['rate'], (int)$row['status']);
+        \Notrinos\Hrm\HrmCsvDownload::send('attendance_export_'.date('Ymd_His').'.csv',
+            array('employee_id','date','regular_hours','overtime_hours','overtime_type_id','rate','status'), $export_rows);
     }
-    fclose($out);return;
 }
+
+page(_($help_context = "Import/Export Attendance"));
+
+if (isset($_POST['export_attendance']))
+    display_error(_('Enter valid dates for the export.'));
 
 if (isset($_POST['import_attendance'])) {
     $connector_key=trim((string)get_post('connector_key'));

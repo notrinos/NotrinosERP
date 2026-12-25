@@ -132,7 +132,7 @@ function add_employee($data, $hire_command_id = 0) {
 	$vals = implode(', ', array_values($fields));
 
 	begin_transaction();
-	if (!hrm_employee_projection_policy()) { cancel_transaction(); return false; }
+	if (!hrm_employee_projection_policy() || hrm_person_sensitive_first_employee_key() === false) { cancel_transaction(); return false; }
 	// B04: a new Hire reference is locked and admitted (correct axis, open) before the row exists.
 	if (!hrm_dimension_writer_admit(array(
 		array('axis' => 1, 'old' => 0, 'new' => isset($data['cost_center_id']) ? $data['cost_center_id'] : 0),
@@ -444,7 +444,7 @@ function get_employee_summary_projection($employee_id) {
 function get_employee_directory_projection_sql($show_inactive = false, $search = '') {
 	$sql = "SELECT e.employee_id,
 			TRIM(CONCAT(COALESCE(e.first_name,''), ' ', COALESCE(e.last_name,''))) employee_name,
-			e.email, e.mobile, d.department_name, p.position_name, g.grade_name, e.inactive
+			d.department_name, p.position_name, g.grade_name, e.email, e.mobile, e.inactive
 		FROM ".TB_PREF."employees e
 		LEFT JOIN ".TB_PREF."departments d ON d.department_id = e.department_id
 		LEFT JOIN ".TB_PREF."positions p ON p.position_id = e.position_id

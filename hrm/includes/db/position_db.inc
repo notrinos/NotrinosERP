@@ -231,20 +231,37 @@ function normalize_hrm_position_hierarchy_target($position_id)
     return (int)$position_id;
 }
 
+/**
+ * First day for which reporting lines or headcount budgets of positions can be entered.
+ *
+ * A company that was converted by an old upgrade step has recorded that day. Every other company can use them since its
+ * legal entity was created.
+ *
+ * @param string $writer 'hierarchy' or 'headcount'
+ * @return string|null SQL date, or null when it is unknown or recorded more than once
+ */
+function get_hrm_position_writer_start($writer)
+{
+    $result = db_query("SELECT DATE(created_at) first_day FROM ".TB_PREF."domain_audit_events "
+        ."WHERE entity_type='hrm_position_migration' "
+        ."AND action=".db_escape('hrm.position.'.$writer.'_writer_activated')
+        ." AND reason_code=".db_escape('hrm_fnd_003_position_'.$writer.'_writer'), 'could not read the first day of Position '.$writer);
+    if (!$result || db_num_rows($result) > 1)
+        return null;
+    $row = db_fetch_assoc($result);
+    if (!$row) {
+        $result = db_query("SELECT MIN(DATE(created_at)) first_day FROM ".TB_PREF."hrm_legal_entities", 'could not read the first day of the legal entity');
+        $row = $result ? db_fetch_assoc($result) : false;
+    }
+    return $row ? $row['first_day'] : null;
+}
+
 /** Return the date on which explicit hierarchy writing was activated. */
 function get_hrm_position_hierarchy_writer_activation_date()
 {
     if (!hrm_position_hierarchy_table_ready())
         return false;
-    $sql = "SELECT DATE(created_at) activation_date FROM ".TB_PREF."domain_audit_events "
-        ."WHERE entity_type='hrm_position_migration' "
-        ."AND action='hrm.position.hierarchy_writer_activated' "
-        ."AND reason_code='hrm_fnd_003_position_hierarchy_writer' ORDER BY event_id";
-    $result = db_query($sql, 'could not read Position hierarchy writer activation evidence');
-    if (!$result || db_num_rows($result) !== 1)
-        return false;
-    $row = db_fetch_assoc($result);
-    return $row ? hrm_position_hierarchy_normalize_date($row['activation_date']) : false;
+    return hrm_position_hierarchy_normalize_date(get_hrm_position_writer_start('hierarchy'));
 }
 
 /** Read one normalized Position by normalized identity under an optional lock. */
@@ -576,15 +593,7 @@ function get_hrm_position_headcount_writer_activation_date()
 {
     if (!hrm_position_headcount_table_ready())
         return false;
-    $sql = "SELECT DATE(created_at) activation_date FROM ".TB_PREF."domain_audit_events "
-        ."WHERE entity_type='hrm_position_migration' "
-        ."AND action='hrm.position.headcount_writer_activated' "
-        ."AND reason_code='hrm_fnd_003_position_headcount_writer' ORDER BY event_id";
-    $result = db_query($sql, 'could not read Position headcount writer activation evidence');
-    if (!$result || db_num_rows($result) !== 1)
-        return false;
-    $row = db_fetch_assoc($result);
-    return $row ? hrm_position_headcount_normalize_date($row['activation_date']) : false;
+    return hrm_position_headcount_normalize_date(get_hrm_position_writer_start('headcount'));
 }
 
 /** Return exactly one explicit Position budget interval as of a date, or null if unknown. */

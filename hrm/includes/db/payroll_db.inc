@@ -3082,16 +3082,17 @@ function update_payroll_period_status_for_linked_reversal($period_id) {
 
 /**
  * SQL for the payroll summary pager: payroll periods, newest first, with the fields get_payroll_periods_sql() names.
- * The WHERE clause is always there: the pager splits the SQL at it.
+ * The WHERE clause is always there: the pager splits the SQL at it. The pager takes its columns in this order, so the
+ * fields without a column come last.
  *
  * @param string $status One period status, or '' for all
  * @return string SQL
  */
 function get_sql_for_payroll_period_summary($status) {
-	$sql = "SELECT period_id, period_name, from_date, `to_date`, pay_date, "
-		."department_id, status, total_gross, total_deductions, total_net, "
-		."total_employer_cost, approved_by, approval_date, gl_trans_no, "
-		."created_by, created_date, notes FROM ".TB_PREF."payroll_periods WHERE 1=1";
+	$sql = "SELECT period_id, period_name, from_date, `to_date`, status, total_gross, "
+		."total_deductions, total_net, total_employer_cost, pay_date, department_id, "
+		."approved_by, approval_date, gl_trans_no, created_by, created_date, notes "
+		."FROM ".TB_PREF."payroll_periods WHERE 1=1";
 	if ($status !== '')
 		$sql .= " AND status = ".db_escape((int)$status);
 	$sql .= " ORDER BY from_date DESC, period_id DESC";

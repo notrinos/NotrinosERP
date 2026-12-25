@@ -481,6 +481,7 @@ if (isset($_POST['bulk_delete'])) {
     } else {
         $deleted = 0;
         $denied = 0;
+        $kept = 0;
         $days_in_month_del = (int)date('t', mktime(0, 0, 0, $sel_month, 1, $sel_year));
         foreach ($emp_checks as $eid) {
             for ($d = 1; $d <= $days_in_month_del; $d++) {
@@ -490,11 +491,16 @@ if (isset($_POST['bulk_delete'])) {
                 if (check_date_paid($eid, $user_date)) continue;
                 $result = hrm_fnd_005_execute_attendance_sheet_day($eid, $date_sql, 'bulk_delete', '', '', 0, 0, 0, 0, '', '', '', $sheet_scope);
                 if ($result['saved']) $deleted++;
-                else $denied++;
+                elseif (!$result['skipped']) $denied++;
+                elseif (!empty($result['kept'])) $kept++;
             }
         }
         if ($deleted > 0)
             display_notification(sprintf(_('Bulk delete completed for %d attendance days.'), $deleted));
+        elseif ($denied === 0 && $kept === 0)
+            display_notification(_('No attendance to delete in this month for the checked employees.'));
+        if ($kept > 0)
+            display_warning(sprintf(_('%d attendance days belong to a leave of several days and were kept. Update them from Leave Request instead.'), $kept));
         if ($denied > 0)
             display_error(sprintf(_('%d attendance days denied by lifecycle or payroll custody.'), $denied));
     }

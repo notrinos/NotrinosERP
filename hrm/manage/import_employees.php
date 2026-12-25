@@ -16,6 +16,8 @@ include($path_to_root . "/includes/session.inc");
 include_once($path_to_root . '/includes/ui.inc');
 include_once($path_to_root . '/hrm/includes/db/employee_db.inc');
 include_once($path_to_root . '/hrm/includes/db/lifecycle_hire_csv_db.inc');
+include_once($path_to_root . '/hrm/includes/db/position_db.inc');
+include_once($path_to_root . '/hrm/includes/db/grade_db.inc');
 
 if (!defined('HRM_EMPLOYEE_CSV_MAX_UPLOAD_BYTES'))
     define('HRM_EMPLOYEE_CSV_MAX_UPLOAD_BYTES', 2 * 1024 * 1024);
@@ -66,12 +68,12 @@ function employee_csv_export_authoritative_name_fields($row, $as_of=false, $batc
  */
 function parse_employee_csv_row($row) {
     return array(
-        'employee_id' => trim($row[0]),
-        'first_name' => trim($row[1]),
-        'last_name' => trim($row[2]),
-        'middle_name' => isset($row[3]) ? trim($row[3]) : '',
-        'email' => isset($row[4]) ? trim($row[4]) : '',
-        'mobile' => isset($row[5]) ? trim($row[5]) : '',
+        'employee_id' => \Notrinos\Hrm\HrmCsvDownload::cell_text($row[0]),
+        'first_name' => \Notrinos\Hrm\HrmCsvDownload::cell_text($row[1]),
+        'last_name' => \Notrinos\Hrm\HrmCsvDownload::cell_text($row[2]),
+        'middle_name' => isset($row[3]) ? \Notrinos\Hrm\HrmCsvDownload::cell_text($row[3]) : '',
+        'email' => isset($row[4]) ? \Notrinos\Hrm\HrmCsvDownload::cell_text($row[4]) : '',
+        'mobile' => isset($row[5]) ? \Notrinos\Hrm\HrmCsvDownload::cell_text($row[5]) : '',
         'department_id' => isset($row[6]) ? (int)$row[6] : 0,
         'position_id' => isset($row[7]) ? (int)$row[7] : 0,
         'grade_id' => isset($row[8]) ? (int)$row[8] : 0,
@@ -95,6 +97,35 @@ function employee_csv_existing_profile_update_payload($data) {
         'email' => isset($data['email']) ? (string)$data['email'] : '',
         'mobile' => isset($data['mobile']) ? (string)$data['mobile'] : ''
     );
+}
+
+/**
+ * What the ERP would refuse later about an imported row, so that the import can name the line at once.
+ *
+ * @param array $data Parsed row
+ * @param array|false $current Stored email and mobile of an existing employee, or false for a new employee
+ * @return string Reason, or '' when the row can be used
+ */
+function employee_csv_row_problem($data, $current) {
+    // An old value that does not change is not checked again.
+    foreach ($current ? array('email', 'mobile') : array() as $field)
+        if (html_entity_decode((string)$current[$field], ENT_QUOTES, 'UTF-8') === $data[$field])
+            $data[$field] = '';
+    if (!hrm_person_sensitive_semantic_value_is_valid('contact', 'work_email', $data['email']))
+        return _('The email address is not valid.');
+    if (!hrm_person_sensitive_semantic_value_is_valid('contact', 'mobile', $data['mobile']))
+        return _('The mobile number needs 7 to 15 digits. Spaces, hyphens, brackets and a leading + are allowed.');
+    if ($current)
+        return '';
+    $legal_entity = get_hrm_default_legal_entity_binding_id(false);
+    if (get_hrm_verified_organization_unit_binding($data['department_id'], $legal_entity) === false)
+        return _('The department does not exist.');
+    if (get_hrm_verified_position_binding($data['position_id'], $legal_entity) === false)
+        return _('The position does not exist.');
+    if (get_hrm_verified_grade_binding($data['grade_id'], $legal_entity) === false)
+        return _('The grade does not exist.');
+
+    return '';
 }
 
 /**
@@ -136,7 +167,11 @@ function employee_csv_import_preflight($handle) {
             return array('ok'=>false, 'error'=>sprintf(_('Duplicate Employee code in uploaded file at line %s.'), $line_no));
         $seen[$slot] = true;
 
-        if (employee_exists_by_code($data['employee_id'])) {
+        $exists = employee_exists_by_code($data['employee_id']);
+        $problem = employee_csv_row_problem($data, $exists ? get_employee_profile_projection($data['employee_id']) : false);
+        if ($problem !== '')
+            return array('ok'=>false, 'error'=>sprintf(_('Line %s of the file cannot be imported. Nothing was changed.'), $line_no).' '.$problem);
+        if ($exists) {
             $existing_updates[] = array(
                 'employee_id'=>$data['employee_id'],
                 'profile'=>employee_csv_existing_profile_update_payload($data)
@@ -171,43 +206,32 @@ function employee_csv_import_preflight($handle) {
     );
 }
 
-page(_($help_context = "Import/Export Employees"));
+// A download is sent before the page heading, otherwise the heading ends up in the file.
+$employee_csv_columns = array('employee_id','first_name','last_name','middle_name','email','mobile','department_id',
+    'position_id','grade_id','hire_date','inactive');
 
-if (isset($_POST['download_template'])) {
-    header('Content-Type: text/csv');
-    header('Content-Disposition: attachment; filename="employee_import_template.csv"');
-    echo "employee_id,first_name,last_name,middle_name,email,mobile,department_id,position_id,grade_id,hire_date,inactive\n";
-    echo "EMP001,John,Doe,,john@example.com,555123,1,1,1,2026-01-01,0\n";
-    return;
-}
+if (isset($_POST['download_template']))
+    \Notrinos\Hrm\HrmCsvDownload::send('employee_import_template.csv', $employee_csv_columns,
+        array(array('EMP001','John','Doe','','john@example.com','5551234567',1,1,1,'2026-01-01',0)));
 
 if (isset($_POST['export_employees'])) {
-    header('Content-Type: text/csv');
-    header('Content-Disposition: attachment; filename="employees_export_'.date('Ymd_His').'.csv"');
-    echo "employee_id,first_name,last_name,middle_name,email,mobile,department_id,position_id,grade_id,hire_date,inactive\n";
-
     $employee_csv_export_as_of = hrm_person_worker_utc_now();
     hrm_log_restricted_employee_projection('employee_csv_export');
 
+    $export_rows = array();
     $result = get_employees_for_csv_export();
     foreach (hrm_person_worker_name_batch_rows($result, array('employee_id'), $employee_csv_export_as_of, 'employee_csv_export_authoritative_name_fields_batch') as $row) {
         $export_name = employee_csv_export_authoritative_name_fields($row, $employee_csv_export_as_of, $GLOBALS['employee_csv_export_authoritative_name_fields_batch']);
-        echo implode(',', array(
-            $row['employee_id'],
-            str_replace(',', ' ', $export_name['first_name']),
-            str_replace(',', ' ', $export_name['last_name']),
-            str_replace(',', ' ', $export_name['middle_name']),
-            str_replace(',', ' ', $row['email']),
-            str_replace(',', ' ', $row['mobile']),
-            (int)$row['department_id'],
-            (int)$row['position_id'],
-            (int)$row['grade_id'],
-            $row['hire_date'],
-            (int)$row['inactive']
-        ))."\n";
+        $export_rows[] = array_merge(
+            array_map(array('\\Notrinos\\Hrm\\HrmCsvDownload', 'text_cell'), array($row['employee_id'],
+                $export_name['first_name'], $export_name['last_name'], $export_name['middle_name'], $row['email'], $row['mobile'])),
+            array((int)$row['department_id'], (int)$row['position_id'], (int)$row['grade_id'], $row['hire_date'], (int)$row['inactive'])
+        );
     }
-    return;
+    \Notrinos\Hrm\HrmCsvDownload::send('employees_export_'.date('Ymd_His').'.csv', $employee_csv_columns, $export_rows);
 }
+
+page(_($help_context = "Import/Export Employees"));
 
 if (isset($_POST['import_employees'])) {
     if (!isset($_FILES['csv_file']) || $_FILES['csv_file']['error'] != UPLOAD_ERR_OK) {

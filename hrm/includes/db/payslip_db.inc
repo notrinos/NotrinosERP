@@ -1183,10 +1183,13 @@ function emp_position_has_structure($employee_id) {
 /**
  * SQL for the department cost inquiry: gross, deductions and net of the non-voided payslips of a period, per department.
  *
+ * A payslip counts for the department it was made for. After a transfer the earlier costs stay with the old department.
+ * The pager takes its columns in this order, so a field without a column comes last.
+ *
  * @param string $table Payslip header table (payslip_header_table())
  * @param string $from_date From date (user date format)
  * @param string $to_date To date (user date format)
- * @return string|false SQL with department_id, department_name, gross_total, deductions_total, net_total; false when
+ * @return string|false SQL with department_name, gross_total, deductions_total, net_total, department_id; false when
  *                      the table has no employee or period column
  */
 function get_sql_for_department_cost($table, $from_date, $to_date) {
@@ -1199,14 +1202,15 @@ function get_sql_for_department_cost($table, $from_date, $to_date) {
 	if ($emp_col == '' || $from_col == '')
 		return false;
 
-	$sql = "SELECT d.department_id,
-        COALESCE(d.department_name, ".db_escape(_('Unassigned')).") department_name,
+	$department = payslip_has_column($table, 'department_id') ? 'IFNULL(p.department_id, e.department_id)' : 'e.department_id';
+	$sql = "SELECT COALESCE(d.department_name, ".db_escape(_('Unassigned')).") department_name,
         SUM(IFNULL($gross_expr,0)) gross_total,
         SUM(IFNULL($ded_expr,0)) deductions_total,
-        SUM(IFNULL($net_expr,0)) net_total
+        SUM(IFNULL($net_expr,0)) net_total,
+        d.department_id
     FROM ".TB_PREF.$table." p
     JOIN ".TB_PREF."employees e ON e.employee_id = p.$emp_col
-    LEFT JOIN ".TB_PREF."departments d ON d.department_id = e.department_id
+    LEFT JOIN ".TB_PREF."departments d ON d.department_id = ".$department."
     WHERE ".payslip_non_voided_condition($table, 'p')."
 		AND ".payslip_period_overlap_condition($table, $from_date, $to_date, 'p')."
     GROUP BY d.department_id, d.department_name
@@ -1215,14 +1219,15 @@ function get_sql_for_department_cost($table, $from_date, $to_date) {
 }
 
 /**
- * SQL for the payslip inquiry pager: non-voided payslips of a period, newest first.
+ * SQL for the payslip inquiry pager: non-voided payslips of a period, newest first. The pager takes its columns in this
+ * order, so a field without a column comes last.
  *
  * @param string $table_name Payslip header table (payslip_header_table())
  * @param string $employee_filter One employee, or '' / ALL_TEXT for all
  * @param string $from_date From date (user date format)
  * @param string $to_date To date (user date format)
- * @return string|false SQL with payslip_no, employee_label, employee_id, the period and the amounts; false when the
- *                      table has no employee or payslip number column
+ * @return string|false SQL with payslip_no, employee_label, the period, the amounts, reference and employee_id; false
+ *                      when the table has no employee or payslip number column
  */
 function get_sql_for_payslip_inquiry($table_name, $employee_filter, $from_date, $to_date) {
 	$employee_col = payslip_has_column($table_name, 'employee_id') ? 'employee_id' : (payslip_has_column($table_name, 'emp_id') ? 'emp_id' : '');
@@ -1245,13 +1250,13 @@ function get_sql_for_payslip_inquiry($table_name, $employee_filter, $from_date, 
 
 	$sql = "SELECT p.".$id_col." AS payslip_no,
         CONCAT(p.".$employee_col.", ' ', TRIM(CONCAT(COALESCE(e.first_name,''), ' ', COALESCE(e.last_name,'')))) employee_label,
-        p.".$employee_col." AS employee_id,
         ".$from_expr." AS from_date,
         ".$to_expr." AS `to_date`,
         ".$gross_expr." AS gross_amount,
         ".$ded_expr." AS deduction_amount,
         ".$net_expr." AS net_amount,
-        ".$ref_expr." AS reference
+        ".$ref_expr." AS reference,
+        p.".$employee_col." AS employee_id
     FROM ".TB_PREF.$table_name." p
     LEFT JOIN ".TB_PREF."employees e ON e.employee_id = p.".$employee_col."
     WHERE ".implode(' AND ', $where);

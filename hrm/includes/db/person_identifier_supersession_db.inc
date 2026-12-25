@@ -175,7 +175,7 @@ function supersede_hrm_person_identifier($predecessor_id, $predecessor_row_versi
         $ciphertext = hrm_person_sensitive_encrypt($new_value,$context,$active_key['key']);
         if ($context === false || $ciphertext === false) break;
         $sql = "INSERT INTO ".TB_PREF."hrm_person_identifiers (person_id,identifier_type,issuing_jurisdiction,value_ciphertext,masked_value,lookup_token,key_id,valid_to,effective_from,effective_to,source,verification_status,verification_method,approval_status,row_version,supersedes_identifier_id,created_by) VALUES ("
-            .(int)$predecessor['person_id'].','.db_escape($identifier_type).','.db_escape($jurisdiction).','.db_escape($ciphertext).','
+            .(int)$predecessor['person_id'].','.db_escape($identifier_type).','.db_escape($jurisdiction).',0x'.bin2hex($ciphertext).','
             .db_escape($masked).','.db_escape($token).','.db_escape((string)$active_key['key_id']).','
             .($normalized_valid_to===null?'NULL':db_escape($normalized_valid_to)).','.db_escape($now).",NULL,'governed_supersession','unverified','', 'unapproved',1,"
             .$predecessor_id.','.$actor.")";

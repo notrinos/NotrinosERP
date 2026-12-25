@@ -175,6 +175,10 @@ if (!isset($_POST['work_authorization_jurisdiction']))
 if (!isset($_POST['effective_date']))
     $_POST['effective_date'] = Today();
 
+// The status and the follow-up buttons belong to the chosen employee.
+if (list_updated('employee_id'))
+    $Ajax->activate('_page_body');
+
 $employee_transfer_task_message = false;
 if (isset($_POST['CreateTransferTask']) || isset($_POST['CompleteTransferTask'])) {
     if ($_POST['employee_id'] == '' || $_POST['employee_id'] == ALL_TEXT) {
@@ -323,7 +327,7 @@ hrm_log_restricted_employee_projection('employee_transfer_selector');
 
 start_form();
 start_table(TABLESTYLE2);
-employees_list_row(_('Employee:'), 'employee_id', null, false, false, false, false,
+employees_list_row(_('Employee:'), 'employee_id', null, false, true, false, false,
     array('format' => 'employee_transfer_authoritative_employee_list',
     'employee_name_batch' => array('as_of' => $employee_transfer_selector_as_of, 'target' => 'employee_transfer_selector_name_batch')));
 departments_list_row(_('New Department:'), 'new_department_id');

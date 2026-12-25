@@ -90,6 +90,8 @@ page(_($help_context = 'Employee Separation / EOS'), false, false, '', $js);
 if (!isset($_POST['employee_id'])) $_POST['employee_id'] = '';
 if (!isset($_POST['separation_date'])) $_POST['separation_date'] = Today();
 if (!isset($_POST['is_resignation'])) $_POST['is_resignation'] = 0;
+// The status and the follow-up buttons belong to the chosen employee.
+if (list_updated('employee_id')) $Ajax->activate('_page_body');
 $eos_amount = 0; $eos_preview_available = false;
 if (isset($_POST['Calculate'])) {
     if ($_POST['employee_id'] == '' || $_POST['employee_id'] == ALL_TEXT) { display_error(_('Employee is required.')); set_focus('employee_id'); }

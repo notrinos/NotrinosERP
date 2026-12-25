@@ -241,6 +241,26 @@ function hrm_hire_payload_active_key($company = null, $allow_create = false)
 }
 
 /**
+ * The key for a new staged Hire. The first Hire of a company creates it. A missing key is never replaced while a staged
+ * payload still needs it, because that payload could not be read any more.
+ *
+ * @param int $company
+ * @return array|false
+ */
+function hrm_hire_payload_staging_key($company)
+{
+    $key = hrm_hire_payload_active_key($company, false);
+    if ($key !== false)
+        return $key;
+    $result = db_query("SELECT COUNT(*) FROM ".TB_PREF."hrm_lifecycle_hire_payloads WHERE payload_ciphertext IS NOT NULL",
+        'could not check staged Employee Hire payloads');
+    $row = $result ? db_fetch_row($result) : false;
+    if (!$row || (int)$row[0] !== 0)
+        return false;
+    return hrm_hire_payload_active_key($company, true);
+}
+
+/**
  * Remove only the exact generation-1 keyring created by this request.
  * Caller must first prove no Hire payload row depends on it.
  *
@@ -503,7 +523,7 @@ function stage_hrm_lifecycle_employee_hire_payload($payload, $effective_date, $i
     $company = function_exists('user_company') ? (int)user_company() : 0;
     $request_hash = $canonical_json === false ? false
         : hrm_lifecycle_hire_payload_request_hash($company, $effective_date, $canonical_json);
-    $key = hrm_hire_payload_active_key($company, false);
+    $key = hrm_hire_payload_staging_key($company);
     if ($effective_date === false || $idempotency_hash === false || $canonical === false || $canonical_json === false
         || $request_hash === false || $actor <= 0 || !current_user_has_access('SA_EMPLOYEE') || !is_array($key)
         || !isset($key['key_id'],$key['generation'],$key['key']))

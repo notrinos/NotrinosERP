@@ -171,13 +171,16 @@ final class HrmReportQueries
 	    $ded_col = payslip_has_column($table, 'total_deductions') ? 'total_deductions' : null;
 	    $net_col = payslip_has_column($table, 'net_salary') ? 'net_salary' : 'payable_amount';
 
+	    // A payslip counts for the department it was made for, also after a transfer.
+	    $department = payslip_has_column($table, 'department_id') ? 'IFNULL(p.department_id, e.department_id)' : 'e.department_id';
+
 	    $where = array(
 	        payslip_non_voided_condition($table, 'p'),
 			payslip_period_overlap_condition($table, $month_start, $month_end, 'p')
 	    );
 
 	    if ($department_id > 0)
-	        $where[] = "e.department_id = ".db_escape($department_id);
+	        $where[] = $department." = ".db_escape($department_id);
 
 	    $sql = "SELECT COALESCE(d.department_name, 'Unassigned') department_name,
 	        SUM(IFNULL(p.".$gross_col.",0)) gross_total,
@@ -185,7 +188,7 @@ final class HrmReportQueries
 	        SUM(IFNULL(p.".$net_col.",0)) net_total
 	        FROM ".TB_PREF.$table." p
 	        JOIN ".TB_PREF."employees e ON e.employee_id = p.$emp_col
-	        LEFT JOIN ".TB_PREF."departments d ON d.department_id = e.department_id
+	        LEFT JOIN ".TB_PREF."departments d ON d.department_id = ".$department."
 	        WHERE ".implode(' AND ', $where)."
 	        GROUP BY d.department_name
 	        ORDER BY d.department_name";

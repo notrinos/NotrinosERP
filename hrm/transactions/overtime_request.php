@@ -145,6 +145,9 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
         display_error(_('Reason is required.'));
         set_focus('reason');
     } else {
+        // The employee of a saved request does not change.
+        if ($selected_id != '' && ($edited_request = get_overtime_request($selected_id)))
+            $employee_id = $edited_request['employee_id'];
         // Check for duplicate request (pending/approved for same employee/date/type)
         $exclude_request_id = ($Mode == 'UPDATE_ITEM' && $selected_id != '') ? (int)$selected_id : null;
         if (overtime_request_duplicate_count($employee_id, $overtime_id, $date, $exclude_request_id) > 0) {
@@ -152,67 +155,19 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
             set_focus('employee_id');
         } else {
             if ($selected_id != '') {
-                update_overtime_request($selected_id, $overtime_id, $date, $hours, $reason);
-                display_notification(_('Overtime request has been updated.'));
+                $overtime_result = revise_pending_overtime_request($selected_id, $overtime_id, $date, $hours, $reason);
             } else {
                 begin_transaction();
-                $request_id = add_overtime_request($employee_id, $overtime_id, $date, $hours, $reason);
-
-                // Check if approval workflow is required for overtime requests
-                $overtime_draft_data = array(
-                    'request_id'  => $request_id,
-                    'employee_id' => $employee_id,
-                    'overtime_id' => $overtime_id,
-                    'date'        => $date,
-                    'date_sql'    => date2sql($date),
-                    'hours'       => $hours,
-                    'reason'      => $reason,
-                );
-
-                // Fetch names for display
-                $overtime_request_row = get_overtime_request($request_id);
-                if ($overtime_request_row) {
-                    $overtime_draft_data['employee_name'] = $overtime_request_row['employee_name'];
-                    $overtime_draft_data['overtime_name'] = $overtime_request_row['overtime_name'];
-                }
-
-                $approval_service = get_approval_workflow_service();
-                $approval_result = $approval_service->isApprovalRequired(
-                    ST_OVERTIME_REQUEST,
-                    $hours
-                ) ? $approval_service->submit(
-                    ST_OVERTIME_REQUEST,
-                    $overtime_draft_data,
-                    $hours,
-                    array('summary' => sprintf(_('Overtime: %s, %.1f hours'), $date, $hours))
-                ) : false;
-
-                if ($approval_result !== false && $approval_result['status'] === 'auto_approved') {
+                $overtime_result = submit_new_overtime_request($employee_id, $overtime_id, $date, $hours, $reason);
+                if ($overtime_result['ok'])
                     commit_transaction();
-                    display_notification(_('Overtime request has been created and automatically approved.'));
-                    $Mode = 'RESET';
-                } elseif ($approval_result !== false) {
-                    if ($approval_result['status'] === 'pending') {
-                        commit_transaction();
-                        display_notification(sprintf(
-                            _('Overtime request has been submitted for approval. Draft #%d, Reference: %s'),
-                            $approval_result['draft_id'],
-                            $approval_result['reference']
-                        ));
-                    } else {
-                        cancel_transaction();
-                        display_error(_('Overtime approval submission failed. No overtime request was created.'));
-                    }
-                } else {
-                    if (execute_approved_overtime_request($overtime_draft_data, 0, 0) === false) {
-                        cancel_transaction();
-                        display_error(_('Overtime approval failed. No overtime request was created.'));
-                    } else {
-                        commit_transaction();
-                        display_notification(_('Overtime request has been created and auto-approved under the direct policy.'));
-                    }
-                }
+                else
+                    cancel_transaction();
             }
+            if ($overtime_result['ok'])
+                display_notification($overtime_result['message']);
+            else
+                display_error($overtime_result['message']);
             $Mode = 'RESET';
         }
     }

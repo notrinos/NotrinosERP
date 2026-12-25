@@ -165,7 +165,7 @@ function hrm_work_authorization_verify_current_version($authorization_id)
                 .db_escape($target['authorization_type']).','.db_escape($target['issuing_jurisdiction']).','
                 .db_escape($target['authorization_status']).','.db_escape($target['valid_from']).','
                 .($target['valid_to']===null?'NULL':db_escape($target['valid_to'])).','
-                .db_escape($target['masked_identifier']).','.db_escape($active_key['key_id']).','.db_escape($cipher)
+                .db_escape($target['masked_identifier']).','.db_escape($active_key['key_id']).',0x'.bin2hex($cipher)
                 .",'verified',UTC_TIMESTAMP(),".(int)$checker_id.','.(int)$target['employee_document_id']
                 .',1,'.(int)$checker_id.')';
             $ok = db_query($sql, 'could not append verified Work Authorization successor') !== false;

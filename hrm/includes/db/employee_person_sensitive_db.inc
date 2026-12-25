@@ -313,6 +313,36 @@ function hrm_person_sensitive_active_key($company = null, $allow_create = false)
 }
 
 /**
+ * The key for the first employee of a company. The installer creates no key, so the first hire does it. A missing key is
+ * never replaced once encrypted values are stored, because they could not be read any more.
+ *
+ * @param int|null $company
+ * @return array|false
+ */
+function hrm_person_sensitive_first_employee_key($company = null)
+{
+	if ($company === null)
+		$company = function_exists('user_company') ? (int)user_company() : 0;
+	$key = hrm_person_sensitive_active_key($company, false);
+	if ($key !== false)
+		return $key;
+	foreach (array('hrm_person_contacts', 'hrm_person_identifiers', 'hrm_person_bank_accounts', 'hrm_worker_profile_versions',
+		'hrm_work_authorizations', 'hrm_attribute_values') as $table) {
+		if (!db_table_exists($table))
+			continue;
+		$result = db_query("SELECT 1 FROM ".TB_PREF.$table." LIMIT 1", 'could not check for encrypted HRM values');
+		if (!$result || db_num_rows($result) !== 0) {
+			error_log('[HRM_SECURITY] person_sensitive_key_missing company='.(int)$company);
+			return false;
+		}
+	}
+	$key = hrm_person_sensitive_active_key($company, true);
+	if ($key !== false)
+		error_log('[HRM_SECURITY] person_sensitive_key_provisioned company='.(int)$company);
+	return $key;
+}
+
+/**
  * Return stable authenticated context for one encrypted field.
  *
  * @param int $person_id
@@ -822,7 +852,8 @@ function synchronize_hrm_person_sensitive_value(
 		return false;
 	$columns = 'person_id,'.$type_column.',value_ciphertext,masked_value,lookup_token,'
 		.'key_id,effective_from,effective_to,source,verification_status,created_by';
-	$values = (int)$person_id.','.db_escape($type).','.db_escape($ciphertext).','
+	// Binary data goes in as a hex literal, because db_escape() changes bytes that are not text.
+	$values = (int)$person_id.','.db_escape($type).',0x'.bin2hex($ciphertext).','
 		.db_escape($masked).','.db_escape($token).','.db_escape($active_key['key_id']).','
 		.($now === null ? 'NULL' : db_escape($now)).",NULL,"
 		.db_escape($source).",'unverified',".hrm_person_worker_actor_id();

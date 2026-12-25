@@ -697,21 +697,22 @@ function mark_loan_repayments_paid_by_payslip($employee_id, $from_date, $to_date
 }
 
 /**
- * SQL for the loan report pager, newest loan first.
+ * SQL for the loan report pager, newest loan first. The pager takes its columns in this order, so a field without a
+ * column comes last.
  *
  * @param string $employee_id One employee, or '' / ALL_TEXT for all
- * @return string SQL with loan_id, employee_label, employee_id, loan_type_name and the loan amounts and status
+ * @return string SQL with loan_id, employee_label, loan_type_name, the loan amounts, status and employee_id
  */
 function get_sql_for_loan_report($employee_id) {
 	$sql = "SELECT l.loan_id,
         CONCAT(l.employee_id, ' ', TRIM(CONCAT(COALESCE(e.first_name,''), ' ', COALESCE(e.last_name,'')))) employee_label,
-        l.employee_id,
         lt.loan_type_name,
         l.loan_date,
         l.loan_amount,
         l.outstanding_amount,
         l.installments,
-        l.status
+        l.status,
+        l.employee_id
     FROM ".TB_PREF."employee_loans l
     LEFT JOIN ".TB_PREF."loan_types lt ON lt.loan_type_id = l.loan_type_id
     LEFT JOIN ".TB_PREF."employees e ON e.employee_id = l.employee_id

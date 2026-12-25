@@ -80,6 +80,12 @@ if (!isset($_POST['new_work_location_id'])) $_POST['new_work_location_id'] = 0;
 if (!isset($_POST['new_manager_employee_id'])) $_POST['new_manager_employee_id'] = '';
 if (!isset($_POST['effective_date'])) $_POST['effective_date'] = Today();
 
+// Another employee starts from their own position and grade.
+if (list_updated('employee_id')) {
+    $_POST['new_position_id'] = $_POST['new_grade_id'] = 0;
+    $Ajax->activate('_page_body');
+}
+
 $snapshot = get_hrm_lifecycle_employee_promotion_browser_snapshot($_POST['employee_id']);
 if (!isset($_POST['Process']) && is_array($snapshot)) {
     if ((int)$_POST['new_position_id'] <= 0) $_POST['new_position_id'] = (int)$snapshot['position_id'];

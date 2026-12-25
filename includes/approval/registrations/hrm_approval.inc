@@ -1063,6 +1063,19 @@ function overtime_draft_sql_date($draft_data) {
 }
 
 /**
+ * Whether the reason of an overtime approval is that of the request. The request stores quotes and ampersands as HTML
+ * entities, the approval holds plain text.
+ *
+ * @param array $draft_data Approval draft
+ * @param array $request Stored request
+ * @return bool
+ */
+function overtime_draft_reason_matches($draft_data, $request) {
+    return isset($draft_data['reason']) && html_entity_decode((string)$draft_data['reason'], ENT_QUOTES, 'UTF-8')
+        === html_entity_decode((string)$request['reason'], ENT_QUOTES, 'UTF-8');
+}
+
+/**
  * Execute an approved Overtime Request draft.
  *
  * HRM-TIM-002 records immutable request-approval custody. Request approval
@@ -1085,7 +1098,7 @@ function execute_approved_overtime_request($draft_data, $reserved_trans_no, $dra
         || !isset($draft_data['overtime_id']) || (int)$draft_data['overtime_id'] !== (int)$request['overtime_id']
         || $draft_date !== (string)$request['date'] || !isset($draft_data['hours'])
         || abs((float)$draft_data['hours'] - (float)$request['hours']) > 0.000001
-        || !isset($draft_data['reason']) || (string)$draft_data['reason'] !== (string)$request['reason']) {
+        || !overtime_draft_reason_matches($draft_data, $request)) {
         cancel_transaction(); return false;
     }
     $GLOBALS['hrm_tim_002_overtime_approval_draft_id'] = (int)$draft_id;
@@ -1179,8 +1192,7 @@ function transition_overtime_request_approval_terminal(
 		|| abs(
 			(float)$draft_data['hours'] - (float)$request['hours']
 		) > 0.000001
-		|| !isset($draft_data['reason'])
-		|| (string)$draft_data['reason'] !== (string)$request['reason']
+		|| !overtime_draft_reason_matches($draft_data, $request)
 	) {
 		cancel_transaction();
 		return false;
@@ -1292,6 +1304,110 @@ function cancel_overtime_request_draft($draft_data, $draft_id, $comments)
 		'approval_submitter_cancellation_terminal',
 		'cancelled'
 	);
+}
+
+/**
+ * Create an overtime request and send it for approval, or approve it at once when no approval is required.
+ *
+ * The caller owns the transaction, commits it when 'ok' is true and cancels it otherwise.
+ *
+ * @param string $employee_id Employee
+ * @param int $overtime_id Overtime type
+ * @param string $date Date (user date format)
+ * @param float $hours Requested hours
+ * @param string $reason Reason, as plain text
+ * @return array 'ok' (bool), 'message' (string) and 'request_id' (int)
+ */
+function submit_new_overtime_request($employee_id, $overtime_id, $date, $hours, $reason) {
+	$request_id = add_overtime_request($employee_id, $overtime_id, $date, $hours, $reason);
+	$request = get_overtime_request($request_id);
+	if (!$request)
+		return array('ok' => false, 'message' => _('Overtime approval submission failed. No overtime request was created.'), 'request_id' => 0);
+
+	$draft_data = array(
+		'request_id'    => $request_id,
+		'employee_id'   => $employee_id,
+		'overtime_id'   => (int)$overtime_id,
+		'date'          => $date,
+		'date_sql'      => date2sql($date),
+		'hours'         => $hours,
+		'reason'        => $reason,
+		'employee_name' => $request['employee_name'],
+		'overtime_name' => $request['overtime_name'],
+	);
+	$approval = get_approval_workflow_service();
+	if (!$approval->isApprovalRequired(ST_OVERTIME_REQUEST, $hours)) {
+		$approved = execute_approved_overtime_request($draft_data, 0, 0) !== false;
+		return array('ok' => $approved, 'request_id' => $request_id, 'message' => $approved
+			? _('Overtime request has been created and auto-approved under the direct policy.')
+			: _('Overtime approval failed. No overtime request was created.'));
+	}
+
+	$result = $approval->submit(ST_OVERTIME_REQUEST, $draft_data, $hours,
+		array('summary' => sprintf(_('Overtime: %s, %.1f hours'), $date, $hours)));
+	if ($result['status'] === 'auto_approved')
+		return array('ok' => true, 'request_id' => $request_id, 'message' => _('Overtime request has been created and automatically approved.'));
+	if ($result['status'] === 'pending')
+		return array('ok' => true, 'request_id' => $request_id, 'message' => sprintf(
+			_('Overtime request has been submitted for approval. Draft #%d, Reference: %s'), $result['draft_id'], $result['reference']));
+
+	return array('ok' => false, 'request_id' => 0, 'message' => _('Overtime approval submission failed. No overtime request was created.'));
+}
+
+/**
+ * Change a pending overtime request.
+ *
+ * The approver decides about the values that were sent. A request that waits for approval is therefore cancelled and
+ * sent again with the new values. An old request that was never sent is only corrected.
+ *
+ * @param int $request_id Pending request
+ * @param int $overtime_id Overtime type
+ * @param string $date Date (user date format)
+ * @param float $hours Requested hours
+ * @param string $reason Reason, as plain text
+ * @return array 'ok' (bool) and 'message' (string)
+ */
+function revise_pending_overtime_request($request_id, $overtime_id, $date, $hours, $reason) {
+	$refused = array('ok' => false, 'message' => _('Only pending overtime requests can be changed.'));
+	$request = get_overtime_request($request_id);
+	if (!$request || (int)$request['status'] !== 0)
+		return $refused;
+
+	$draft = find_approval_draft_for_hrm_request(ST_OVERTIME_REQUEST, (int)$request_id);
+	begin_transaction();
+	if (!$draft) {
+		$request = get_overtime_request_for_update($request_id);
+		if (!$request || (int)$request['status'] !== 0
+			|| find_approval_draft_for_hrm_request(ST_OVERTIME_REQUEST, (int)$request_id)) {
+			cancel_transaction();
+			return $refused;
+		}
+		update_overtime_request($request_id, $overtime_id, $date, $hours, $reason);
+		commit_transaction();
+		return array('ok' => true, 'message' => _('Overtime request has been updated.'));
+	}
+	if ((int)$request['overtime_id'] === (int)$overtime_id && (string)$request['date'] === date2sql($date)
+		&& abs((float)$request['hours'] - (float)$hours) < 0.000001
+		&& html_entity_decode((string)$request['reason'], ENT_QUOTES, 'UTF-8') === $reason) {
+		cancel_transaction();
+		return array('ok' => true, 'message' => _('The overtime request was not changed. It still waits for approval.'));
+	}
+
+	// The workflow locks the approval before the request, as an approver does, and checks that both are still pending.
+	$cancelled = get_approval_workflow_service()->cancel((int)$draft['draft_id'], _('Replaced by a changed overtime request.'));
+	if (!isset($cancelled['status']) || $cancelled['status'] !== 'cancelled') {
+		cancel_transaction();
+		return array('ok' => false, 'message' => isset($cancelled['message']) ? $cancelled['message']
+			: _('The overtime request could not be changed.'));
+	}
+	$result = submit_new_overtime_request($request['employee_id'], $overtime_id, $date, $hours, $reason);
+	if (!$result['ok']) {
+		cancel_transaction();
+		return array('ok' => false, 'message' => _('The changed overtime request could not be sent for approval. The original request still waits for approval.'));
+	}
+	commit_transaction();
+	return array('ok' => true, 'message' => sprintf(_('Overtime request #%d was cancelled and replaced by #%d.'), $request_id, $result['request_id'])
+		.' '.$result['message']);
 }
 
 /**
