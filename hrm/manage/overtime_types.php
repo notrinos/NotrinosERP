@@ -28,10 +28,10 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
         set_focus('pay_rate');
     } else {
         if ($selected_id != '') {
-            update_overtime_type($selected_id, $_POST['overtime_name'], input_num('pay_rate'));
+            update_overtime_type($selected_id, $_POST['overtime_name'], input_num('pay_rate'), check_value('inactive') ? 1 : 0);
             display_notification(_('Selected overtime type has been updated.'));
         } else {
-            add_overtime_type($_POST['overtime_name'], input_num('pay_rate'));
+            add_overtime_type($_POST['overtime_name'], input_num('pay_rate'), check_value('inactive') ? 1 : 0);
             display_notification(_('New overtime type has been added.'));
         }
         $Mode = 'RESET';
@@ -39,8 +39,10 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 }
 
 if ($Mode == 'Delete') {
-    delete_overtime_type($selected_id);
-    display_notification(_('Selected overtime type has been deleted.'));
+    if (delete_overtime_type($selected_id))
+        display_notification(_('Selected overtime type has been deleted.'));
+    else
+        display_error(_('This overtime type cannot be deleted because it is in use. Mark it as inactive instead.'));
     $Mode = 'RESET';
 }
 
@@ -49,12 +51,13 @@ if ($Mode == 'RESET') {
     $_POST['selected_id'] = '';
     $_POST['overtime_name'] = '';
     $_POST['pay_rate'] = 1;
+    $_POST['inactive'] = 0;
 }
 
 start_form();
 
 start_table(TABLESTYLE, "width='60%'");
-$th = array(_('ID'), _('Overtime Type'), _('Pay Rate Multiplier'), '', '');
+$th = array(_('ID'), _('Overtime Type'), _('Pay Rate Multiplier'), _('Inactive'), '', '');
 table_header($th);
 
 $result = get_overtime_types(true);
@@ -64,6 +67,7 @@ while ($row = db_fetch($result)) {
     label_cell($row['overtime_id']);
     label_cell($row['overtime_name']);
     amount_cell($row['pay_rate']);
+    label_cell($row['inactive'] ? _('Yes') : _('No'));
     edit_button_cell('Edit'.$row['overtime_id'], _('Edit'));
     delete_button_cell('Delete'.$row['overtime_id'], _('Delete'));
     end_row();
@@ -75,11 +79,13 @@ if ($selected_id != '' && $Mode == 'Edit') {
     $myrow = get_overtime_type($selected_id);
     $_POST['overtime_name'] = $myrow['overtime_name'];
     $_POST['pay_rate'] = qty_format($myrow['pay_rate']);
+    $_POST['inactive'] = $myrow['inactive'];
     hidden('selected_id', $selected_id);
 }
 
 text_row_ex(_('Overtime Type Name:'), 'overtime_name', 40, 100);
 amount_row(_('Pay Rate Multiplier:'), 'pay_rate');
+check_row(_('Inactive:'), 'inactive');
 
 end_table(1);
 submit_add_or_update_center($selected_id == '', '', 'both');

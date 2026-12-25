@@ -172,22 +172,34 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
                 display_error(_('This loan request is pending core approval and cannot be edited.'));
                 set_focus('selected_id');
             } else {
-                update_employee_loan(
-                    $selected_id,
-                    (int)$_POST['loan_type_id'],
-                    input_num('loan_amount'),
-                    $interest_rate,
-                    $installments,
-                    $installment_amount,
-                    $_POST['loan_date'],
-                    $_POST['first_repayment'],
-                    $_POST['notes']
-                );
-                display_notification(_('Loan request has been updated.'));
+                begin_transaction();
+                $edited_loan = get_employee_loan($selected_id);
+                $limit_refusal = $edited_loan
+                    ? loan_limit_refusal($edited_loan['employee_id'], (int)$_POST['loan_type_id'], (int)$selected_id)
+                    : _('Loan request was not found.');
+                if ($limit_refusal === '') {
+                    update_employee_loan(
+                        $selected_id,
+                        (int)$_POST['loan_type_id'],
+                        input_num('loan_amount'),
+                        $interest_rate,
+                        $installments,
+                        $installment_amount,
+                        $_POST['loan_date'],
+                        $_POST['first_repayment'],
+                        $_POST['notes']
+                    );
+                    commit_transaction();
+                    display_notification(_('Loan request has been updated.'));
+                } else {
+                    cancel_transaction();
+                    display_error($limit_refusal);
+                }
             }
         } else {
             begin_transaction();
-            $created_loan_id = add_employee_loan(
+            $limit_refusal = loan_limit_refusal($_POST['employee_id'], (int)$_POST['loan_type_id']);
+            $created_loan_id = $limit_refusal !== '' ? false : add_employee_loan(
                 $_POST['employee_id'],
                 (int)$_POST['loan_type_id'],
                 input_num('loan_amount'),
@@ -201,7 +213,8 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 
             if (!$created_loan_id) {
                 cancel_transaction();
-                display_error(_('Loan request was created but could not be submitted to core approval.'));
+                display_error($limit_refusal !== '' ? $limit_refusal
+                    : _('Loan request was created but could not be submitted to core approval.'));
             } else {
                 $approval_result = submit_employee_loan_for_core_approval($created_loan_id);
                 if (!$approval_result) {

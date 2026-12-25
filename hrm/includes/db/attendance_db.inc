@@ -334,6 +334,56 @@ function get_monthly_attendance($year, $month, $department_id = 0, $employee_id 
 }
 
 /**
+ * Holidays of a period by date.
+ *
+ * A closure without an end date is one day. A yearly closure repeats all its days from its first year on, also when it
+ * crosses into a new year. 29 February exists only in leap years.
+ *
+ * @param string $from_sql SQL date
+ * @param string $to_sql SQL date
+ * @return array SQL date => holiday name
+ */
+function get_holiday_dates($from_sql, $to_sql) {
+	$result = db_query("SELECT holiday_name, holiday_date, `to_date`, recurring FROM ".TB_PREF."holidays
+		WHERE holiday_date <= ".db_escape($to_sql)."
+		AND (recurring = 1 OR COALESCE(`to_date`, holiday_date) >= ".db_escape($from_sql).")
+		ORDER BY holiday_date, holiday_id", 'could not get holidays');
+
+	$dates = array();
+	while ($row = db_fetch_assoc($result)) {
+		$start = $row['holiday_date'];
+		$end = (string)$row['to_date'] > $start ? $row['to_date'] : $start;
+		$last = empty($row['recurring']) ? 0 : (int)substr($to_sql, 0, 4) - (int)substr($start, 0, 4);
+		$first = empty($row['recurring']) ? 0 : max(0, (int)substr($from_sql, 0, 4) - (int)substr($end, 0, 4));
+		for ($years = $first; $years <= $last; $years++) {
+			$day = holiday_date_after_years($start, $years, '03-01');
+			$until = min($to_sql, holiday_date_after_years($end, $years, '02-28'));
+			for ($date = new DateTime(max($from_sql, $day)); $date->format('Y-m-d') <= $until; $date->modify('+1 day'))
+				$dates[$date->format('Y-m-d')] = $row['holiday_name'];
+		}
+	}
+
+	return $dates;
+}
+
+/**
+ * The same day of a later year.
+ *
+ * @param string $date SQL date
+ * @param int $years
+ * @param string $leap_day Month and day to use for 29 February in other years
+ * @return string SQL date
+ */
+function holiday_date_after_years($date, $years, $leap_day) {
+	$year = (int)substr($date, 0, 4) + (int)$years;
+	$month_day = substr($date, 5, 5);
+	if ($month_day === '02-29' && !checkdate(2, 29, $year))
+		$month_day = $leap_day;
+
+	return sprintf('%04d-%s', $year, $month_day);
+}
+
+/**
  * Fetch holidays that fall within a given month.
  *
  * Returns an array keyed by day number.
@@ -344,26 +394,12 @@ function get_monthly_attendance($year, $month, $department_id = 0, $employee_id 
  */
 function get_month_holidays($year, $month) {
 	$from_sql = sprintf('%04d-%02d-01', (int)$year, (int)$month);
-	$days_in_month = (int)date('t', strtotime($from_sql));
-	$to_sql = sprintf('%04d-%02d-%02d', (int)$year, (int)$month, $days_in_month);
+	$to_sql = date('Y-m-t', strtotime($from_sql));
 
 	$holidays = array();
+	foreach (get_holiday_dates($from_sql, $to_sql) as $date => $name)
+		$holidays[(int)substr($date, 8, 2)] = $name;
 
-	$sql = "SELECT * FROM ".TB_PREF."holidays
-		WHERE (holiday_date BETWEEN '".$from_sql."' AND '".$to_sql."')
-		   OR (`to_date` IS NOT NULL AND `to_date` >= '".$from_sql."' AND holiday_date <= '".$to_sql."')
-		   OR (recurring = 1 AND DATE_FORMAT(holiday_date, '%m-%d') BETWEEN
-		       DATE_FORMAT('".$from_sql."', '%m-%d') AND DATE_FORMAT('".$to_sql."', '%m-%d'))";
-
-	$result = db_query($sql, 'could not get holidays');
-	while ($row = db_fetch($result)) {
-		$hstart = max(strtotime($from_sql), strtotime($row['holiday_date']));
-		$hend = !empty($row['to_date']) ? min(strtotime($to_sql), strtotime($row['to_date'])) : $hstart;
-		for ($ts = $hstart; $ts <= $hend; $ts += 86400) {
-			$d = (int)date('j', $ts);
-			$holidays[$d] = $row['holiday_name'];
-		}
-	}
 	return $holidays;
 }
 

@@ -13,8 +13,9 @@
 /**
  * Warranty Provision GL Integration.
  *
- * Handles automatic warranty provision accrual at delivery time and
- * release when warranty expires or claim is resolved.
+ * Handles automatic warranty provision accrual at delivery time. When the warranty
+ * expires or a claim is resolved, a user reviews the due provisions and posts the
+ * release (Notrinos\Inventory\WarrantyProvisionRelease). No release posts by itself.
  *
  * GL posting pattern:
  *   Accrual at delivery:
@@ -191,6 +192,18 @@ function warranty_provision_release_prefix($source_accrual)
 }
 
 /**
+ * SQL condition that leaves out a release whose journal entry was voided.
+ *
+ * @param string $alias Alias of the provision log in the query
+ * @return string
+ */
+function warranty_provision_log_is_current($alias)
+{
+    return 'NOT ('.$alias.".provision_type='release' AND ".$alias.'.trans_type='.ST_JOURNAL.' AND EXISTS (SELECT 1 FROM '
+        .TB_PREF.'gl_trans v WHERE v.counter='.$alias.'.gl_trans_id AND v.amount=0))';
+}
+
+/**
  * Release part or all of one accrual with exactly the pair that accrual was posted with.
  *
  * The accrual row is locked, must still carry live ledger value (a voided delivery has zeroed it),
@@ -222,7 +235,7 @@ function release_warranty_provision_for_accrual($trans_type, $trans_no, $date_, 
     $source = $rows ? db_fetch($rows) : false;
     $live = false;
     if ($source && $source['gl_trans_id']) {
-        $rows = db_query('SELECT amount FROM '.TB_PREF.'gl_trans WHERE counter='.(int)$source['gl_trans_id'].' FOR UPDATE');
+        $rows = db_query('SELECT * FROM '.TB_PREF.'gl_trans WHERE counter='.(int)$source['gl_trans_id'].' FOR UPDATE');
         $gl = $rows ? db_fetch($rows) : false;
         $live = $gl && (float)$gl['amount'] > 0;
     }
@@ -235,14 +248,20 @@ function release_warranty_provision_for_accrual($trans_type, $trans_no, $date_, 
         cancel_transaction(); return false;
     }
     $prefix = warranty_provision_release_prefix($source_accrual);
-    $rows = db_query('SELECT COALESCE(SUM(amount),0) AS released FROM '.TB_PREF.'warranty_provision_log'
-        ." WHERE provision_type='release' AND (notes=".db_escape($prefix).' OR notes LIKE '
-        .db_escape($prefix.'%').') FOR UPDATE');
+    $rows = db_query('SELECT COALESCE(SUM(l.amount),0) AS released FROM '.TB_PREF.'warranty_provision_log l'
+        ." WHERE l.provision_type='release' AND (l.notes=".db_escape($prefix).' OR l.notes LIKE '
+        .db_escape($prefix.'%').') AND '.warranty_provision_log_is_current('l').' FOR UPDATE');
     $released = $rows ? db_fetch($rows) : false;
     if (!$released || round2((float)$source['amount'] - (float)$released['released'] - (float)$amount, 6) < 0) {
         cancel_transaction(); return false;
     }
-    $origin = array('kind'=>'release', 'source_accrual'=>(int)$source_accrual, 'source_type'=>(int)$source['trans_type'],
+    // The accounts of the accrual, also after other accounts were chosen in the settings.
+    $rows = db_query('SELECT account FROM '.TB_PREF.'gl_trans WHERE type='.(int)$gl['type'].' AND type_no='.(int)$gl['type_no']
+        .' AND counter>'.(int)$gl['counter'].' AND amount='.db_escape(-$gl['amount']).' ORDER BY counter LIMIT 1');
+    $provision = $rows ? db_fetch($rows) : false;
+    if (!$provision) { cancel_transaction(); return false; }
+    $origin = array('accounts'=>array('expense'=>$gl['account'], 'provision'=>$provision['account']),
+        'kind'=>'release', 'source_accrual'=>(int)$source_accrual, 'source_type'=>(int)$source['trans_type'],
         'source_no'=>(int)$source['trans_no'], 'quantity'=>0);
     $done = post_warranty_provision_effect($trans_type, $trans_no, $date_, $stock_id, $customer_id, 'release',
         $amount, $serial_id, $batch_id, null, $prefix.($notes === '' ? '' : ' '.$notes),
@@ -357,11 +376,16 @@ function post_warranty_provision_effect($type, $number, $date, $stock, $customer
     $amount, $serial, $batch, $end, $notes, $dimension, $dimension2, $origin = null)
 {
     $config = get_warranty_provision_config();
+    // A provision that was built can be released after the feature was switched off, to the accounts it was built on.
+    $linked = is_array($origin) && isset($origin['accounts']);
+    if ($linked)
+        $config = array('enabled'=>true, 'expense_account'=>$origin['accounts']['expense'],
+            'provision_account'=>$origin['accounts']['provision']);
     if (!$config['enabled'] || !$config['expense_account'] || !$config['provision_account']
         || $config['expense_account'] === $config['provision_account']
         || !is_numeric($amount) || !is_finite((float)$amount) || $amount <= 0
         || !is_date($date) || !is_date_in_fiscalyear($date)) return false;
-    $amount = round2($amount, user_price_dec());
+    $amount = $linked ? (float)$amount : round2($amount, user_price_dec());
     if ($amount <= 0) return false;
     // DIM-INV-002: a classified effect records its evidence under the same outer transaction (and therefore
     // the same Dimension master locks) as its ledger rows and its log row. The write boundary reads the
@@ -427,7 +451,8 @@ function get_warranty_provision_log($customer_id = 0, $stock_id = '', $provision
 {
 	$sql = "SELECT wpl.*, sm.description AS item_description,
 			dm.name AS customer_name,
-			sn.serial_no, sb.batch_no
+			sn.serial_no, sb.batch_no,
+			" . warranty_provision_log_is_current('wpl') . " AS is_current
 		FROM " . TB_PREF . "warranty_provision_log wpl
 		LEFT JOIN " . TB_PREF . "stock_master sm ON wpl.stock_id = sm.stock_id
 		LEFT JOIN " . TB_PREF . "debtors_master dm ON wpl.customer_id = dm.debtor_no
@@ -464,10 +489,10 @@ function get_warranty_provision_balance($customer_id = 0)
 		-
 		COALESCE(SUM(CASE WHEN provision_type='release' THEN amount ELSE 0 END), 0)
 		AS balance
-		FROM " . TB_PREF . "warranty_provision_log";
+		FROM " . TB_PREF . "warranty_provision_log l WHERE " . warranty_provision_log_is_current('l');
 
 	if ($customer_id > 0)
-		$sql .= " WHERE customer_id = " . (int)$customer_id;
+		$sql .= " AND customer_id = " . (int)$customer_id;
 
 	$result = db_query($sql, 'could not get warranty provision balance');
 	$row = db_fetch($result);
@@ -488,6 +513,7 @@ function get_warranty_provision_summary_by_item()
 		- SUM(CASE WHEN wpl.provision_type='release' THEN wpl.amount ELSE 0 END) AS balance
 		FROM " . TB_PREF . "warranty_provision_log wpl
 		LEFT JOIN " . TB_PREF . "stock_master sm ON wpl.stock_id = sm.stock_id
+		WHERE " . warranty_provision_log_is_current('wpl') . "
 		GROUP BY wpl.stock_id
 		HAVING balance <> 0
 		ORDER BY balance DESC";
@@ -608,6 +634,16 @@ function reverse_delivery_warranty_provisions($trans_type, $trans_no)
         $rows = db_query('SELECT id FROM '.TB_PREF.'warranty_provision_log WHERE trans_type='.(int)$trans_type.' AND trans_no='.(int)$trans_no." AND provision_type='release' AND notes=".db_escape($notes).' FOR UPDATE');
         if (!$rows) { cancel_transaction(); return false; }
         if (db_fetch($rows)) continue;
+        // The release journal still stands, so the delivery cannot take the same provision back a second time.
+        $rows = db_query('SELECT l.trans_no FROM '.TB_PREF.'warranty_provision_log l WHERE l.trans_type='.ST_JOURNAL." AND l.provision_type='release' AND l.notes LIKE "
+            .db_escape(warranty_provision_release_prefix($entry['id']).'%').' AND '.warranty_provision_log_is_current('l').' FOR UPDATE');
+        if (!$rows) { cancel_transaction(); return false; }
+        if ($release = db_fetch($rows)) {
+            cancel_transaction();
+            if (function_exists('display_error'))
+                display_error(sprintf(_('The warranty provision of this delivery was released in journal entry %s. Void that entry first.'), $release['trans_no']));
+            return false;
+        }
         // A legacy log retains its original unknown coordinates/link. The
         // current delivery owner proves that all its GL has been zeroed.
         if (!add_warranty_provision_log($trans_type,$trans_no,$entry['stock_id'],

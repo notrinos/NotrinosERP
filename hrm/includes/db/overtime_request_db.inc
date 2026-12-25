@@ -10,6 +10,8 @@
     See the License here <http://www.gnu.org/licenses/gpl-3.0.html>.
 ***********************************************************************/
 
+require_once(__DIR__.'/overtime_type_db.inc');
+
 /**
  * Get overtime request by id.
  *
@@ -20,7 +22,7 @@ function get_overtime_request($request_id) {
     $sql = "SELECT r.*, ot.overtime_name,
         TRIM(CONCAT(COALESCE(e.first_name,''), ' ', COALESCE(e.last_name,''))) employee_name
         FROM ".TB_PREF."overtime_requests r
-        LEFT JOIN ".TB_PREF."overtime ot ON ot.overtime_id = r.overtime_id
+        LEFT JOIN ".TB_PREF.overtime_type_table()." ot ON ot.overtime_id = r.overtime_id
         LEFT JOIN ".TB_PREF."employees e ON e.employee_id = r.employee_id
         WHERE r.request_id = ".db_escape((int)$request_id);
     $result = db_query($sql, 'could not get overtime request');
@@ -70,7 +72,7 @@ function get_overtime_requests($status=null, $employee_id='', $from_date='', $to
     $sql = "SELECT r.*, ot.overtime_name,
         TRIM(CONCAT(COALESCE(e.first_name,''), ' ', COALESCE(e.last_name,''))) employee_name
         FROM ".TB_PREF."overtime_requests r
-        LEFT JOIN ".TB_PREF."overtime ot ON ot.overtime_id = r.overtime_id
+        LEFT JOIN ".TB_PREF.overtime_type_table()." ot ON ot.overtime_id = r.overtime_id
         LEFT JOIN ".TB_PREF."employees e ON e.employee_id = r.employee_id
         WHERE ".implode(' AND ', $where)."
         ORDER BY r.request_date DESC, r.request_id DESC";
@@ -276,7 +278,7 @@ function delete_overtime_request($request_id, $expected_status=null) {
  * @return string SQL with overtime_id and overtime_name
  */
 function get_sql_for_active_overtime_type_choices() {
-	return "SELECT overtime_id, overtime_name FROM ".TB_PREF."overtime WHERE !inactive";
+	return "SELECT overtime_id, overtime_name FROM ".TB_PREF.overtime_type_table()." WHERE !inactive";
 }
 
 /**

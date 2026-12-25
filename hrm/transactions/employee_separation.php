@@ -105,8 +105,9 @@ if (isset($_POST['Calculate'])) {
             $monthly_salary = get_employee_total_salary($_POST['employee_id'], $_POST['separation_date']);
             $years = employee_service_years(sql2date($employee['hire_date']), $_POST['separation_date']);
             $eos_amount = calculate_eos_amount($monthly_salary, $years, check_value('is_resignation') ? 1 : 0);
-            $eos_preview_available = true;
-            display_notification(_('EOS preview calculated for display only. The independent checker recalculates authoritative EOS at final approval; this preview is not stored in lifecycle or approval custody.'));
+            $eos_preview_available = $eos_amount !== false;
+            if ($eos_amount === false) display_error(get_eos_tier_conflict());
+            else display_notification(_('EOS preview calculated for display only. The independent checker recalculates authoritative EOS at final approval; this preview is not stored in lifecycle or approval custody.'));
         }
     }
 }
@@ -145,6 +146,7 @@ if (isset($_POST['Process'])) {
         if ($before['status'] === 'pending') $employee_separation_process_message = 'status_only';
         elseif ($before['status'] === 'blocked') { display_error(_('Another lifecycle request is already pending for this employee. No parallel Employee Separation request was created.')); $employee_separation_process_message = 'status_only'; }
         elseif ($before['status'] === 'inconsistent') { display_error(_('Employee Separation command/approval state is inconsistent. No separation was submitted or applied.')); $employee_separation_process_message = 'status_only'; }
+        elseif (($tier_conflict = get_eos_tier_conflict()) !== '') display_error($tier_conflict.' '._('No separation was submitted or applied.'));
         elseif (!hrm_lifecycle_separation_workflow_is_maker_checker()) display_error(_('Employee Separation approval workflow is not configured for independent maker/checker approval. No separation was submitted or applied.'));
         else {
             $idempotency_key = hrm_lifecycle_separation_browser_idempotency_key($_POST['employee_id']);

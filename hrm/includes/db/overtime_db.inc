@@ -10,25 +10,27 @@
 	See the License here <http://www.gnu.org/licenses/gpl-3.0.html>.
 ***********************************************************************/
 
+require_once(__DIR__.'/overtime_type_db.inc');
+
 function update_overtime($overtime_id, $overtime_name, $pay_rate) {
-	$sql = "UPDATE ".TB_PREF."overtime SET overtime_name = ".db_escape($overtime_name).", pay_rate = ".db_escape($pay_rate)." WHERE overtime_id = ".db_escape($overtime_id);
+	$sql = "UPDATE ".TB_PREF.overtime_type_table()." SET overtime_name = ".db_escape($overtime_name).", pay_rate = ".db_escape($pay_rate)." WHERE overtime_id = ".db_escape($overtime_id);
 	db_query($sql, 'could not update overtime record');
 }
 
 function add_overtime($overtime_name, $pay_rate) {
-	$sql = "INSERT INTO ".TB_PREF."overtime (overtime_name, pay_rate) VALUES (".db_escape($overtime_name).",".db_escape($pay_rate).")";
+	$sql = "INSERT INTO ".TB_PREF.overtime_type_table()." (overtime_name, pay_rate) VALUES (".db_escape($overtime_name).",".db_escape($pay_rate).")";
 	db_query($sql, 'could not add overtime data');
 }
 
 function get_overtime($overtime_id) {
-	$sql = "SELECT * FROM ".TB_PREF."overtime WHERE overtime_id = ".db_escape($overtime_id);
+	$sql = "SELECT * FROM ".TB_PREF.overtime_type_table()." WHERE overtime_id = ".db_escape($overtime_id);
 	$result = db_query($sql, 'could not get overtime record');
 
 	return db_fetch($result);
 }
 
 function get_all_overtime($all=false) {
-	$sql = "SELECT * FROM ".TB_PREF."overtime";
+	$sql = "SELECT * FROM ".TB_PREF.overtime_type_table();
 
 	if(!$all)
 		$sql .= " WHERE !inactive";

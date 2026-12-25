@@ -12,7 +12,7 @@
 
 /**
  * Warranty Provision Settings — configure GL accounts and rates for
- * automatic warranty provision accrual/release.
+ * automatic warranty provision accrual. A user posts the releases.
  *
  * Access: SA_TRACKINGSETTINGS
  */
@@ -99,7 +99,7 @@ label_row('', _('CR: Warranty Provision Account (Liability)'));
 label_row('', '');
 label_row(_('Amount:'), _('Item Cost x Quantity x Provision Rate (%)'));
 label_row('', '');
-label_row(_('On Expiry/Resolution:'), _('When warranty expires or claim is resolved, provision is released:'));
+label_row(_('On Expiry/Resolution:'), _('When the warranty expires or a claim is resolved, the provision is listed as due under Warranty Provision Inquiry. A user reviews the list and posts the release:'));
 label_row('', _('DR: Warranty Provision Account'));
 label_row('', _('CR: Warranty Expense Account'));
 

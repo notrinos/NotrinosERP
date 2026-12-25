@@ -132,7 +132,7 @@ while ($q && ($row = db_fetch_assoc($q))) {
 }
 end_table(1);
 
-display_note(_('Policy versions cannot be changed. To change a policy, create a new version with its own effective date. No statutory or local defaults are assumed.'));
+display_note(_('Policy versions cannot be changed. To change a policy, create a new version with its own effective date. It replaces the earlier versions from that day, and leave already used in the same cycle still counts. No statutory or local defaults are assumed.'));
 
 start_outer_table(TABLESTYLE2);
 table_section(1);
@@ -153,7 +153,7 @@ text_row_ex(_('Grade ID (optional):'), 'grade_id', 12, 12);
 text_row_ex(_('Assignment ID (optional):'), 'assignment_id', 12, 12);
 text_row_ex(_('Work Location ID (optional):'), 'work_location_id', 12, 12);
 date_row(_('Effective From:'), 'effective_from');
-date_row(_('Effective To (optional):'), 'effective_to');
+date_row(_('Effective To (optional):'), 'effective_to', null, null, 0, 0, 1001); // 1001: an empty end date stays empty
 text_row_ex(_('Priority Rank:'), 'priority_rank', 8, 8);
 
 table_section(2);

@@ -338,9 +338,9 @@ final class HrmReportQueries
 	 */
 	public static function get_overtime_report_rows($year, $from_month, $to_month, $employee_id, $department_id)
 	{
-	    $overtime_join = "LEFT JOIN ".TB_PREF."overtime ot ON ot.overtime_id = a.overtime_type_id";
-	    if (db_table_exists('overtime_types'))
-	        $overtime_join = "LEFT JOIN ".TB_PREF."overtime_types ot ON ot.overtime_id = a.overtime_type_id";
+	    global $path_to_root;
+	    include_once $path_to_root.'/hrm/includes/db/overtime_type_db.inc';
+	    $overtime_join = "LEFT JOIN ".TB_PREF.\overtime_type_table()." ot ON ot.overtime_id = a.overtime_type_id";
 
 	    $where = array(
 	        'YEAR(a.date) = '.db_escape($year),

@@ -3763,25 +3763,13 @@ function _payroll_is_working_day($dow) {
  * @return bool
  */
 function _payroll_is_holiday($sql_date) {
-    static $holiday_cache = array();
-
-    if (isset($holiday_cache[$sql_date]))
-        return $holiday_cache[$sql_date];
+    static $holidays_of_year = array();
 
     $year = substr($sql_date, 0, 4);
-    $month_day = substr($sql_date, 5, 5);
+    if (!isset($holidays_of_year[$year]))
+        $holidays_of_year[$year] = get_holiday_dates($year.'-01-01', $year.'-12-31');
 
-    $sql = "SELECT holiday_id
-        FROM ".TB_PREF."holidays
-        WHERE (
-            (holiday_date <= ".db_escape($sql_date)." AND (`to_date` IS NULL OR `to_date` >= ".db_escape($sql_date)."))
-            OR (recurring = 1 AND DATE_FORMAT(holiday_date, '%m-%d') = ".db_escape($month_day).")
-        )
-        LIMIT 1";
-    $result = db_query($sql, 'Could not check holiday');
-
-    $holiday_cache[$sql_date] = db_num_rows($result) > 0;
-    return $holiday_cache[$sql_date];
+    return isset($holidays_of_year[$year][$sql_date]);
 }
 
 /**

@@ -70,6 +70,17 @@ function execute_approved_journal_entry($draft_data, $reserved_trans_no, $draft_
 	include_once($path_to_root . '/includes/ui/items_cart.inc');
 	include_once($path_to_root . '/gl/includes/gl_db.inc');
 
+	// A warranty provision release is checked and posted by its own writer, which also keeps the provision log.
+	if (isset($draft_data['warranty_provision_release'])) {
+		include_once($path_to_root . '/inventory/includes/db/warranty_provision_db.inc');
+		$release = $draft_data['warranty_provision_release'];
+		$posted = \Notrinos\Inventory\WarrantyProvisionRelease::post($release['picked'], sql2date($release['date']),
+			$draft_data['memo_'], $draft_data['reference']);
+		if ($posted['error'] !== '')
+			display_error($posted['error']);
+		return $posted['trans_no'] ?: false;
+	}
+
 	$cart = restore_items_cart_from_data($draft_data);
 
 	// Set reference from draft data

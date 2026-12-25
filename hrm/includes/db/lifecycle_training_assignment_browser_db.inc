@@ -160,3 +160,36 @@ function get_hrm_lifecycle_employee_training_assignment_browser_status($employee
         return array('status'=>'inconsistent','own'=>false);
     return array('status'=>$status,'own'=>true);
 }
+
+/**
+ * Explain why a training assignment was not sent, from the conditions that the user or HR can correct.
+ *
+ * @param string $employee_id
+ * @param string $training_date SQL date
+ * @return string Empty when none of these conditions is the reason
+ */
+function get_hrm_lifecycle_training_assignment_refusal($employee_id, $training_date)
+{
+    if (!hrm_lifecycle_training_assignment_workflow_is_maker_checker())
+        return _('No approval rule is set up for training assignments. It needs an active level with a role and no amount limit, and another user must approve.');
+    $employee_id = hrm_lifecycle_training_assignment_browser_employee_id($employee_id);
+    $binding = $employee_id === false ? false : get_hrm_person_worker_binding($employee_id, false);
+    $employment = $binding && empty($binding['retired_at']) ? get_hrm_legacy_current_employment((int)$binding['employee_number'], false) : false;
+    $assignment = $employment ? get_hrm_legacy_current_assignment((int)$binding['employee_number'], false) : false;
+    if (!$employment || !$assignment)
+        return _('This employee has no current employment and assignment in the People records. Run the employee sync first.');
+    $starts = array_filter(array((string)$employment['start_date'], (string)$assignment['effective_from']));
+    $ends = array_filter(array((string)$employment['end_date'], (string)$assignment['effective_to']));
+    if ($starts && strcmp($training_date, max($starts)) < 0)
+        return sprintf(_('The training date is before the current employment or assignment of this employee starts on %s.'), sql2date(max($starts)));
+    if ($ends && strcmp($training_date, min($ends)) > 0)
+        return sprintf(_('The training date is after the current employment or assignment of this employee ends on %s.'), sql2date(min($ends)));
+    $result = db_query("SELECT department_id,position_id,grade_id,inactive,released_date FROM ".TB_PREF."employees WHERE employee_id=".db_escape($employee_id), 'could not read the employee');
+    $employee = $result ? db_fetch_assoc($result) : false;
+    if (!$employee || (int)$employee['inactive'] !== 0 || !empty($employee['released_date']))
+        return _('This employee is inactive or has left.');
+    if ((int)$employee['department_id'] !== (int)$assignment['legacy_department_id'] || (int)$employee['position_id'] !== (int)$assignment['legacy_position_id']
+        || (int)$employee['grade_id'] !== (int)$assignment['legacy_grade_id'])
+        return _('The department, position or grade of this employee differs from the current assignment. Run the employee sync first.');
+    return '';
+}

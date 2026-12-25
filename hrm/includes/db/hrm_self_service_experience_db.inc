@@ -37,8 +37,9 @@ function hrm_ess_002_self_leave($as_of=null){
 	while($row=db_fetch_assoc($q)){
 		$error=null;
 		$p=hrm_lve_001_projection((int)$row['entitlement_id'],$c['as_of'],$error);
-		if($p===false)return false;
-		$out[]=array('leave_id'=>$row['leave_id'],'unit_code'=>$row['unit_code'],'available_units'=>isset($p['available_units'])?$p['available_units']:'0',
+		$available=$p===false?false:hrm_lve_001_available_units((int)$row['entitlement_id'],$c['as_of'],$error);
+		if($available===false)return false;
+		$out[]=array('leave_id'=>$row['leave_id'],'unit_code'=>$row['unit_code'],'available_units'=>$available,
 			'reserved_units'=>isset($p['reserved_units'])?$p['reserved_units']:'0','consumed_units'=>isset($p['consumed_units'])?$p['consumed_units']:'0',
 			'accrued_units'=>isset($p['accrued_units'])?$p['accrued_units']:'0','cycle_start'=>$row['cycle_start'],'cycle_end'=>$row['cycle_end']);
 	}

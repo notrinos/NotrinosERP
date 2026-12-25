@@ -164,7 +164,7 @@ function hrm_lve_001_policy_for_scope(array $s,$leave_id,$date,&$error=null){
    '(effective_to IS NULL OR effective_to>='.db_escape($date).')','(employment_type IS NULL OR employment_type='.$employment_type
    .')','(grade_id IS NULL OR grade_id='.$grade_id.')','(assignment_id IS NULL OR assignment_id='.(int)$s['assignment_id']
    .')','(work_location_id IS NULL OR work_location_id='.$work_location_id.')');
- $q=db_query('SELECT * FROM '.TB_PREF.'hrm_leave_policy_versions WHERE '.implode(' AND ',$where).' ORDER BY priority_rank DESC,effective_from DESC,policy_version_id DESC LIMIT 8');$rows=array();while($q&&$r=db_fetch_assoc($q))$rows[]=$r;return hrm_lve_001_resolve_policy_candidates($rows,$error);
+ $q=db_query('SELECT * FROM '.TB_PREF.'hrm_leave_policy_versions WHERE '.implode(' AND ',$where).' ORDER BY priority_rank DESC,effective_from DESC,policy_version_id DESC');$rows=array();while($q&&$r=db_fetch_assoc($q))$rows[]=$r;return hrm_lve_001_resolve_policy_candidates($rows,$error);
 }
 function hrm_lve_001_fiscal_bounds($date,&$error=null){
 	$error=null;
@@ -305,6 +305,55 @@ function hrm_lve_001_projection($entitlement_id,$as_of,&$error=null){
 	$m=array();
 	while($r=db_fetch_assoc($q))$m[]=$r;
 	return hrm_lve_001_project_movements($m,6,$error);
+}
+/**
+ * What the other versions of the same policy used in the same leave cycle, up to a date.
+ *
+ * Every version has its own entitlement with a full grant, but an employee has one allowance per cycle.
+ *
+ * @param int $entitlement_id Entitlement of the version that applies
+ * @param string $as_of SQL date
+ * @param string|null $error Reason of a failure
+ * @return array|false reserved, consumed and net: the units that reduce what this entitlement still allows
+ */
+function hrm_lve_001_other_version_use($entitlement_id,$as_of,&$error=null){
+	$error=null;
+	$q=db_query('SELECT o.entitlement_id FROM '.TB_PREF.'hrm_leave_entitlements e INNER JOIN '.TB_PREF.'hrm_leave_policy_versions p ON p.policy_version_id=e.policy_version_id INNER JOIN '
+		.TB_PREF.'hrm_leave_entitlements o ON o.worker_id=e.worker_id AND o.assignment_id=e.assignment_id AND o.leave_id=e.leave_id AND o.cycle_start=e.cycle_start AND o.unit_code=e.unit_code AND o.entitlement_id<>e.entitlement_id INNER JOIN '
+		.TB_PREF.'hrm_leave_policy_versions v ON v.policy_version_id=o.policy_version_id AND v.legal_entity_id=p.legal_entity_id AND v.policy_code=p.policy_code WHERE e.entitlement_id='.(int)$entitlement_id);
+	if(!$q){
+		$error='other_version_use_unreadable';
+		return false;
+	}
+	$use=array('reserved'=>0.0,'consumed'=>0.0,'net'=>0.0);
+	while($r=db_fetch_assoc($q)){
+		$p=hrm_lve_001_projection((int)$r['entitlement_id'],$as_of,$error);
+		if($p===false)return false;
+		$g=db_query('SELECT COALESCE(SUM(units),0) granted FROM '.TB_PREF.'hrm_leave_movements WHERE entitlement_id='.(int)$r['entitlement_id']
+			.' AND effective_date<='.db_escape($as_of).' AND movement_kind IN (\'grant\',\'accrual\')');
+		$granted=$g?db_fetch_assoc($g):false;
+		if(!$granted){
+			$error='other_version_use_unreadable';
+			return false;
+		}
+		$use['reserved']+=(float)$p['reserved_units'];
+		$use['consumed']+=(float)$p['consumed_units'];
+		$use['net']+=(float)$granted['granted']-(float)$p['available_units'];
+	}
+	$use['net']=max(0.0,$use['net']);
+	return $use;
+}
+/** Units that an entitlement still allows on a date, less what other versions of its policy used in the whole cycle. */
+function hrm_lve_001_available_units($entitlement_id,$as_of,&$error=null){
+	$p=hrm_lve_001_projection($entitlement_id,$as_of,$error);
+	$q=$p===false?false:db_query('SELECT cycle_end FROM '.TB_PREF.'hrm_leave_entitlements WHERE entitlement_id='.(int)$entitlement_id);
+	$e=$q?db_fetch_assoc($q):false;
+	$use=$e?hrm_lve_001_other_version_use($entitlement_id,$e['cycle_end'],$error):false;
+	if($use===false){
+		if($error===null)$error='entitlement_missing';
+		return false;
+	}
+	return hrm_lve_001_decimal((float)$p['available_units']-$use['net'],6);
 }
 function hrm_lve_001_persist_projection($entitlement_id,$as_of,&$error=null){
 	$p=hrm_lve_001_projection($entitlement_id,$as_of,$error);
@@ -450,8 +499,8 @@ function hrm_lve_001_reserve_request($request_id,&$error=null){
  }
  foreach($required as $eid=>$need){
    $seg=$last[$eid];
-   $proj=hrm_lve_001_projection($eid,$seg['date'],$error);
-   if($proj===false||!hrm_lve_001_can_consume($proj['available_units'],$seg['policy']['negative_balance_limit_units'],$need,
+   $available=hrm_lve_001_available_units($eid,$seg['date'],$error);
+   if($available===false||!hrm_lve_001_can_consume($available,$seg['policy']['negative_balance_limit_units'],$need,
      $error)){
      cancel_transaction();
      if($error===null)$error='insufficient_governed_leave_balance';
@@ -731,9 +780,11 @@ function hrm_lve_001_sync_legacy_projection($employee_id,$leave_id,$fiscal_year,
 	}
 	$p=hrm_lve_001_projection((int)$e['entitlement_id'],$as_of,$error);
 	if($p===false)return false;
-	$taken=$p['consumed_units'];
-	$pending=$p['reserved_units'];
-	$entitled=(float)$p['available_units']+(float)$pending+(float)$taken;
+	$use=hrm_lve_001_other_version_use((int)$e['entitlement_id'],$as_of,$error);
+	if($use===false)return false;
+	$taken=(float)$p['consumed_units']+$use['consumed'];
+	$pending=(float)$p['reserved_units']+$use['reserved'];
+	$entitled=(float)$p['available_units']-$use['net']+$pending+$taken;
 	$carried=$p['carried_units'];
 	$adjusted=0;
 	return hrm_lve_001_with_projection_write(function()use($employee_id,$leave_id,$fiscal_year,$entitled,$carried,$taken,$pending,
@@ -770,9 +821,9 @@ function hrm_lve_001_append_adjustment($entitlement_id,$kind,$units,$reason_sha2
 		$error='adjustment_kind_invalid';
 		return false;
 	}
-	$proj=hrm_lve_001_projection($entitlement_id,date('Y-m-d'),$error);
-	if($proj===false)return false;
-	if(in_array($kind,array('donation_out','cashout'),true)&&!hrm_lve_001_can_consume($proj['available_units'],$r['negative_balance_limit_units'],
+	$available=hrm_lve_001_available_units($entitlement_id,date('Y-m-d'),$error);
+	if($available===false)return false;
+	if(in_array($kind,array('donation_out','cashout'),true)&&!hrm_lve_001_can_consume($available,$r['negative_balance_limit_units'],
 		$units,$error)){
 		$error='insufficient_governed_leave_balance';
 		return false;
@@ -933,8 +984,8 @@ function hrm_lve_001_donate($from_entitlement_id,$to_entitlement_id,$units,$evid
 		$error='donation_scope_mismatch';
 		return false;
 	}
-	$p=hrm_lve_001_projection((int)$from_entitlement_id,date('Y-m-d'),$error);
-	if($p===false||!hrm_lve_001_can_consume($p['available_units'],$rows[0]['negative_balance_limit_units'],$units,$error)){
+	$available=hrm_lve_001_available_units((int)$from_entitlement_id,date('Y-m-d'),$error);
+	if($available===false||!hrm_lve_001_can_consume($available,$rows[0]['negative_balance_limit_units'],$units,$error)){
 		cancel_transaction();
 		if($error===null)$error='insufficient_governed_leave_balance';
 		return false;

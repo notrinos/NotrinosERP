@@ -37,19 +37,19 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
         $holiday_data = array(
             'holiday_name' => $_POST['holiday_name'],
             'holiday_date' => date2sql($_POST['holiday_date']),
-            'to_date' => $to_date !== null ? date2sql($to_date) : '',
+            'to_date' => $to_date !== null ? date2sql($to_date) : null,
             'recurring' => check_value('recurring') ? 1 : 0,
             'is_paid' => check_value('is_paid') ? 1 : 0,
             'description' => $_POST['description'],
         );
-        if ($selected_id != '') {
-            holidays_entity::modify($selected_id, $holiday_data);
-            display_notification(_('Holiday has been updated.'));
-        } else {
-            holidays_entity::create($holiday_data);
-            display_notification(_('Holiday has been added.'));
-        }
-        $Mode = 'RESET';
+        $holiday_saved = $selected_id != ''
+            ? holidays_entity::modify($selected_id, $holiday_data)
+            : holidays_entity::create($holiday_data);
+        if ($holiday_saved) {
+            display_notification($selected_id != '' ? _('Holiday has been updated.') : _('Holiday has been added.'));
+            $Mode = 'RESET';
+        } else
+            display_error(_('The holiday was not saved.'));
     }
 }
 
@@ -106,7 +106,7 @@ if ($selected_id != '' && $Mode == 'Edit') {
 
 text_row_ex(_('Holiday Name:'), 'holiday_name', 50, 100);
 date_row(_('Holiday Date:'), 'holiday_date');
-date_row(_('To Date (optional):'), 'to_date');
+date_row(_('To Date (optional):'), 'to_date', null, null, 0, 0, 1001); // 1001: an empty end date stays empty
 check_row(_('Recurring yearly:'), 'recurring');
 check_row(_('Paid holiday:'), 'is_paid');
 textarea_row(_('Description:'), 'description', null, 50, 3);

@@ -92,13 +92,23 @@ function get_overtime_types($all=false) {
 }
 
 /**
- * Delete overtime type.
+ * Delete an overtime type that no request or attendance record uses.
  *
  * @param int $overtime_id
- * @return bool
+ * @return bool False when the type is used or retained
  */
 function delete_overtime_type($overtime_id) {
+    global $path_to_root;
+
+    foreach (array('overtime_requests' => 'overtime_id', 'attendance' => 'overtime_type_id') as $table => $column)
+        if (check_empty_result("SELECT COUNT(*) FROM ".TB_PREF.$table." WHERE ".$column." = ".db_escape((int)$overtime_id)))
+            return false;
+
     $table = overtime_type_table();
+    if ($table === 'overtime') {
+        include_once($path_to_root.'/hrm/includes/db/overtime_db.inc');
+        return delete_overtime((int)$overtime_id);
+    }
     $sql = "DELETE FROM ".TB_PREF.$table." WHERE overtime_id = ".db_escape((int)$overtime_id);
 
     return (bool)db_query($sql, 'could not delete overtime type');

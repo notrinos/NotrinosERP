@@ -2239,6 +2239,8 @@ function execute_approved_loan_request($draft_data, $reserved_trans_no, $draft_i
 
 	begin_transaction();
 
+	// Lock the type before the loan, in the order of a new request.
+	lock_loan_type_for_limit(isset($draft_data['loan_type_id']) ? $draft_data['loan_type_id'] : 0);
 	$loan = get_employee_loan_for_update($loan_id);
 	if (!$loan
 		|| (int)$loan['status'] !== 0
@@ -2248,6 +2250,14 @@ function execute_approved_loan_request($draft_data, $reserved_trans_no, $draft_i
 		|| (float)$loan['installments'] <= 0
 	) {
 		cancel_transaction();
+		return false;
+	}
+
+	// Another loan may have become active while this request was waiting.
+	$limit_refusal = loan_limit_refusal($loan['employee_id'], $loan['loan_type_id'], $loan_id, false);
+	if ($limit_refusal !== '') {
+		cancel_transaction();
+		display_error($limit_refusal);
 		return false;
 	}
 
@@ -2424,6 +2434,9 @@ function reconcile_pending_loan_request_approval($loan_id)
 	include_once($path_to_root . '/hrm/includes/db/loan_db.inc');
 
 	begin_transaction();
+	$requested = get_employee_loan($loan_id);
+	$limit_refusal = $requested && (int)$requested['status'] === 0
+		? loan_limit_refusal($requested['employee_id'], $requested['loan_type_id'], $loan_id) : '';
 	$loan = get_employee_loan_for_update($loan_id);
 	if (!$loan || (int)$loan['status'] !== 0) {
 		cancel_transaction();
@@ -2444,6 +2457,10 @@ function reconcile_pending_loan_request_approval($loan_id)
 			'draft_id' => (int)$existing['draft_id'],
 			'message' => _('The loan request already has a pending approval draft.'),
 		);
+	}
+	if ($limit_refusal !== '') {
+		cancel_transaction();
+		return array('status' => 'error', 'message' => $limit_refusal);
 	}
 
 	if (trim((string)$loan['employee_id']) === ''

@@ -410,6 +410,10 @@ function execute_approved_hrm_lifecycle_separation($draft_data, $reserved_trans_
     if ($monthly_salary === false || $years === false || !function_exists('calculate_eos_amount'))
         return false;
     $eos_amount = calculate_eos_amount($monthly_salary, $years, (int)$draft_data['is_resignation']);
+    if ($eos_amount === false) {
+        display_error(get_eos_tier_conflict());
+        return false;
+    }
 
     if (!update_employee($employee_id, array('inactive'=>1,'released_date'=>$effective_date), array(
         'effective_date'=>$effective_date,'change_type'=>HRM_HIST_SEPARATION), (int)$command['lifecycle_command_id']))

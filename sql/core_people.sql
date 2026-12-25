@@ -641,7 +641,7 @@ CREATE TABLE `0_hrm_ben_life_event_type_versions` (
   `effective_to` date NULL,
   `approval_required` tinyint(1) NOT NULL,
   `configuration_sha256` char(64) NOT NULL,
-  `predecessor_event_type_version_id` bigint unsigned NOT NULL,
+  `predecessor_event_type_version_id` bigint unsigned DEFAULT NULL,
   `event_type_sha256` char(64) NOT NULL,
   `created_by` bigint unsigned NOT NULL,
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,

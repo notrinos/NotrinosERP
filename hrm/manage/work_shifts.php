@@ -27,6 +27,9 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
         display_error(_('Start and end times are required (HH:MM:SS).'));
     } elseif (!check_num('break_duration', 0) || !check_num('work_hours', 0)) {
         display_error(_('Break duration and work hours must be positive values.'));
+    } elseif (($shift_refusal = work_shift_refusal($_POST['start_time'], $_POST['end_time'], input_num('break_duration'), input_num('work_hours'))) !== '') {
+        display_error($shift_refusal);
+        set_focus('work_hours');
     } else {
         if ($selected_id != '') {
             work_shifts_entity::modify($selected_id, array(
@@ -35,8 +38,7 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
                 'end_time' => $_POST['end_time'],
                 'break_duration' => input_num('break_duration'),
                 'work_hours' => input_num('work_hours'),
-                'is_night_shift' => check_value('is_night_shift') ? 1 : 0,
-                'inactive' => 0
+                'is_night_shift' => check_value('is_night_shift') ? 1 : 0
             ));
             display_notification(_('Work shift has been updated.'));
         } else {

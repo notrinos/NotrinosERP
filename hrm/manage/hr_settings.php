@@ -44,8 +44,9 @@ $day_labels = array(
 function validate_hr_settings_form() {
     $input_error = 0;
 
-    if (!check_num('payroll_month_work_days', 1, 31)) {
-        display_error(_('Payroll month work days must be between 1 and 31.'));
+    if (!check_num('payroll_month_work_days', 1, 31)
+        || (float)input_num('payroll_month_work_days') != (int)input_num('payroll_month_work_days')) {
+        display_error(_('Payroll month work days must be a whole number of days from 1 to 31.'));
         set_focus('payroll_month_work_days');
         $input_error = 1;
     }
@@ -104,7 +105,7 @@ if (isset($_POST['update']) && validate_hr_settings_form()) {
         'hrm_absence_deduct_from' => (int)$_POST['hrm_absence_deduct_from'],
         'calculate_extra_absent_days' => check_value('calculate_extra_absent_days') ? 1 : 0,
         'payroll_attendance_calculate' => check_value('payroll_attendance_calculate') ? 1 : 0,
-        'payroll_month_work_days' => (int)$_POST['payroll_month_work_days'],
+        'payroll_month_work_days' => (int)input_num('payroll_month_work_days'),
         'payroll_payable_act' => trim((string)$_POST['payroll_payable_act']),
     );
 

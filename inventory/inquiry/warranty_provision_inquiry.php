@@ -11,10 +11,12 @@
 ***********************************************************************/
 
 /**
- * Warranty Provision Inquiry — View provision log, balances, and summary.
+ * Warranty Provision Inquiry — View provision log, balances, and summary, and release provisions that are due.
  *
- * Access: SA_WARRANTY_PROVISION
+ * Access: SA_WARRANTY_PROVISION. Posting a release also needs SA_JOURNALENTRY.
  */
+use Notrinos\Inventory\WarrantyProvisionRelease;
+
 $page_security = 'SA_WARRANTY_PROVISION';
 $path_to_root = '../..';
 include_once($path_to_root . '/includes/db_pager.inc');
@@ -23,7 +25,7 @@ include_once($path_to_root . '/includes/session.inc');
 
 $_SESSION['page_title'] = _($help_context = 'Warranty Provision Inquiry');
 
-$js = '';
+$js = $SysPrefs->use_popup_windows ? get_js_open_window(900, 500) : '';
 if (user_use_date_picker())
 	$js .= get_js_date_picker();
 
@@ -31,6 +33,9 @@ page($_SESSION['page_title'], false, false, '', $js);
 
 include_once($path_to_root . '/includes/ui.inc');
 include_once($path_to_root . '/includes/date_functions.inc');
+include_once($path_to_root . '/includes/ui/items_cart.inc');
+include_once($path_to_root . '/gl/includes/gl_db.inc');
+include_once($path_to_root . '/includes/approval/ui/approval_ui.inc');
 include_once($path_to_root . '/inventory/includes/db/warranty_provision_db.inc');
 
 /**
@@ -64,6 +69,139 @@ function render_warranty_provision_tracking_cell($entry)
 
 	return !empty($parts) ? implode(' / ', $parts) : '-';
 }
+
+/** Most provisions shown at once. The oldest come first, the rest follows after posting. */
+define('WARRANTY_RELEASE_ROWS', 200);
+
+/**
+ * Post the provisions that the user ticked, or send them for approval when journal entries need it.
+ *
+ * @return void
+ */
+function handle_provision_release()
+{
+	global $Ajax;
+
+	$Ajax->activate('_page_body');
+	if (!$_SESSION['wa_current_user']->can_access('SA_JOURNALENTRY')) {
+		display_error(_('You need the right to enter journal entries to post a release.'));
+		return;
+	}
+	$picked = array();
+	foreach ($_POST as $name => $value)
+		if (preg_match('/^due_([EC][0-9]+)$/D', $name, $match) && check_value($name))
+			$picked[$match[1]] = (float)get_post('amount_'.$match[1]);
+
+	$date = get_post('release_date');
+	$memo = trim(get_post('release_memo'));
+	$review = WarrantyProvisionRelease::review($picked, $date);
+	if ($review['error'] !== '') {
+		display_error($review['error']);
+		return;
+	}
+	$draft = WarrantyProvisionRelease::draft($picked, $review['rows'], $date, $memo);
+	$approval = approval_check_before_save(ST_JOURNAL, $draft, array_sum(array_column($review['rows'], 'amount')), array(
+		'summary' => sprintf(_('Warranty provision release: %s'), $draft['reference']),
+		'currency' => $draft['currency']));
+	if ($approval === false)
+		$posted = WarrantyProvisionRelease::post($picked, $date, $memo);
+	elseif ($approval['status'] === 'auto_approved')
+		$posted = array('trans_no' => (int)$approval['trans_no'], 'error' => '');
+	else
+		return;
+	if ($posted['error'] !== '') {
+		display_error($posted['error']);
+		return;
+	}
+	display_notification(_('The provision release has been posted.'));
+	display_note(get_gl_view_str(ST_JOURNAL, $posted['trans_no'], _('View the journal entry of this release')));
+	foreach (array_keys($picked) as $key)
+		unset($_POST['due_'.$key]);
+	unset($_POST['release_memo']);
+}
+
+/**
+ * Show the provisions that are due, with a box for each one that can be released.
+ *
+ * @param int    $customer_id Customer, 0 for all
+ * @param string $stock_id    Item, '' for all
+ * @return void
+ */
+function display_due_provisions($customer_id, $stock_id)
+{
+	echo "<h3 style='margin:15px 0 5px 0; border-bottom:1px solid #ddd; padding-bottom:3px;'>"
+		. _('Provisions Due for Release') . "</h3>";
+
+	start_table(TABLESTYLE_NOBORDER);
+	start_row();
+	date_cells(_('Release Date:'), 'release_date', '', null, 0, 0, 0, null, true);
+	end_row();
+	end_table();
+
+	if (!is_date(get_post('release_date'))) {
+		display_error(_('Enter a release date that is not in the future.'));
+		return;
+	}
+	$rows = WarrantyProvisionRelease::due(get_post('release_date'), $customer_id, $stock_id);
+	if (!$rows) {
+		display_note(_('No provision is due on this date.'));
+		return;
+	}
+	display_note(_('Tick the provisions that are no longer needed. Nothing is posted until you choose Post Release.'));
+	if (count($rows) > WARRANTY_RELEASE_ROWS) {
+		display_note(sprintf(_('Showing the first %d of %d provisions. The others follow after these are posted.'),
+			WARRANTY_RELEASE_ROWS, count($rows)));
+		$rows = array_slice($rows, 0, WARRANTY_RELEASE_ROWS, true);
+	}
+
+	$can_post = $_SESSION['wa_current_user']->can_access('SA_JOURNALENTRY');
+	start_table(TABLESTYLE, "width='95%'");
+	table_header(array(_('Release'), _('Reason'), _('Delivery'), _('Item'), _('Serial/Batch'), _('Customer'),
+		_('Cover Until'), _('Accrued'), _('Released'), _('To Release')));
+	$k = 0;
+	foreach ($rows as $key => $row) {
+		alt_table_row_color($k);
+		if ($can_post && $row['waiting'] === '') {
+			if (get_post('TickAll'))
+				$_POST['due_'.$key] = 1;
+			check_cells(null, 'due_'.$key);
+		} else
+			label_cell('-', "align='center'");
+		if ($row['waiting'] !== '')
+			label_cell(sprintf(_('Cover ended. Claim %s is still open.'), htmlspecialchars($row['waiting'])));
+		elseif ($row['claim_id'])
+			label_cell(sprintf(_('Claim %s is done, one unit'), htmlspecialchars($row['claim'])));
+		else
+			label_cell(_('Cover ended'));
+		label_cell(get_trans_view_str($row['trans_type'], $row['trans_no']));
+		label_cell($row['stock_id'] . ' - ' . $row['item_description']);
+		label_cell(render_warranty_provision_tracking_cell($row));
+		label_cell($row['customer_name']);
+		label_cell(sql2date($row['cover_end']));
+		amount_cell($row['accrued']);
+		amount_cell($row['released']);
+		amount_cell($row['amount']);
+		end_row();
+		hidden('amount_'.$key, $row['amount']);
+	}
+	end_table(1);
+
+	if (!$can_post) {
+		display_note(_('Posting a release needs the right to enter journal entries.'));
+		return;
+	}
+	start_table(TABLESTYLE2);
+	textarea_row(_('Memo:'), 'release_memo', null, 50, 2);
+	end_table(1);
+	submit_center_first('TickAll', _('Tick All'));
+	submit_center_last('PostRelease', _('Post Release'), _('Post one journal entry for the ticked provisions'));
+	submit_js_confirm('PostRelease', _('Do you want to post the release of the ticked provisions to the ledger?'));
+}
+
+if (isset($_POST['PostRelease']))
+	handle_provision_release();
+if (get_post('TickAll') || get_post('_release_date_changed'))
+	$Ajax->activate('_page_body');
 
 //----------------------------------------------------------------------
 // Filter form
@@ -116,6 +254,12 @@ echo "<div style='background:#17a2b8;color:#fff;padding:12px 20px;border-radius:
 	. "</div>";
 
 echo "</div>";
+
+//----------------------------------------------------------------------
+// Provisions a user can release
+//----------------------------------------------------------------------
+display_due_provisions(get_post('customer_id', '') != ALL_TEXT ? (int)get_post('customer_id', 0) : 0,
+	get_post('stock_id', '') != ALL_TEXT ? get_post('stock_id', '') : '');
 
 //----------------------------------------------------------------------
 // Summary by item
@@ -194,7 +338,7 @@ if (db_num_rows($log) == 0) {
 				. _('Accrual') . "</span>");
 		} else {
 			label_cell("<span style='background:#28a745;color:#fff;padding:2px 6px;border-radius:3px;font-size:11px;'>"
-				. _('Release') . "</span>");
+				. _('Release') . "</span>" . ($entry['is_current'] ? '' : ' ' . _('(voided)')));
 		}
 
 		// Transaction reference
@@ -206,7 +350,7 @@ if (db_num_rows($log) == 0) {
 		label_cell(render_warranty_provision_tracking_cell($entry));
 
 		label_cell($entry['customer_name']);
-		amount_cell($entry['provision_type'] == 'accrual' ? $entry['amount'] : -$entry['amount']);
+		amount_cell(!$entry['is_current'] ? 0 : ($entry['provision_type'] == 'accrual' ? $entry['amount'] : -$entry['amount']));
 		label_cell($entry['notes'] ? $entry['notes'] : '');
 		end_row();
 	}

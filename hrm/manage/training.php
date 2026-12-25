@@ -159,9 +159,9 @@ if (isset($_POST['assign_training'])) {
         display_error(_('Completion date is invalid.'));
     elseif (trim(get_post('completion_date')) !== '' && date_comp(get_post('completion_date'), get_post('training_date')) < 0)
         display_error(_('Completion date cannot be before training date.'));
-    elseif (trim(get_post('score', '')) !== '' && !is_numeric(get_post('score', '')))
+    elseif (trim(get_post('score', '')) !== '' && input_num('score') === false)
         display_error(_('Score must be numeric.'));
-    elseif (trim(get_post('cost_amount', '')) !== '' && !is_numeric(get_post('cost_amount', '')))
+    elseif (trim(get_post('cost_amount', '')) !== '' && input_num('cost_amount') === false)
         display_error(_('Cost amount must be numeric.'));
     elseif (hrm_lifecycle_training_assignment_status(get_post('training_status', 0)) === false)
         display_error(_('Training status is invalid.'));
@@ -196,7 +196,8 @@ if (isset($_POST['assign_training'])) {
                     $idempotency_key
                 );
             if (!is_array($result) || !isset($result['status']) || $result['status'] !== 'pending')
-                display_error(_('Training assignment could not be submitted for approval. No direct training record was added.'));
+                display_error(trim(_('Training assignment could not be submitted for approval. No direct training record was added.').' '
+                    .get_hrm_lifecycle_training_assignment_refusal($employee_id, date2sql(get_post('training_date')))));
             else
                 display_notification(!empty($result['exact_retry'])
                     ? _('Training assignment approval request is already pending.')
@@ -284,7 +285,7 @@ employees_list_row(_('Employee:'), 'employee_id', null, false, false, false, fal
 $course_sql = get_sql_for_active_training_course_choices();
 label_row(_('Course:'), combo_input('course_id', get_post('course_id', 0), $course_sql, 'course_id', 'course_name', array('spec_option' => _('Select course'), 'spec_id' => 0)));
 date_row(_('Training Date:'), 'training_date');
-date_row(_('Completion Date:'), 'completion_date');
+date_row(_('Completion Date:'), 'completion_date', null, null, 0, 0, 1001); // 1001: an empty date stays empty
 label_row(_('Status:'), array_selector('training_status', get_post('training_status', 0), training_statuses()));
 amount_row(_('Cost Amount:'), 'cost_amount', get_post('cost_amount', 0));
 qty_row(_('Score:'), 'score', get_post('score', ''));

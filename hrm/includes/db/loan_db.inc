@@ -33,6 +33,49 @@ function loan_has_valid_repayment_start_date($loan_date, $first_repayment) {
 }
 
 /**
+ * Reserve a loan type until the open transaction ends, so that its limit is checked by one user at a time.
+ *
+ * @param int $loan_type_id
+ * @return array|false Loan type with its limit
+ */
+function lock_loan_type_for_limit($loan_type_id) {
+    $result = db_query("SELECT loan_type_name, max_active_loans FROM ".TB_PREF."loan_types
+        WHERE loan_type_id = ".db_escape((int)$loan_type_id)." FOR UPDATE", 'could not lock loan type');
+
+    return $result ? db_fetch_assoc($result) : false;
+}
+
+/**
+ * Explain why an employee cannot have one more loan of a type. Call it inside the transaction that saves the loan.
+ *
+ * @param string $employee_id
+ * @param int $loan_type_id
+ * @param int $loan_id The loan being checked, which is not counted
+ * @param bool $count_pending Whether requests that wait for approval count too
+ * @return string Empty when the loan is within the limit. A type without a limit above zero is not limited.
+ */
+function loan_limit_refusal($employee_id, $loan_type_id, $loan_id=0, $count_pending=true) {
+    $loan_type = lock_loan_type_for_limit($loan_type_id);
+    if (!$loan_type)
+        return _('The loan type was not found.');
+    if ((int)$loan_type['max_active_loans'] <= 0)
+        return '';
+
+    $result = db_query("SELECT loan_id FROM ".TB_PREF."employee_loans
+        WHERE employee_id = ".db_escape($employee_id)."
+        AND loan_type_id = ".db_escape((int)$loan_type_id)."
+        AND loan_id <> ".db_escape((int)$loan_id)."
+        AND status IN (".($count_pending ? '0,1' : '1').") FOR UPDATE", 'could not count employee loans');
+    if (db_num_rows($result) < (int)$loan_type['max_active_loans'])
+        return '';
+
+    return sprintf($count_pending
+        ? _('This employee already has %d active or requested loans of type %s. The maximum is %d.')
+        : _('This employee already has %d active loans of type %s. The maximum is %d.'),
+        db_num_rows($result), $loan_type['loan_type_name'], (int)$loan_type['max_active_loans']);
+}
+
+/**
  * Add employee loan request.
  *
  * @param string $employee_id

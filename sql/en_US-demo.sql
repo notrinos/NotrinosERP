@@ -5235,7 +5235,7 @@ CREATE TABLE `0_wh_vmi_levels` (
 	`created_at` datetime NOT NULL DEFAULT current_timestamp(),
 	`updated_at` datetime DEFAULT NULL ON UPDATE current_timestamp(),
 	PRIMARY KEY (`id`),
-	UNIQUE KEY `uk_item_supplier` (`stock_id`, `supplier_id`),
+	UNIQUE KEY `uk_item_supplier_site` (`stock_id`, `supplier_id`, `loc_code`),
 	KEY `supplier_id` (`supplier_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 

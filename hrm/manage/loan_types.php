@@ -27,6 +27,9 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
     } elseif (trim($_POST['loan_type_code']) == '') {
         display_error(_('Loan type code is required.'));
         set_focus('loan_type_code');
+    } elseif (!check_num('max_active_loans', 1, 99) || (float)input_num('max_active_loans') != (int)input_num('max_active_loans')) {
+        display_error(_('Maximum active loans must be a whole number from 1 to 99.'));
+        set_focus('max_active_loans');
     } else {
         $max_amount = trim($_POST['max_amount']) === '' ? null : input_num('max_amount');
         $max_installments = trim($_POST['max_installments']) === '' ? null : (int)$_POST['max_installments'];
@@ -39,7 +42,7 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
                 input_num('interest_rate'),
                 $max_amount,
                 $max_installments,
-                (int)$_POST['max_active_loans'],
+                (int)input_num('max_active_loans'),
                 $_POST['account_code'],
                 $_POST['interest_account'],
                 check_value('inactive') ? 1 : 0
@@ -52,7 +55,7 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
                 input_num('interest_rate'),
                 $max_amount,
                 $max_installments,
-                (int)$_POST['max_active_loans'],
+                (int)input_num('max_active_loans'),
                 $_POST['account_code'],
                 $_POST['interest_account'],
                 check_value('inactive') ? 1 : 0
@@ -90,7 +93,7 @@ if ($Mode == 'RESET') {
 start_form();
 
 start_table(TABLESTYLE, "width='95%'");
-$th = array(_('ID'), _('Name'), _('Code'), _('Interest %'), _('Max Amount'), _('Max Installments'), _('Inactive'), '', '');
+$th = array(_('ID'), _('Name'), _('Code'), _('Interest %'), _('Max Amount'), _('Max Installments'), _('Max Active Loans'), _('Inactive'), '', '');
 table_header($th);
 
 $result = get_loan_types(true);
@@ -103,6 +106,7 @@ while ($row = db_fetch($result)) {
     qty_cell($row['interest_rate']);
     label_cell($row['max_amount'] === null ? '' : price_format($row['max_amount']));
     label_cell($row['max_installments'] === null ? '' : $row['max_installments']);
+    label_cell($row['max_active_loans']);
     label_cell($row['inactive'] ? _('Yes') : _('No'));
     edit_button_cell('Edit'.$row['loan_type_id'], _('Edit'));
     delete_button_cell('Delete'.$row['loan_type_id'], _('Delete'));

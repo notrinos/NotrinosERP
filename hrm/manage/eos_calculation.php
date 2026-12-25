@@ -14,24 +14,24 @@ $path_to_root = "../..";
 $help_context = 'Human Resources'; // Help on access denial, before the page selects its own topic.
 include($path_to_root . "/includes/session.inc");
 include_once($path_to_root . '/includes/ui.inc');
-include_once($path_to_root . '/hrm/includes/db/eos_calculation_entity.inc');
+include_once($path_to_root . '/hrm/includes/db/eos_db.inc');
 
 page(_($help_context = "End of Service Calculation"));
 
 simple_page_mode(false);
 
 if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
-    if (!is_numeric($_POST['from_years'])) {
+    if (!check_num('from_years', 0)) {
         display_error(_('From years must be numeric.'));
         set_focus('from_years');
-    } elseif (trim($_POST['to_years']) !== '' && !is_numeric($_POST['to_years'])) {
+    } elseif (trim($_POST['to_years']) !== '' && !check_num('to_years', 0)) {
         display_error(_('To years must be numeric.'));
         set_focus('to_years');
-    } elseif (trim($_POST['to_years']) !== '' && input_num('to_years') < input_num('from_years')) {
-        display_error(_('To years must be greater than or equal to from years.'));
+    } elseif (trim($_POST['to_years']) !== '' && input_num('to_years') <= input_num('from_years')) {
+        display_error(_('To years must be greater than from years.'));
         set_focus('to_years');
-    } elseif (!is_numeric($_POST['termination_rate']) || !is_numeric($_POST['resignation_rate'])) {
-        display_error(_('Termination and resignation rates must be numeric.'));
+    } elseif (!check_num('termination_rate', 0) || !check_num('resignation_rate', 0)) {
+        display_error(_('Termination and resignation rates must be zero or more.'));
     } else {
         $to_years = trim($_POST['to_years']) === '' ? null : input_num('to_years');
         $data = array(
@@ -42,15 +42,14 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
             'description' => $_POST['description'],
         );
 
-        if ($selected_id != '') {
-            eos_calculation_entity::modify($selected_id, $data);
-            display_notification(_('EOS tier has been updated.'));
+        $tier_refusal = save_eos_tier($selected_id, $data);
+        if ($tier_refusal !== '') {
+            display_error($tier_refusal);
+            set_focus('from_years');
         } else {
-            eos_calculation_entity::create($data);
-            display_notification(_('EOS tier has been added.'));
+            display_notification($selected_id != '' ? _('EOS tier has been updated.') : _('EOS tier has been added.'));
+            $Mode = 'RESET';
         }
-
-        $Mode = 'RESET';
     }
 }
 
@@ -69,6 +68,10 @@ if ($Mode == 'RESET') {
     $_POST['resignation_rate'] = 0;
     $_POST['description'] = '';
 }
+
+$tier_conflict = get_eos_tier_conflict();
+if ($tier_conflict !== '')
+    display_warning($tier_conflict);
 
 start_form();
 

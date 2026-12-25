@@ -94,6 +94,10 @@ elseif (isset($_GET['ModifyGL'])) {
 		hyperlink_params($path_to_root.'/gl/gl_journal.php', _('Entry &New Journal Entry'), 'NewJournal=Yes');
 		display_footer_exit();
 	}
+	if (\Notrinos\Inventory\WarrantyProvisionRelease::isReleaseJournal($_GET['trans_no'])) {
+		display_error(_('This journal entry releases warranty provisions and cannot be edited. Void it, then post the release again from Warranty Provision Inquiry.'));
+		display_footer_exit();
+	}
 	create_cart($_GET['trans_type'], $_GET['trans_no']);
 }
 

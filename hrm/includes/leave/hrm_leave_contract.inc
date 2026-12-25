@@ -101,11 +101,17 @@ function hrm_lve_001_resolve_policy_candidates(array $rows,&$error=null){
 	}
 	usort($rows,function($a,$b){$pa=(int)$a['priority_rank'];$pb=(int)$b['priority_rank'];if($pa!==$pb)return $pa>$pb?-1:1;$sa=hrm_lve_001_policy_specificity($a);$sb=hrm_lve_001_policy_specificity($b);if($sa!==$sb)return $sa>$sb?-1:1;return strcmp((string)$a['policy_sha256'],
 		(string)$b['policy_sha256']);});
-	if(count($rows)>1&&(int)$rows[0]['priority_rank']===(int)$rows[1]['priority_rank']&&hrm_lve_001_policy_specificity($rows[0])===hrm_lve_001_policy_specificity($rows[1])){
+	$first=$rows[0];
+	$tied=array_values(array_filter($rows,function($r)use($first){return (int)$r['priority_rank']===(int)$first['priority_rank']&&hrm_lve_001_policy_specificity($r)===hrm_lve_001_policy_specificity($first);}));
+	if(count($tied)===1)return $first;
+	/* A later version of the same policy replaces the earlier ones from its first day. Different policies stay ambiguous. */
+	usort($tied,function($a,$b){return strcmp((string)($b['effective_from']??''),(string)($a['effective_from']??''));});
+	$codes=array_unique(array_map(function($r){return (int)($r['legal_entity_id']??0).':'.(string)($r['policy_code']??'');},$tied));
+	if(count($codes)!==1||(string)($tied[0]['policy_code']??'')===''||(string)$tied[0]['effective_from']===(string)$tied[1]['effective_from']){
 		$error='policy_ambiguous';
 		return false;
 	}
-	return $rows[0];
+	return $tied[0];
 }
 function hrm_lve_001_cycle_bounds($basis,$effective_date,$employment_start,$fiscal_start,$fiscal_end,&$error=null){
 	$error=null;
