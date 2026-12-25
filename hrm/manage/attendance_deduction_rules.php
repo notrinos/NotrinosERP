@@ -19,9 +19,10 @@ page(_($help_context = 'Attendance Deduction Rules'));
 
 simple_page_mode(false);
 
+// Payroll deducts for absences only. Late minutes are not recorded, and neither weekdays nor work hours are read.
 $rule_types = array(
     0 => _('Absence count based'),
-    1 => _('Late minutes based')
+    1 => _('Late minutes based (not used by payroll)')
 );
 
 $day_options = array(
@@ -42,44 +43,28 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
     } elseif (!check_num('to_value', 0)) {
         display_error(_('To value must be a valid number.'));
         set_focus('to_value');
-    } elseif (input_num('to_value') < input_num('from_value')) {
-        display_error(_('To value cannot be less than from value.'));
-        set_focus('to_value');
     } elseif (!check_num('deduction_rate', 0)) {
         display_error(_('Deduction rate must be a valid number.'));
         set_focus('deduction_rate');
-    } elseif (input_num('work_hours') <= 0) {
-        display_error(_('Work hours must be greater than zero.'));
-        set_focus('work_hours');
+    } elseif (($refusal = attendance_deduction_rules_entity::range_refusal(input_num('from_value'), input_num('to_value'), $selected_id)) !== '') {
+        display_error($refusal);
+        set_focus('from_value');
     } else {
-        $day_of_week = get_post('day_of_week', '');
-        if ($day_of_week === -1)
-            $day_of_week = null;
-        elseif (!isset($day_options[(string)$day_of_week])) {
-            display_error(_('Day of week selection is invalid.'));
-            set_focus('day_of_week');
-            return;
-        }
-
         if ($selected_id != '') {
             attendance_deduction_rules_entity::modify($selected_id, array(
-                'rule_type' => (int)$_POST['rule_type'],
                 'from_value' => input_num('from_value'),
                 'to_value' => input_num('to_value'),
                 'deduction_rate' => input_num('deduction_rate'),
-                'day_of_week' => $day_of_week,
-                'work_hours' => input_num('work_hours'),
-                'inactive' => 0
+                'day_of_week' => null
             ));
             display_notification(_('Attendance deduction rule has been updated.'));
         } else {
             attendance_deduction_rules_entity::create(array(
-                'rule_type' => (int)$_POST['rule_type'],
+                'rule_type' => HRM_DEDTYPE_ABSENCE,
                 'from_value' => input_num('from_value'),
                 'to_value' => input_num('to_value'),
                 'deduction_rate' => input_num('deduction_rate'),
-                'day_of_week' => $day_of_week,
-                'work_hours' => input_num('work_hours')
+                'day_of_week' => null
             ));
             display_notification(_('Attendance deduction rule has been added.'));
         }
@@ -96,12 +81,9 @@ if ($Mode == 'Delete') {
 if ($Mode == 'RESET') {
     $selected_id = '';
     $_POST['selected_id'] = '';
-    $_POST['rule_type'] = 0;
     $_POST['from_value'] = 0;
     $_POST['to_value'] = 0;
     $_POST['deduction_rate'] = 0;
-    $_POST['day_of_week'] = -1;
-    $_POST['work_hours'] = 8;
 }
 
 start_form();
@@ -119,11 +101,15 @@ while ($row = db_fetch($result)) {
     label_cell($row['rule_id']);
     label_cell($rule_types[(int)$row['rule_type']]);
     qty_cell($row['from_value']);
-    qty_cell($row['to_value']);
+    (float)$row['to_value'] > 0 ? qty_cell($row['to_value']) : label_cell(_('And Above'));
     qty_cell($row['deduction_rate']);
-    label_cell(isset($day_options[(string)$row['day_of_week']]) ? $day_options[(string)$row['day_of_week']] : $day_options[-1]);
+    label_cell(isset($day_options[(string)$row['day_of_week']]) && (int)$row['day_of_week'] >= 0
+        ? sprintf(_('%s (payroll applies it to all days)'), $day_options[(string)$row['day_of_week']]) : $day_options[-1]);
     qty_cell($row['work_hours']);
-    edit_button_cell('Edit' . $row['rule_id'], _('Edit'));
+    if ((int)$row['rule_type'] === HRM_DEDTYPE_ABSENCE)
+        edit_button_cell('Edit' . $row['rule_id'], _('Edit'));
+    else
+        label_cell('');
     delete_button_cell('Delete' . $row['rule_id'], _('Delete'));
     end_row();
 }
@@ -132,22 +118,17 @@ end_table(1);
 start_table(TABLESTYLE2);
 if ($selected_id != '' && $Mode == 'Edit') {
     $myrow = attendance_deduction_rules_entity::find($selected_id);
-    $_POST['rule_type'] = (int)$myrow['rule_type'];
     $_POST['from_value'] = qty_format($myrow['from_value']);
     $_POST['to_value'] = qty_format($myrow['to_value']);
     $_POST['deduction_rate'] = qty_format($myrow['deduction_rate']);
-    $_POST['day_of_week'] = $myrow['day_of_week'];
-    $_POST['work_hours'] = qty_format($myrow['work_hours']);
     hidden('selected_id', $selected_id);
 }
 
-array_selector_row(_('Rule Type:'), 'rule_type', null, $rule_types);
-amount_row(_('From Value:'), 'from_value');
-amount_row(_('To Value:'), 'to_value');
+amount_row(_('From Absence Days:'), 'from_value');
+amount_row(_('To Absence Days (0 for no limit):'), 'to_value');
 amount_row(_('Deduction Rate (days):'), 'deduction_rate');
-array_selector_row(_('Day of Week:'), 'day_of_week', null, $day_options);
-amount_row(_('Work Hours:'), 'work_hours');
 end_table(1);
+display_note(_('Without a rule for a number of absence days, payroll deducts the absence days themselves.'), 0, 1);
 submit_add_or_update_center($selected_id == '', '', 'both');
 
 end_form();

@@ -246,7 +246,7 @@ function hrm_cmp_001_create_budget(array $x,&$error=null)
       return false;
     }
     if($pred!==null){
-      $q=db_query('SELECT review_cycle_id,legal_entity_id,currency_code FROM '.TB_PREF.'hrm_comp_budgets WHERE budget_version_id='
+      $q=db_query('SELECT * FROM '.TB_PREF.'hrm_comp_budgets WHERE budget_version_id='
         .$pred.' LIMIT 2 FOR UPDATE');
       $p=$q&&db_num_rows($q)===1?db_fetch_assoc($q):false;
       if(!$p||(int)$p['review_cycle_id']!==(int)$x['review_cycle_id']||(int)$p['legal_entity_id']!==(int)$cycle['legal_entity_id']||$p['currency_code']!==$currency){
@@ -259,6 +259,10 @@ function hrm_cmp_001_create_budget(array $x,&$error=null)
         cancel_transaction();
         $error='budget_predecessor_already_superseded';
         return false;
+      }
+      if(hrm_cmp_001_decimal_compare($p['budget_amount'],$amount)===0&&$p['evidence_sha256']===strtolower($x['evidence_sha256'])){
+        commit_transaction();
+        return array('budget_version_id'=>$pred,'budget_sha256'=>$p['budget_sha256'],'unchanged'=>true);
       }
     }
     $payload=array('review_cycle_id'=>(int)$x['review_cycle_id'],'legal_entity_id'=>(int)$cycle['legal_entity_id'],'currency_code'=>$currency,
@@ -1064,7 +1068,7 @@ function hrm_cmp_001_create_payroll_mapping(array $x,&$error=null)
     }
     begin_transaction();
     if($pred!==null){
-      $q=db_query('SELECT legal_entity_id,currency_code,pay_basis FROM '.TB_PREF.'hrm_comp_payroll_mappings WHERE mapping_id='
+      $q=db_query('SELECT * FROM '.TB_PREF.'hrm_comp_payroll_mappings WHERE mapping_id='
         .$pred.' LIMIT 2 FOR UPDATE');
       $p=$q&&db_num_rows($q)===1?db_fetch_assoc($q):false;
       if(!$p||(int)$p['legal_entity_id']!==(int)$x['legal_entity_id']||$p['currency_code']!==$currency||$p['pay_basis']!==$basis){
@@ -1078,7 +1082,18 @@ function hrm_cmp_001_create_payroll_mapping(array $x,&$error=null)
         $error='mapping_predecessor_already_superseded';
         return false;
       }
+      if($p['effective_from']===$from&&$p['effective_to']===$to&&(int)$p['element_version_id']===(int)$x['element_version_id']
+        &&(int)$p['input_definition_id']===(int)$x['input_definition_id']){
+        commit_transaction();
+        return array('mapping_id'=>$pred,'mapping_sha256'=>$p['mapping_sha256'],'unchanged'=>true);
+      }
     }
+    $error=payroll_mapping_target_refusal($x['element_version_id'],$x['input_definition_id'],$from,$to);
+    if($error!==''){
+      cancel_transaction();
+      return false;
+    }
+    $error=null;
     $payload=array('legal_entity_id'=>(int)$x['legal_entity_id'],'currency_code'=>$currency,'pay_basis'=>$basis,'effective_from'=>$from,
       'effective_to'=>$to,'element_version_id'=>(int)$x['element_version_id'],'input_definition_id'=>(int)$x['input_definition_id'],
       'predecessor_mapping_id'=>$pred,'created_by'=>$actor);

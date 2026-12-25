@@ -59,6 +59,7 @@ function hrm_ess_002_actor_id(){if(!isset($_SESSION['wa_current_user']))return 0
 /** Map internal error tokens to safe, localized employee-facing text. */
 function hrm_ess_002_safe_error($error){
 	$error=is_string($error)?$error:'';
+	if($error==='leave_no_scheduled_days')return _('You are not scheduled to work on any of these days.');
 	if(strpos($error,'unauthorized')!==false||strpos($error,'scope_denied')!==false||strpos($error,'authority_denied')!==false)return _('You are not authorized to complete this action in the current scope.');
 	if(strpos($error,'stale')!==false||strpos($error,'missing')!==false||strpos($error,'ambiguous')!==false||strpos($error,'state_invalid')!==false||strpos($error,
 		'not_pending')!==false)return _('The record or approval state changed. Reload and review it before trying again.');

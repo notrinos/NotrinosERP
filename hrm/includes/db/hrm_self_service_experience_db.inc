@@ -11,6 +11,7 @@ include_once($path_to_root.'/hrm/includes/db/employee_document_db.inc');
 include_once($path_to_root.'/hrm/includes/db/overtime_request_db.inc');
 include_once($path_to_root.'/hrm/includes/db/overtime_type_db.inc');
 include_once($path_to_root.'/hrm/includes/db/leave_request_db.inc');
+include_once($path_to_root.'/hrm/includes/db/leave_balance_db.inc');
 include_once($path_to_root.'/includes/approval/db/approval_db.inc');
 include_once($path_to_root.'/includes/approval/registrations/hrm_approval.inc');
 include_once($path_to_root.'/includes/approval/db/approval_history_db.inc');
@@ -116,8 +117,8 @@ function hrm_ess_002_submit_overtime($overtime_id,$date,$hours,$reason,$nonce,&$
  begin_transaction();$replay=hrm_ess_002_receipt_replay($m,$error);if($replay===false){cancel_transaction();return false;}if(is_array($replay)){commit_transaction();return $replay;}
  if(!hrm_ess_002_consume_action_nonce('overtime',$nonce)){cancel_transaction();$error='overtime_request_unauthorized_or_replayed';return false;}
  $type_table=overtime_type_table();$type_q=db_query('SELECT overtime_id FROM '.TB_PREF.$type_table.' WHERE overtime_id='.(int)$overtime_id.' AND inactive=0 LIMIT 2 FOR UPDATE');if(!$type_q||db_num_rows($type_q)!==1){cancel_transaction();$error='overtime_type_missing_or_inactive';return false;}
- $request_id=add_overtime_request($c['employee_id'],(int)$overtime_id,$date,$hours,$reason);if($request_id<=0){cancel_transaction();$error='overtime_insert_failed';return false;}
- $draft_data=$payload+array('request_id'=>$request_id,'employee_id'=>$c['employee_id']);
+ $request_id=add_overtime_request($c['employee_id'],(int)$overtime_id,sql2date($date),$hours,$reason);if($request_id<=0){cancel_transaction();$error='overtime_insert_failed';return false;}
+ $draft_data=array('date'=>sql2date($date),'date_sql'=>$date,'request_id'=>$request_id,'employee_id'=>$c['employee_id'])+$payload;
  $row=get_overtime_request($request_id);
  if($row){
    $draft_data['employee_name']=$row['employee_name'];
@@ -125,7 +126,7 @@ function hrm_ess_002_submit_overtime($overtime_id,$date,$hours,$reason,$nonce,&$
  }
  $svc=get_approval_workflow_service();
  $ar=$svc->isApprovalRequired(ST_OVERTIME_REQUEST,$hours)?$svc->submit(ST_OVERTIME_REQUEST,$draft_data,$hours,array('summary'=>sprintf(_('Overtime: %s, %.1f hours'),
-   $date,$hours))):false;
+   sql2date($date),$hours))):false;
  if($ar!==false&&$ar['status']!=='pending'&&$ar['status']!=='auto_approved'){
    cancel_transaction();
    $error='overtime_workflow_submit_failed';
@@ -149,17 +150,23 @@ function hrm_ess_002_submit_leave($leave_id,$from,$to,$half_day,$reason,$nonce,&
  $half_day_raw=is_int($half_day)?(string)$half_day:(is_string($half_day)?$half_day:'');if(!preg_match('/^(0|1|2)$/D',$half_day_raw)){$error='leave_request_invalid';return false;}$half_day=(int)$half_day;
  $from=hrm_ess_002_date($from);$to=hrm_ess_002_date($to);$reason=trim(strip_tags((string)$reason));if($from===false||$to===false||$to<$from||($half_day!==0&&$from!==$to)||strlen($reason)>1000||!hrm_ess_002_action_nonce_format_valid($nonce)){$error='leave_request_invalid';return false;}
  $c=get_hrm_ess_002_current_self_context($from);$end=get_hrm_ess_002_current_self_context($to);if(!$c||!$end||(int)$c['assignment_id']!==(int)$end['assignment_id']||(int)$c['employment_id']!==(int)$end['employment_id']||(int)$c['legal_entity_id']!==(int)$end['legal_entity_id']){$error='leave_range_scope_changed_or_ambiguous';return false;}
- $days=(strtotime($to)-strtotime($from))/86400+1;if($half_day!==0)$days=.5;$payload=array('leave_id'=>(int)$leave_id,'from'=>$from,'to'=>$to,'days'=>$days,'half_day'=>$half_day,'reason'=>$reason);$m=hrm_ess_002_receipt_material('leave',$c,$payload,$nonce);if($m===false){$error='leave_idempotency_invalid';return false;}
+ $days=hrm_lve_001_scheduled_days($c,$from,$to,$half_day!==0,$error);
+ if($days===false)return false;
+ if($days<=0){
+   $error='leave_no_scheduled_days';
+   return false;
+ }
+ $payload=array('leave_id'=>(int)$leave_id,'from'=>$from,'to'=>$to,'days'=>$days,'half_day'=>$half_day,'reason'=>$reason);$m=hrm_ess_002_receipt_material('leave',$c,$payload,$nonce);if($m===false){$error='leave_idempotency_invalid';return false;}
  begin_transaction();$replay=hrm_ess_002_receipt_replay($m,$error);if($replay===false){cancel_transaction();return false;}if(is_array($replay)){commit_transaction();return $replay;}if(!hrm_ess_002_consume_action_nonce('leave',$nonce)){cancel_transaction();$error='leave_request_unauthorized_or_replayed';return false;}
- $request_id=add_leave_request($c['employee_id'],(int)$leave_id,$from,$to,$days,$half_day,$reason);
+ $request_id=add_leave_request($c['employee_id'],(int)$leave_id,sql2date($from),sql2date($to),$days,$half_day,$reason);
  $le=null;
  if($request_id<=0||hrm_lve_001_reserve_request($request_id,$le)===false){
    cancel_transaction();
    $error=$le?:'leave_reservation_failed';
    return false;
  }
- $draft_data=array('request_id'=>$request_id,'employee_id'=>$c['employee_id'],'leave_id'=>(int)$leave_id,'from_date'=>$from,
-   'to_date'=>$to,'days'=>$days,'half_day'=>$half_day,'reason'=>$reason);
+ $draft_data=array('request_id'=>$request_id,'employee_id'=>$c['employee_id'],'leave_id'=>(int)$leave_id,'from_date'=>sql2date($from),
+   'to_date'=>sql2date($to),'days'=>$days,'half_day'=>$half_day,'reason'=>$reason);
  $row=get_leave_request($request_id);
  if($row){
    $draft_data['employee_name']=$row['employee_name'];
@@ -167,7 +174,7 @@ function hrm_ess_002_submit_leave($leave_id,$from,$to,$half_day,$reason,$nonce,&
  }
  $svc=get_approval_workflow_service();
  $ar=$svc->isApprovalRequired(ST_LEAVE_REQUEST,$days)?$svc->submit(ST_LEAVE_REQUEST,$draft_data,$days,array('summary'=>sprintf(_('Leave: %s, %s days'),
-   $from,$days))):false;
+   sql2date($from),$days))):false;
  if($ar!==false&&$ar['status']!=='pending'&&$ar['status']!=='auto_approved'){
    cancel_transaction();
    $error='leave_workflow_submit_failed';

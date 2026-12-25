@@ -19,7 +19,8 @@ if(isset($_POST['create_mapping'])){
 			'effective_to'=>empty($_POST['effective_to'])?null:(is_date($_POST['effective_to'])?date2sql($_POST['effective_to']):'invalid'),
 			'element_version_id'=>(int)$_POST['element_version_id'],'input_definition_id'=>(int)$_POST['input_definition_id'],'predecessor_mapping_id'=>$pred),
 			$e);
-		$r===false?display_error(_('Mapping rejected: ').$e):display_notification(_('Immutable payroll mapping created: ').$r['mapping_sha256']);
+		$r===false?display_error(_('Mapping rejected: ').$e):display_notification(empty($r['unchanged'])
+			?_('Immutable payroll mapping created: ').$r['mapping_sha256']:_('This is already the current mapping. No new version was created.'));
 	}
 }
 start_form();

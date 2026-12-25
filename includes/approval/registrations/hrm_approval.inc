@@ -467,6 +467,23 @@ function reconcile_pending_leave_request_approval($request_id)
 		);
 	}
 
+	// Reserve the days now, so that a request nobody could approve is not sent to an approver.
+	include_once($path_to_root . '/hrm/includes/db/leave_balance_db.inc');
+	include_once($path_to_root . '/hrm/includes/db/hrm_leave_governance_db.inc');
+	$reservation_error = null;
+	if (hrm_lve_001_tables_ready()
+		&& (user_check_access('SA_LEAVEREQUEST') || user_check_access('SA_HRM_EXECUTE_LEAVE_LEDGER'))
+		&& hrm_lve_001_reserve_request($request_id, $reservation_error) === false
+	) {
+		cancel_transaction();
+		return array(
+			'status' => 'error',
+			'message' => $reservation_error === 'legacy_request_units_do_not_match_governed_schedule'
+				? _('The days of this request do not match the work schedule. Edit the request and update it, then recover it.')
+				: sprintf(_('The leave approval could not be recovered because the leave check failed: %s'), $reservation_error),
+		);
+	}
+
 	$draft_data = array(
 		'request_id' => $request_id,
 		'employee_id' => $request['employee_id'],
@@ -1032,6 +1049,20 @@ function cancel_leave_request_draft($draft_data, $draft_id, $comments)
 }
 
 /**
+ * SQL date of an overtime approval draft. The maker and the approver can use different date formats, and older drafts
+ * hold only the date as the maker saw it.
+ *
+ * @param array $draft_data
+ * @return string
+ */
+function overtime_draft_sql_date($draft_data) {
+    if (isset($draft_data['date_sql']))
+        return (string)$draft_data['date_sql'];
+
+    return isset($draft_data['date']) ? date2sql($draft_data['date']) : '';
+}
+
+/**
  * Execute an approved Overtime Request draft.
  *
  * HRM-TIM-002 records immutable request-approval custody. Request approval
@@ -1047,7 +1078,7 @@ function execute_approved_overtime_request($draft_data, $reserved_trans_no, $dra
     if ($request_id <= 0) return false;
     begin_transaction();
     $request = get_overtime_request_for_update($request_id);
-    $draft_date = isset($draft_data['date']) ? date2sql($draft_data['date']) : '';
+    $draft_date = overtime_draft_sql_date($draft_data);
     if (!$request || (int)$request['status'] !== 0 || trim((string)$request['employee_id']) === ''
         || (int)$request['overtime_id'] <= 0 || (float)$request['hours'] <= 0 || (float)$request['hours'] > 24
         || !isset($draft_data['employee_id']) || (string)$draft_data['employee_id'] !== (string)$request['employee_id']
@@ -1129,9 +1160,7 @@ function transition_overtime_request_approval_terminal(
 	begin_transaction();
 
 	$request = get_overtime_request_for_update($request_id);
-	$draft_date = isset($draft_data['date'])
-		? date2sql($draft_data['date'])
-		: '';
+	$draft_date = overtime_draft_sql_date($draft_data);
 	if (!$request
 		|| (int)$request['status'] !== 0
 		|| trim((string)$request['employee_id']) === ''
@@ -1346,6 +1375,7 @@ function reconcile_pending_overtime_request_approval($request_id)
 		'employee_id'   => $request['employee_id'],
 		'overtime_id'   => (int)$request['overtime_id'],
 		'date'          => sql2date($request['date']),
+		'date_sql'      => $request['date'],
 		'hours'         => (float)$request['hours'],
 		'reason'        => $request['reason'],
 		'employee_name' => $display_request['employee_name'],

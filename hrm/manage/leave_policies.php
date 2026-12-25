@@ -86,7 +86,7 @@ if ($Mode === 'ADD_ITEM') {
     }
 }
 
-if ($Mode === 'RESET') {
+if ($Mode === 'RESET' || !isset($_POST['rounding_scale'])) {
     $selected_id = '';
     foreach (array(
         'legal_entity_id','policy_code','version_token','leave_id','source_ref','source_evidence_sha256',

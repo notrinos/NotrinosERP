@@ -105,59 +105,89 @@ function hrm_lve_001_resolve_assignment_scope($assignment_id,$as_of,$for_update=
    'employment_start'=>(string)$r['start_date']);
 }
 
-/** HRM-TIM-001 is authoritative for schedule-aware leave quantity. */
-function hrm_lve_001_schedule_day($assignment_id,$date,&$error=null){
- $error=null;$d=hrm_tim_001_date($date);if((int)$assignment_id<=0||$d===false){$error='schedule_date_invalid';return false;}
- $q=db_query('SELECT * FROM '.TB_PREF.'hrm_time_work_patterns WHERE assignment_id='.(int)$assignment_id.' AND effective_from<='
-   .db_escape($d).' AND (effective_to IS NULL OR effective_to>='.db_escape($d).') ORDER BY effective_from DESC,work_pattern_id DESC LIMIT 2');
- if(!$q||db_num_rows($q)!==1){
-   $error='work_pattern_ambiguous_or_missing';
-   return false;
- }
- $p=db_fetch_assoc($q);
- $cycle=(int)$p['cycle_days'];
- if($cycle<=0||!is_sha256_hex($p['pattern_sha256'])){
-   $error='work_pattern_invalid';
-   return false;
- }
- $days=(int)floor((strtotime($d.' UTC')-strtotime($p['effective_from'].' UTC'))/86400);if($days<0){$error='work_pattern_date_invalid';return false;}$cycle_day=($days%$cycle)+1;
- $q=db_query('SELECT paid_minutes,break_minutes,rest_minutes,segment_sha256 FROM '.TB_PREF.'hrm_time_work_pattern_segments WHERE work_pattern_id='
-   .(int)$p['work_pattern_id'].' AND cycle_day='.$cycle_day.' ORDER BY segment_sequence,segment_id');
- if(!$q){
-   $error='work_pattern_segments_unreadable';
-   return false;
- }
- $minutes=0;
- $segs=array();
- while($r=db_fetch_assoc($q)){
-   $minutes+=(int)$r['paid_minutes'];
-   $segs[]=$r['segment_sha256'];
- }
- sort($segs,SORT_STRING);
- return array('date'=>$d,'work_pattern_id'=>(int)$p['work_pattern_id'],'pattern_sha256'=>$p['pattern_sha256'],'cycle_day'=>$cycle_day,'scheduled_minutes'=>$minutes,'schedule_day_sha256'=>hrm_tim_001_hash(array('pattern_sha256'=>$p['pattern_sha256'],'date'=>$d,'cycle_day'=>$cycle_day,'segments'=>$segs,'scheduled_minutes'=>$minutes)));
-}
+/**
+ * HRM-TIM-001 is authoritative for schedule-aware leave quantity: the scheduled minutes of every day between two dates.
+ * The work patterns and their shifts are read once for the whole range.
+ */
 function hrm_lve_001_schedule_range($assignment_id,$from,$to,&$error=null){
 	$error=null;
 	$a=hrm_tim_001_date($from);
 	$b=hrm_tim_001_date($to);
-	if($a===false||$b===false||$b<$a){
+	if((int)$assignment_id<=0||$a===false||$b===false||$b<$a){
 		$error='schedule_range_invalid';
 		return false;
+	}
+	$q=db_query('SELECT * FROM '.TB_PREF.'hrm_time_work_patterns WHERE assignment_id='.(int)$assignment_id.' AND effective_from<='
+		.db_escape($b).' AND (effective_to IS NULL OR effective_to>='.db_escape($a).')');
+	$patterns=array();
+	while($q&&$r=db_fetch_assoc($q))$patterns[(int)$r['work_pattern_id']]=$r;
+	$shifts=array();
+	if($patterns){
+		$q=db_query('SELECT work_pattern_id,cycle_day,paid_minutes,segment_sha256 FROM '.TB_PREF.'hrm_time_work_pattern_segments WHERE work_pattern_id IN ('
+			.implode(',',array_keys($patterns)).')');
+		if(!$q){
+			$error='work_pattern_segments_unreadable';
+			return false;
+		}
+		while($r=db_fetch_assoc($q))$shifts[(int)$r['work_pattern_id']][(int)$r['cycle_day']][]=$r;
 	}
 	$out=array();
 	$hashes=array();
 	$d=new DateTimeImmutable($a,new DateTimeZone('UTC'));
 	$end=new DateTimeImmutable($b,new DateTimeZone('UTC'));
 	for(;$d<=$end;$d=$d->modify('+1 day')){
-		$x=hrm_lve_001_schedule_day($assignment_id,$d->format('Y-m-d'),$error);
+		$x=hrm_lve_001_schedule_day($patterns,$shifts,$d->format('Y-m-d'),$error);
 		if($x===false)return false;
 		$out[]=$x;
 		$hashes[]=$x['schedule_day_sha256'];
 	}
 	return array('days'=>$out,'schedule_sha256'=>hrm_tim_001_hash($hashes));
 }
+/** One day of a schedule from the work patterns by ID and their shifts by pattern and cycle day. */
+function hrm_lve_001_schedule_day(array $patterns,array $shifts,$date,&$error=null){
+	$valid=array();
+	foreach($patterns as $r)if($r['effective_from']<=$date&&($r['effective_to']===null||$r['effective_to']>=$date))$valid[]=$r;
+	if(count($valid)!==1){
+		$error='work_pattern_ambiguous_or_missing';
+		return false;
+	}
+	$p=$valid[0];
+	$cycle=(int)$p['cycle_days'];
+	if($cycle<=0||!is_sha256_hex($p['pattern_sha256'])){
+		$error='work_pattern_invalid';
+		return false;
+	}
+	$cycle_day=((int)floor((strtotime($date.' UTC')-strtotime($p['effective_from'].' UTC'))/86400)%$cycle)+1;
+	$minutes=0;
+	$segs=array();
+	foreach($shifts[(int)$p['work_pattern_id']][$cycle_day]??array() as $r){
+		$minutes+=(int)$r['paid_minutes'];
+		$segs[]=$r['segment_sha256'];
+	}
+	sort($segs,SORT_STRING);
+	return array('date'=>$date,'work_pattern_id'=>(int)$p['work_pattern_id'],'pattern_sha256'=>$p['pattern_sha256'],'cycle_day'=>$cycle_day,
+		'scheduled_minutes'=>$minutes,'schedule_day_sha256'=>hrm_tim_001_hash(array('pattern_sha256'=>$p['pattern_sha256'],'date'=>$date,
+			'cycle_day'=>$cycle_day,'segments'=>$segs,'scheduled_minutes'=>$minutes)));
+}
 function hrm_lve_001_scheduled_minutes_between($assignment_id,$from,$to,&$error=null){$r=hrm_lve_001_schedule_range($assignment_id,$from,$to,$error);if($r===false)return false;$n=0;foreach($r['days'] as $d)$n+=(int)$d['scheduled_minutes'];return array('minutes'=>$n,'schedule_sha256'=>$r['schedule_sha256']);}
 
+/**
+ * Days of a leave request: the days between two dates on which the employee is scheduled to work, half for a half day.
+ *
+ * @param array $scope Scope of the employee on the first day
+ * @param string $from SQL date
+ * @param string $to SQL date
+ * @param bool $half_day
+ * @param string|null $error
+ * @return float|false False when the schedule cannot be read
+ */
+function hrm_lve_001_scheduled_days(array $scope,$from,$to,$half_day=false,&$error=null){
+	$schedule=hrm_lve_001_schedule_range($scope['assignment_id'],$from,$to,$error);
+	if($schedule===false)return false;
+	$days=0;
+	foreach($schedule['days'] as $day)if((int)$day['scheduled_minutes']>0)$days++;
+	return $half_day?$days*0.5:(float)$days;
+}
 function hrm_lve_001_policy_for_scope(array $s,$leave_id,$date,&$error=null){
  $error=null;$employment_type=$s['employment_type']===null?-999999:(int)$s['employment_type'];$grade_id=empty($s['grade_id'])?0:(int)$s['grade_id'];$work_location_id=empty($s['work_location_id'])?0:(int)$s['work_location_id'];
  $where=array('legal_entity_id='.(int)$s['legal_entity_id'],'leave_id='.(int)$leave_id,'effective_from<='.db_escape($date),
@@ -343,17 +373,40 @@ function hrm_lve_001_other_version_use($entitlement_id,$as_of,&$error=null){
 	$use['net']=max(0.0,$use['net']);
 	return $use;
 }
+/**
+ * Units that an entitlement still allows on a date: the balance on that date, or a lower one on a later date when days
+ * are already taken or requested there.
+ */
+function hrm_lve_001_lowest_balance($entitlement_id,$as_of,&$error=null){
+	$p=hrm_lve_001_projection($entitlement_id,$as_of,$error);
+	if($p===false)return false;
+	$q=db_query('SELECT effective_date,movement_kind,units FROM '.TB_PREF.'hrm_leave_movements WHERE entitlement_id='.(int)$entitlement_id
+		.' AND effective_date>'.db_escape($as_of).' ORDER BY effective_date,movement_id');
+	if(!$q){
+		$error='movement_projection_unreadable';
+		return false;
+	}
+	$balance=(float)$p['available_units'];
+	$by_date=array();
+	while($r=db_fetch_assoc($q)){
+		$effect=hrm_lve_001_movement_effect($r['movement_kind'],$r['units'],$error);
+		if($effect===false)return false;
+		$balance+=$effect['gross']-$effect['reserved'];
+		$by_date[$r['effective_date']]=$balance;
+	}
+	return $by_date?min((float)$p['available_units'],min($by_date)):(float)$p['available_units'];
+}
 /** Units that an entitlement still allows on a date, less what other versions of its policy used in the whole cycle. */
 function hrm_lve_001_available_units($entitlement_id,$as_of,&$error=null){
-	$p=hrm_lve_001_projection($entitlement_id,$as_of,$error);
-	$q=$p===false?false:db_query('SELECT cycle_end FROM '.TB_PREF.'hrm_leave_entitlements WHERE entitlement_id='.(int)$entitlement_id);
+	$balance=hrm_lve_001_lowest_balance($entitlement_id,$as_of,$error);
+	$q=$balance===false?false:db_query('SELECT cycle_end FROM '.TB_PREF.'hrm_leave_entitlements WHERE entitlement_id='.(int)$entitlement_id);
 	$e=$q?db_fetch_assoc($q):false;
 	$use=$e?hrm_lve_001_other_version_use($entitlement_id,$e['cycle_end'],$error):false;
 	if($use===false){
 		if($error===null)$error='entitlement_missing';
 		return false;
 	}
-	return hrm_lve_001_decimal((float)$p['available_units']-$use['net'],6);
+	return hrm_lve_001_decimal($balance-$use['net'],6);
 }
 function hrm_lve_001_persist_projection($entitlement_id,$as_of,&$error=null){
 	$p=hrm_lve_001_projection($entitlement_id,$as_of,$error);
@@ -386,11 +439,7 @@ function hrm_lve_001_fund_entitlement_through(array $ent,array $policy,array $sc
 	$eligible_start=max($ent['cycle_start'],$scope['employment_start']);
 	$eligible_days=max(0,(int)((strtotime($ent['cycle_end'].' UTC')-strtotime($eligible_start.' UTC'))/86400)+1);
 	$ctx=array('service_days'=>max(0,(int)((strtotime($ent['cycle_end'].' UTC')-strtotime($scope['employment_start'].' UTC'))/86400)+1),
-		'eligible_days'=>$eligible_days,'cycle_days'=>$cycle_days,'scheduled_minutes'=>$sched['minutes'],'reference_minutes'=>(int)$policy['reference_cycle_minutes'],
-		'elapsed_periods'=>$policy['entitlement_mode']==='accrual'?hrm_lve_001_elapsed_periods($policy,$ent['cycle_start'],$through):0);
-	$target=hrm_lve_001_entitlement_units($policy,$ctx,$error);
-	if($target===false)return false;
-	$kind=$policy['entitlement_mode']==='accrual'?'accrual':'grant';
+		'eligible_days'=>$eligible_days,'cycle_days'=>$cycle_days,'scheduled_minutes'=>$sched['minutes'],'reference_minutes'=>(int)$policy['reference_cycle_minutes']);
 	$q=db_query('SELECT COALESCE(SUM(units),0) funded FROM '.TB_PREF.'hrm_leave_movements WHERE entitlement_id='.(int)$ent['entitlement_id']
 		.' AND movement_kind IN (\'grant\',\'accrual\')');
 	$r=$q?db_fetch_assoc($q):false;
@@ -398,11 +447,24 @@ function hrm_lve_001_fund_entitlement_through(array $ent,array $policy,array $sc
 		$error='funding_state_unreadable';
 		return false;
 	}
-	$delta=(float)$target-(float)$r['funded'];
-	if($delta<=0.0000005)return true;
-	$source=hrm_tim_001_hash(array('policy_sha256'=>$policy['policy_sha256'],'through'=>$through,'target'=>$target));
-	return hrm_lve_001_append_movement($ent,$policy,$through,$kind,hrm_lve_001_decimal($delta,(int)$policy['rounding_scale']),
-		'policy_funding','policy-'.$policy['policy_version_id'],$source,null,null,'fund:'.$ent['entitlement_id'].':'.$through,$error)!==false;
+	// Each part counts from the day it is earned, whatever the date of the request that needs it first.
+	$accrual=$policy['entitlement_mode']==='accrual';
+	$first_day=date('Y-m-d',strtotime($scope['employment_start'].' +'.max(0,(int)$policy['waiting_days']-1).' days UTC'));
+	$month=new DateTimeImmutable(substr($ent['cycle_start'],0,7).'-01',new DateTimeZone('UTC'));
+	$funded=(float)$r['funded'];
+	for($period=1;$period<=($accrual?hrm_lve_001_elapsed_periods($policy,$ent['cycle_start'],$through):1);$period++){
+		$target=hrm_lve_001_entitlement_units($policy,array('elapsed_periods'=>$accrual?$period:0)+$ctx,$error);
+		if($target===false)return false;
+		$delta=(float)$target-$funded;
+		if($delta<=0.0000005)continue;
+		$start=$month->modify('+'.($period-1)*($policy['accrual_period']==='quarterly'?3:1).' months')->format('Y-m-d');
+		$date=max($start,$ent['cycle_start'],$first_day);
+		$source=hrm_tim_001_hash(array('policy_sha256'=>$policy['policy_sha256'],'through'=>$date,'target'=>$target));
+		if(hrm_lve_001_append_movement($ent,$policy,$date,$accrual?'accrual':'grant',hrm_lve_001_decimal($delta,(int)$policy['rounding_scale']),
+			'policy_funding','policy-'.$policy['policy_version_id'],$source,null,null,'fund:'.$ent['entitlement_id'].':'.$period.':'.$target,$error)===false)return false;
+		$funded=(float)$target;
+	}
+	return true;
 }
 function hrm_lve_001_units_for_day(array $policy,array $day,$half_day=false){
 	$minutes=(int)$day['scheduled_minutes'];
@@ -461,10 +523,12 @@ function hrm_lve_001_request_segments(array $request,array $scope,&$error=null){
 		'schedule_sha256'=>$schedule['schedule_sha256']);
 }
 
+/** Reserve the days of a pending request: HR for every employee, and an employee with self-service for the own request. */
 function hrm_lve_001_reserve_request($request_id,&$error=null){
  $error=null;
  $actor=current_user_id_or_zero();
- if($actor<=0||(!current_user_has_access('SA_LEAVEREQUEST')&&!current_user_has_access('SA_HRM_EXECUTE_LEAVE_LEDGER'))){
+ $every=current_user_has_access('SA_LEAVEREQUEST')||current_user_has_access('SA_HRM_EXECUTE_LEAVE_LEDGER');
+ if($actor<=0||(!$every&&(!current_user_has_access('SA_HRM_ESS_REQUEST_LEAVE')||!function_exists('get_hrm_ess_current_self_scope')))){
    $error='access_denied';
    return false;
  }
@@ -474,6 +538,12 @@ function hrm_lve_001_reserve_request($request_id,&$error=null){
  if(!$req||(int)$req['status']!==0){
    cancel_transaction();
    $error='request_not_pending';
+   return false;
+ }
+ $self=$every?false:get_hrm_ess_current_self_scope();
+ if(!$every&&(!$self||(string)$self['employee_id']!==(string)$req['employee_id'])){
+   cancel_transaction();
+   $error='access_denied';
    return false;
  }
  $q=db_query('SELECT * FROM '.TB_PREF.'hrm_leave_request_receipts WHERE request_id='.(int)$request_id.' LIMIT 2 FOR UPDATE');
@@ -1119,6 +1189,9 @@ function hrm_lve_001_create_payroll_mapping(array $x,&$error=null){
 		$error='mapping_invalid';
 		return false;
 	}
+	$error=payroll_mapping_target_refusal($x['element_version_id'],$x['input_definition_id'],$from,$to);
+	if($error!=='')return false;
+	$error=null;
 	$pred=empty($x['predecessor_mapping_id'])?null:(int)$x['predecessor_mapping_id'];
 	$payload=array('legal_entity_id'=>(int)$x['legal_entity_id'],'leave_id'=>(int)$x['leave_id'],'effective_from'=>$from,'effective_to'=>$to,
 		'element_version_id'=>(int)$x['element_version_id'],'input_definition_id'=>(int)$x['input_definition_id'],'unit_code'=>$unit,

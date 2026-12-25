@@ -36,7 +36,8 @@ elseif($action==='budget'){
 	$e=null;
 	$r=hrm_cmp_001_create_budget(array('review_cycle_id'=>$cycle,'currency_code'=>$currency,'budget_amount'=>trim((string)$_POST['budget_amount']),
 		'evidence_sha256'=>trim((string)$_POST['evidence_sha256']),'predecessor_budget_version_id'=>$pred),$e);
-	$r===false?display_error(_('Budget rejected: ').$e):display_notification(_('Immutable budget created: ').$r['budget_sha256']);
+	$r===false?display_error(_('Budget rejected: ').$e):display_notification(empty($r['unchanged'])
+		?_('Immutable budget created: ').$r['budget_sha256']:_('This is already the current budget. No new version was created.'));
 }
 start_form();
 hidden('_token',ensure_csrf_token());

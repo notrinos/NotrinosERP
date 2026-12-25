@@ -441,3 +441,15 @@ function parse_reason_text($value)
 	$value = trim(strip_tags((string)$value));
 	return $value !== '' && strlen($value) <= 500 ? $value : false;
 }
+
+/**
+ * Read JSON text that a form or an older database row holds with HTML entities instead of quotes.
+ *
+ * @param mixed $text
+ * @return mixed The value with arrays for objects, or null when it is no JSON
+ */
+function decode_json_text($text)
+{
+	$value = json_decode((string)$text, true);
+	return $value !== null ? $value : json_decode(html_entity_decode((string)$text, ENT_QUOTES, 'UTF-8'), true);
+}

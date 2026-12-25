@@ -23,14 +23,21 @@ include_once($path_to_root . '/hrm/includes/db/employee_person_worker_db.inc');
 include_once($path_to_root . '/includes/approval/registrations/hrm_approval.inc');
 
 /**
- * Calculate leave day count from date range.
+ * Calculate leave day count from date range: the scheduled work days, or all days without the leave ledger.
  *
+ * @param string $employee_id
  * @param string $from_date
  * @param string $to_date
  * @param int $half_day
- * @return float
+ * @param string|null $error Reason why the work schedule could not be read
+ * @return float|false
  */
-function leave_request_days_between($from_date, $to_date, $half_day=0) {
+function leave_request_days_between($employee_id, $from_date, $to_date, $half_day=0, &$error=null) {
+    if (hrm_lve_001_tables_ready()) {
+        $scope = hrm_lve_001_resolve_employee_scope($employee_id, date2sql($from_date), false, $error);
+        return $scope === false ? false
+            : hrm_lve_001_scheduled_days($scope, date2sql($from_date), date2sql($to_date), (int)$half_day > 0, $error);
+    }
     $from_sql = date2sql($from_date);
     $to_sql = date2sql($to_date);
     $days = (strtotime($to_sql) - strtotime($from_sql)) / 86400 + 1;
@@ -158,12 +165,20 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
         display_error(_('To date must be on or after From date.'));
     } elseif (!leave_request_has_valid_date_range($_POST['from_date'], $_POST['to_date'], (int)$_POST['half_day'])) {
     } else {
-        $days = leave_request_days_between($_POST['from_date'], $_POST['to_date'], (int)$_POST['half_day']);
-        if ($days <= 0) {
-            display_error(_('Leave days must be greater than zero.'));
+        $lve_error = null;
+        // The employee of a saved request does not change.
+        if ($selected_id != '' && ($edited_request = get_leave_request($selected_id)))
+            $_POST['employee_id'] = $edited_request['employee_id'];
+        $days = leave_request_days_between($_POST['employee_id'], $_POST['from_date'], $_POST['to_date'], (int)$_POST['half_day'], $lve_error);
+        if ($days === false) {
+            display_error(sprintf(_('Leave request was not created because the leave check failed: %s'), $lve_error));
+        } elseif ($days <= 0) {
+            display_error(_('The employee is not scheduled to work on any of these days.'));
             set_focus('from_date');
         } elseif ($selected_id != '') {
-            if (function_exists('hrm_lve_001_tables_ready') && hrm_lve_001_tables_ready()) {
+            // An older request without reserved days and without an approver can still be corrected.
+            if (hrm_lve_001_tables_ready() && (hrm_lve_001_request_receipt($selected_id)
+                || find_approval_draft_for_hrm_request(ST_LEAVE_REQUEST, (int)$selected_id))) {
                 display_error(_('A pending leave request cannot be changed once its days are reserved. Cancel it and create a new request.'));
                 $Mode = 'RESET';
             } else {

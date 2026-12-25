@@ -164,6 +164,7 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
                     'employee_id' => $employee_id,
                     'overtime_id' => $overtime_id,
                     'date'        => $date,
+                    'date_sql'    => date2sql($date),
                     'hours'       => $hours,
                     'reason'      => $reason,
                 );

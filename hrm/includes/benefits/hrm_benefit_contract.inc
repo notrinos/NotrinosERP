@@ -23,7 +23,7 @@ function hrm_ben_001_eligibility_predicates(){
 		'assignment_type_codes'=>'assignment_type_code','employment_status'=>'employment_status','employment_statuses'=>'employment_status');
 }
 function hrm_ben_001_evaluate_scope_match(array $scope,$payload){
-	$r=is_array($payload)?$payload:json_decode((string)$payload,true);
+	$r=is_array($payload)?$payload:decode_json_text($payload);
 	if(!is_array($r))return false;
 	$allowed=hrm_ben_001_eligibility_predicates();
 	foreach($r as $k=>$v){

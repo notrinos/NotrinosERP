@@ -167,6 +167,30 @@ function hrm_pay_core_003_write_eligibility_version(array $x,&$error=null)
     $manage=empty($GLOBALS['transaction_level']);if($manage)begin_transaction();$r=hrm_pay_core_003_append_eligibility_internal($x,$actor,$error);if($manage){if($r!==false)commit_transaction();else cancel_transaction();}return $r;
 }
 
+/**
+ * Why a payroll mapping cannot use an input definition, or an empty string. Payroll must be able to take an amount
+ * for the element version on every date of the mapping, as the later handoff requires.
+ *
+ * @param int $element_version_id
+ * @param int $input_definition_id
+ * @param string $from First SQL date of the mapping
+ * @param string|null $to Last SQL date, or null without an end
+ * @return string
+ */
+function payroll_mapping_target_refusal($element_version_id,$input_definition_id,$from,$to)
+{
+    $q=db_query('SELECT d.value_type,v.effective_from,v.effective_to FROM '.TB_PREF.'hrm_pay_input_definitions d INNER JOIN '
+      .TB_PREF.'hrm_pay_element_versions v ON v.element_version_id=d.element_version_id WHERE d.input_definition_id='.(int)$input_definition_id
+      .' AND d.element_version_id='.(int)$element_version_id.' LIMIT 2');
+    $row=$q&&db_num_rows($q)===1?db_fetch_assoc($q):false;
+    if(!$row)
+      return sprintf(_('Payroll has no input definition %d for element version %d.'),(int)$input_definition_id,(int)$element_version_id);
+    if($row['value_type']!=='decimal')
+      return sprintf(_('Input definition %d does not take an amount.'),(int)$input_definition_id);
+    if($from<$row['effective_from']||(!empty($row['effective_to'])&&($to===null||$to>$row['effective_to'])))
+      return sprintf(_('Element version %d does not apply on all dates of the mapping.'),(int)$element_version_id);
+    return '';
+}
 function hrm_pay_core_003_append_approved_input_internal(array $x,$actor,$override_authorized,&$error)
 {
     if(!hrm_pay_core_003_validate_approved_input_candidate($x)){$error='approved_input_invalid';return false;}

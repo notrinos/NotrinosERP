@@ -9,7 +9,15 @@ if(!defined('HRM_LVE_001_PAYMENT_AUTHORITY_ALLOWED')) define('HRM_LVE_001_PAYMEN
 if(!defined('HRM_LVE_001_GL_AUTHORITY_ALLOWED')) define('HRM_LVE_001_GL_AUTHORITY_ALLOWED',false);
 if(!defined('HRM_LVE_001_TAX_AUTHORITY_ALLOWED')) define('HRM_LVE_001_TAX_AUTHORITY_ALLOWED',false);
 if(!defined('HRM_LVE_001_COUNTRY_DEFAULT_AUTHORITY_ALLOWED')) define('HRM_LVE_001_COUNTRY_DEFAULT_AUTHORITY_ALLOWED',false);
-function hrm_lve_001_decimal($v,$scale=6){if(!is_numeric($v))return false;$scale=(int)$scale;if($scale<0||$scale>6)return false;$s=number_format((float)$v,$scale,'.','');$s=rtrim(rtrim($s,'0'),'.');if($s===''||$s==='-0')$s='0';return $s;}
+/** Leave units as text without the zeros that end the decimals: 20 stays 20, and 20.50 is 20.5. */
+function hrm_lve_001_decimal($v,$scale=6){
+	if(!is_numeric($v))return false;
+	$scale=(int)$scale;
+	if($scale<0||$scale>6)return false;
+	$s=number_format((float)$v,$scale,'.','');
+	if($scale>0)$s=rtrim(rtrim($s,'0'),'.');
+	return $s===''||$s==='-0'?'0':$s;
+}
 function hrm_lve_001_bool($v){return $v===0||$v==='0'||$v===false?0:($v===1||$v==='1'||$v===true?1:false);}
 function hrm_lve_001_allowed_source_kind($v){return in_array($v,array('employer','pack','collective','legacy_migration'),true)?$v:false;}
 function hrm_lve_001_allowed_unit($v){return in_array($v,array('days','hours','minutes'),true)?$v:false;}

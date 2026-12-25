@@ -23,6 +23,7 @@ include_once($path_to_root.'/hrm/includes/hrm_class.inc');
 include_once($path_to_root.'/hrm/includes/db/employee_db.inc');
 include_once($path_to_root.'/hrm/includes/db/job_positions_entity.inc');
 include_once($path_to_root.'/hrm/includes/db/attendance_db.inc');
+include_once($path_to_root.'/hrm/includes/db/attendance_deduction_rules_entity.inc');
 include_once($path_to_root.'/hrm/includes/db/payslip_db.inc');
 include_once($path_to_root.'/hrm/includes/db/payroll_db.inc');
 include_once($path_to_root.'/hrm/includes/db/payroll_result_approval_governance_db.inc');
@@ -3585,21 +3586,7 @@ function calculate_attendance_deductions($employee_id, $from_date, $to_date, $da
             $rules_cache[] = $row;
     }
 
-    $deduction_days = 0.0;
-    foreach ($rules_cache as $row) {
-        if ((int)$row['rule_type'] !== HRM_DEDTYPE_ABSENCE)
-            continue;
-
-        $from = (float)$row['from_value'];
-        $to = (float)$row['to_value'];
-        if ($absence_days >= $from && ($to <= 0 || $absence_days <= $to))
-            $deduction_days += (float)$row['deduction_rate'];
-    }
-
-    if (floatcmp($deduction_days, 0) == 0)
-        $deduction_days = $absence_days;
-
-    return _payroll_round($deduction_days * $daily_rate);
+    return _payroll_round(attendance_deduction_rules_entity::deduction_days($absence_days, $rules_cache) * $daily_rate);
 }
 
 /**

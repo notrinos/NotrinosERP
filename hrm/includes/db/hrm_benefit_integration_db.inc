@@ -31,6 +31,12 @@ function hrm_ben_001_create_payroll_mapping(array $x,&$error=null){
 		$error='payroll_mapping_plan_scope_mismatch';
 		return false;
 	}
+	$error=payroll_mapping_target_refusal($p['element_version_id'],$p['input_definition_id'],$f,$t);
+	if($error!==''){
+		cancel_transaction();
+		return false;
+	}
+	$error=null;
 	$sql='INSERT INTO '.TB_PREF.'hrm_ben_payroll_mappings (legal_entity_id,plan_version_id,portion_code,effective_from,effective_to,element_version_id,input_definition_id,unit_code,predecessor_mapping_id,mapping_sha256,created_by) VALUES ('
 		.$p['legal_entity_id'].','.$p['plan_version_id'].','.db_escape($p['portion_code']).','.db_escape($f).','.($t===null?'NULL':db_escape($t))
 		.','.$p['element_version_id'].','.$p['input_definition_id'].','.db_escape($u).','.($pred===null?'NULL':$pred).','.db_escape($sha)

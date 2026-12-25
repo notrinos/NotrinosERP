@@ -7,7 +7,7 @@ function hrm_ess_002_ui_value_label($field,$value){
 	$labels=array('scope_origin'=>array('direct'=>_('Direct'),'delegated'=>_('Delegated')),'status_token'=>array('reviewed'=>_('Reviewed'),
 		'approved'=>_('Approved')),'workflow_status'=>array('pending'=>_('Pending'),'auto_approved'=>_('Automatically approved')),
 		'enrollment_state'=>array('enrolled'=>_('Enrolled'),'waived'=>_('Waived'),'terminated'=>_('Terminated')),'status'=>array('0'=>_('Pending'),
-		'1'=>_('Approved'),'2'=>_('Rejected')),'is_read'=>array('0'=>_('Unread'),'1'=>_('Read')),'unit_code'=>array('day'=>_('Days'),
+		'1'=>_('Approved'),'2'=>_('Rejected'),'3'=>_('Cancelled')),'is_read'=>array('0'=>_('Unread'),'1'=>_('Read')),'unit_code'=>array('day'=>_('Days'),
 		'days'=>_('Days'),'hour'=>_('Hours'),'hours'=>_('Hours'),'minute'=>_('Minutes'),'minutes'=>_('Minutes')));
 	return isset($labels[$field][$token])?$labels[$field][$token]:$value;
 }

@@ -16,7 +16,7 @@ function hrm_ben_001_append_adapter_version($kind,array $x,&$error=null){
 	}
 	$from=hrm_ben_001_date($x['effective_from']);
 	$to=empty($x['effective_to'])?null:hrm_ben_001_date($x['effective_to']);
-	$cap=json_decode((string)$x['capability_json'],true);
+	$cap=decode_json_text($x['capability_json']);
 	if($actor<=0||!current_user_has_access($perm)||parse_reference_token($x['adapter_code'],64)===false||parse_reference_token($x['version_token'],
 		64)===false||$from===false||($to!==null&&($to===false||$to<$from))||!is_array($cap)||hrm_ben_001_sha256($x['data_contract_sha256'])===false||
 		hrm_ben_001_sha256($x['mapping_sha256'])===false){
@@ -54,7 +54,7 @@ function hrm_ben_001_append_adapter_version($kind,array $x,&$error=null){
 	$cols='adapter_code,version_token,effective_from,effective_to,capability_json,data_contract_sha256,mapping_sha256'.($kind==='provider'?',minimization_sha256':'')
 		.',predecessor_adapter_version_id,adapter_sha256,created_by';
 	$vals=db_escape($p['adapter_code']).','.db_escape($p['version_token']).','.db_escape($from).','.($to===null?'NULL':db_escape($to))
-		.','.db_escape($p['capability_json']).','.db_escape($p['data_contract_sha256']).','.db_escape($p['mapping_sha256']).($kind==='provider'?','
+		.','.db_escape_json($p['capability_json']).','.db_escape($p['data_contract_sha256']).','.db_escape($p['mapping_sha256']).($kind==='provider'?','
 		.db_escape($p['minimization_sha256']):'').','.($pred===null?'NULL':$pred).','.db_escape($sha).','.$actor;
 	$id=hrm_ben_001_insert_idempotent($table,$idc,'adapter_sha256',$sha,'INSERT INTO '.TB_PREF.$table.' ('.$cols.') VALUES ('
 		.$vals.')',$error);
@@ -178,7 +178,7 @@ function hrm_ben_001_append_eligibility_version(array $x,&$error=null){
 	}
 	$from=hrm_ben_001_date($x['effective_from']);
 	$to=empty($x['effective_to'])?null:hrm_ben_001_date($x['effective_to']);
-	$rule=json_decode((string)$x['rule_payload_json'],true);
+	$rule=decode_json_text($x['rule_payload_json']);
 	$probe=hrm_ben_001_eligibility_predicates();
 	if($a<=0||!current_user_has_access('SA_HRM_MANAGE_BENEFITS')||(int)$x['plan_version_id']<=0||$from===false||($to!==null&&($to===false||
 		$to<$from))||$x['resolver_code']!=='scope_match_v1'||!is_array($rule)||hrm_ben_001_sha256($x['rule_artifact_sha256'])===false){
@@ -205,7 +205,7 @@ function hrm_ben_001_append_eligibility_version(array $x,&$error=null){
 	$sql='INSERT INTO '.TB_PREF.'hrm_ben_eligibility_versions (plan_version_id,effective_from,effective_to,resolver_code,'
 		.'rule_payload_json,rule_artifact_sha256,predecessor_eligibility_version_id,eligibility_sha256,'
 		.'created_by) VALUES ('.$p['plan_version_id'].','.db_escape($from).','.($to===null?'NULL':db_escape($to)).',\'scope_match_v1\','
-		.db_escape($canon).','.db_escape($p['rule_artifact_sha256']).','.($pred===null?'NULL':$pred).','.db_escape($sha).','.$a
+		.db_escape_json($canon).','.db_escape($p['rule_artifact_sha256']).','.($pred===null?'NULL':$pred).','.db_escape($sha).','.$a
 		.')';
 	$id=hrm_ben_001_insert_idempotent('hrm_ben_eligibility_versions','eligibility_version_id','eligibility_sha256',$sha,$sql,
 		$error);
