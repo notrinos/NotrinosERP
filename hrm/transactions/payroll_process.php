@@ -298,17 +298,69 @@ function display_pay_core_009_progress($status) {
     ));
 }
 
+/**
+ * Explain why a payroll run could not calculate one employee, and what helps.
+ *
+ * @param string $code Stored reason of the run item
+ * @return string
+ */
+function payroll_run_failure_text($code) {
+    $code = (string)$code;
+    if ($code === 'deny_employee_projection_drift')
+        return _('The employee record and the copy that payroll reads are not the same. Synchronize the employee first.');
+    if (in_array($code, array('stale_object_scope', 'stale_calendar_scope', 'stale_input_predecessor',
+        'employee_scope_ambiguous_or_missing'), true))
+        return _('The contract, assignment or payroll relationship changed after this run was started. Start a new payroll with another period name.');
+    if ($code === 'employee_missing')
+        return _('The employee record was not found.');
+    if (strpos($code, 'deny_') === 0)
+        return payroll_suspension_readiness_denial_message(array('decision' => $code));
+    return _('The payslip could not be calculated.');
+}
+
+/**
+ * Tell the operator what a payroll run has saved and which step comes next.
+ *
+ * The advice follows the stored state of the run, because Resume works only while a run is open and a stopped run needs
+ * Recover.
+ *
+ * @param int $run_id
+ * @param array|bool $chunk Result of the last step, or false when it stopped
+ * @param string|null $run_error Reason of the stop
+ * @return array|false Stored state of the run
+ */
+function display_payroll_run_outcome($run_id, $chunk, $run_error) {
+    $status = hrm_pay_core_009_status($run_id, $status_error);
+    $state = is_array($status) ? $status['state'] : '';
+
+    if ($chunk !== false && !empty($chunk['finalized']))
+        display_notification(sprintf(_('Payroll results prepared for approval. Run #%d, Period #%d.'),
+            (int)$run_id, is_array($status) ? (int)$status['payroll_period_id'] : 0));
+    elseif ($state === 'failed' || $state === 'quarantined') {
+        display_error(sprintf(_('Payroll run #%d stopped. No payslip was prepared.'), (int)$run_id)
+            .($run_error ? ' ('.$run_error.')' : ''));
+        foreach (payroll_run_failed_items($run_id) as $item)
+            display_error(htmlspecialchars($item['employee_id'].': '.payroll_run_failure_text($item['last_error_code'])
+                .' ('.$item['last_error_code'].')', ENT_QUOTES, 'UTF-8'));
+        // Also an error, because the message box leaves out warnings when it shows errors.
+        display_error(user_check_access('SA_HRM_RECOVER_PAY_CORE_RUN')
+            ? _('Correct the reason first. Then use Recover to calculate the stopped employees again.')
+            : _('Correct the reason first. Then start a new payroll with another period name, or ask for the right to recover payroll runs.'));
+    } elseif ($chunk === false && $run_error === 'run_not_resumable')
+        display_error(_('A payroll with this name, period and employees was already calculated or stopped. Use another period name to calculate it again.'));
+    elseif ($chunk === false)
+        display_error(sprintf(_('Payroll run stopped safely (%s).'), $run_error));
+    else
+        display_notification(sprintf(_('Payroll run #%d saved a durable checkpoint. Use Resume to continue.'), (int)$run_id));
+
+    return $status;
+}
+
 $pay_core_009_last_status = null;
 $resume_run_id = find_submit('ResumeRun');
 if ($resume_run_id > 0) {
     $chunk = hrm_pay_core_009_run_chunk($resume_run_id, 'browser', null, $run_error);
-    if ($chunk === false)
-        display_error(sprintf(_('Payroll run could not resume (%s).'), $run_error));
-    else
-        display_notification($chunk['finalized']
-            ? _('Payroll run completed and results were prepared for approval.')
-            : _('Payroll run chunk completed. Use Resume to continue if work remains.'));
-    $pay_core_009_last_status = hrm_pay_core_009_status($resume_run_id, $status_error);
+    $pay_core_009_last_status = display_payroll_run_outcome($resume_run_id, $chunk, $run_error);
 }
 
 $recover_run_id = find_submit('RecoverRun');
@@ -319,12 +371,9 @@ if ($recover_run_id > 0) {
     if (!hrm_pay_core_009_recover_run($recover_run_id, $action, $recover_error))
         display_error(sprintf(_('Payroll run recovery was denied (%s).'), $recover_error));
     else {
-        display_notification(_('Payroll run recovery evidence was recorded. The run can resume.'));
         $chunk = hrm_pay_core_009_run_chunk($recover_run_id, 'browser', null, $run_error);
-        if ($chunk === false)
-            display_error(sprintf(_('Recovered payroll run could not resume (%s).'), $run_error));
+        $pay_core_009_last_status = display_payroll_run_outcome($recover_run_id, $chunk, $run_error);
     }
-    $pay_core_009_last_status = hrm_pay_core_009_status($recover_run_id, $status_error);
 }
 
 if (isset($_POST['process_payroll']) && validate_payroll_request()) {
@@ -385,22 +434,14 @@ if (isset($_POST['process_payroll']) && validate_payroll_request()) {
             ));
         } else {
             $chunk = hrm_pay_core_009_run_chunk($start['run_id'], 'browser', null, $run_error);
-            if ($chunk === false)
-                display_error(sprintf(_('Payroll run stopped safely (%s).'), $run_error));
-            elseif ($chunk['finalized'])
-                display_notification(sprintf(
-                    _('Payroll results prepared for approval. Run #%d, Period #%d.'),
-                    (int)$start['run_id'], (int)$start['payroll_period_id']
-                ));
-            else
-                display_notification(sprintf(
-                    _('Payroll run #%d saved a durable checkpoint. Use Resume to continue.'),
-                    (int)$start['run_id']
-                ));
-            $pay_core_009_last_status = hrm_pay_core_009_status($start['run_id'], $status_error);
+            $pay_core_009_last_status = display_payroll_run_outcome($start['run_id'], $chunk, $run_error);
         }
     }
 }
+
+// The list of open runs with Resume and Recover is below the form, so show its new state at once.
+if (($resume_run_id > 0 || $recover_run_id > 0 || isset($_POST['process_payroll'])) && isset($Ajax))
+    $Ajax->activate('_page_body');
 
 $payroll_process_selector_as_of = hrm_person_worker_utc_now();
 $payroll_process_selector_name_batch = false;
@@ -444,7 +485,7 @@ if (is_array($open_runs) && !empty($open_runs)) {
             (int)$counts['completed'], (int)$counts['pending'], (int)$counts['failed'], (int)$counts['quarantined']));
         if (!empty($run['can_resume']))
             submit_cells('ResumeRun'.$run['run_id'], _('Resume'), _('Execute one bounded payroll chunk.'), true);
-        elseif (!empty($run['needs_recovery']))
+        elseif (!empty($run['needs_recovery']) && user_check_access('SA_HRM_RECOVER_PAY_CORE_RUN'))
             submit_cells('RecoverRun'.$run['run_id'], _('Recover'), _('Record forward recovery evidence and resume the run.'), true);
         else
             label_cell('');

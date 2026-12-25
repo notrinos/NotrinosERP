@@ -156,6 +156,8 @@ if ((isset($_POST['Preview']) || isset($_POST['RunAllocation'])) && check_csrf_t
 				foreach ($preview['errors'] as $error)
 					display_error($error);
 		}
+	} elseif (get_post('preview_key', '') !== dimension_allocation_run_key($normal['request'])) {
+		display_error(_('The entries are not the ones of the last preview. Nothing was posted or submitted. Preview the allocation again and check it before you run it.'));
 	} else {
 		dimension_allocation_page_show_outcome(dimension_allocation_submit($request));
 	}
@@ -236,8 +238,11 @@ for ($index = 1; $index <= 6; $index++) {
 end_table(1);
 
 submit_center_first('Preview', _('Step 3 - Preview'), _('Show the exact journal without posting anything'), false);
-if ($preview_state !== null || isset($_POST['RunAllocation']))
+// The run is bound to this preview: any later change of the rule, the rows or the date needs a new one.
+if ($preview_state !== null) {
+	hidden('preview_key', $preview_state[1]['run_key']);
 	submit_center_last('RunAllocation', _('Run allocation (uses the journal approval path)'), _('Post or submit for approval the journal shown in the preview'), false);
+}
 br();
 
 if ($preview_state !== null)

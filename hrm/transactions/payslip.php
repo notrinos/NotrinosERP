@@ -52,7 +52,7 @@ function line_start_focus() {
 
 if (isset($_GET['AddedID'])) {
 	
-	$trans_no = $_GET['AddedID'];
+	$trans_no = (int)$_GET['AddedID'];
 	$trans_type = ST_PAYSLIP;
 
 	if($trans_no) {
@@ -60,7 +60,8 @@ if (isset($_GET['AddedID'])) {
 		display_note(get_gl_view_str($trans_type, $trans_no, _('&View this Transaction')));
 
 		reset_focus();
-		hyperlink_params($path_to_root.'/hrm/transactions/employee_bank_entry.php', _('Make Payment &Advice for this Payslip'), 'PayslipNo='.$trans_no);
+		// A payslip that is entered here belongs to no payroll period, and only approved payroll periods are paid.
+		display_note(_('It is posted to the general ledger. Payment Advice and Payment Batch do not pay it, because it does not belong to an approved payroll period. Ask Finance to record its payment.'), 0, 1);
 		hyperlink_params($_SERVER['PHP_SELF'], _('Enter &New Payslip'), 'NewPayslip=Yes');
 
 		hyperlink_params($path_to_root.'/admin/attachments.php', _('Add an Attachment'), 'filterType='.$trans_type.'&trans_no='.$trans_no);
@@ -72,13 +73,13 @@ if (isset($_GET['AddedID'])) {
 } 
 elseif(isset($_GET['UpdatedID'])) {
 	
-	$trans_no = $_GET['UpdatedID'];
+	$trans_no = (int)$_GET['UpdatedID'];
 	$trans_type = ST_PAYSLIP;
 
 	display_notification_centered( _('Employee Payslip has been updated #') . $trans_no);
 	display_note(get_gl_view_str($trans_type, $trans_no, _('&View this Journal Entry')));
 
-	hyperlink_no_params($path_to_root.'/gl/inquiry/payslip_inquiry.php', _('Return to Payslip &Inquiry'));
+	hyperlink_no_params($path_to_root.'/hrm/inquiry/payslip_inquiry.php', _('Return to Payslip &Inquiry'));
 
 	display_footer_exit();
 }
@@ -358,6 +359,7 @@ textarea_row(_('Comments:'), 'Comments', null, 50, 5);
 end_table();
 echo "</section>";
 
+display_note(_('Generate Payslip Details only shows the result. Process Payslip posts it to the general ledger at once, without payroll approval. Payslips that need approval and payment are prepared in Payroll Processing.'), 0, 1);
 submit_center('Process', _('Process Payslip'), true, '', 'default');
 
 // var_dump($_SESSION['hrm_items']);

@@ -798,6 +798,51 @@ function validate_payroll_period_payment_set($period_id, $period, $payslips, $au
 }
 
 /**
+ * Count the prepared, posted, paid and voided payslips of payroll periods, to decide which can be paid as one batch.
+ *
+ * @param array $period_ids
+ * @return array Period id => total_count, posted_count, paid_count and void_count
+ */
+function get_payroll_periods_payment_progress($period_ids) {
+	$table_name = function_exists('payslip_header_table') ? payslip_header_table() : false;
+	$period_ids = array_filter(array_map('intval', $period_ids));
+	if (!$table_name || !$period_ids)
+		return array();
+
+	$result = db_query("SELECT payroll_period_id, COUNT(*) AS total_count,"
+		." SUM(CASE WHEN COALESCE(status, 0) = 2 THEN 1 ELSE 0 END) AS posted_count,"
+		." SUM(CASE WHEN COALESCE(status, 0) BETWEEN 3 AND 5 THEN 1 ELSE 0 END) AS paid_count,"
+		." SUM(CASE WHEN COALESCE(status, 0) = 6 THEN 1 ELSE 0 END) AS void_count"
+		." FROM ".TB_PREF.$table_name." WHERE payroll_period_id IN (".implode(',', $period_ids).")"
+		." GROUP BY payroll_period_id", 'could not count the payslips of the payroll periods');
+	$progress = array();
+	while ($result && ($row = db_fetch_assoc($result)))
+		$progress[(int)$row['payroll_period_id']] = $row;
+	return $progress;
+}
+
+/**
+ * Explain why a payroll period cannot be paid as one batch.
+ *
+ * This only guides the user. The payment command repeats the complete check on locked rows.
+ *
+ * @param array|null $progress One row of get_payroll_periods_payment_progress()
+ * @return string Reason and next step, or an empty string when the batch can be paid
+ */
+function payroll_period_batch_payment_hint($progress) {
+	if (!$progress || (int)$progress['total_count'] === 0)
+		return _('This payroll has no payslips.');
+	if ((int)$progress['paid_count'] > 0)
+		return sprintf(_('%d of %d payslips are already paid. Pay the others in Payment Advice.'),
+			(int)$progress['paid_count'], (int)$progress['total_count'] - (int)$progress['void_count']);
+	if ((int)$progress['void_count'] > 0)
+		return _('This payroll contains a voided payslip. Pay the others in Payment Advice.');
+	if ((int)$progress['posted_count'] < (int)$progress['total_count'])
+		return _('Not posted yet. Post it in Payroll Posting first.');
+	return '';
+}
+
+/**
  * Compare-and-set one locked payslip to Paid for the batch command.
  *
  * @param array $payslip

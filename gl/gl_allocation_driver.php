@@ -164,14 +164,21 @@ if ($reject_id != -1 && check_csrf_token())
 	dimension_page_show_result(dimension_driver_decide($reject_id, 'reject'), _('The driver version is rejected.'));
 if ((isset($_POST['PreviewDriverRun']) || isset($_POST['RunDriverAllocation'])) && check_csrf_token()) {
 	$request = dimension_driver_page_run_request();
-	if (isset($_POST['PreviewDriverRun'])) {
-		$preview = dimension_driver_preview($request);
-		if ($preview['ok'])
-			$prepared_state = $preview;
-		else
-			foreach ($preview['errors'] as $error)
-				display_error($error);
-	} else
+	if (isset($_POST['PreviewDriverRun']))
+		$checked = dimension_driver_preview($request);
+	else {
+		$checked = dimension_driver_normalize_run($request);
+		if ($checked['ok'])
+			$checked = dimension_driver_prepare($checked['run']);
+	}
+	if (!$checked['ok'])
+		foreach ($checked['errors'] as $error)
+			display_error($error);
+	elseif (isset($_POST['PreviewDriverRun']))
+		$prepared_state = $checked;
+	elseif (get_post('preview_key', '') !== dimension_allocation_run_key($checked['request']))
+		display_error(_('The entries are not the ones of the last preview. Nothing was posted or submitted. Preview the allocation again and check it before you run it.'));
+	else
 		dimension_driver_page_show_outcome(dimension_driver_submit_run($request));
 }
 $inverse_id = find_submit('Inverse');
@@ -299,8 +306,11 @@ text_row(_('Residual tracking value (id):'), 'run_residual', get_post('run_resid
 text_row(_('Tracking values that must carry a measure (ids):'), 'run_cover', get_post('run_cover', ''), 40, 100);
 end_table(1);
 submit_center_first('PreviewDriverRun', _('Preview'), _('Show the exact weights and journal without posting anything'), false);
-if ($prepared_state !== null || isset($_POST['RunDriverAllocation']))
+// The run is bound to this preview: any later change of the driver, the rows or the date needs a new one.
+if ($prepared_state !== null) {
+	hidden('preview_key', $prepared_state['preview']['run_key']);
 	submit_center_last('RunDriverAllocation', _('Run allocation (uses the journal approval path)'), _('Post or submit for approval the journal shown in the preview'), false);
+}
 br();
 if ($prepared_state !== null)
 	dimension_driver_page_show_preview($prepared_state);

@@ -728,7 +728,7 @@ function payroll_persist_legacy_payslip_result(&$payslip_doc) {
  * @return bool
  */
 function payroll_apply_legacy_gl_side_effects(&$payslip_doc, $plan, $result_context) {
-    global $transaction_level;
+    global $transaction_level, $path_to_root;
 
     // PAY-GL-001 is the sole posting authority after an explicitly approved
     // scoped cutover. Compatibility calculation/read paths remain available,
@@ -2988,6 +2988,180 @@ function reverse_posted_payroll_period($period_id, $reason_code, $verify_only=fa
     } catch (Throwable $e) {
         cancel_transaction();
         $result['code'] = 'reversal_exception';
+        return $result;
+    }
+}
+
+/**
+ * Reasons for cancelling an approved payroll that was never posted.
+ *
+ * @return array Reason code => text
+ */
+function payroll_cancellation_reason_codes() {
+    return array(
+        'CALCULATION_ERROR' => _('Wrong amounts or employee data'),
+        'CONFIGURATION_ERROR' => _('Configuration error'),
+        'APPROVAL_ERROR' => _('Approval error'),
+        'DUPLICATE_RUN' => _('Duplicate payroll run'),
+        'OTHER_CONTROLLED' => _('Other controlled reason'),
+    );
+}
+
+/**
+ * Cancel one Approved payroll period that was never posted, with its payslips.
+ *
+ * Nothing was booked, so no ledger entry, loan or leave balance changes. Payslips keep their figures and reserved
+ * numbers and only become void, so the same employees and dates can be calculated again under another period name. The
+ * approval stays in the history. A period with any ledger entry, payment or posting evidence is refused.
+ *
+ * @param int $period_id
+ * @param string $reason_code One code of payroll_cancellation_reason_codes()
+ * @return array Result with ok, code and message
+ */
+function cancel_approved_payroll_period($period_id, $reason_code) {
+    global $path_to_root;
+
+    $result = array(
+        'ok' => false,
+        'code' => 'invalid_cancellation_request',
+        'message' => _('The approved payroll period could not be cancelled. Nothing was changed.'),
+    );
+    $period_id = (int)$period_id;
+    $reason_code = strtoupper(trim((string)$reason_code));
+    $reasons = payroll_cancellation_reason_codes();
+    if ($period_id <= 0)
+        return $result;
+    if (!isset($reasons[$reason_code])) {
+        $result['code'] = 'invalid_reason_code';
+        $result['message'] = _('Select a reason before you cancel the payroll period.');
+        return $result;
+    }
+    if (!function_exists('user_check_access') || !user_check_access('SA_PAYROLLREVERSE')) {
+        $result['code'] = 'unauthorized';
+        $result['message'] = _('You do not have permission to cancel approved payroll.');
+        return $result;
+    }
+    if (payroll_calculation_read_only_active()) {
+        $result['code'] = 'read_only_boundary_active';
+        return $result;
+    }
+
+    if (!function_exists('append_domain_audit_event'))
+        include_once($path_to_root.'/includes/db/domain_audit_db.inc');
+    begin_transaction();
+    try {
+        // Posting locks the same row first, so only one of the two can act on an Approved period.
+        $period = get_payroll_period_for_update($period_id);
+        if (!$period || (int)$period['status'] !== 2) {
+            cancel_transaction();
+            $result['code'] = $period ? 'period_not_approved' : 'period_not_found';
+            $result['message'] = $period && (int)$period['status'] === 3
+                ? _('This payroll period is already posted. Use Reverse instead.')
+                : _('Only an Approved payroll period that was not posted can be cancelled.');
+            return $result;
+        }
+
+        // Results of the new payroll core have their own journals and payments, which this command does not see.
+        $draft = get_payroll_period_approval_draft($period_id, 1, true);
+        $draft_data = $draft && !empty($draft['decoded_data']) ? $draft['decoded_data'] : array();
+        if (isset($draft_data['pay_core_010_approval_intent_id']) || isset($draft_data['pay_glb_001_native_approval_schema'])
+            || isset($draft_data['pay_core_010_projection_contract_version'])
+        ) {
+            cancel_transaction();
+            $result['code'] = 'separate_payroll_core';
+            $result['message'] = _('This payroll period belongs to the new payroll core and cannot be cancelled here.');
+            return $result;
+        }
+
+        $payslips = payroll_approval_binding_fetch_rows(
+            "SELECT * FROM ".TB_PREF."payslips"
+                ." WHERE payroll_period_id = ".db_escape($period_id)
+                ." ORDER BY payslip_id FOR UPDATE",
+            'could not lock approved payroll results for cancellation'
+        );
+        $posting_evidence = get_payroll_reversal_evidence_rows($period_id, 0, '', true);
+        $denial = '';
+        if ($payslips === false || $posting_evidence === false)
+            $denial = 'evidence_unavailable';
+        elseif (empty($payslips))
+            $denial = 'payslips_missing';
+        elseif (!empty($period['gl_trans_no']) || !empty($posting_evidence))
+            $denial = 'posting_evidence_exists';
+        $denied_payslip = 0;
+        if ($denial === '') {
+            foreach ($payslips as $payslip) {
+                $effects = payroll_payslip_financial_side_effects($payslip, true);
+                // A reserved number alone is no booking. Every other trace of posting or payment refuses.
+                if ((int)$payslip['status'] !== 0
+                    || (!$effects['safe'] && ($effects['code'] !== 'linked_payroll_gl_side_effect'
+                        || $effects['evidence'] !== array('payroll_gl_link')))
+                ) {
+                    $denial = $effects['safe'] ? 'payslip_status_changed' : $effects['code'];
+                    $denied_payslip = (int)$payslip['payslip_id'];
+                    break;
+                }
+            }
+        }
+        if ($denial !== '') {
+            payroll_side_effect_control_log_denial('payroll_period_cancel', $denial, $period_id, $denied_payslip, 'payroll_reversal');
+            cancel_transaction();
+            $result['code'] = $denial;
+            $result['message'] = _('This payroll period has ledger entries, payments or payslips that are already processed, '
+                .'or they could not be checked. It was not cancelled.');
+            return $result;
+        }
+
+        foreach ($payslips as $payslip) {
+            if (!update_payslip_status_compare_and_set((int)$payslip['payslip_id'], 0, 6)) {
+                cancel_transaction();
+                $result['code'] = 'payslip_status_compare_and_set_failed';
+                return $result;
+            }
+        }
+        if (!update_payroll_period_status_for_cancellation($period_id)) {
+            cancel_transaction();
+            $result['code'] = 'period_status_compare_and_set_failed';
+            return $result;
+        }
+
+        $audit_result = function_exists('append_domain_audit_event')
+            ? append_domain_audit_event(array(
+                'legal_entity_id' => 0,
+                'entity_type' => 'payroll_period',
+                'entity_key' => array('period_id' => $period_id),
+                'action' => 'payroll_period.approved_cancelled',
+                'reason_code' => strtolower($reason_code),
+                'legacy_source' => 'payroll_periods',
+                'legacy_id' => $period_id,
+                'before' => array('period_id' => $period_id, 'status' => 2),
+                'after' => array('period_id' => $period_id, 'status' => 6),
+                'restricted_diff' => array(
+                    'changed_fields' => array('status', 'payslip_status'),
+                    'mutation_kind' => 'approved_cancelled',
+                    'approval_draft_id' => $draft ? (int)$draft['id'] : 0,
+                    'payslip_count' => count($payslips),
+                    'financial_side_effects_present' => false,
+                    'restricted_values_stored' => false,
+                ),
+            )) : false;
+        if ($audit_result === false) {
+            cancel_transaction();
+            $result['code'] = 'audit_append_failed';
+            return $result;
+        }
+
+        commit_transaction();
+        return array(
+            'ok' => true,
+            'code' => 'cancelled',
+            'message' => _('The approved payroll period was cancelled. Nothing was booked. '
+                .'To calculate it again, use Payroll Processing with another period name.'),
+            'payslip_count' => count($payslips),
+        );
+    } catch (Throwable $e) {
+        cancel_transaction();
+        error_log('PAY-CORE-011: payroll-period cancellation failed: '.$e->getMessage());
+        $result['code'] = 'cancellation_exception';
         return $result;
     }
 }

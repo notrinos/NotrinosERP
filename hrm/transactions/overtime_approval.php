@@ -128,6 +128,7 @@ $overtime_approval_history_name_batch = false;
 hrm_log_restricted_employee_projection('employee_overtime_approval_history');
 
 start_form();
+display_note(_('Approval allows the overtime. It does not change attendance or pay. Payroll uses the overtime hours that are entered on the Attendance Sheet.'), 0, 1);
 start_table(TABLESTYLE2);
 $status_filter_opts = array(
     '' => _('All Statuses'),

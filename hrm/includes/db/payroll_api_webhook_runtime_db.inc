@@ -1,6 +1,7 @@
 <?php
 /** PAY-API-001 fail-closed webhook enqueue and atomic claim runtime writers. */
 require_once(__DIR__.'/../../../includes/db/query_rows.inc');
+require_once(__DIR__.'/../../../includes/db/json_sql.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
 include_once(dirname(__FILE__).'/payroll_api_runtime_db.inc');
 include_once($path_to_root.'/hrm/includes/payroll/payroll_api_webhook.inc');
@@ -64,7 +65,7 @@ function pay_api_001_enqueue_payroll_period_summary_webhook($company_id,$webhook
     else{
       $sql='INSERT INTO '.TB_PREF.'hrm_pay_api_001_webhook_events (company_id,event_type,contract_version,resource_key,object_scope_type,object_scope_key,payload_json,payload_sha256,source_evidence_sha256,dedupe_key_sha256,event_sha256,occurred_at,created_at) VALUES ('
         .$company.','.db_escape($event['event_type']).','.db_escape($event['contract_version']).','.db_escape($event['resource_key'])
-        .','.db_escape($event['object_scope_type']).','.db_escape($event['object_scope_key']).','.db_escape($event['payload_json'])
+        .','.db_escape($event['object_scope_type']).','.db_escape($event['object_scope_key']).','.db_escape_json($event['payload_json'])
         .','.db_escape($event['payload_sha256']).','.db_escape($event['source_evidence_sha256']).','.db_escape($event['dedupe_key_sha256'])
         .','.db_escape($event['event_sha256']).','.db_escape($event['occurred_at']).','.db_escape($now).')';
       if(!db_query($sql)){

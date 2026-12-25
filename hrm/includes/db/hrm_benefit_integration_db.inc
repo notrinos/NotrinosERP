@@ -1,6 +1,7 @@
 <?php
 /** HRM-BEN-001 governed PAY-CORE and provider-neutral integration boundaries. */
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
+require_once(__DIR__.'/../../../includes/db/json_sql.inc');
 include_once(dirname(__FILE__).'/hrm_benefit_contribution_db.inc');
 function hrm_ben_001_create_payroll_mapping(array $x,&$error=null){
 	$error=null;
@@ -259,7 +260,7 @@ function hrm_ben_001_record_provider_attempt(array $x,&$error=null){
 	$sha=hrm_ben_001_hash($p);
 	$sql='INSERT INTO '.TB_PREF.'hrm_ben_provider_operations (enrollment_id,provider_adapter_version_id,operation_code,participant_reference_sha256,dependant_scope_sha256,request_payload_json,request_sha256,idempotency_hash,attempt_no,response_status,response_sha256,acknowledgement_ref_sha256,reconciliation_state,retry_state,recovery_state,operation_sha256,recorded_by) VALUES ('
 		.$p['enrollment_id'].','.$p['provider_adapter_version_id'].','.db_escape($p['operation_code']).','.db_escape($participant)
-		.','.db_escape($p['dependant_scope_sha256']).','.db_escape($json).','.db_escape($request_sha).','.db_escape($ih).','.$p['attempt_no']
+		.','.db_escape($p['dependant_scope_sha256']).','.db_escape_json($json).','.db_escape($request_sha).','.db_escape($ih).','.$p['attempt_no']
 		.','.db_escape($p['response_status']).','.($resp===null?'NULL':db_escape($resp)).','.($ack===null?'NULL':db_escape($ack))
 		.','.db_escape($p['reconciliation_state']).','.db_escape($p['retry_state']).','.db_escape($p['recovery_state']).','.db_escape($sha)
 		.','.$a.')';

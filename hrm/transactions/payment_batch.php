@@ -49,6 +49,9 @@ if (($period_id = find_submit('MarkPaid')) != -1) {
             display_error(_('A valid source bank account is required.'));
         } elseif (get_payroll_payment_payable_account() === false) {
             display_error(_('Configure Payroll Payable Account in HR Settings before processing payroll batch payments.'));
+        } elseif (($hint = payroll_period_batch_payment_hint(
+            get_payroll_periods_payment_progress(array($period_id))[$period_id] ?? null)) !== '') {
+            display_error($hint.' '._('Nothing was paid.'));
         } else {
             $transactions = create_payment_transactions_for_period(
                 $period_id,
@@ -58,7 +61,7 @@ if (($period_id = find_submit('MarkPaid')) != -1) {
                 get_post('payment_memo')
             );
             if ($transactions === false) {
-                display_error(_('Could not create payroll payment batch.'));
+                display_error(_('Could not create payroll payment batch. Nothing was paid. Use Verify in Payroll Posting to check the ledger entries of this payroll.'));
             } elseif (count($transactions) > 0) {
                 display_notification(sprintf(_('Created %s bank payment transaction(s) and marked the payroll period as paid.'), count($transactions)));
                 $_POST['payment_memo'] = '';
@@ -109,9 +112,15 @@ start_table(TABLESTYLE, "width='100%'");
 $th = array(_('Period ID'), _('Name'), _('From'), _('To'), _('Total Net'), _('Status'), '');
 table_header($th);
 
+$rows = array();
 $result = get_payroll_periods(null, $per_page, $offset);
+while ($row = db_fetch($result))
+    $rows[] = $row;
+$progress = get_payroll_periods_payment_progress(array_column(array_filter($rows, function ($row) {
+    return in_array((int)$row['status'], array(2, 3), true);
+}), 'period_id'));
 $k = 0;
-while ($row = db_fetch($result)) {
+foreach ($rows as $row) {
     alt_table_row_color($k);
     label_cell($row['period_id']);
     label_cell($row['period_name']);
@@ -120,10 +129,12 @@ while ($row = db_fetch($result)) {
     amount_cell($row['total_net']);
     label_cell(isset($status_labels[(int)$row['status']]) ? $status_labels[(int)$row['status']] : $row['status']);
 
-    if ((int)$row['status'] == 2 || (int)$row['status'] == 3)
+    $payable = (int)$row['status'] == 2 || (int)$row['status'] == 3;
+    $hint = $payable ? payroll_period_batch_payment_hint($progress[(int)$row['period_id']] ?? null) : '';
+    if ($payable && $hint === '')
         submit_cells('MarkPaid'.$row['period_id'], _('Process Batch'));
     else
-        label_cell('');
+        label_cell($hint);
 
     end_row();
 }

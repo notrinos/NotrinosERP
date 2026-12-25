@@ -66,7 +66,7 @@ class HrmApp extends application {
 			[_('Payroll Posting'), 'hrm/transactions/payroll_post.php', 'SA_PAYROLLPOST',
 				_('Match the period and Net to the approved results. Post records payroll in the ledger. For a Posted row, use Verify to check the existing posting. Payment is a separate step.')],
 			[_('Payroll Reversal'), 'hrm/transactions/payroll_reversal.php', 'SA_PAYROLLREVERSE',
-				_('Confirm the correction with Payroll and Finance. Check the unpaid Posted period and choose the Controlled reason before using Reverse. For a Reversed row, Verify checks the earlier reversal.')],
+				_('Confirm the correction with Payroll and Finance. Cancel an approved payroll that was never posted, or reverse an unpaid Posted period. Choose the Controlled reason first. For a Reversed row, Verify checks the earlier reversal.')],
 			[_('Loan Outstanding'), 'hrm/inquiry/loan_report.php', 'SA_LOANREPORT',
 				_('Choose an employee and Apply Filter. Check each loan status and outstanding balance. Use the loan ID in Employee Transactions to match individual installments.')],
 			[_('Department Tracking Check'), 'hrm/inquiry/tracking_compatibility.php', 'SA_DEPARTMENT',

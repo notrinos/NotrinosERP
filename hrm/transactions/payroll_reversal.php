@@ -37,12 +37,28 @@ if ($period_id > 0) {
         $Ajax->activate('_page_body');
 }
 
+$cancel_id = find_submit('CancelApproved');
+if ($cancel_id > 0) {
+    $cancellation = cancel_approved_payroll_period($cancel_id, get_post('CancelReason'.(int)$cancel_id, ''));
+    if ($cancellation['ok'])
+        display_notification($cancellation['message']);
+    else
+        display_error($cancellation['message']);
+
+    if (isset($Ajax))
+        $Ajax->activate('_page_body');
+}
+
 $status_labels = array(
+    2 => _('Approved, not posted'),
     3 => _('Posted'),
     6 => _('Reversed'),
 );
 $reason_codes = payroll_linked_reversal_reason_codes();
+$cancel_reasons = payroll_cancellation_reason_codes();
+$cancellations = get_payroll_period_cancellations();
 
+display_note(_('Cancel an approved payroll that was never posted, or reverse a posted payroll that was not paid.'), 0, 1);
 start_form();
 start_table(TABLESTYLE_DATA, 'class="extra-height-data-table"');
 table_header(array(
@@ -57,7 +73,9 @@ while ($row = db_fetch_assoc($result)) {
     if (!isset($status_labels[$status]))
         continue;
 
-    if ($status === 6) {
+    $cancelled = $status === 6 && isset($cancellations[(int)$row['period_id']])
+        ? $cancellations[(int)$row['period_id']] : false;
+    if ($status === 6 && !$cancelled) {
         $evidence = get_payroll_reversal_evidence_rows(
             (int)$row['period_id'],
             0,
@@ -74,8 +92,20 @@ while ($row = db_fetch_assoc($result)) {
     label_cell(sql2date($row['from_date']));
     label_cell(sql2date($row['to_date']));
     amount_cell($row['total_net']);
-    label_cell($status_labels[$status]);
-    if ($status === 3) {
+    label_cell($cancelled ? _('Cancelled') : $status_labels[$status]);
+    if ($cancelled) {
+        label_cell(sprintf(_('%s, by %s on %s'),
+            isset($cancel_reasons[$cancelled['reason_code']]) ? $cancel_reasons[$cancelled['reason_code']] : _('Other controlled reason'),
+            htmlspecialchars($cancelled['user'], ENT_QUOTES, 'UTF-8', false), sql2date(substr($cancelled['created_at'], 0, 10))));
+        label_cell('');
+    } elseif ($status === 2) {
+        $reason_name = 'CancelReason'.(int)$row['period_id'];
+        echo '<td>'.array_selector($reason_name, get_post($reason_name, ''),
+            array('' => _('Select a reason')) + $cancel_reasons).'</td>';
+        $button = 'CancelApproved'.(int)$row['period_id'];
+        submit_cells($button, _('Cancel Payroll'), '', _('Make this approved payroll and its payslips void. Nothing was booked.'));
+        submit_js_confirm($button, _('Cancel this approved payroll period? Its payslips become void. This cannot be undone.'));
+    } elseif ($status === 3) {
         echo '<td>'.array_selector(
             'Reason'.(int)$row['period_id'],
             get_post('Reason'.(int)$row['period_id'], 'POSTING_ERROR'),

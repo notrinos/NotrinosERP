@@ -2341,6 +2341,26 @@ function payroll_append_side_effect_free_transition_audit(
 }
 
 /**
+ * Explain why a payroll period cannot return to Draft, and what the user can do instead.
+ *
+ * @param array $side_effects Result of the side-effect check of the period
+ * @return string
+ */
+function payroll_period_reopen_denial_message($side_effects) {
+    if ($side_effects['code'] === 'period_status_financial')
+        return _('This payroll period is posted and cannot return to Draft. Undo it in Payroll Reversal.');
+    if ($side_effects['code'] === 'linked_payment_side_effect')
+        return _('This payroll period contains a paid payslip and cannot return to Draft.');
+    if ($side_effects['evidence'] === array('payroll_gl_link'))
+        return _('This payroll period is approved but not posted. No ledger entry or payment exists. '
+            .'It cannot return to Draft, because its payslips already have their transaction numbers. '
+            .'To correct it, cancel it in Payroll Reversal and run the payroll again with another period name.');
+    if ($side_effects['code'] === 'linked_payroll_gl_side_effect' || $side_effects['code'] === 'linked_period_gl_side_effect')
+        return _('This payroll period has ledger entries and cannot return to Draft.');
+    return _('This payroll period cannot return to Draft, because its payslips could not be checked or are already processed.');
+}
+
+/**
  * Reopen an Approved/Posted payroll period only when no linked effects exist.
  *
  * @param int $period_id
@@ -2383,10 +2403,7 @@ function reopen_payroll_period_without_financial_side_effects($period_id) {
         );
         cancel_transaction();
         $result['code'] = $side_effects['code'];
-        $result['message'] = _(
-            'This payroll period has linked payroll or payment effects and cannot be reopened. '
-            .'Use a linked reversal after that workflow is implemented.'
-        );
+        $result['message'] = payroll_period_reopen_denial_message($side_effects);
         return $result;
     }
 
@@ -3078,6 +3095,44 @@ function update_payroll_period_status_for_linked_reversal($period_id) {
         ." AND status = 3";
     $ok = db_query($sql, 'could not mark posted payroll period as reversed');
     return $ok && db_num_affected_rows() === 1;
+}
+
+/**
+ * Set one Approved payroll period to the void status. Only cancel_approved_payroll_period() may call this.
+ *
+ * @param int $period_id
+ * @return bool True when the period was still Approved
+ */
+function update_payroll_period_status_for_cancellation($period_id) {
+    if ((int)$period_id <= 0 || !payroll_table_exists('payroll_periods'))
+        return false;
+
+    $sql = "UPDATE ".TB_PREF."payroll_periods SET status = 6"
+        ." WHERE period_id = ".db_escape((int)$period_id)
+        ." AND status = 2";
+    $ok = db_query($sql, 'could not cancel approved payroll period');
+    return $ok && db_num_affected_rows() === 1;
+}
+
+/**
+ * Read the audit records of cancelled payroll periods.
+ *
+ * @return array Period number => reason_code, created_at and user name of the cancellation
+ */
+function get_payroll_period_cancellations() {
+    $sql = "SELECT e.legacy_id, e.reason_code, e.created_at, u.real_name, u.login_id FROM ".TB_PREF."domain_audit_events e"
+        ." LEFT JOIN ".TB_PREF."users u ON u.id = e.actor_user_id"
+        ." WHERE e.entity_type = 'payroll_period' AND e.action = 'payroll_period.approved_cancelled'"
+        ." AND e.legacy_source = 'payroll_periods'";
+    $result = db_query($sql, 'could not read payroll period cancellations');
+    $cancellations = array();
+    while ($result && $row = db_fetch_assoc($result))
+        $cancellations[(int)$row['legacy_id']] = array(
+            'reason_code' => strtoupper($row['reason_code']),
+            'created_at' => $row['created_at'],
+            'user' => $row['real_name'] != '' ? $row['real_name'] : (string)$row['login_id'],
+        );
+    return $cancellations;
 }
 
 /**

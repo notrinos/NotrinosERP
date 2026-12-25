@@ -152,7 +152,10 @@ display_approval_summary_box($draft);
 // Read-only review of the sealed approval classification. A legacy payload is shown as a visible
 // compatibility outcome; no classification is recalculated on this page.
 $snapshot_review = approval_dimension_snapshot_review($draft);
-if (is_array($snapshot_review) && $snapshot_review['state'] !== 'not_governed') {
+$ledger_draft = in_array((int)$draft['trans_type'], array(ST_JOURNAL, ST_BANKPAYMENT, ST_BANKDEPOSIT), true);
+// Journals and bank entries keep the tracking values on their lines, which are listed below.
+if (is_array($snapshot_review) && $snapshot_review['state'] !== 'not_governed'
+	&& !($ledger_draft && $snapshot_review['state'] === 'legacy')) {
 	echo "<h3 style='margin:16px 0 8px 0;'>"
 		. default_theme_icon('check-circle')
 		. _('Classification Snapshot') . "</h3>\n";
@@ -341,6 +344,10 @@ if ((int)$draft['trans_type'] === ST_SALESORDER && is_array($draft_data) && isse
 		echo call_user_func($config['draft_renderer'],$draft_data);
 	else
 		display_note(_('Purchase agreement review is unavailable for this role.'));
+} elseif ($ledger_draft && is_array($draft_data) && !empty($draft_data['gl_items'])) {
+	// The approver decides about accounts and amounts, so the request lists every ledger line.
+	$config = ApprovalWorkflow::getTypeConfig((int)$draft['trans_type']);
+	echo call_user_func($config['draft_renderer'], $draft_data);
 } elseif ($draft_data && is_array($draft_data)) {
 	// Friendly labels map
 	$field_labels = array(

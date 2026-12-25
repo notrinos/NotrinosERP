@@ -261,6 +261,104 @@ function get_bank_draft_amount($draft_data)
 // =====================================================
 
 /**
+ * Render the ledger lines of a journal or bank draft: account, tracking values, line memo, person and amounts.
+ *
+ * Names and memos can come from the form already encoded, so the output does not encode them twice.
+ *
+ * @param array $gl_items Lines of the draft
+ * @param string $currency Currency of the amounts
+ * @return string HTML representation
+ */
+function render_gl_draft_lines($gl_items, $currency)
+{
+	$axes = max(0, min(2, (int)get_company_pref('use_dimension')));
+	$used = array(1 => false, 2 => false);
+	foreach ($gl_items as $gl) {
+		$used[1] = $used[1] || !empty($gl['dimension_id']);
+		$used[2] = $used[2] || !empty($gl['dimension2_id']);
+	}
+	$show = array(1 => $axes >= 1 || $used[1], 2 => $axes >= 2 || $used[2]);
+
+	$html = '<br><table class="tablestyle" width="100%"><tr><th>'._('Account').'</th>';
+	foreach (array(1, 2) as $axis)
+		if ($show[$axis])
+			$html .= '<th>'.dimension_axis_label_html($axis).'</th>';
+	$html .= '<th>'._('Person').'</th><th>'._('Memo').'</th><th>'.sprintf(_('Debit (%s)'), htmlspecialchars($currency, ENT_QUOTES, 'UTF-8'))
+		.'</th><th>'.sprintf(_('Credit (%s)'), htmlspecialchars($currency, ENT_QUOTES, 'UTF-8'))."</th></tr>\n";
+
+	$total = array('debit' => 0, 'credit' => 0);
+	foreach ($gl_items as $gl) {
+		$amount = (float)$gl['amount'];
+		$total[$amount < 0 ? 'credit' : 'debit'] += abs($amount);
+		$html .= '<tr><td>'.htmlspecialchars($gl['code_id'].' '.(isset($gl['description']) ? $gl['description'] : ''), ENT_QUOTES, 'UTF-8', false).'</td>';
+		if ($show[1])
+			$html .= '<td>'.get_dimension_string(isset($gl['dimension_id']) ? $gl['dimension_id'] : 0, true).'</td>';
+		if ($show[2])
+			$html .= '<td>'.get_dimension_string(isset($gl['dimension2_id']) ? $gl['dimension2_id'] : 0, true).'</td>';
+		$html .= '<td>'.htmlspecialchars(isset($gl['person_name']) ? (string)$gl['person_name'] : '', ENT_QUOTES, 'UTF-8', false).'</td>';
+		$html .= '<td>'.htmlspecialchars(isset($gl['reference']) ? (string)$gl['reference'] : '', ENT_QUOTES, 'UTF-8', false).'</td>';
+		$html .= '<td align="right" nowrap>'.($amount > 0 ? price_format($amount) : '').'</td>';
+		$html .= '<td align="right" nowrap>'.($amount < 0 ? price_format(-$amount) : '')."</td></tr>\n";
+	}
+	$html .= '<tr><td colspan="'.(3 + ($show[1] ? 1 : 0) + ($show[2] ? 1 : 0)).'"><b>'._('Total').'</b></td>';
+	$html .= '<td align="right" nowrap><b>'.price_format($total['debit']).'</b></td>';
+	$html .= '<td align="right" nowrap><b>'.price_format($total['credit'])."</b></td></tr></table>\n";
+	return $html;
+}
+
+/**
+ * Render label and value pairs of a ledger draft; empty values are left out.
+ *
+ * @param array $fields Pairs of label and plain text value
+ * @return string HTML representation
+ */
+function render_gl_draft_fields($fields)
+{
+	$html = '<table class="tablestyle" width="100%">';
+	foreach ($fields as $field)
+		if (trim((string)$field[1]) !== '')
+			$html .= '<tr><td width="200"><b>'.$field[0].'</b></td><td>'.nl2br(htmlspecialchars((string)$field[1], ENT_QUOTES, 'UTF-8', false))."</td></tr>\n";
+	return $html."</table>\n";
+}
+
+/**
+ * Render the source rows and the rule of a cost allocation, so the approver can compare them with the journal lines.
+ *
+ * @param array $marker Allocation marker of the draft: run_id, run_key and journal_sha256
+ * @return string HTML representation, empty when the run is not available
+ */
+function render_allocation_draft_rule($marker)
+{
+	global $path_to_root;
+
+	include_once($path_to_root.'/includes/tracking/tracking_allocation.inc');
+	$run = dimension_allocation_get_run(isset($marker['run_id']) ? (int)$marker['run_id'] : 0);
+	$payload = dimension_allocation_run_payload($run);
+	if (!$run || !$payload || !isset($marker['journal_sha256']) || $run['journal_sha256'] !== $marker['journal_sha256'])
+		return '<p><b>'._('The allocation of this journal could not be read. Check the lines above or reject the request.')."</b></p>\n";
+	if ($run['run_kind'] === 'inverse')
+		return '<p>'.sprintf(_('This journal reverses allocation run #%d.'), (int)$run['inverse_of_run_id'])."</p>\n";
+
+	$request = isset($payload['request']) ? $payload['request'] : array('mode' => '', 'targets' => array(), 'sources' => array());
+	$html = '<h3>'.sprintf(_('Allocation run #%d'), (int)$run['run_id']).'</h3>';
+	$html .= '<table class="tablestyle" width="100%"><tr><th>'._('Target').'</th><th>'
+		.($request['mode'] === 'percent' ? _('Percentage') : _('Amount'))."</th></tr>\n";
+	foreach ($request['targets'] as $target)
+		$html .= '<tr><td>'.get_dimension_string($target['dimension_id'], true).'</td><td align="right">'
+			.($request['mode'] === 'percent' ? number_format2($target['value'] / 10000, 4).' %' : dimension_allocation_format_minor($target['value']))
+			."</td></tr>\n";
+	$html .= '</table><br><table class="tablestyle" width="100%"><tr><th>'._('Source').'</th><th>'._('Date').'</th><th>'._('Account')
+		.'</th><th>'._('Memo').'</th><th>'._('Amount')."</th></tr>\n";
+	$sources = dimension_allocation_load_sources($request['sources']);
+	foreach ($sources ? $sources : array() as $source)
+		$html .= '<tr><td>'.get_trans_view_str($source['type'], $source['type_no']).'</td><td>'.sql2date($source['tran_date']).'</td><td>'
+			.htmlspecialchars($source['account'].' '.get_gl_account_name($source['account']), ENT_QUOTES, 'UTF-8', false).'</td><td>'
+			.htmlspecialchars((string)$source['memo_'], ENT_QUOTES, 'UTF-8', false).'</td><td align="right" nowrap>'.price_format($source['amount'])
+			."</td></tr>\n";
+	return $html."</table>\n";
+}
+
+/**
  * Render a journal entry draft for the approval review UI.
  *
  * @param array $draft_data Decoded JSON draft data
@@ -268,43 +366,22 @@ function get_bank_draft_amount($draft_data)
  */
 function render_journal_draft($draft_data)
 {
-	$html = '<table class="tablestyle" width="100%">';
-	$html .= '<tr><th>' . _('Date') . '</th><td>' . htmlspecialchars($draft_data['tran_date']) . '</td>';
-	$html .= '<th>' . _('Reference') . '</th><td>' . htmlspecialchars($draft_data['reference']) . '</td></tr>';
+	$home = get_company_pref('curr_default');
+	$currency = !empty($draft_data['currency']) ? $draft_data['currency'] : $home;
+	$html = render_gl_draft_fields(array(
+		array(_('Reference'), $draft_data['reference']),
+		array(_('Journal Date'), $draft_data['tran_date']),
+		array(_('Document Date'), isset($draft_data['doc_date']) ? $draft_data['doc_date'] : ''),
+		array(_('Event Date'), isset($draft_data['event_date']) ? $draft_data['event_date'] : ''),
+		array(_('Source Ref'), isset($draft_data['source_ref']) ? $draft_data['source_ref'] : ''),
+		array(_('Memo'), isset($draft_data['memo_']) ? $draft_data['memo_'] : ''),
+		array(_('Currency'), $currency),
+		array(_('Exchange Rate'), $currency !== $home && isset($draft_data['rate']) ? $draft_data['rate'] : '')));
 
-	if (!empty($draft_data['source_ref']))
-		$html .= '<tr><th>' . _('Source Ref') . '</th><td colspan="3">' . htmlspecialchars($draft_data['source_ref']) . '</td></tr>';
-
-	if (!empty($draft_data['memo_']))
-		$html .= '<tr><th>' . _('Memo') . '</th><td colspan="3">' . htmlspecialchars($draft_data['memo_']) . '</td></tr>';
-
-	$html .= '</table>';
-
-	// GL Items table
-	if (!empty($draft_data['gl_items'])) {
-		$html .= '<br><table class="tablestyle" width="100%">';
-		$html .= '<tr><th>' . _('Account') . '</th><th>' . _('Description') . '</th>';
-		$html .= '<th>' . _('Debit') . '</th><th>' . _('Credit') . '</th></tr>';
-
-		$total_debit = 0;
-		$total_credit = 0;
-		foreach ($draft_data['gl_items'] as $gl) {
-			$debit = $gl['amount'] > 0 ? number_format($gl['amount'], 2) : '';
-			$credit = $gl['amount'] < 0 ? number_format(abs($gl['amount']), 2) : '';
-			if ($gl['amount'] > 0) $total_debit += $gl['amount'];
-			if ($gl['amount'] < 0) $total_credit += abs($gl['amount']);
-
-			$html .= '<tr><td>' . htmlspecialchars($gl['code_id']) . '</td>';
-			$html .= '<td>' . htmlspecialchars(isset($gl['description']) ? $gl['description'] : '') . '</td>';
-			$html .= '<td align="right">' . $debit . '</td>';
-			$html .= '<td align="right">' . $credit . '</td></tr>';
-		}
-
-		$html .= '<tr><td colspan="2"><b>' . _('Total') . '</b></td>';
-		$html .= '<td align="right"><b>' . number_format($total_debit, 2) . '</b></td>';
-		$html .= '<td align="right"><b>' . number_format($total_credit, 2) . '</b></td></tr>';
-		$html .= '</table>';
-	}
+	if (!empty($draft_data['gl_items']))
+		$html .= render_gl_draft_lines($draft_data['gl_items'], $currency);
+	if (!empty($draft_data['dimension_allocation']))
+		$html .= render_allocation_draft_rule($draft_data['dimension_allocation']);
 
 	return $html;
 }
@@ -317,36 +394,19 @@ function render_journal_draft($draft_data)
  */
 function render_bank_draft($draft_data)
 {
-	$type_label = ((int)$draft_data['trans_type'] === ST_BANKPAYMENT) ? _('Bank Payment') : _('Bank Deposit');
+	$bank = !empty($draft_data['bank_account']) ? get_bank_account((int)$draft_data['bank_account']) : false;
+	$currency = $bank ? $bank['bank_curr_code'] : get_company_pref('curr_default');
+	$html = render_gl_draft_fields(array(
+		array(_('Type'), (int)$draft_data['trans_type'] === ST_BANKPAYMENT ? _('Bank Payment') : _('Bank Deposit')),
+		array(_('Reference'), $draft_data['reference']),
+		array(_('Date'), $draft_data['tran_date']),
+		array(_('Bank Account'), $bank ? html_entity_decode($bank['bank_account_name'], ENT_QUOTES, 'UTF-8') : ''),
+		array(_('Person'), isset($draft_data['pay_type'], $draft_data['person_id'])
+			? html_entity_decode((string)payment_person_name((int)$draft_data['pay_type'], $draft_data['person_id']), ENT_QUOTES, 'UTF-8') : ''),
+		array(_('Memo'), isset($draft_data['memo_']) ? $draft_data['memo_'] : '')));
 
-	$html = '<table class="tablestyle" width="100%">';
-	$html .= '<tr><th>' . _('Type') . '</th><td>' . $type_label . '</td>';
-	$html .= '<th>' . _('Date') . '</th><td>' . htmlspecialchars($draft_data['tran_date']) . '</td></tr>';
-	$html .= '<tr><th>' . _('Reference') . '</th><td>' . htmlspecialchars($draft_data['reference']) . '</td>';
-	$html .= '<th>' . _('Bank Account') . '</th><td>' . htmlspecialchars(isset($draft_data['bank_account']) ? $draft_data['bank_account'] : '') . '</td></tr>';
-
-	if (!empty($draft_data['memo_']))
-		$html .= '<tr><th>' . _('Memo') . '</th><td colspan="3">' . htmlspecialchars($draft_data['memo_']) . '</td></tr>';
-
-	$html .= '</table>';
-
-	// GL Items
-	if (!empty($draft_data['gl_items'])) {
-		$html .= '<br><table class="tablestyle" width="100%">';
-		$html .= '<tr><th>' . _('Account') . '</th><th>' . _('Description') . '</th><th>' . _('Amount') . '</th></tr>';
-
-		$total = 0;
-		foreach ($draft_data['gl_items'] as $gl) {
-			$total += $gl['amount'];
-			$html .= '<tr><td>' . htmlspecialchars($gl['code_id']) . '</td>';
-			$html .= '<td>' . htmlspecialchars(isset($gl['description']) ? $gl['description'] : '') . '</td>';
-			$html .= '<td align="right">' . number_format($gl['amount'], 2) . '</td></tr>';
-		}
-
-		$html .= '<tr><td colspan="2"><b>' . _('Total') . '</b></td>';
-		$html .= '<td align="right"><b>' . number_format($total, 2) . '</b></td></tr>';
-		$html .= '</table>';
-	}
+	if (!empty($draft_data['gl_items']))
+		$html .= render_gl_draft_lines($draft_data['gl_items'], $currency);
 
 	return $html;
 }

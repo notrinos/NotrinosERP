@@ -6,6 +6,7 @@
  * GL, payment, statutory filing, approval or historical-result mutation.
  */
 require_once(__DIR__.'/../../../includes/db/query_rows.inc');
+require_once(__DIR__.'/../../../includes/db/json_sql.inc');
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
 include_once(dirname(__FILE__).'/payroll_run_schema_db.inc');
 include_once(dirname(__FILE__).'/../payroll/payroll_run_contract.inc');
@@ -318,6 +319,9 @@ function hrm_pay_core_009_heartbeat($run_id,$lease_token,$channel='browser',$sec
     if(empty($run['lease_worker_sha256'])||!hash_equals((string)$run['lease_worker_sha256'],$worker_sha)){cancel_transaction();$error='lease_worker_mismatch';return false;}
     $now=time();
     $exp=$now+$seconds;
+    // A fast run reports several times within one second. The locked lease already says so: writing it again changes no
+    // row and would repeat a history record.
+    if((string)$run['heartbeat_at']===hrm_pay_core_009_utc_sql($now)&&(string)$run['lease_expires_at']===hrm_pay_core_009_utc_sql($exp)){commit_transaction();return true;}
     if(!db_query('UPDATE '.TB_PREF.'hrm_pay_core_009_runs SET heartbeat_at='.db_escape(hrm_pay_core_009_utc_sql($now)).',lease_expires_at='
       .db_escape(hrm_pay_core_009_utc_sql($exp)).' WHERE run_id='.(int)$run_id.' AND lease_token_sha256='.db_escape($sha)
       .' AND lease_worker_sha256='.db_escape($worker_sha),'could not heartbeat PAY-CORE-009 lease')||db_num_affected_rows()!==1){
@@ -472,7 +476,7 @@ function hrm_pay_core_009_record_item_outcome($run_id,$run_item_id,$lease_token,
     }
     $sql='UPDATE '.TB_PREF.'hrm_pay_core_009_items SET item_state='.db_escape($target).',state_version='.(int)$desc['state_version']
       .',item_state_sha256='.db_escape($desc['item_state_sha256']).',result_sha256='.($target==='completed'?db_escape($result_sha256):'NULL')
-      .',result_payload_json='.($target==='completed'?db_escape($result_payload_json):'NULL').',lease_token_sha256=NULL,last_error_code='
+      .',result_payload_json='.($target==='completed'?db_escape_json($result_payload_json):'NULL').',lease_token_sha256=NULL,last_error_code='
       .($code===null?'NULL':db_escape($code)).' WHERE run_item_id='.(int)$run_item_id.' AND state_version='.(int)$item['state_version']
       .' AND item_state_sha256='.db_escape($item['item_state_sha256']);
     if(!db_query($sql,'could not record PAY-CORE-009 item outcome')||db_num_affected_rows()!==1){
@@ -597,6 +601,22 @@ function hrm_pay_core_009_status($run_id,&$error=null)
 }
 
 /** List only safe open-run summaries owned by the current actor. */
+/**
+ * Employees whose payslip could not be calculated in a run of the current user, with the stored reason.
+ *
+ * @param int $run_id
+ * @return array Rows with employee_id and last_error_code
+ */
+function payroll_run_failed_items($run_id)
+{
+    if(hrm_pay_core_009_status($run_id)===false)return array();
+    $q=db_query('SELECT employee_id,last_error_code FROM '.TB_PREF.'hrm_pay_core_009_items WHERE run_id='.(int)$run_id
+      ." AND item_state IN ('failed','quarantined') ORDER BY ordinal_no LIMIT 50",'could not read the failed payroll run items');
+    $items=array();
+    while($q&&($item=db_fetch_assoc($q)))$items[]=$item;
+    return $items;
+}
+
 function hrm_pay_core_009_open_runs_for_actor(&$error=null)
 {
     $error=null;
