@@ -519,6 +519,31 @@ function dimension_hier_compare($left_id, $right_id)
 	return $out;
 }
 
+/**
+ * What a hierarchy version changes against the version it was proposed on, for the reviewer who decides it.
+ *
+ * @param int $version_id Version
+ * @return array|false `members` (member => left and right parent; left null = new, right null = removed) and `policy_before`
+ *                     (null for a first structure), or false when denied, unreadable or no longer matching its digest
+ */
+function dimension_hier_proposed_changes($version_id)
+{
+	if (!dimension_hier_has_access(array('SA_DIMTRANSVIEW')) || dimension_hier_schema_ready() !== true)
+		return false;
+	$version = dimension_hier_load($version_id);
+	if (!$version || !dimension_hier_intact($version))
+		return false;
+	if ($version['basis_version_id'] === null) {
+		$members = array();
+		foreach ($version['members'] as $member => $parent)
+			$members[$member] = array('left' => null, 'right' => $parent);
+		return array('members' => $members, 'policy_before' => null);
+	}
+	$basis = dimension_hier_load($version['basis_version_id'], false, false);
+	$compared = dimension_hier_compare($version['basis_version_id'], $version_id);
+	return $basis && $compared !== false ? array('members' => $compared['members'], 'policy_before' => $basis['parent_policy']) : false;
+}
+
 // ---------------------------------------------------------------------------------------------------------------------------------
 // Rollups
 // ---------------------------------------------------------------------------------------------------------------------------------

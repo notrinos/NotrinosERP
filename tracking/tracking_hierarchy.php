@@ -36,17 +36,11 @@ page(_('Tracking Hierarchy and Portfolio Rollups'), false, false, '', $js);
 //-----------------------------------------------------------------------------------------------
 
 /** Parse the proposal textarea: one `member parent` line per change (parent 0 = root, the word remove drops the member). */
-function dimension_hier_page_changes($text)
+function dimension_hier_page_changes($text, &$errors)
 {
 	$changes = array();
-	foreach (preg_split('/\r\n|\n|\r/', (string)$text) as $line) {
-		$line = trim($line);
-		if ($line === '')
-			continue;
-		$parts = preg_split('/[\s,;]+/', $line);
-		$parent = isset($parts[1]) ? $parts[1] : '0';
-		$changes[] = array('member' => $parts[0], 'parent' => strtolower($parent) === 'remove' ? null : $parent);
-	}
+	foreach (dimension_change_lines($text, 2, 2, -1, $errors) as $parts)
+		$changes[] = array('member' => $parts[0], 'parent' => strtolower($parts[1]) === 'remove' ? null : $parts[1]);
 	return $changes;
 }
 
@@ -58,6 +52,41 @@ function dimension_hier_page_selector_cell($label, $name, $selected, $items, $op
 ";
 }
 
+/** Name of the parent in one version: a value, no parent, or not in the structure. */
+function dimension_hier_page_parent_text($parent, $names)
+{
+	if ($parent === null)
+		return _('Not in the structure');
+	return $parent === 0 ? _('No parent') : htmlspecialchars(isset($names[$parent]) ? $names[$parent] : '#'.$parent);
+}
+
+/** List every link that a pending version changes, so that the checker decides what is really proposed. */
+function dimension_hier_page_show_changes($version, $names)
+{
+	display_heading2(sprintf(_('Proposed changes of version #%d v%d'), $version['version_id'], $version['version_no']));
+	$changes = dimension_hier_proposed_changes($version['version_id']);
+	if ($changes === false) {
+		display_error(_('The proposed changes could not be read. Do not approve this version.'));
+		return;
+	}
+	if ($changes['policy_before'] !== null && $changes['policy_before'] !== $version['parent_policy'])
+		display_note(_('The rule for parent postings changes too.'), 0, 1);
+	if (!count($changes['members'])) {
+		display_note(_('No parent link changes.'), 0, 1);
+		return;
+	}
+	start_table(TABLESTYLE);
+	table_header(array(dimension_term_value(), _('Parent now'), _('Proposed parent')));
+	foreach ($changes['members'] as $member => $change) {
+		start_row();
+		label_cell(htmlspecialchars(isset($names[$member]) ? $names[$member] : '#'.$member));
+		label_cell(dimension_hier_page_parent_text($change['left'], $names));
+		label_cell(dimension_hier_page_parent_text($change['right'], $names));
+		end_row();
+	}
+	end_table(1);
+}
+
 //-----------------------------------------------------------------------------------------------
 
 if (dimension_hier_schema_ready() !== true) {
@@ -67,14 +96,19 @@ if (dimension_hier_schema_ready() !== true) {
 }
 
 $axis = (int)get_post('axis', 1) === 2 ? 2 : 1;
+if (list_updated('axis'))
+	$Ajax->activate('_page_body'); // Every part of the page shows the chosen category.
 if (!isset($_POST['TransFromDate']))
 	$_POST['TransFromDate'] = begin_fiscalyear();
 if (!isset($_POST['TransToDate']))
 	$_POST['TransToDate'] = Today();
 
-if (isset($_POST['ProposeHierarchy']) && check_csrf_token())
-	dimension_page_show_result(dimension_hier_propose($axis, dimension_hier_page_changes(get_post('hier_changes', '')), is_date(get_post('hier_effective', '')) ? date2sql($_POST['hier_effective']) : '',
-		get_post('hier_policy', 'allowed'), get_post('hier_note', ''), check_value('hier_retroactive')), _('The structure was proposed and waits for an independent checker.'));
+if (isset($_POST['ProposeHierarchy']) && check_csrf_token()) {
+	$changes = dimension_hier_page_changes(get_post('hier_changes', ''), $line_errors);
+	dimension_page_show_result($line_errors ? array('ok' => false, 'errors' => $line_errors)
+		: dimension_hier_propose($axis, $changes, is_date(get_post('hier_effective', '')) ? date2sql($_POST['hier_effective']) : '',
+			get_post('hier_policy', 'allowed'), get_post('hier_note', ''), check_value('hier_retroactive') === 1), _('The structure was proposed and waits for an independent checker.'));
+}
 $approve_id = find_submit('ApproveHierarchy');
 if ($approve_id != -1 && check_csrf_token())
 	dimension_page_show_result(dimension_hier_decide($approve_id, 'approve', get_post('decision_note', '')), _('The structure is approved and applies from its effective date.'));
@@ -90,6 +124,11 @@ start_row();
 dimension_hier_page_selector_cell(_('Category:'), 'axis', $axis, array(1 => _('Category 1'), 2 => _('Category 2')), array('select_submit' => true));
 end_row();
 end_table(1);
+
+$names = array();
+$rows = get_dimensions_of_axis($axis);
+while ($rows && ($row = db_fetch_assoc($rows)))
+	$names[(int)$row['id']] = $row['reference'].' '.$row['name'];
 
 display_heading(_('Part 1 - hierarchy versions'));
 $versions = dimension_hier_recent($axis, 100);
@@ -116,6 +155,9 @@ else {
 		end_row();
 	}
 	end_table(1);
+	foreach ($versions as $version)
+		if ($version['status'] === 'pending')
+			dimension_hier_page_show_changes($version, $names);
 }
 
 display_heading(_('Part 2 - propose a structure'));
@@ -144,10 +186,6 @@ if (is_date($_POST['TransFromDate']) && is_date($_POST['TransToDate'])) {
 		display_note($rollup['label'], 0, 1);
 		if ($rollup['retroactive_segments'])
 			display_warning(_('A retroactive structure applies to part of this period; the as-posted result includes that deliberate restatement.'));
-		$names = array();
-		$rows = get_dimensions_of_axis($axis);
-		while ($rows && ($row = db_fetch_assoc($rows)))
-			$names[(int)$row['id']] = $row['reference'].' '.$row['name'];
 		$parents = array();
 		foreach ($rollup['nodes'] as $node)
 			$parents[$node['member']] = $node['parent'];

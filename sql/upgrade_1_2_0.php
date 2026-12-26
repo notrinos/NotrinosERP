@@ -277,11 +277,14 @@ class fa_patch_release_1_2_0 extends fa_patch
             $columns = $this->table_columns($alter[1]);
             if ($columns === false)
                 return $this->log_error('The 1.1.0 table '.$alter[1].' is missing.');
-            preg_match_all('/\b(ADD COLUMN|MODIFY COLUMN|ADD (?:UNIQUE )?KEY) `(\w+)`/', $alter[2], $changes, PREG_SET_ORDER);
+            preg_match_all('/\b(ADD COLUMN|MODIFY COLUMN|DROP KEY|ADD (?:UNIQUE )?KEY) `(\w+)`/', $alter[2], $changes, PREG_SET_ORDER);
             foreach ($changes as $change) {
-                if ($change[1] === 'ADD KEY' || $change[1] === 'ADD UNIQUE KEY') {
-                    if ((int)$this->scalar('SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='
-                        .db_escape($this->companies[$this->cur_company]['tbpref'].$alter[1]).' AND INDEX_NAME='.db_escape($change[2])) !== 0)
+                if (substr($change[1], -3) === 'KEY') {
+                    $present = (int)$this->scalar('SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='
+                        .db_escape($this->companies[$this->cur_company]['tbpref'].$alter[1]).' AND INDEX_NAME='.db_escape($change[2])) !== 0;
+                    if ($change[1] === 'DROP KEY' && !$present)
+                        return $this->log_error('The 1.1.0 index '.$alter[1].'.'.$change[2].' is missing.');
+                    if ($change[1] !== 'DROP KEY' && $present)
                         return $this->log_error('The 1.2.0 index '.$alter[1].'.'.$change[2].' already exists.');
                 }
                 elseif (($change[1] === 'ADD COLUMN') === isset($columns[$change[2]]))
