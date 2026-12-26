@@ -477,13 +477,13 @@ var inserts = {
 		// prevent unneeded transaction entry abortion
 		if (e.className == 'shortcut' || e.className == 'menu_option' || e.className == 'menu_tab' || e.className == 'selected')
 			e.onclick = function(ev) {
-				if (_validate._processing && _validate._modified && !confirm(_validate._processing)) {
-					ev.returnValue = false;
+				if (_validate._processing && _validate._modified && !confirm(_validate._processing))
 					return false;
-				}
 				if (_hotkeys.alt)	// ommit Chrome accesskeys
 					return false;
-				window.location = e.href;
+				// Only setHotKeys calls onclick() without an event. Real clicks already follow href.
+				if (!ev)
+					window.location = e.href;
 			}
 	},
 	'ul.ajaxtabs':	function(ul) {
