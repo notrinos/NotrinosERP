@@ -90,6 +90,9 @@ function print_invoices() {
 
 		$branch = get_branch($myrow['branch_code']);
 		$sales_order = get_sales_order_header($myrow['order_'], ST_SALESORDER);
+		$invoice_orders = get_sales_invoice_orders($row['trans_no']);
+		if (count($invoice_orders) > 1) // a batch invoice names the references of all its orders
+			$sales_order['customer_ref'] = implode(', ', array_unique(array_filter($invoice_orders, 'strlen')));
 		if ($email == 1) {
 			$rep = new FrontReport('', '', user_pagesize(), 9, $orientation);
 			$rep->title = _('INVOICE');

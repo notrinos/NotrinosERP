@@ -92,7 +92,7 @@ $rows = credit_status_entity::all(check_value('show_inactive') ? '' : '!inactive
 
 start_form();
 start_table(TABLESTYLE, "width=80%");
-$th = array(_('ID'), _('Description'), _('Dissallow Invoices'),'','');
+$th = array(_('ID'), _('Description'), _('Disallow Invoices'),'','');
 inactive_control_column($th);
 table_header($th);
 
@@ -136,7 +136,7 @@ if ($selected_id != -1) {
 
 text_row_ex(_('Description:'), 'reason_description', 50);
 
-yesno_list_row(_('Dissallow invoicing ?'), 'DisallowInvoices', null); 
+yesno_list_row(_('Disallow invoicing?'), 'DisallowInvoices', null); 
 
 end_table(1);
 

@@ -79,6 +79,7 @@ function write_supp_payment($trans_no, $supplier_id, $bank_account, $date_, $ref
 	$total += add_gl_trans(ST_SUPPAYMENT, $payment_id, $date_, $bank['account_code'], $dimension, $dimension2, '', -($bank_amount + $bank_charge), $bank['bank_curr_code'], PT_SUPPLIER, $supplier_id);
 
 	// Post a balance post if $total != 0 due to variance in AP and bank posted values
+	$total = round2($total, user_price_dec()); // adding the rounded lines leaves a remainder far below a cent
 	if ($total != 0) {
 		// One currency, or a payment rate taken from the bank amount, leaves only a rounding difference.
 		$variance_act = $rate == 0 && $bank['bank_curr_code'] != get_supplier_currency($supplier_id)

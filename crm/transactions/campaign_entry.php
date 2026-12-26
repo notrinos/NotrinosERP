@@ -55,6 +55,7 @@ if ((int)$raw_id > 0) {
 
 $page_title = $is_new ? _('New Campaign') : sprintf(_('Edit Campaign: %s'), $campaign['name']);
 page(_($help_context = 'CRM Campaign Entry'), false, false, '', $js);
+crm_show_forwarded_message();
 
 //--------------------------------------------------------------------------
 // Handle Save
@@ -135,13 +136,13 @@ if (isset($_POST['Save'])) {
         if ($is_new) {
             $data['created_by'] = $_SESSION['wa_current_user']->user;
             $campaign_id = crm_campaigns_entity::create($data);
-            display_notification(_('Campaign has been created.'));
+            $saved_message = _('Campaign has been created.');
         } else {
             crm_campaigns_entity::modify($campaign_id, $data);
-            display_notification(_('Campaign has been updated.'));
+            $saved_message = _('Campaign has been updated.');
         }
         commit_transaction();
-        meta_forward($_SERVER['PHP_SELF'], 'CampaignID=' . $campaign_id . crm_sel_app_param());
+        crm_forward_with_message($_SERVER['PHP_SELF'], 'CampaignID=' . $campaign_id . crm_sel_app_param(), $saved_message);
         $campaign = crm_campaigns_entity::find($campaign_id);
     }
 }
@@ -156,8 +157,7 @@ if (isset($_POST['EnrollLead']) && !$is_new) {
         begin_transaction();
         crm_campaigns_entity::enroll_lead($campaign_id, $enroll_lead_id);
         commit_transaction();
-        display_notification(_('Lead enrolled in campaign.'));
-        meta_forward($_SERVER['PHP_SELF'], 'CampaignID=' . $campaign_id . crm_sel_app_param());
+        crm_forward_with_message($_SERVER['PHP_SELF'], 'CampaignID=' . $campaign_id . crm_sel_app_param(), _('Lead enrolled in campaign.'));
     } else {
         display_error(_('Please select a lead to enroll.'));
     }
@@ -169,8 +169,7 @@ if (isset($_POST['UnenrollLead']) && !$is_new) {
         begin_transaction();
         crm_campaigns_entity::unenroll_lead($campaign_id, $unenroll_lead_id);
         commit_transaction();
-        display_notification(_('Lead removed from campaign.'));
-        meta_forward($_SERVER['PHP_SELF'], 'CampaignID=' . $campaign_id . crm_sel_app_param());
+        crm_forward_with_message($_SERVER['PHP_SELF'], 'CampaignID=' . $campaign_id . crm_sel_app_param(), _('Lead removed from campaign.'));
     } else {
         display_error(_('Invalid lead selected for removal.'));
     }
@@ -204,8 +203,7 @@ if (isset($_POST['AddEmail']) && !$is_new) {
                 $send_day
             );
             commit_transaction();
-            display_notification(_('Email added to schedule.'));
-            meta_forward($_SERVER['PHP_SELF'], 'CampaignID=' . $campaign_id . crm_sel_app_param());
+            crm_forward_with_message($_SERVER['PHP_SELF'], 'CampaignID=' . $campaign_id . crm_sel_app_param(), _('Email added to schedule.'));
         }
     }
 }
@@ -216,8 +214,7 @@ if (isset($_POST['DeleteEmail']) && !$is_new) {
         begin_transaction();
         crm_campaigns_entity::remove_campaign_email($delete_email_id, $campaign_id);
         commit_transaction();
-        display_notification(_('Email removed from schedule.'));
-        meta_forward($_SERVER['PHP_SELF'], 'CampaignID=' . $campaign_id . crm_sel_app_param());
+        crm_forward_with_message($_SERVER['PHP_SELF'], 'CampaignID=' . $campaign_id . crm_sel_app_param(), _('Email removed from schedule.'));
     } else {
         display_error(_('Invalid email schedule row selected for removal.'));
     }

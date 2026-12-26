@@ -112,6 +112,9 @@ if (!$myrow) {
 $paym = payment_terms_entity::find($myrow['payment_terms']);
 $branch = get_branch($myrow['branch_code']);
 $sales_order = get_sales_order_header($myrow['order_'], ST_SALESORDER);
+$invoice_orders = get_sales_invoice_orders($trans_id); // a batch invoice can bill several orders
+if (count($invoice_orders) < 2)
+	$invoice_orders = array($sales_order['order_no'] => $sales_order['customer_ref']);
 
 if (!empty($SysPrefs->prefs['company_logo_on_views']))
 	company_logo_on_view();
@@ -158,10 +161,10 @@ start_table(TABLESTYLE, "width='100%'");
 start_row();
 label_cells(_('Reference'), $myrow['reference'], "class='tableheader2'");
 label_cells(_('Currency'), $sales_order['curr_code'], "class='tableheader2'");
-label_cells(_('Our Order No'), get_customer_trans_view_str(ST_SALESORDER,$sales_order['order_no']), "class='tableheader2'");
+label_cells(_('Our Order No'), get_customer_trans_view_str(ST_SALESORDER, array_keys($invoice_orders)), "class='tableheader2'");
 end_row();
 start_row();
-label_cells(_('Customer Order Ref.'), $sales_order['customer_ref'], "class='tableheader2'");
+label_cells(_('Customer Order Ref.'), implode(', ', array_unique(array_filter($invoice_orders, 'strlen'))), "class='tableheader2'");
 label_cells(_('Shipping Company'), $myrow['shipper_name'], "class='tableheader2'");
 label_cells(_('Sales Type'), $myrow['sales_type'], "class='tableheader2'");
 end_row();

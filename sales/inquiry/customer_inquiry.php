@@ -53,8 +53,7 @@ function edit_link($row) {
 	if ($page_nested)
 		return '';
 
-	// allow only free hand credit notes and not voided edition
-	return ($row['type'] == ST_CUSTCREDIT && $row['order_']) || $row['voided'] == 1 ? '' : trans_editor_link($row['type'], $row['trans_no']);
+	return $row['voided'] == 1 ? '' : trans_editor_link($row['type'], $row['trans_no']);
 }
 
 function copy_link($row) {

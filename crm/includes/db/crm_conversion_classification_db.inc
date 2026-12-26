@@ -387,8 +387,8 @@ function crm_convert_lead_to_customer($lead_id, $input, $decision, $companions =
 				_('The customer could not be created. Check the tracking selections and retry.'));
 		$person_id = is_callable($companions) ? (int)call_user_func($companions, $customer_id, $lead) : 0;
 		db_query('UPDATE '.TB_PREF.'crm_leads SET linked_customer_id='.$customer_id.', linked_person_id='
-			.($person_id > 0 ? $person_id : 'NULL').", lead_status='converted', date_converted="
-			.db_escape(date('Y-m-d H:i:s')).' WHERE id='.(int)$lead['id'], 'could not update lead');
+			.($person_id > 0 ? $person_id : 'NULL').", lead_status='converted', date_converted=NOW()"
+			.' WHERE id='.(int)$lead['id'], 'could not update lead');
 		$revision_id = 0;
 		if (crm_conversion_ready()) {
 			$resolved['resolution']['evidence']['customer_id'] = $customer_id;
@@ -444,8 +444,8 @@ function crm_convert_lead_link_customer($lead_id, $customer_id)
 			cancel_transaction();
 			return array('state' => 'already_linked', 'customer_id' => $customer_id, 'revision_id' => 0);
 		}
-		db_query('UPDATE '.TB_PREF."crm_leads SET linked_customer_id=".$customer_id.", lead_status='converted', date_converted="
-			.db_escape(date('Y-m-d H:i:s')).' WHERE id='.(int)$lead['id'], 'could not update lead');
+		db_query('UPDATE '.TB_PREF."crm_leads SET linked_customer_id=".$customer_id.", lead_status='converted', date_converted=NOW()"
+			.' WHERE id='.(int)$lead['id'], 'could not update lead');
 		$revision_id = 0;
 		if (crm_conversion_ready()) {
 			$unassigned = array('value' => 0, 'mode' => 'unassigned', 'origin' => 'crm_existing_customer_link',

@@ -354,6 +354,31 @@ function get_sales_parent_numbers($trans_type, $trans_no) {
 	return $trans;
 }
 
+/**
+ * The sales orders behind an invoice. One invoice can bill deliveries of several orders, its record names only one.
+ *
+ * Reads the deliveries of the invoice lines. An invoice of a prepaid order has no deliveries and gives nothing.
+ *
+ * @param int $trans_no Sales invoice number
+ * @return array Customer order reference by order number, in number order
+ */
+function get_sales_invoice_orders($trans_no) {
+	$sql = "SELECT DISTINCT so.order_no, so.customer_ref
+		FROM ".TB_PREF."debtor_trans invoice
+			INNER JOIN ".TB_PREF."debtor_trans_details line ON line.debtor_trans_type=invoice.type AND line.debtor_trans_no=invoice.trans_no
+			INNER JOIN ".TB_PREF."debtor_trans_details source ON source.id=line.src_id AND source.debtor_trans_type=".ST_CUSTDELIVERY."
+			INNER JOIN ".TB_PREF."debtor_trans delivery ON delivery.type=source.debtor_trans_type AND delivery.trans_no=source.debtor_trans_no
+				AND delivery.debtor_no=invoice.debtor_no
+			INNER JOIN ".TB_PREF."sales_orders so ON so.trans_type=".ST_SALESORDER." AND so.order_no=delivery.order_
+		WHERE invoice.type=".ST_SALESINVOICE." AND invoice.trans_no=".db_escape($trans_no)." AND invoice.prep_amount=0
+		ORDER BY so.order_no";
+	$result = db_query($sql, 'cannot retrieve the sales orders of an invoice');
+	$orders = array();
+	while ($row = db_fetch($result))
+		$orders[$row['order_no']] = $row['customer_ref'];
+	return $orders;
+}
+
 //----------------------------------------------------------------------------------------
 
 function get_sales_child_documents($trans_type, $trans_no) {

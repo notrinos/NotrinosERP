@@ -270,7 +270,8 @@ function show_allocatable($show_totals) {
 				label_cell(get_trans_view_str($alloc_item->type, $alloc_item->type_no), "nowrap align='right'");
 				label_cell($alloc_item->ref);
 				label_cell($alloc_item->date_, 'align=right');
-				label_cell($alloc_item->due_date, 'align=right');
+				// Payments and journals have no due date.
+				label_cell(is_date($alloc_item->due_date) ? $alloc_item->due_date : '', 'align=right');
 				amount_cell(abs($alloc_item->amount));
 				amount_cell($alloc_item->amount_allocated);
 

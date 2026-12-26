@@ -22,7 +22,7 @@ include_once($path_to_root.'/includes/ui.inc');
 include_once($path_to_root.'/gl/includes/gl_db.inc');
 
 if (isset($_GET['trans_no']))
-	$trans_no = $_GET['trans_no'];
+	$trans_no = (int)$_GET['trans_no'];
 
 // get the pay-from bank payment info
 $result = get_bank_trans(ST_BANKPAYMENT, $trans_no);

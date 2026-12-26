@@ -66,7 +66,15 @@ if (isset($_GET['AddedID'])) {
 	$invoice_no = $_GET['AddedID'];
 	$trans_type = ST_SALESINVOICE;
 
-	display_notification(_('Selected deliveries has been processed'), true);
+	$added = get_customer_trans($invoice_no, ST_SALESINVOICE);
+	$for_prepaid_order = $added && $added['prep_amount'] > 0;
+	if ($for_prepaid_order) {
+		$terms = payment_terms_entity::find($added['payment_terms']);
+		display_notification(sprintf($terms['days_before_due'] >= 0 ? _('Final invoice # %d has been processed.')
+			: _('Prepayment invoice # %d has been processed.'), $invoice_no), true);
+	}
+	else
+		display_notification(_('Selected deliveries has been processed'), true);
 
 	display_note(get_customer_trans_view_str($trans_type, $invoice_no, _('&View This Invoice')), 0, 1);
 
@@ -75,7 +83,10 @@ if (isset($_GET['AddedID'])) {
 
 	display_note(get_gl_view_str($trans_type, $invoice_no, _('View the GL &Journal Entries for this Invoice')),1);
 
-	hyperlink_params($path_to_root.'/sales/inquiry/sales_deliveries_view.php', _('Select Another &Delivery For Invoicing'), 'OutstandingOnly=1');
+	if ($for_prepaid_order)
+		hyperlink_params($path_to_root.'/sales/inquiry/sales_orders_view.php', _('Select Another Prepaid &Order For Invoicing'), 'PrepaidOrders=Yes');
+	else
+		hyperlink_params($path_to_root.'/sales/inquiry/sales_deliveries_view.php', _('Select Another &Delivery For Invoicing'), 'OutstandingOnly=1');
 
 	if (!db_num_rows(get_allocatable_from_cust_transactions(null, $invoice_no, $trans_type)))
 		hyperlink_params($path_to_root.'/sales/customer_payments.php', _('Entry &customer payment for this invoice'), 'SInvoice='.$invoice_no);
@@ -650,17 +661,20 @@ if ($prepaid) {
 
 	label_row(_('Sales order:'), get_trans_view_str(ST_SALESORDER, $_SESSION['Items']->order_no, get_reference(ST_SALESORDER, $_SESSION['Items']->order_no)));
 
-	$list = array(); $allocs = 0;
+	$list = array();
 	if (count($_SESSION['Items']->prepayments)) {
 		foreach($_SESSION['Items']->prepayments as $pmt) {
 			$list[] = get_trans_view_str($pmt['trans_type_from'], $pmt['trans_no_from'], get_reference($pmt['trans_type_from'], $pmt['trans_no_from']));
-			$allocs += $pmt['amt'];
 		}
 	}
 	label_row(_('Payments received:'), implode(',', $list));
 	label_row(_('Invoiced here:'), price_format($_SESSION['Items']->prep_amount), 'class=label');
-	label_row($_SESSION['Items']->payment_terms['days_before_due'] == -1 ? _('Left to be invoiced:') : _('Invoiced so far:'),
-		price_format($_SESSION['Items']->get_trans_total()-max($_SESSION['Items']->prep_amount, $allocs)), 'class=label');
+	// What the saved invoices leave open. A saved invoice that is being changed is already one of them.
+	$not_invoiced = prepaid_invoice_remainder($_SESSION['Items']->order_no) + ($_SESSION['Items']->trans_no ? $_SESSION['Items']->prep_amount : 0);
+	if ($_SESSION['Items']->payment_terms['days_before_due'] == -1)
+		label_row(_('Left to be invoiced:'), price_format($not_invoiced - $_SESSION['Items']->prep_amount), 'class=label');
+	else
+		label_row(_('Invoiced so far:'), price_format($_SESSION['Items']->get_trans_total() - $not_invoiced), 'class=label');
 }
 
 textarea_row(_('Memo:'), 'Comments', null, 50, 4);

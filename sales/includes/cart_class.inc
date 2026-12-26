@@ -266,6 +266,11 @@ class Cart {
 		else
 			// get src_data from debtor_trans
 			$this->src_docs = get_customer_trans_version($src_type, array_unique($src_docs));
+
+		if ($this->trans_type == ST_CUSTCREDIT && $this->src_docs) {
+			$invoice = get_customer_trans(key($this->src_docs), $src_type, $this->customer_id);
+			$this->src_date = $invoice ? sql2date($invoice['tran_date']) : '';
+		}
 	}
 	//-------------------------------------------------------------------------
 	// Reading document into cart

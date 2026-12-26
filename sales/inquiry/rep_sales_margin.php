@@ -30,8 +30,13 @@ if (user_use_date_picker())
 
 page(_($help_context = 'Sales Margin Analysis'), false, false, '', $js);
 
-$date_from = get_post('date_from', begin_fiscalyear());
-$date_to   = get_post('date_to', Today());
+// The fields show the period of the report from the first call on.
+if (!isset($_POST['date_from']))
+	$_POST['date_from'] = begin_fiscalyear();
+if (!isset($_POST['date_to']))
+	$_POST['date_to'] = Today();
+$date_from = $_POST['date_from'];
+$date_to   = $_POST['date_to'];
 $group_by  = get_post('group_by', 'product');
 
 $group_options = array('product' => _('By Product'), 'customer' => _('By Customer'), 'salesman' => _('By Salesman'));
@@ -48,8 +53,8 @@ start_form();
 
 start_table(TABLESTYLE_NOBORDER);
 start_row();
-date_cells(_('From:'), 'date_from', $date_from);
-date_cells(_('To:'), 'date_to', $date_to);
+date_cells(_('From:'), 'date_from');
+date_cells(_('To:'), 'date_to');
 echo '<td>';
 echo array_selector('group_by', $group_by, $group_options);
 echo '</td>';

@@ -172,6 +172,11 @@ if ($Mode == 'Delete') {
 	$Mode = 'RESET';
 }
 
+// These buttons change more of the page than their own form.
+foreach (array('ActivateProgram', 'CancelProgram', 'GenerateCoupons', 'ShowUsage') as $program_action)
+	if (isset($_POST[$program_action]))
+		$Ajax->activate('_page_body');
+
 // Activate / cancel program status changes
 if (isset($_POST['ActivateProgram']) && $selected_id > 0) {
 	if (update_discount_program($selected_id, array('status' => 'active')))
@@ -271,25 +276,28 @@ display_heading($selected_id == -1 ? _('New Discount Program') : _('Edit Discoun
 
 start_outer_table(TABLESTYLE2);
 
-if ($selected_id != -1 && $Mode == 'Edit') {
-	$myrow = get_discount_program($selected_id);
-	$_POST['prog_name']             = $myrow['name'];
-	$_POST['program_type']          = $myrow['program_type'];
-	$_POST['date_start']            = $myrow['date_start'] ? sql2date($myrow['date_start']) : '';
-	$_POST['date_end']              = $myrow['date_end']   ? sql2date($myrow['date_end'])   : '';
-	$_POST['min_order_amount']      = price_format($myrow['min_order_amount']);
-	$_POST['min_quantity']          = qty_format($myrow['min_quantity']);
-	$_POST['applicable_items']      = $myrow['applicable_items'];
-	$_POST['applicable_categories'] = $myrow['applicable_categories'];
-	$_POST['applicable_customers']  = $myrow['applicable_customers'];
-	$_POST['applicable_sales_types']= $myrow['applicable_sales_types'];
-	$_POST['reward_type']           = $myrow['reward_type'];
-	$_POST['reward_value']          = price_format($myrow['reward_value']);
-	$_POST['reward_max_amount']     = price_format($myrow['reward_max_amount']);
-	$_POST['usage_limit']           = $myrow['usage_limit'];
-	$_POST['per_customer_limit']    = $myrow['per_customer_limit'];
-	$_POST['stackable']             = $myrow['stackable'];
-	$_POST['priority']              = $myrow['priority'];
+if ($selected_id != -1) {
+	// The coupon and usage forms below do not send the program fields, so they are read again.
+	if ($Mode == 'Edit' || !isset($_POST['prog_name'])) {
+		$myrow = get_discount_program($selected_id);
+		$_POST['prog_name']             = $myrow['name'];
+		$_POST['program_type']          = $myrow['program_type'];
+		$_POST['date_start']            = $myrow['date_start'] ? sql2date($myrow['date_start']) : '';
+		$_POST['date_end']              = $myrow['date_end']   ? sql2date($myrow['date_end'])   : '';
+		$_POST['min_order_amount']      = price_format($myrow['min_order_amount']);
+		$_POST['min_quantity']          = qty_format($myrow['min_quantity']);
+		$_POST['applicable_items']      = $myrow['applicable_items'];
+		$_POST['applicable_categories'] = $myrow['applicable_categories'];
+		$_POST['applicable_customers']  = $myrow['applicable_customers'];
+		$_POST['applicable_sales_types']= $myrow['applicable_sales_types'];
+		$_POST['reward_type']           = $myrow['reward_type'];
+		$_POST['reward_value']          = price_format($myrow['reward_value']);
+		$_POST['reward_max_amount']     = price_format($myrow['reward_max_amount']);
+		$_POST['usage_limit']           = $myrow['usage_limit'];
+		$_POST['per_customer_limit']    = $myrow['per_customer_limit'];
+		$_POST['stackable']             = $myrow['stackable'];
+		$_POST['priority']              = $myrow['priority'];
+	}
 	hidden('selected_id', $selected_id);
 }
 
@@ -434,25 +442,30 @@ if ($selected_id != -1) {
 	// ============================================================================
 	display_heading2(_('Usage Report'));
 
-	$today = today();
-	$from_date = get_post('usage_from', add_months($today, -1));
-	$to_date   = get_post('usage_to',   $today);
+	if (!isset($_POST['usage_from']))
+		$_POST['usage_from'] = add_months(Today(), -1);
+	if (!isset($_POST['usage_to']))
+		$_POST['usage_to'] = Today();
+	$from_date = $_POST['usage_from'];
+	$to_date   = $_POST['usage_to'];
 
 	start_form();
 	hidden('selected_id', $selected_id);
 	start_table(TABLESTYLE_NOBORDER);
 	start_row();
 	label_cell(_('From:'));
-	date_cells(null, 'usage_from', '', $from_date);
+	date_cells(null, 'usage_from');
 	label_cell('&nbsp;' . _('To:'));
-	date_cells(null, 'usage_to', '', $to_date);
+	date_cells(null, 'usage_to');
 	echo '<td>';
 	submit('ShowUsage', _('Show'), true, false, 'default');
 	echo '</td>';
 	end_row();
 	end_table(1);
 
-	if (isset($_POST['ShowUsage'])) {
+	if (isset($_POST['ShowUsage']) && (!is_date($from_date) || !is_date($to_date) || date1_greater_date2($from_date, $to_date)))
+		display_error(_('Enter a valid date range.'));
+	elseif (isset($_POST['ShowUsage'])) {
 		$usage_result = get_discount_usage_report($from_date, $to_date, $selected_id);
 		if (db_num_rows($usage_result) > 0) {
 			start_table(TABLESTYLE, "width='90%'");
@@ -462,9 +475,9 @@ if ($selected_id != -1) {
 			$grand_total = 0;
 			while ($urow = db_fetch($usage_result)) {
 				alt_table_row_color($ku);
-				label_cell(date_format2($urow['applied_date'], user_date_format()));
+				label_cell(sql2date($urow['applied_date']));
 				label_cell(htmlspecialchars($urow['customer_name']));
-				label_cell(systypes::name($urow['trans_type']));
+				label_cell($systypes_array[$urow['trans_type']]);
 				label_cell($urow['trans_no']);
 				label_cell($urow['coupon_code'] ? htmlspecialchars($urow['coupon_code']) : '-');
 				amount_cell($urow['discount_amount']);

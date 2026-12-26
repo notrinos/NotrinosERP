@@ -19,6 +19,20 @@ namespace Notrinos\Crm;
 final class CrmLookups
 {
     /**
+     * The present date and time of the database server.
+     *
+     * Leads and activities get their creation time from the database. Times that are written later come from here,
+     * because the web server can run in another time zone.
+     *
+     * @return string Date and time as Y-m-d H:i:s
+     */
+    public static function databaseTime()
+    {
+        $row = db_fetch_row(db_query("SELECT NOW()", "Could not read the database time"));
+        return $row[0];
+    }
+
+    /**
      * Users a lead, opportunity, activity or appointment can be assigned to, by name.
      *
      * @return resource Rows with id and real_name

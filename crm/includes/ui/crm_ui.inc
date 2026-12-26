@@ -120,6 +120,33 @@ function crm_sel_app_param($prefix = '&')
 }
 
 /**
+ * Open another CRM page and show a confirmation there. A message shown before the redirect is lost.
+ *
+ * @param string $page    Target page
+ * @param string $params  Query string
+ * @param string $message Confirmation text
+ * @return void
+ */
+function crm_forward_with_message($page, $params, $message)
+{
+    $_SESSION['crm_forward_message'] = $message;
+    meta_forward($page, $params);
+}
+
+/**
+ * Show the confirmation that crm_forward_with_message() left for this page, once.
+ *
+ * @return void
+ */
+function crm_show_forwarded_message()
+{
+    if (isset($_SESSION['crm_forward_message'])) {
+        display_notification($_SESSION['crm_forward_message']);
+        unset($_SESSION['crm_forward_message']);
+    }
+}
+
+/**
  * Lead source selector.
  *
  * @param string $name
@@ -562,8 +589,9 @@ function crm_tag_checkboxes_row($label, $name, $selected_ids = array())
  * @param string $name
  * @param string $selected
  * @param bool   $submit_on_change
+ * @param bool   $all_option Offer All Statuses. Only a filter needs it, a lead always has one status.
  */
-function crm_lead_status_list($name, $selected = null, $submit_on_change = false)
+function crm_lead_status_list($name, $selected = null, $submit_on_change = false, $all_option = true)
 {
     if ($selected === null && isset($_POST[$name]))
         $selected = $_POST[$name];
@@ -573,7 +601,9 @@ function crm_lead_status_list($name, $selected = null, $submit_on_change = false
         echo " onchange='this.form.submit();'";
     }
     echo ">\n";
-    echo "<option value=''>" . _('-- All Statuses --') . "</option>\n";
+    if ($all_option) {
+        echo "<option value=''>" . _('-- All Statuses --') . "</option>\n";
+    }
     foreach ($statuses as $key => $label) {
         $sel = ($selected === $key) ? ' selected' : '';
         echo "<option value='" . htmlspecialchars($key) . "'$sel>"
@@ -608,7 +638,7 @@ function crm_lead_status_list_cells($label, $name, $selected = null, $submit_on_
 }
 
 /**
- * Lead status selector as table row.
+ * Lead status selector as table row of the lead form, without All Statuses.
  *
  * @param string $label
  * @param string $name
@@ -618,7 +648,7 @@ function crm_lead_status_list_cells($label, $name, $selected = null, $submit_on_
 function crm_lead_status_list_row($label, $name, $selected = null, $submit_on_change = false)
 {
     echo "<tr><td class='label'>$label</td><td>";
-    crm_lead_status_list($name, $selected, $submit_on_change);
+    crm_lead_status_list($name, $selected, $submit_on_change, false);
     echo "</td></tr>\n";
 }
 

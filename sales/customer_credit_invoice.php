@@ -36,13 +36,10 @@ if (user_use_date_picker())
 if (isset($_GET['ModifyCredit'])) {
 	$_SESSION['page_title'] = sprintf(_('Modifying Credit Invoice # %d.'), $_GET['ModifyCredit']);
 	$help_context = 'Modifying Credit Invoice';
-	processing_start();
 }
-elseif (isset($_GET['InvoiceNumber'])) {
+elseif (isset($_GET['InvoiceNumber']) || !(isset($_GET['UpdatedID']) || isset($_GET['AddedID']) || processing_active()))
 	$_SESSION['page_title'] = _($help_context = 'Credit all or part of an Invoice');
-	processing_start();
-}
-elseif (isset($_GET['UpdatedID']) || isset($_GET['AddedID']) || processing_active()) {
+else {
 	$help_context = isset($_GET['UpdatedID']) || (!isset($_GET['AddedID']) && !empty($_SESSION['Items']->trans_no))
 		? 'Modifying Credit Invoice' : 'Credit all or part of an Invoice';
 }
@@ -122,24 +119,49 @@ function can_process() {
 
 //-----------------------------------------------------------------------------
 
-if (isset($_GET['InvoiceNumber']) && $_GET['InvoiceNumber'] > 0) {
-
-	$_SESSION['Items'] = new Cart(ST_SALESINVOICE, $_GET['InvoiceNumber'], true);
+if (isset($_GET['InvoiceNumber'])) {
+	$invoice_no = (int)$_GET['InvoiceNumber'];
+	if (is_voided_display(ST_SALESINVOICE, $invoice_no, _('This invoice has been voided.')))
+		display_footer_exit();
+	if (!exists_customer_trans(ST_SALESINVOICE, $invoice_no))
+		refuse_credit_without_invoice();
+	processing_start();
+	$_SESSION['Items'] = new Cart(ST_SALESINVOICE, $invoice_no, true);
 	copy_from_cart();
 }
-elseif ( isset($_GET['ModifyCredit']) && $_GET['ModifyCredit']>0) {
-	$_SESSION['Items'] = new Cart(ST_CUSTCREDIT, $_GET['ModifyCredit']);
-	if ($_GET['ModifyCredit'])
-		restore_sales_credit_options($_GET['ModifyCredit']);
+elseif (isset($_GET['ModifyCredit'])) {
+	$credit_no = (int)$_GET['ModifyCredit'];
+	if (is_voided_display(ST_CUSTCREDIT, $credit_no, _('This credit note has been voided.')))
+		display_footer_exit();
+	if (!exists_customer_trans(ST_CUSTCREDIT, $credit_no)) {
+		display_error(_('This credit note does not exist.'));
+		display_footer_exit();
+	}
+	if (!is_invoice_credit_note($credit_no))
+		meta_forward($path_to_root.'/sales/credit_note_entry.php', 'ModifyCredit='.$credit_no);
+	check_is_editable(ST_CUSTCREDIT, $credit_no);
+	processing_start();
+	$_SESSION['Items'] = new Cart(ST_CUSTCREDIT, $credit_no);
+	restore_sales_credit_options($credit_no);
 	copy_from_cart();
-
 }
-elseif (!processing_active()) {
-	/* This page can only be called with an invoice number for crediting*/
-	die (_('This page can only be opened if an invoice has been selected for crediting.'));
-}
+elseif (!processing_active())
+	refuse_credit_without_invoice();
 elseif (!check_quantities())
 	display_error(_('Selected quantity cannot be less than zero nor more than quantity not credited yet.'));
+
+/**
+ * This page works on one invoice. Say so and lead to the invoices instead of showing an empty page.
+ *
+ * @return void
+ */
+function refuse_credit_without_invoice() {
+	global $path_to_root;
+
+	display_error(_('This page can only be opened if an invoice has been selected for crediting.'));
+	hyperlink_no_params($path_to_root.'/sales/inquiry/customer_inquiry.php', _('Select an Invoice to Credit'));
+	display_footer_exit();
+}
 
 function check_quantities() {
 	$ok =1;
@@ -211,6 +233,9 @@ if (isset($_POST['ProcessCredit']) && can_process() && sales_credit_options_vali
 		else
 			meta_forward($_SERVER['PHP_SELF'], 'UpdatedID='.$credit_no);
 	}
+	else
+		display_error($new_credit ? _('The credit note was not saved. The invoice may have changed, please open it again.')
+			: _('The credit note was not saved. The credit type cannot be changed, and credits for received warehouse returns cannot be edited here.'));
 }
 
 //-----------------------------------------------------------------------------

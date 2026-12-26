@@ -645,9 +645,34 @@ function customer_list_row($label, $name, $selected_id=null, $all_option=false, 
 
 //------------------------------------------------------------------------------------------------
 
+/**
+ * The branch a new document of a customer starts with: the one the customer was created with, or the oldest active one.
+ *
+ * @param int   $customer_id Customer id
+ * @param mixed $current     Branch already chosen, kept while it belongs to the customer
+ * @param bool  $enabled     Leave out inactive branches
+ * @return string Branch id, or '' when the customer has none
+ */
+function customer_document_branch($customer_id, $current, $enabled=true) {
+	$result = db_query("SELECT branch_code FROM ".TB_PREF."cust_branch WHERE debtor_no=".db_escape($customer_id)
+		.($enabled ? " AND inactive=0" : '')." ORDER BY branch_code", 'cannot retrieve customer branches');
+	$first = '';
+	while ($row = db_fetch($result)) {
+		if ((string)$row['branch_code'] === (string)$current)
+			return (string)$current;
+		if ($first === '')
+			$first = (string)$row['branch_code'];
+	}
+	return $first;
+}
+
 function customer_branches_list($customer_id, $name, $selected_id=null, $spec_option=true, $enabled=true, $submit_on_change=false, $editkey=false) {
 
 	$sql = "SELECT branch_code, branch_ref FROM ".TB_PREF."cust_branch WHERE debtor_no=".db_escape($customer_id)." ";
+
+	// The list is sorted by short name. Its first entry is not the customer's main branch.
+	if ($spec_option === false)
+		$selected_id = customer_document_branch($customer_id, $selected_id == null ? get_post($name) : $selected_id, $enabled);
 
 	if ($editkey)
 		set_editor('branch', $name, $editkey);
@@ -725,7 +750,7 @@ function locations_list_row($label, $name, $selected_id=null, $all_option=false,
 
 //-----------------------------------------------------------------------------------------------
 
-function currencies_list($name, $selected_id=null, $submit_on_change=false, $exclude_home_curr=false) {
+function currencies_list($name, $selected_id=null, $submit_on_change=false, $exclude_home_curr=false, $all_option=false) {
 	$sql = "SELECT curr_abrev, currency, inactive FROM ".TB_PREF."currencies";
 	if ($exclude_home_curr)
 		$sql .= " WHERE curr_abrev!='".get_company_currency()."'";
@@ -735,27 +760,29 @@ function currencies_list($name, $selected_id=null, $submit_on_change=false, $exc
 		array(
 			'select_submit'=> $submit_on_change,
 			'default' => get_company_currency(),
+			'spec_option' => $all_option,
+			'spec_id' => '',
 			'async' => false
 		) );
 }
 
-function currencies_list_cells($label, $name, $selected_id=null, $submit_on_change=false) {
+function currencies_list_cells($label, $name, $selected_id=null, $submit_on_change=false, $all_option=false) {
 	filter_cell_open($label, '', $name);
-	echo currencies_list($name, $selected_id, $submit_on_change);
+	echo currencies_list($name, $selected_id, $submit_on_change, false, $all_option);
 	filter_cell_close();
 }
 
-function currencies_list_row($label, $name, $selected_id=null, $submit_on_change=false) {
+function currencies_list_row($label, $name, $selected_id=null, $submit_on_change=false, $all_option=false) {
 	if (ui_current_table_mode() != 'table') {
 		echo "<div class='form-group'>";
 		echo form_field_label($label, $name, "class='form-label'");
 		echo "<div class='form-control-wrap'>";
-		echo currencies_list($name, $selected_id, $submit_on_change);
+		echo currencies_list($name, $selected_id, $submit_on_change, false, $all_option);
 		echo "</div></div>\n";
 		return;
 	}
 	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>";
-	currencies_list_cells(null, $name, $selected_id, $submit_on_change);
+	currencies_list_cells(null, $name, $selected_id, $submit_on_change, $all_option);
 	echo "</tr>\n";
 }
 
@@ -2189,7 +2216,7 @@ function policy_list_cells($label, $name, $selected=null) {
 	filter_cell_open($label, '', $name);
 	echo array_selector($name, $selected, 
 				array('' => _('Automatically put balance on back order'),
-					'CAN' => _('Cancel any quantites not delivered')) );
+					'CAN' => _('Cancel any quantities not delivered')) );
 	filter_cell_close();
 }
 

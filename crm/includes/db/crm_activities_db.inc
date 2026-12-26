@@ -36,7 +36,7 @@ function complete_crm_activity($id, $outcome = null)
 {
     $data = array(
         'status' => CRM_ACTIVITY_DONE,
-        'date_completed' => date('Y-m-d H:i:s'),
+        'date_completed' => \Notrinos\Crm\CrmLookups::databaseTime(),
     );
     if ($outcome !== null) {
         $data['outcome'] = $outcome;

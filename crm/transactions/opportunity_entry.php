@@ -60,6 +60,7 @@ if ($raw_lead_id > 0) {
 
 $page_title = $is_new ? _('New Opportunity') : sprintf(_('Edit Opportunity #%s'), $opp['lead_ref']);
 page(_($help_context = 'CRM Opportunity Entry'), false, false, '', $js);
+crm_show_forwarded_message();
 
 //--------------------------------------------------------------------------
 // Handle Won / Lost actions
@@ -114,6 +115,12 @@ if (isset($_POST['Save'])) {
     if ($_POST['expected_revenue'] != '' && !check_num('expected_revenue', 0)) {
         display_error(_('Expected revenue must be numeric.'));
         set_focus('expected_revenue');
+        $input_error = 1;
+    }
+
+    if (get_post('expected_close') != '' && !is_date($_POST['expected_close'])) {
+        display_error(_('The expected close date is invalid. Enter a date or leave it empty.'));
+        set_focus('expected_close');
         $input_error = 1;
     }
 
@@ -202,7 +209,7 @@ if (isset($_POST['Save'])) {
         }
 
         if ($is_new && empty($attribution_failed)) {
-            meta_forward($_SERVER['PHP_SELF'], 'LeadID=' . $lead_id . crm_sel_app_param());
+            crm_forward_with_message($_SERVER['PHP_SELF'], 'LeadID=' . $lead_id . crm_sel_app_param(), $saved_message);
         }
         // Reload data
         if ($lead_id > 0) {
@@ -309,7 +316,8 @@ while ($u = db_fetch($users_result)) {
 array_selector_row(_('Assigned To:'), 'assigned_to', null, $user_options);
 
 amount_row(_('Expected Revenue:'), 'expected_revenue', null, null, '', 0);
-date_row(_('Expected Close Date:'), 'expected_close', '', null, 0, 0, 0);
+// 1001 years keep an empty date empty. Today would be a close date that nobody chose.
+date_row(_('Expected Close Date:'), 'expected_close', '', null, 0, 0, 1001);
 
 // Link to existing customer
 $res = \Notrinos\Crm\CrmLookups::customerChoices();

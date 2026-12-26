@@ -292,7 +292,7 @@ class crm_leads_entity extends Entity {
 		$data = array(
 			'is_opportunity' => 1,
 			'lead_status' => CRM_LEAD_QUALIFIED,
-			'date_qualified' => date('Y-m-d H:i:s'),
+			'date_qualified' => \Notrinos\Crm\CrmLookups::databaseTime(),
 		);
 
 		if ($stage_id) {
@@ -333,9 +333,10 @@ class crm_leads_entity extends Entity {
 	 * @return bool
 	 */
 	public static function mark_won($lead_id, $customer_id = null) {
+		$now = \Notrinos\Crm\CrmLookups::databaseTime();
 		$data = array(
 			'lead_status' => CRM_LEAD_WON,
-			'date_won' => date('Y-m-d H:i:s'),
+			'date_won' => $now,
 			'probability' => 100,
 		);
 
@@ -348,7 +349,7 @@ class crm_leads_entity extends Entity {
 
 		if ($customer_id) {
 			$data['linked_customer_id'] = $customer_id;
-			$data['date_converted'] = date('Y-m-d H:i:s');
+			$data['date_converted'] = $now;
 		}
 
 		return self::modify($lead_id, $data);
@@ -363,10 +364,11 @@ class crm_leads_entity extends Entity {
 	 * @return bool
 	 */
 	public static function mark_lost($lead_id, $reason_id = null, $notes = null) {
+		$now = \Notrinos\Crm\CrmLookups::databaseTime();
 		$data = array(
 			'lead_status' => CRM_LEAD_LOST,
-			'date_converted' => date('Y-m-d H:i:s'),
-			'date_lost' => date('Y-m-d H:i:s'),
+			'date_converted' => $now,
+			'date_lost' => $now,
 			'probability' => 0,
 		);
 

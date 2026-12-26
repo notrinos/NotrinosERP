@@ -60,6 +60,20 @@ function sales_credit_save_write_off($number, $customer, $account) {
 	});
 }
 
+/**
+ * Whether a credit note was made from a sales invoice. Such a credit is changed in the invoice credit editor only:
+ * the editor of separate credit notes does not know the invoice and would drop the link.
+ *
+ * @param int $number Customer credit note number
+ * @return bool
+ */
+function is_invoice_credit_note($number) {
+	$result = db_query("SELECT order_ FROM ".TB_PREF."debtor_trans WHERE type=".ST_CUSTCREDIT." AND trans_no=".(int)$number,
+		'Could not read the source of a credit note');
+	$row = db_fetch($result);
+	return $row && $row['order_'] != 0;
+}
+
 // if ($writeoff_acc==0) return goods into $cart->Location
 // if src_docs!=0 => credit invoice else credit note
 //

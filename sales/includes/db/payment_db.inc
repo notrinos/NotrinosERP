@@ -89,6 +89,7 @@ function write_customer_payment($trans_no, $customer_id, $branch_id, $bank_accou
 	}
 
 	// Post a balance post if $total != 0 due to variance in AR and bank posted values
+	$total = round2($total, user_price_dec()); // adding the rounded lines leaves a remainder far below a cent
 	if ($total != 0) {
 		// Within one currency only a rounding difference is left.
 		$variance_act = $bank['bank_curr_code'] != get_customer_currency($customer_id)

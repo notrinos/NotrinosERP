@@ -62,22 +62,36 @@ if (!$lead) {
 // Handle Convert to Opportunity
 //--------------------------------------------------------------------------
 
+/**
+ * The sales stages a new opportunity can start in, in pipeline order.
+ *
+ * @return int[] Stage ids, empty when the company has no active stage
+ */
+function crm_active_sales_stage_ids() {
+    $stages = array();
+    $result = \Notrinos\Crm\CrmLookups::activeSalesStages();
+    while ($stage = db_fetch($result))
+        $stages[] = (int)$stage['id'];
+    return $stages;
+}
+
 if (isset($_POST['ConvertToOpportunity'])) {
     if ($lead['is_opportunity']) {
         display_error(_('This lead is already an opportunity.'));
+    } elseif (crm_active_sales_stage_ids() && !in_array((int)get_post('stage_id'), crm_active_sales_stage_ids(), true)) {
+        display_error(_('Select the initial stage of the opportunity.'));
+        set_focus('stage_id');
     } else {
-        $stage_id = (int)$_POST['stage_id'];
+        $stage_id = (int)get_post('stage_id');
 
         begin_transaction();
         crm_leads_entity::convert_to_opportunity($lead_id, $stage_id);
         commit_transaction();
 
-        display_notification(sprintf(
+        crm_forward_with_message('opportunity_entry.php', 'LeadID=' . $lead_id . crm_sel_app_param(), sprintf(
             _('Lead "%s" has been converted to an Opportunity.'),
             $lead['title']
         ));
-
-        meta_forward('opportunity_entry.php', 'LeadID=' . $lead_id . crm_sel_app_param());
         exit;
     }
 }
@@ -259,6 +273,9 @@ end_table(1);
 if (!$lead['is_opportunity']) {
     display_heading(_('Option 1: Convert to Opportunity'));
     start_table(TABLESTYLE2);
+    // Show the first stage as the choice, so that the user sees what will be saved.
+    if (!isset($_POST['stage_id']))
+        $_POST['stage_id'] = (string)(crm_active_sales_stage_ids()[0] ?? '');
     crm_sales_stage_list_row(_('Initial Stage:'), 'stage_id', null);
     end_table(1);
 

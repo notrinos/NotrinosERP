@@ -22298,7 +22298,7 @@ msgstr ""
 msgid "Automatically put balance on back order"
 msgstr ""
 
-msgid "Cancel any quantites not delivered"
+msgid "Cancel any quantities not delivered"
 msgstr ""
 
 msgid "Items Returned to Inventory Location"

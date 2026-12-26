@@ -29,6 +29,7 @@ set_page_security( @$_POST['order_view_mode'],
 			'DeliveryTemplates' => 'SA_SALESDELIVERY',
 			'PrepaidOrders' => 'SA_SALESINVOICE')
 );
+enforce_declared_page_security($page_security, true);
 
 if (get_post('type'))
 	$trans_type = $_POST['type'];

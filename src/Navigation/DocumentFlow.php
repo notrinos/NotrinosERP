@@ -61,7 +61,8 @@ final class DocumentFlow
             ST_PURCHORDER => '(SELECT MAX(quantity_ordered-quantity_received) FROM '.$prefix.'purch_order_details'
                 .' WHERE order_no=d.order_no)',
             ST_SUPPRECEIVE => '(SELECT MAX(qty_recd-quantity_inv) FROM '.$prefix.'grn_items WHERE grn_batch_id=d.id)',
-            ST_SALESINVOICE => 'd.ov_amount+d.ov_gst+d.ov_freight+d.ov_freight_tax+d.ov_discount-d.alloc',
+            // A prepayment invoice bills its part of the order, the other amounts are those of the whole order.
+            ST_SALESINVOICE => 'IF(d.prep_amount>0, d.prep_amount, d.ov_amount+d.ov_gst+d.ov_freight+d.ov_freight_tax+d.ov_discount)-d.alloc',
             ST_SUPPINVOICE => 'd.ov_amount+d.ov_gst+d.ov_discount-d.alloc',
             default => 'NULL',
         };

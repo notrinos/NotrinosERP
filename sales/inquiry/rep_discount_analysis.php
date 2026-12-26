@@ -30,17 +30,29 @@ if (user_use_date_picker())
 
 page(_($help_context = 'Discount Effectiveness'), false, false, '', $js);
 
-$date_from = get_post('date_from', begin_fiscalyear());
-$date_to   = get_post('date_to', Today());
+// The fields show the period of the report from the first call on.
+if (!isset($_POST['date_from']))
+	$_POST['date_from'] = begin_fiscalyear();
+if (!isset($_POST['date_to']))
+	$_POST['date_to'] = Today();
+$date_from = $_POST['date_from'];
+$date_to   = $_POST['date_to'];
 
-$data = get_discount_effectiveness_report($date_from, $date_to);
+$data = array();
+$period_valid = is_date($date_from) && is_date($date_to) && !date1_greater_date2($date_from, $date_to);
+if ($period_valid)
+	$data = get_discount_effectiveness_report(date2sql($date_from), date2sql($date_to));
+else
+	display_error(_('Enter a valid date range.'));
+if (isset($_POST['RefreshDiscount']))
+	$Ajax->activate('_page_body');
 
 start_form();
 
 start_table(TABLESTYLE_NOBORDER);
 start_row();
-date_cells(_('From:'), 'date_from', $date_from);
-date_cells(_('To:'), 'date_to', $date_to);
+date_cells(_('From:'), 'date_from');
+date_cells(_('To:'), 'date_to');
 submit_cells('RefreshDiscount', _('Apply Filter'), '', _('Refresh discount analysis'), 'default');
 end_row();
 end_table(1);
@@ -48,7 +60,8 @@ end_table(1);
 display_heading(_('Discount Effectiveness'));
 
 if (empty($data)) {
-    display_note(_('No discount programs found. Enable discount programs (Phase 4) to see usage data.'));
+    if ($period_valid)
+        display_note(_('No discount programs found. Enable discount programs (Phase 4) to see usage data.'));
 } else {
     start_table(TABLESTYLE, "width='100%'");
     table_header(array(_('Program Name'), _('Type'), _('Usage Count'), _('Total Discount'), _('Avg Discount')));

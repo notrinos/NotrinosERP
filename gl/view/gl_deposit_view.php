@@ -22,7 +22,7 @@ include_once($path_to_root.'/includes/ui.inc');
 include_once($path_to_root.'/gl/includes/gl_db.inc');
 
 if (isset($_GET['trans_no']))
-	$trans_no = $_GET['trans_no'];
+	$trans_no = (int)$_GET['trans_no'];
 
 // get the pay-to bank payment info
 $result = get_bank_trans(ST_BANKDEPOSIT, $trans_no);
@@ -42,7 +42,7 @@ if (!empty($SysPrefs->prefs['company_logo_on_views']))
 
 echo '<center>';
 
-display_heading(_('GL Deposit').' #$trans_no');
+display_heading(_('GL Deposit').' #'.$trans_no);
 
 echo '<br>';
 start_table(TABLESTYLE, "width='80%'");

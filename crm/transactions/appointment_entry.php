@@ -61,6 +61,7 @@ if ($is_new) {
 
 $page_title = $is_new ? _('New Appointment') : sprintf(_('Edit Appointment #%d'), $appointment_id);
 page(_($help_context = 'CRM Appointment Entry'), false, false, '', $js);
+crm_show_forwarded_message();
 
 //--------------------------------------------------------------------------
 // Handle Save
@@ -111,7 +112,6 @@ if (isset($_POST['Save'])) {
             $data['created_by'] = $_SESSION['wa_current_user']->user;
             crm_appointments_entity::create($data);
             $appointment_id = db_insert_id();
-            display_notification(_('Appointment has been created.'));
         } else {
             crm_appointments_entity::modify($appointment_id, $data);
             display_notification(_('Appointment has been updated.'));
@@ -119,7 +119,8 @@ if (isset($_POST['Save'])) {
         commit_transaction();
 
         if ($is_new) {
-            meta_forward($_SERVER['PHP_SELF'], 'AppointmentID=' . $appointment_id . crm_sel_app_param());
+            crm_forward_with_message($_SERVER['PHP_SELF'], 'AppointmentID=' . $appointment_id . crm_sel_app_param(),
+                _('Appointment has been created.'));
         }
         $appointment = crm_appointments_entity::find($appointment_id);
     }

@@ -30,17 +30,28 @@ if (user_use_date_picker())
 
 page(_($help_context = 'Salesman Performance'), false, false, '', $js);
 
-$date_from = get_post('date_from', begin_fiscalyear());
-$date_to   = get_post('date_to', Today());
+// The fields show the period of the report from the first call on.
+if (!isset($_POST['date_from']))
+	$_POST['date_from'] = begin_fiscalyear();
+if (!isset($_POST['date_to']))
+	$_POST['date_to'] = Today();
+$date_from = $_POST['date_from'];
+$date_to   = $_POST['date_to'];
 
-$data = get_salesman_performance_report($date_from, $date_to);
+$data = array();
+if (is_date($date_from) && is_date($date_to) && !date1_greater_date2($date_from, $date_to))
+	$data = get_salesman_performance_report(date2sql($date_from), date2sql($date_to));
+else
+	display_error(_('Enter a valid date range.'));
+if (isset($_POST['RefreshPerformance']))
+	$Ajax->activate('_page_body');
 
 start_form();
 
 start_table(TABLESTYLE_NOBORDER);
 start_row();
-date_cells(_('From:'), 'date_from', $date_from);
-date_cells(_('To:'), 'date_to', $date_to);
+date_cells(_('From:'), 'date_from');
+date_cells(_('To:'), 'date_to');
 submit_cells('RefreshPerformance', _('Apply Filter'), '', _('Refresh salesman performance'), 'default');
 end_row();
 end_table(1);

@@ -71,12 +71,10 @@ $checkout_receipt = isset($_GET['AddedDI'], $_GET['PointOfSaleReceipt']);
 $checkout_post = $_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_SESSION['Items']->point_of_sale);
 if ($start_checkout || $checkout_receipt || $checkout_post) {
 	$page_security = user_check_access('SA_SALESINVOICE') ? 'SA_POSSALE' : 'SA_DENIED';
-	if (page_security_request_is_refused($page_security)) {
-		page(_('Access denied'));
-		end_page();
-		exit;
-	}
 }
+$help_context = 'Sales'; // Help on access denial by the final area check.
+enforce_declared_page_security($page_security, true);
+unset($help_context);
 
 add_js_file('order_line_entry.js');
 $js = '';
@@ -524,7 +522,7 @@ function can_process() {
 	}
 	if ($_SESSION['Items']->payment_terms['cash_sale'] == 0) {
 		if (!$_SESSION['Items']->is_started() && ($_SESSION['Items']->payment_terms['days_before_due'] == -1) && ((input_num('prep_amount')<=0) || input_num('prep_amount')>$_SESSION['Items']->get_trans_total())) {
-			display_field_error('prep_amount', _('Pre-payment required have to be positive and less than total amount.'));
+			display_field_error('prep_amount', _('The required pre-payment must be greater than zero and not more than the order total.'));
 			return false;
 		}
 		if (strlen($_POST['deliver_to']) <= 1) {

@@ -311,6 +311,8 @@ function check_page_security($page_security) {
 
 	if (!$_SESSION['wa_current_user']->can_access_page($page_security)) {
 
+		if (!in_ajax() && !headers_sent())
+			http_response_code(403);
 		echo '<center><br><br><br><b>';
 		echo _('The security settings on your account do not permit you to access this function');
 		echo '</b>';
@@ -398,17 +400,19 @@ function page_security_request_is_refused($page_security) {
  *
  * Code that runs before page() (downloads, exports, redirects, ajax actions) is then covered by the same check
  * as the page body. page() repeats the check as defence in depth. Pages without a declared area, SA_OPEN pages
- * and page_security_bootstrap_exempt_scripts() keep relying on page() and their own checks.
+ * and page_security_bootstrap_exempt_scripts() keep relying on page() and their own checks. A page that refines its
+ * area after the session started calls this again with the final area, before it reads or prepares a document.
  *
  * @param mixed $page_security Security area the page declared before including session.inc
+ * @param bool  $final         True when the page has refined its area, also on an exempt script
  * @return void Returns when access is allowed; otherwise renders the standard refusal and exits
  */
-function enforce_declared_page_security($page_security) {
+function enforce_declared_page_security($page_security, $final = false) {
 	global $security_areas;
 
 	if (!is_string($page_security) || $page_security === '' || $page_security === 'SA_OPEN')
 		return;
-	if (in_array(page_security_requested_script(), page_security_bootstrap_exempt_scripts(), true))
+	if (!$final && in_array(page_security_requested_script(), page_security_bootstrap_exempt_scripts(), true))
 		return;
 	// Extension pages declare areas that exist only once the extensions have registered them.
 	if (!isset($security_areas[$page_security]))

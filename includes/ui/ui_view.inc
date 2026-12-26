@@ -106,13 +106,16 @@ function pager_systype_name($row, $type) {
 }
 
 /**
- * Pager column: link to the sales order of a customer transaction, or nothing.
+ * Pager column: links to the sales orders of a customer transaction, or nothing. A batch invoice can have several.
  *
- * @param array $row List row with the key order_.
+ * @param array $row List row with the key order_, and type and trans_no for an invoice.
  * @return string Link HTML or an empty string.
  */
 function pager_sales_order_link($row) {
-	return $row['order_'] > 0 ? get_customer_trans_view_str(ST_SALESORDER, $row['order_']) : '';
+	if ($row['order_'] <= 0)
+		return '';
+	$orders = ($row['type'] ?? null) == ST_SALESINVOICE ? array_keys(get_sales_invoice_orders($row['trans_no'])) : array();
+	return get_customer_trans_view_str(ST_SALESORDER, count($orders) > 1 ? $orders : $row['order_']);
 }
 
 /**
@@ -1649,7 +1652,8 @@ function trans_editor_link($type, $trans_no) {
 		ST_BANKDEPOSIT => "/gl/gl_bank.php?ModifyDeposit=Yes&trans_no=%d&trans_type=%d",
 		ST_BANKTRANSFER => "/gl/bank_transfer.php?ModifyTransfer=Yes&trans_no=%d&trans_type=%d",
 		ST_SALESINVOICE => "/sales/customer_invoice.php?ModifyInvoice=%d",
-		ST_CUSTCREDIT => "/sales/credit_note_entry.php?ModifyCredit=%d", // only for free hand credit notes (debtors_trans.order_==0)
+		ST_CUSTCREDIT => $type == ST_CUSTCREDIT && is_invoice_credit_note($trans_no)
+			? "/sales/customer_credit_invoice.php?ModifyCredit=%d" : "/sales/credit_note_entry.php?ModifyCredit=%d",
 		ST_CUSTPAYMENT => "/sales/customer_payments.php?trans_no=%d",
 		ST_CUSTDELIVERY => "/sales/customer_delivery.php?ModifyDelivery=%d",
 //   16=> Location Transfer,

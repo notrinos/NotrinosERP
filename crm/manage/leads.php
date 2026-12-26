@@ -32,6 +32,7 @@ if (user_use_date_picker())
     $js .= get_js_date_picker();
 
 page(_($help_context = 'CRM Leads'), false, false, '', $js);
+crm_show_forwarded_message();
 
 //--------------------------------------------------------------------------
 // Delete handling

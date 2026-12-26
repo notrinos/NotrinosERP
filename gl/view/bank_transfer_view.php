@@ -21,7 +21,7 @@ include_once($path_to_root.'/includes/ui.inc');
 include_once($path_to_root.'/gl/includes/gl_db.inc');
 
 if (isset($_GET['trans_no']))
-	$trans_no = $_GET['trans_no'];
+	$trans_no = (int)$_GET['trans_no'];
 
 $result = get_bank_trans(ST_BANKTRANSFER, $trans_no);
 
@@ -56,7 +56,7 @@ if ($from_trans['bank_curr_code'] != $to_trans['bank_curr_code']) {
 if (!empty($SysPrefs->prefs['company_logo_on_views']))
 	company_logo_on_view();
 
-display_heading($systypes_array[ST_BANKTRANSFER] . ' #$trans_no');
+display_heading($systypes_array[ST_BANKTRANSFER].' #'.$trans_no);
 
 echo '<br>';
 start_table(TABLESTYLE, "width='80%'");

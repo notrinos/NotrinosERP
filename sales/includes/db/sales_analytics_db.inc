@@ -372,7 +372,7 @@ function get_salesman_performance_report($date_from, $date_to)
             LEFT JOIN (
                 SELECT so.salesman_code,
                     SUM(dt.ov_amount + dt.ov_gst + dt.ov_freight + dt.ov_freight_tax + dt.ov_discount) AS total_revenue,
-                    COUNT(*) AS order_count,
+                    COUNT(DISTINCT dt.order_) AS order_count,
                     SUM(
                         dt.ov_amount + dt.ov_gst + dt.ov_freight + dt.ov_freight_tax + dt.ov_discount
                         - COALESCE(

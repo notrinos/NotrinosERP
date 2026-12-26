@@ -41,6 +41,19 @@ class Cpdf extends \setasign\Fpdi\Tcpdf\Fpdi {
 	}
 
 	/**
+	 * Keeps the report until the script ends. The library clears every property as soon as the file is written, but the
+	 * report still needs its recipients, file name and number to send, print or register that file.
+	 *
+	 * @param bool $destroyall       True when the object itself is destroyed
+	 * @param bool $preserve_objcopy Passed on to the library
+	 * @return void
+	 */
+	public function _destroy($destroyall=false, $preserve_objcopy=false) {
+		if ($destroyall)
+			parent::_destroy($destroyall, $preserve_objcopy);
+	}
+
+	/**
 	 * Sets the left and right cell padding (the report "cell margin").
 	 *
 	 * @param float $pad Padding in points.

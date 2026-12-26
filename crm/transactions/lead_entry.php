@@ -56,10 +56,23 @@ if ($raw_lead_id > 0) {
 
 $page_title = $is_new ? _('New Lead') : sprintf(_('Edit Lead #%s'), $lead_data['lead_ref']);
 page(_($help_context = 'CRM Lead Entry'), false, false, '', $js);
+crm_show_forwarded_message();
 
 //--------------------------------------------------------------------------
 // Handle Save / Update
 //--------------------------------------------------------------------------
+
+// A new lead form is saved once. Sending the same form again opens the lead it created.
+$lead_form = get_post('lead_form');
+if (!is_string($lead_form) || !preg_match('/^f[0-9a-f]{32}$/D', $lead_form)) {
+    $lead_form = 'f' . bin2hex(random_bytes(16));
+}
+if (isset($_POST['Save']) && $is_new && isset($_SESSION['crm_saved_lead_forms'][$lead_form])) {
+    crm_forward_with_message($_SERVER['PHP_SELF'],
+        'LeadID=' . $_SESSION['crm_saved_lead_forms'][$lead_form] . crm_sel_app_param(),
+        _('This lead was already saved. No second lead was created.'));
+    exit;
+}
 
 if (isset($_POST['Save'])) {
 
@@ -111,7 +124,8 @@ if (isset($_POST['Save'])) {
             $data['created_by'] = $_SESSION['wa_current_user']->user;
             crm_leads_entity::create($data);
             $lead_id = db_insert_id();
-            display_notification(_('Lead has been created successfully.'));
+            $_SESSION['crm_saved_lead_forms'][$lead_form] = $lead_id;
+            $_SESSION['crm_saved_lead_forms'] = array_slice($_SESSION['crm_saved_lead_forms'], -50, null, true);
         } else {
             crm_leads_entity::modify($lead_id, $data);
             display_notification(_('Lead has been updated.'));
@@ -130,7 +144,8 @@ if (isset($_POST['Save'])) {
         }
 
         if ($is_new) {
-            meta_forward($_SERVER['PHP_SELF'], 'LeadID=' . $lead_id . crm_sel_app_param());
+            crm_forward_with_message($_SERVER['PHP_SELF'], 'LeadID=' . $lead_id . crm_sel_app_param(),
+                _('Lead has been created successfully.'));
         }
     }
 }
@@ -141,18 +156,8 @@ if (isset($_POST['Save'])) {
 
 if (isset($_POST['Delete']) && !$is_new) {
     crm_leads_entity::delete_cascade($lead_id, false); // soft delete
-    display_notification(_('Lead has been deleted.'));
-    meta_forward($path_to_root . '/crm/manage/leads.php', 'sel_app=crm');
+    crm_forward_with_message($path_to_root . '/crm/manage/leads.php', 'sel_app=crm', _('Lead has been deleted.'));
     exit;
-}
-
-//--------------------------------------------------------------------------
-// Display notification from redirect
-//--------------------------------------------------------------------------
-
-if (isset($_SESSION['crm_lead_saved'])) {
-    unset($_SESSION['crm_lead_saved']);
-    display_notification(_('Lead has been created successfully.'));
 }
 
 //--------------------------------------------------------------------------
@@ -186,7 +191,9 @@ if (!$is_new && !isset($_POST['Save'])) {
 
 start_form();
 
-if (!$is_new) {
+if ($is_new) {
+    hidden('lead_form', $lead_form);
+} else {
     hidden('LeadID', $lead_id);
     // Status bar
     echo "<div style='margin-bottom:10px;'>";

@@ -26,6 +26,40 @@ $selected_rule_id = get_post('selected_rule_id', -1);
 // PRICELIST VALIDATION AND PROCESSING
 // ============================================================================
 
+/**
+ * Both dates are optional. Refuse text that is no date and an end before the start.
+ *
+ * @param string $start Field name of the start date
+ * @param string $end   Field name of the end date
+ * @return bool
+ */
+function pricelist_dates_valid($start, $end) {
+	foreach (array($start, $end) as $name) {
+		if (get_post($name) != '' && !is_date($_POST[$name])) {
+			display_error(_('The entered date is invalid.'));
+			set_focus($name);
+			return false;
+		}
+	}
+	if (get_post($start) != '' && get_post($end) != '' && date1_greater_date2($_POST[$start], $_POST[$end])) {
+		display_error(_('End date must be on or after start date.'));
+		set_focus($end);
+		return false;
+	}
+	return true;
+}
+
+/**
+ * Empty the rule form after a rule was saved or its change was cancelled.
+ *
+ * @return void
+ */
+function clear_pricelist_rule_form() {
+	foreach (array_keys($_POST) as $name)
+		if (strpos($name, 'rule_') === 0 || $name === 'selected_rule_id')
+			unset($_POST[$name]);
+}
+
 function can_process_pricelist() {
 	if (strlen($_POST['pricelist_name']) == 0) {
 		display_error(_('Pricelist name cannot be empty.'));
@@ -39,7 +73,7 @@ function can_process_pricelist() {
 		return false;
 	}
 	
-	return true;
+	return pricelist_dates_valid('date_start', 'date_end');
 }
 
 function can_process_rule() {
@@ -72,7 +106,7 @@ function can_process_rule() {
 		return false;
 	}
 	
-	return true;
+	return pricelist_dates_valid('rule_date_start', 'rule_date_end');
 }
 
 // ============================================================================
@@ -141,13 +175,13 @@ if ($Mode == 'RESET') {
 // RULE OPERATIONS (within pricelist)
 // ============================================================================
 
+foreach (array('add_rule', 'update_rule', 'cancel_rule', 'rule_edit', 'rule_delete') as $rule_action)
+	if (isset($_POST[$rule_action]))
+		$Ajax->activate('_page_body');
+
 if (isset($_POST['cancel_rule'])) {
 	$selected_rule_id = -1;
-	unset($_POST['selected_rule_id']);
-	unset($_POST['rule_stock_id'], $_POST['rule_category_id'], $_POST['rule_min_qty'],
-		$_POST['rule_computation_type'], $_POST['rule_fixed_price'], $_POST['rule_percentage'],
-		$_POST['rule_base_price_type'], $_POST['rule_base_pricelist_id'], $_POST['rule_surcharge'],
-		$_POST['rule_rounding'], $_POST['rule_priority'], $_POST['rule_date_start'], $_POST['rule_date_end']);
+	clear_pricelist_rule_form();
 }
 
 if (isset($_POST['rule_edit']) && $selected_id > 0) {
@@ -193,23 +227,19 @@ if (isset($_POST['add_rule']) && $selected_id > 0 && can_process_rule()) {
 	else
 		display_error(_('The rule could not be added to the pricelist'));
 	unset($_POST['add_rule']);
-	unset($_POST['rule_stock_id']);
-	unset($_POST['rule_min_qty']);
-	unset($_POST['rule_fixed_price']);
-	unset($_POST['rule_percentage']);
+	clear_pricelist_rule_form();
 	$selected_rule_id = -1;
 }
 
 if (isset($_POST['update_rule']) && $selected_id > 0 && $selected_rule_id > 0 && can_process_rule()) {
+	// The category and the base pricelist have no field on this form and keep their saved values.
 	$rule_updated = update_pricelist_rule($selected_rule_id, array(
 		'stock_id' => $_POST['rule_stock_id'],
-		'stock_category_id' => input_num('rule_category_id'),
 		'min_quantity' => input_num('rule_min_qty'),
 		'computation_type' => $_POST['rule_computation_type'],
 		'fixed_price' => input_num('rule_fixed_price'),
 		'percentage' => input_num('rule_percentage'),
 		'base_price_type' => $_POST['rule_base_price_type'],
-		'base_pricelist_id' => input_num('rule_base_pricelist_id'),
 		'surcharge' => input_num('rule_surcharge'),
 		'rounding' => input_num('rule_rounding'),
 		'priority' => input_num('rule_priority'),
@@ -221,11 +251,7 @@ if (isset($_POST['update_rule']) && $selected_id > 0 && $selected_rule_id > 0 &&
 	else
 		display_error(_('The rule could not be updated.'));
 	$selected_rule_id = -1;
-	unset($_POST['selected_rule_id']);
-	unset($_POST['rule_stock_id'], $_POST['rule_category_id'], $_POST['rule_min_qty'],
-		$_POST['rule_computation_type'], $_POST['rule_fixed_price'], $_POST['rule_percentage'],
-		$_POST['rule_base_price_type'], $_POST['rule_base_pricelist_id'], $_POST['rule_surcharge'],
-		$_POST['rule_rounding'], $_POST['rule_priority'], $_POST['rule_date_start'], $_POST['rule_date_end']);
+	clear_pricelist_rule_form();
 }
 
 if (isset($_POST['rule_delete']) && $selected_id > 0) {
@@ -282,19 +308,26 @@ end_table(1);
 
 start_table(TABLESTYLE2);
 
-if ($selected_id != -1 && $Mode == 'Edit') {
-	$myrow = get_sales_pricelist($selected_id);
-	
-	$_POST['pricelist_name'] = $myrow['name'];
-	$_POST['pricelist_description'] = $myrow['description'];
-	$_POST['currency'] = $myrow['currency'];
-	$_POST['date_start'] = $myrow['date_start'] ? sql2date($myrow['date_start']) : '';
-	$_POST['date_end'] = $myrow['date_end'] ? sql2date($myrow['date_end']) : '';
-	$_POST['priority'] = $myrow['priority'];
-	$_POST['applicable_to'] = $myrow['applicable_to'];
-	$_POST['applicable_id'] = $myrow['applicable_id'];
-	
+if ($selected_id != -1) {
+	// The rule form below does not send the pricelist fields, so they are read again after a rule was saved.
+	if ($Mode == 'Edit' || !isset($_POST['pricelist_name'])) {
+		$myrow = get_sales_pricelist($selected_id);
+
+		$_POST['pricelist_name'] = $myrow['name'];
+		$_POST['pricelist_description'] = $myrow['description'];
+		$_POST['currency'] = $myrow['currency'];
+		$_POST['date_start'] = $myrow['date_start'] ? sql2date($myrow['date_start']) : '';
+		$_POST['date_end'] = $myrow['date_end'] ? sql2date($myrow['date_end']) : '';
+		$_POST['priority'] = $myrow['priority'];
+		$_POST['applicable_to'] = $myrow['applicable_to'];
+		$_POST['applicable_id'] = $myrow['applicable_id'];
+	}
 	hidden('selected_id', $selected_id);
+}
+
+if (list_updated('applicable_to')) {
+	$_POST['applicable_id'] = 0;
+	$Ajax->activate('_page_body');
 }
 
 if (!isset($_POST['priority']))
@@ -307,7 +340,7 @@ if (!isset($_POST['applicable_id']))
 text_row_ex(_('Pricelist Name') . ':', 'pricelist_name', 40);
 textarea_row(_('Description') . ':', 'pricelist_description', null, 40, 4);
 
-currencies_list_row(_('Currency (empty = all)') . ':', 'currency', null);
+currencies_list_row(_('Currency (empty = all)') . ':', 'currency', null, false, _('All'));
 amount_row(_('Priority (lower = higher priority)') . ':', 'priority', null, null, null, 0);
 
 $applicable_options = array(
@@ -318,7 +351,7 @@ $applicable_options = array(
 	'branch' => _('Branch')
 );
 
-array_selector_row(_('Applicable To') . ':', 'applicable_to', null, $applicable_options);
+array_selector_row(_('Applicable To') . ':', 'applicable_to', null, $applicable_options, array('select_submit' => true));
 
 if ($_POST['applicable_to'] !== 'all') {
 	if ($_POST['applicable_to'] === 'customer') {
@@ -347,8 +380,8 @@ if ($_POST['applicable_to'] !== 'all') {
 	}
 }
 
-date_row(_('Date Start') . ':', 'date_start');
-date_row(_('Date End') . ':', 'date_end');
+date_row(_('Date Start') . ':', 'date_start', '', null, 0, 0, 1001);
+date_row(_('Date End') . ':', 'date_end', '', null, 0, 0, 1001);
 
 end_table(1);
 
@@ -434,8 +467,8 @@ if ($selected_id != -1) {
 	amount_row(_('Rounding') . ':', 'rule_rounding', null, null, null, 4);
 	amount_row(_('Priority (lower = higher priority)') . ':', 'rule_priority', null, null, null, 0);
 	
-	date_row(_('Date Start') . ':', 'rule_date_start');
-	date_row(_('Date End') . ':', 'rule_date_end');
+	date_row(_('Date Start') . ':', 'rule_date_start', '', null, 0, 0, 1001);
+	date_row(_('Date End') . ':', 'rule_date_end', '', null, 0, 0, 1001);
 	
 	end_table(1);
 

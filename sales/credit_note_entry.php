@@ -37,7 +37,6 @@ if(isset($_GET['NewCredit'])) {
 }
 elseif (isset($_GET['ModifyCredit'])) {
 	$_SESSION['page_title'] = sprintf(_('Modifying Customer Credit Note #%d'), $_GET['ModifyCredit']);
-	handle_new_credit($_GET['ModifyCredit']);
 	$help_context = 'Modifying Customer Credit Note';
 }
 
@@ -53,8 +52,19 @@ page($_SESSION['page_title'], false, false, '', $js);
 
 //-----------------------------------------------------------------------------
 
-if (isset($_GET['ModifyCredit']) && is_voided_display(ST_CUSTCREDIT, $_GET['ModifyCredit'], _('This credit note has been voided.')))
-	display_footer_exit();
+if (isset($_GET['ModifyCredit'])) {
+	$credit_no = (int)$_GET['ModifyCredit'];
+	if (is_voided_display(ST_CUSTCREDIT, $credit_no, _('This credit note has been voided.')))
+		display_footer_exit();
+	if (!exists_customer_trans(ST_CUSTCREDIT, $credit_no)) {
+		display_error(_('This credit note does not exist.'));
+		display_footer_exit();
+	}
+	if (is_invoice_credit_note($credit_no))
+		meta_forward($path_to_root.'/sales/customer_credit_invoice.php', 'ModifyCredit='.$credit_no);
+	check_is_editable(ST_CUSTCREDIT, $credit_no);
+	handle_new_credit($credit_no);
+}
 
 check_db_has_stock_items(_('There are no items defined in the system.'));
 check_db_has_customer_branches(_('There are no customers, or there are no customers with branches. Please define customers and customer branches.'));
