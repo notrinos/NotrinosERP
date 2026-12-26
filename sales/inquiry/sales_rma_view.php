@@ -62,10 +62,14 @@ while ($row = db_fetch($rmas_result)) {
 	$status_counts[$s] = isset($status_counts[$s]) ? $status_counts[$s] + 1 : 1;
 }
 
+if (list_updated('filter_customer'))
+	$Ajax->activate('_page_body');
+
 // Analytics for current filter range
 $analytics = get_rma_analytics(
 	$filter_date_from !== '' ? date2sql($filter_date_from) : '',
-	$filter_date_to   !== '' ? date2sql($filter_date_to)   : ''
+	$filter_date_to   !== '' ? date2sql($filter_date_to)   : '',
+	$filter_customer == ALL_TEXT ? 0 : (int)$filter_customer
 );
 
 // ============================================================================
@@ -133,7 +137,7 @@ if (empty($rows)) {
 	foreach ($rows as $row) {
 		alt_table_row_color($k);
 		$status_color = get_rma_status_color($row['status']);
-		$status_label = isset($statuses[$row['status']]) ? $statuses[$row['status']] : $row['status'];
+		$status_label = get_rma_status_label($row);
 
 		label_cell('#' . $row['id']);
 		label_cell($row['reference']);

@@ -300,6 +300,16 @@ function delete_evaluation_criteria($criteria_id)
 }
 
 /**
+ * List the formulas that a calculated criterion can use. No other formula has a score.
+ *
+ * @return array
+ */
+function get_vendor_evaluation_formulas()
+{
+	return array('inspection_pass_rate_pct', '100 - defect_rate_pct', 'on_time_delivery_pct', 'price_competitiveness_score');
+}
+
+/**
  * Get all evaluation criteria.
  *
  * @param bool $active_only

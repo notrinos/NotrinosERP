@@ -47,9 +47,14 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 	if (trim(get_post('criteria_name')) === '') {
 		display_error(_('The criteria name cannot be empty.'));
 		set_focus('criteria_name');
-	} elseif (!check_num('criteria_weight', 0)) {
+	} elseif (!check_num('criteria_weight', 0) || input_num('criteria_weight') <= 0) {
 		display_error(_('The criteria weight must be greater than zero.'));
 		set_focus('criteria_weight');
+	} elseif (get_post('scoring_method') === 'calculated' && !check_value('inactive')
+		&& !in_array(trim(get_post('calculation_formula')), get_vendor_evaluation_formulas(), true)) {
+		display_error(sprintf(_('A calculated criterion needs one of these formulas: %s. Use the Manual method for any other score.'),
+			implode(', ', get_vendor_evaluation_formulas())));
+		set_focus('calculation_formula');
 	} else {
 		if ($selected_id !== '') {
 			update_evaluation_criteria(

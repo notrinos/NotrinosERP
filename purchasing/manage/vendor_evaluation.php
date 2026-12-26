@@ -106,7 +106,7 @@ function can_save_vendor_evaluation_scores($criteria_rows)
  *
  * @param string $formula
  * @param array  $metrics
- * @return float
+ * @return float|null Null for a formula that has no calculation, see get_vendor_evaluation_formulas()
  */
 function resolve_vendor_formula_score($formula, $metrics)
 {
@@ -120,7 +120,7 @@ function resolve_vendor_formula_score($formula, $metrics)
 	if ($formula === 'price_competitiveness_score')
 		return isset($metrics['price']['score']) ? (float)$metrics['price']['score'] : 0;
 
-	return 0;
+	return null;
 }
 
 /**
@@ -191,7 +191,7 @@ function save_vendor_evaluation_scores_from_post($evaluation_id, $criteria_rows,
 		if ($raw_score === '' && $criteria['scoring_method'] === 'calculated')
 			$raw_score = resolve_vendor_formula_score($criteria['calculation_formula'], $metrics);
 
-		if ($raw_score === '')
+		if ($raw_score === '' || $raw_score === null)
 			continue;
 
 		set_evaluation_score(
@@ -266,8 +266,11 @@ if (isset($_GET['notice'])) {
 
 $criteria_rows = array();
 $criteria_result = get_evaluation_criteria(false);
+$scored_criteria = get_vendor_evaluation_score_map($selected_id);
+// An inactive criterion stays only in an evaluation that already scored it.
 while ($row = db_fetch($criteria_result))
-	$criteria_rows[] = $row;
+	if (!$row['inactive'] || isset($scored_criteria[(int)$row['id']]))
+		$criteria_rows[] = $row;
 
 if (isset($_POST['delete_evaluation']) && $selected_id > 0) {
 	$supplier_id = isset($_POST['supplier_id']) ? (int)$_POST['supplier_id'] : 0;
@@ -440,13 +443,19 @@ if (empty($criteria_rows)) {
 		$saved_score = isset($score_map[$criteria['id']]) ? $score_map[$criteria['id']] : null;
 		$display_score = $saved_score ? $saved_score['score'] : '';
 		$readonly_attr = $is_editable_evaluation ? '' : ' readonly';
-		if ($display_score === '' && $criteria['scoring_method'] === 'calculated')
-			$display_score = round2(resolve_vendor_formula_score($criteria['calculation_formula'], $metrics), 2);
+		$formula_note = '';
+		if ($display_score === '' && $criteria['scoring_method'] === 'calculated') {
+			$formula_score = resolve_vendor_formula_score($criteria['calculation_formula'], $metrics);
+			if ($formula_score !== null)
+				$display_score = round2($formula_score, 2);
+			else
+				$formula_note = '<br><span style="font-size:11px;color:#b45309;">' . _('This formula is not supported. Enter the score.') . '</span>';
+		}
 
 		label_cell(isset($category_labels[$criteria['category']]) ? $category_labels[$criteria['category']] : $criteria['category']);
-		label_cell('<strong>' . htmlspecialchars($criteria['name']) . '</strong><br><span style="font-size:11px;color:#64748b;">' . htmlspecialchars($criteria['description']) . '</span>');
+		label_cell('<strong>' . htmlspecialchars($criteria['name']) . '</strong><br><span style="font-size:11px;color:#64748b;">' . htmlspecialchars((string)$criteria['description']) . '</span>');
 		qty_cell($criteria['weight']);
-		label_cell(ucfirst($criteria['scoring_method']) . ($criteria['calculation_formula'] ? '<br><span style="font-size:11px;color:#64748b;">' . htmlspecialchars($criteria['calculation_formula']) . '</span>' : ''));
+		label_cell(ucfirst($criteria['scoring_method']) . ($criteria['calculation_formula'] ? '<br><span style="font-size:11px;color:#64748b;">' . htmlspecialchars($criteria['calculation_formula']) . '</span>' : '') . $formula_note);
 		echo '<td><input type="text" name="criteria_score_' . $criteria['id'] . '" value="' . htmlspecialchars((string)$display_score, ENT_QUOTES, 'UTF-8') . '" size="8" class="amount"' . $readonly_attr . '></td>';
 		echo '<td><input type="text" name="criteria_evidence_' . $criteria['id'] . '" value="' . htmlspecialchars((string)($saved_score ? $saved_score['evidence'] : ''), ENT_QUOTES, 'UTF-8') . '" size="25"' . $readonly_attr . '></td>';
 		echo '<td><input type="text" name="criteria_notes_' . $criteria['id'] . '" value="' . htmlspecialchars((string)($saved_score ? $saved_score['notes'] : ''), ENT_QUOTES, 'UTF-8') . '" size="35"' . $readonly_attr . '></td>';
@@ -478,8 +487,9 @@ start_table(TABLESTYLE, "width='100%'");
 table_header(array(_('ID'), _('Date'), _('Supplier'), _('Evaluator'), _('Status'), _('Overall Score'), _('Recommendation'), ''));
 
 $evaluation_rows = get_vendor_evaluations((int)get_post('supplier_id', 0));
-$k = 0;
-while ($row = db_fetch($evaluation_rows)) {
+$k = $shown = 0;
+while ($shown < 15 && $row = db_fetch($evaluation_rows)) {
+	$shown++;
 	alt_table_row_color($k);
 	label_cell($row['id']);
 	label_cell(sql2date($row['evaluation_date']));
@@ -490,10 +500,8 @@ while ($row = db_fetch($evaluation_rows)) {
 	label_cell(isset($recommendation_options[$row['recommendation']]) ? $recommendation_options[$row['recommendation']] : $row['recommendation']);
 	label_cell('<a href="' . $_SERVER['PHP_SELF'] . '?' . get_vendor_evaluation_nav_params('evaluation_id=' . (int)$row['id']) . '">' . _('Open') . '</a>');
 	end_row();
-	if ($k > 14)
-		break;
 }
-if ($k == 0)
+if ($shown == 0)
 	label_row('', _('No vendor evaluations have been created yet.'), 'colspan=8 align=center');
 end_table(1);
 

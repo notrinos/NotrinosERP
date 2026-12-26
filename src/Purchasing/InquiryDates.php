@@ -23,6 +23,23 @@ final class InquiryDates
         return ['from' => $from, 'to' => $to, 'valid' => $valid];
     }
 
+    /**
+     * Read the period of a purchasing report, which always needs both dates. The first visit reports the
+     * fiscal year to date, and the fields show it.
+     *
+     * @return array{from: string, to: string, valid: bool} Dates in the user's format
+     */
+    public static function period(string $fromField, string $toField): array
+    {
+        $from = $_POST[$fromField] = trim((string)get_post($fromField, begin_fiscalyear()));
+        $to = $_POST[$toField] = trim((string)get_post($toField, Today()));
+        $valid = is_date($from) && is_date($to) && !date1_greater_date2($from, $to);
+        if (!$valid) {
+            display_error(_('Enter a valid date range.'));
+        }
+        return ['from' => $from, 'to' => $to, 'valid' => $valid];
+    }
+
     /** Print both dates without replacing a cleared one by today. */
     public static function cells(string $fromField, string $toField): void
     {

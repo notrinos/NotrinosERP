@@ -77,7 +77,8 @@ start_row();
 \Notrinos\Purchasing\InquiryDates::cells('filter_date_from', 'filter_date_to');
 submit_cells('SearchRFQ', _('Apply Filter'), '', _('Filter RFQs'), 'default');
 echo '<td>';
-hyperlink_params($path_to_root . '/purchasing/purch_rfq_entry.php', _('New Purchase RFQ'), 'New=1');
+if (get_company_pref('use_purchase_rfq'))
+	hyperlink_params($path_to_root . '/purchasing/purch_rfq_entry.php', _('New Purchase RFQ'), 'New=1');
 echo '</td>';
 
 end_row();

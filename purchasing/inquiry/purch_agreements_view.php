@@ -111,12 +111,13 @@ table_header(array(
 	''
 ));
 
+$pending_drafts = get_pending_agreement_drafts(ST_PURCHAGREEMENT);
 $k = 0;
 foreach ($rows as $row) {
 	alt_table_row_color($k);
 	label_cell('<a href="' . $path_to_root . '/purchasing/purch_agreement_entry.php?agreement_id=' . (int)$row['id'] . '&amp;sel_app=AP">' . htmlspecialchars($row['reference']) . '</a>');
 	label_cell($types[$row['agreement_type']]);
-	label_cell(agreement_status_badge($row['status']));
+	label_cell(agreement_status_badge($row['status'], $row['status'] === 'draft' && isset($pending_drafts[(int)$row['id']])));
 	label_cell($row['supp_name']);
 	label_cell(sql2date($row['date_start']));
 	label_cell($row['date_end'] ? sql2date($row['date_end']) : '-');

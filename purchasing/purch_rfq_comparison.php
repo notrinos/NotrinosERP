@@ -52,12 +52,6 @@ if (isset($_GET['awarded']))
 if (isset($_GET['partial_award']))
 	display_notification(_('The RFQ has been partially awarded by item.'));
 
-if (isset($_GET['po_created']) && (int)$_GET['po_created'] > 0) {
-	$po_number = (int)$_GET['po_created'];
-	display_notification(_('Purchase order has been created from the awarded RFQ vendor.'));
-	display_note(get_trans_view_str(ST_PURCHORDER, $po_number, _('View Purchase Order') . ' #' . $po_number), 0, 1);
-}
-
 $update_score_vendor_id = find_submit('UpdateVendorScore');
 if ($update_score_vendor_id > 0) {
 	if (evaluate_vendor_response(
@@ -95,14 +89,8 @@ if (isset($_POST['AwardSelectedLines'])) {
 }
 
 $create_po_vendor_id = find_submit('CreatePOFromVendor');
-if ($create_po_vendor_id > 0) {
-	$po_number = create_po_from_rfq($rfq_id, $create_po_vendor_id);
-	if ($po_number) {
-		redirect_to_purch_rfq_comparison($rfq_id, array('po_created' => $po_number));
-	} else {
-		display_error(_('The purchase order could not be created from this RFQ vendor.'));
-	}
-}
+if ($create_po_vendor_id > 0)
+	handle_rfq_purchase_order_request($rfq_id, $create_po_vendor_id);
 
 $comparison = compare_rfq_responses($rfq_id);
 $rfq = $comparison['rfq'];
@@ -124,7 +112,7 @@ echo '</div>';
 echo '<div>';
 hyperlink_params($path_to_root . '/purchasing/purch_rfq_entry.php', _('Back to RFQ'), 'rfq_id=' . (int)$rfq_id);
 echo '&nbsp;';
-hyperlink_no_params('purchasing/inquiry/purch_rfq_view.php', _('Back to RFQ Inquiry'));
+hyperlink_no_params($path_to_root . '/purchasing/inquiry/purch_rfq_view.php', _('Back to RFQ Inquiry'));
 echo '</div>';
 echo '</div>';
 
@@ -158,7 +146,7 @@ foreach ($comparison['vendors'] as $rfq_vendor_id => $vendor) {
 		submit('AwardVendor' . $rfq_vendor_id, _('Award All Lines'), true, _('Award all quoted items to this vendor'));
 	if ((int)$vendor['is_winner'] === 1) {
 		echo '&nbsp;';
-		submit('CreatePOFromVendor' . $rfq_vendor_id, _('Create PO'), true, _('Create purchase order from this awarded vendor'));
+		display_rfq_vendor_purchase_orders($vendor);
 	}
 	echo '</td>';
 	end_row();

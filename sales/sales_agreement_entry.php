@@ -385,7 +385,7 @@ if (isset($_POST['ConfirmAgreement']) && $selected_id > 0) {
     if($result===false)display_error(_('The sales agreement could not be submitted. Check its lines, retained history and active shared approval policy.'));
     elseif(is_array($result) && $result['status']==='pending'){
         display_notification_centered(sprintf(_('Sales agreement has been submitted for approval. Draft #%d, Reference: %s'),$result['draft_id'],$result['reference']));
-        hyperlink_params($path_to_root.'/admin/approval_view_draft.php',_('View Approval Draft'),'draft_id='.(int)$result['draft_id']);
+        $Ajax->activate('_page_body');
     }else meta_forward($_SERVER['PHP_SELF'],'agreement_id='.$selected_id.'&notice=confirmed');
 }
 
@@ -451,7 +451,9 @@ if (isset($_POST['CreateSO']) && $selected_id > 0) {
 // ============================================================================
 
 $agreement = $selected_id > 0 ? get_sales_agreement($selected_id) : false;
-$editable  = !$agreement || in_array($agreement['status'], get_sales_agreement_editable_statuses());
+$pending_draft_id = $agreement && $agreement['status'] === 'draft'
+	? (get_pending_agreement_drafts(ST_SALESAGREEMENT)[(int)$agreement['id']] ?? 0) : 0;
+$editable  = !$agreement || (!$pending_draft_id && in_array($agreement['status'], get_sales_agreement_editable_statuses()));
 
 if ($agreement) {
 	$_POST['agreement_type']        = $agreement['agreement_type'];
@@ -499,7 +501,7 @@ echo $agreement
 	: _('New Sales Agreement');
 echo '</h2>';
 if ($agreement) {
-	echo '<div style="margin-top:6px;">' . agreement_status_badge($agreement['status']) . '</div>';
+	echo '<div style="margin-top:6px;">' . agreement_status_badge($agreement['status'], $pending_draft_id > 0) . '</div>';
 }
 echo '</div>';
 echo '<div>';
@@ -508,6 +510,12 @@ echo '</div>';
 echo '</div>';
 
 br();
+
+if ($pending_draft_id) {
+	display_note(_('This agreement waits for an approval decision and cannot be changed until then.'), 0, 1);
+	hyperlink_params($path_to_root . '/admin/approval_view_draft.php', _('View Approval Draft'), 'draft_id=' . $pending_draft_id);
+	br();
+}
 
 if (!$agreement)
 	display_note(_('Save the agreement header first, then add line items.'), 0, 1);
@@ -763,7 +771,9 @@ if ($agreement) {
 
 	// ---- Action buttons ----
 	echo '<div style="text-align:center;margin-top:18px;">';
-	if ($agreement['status'] === 'draft') {
+	if ($pending_draft_id) {
+		// The approval decides first.
+	} elseif ($agreement['status'] === 'draft') {
 		submit('ConfirmAgreement', _('Confirm Agreement'), true, _('Confirm this agreement'));
 		echo '&nbsp;';
 		submit('DeleteAgreement', _('Delete Agreement'), true, _('Delete this draft agreement'));

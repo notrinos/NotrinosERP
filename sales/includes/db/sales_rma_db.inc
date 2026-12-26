@@ -50,6 +50,26 @@ function get_rma_statuses()
 }
 
 /**
+ * Label the status of one RMA. When the warehouse has received the goods, the label says so, because the RMA
+ * itself keeps its status until the credit note or the replacement order.
+ *
+ * @param array $rma Row of get_sales_rma() or get_sales_rmas()
+ * @return string
+ */
+function get_rma_status_label($rma)
+{
+	if ($rma['status'] === 'wh_processing' && $rma['wh_return_order_id']) {
+		$result = db_query("SELECT status FROM " . TB_PREF . "wh_return_orders WHERE return_id = " . (int)$rma['wh_return_order_id'],
+			'Could not get the warehouse return of the RMA');
+		$return_order = db_fetch($result);
+		if ($return_order && in_array($return_order['status'], array('received', 'inspected', 'completed'), true))
+			return _('Received by Warehouse');
+	}
+	$statuses = get_rma_statuses();
+	return isset($statuses[$rma['status']]) ? $statuses[$rma['status']] : $rma['status'];
+}
+
+/**
  * Return valid RMA return methods with translated labels.
  *
  * @return array method_code => label
@@ -1286,15 +1306,18 @@ function get_delivery_items_for_rma($trans_no)
  *
  * Returns an associative array with keys:
  *   total_rmas, pending, authorized, wh_processing, refunded, rejected,
- *   total_refund_amount, avg_processing_days
+ *   total_refund_amount (credited RMAs only), avg_processing_days
  *
  * @param string $date_from  SQL date or ''
  * @param string $date_to    SQL date or ''
+ * @param int    $debtor_no  0 = all customers
  * @return array
  */
-function get_rma_analytics($date_from = '', $date_to = '')
+function get_rma_analytics($date_from = '', $date_to = '', $debtor_no = 0)
 {
 	$where = " WHERE 1=1";
+	if ($debtor_no)
+		$where .= " AND debtor_no = " . (int)$debtor_no;
 	if ($date_from !== '')
 		$where .= " AND request_date >= '" . $date_from . "'";
 	if ($date_to !== '')
@@ -1307,7 +1330,7 @@ function get_rma_analytics($date_from = '', $date_to = '')
 		SUM(status = 'wh_processing') AS wh_processing,
 		SUM(status = 'refunded') AS refunded,
 		SUM(status = 'rejected') AS rejected,
-		SUM(refund_amount) AS total_refund_amount,
+		SUM(CASE WHEN status = 'refunded' THEN refund_amount ELSE 0 END) AS total_refund_amount,
 		AVG(CASE WHEN authorized_date IS NOT NULL
 			THEN DATEDIFF(authorized_date, request_date) END) AS avg_processing_days
 		FROM " . TB_PREF . "sales_rma" . $where;

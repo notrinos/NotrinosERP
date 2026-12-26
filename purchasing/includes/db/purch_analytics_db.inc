@@ -375,25 +375,35 @@ function get_lead_time_analysis($date_from, $date_to, $supplier_id = 0)
 /**
  * Get price variance report rows against supplier purchase baseline.
  *
+ * Average prices are weighted by the invoiced quantity and stay in the currency of the supplier. The total
+ * variance adds up the invoice lines in company currency, so totals over several suppliers are meaningful.
+ *
  * @param string $date_from
  * @param string $date_to
+ * @param int $limit Most rows to return, the largest total variances first, or 0 for all
  * @return array
  */
-function get_price_variance_report($date_from, $date_to)
+function get_price_variance_report($date_from, $date_to, $limit = 200)
 {
 	if (!db_table_exists('supp_invoice_items'))
 		return array();
 
 	list($sql_date_from, $sql_date_to) = get_purchase_analytics_range($date_from, $date_to);
+	// Without a supplier price, or with a price of zero, there is nothing to compare with.
+	$reference = "COALESCE(NULLIF(pdata.price, 0), item.unit_price)";
+	$quantity = "NULLIF(SUM(item.quantity), 0)";
+	$total_variance = "SUM(item.quantity * (item.unit_price - " . $reference . ") * trans.rate)";
 	$sql = "SELECT trans.supplier_id,
 			supp.supp_name,
+			supp.curr_code,
 			item.stock_id,
 			COALESCE(stock.description, item.description, item.stock_id) AS item_description,
-			AVG(item.unit_price) AS avg_actual_price,
-			AVG(COALESCE(pdata.price, item.unit_price)) AS avg_reference_price,
-			AVG(item.unit_price - COALESCE(pdata.price, item.unit_price)) AS avg_variance_amount,
-			AVG(CASE WHEN COALESCE(pdata.price, 0) = 0 THEN 0 ELSE ((item.unit_price - pdata.price) / pdata.price) * 100 END) AS avg_variance_pct,
-			SUM(item.quantity) AS total_quantity
+			SUM(item.quantity * item.unit_price) / " . $quantity . " AS avg_actual_price,
+			SUM(item.quantity * " . $reference . ") / " . $quantity . " AS avg_reference_price,
+			SUM(item.quantity * (item.unit_price - " . $reference . ")) / " . $quantity . " AS avg_variance_amount,
+			SUM(item.quantity * (item.unit_price - " . $reference . ")) / NULLIF(SUM(item.quantity * " . $reference . "), 0) * 100 AS avg_variance_pct,
+			SUM(item.quantity) AS total_quantity,
+			" . $total_variance . " AS total_variance
 		FROM " . TB_PREF . "supp_invoice_items item
 		INNER JOIN " . TB_PREF . "supp_trans trans ON trans.trans_no = item.supp_trans_no AND trans.type = item.supp_trans_type
 		LEFT JOIN " . TB_PREF . "suppliers supp ON supp.supplier_id = trans.supplier_id
@@ -404,9 +414,10 @@ function get_price_variance_report($date_from, $date_to)
 			AND v.id IS NULL
 			AND trans.tran_date >= " . db_escape($sql_date_from) . "
 			AND trans.tran_date <= " . db_escape($sql_date_to) . "
-		GROUP BY trans.supplier_id, supp.supp_name, item.stock_id, COALESCE(stock.description, item.description, item.stock_id)
-		ORDER BY ABS(AVG(item.unit_price - COALESCE(pdata.price, item.unit_price))) DESC
-		LIMIT 200";
+		GROUP BY trans.supplier_id, supp.supp_name, supp.curr_code, item.stock_id, COALESCE(stock.description, item.description, item.stock_id)
+		ORDER BY ABS(" . $total_variance . ") DESC";
+	if ((int)$limit > 0)
+		$sql .= " LIMIT " . (int)$limit;
 
 	$result = db_query($sql, 'could not get purchase price variance report');
 	$rows = array();
@@ -425,13 +436,23 @@ function get_price_variance_report($date_from, $date_to)
  */
 function get_purchase_savings_report($date_from, $date_to)
 {
-	$variance_rows = get_price_variance_report($date_from, $date_to);
+	return summarize_price_variance(get_price_variance_report($date_from, $date_to, 0));
+}
+
+/**
+ * Add up the variance of every group of the price variance report, in company currency.
+ *
+ * @param array $variance_rows Rows of get_price_variance_report()
+ * @return array
+ */
+function summarize_price_variance($variance_rows)
+{
 	$total_variance = 0;
 	$total_savings = 0;
 	$total_overspend = 0;
 
 	foreach ($variance_rows as $row) {
-		$line_variance = (float)$row['avg_variance_amount'] * (float)$row['total_quantity'];
+		$line_variance = (float)$row['total_variance'];
 		$total_variance += $line_variance;
 		if ($line_variance < 0)
 			$total_savings += abs($line_variance);
@@ -465,7 +486,7 @@ function get_vendor_comparison_report($stock_id, $date_from, $date_to)
 			supp.supp_name,
 			COUNT(*) AS invoice_line_count,
 			SUM(item.quantity) AS total_quantity,
-			AVG(item.unit_price) AS avg_price,
+			SUM(item.quantity * item.unit_price) / NULLIF(SUM(item.quantity), 0) AS avg_price,
 			MIN(item.unit_price) AS min_price,
 			MAX(item.unit_price) AS max_price
 		FROM " . TB_PREF . "supp_invoice_items item

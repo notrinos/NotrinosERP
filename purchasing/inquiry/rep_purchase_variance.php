@@ -24,17 +24,19 @@ if (user_use_date_picker())
 
 page(_($help_context = 'Purchase Price Variance'), false, false, '', $js);
 
-$date_from = get_post('date_from', begin_fiscalyear());
-$date_to = get_post('date_to', Today());
-$variance_rows = get_price_variance_report($date_from, $date_to);
-$savings_summary = get_purchase_savings_report($date_from, $date_to);
+$period = \Notrinos\Purchasing\InquiryDates::period('date_from', 'date_to');
+$variance_rows = $period['valid'] ? get_price_variance_report($period['from'], $period['to'], 0) : array();
+$savings_summary = summarize_price_variance($variance_rows);
+$variance_rows = array_slice($variance_rows, 0, 200);
+if (isset($_POST['RefreshVariance']))
+	$Ajax->activate('_page_body');
 
 start_form();
 
 start_table(TABLESTYLE_NOBORDER);
 start_row();
-date_cells(_('From:'), 'date_from', $date_from);
-date_cells(_('To:'), 'date_to', $date_to);
+date_cells(_('From:'), 'date_from');
+date_cells(_('To:'), 'date_to');
 submit_cells('RefreshVariance', _('Apply Filter'), '', _('Refresh purchase variance report'), 'default');
 end_row();
 end_table(1);
@@ -49,31 +51,34 @@ label_row(_('Variance Lines:'), (int)$savings_summary['line_count']);
 end_outer_table(2);
 
 display_heading(_('Price Variance Details'));
+display_note(_('Prices are averages weighted by quantity, in the currency of the supplier. Total variances are in the company currency at the rate of each invoice.'), 0, 1);
 start_table(TABLESTYLE, "width='100%'");
 table_header(array(
 	_('Supplier'),
 	_('Item'),
 	_('Actual Avg Price'),
 	_('Reference Avg Price'),
-	_('Variance Amount'),
+	_('Variance per Unit'),
 	_('Variance %'),
-	_('Quantity')
+	_('Quantity'),
+	_('Total Variance')
 ));
 
 $k = 0;
 foreach ($variance_rows as $row) {
 	alt_table_row_color($k);
-	label_cell($row['supp_name']);
+	label_cell($row['supp_name'] . ($row['curr_code'] != '' ? ' (' . $row['curr_code'] . ')' : ''));
 	label_cell($row['stock_id'] . ' - ' . $row['item_description']);
 	amount_cell((float)$row['avg_actual_price']);
 	amount_cell((float)$row['avg_reference_price']);
 	amount_cell((float)$row['avg_variance_amount']);
 	label_cell(number_format2((float)$row['avg_variance_pct'], 2) . '%', 'align=right');
-	amount_cell((float)$row['total_quantity']);
+	qty_cell((float)$row['total_quantity'], false, get_qty_dec($row['stock_id']));
+	amount_cell((float)$row['total_variance']);
 	end_row();
 }
-if ($k == 0)
-	label_row('', _('No price variance rows were found for the selected period.'), 'colspan=7 align=center');
+if ($period['valid'] && !$variance_rows)
+	label_row('', _('No price variance rows were found for the selected period.'), 'colspan=8 align=center');
 end_table(1);
 
 end_form();

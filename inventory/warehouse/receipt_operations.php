@@ -323,10 +323,11 @@ while ($row = db_fetch($result)) {
 			echo '<td>' . $line['stock_id'] . '</td>';
 			echo '<td align="right">' . number_format2($planned_qty, get_qty_dec($line['stock_id'])) . '</td>';
 			echo '<td align="right">' . number_format2($done_qty, get_qty_dec($line['stock_id'])) . '</td>';
-			echo '<td>' . ($line['from_loc_id'] ? $line['from_loc_id'] : '-') . '</td>';
-			echo '<td>' . ($line['to_loc_id'] ? $line['to_loc_id'] : '-') . '</td>';
-			echo '<td>' . ($line['batch_id'] ? $line['batch_id'] : '-') . '</td>';
-			echo '<td>' . ($line['serial_id'] ? $line['serial_id'] : '-') . '</td>';
+			// Show the name, or the number of a bin, batch or serial that has none.
+			foreach (array('from_bin_name' => 'from_loc_id', 'to_bin_name' => 'to_loc_id',
+				'batch_no' => 'batch_id', 'serial_no' => 'serial_id') as $name => $id)
+				echo '<td>' . ((string)$line[$name] !== '' ? htmlspecialchars($line[$name], ENT_QUOTES, 'UTF-8', false)
+					: ($line[$id] ? '#' . (int)$line[$id] : '-')) . '</td>';
 			echo '</tr>';
 		}
 		echo '</table></td></tr>';

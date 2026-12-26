@@ -24,8 +24,11 @@ if (user_use_date_picker())
 
 page(_($help_context = 'Purchase Spend Analysis'), false, false, '', $js);
 
-$date_from = get_post('date_from', begin_fiscalyear());
-$date_to = get_post('date_to', Today());
+// The fields show the period of the report from the first visit on.
+if (!isset($_POST['date_from'])) $_POST['date_from'] = begin_fiscalyear();
+if (!isset($_POST['date_to'])) $_POST['date_to'] = Today();
+$date_from = $_POST['date_from'];
+$date_to = $_POST['date_to'];
 $dimension_id = get_post('dimension_id', '0');
 $dimension2_id = get_post('dimension2_id', '0');
 // Fail before analytics reads; a forged axis must not silently expand to All.
@@ -55,13 +58,15 @@ $dashboard_data = get_purchase_dashboard_data($date_from, $date_to);
 $vendor_rows = get_vendor_spend_analysis($date_from, $date_to, 25);
 $item_rows = get_category_spend_analysis($date_from, $date_to);
 $budget_variance = get_purchase_budget_variance($date_from, $date_to, $dimension_id, $dimension2_id);
+if (isset($_POST['RefreshSpend']) || isset($_POST['WholeMonths']) || list_updated('dimension_id') || list_updated('dimension2_id'))
+	$Ajax->activate('_page_body');
 
 start_form();
 
 start_table(TABLESTYLE_NOBORDER);
 start_row();
-date_cells(_('From:'), 'date_from', $date_from);
-date_cells(_('To:'), 'date_to', $date_to);
+date_cells(_('From:'), 'date_from');
+date_cells(_('To:'), 'date_to');
 dimensions_history_list_cells(_('Category 1:'), 'dimension_id', $dimension_id, true, _('All'), true);
 dimensions_history_list_cells(_('Category 2:'), 'dimension2_id', $dimension2_id, true, _('All'), true);
 submit_cells('RefreshSpend', _('Apply Filter'), '', _('Refresh spend analysis'), 'default');

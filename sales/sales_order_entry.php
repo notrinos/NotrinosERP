@@ -627,26 +627,29 @@ if (isset($_POST['ProcessOrder']) && can_process()) {
         meta_forward($_SERVER['PHP_SELF'],'AddedID='.(int)$approval_result['trans_no']);
     }
 
-	// --- Approval workflow check (new orders/deliveries only) ---
-	if (!$modified && $trans_type == ST_CUSTDELIVERY) {
+	// --- Approval workflow check (new direct deliveries and direct invoices only) ---
+	$direct_invoice = $trans_type == ST_SALESINVOICE && !$_SESSION['Items']->point_of_sale && !$_SESSION['Items']->fixed_asset;
+	if (!$modified && ($trans_type == ST_CUSTDELIVERY || $direct_invoice)) {
 		$draft_data = collect_sales_cart_data($_SESSION['Items']);
 		$draft_data['so_type'] = $so_type;
-		$amount = $_SESSION['Items']->get_items_total();
+		$cart = $_SESSION['Items'];
+		$amount = $cart->get_items_total();
+		// The check ends the page when the draft waits. Without its cart the open form cannot submit the document again.
+		unset($_SESSION['Items'], $_SESSION['Processing']);
 		$approval_result = approval_check_before_save($trans_type, $draft_data, $amount, array(
-			'summary'     => sprintf(_('%s to %s'), ($trans_type == ST_SALESORDER ? _('Sales Order') : _('Delivery')), $_SESSION['Items']->customer_name),
-			'date'        => $_SESSION['Items']->document_date,
-			'currency'    => $_SESSION['Items']->customer_currency,
+			'summary'     => sprintf(_('%s to %s'), $direct_invoice ? _('Sales Invoice') : _('Delivery'), $cart->customer_name),
+			'date'        => $cart->document_date,
+			'currency'    => $cart->customer_currency,
 			'person_type' => PT_CUSTOMER,
-			'person_id'   => $_SESSION['Items']->customer_id,
+			'person_id'   => $cart->customer_id,
 		));
+		$_SESSION['Items'] = $cart;
+		$_SESSION['Processing'] = $_SERVER['PHP_SELF'];
 		if ($approval_result !== false && $approval_result['status'] === 'auto_approved') {
 			$trans_no = isset($approval_result['trans_no']) ? $approval_result['trans_no'] : 0;
 			new_doc_date($_SESSION['Items']->document_date);
 			processing_end();
-			if ($trans_type == ST_SALESORDER)
-				meta_forward($_SERVER['PHP_SELF'], 'AddedID='.$trans_no);
-			else
-				meta_forward($_SERVER['PHP_SELF'], 'AddedDN='.$trans_no.'&Type='.$so_type);
+			meta_forward($_SERVER['PHP_SELF'], ($direct_invoice ? 'AddedDI=' : 'AddedDN=').$trans_no.'&Type='.$so_type);
 		}
 		if ($approval_result !== false) {
 			return; // pending approval

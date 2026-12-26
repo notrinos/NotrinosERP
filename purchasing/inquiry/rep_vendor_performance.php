@@ -24,23 +24,28 @@ if (user_use_date_picker())
 
 page(_($help_context = 'Vendor Performance'), false, false, '', $js);
 
-$date_from = get_post('date_from', begin_fiscalyear());
-$date_to = get_post('date_to', Today());
+$period = \Notrinos\Purchasing\InquiryDates::period('date_from', 'date_to');
 $supplier_id = (int)get_post('supplier_id', 0);
-$stock_id = get_post('stock_id', '');
+$stock_id = (string)get_post('stock_id', '');
 
-$lead_time_rows = get_lead_time_analysis($date_from, $date_to, $supplier_id);
-$vendor_rows = get_vendor_spend_analysis($date_from, $date_to, 50);
-$comparison_rows = $stock_id !== '' ? get_vendor_comparison_report($stock_id, $date_from, $date_to) : array();
+$lead_time_rows = $vendor_rows = $comparison_rows = array();
+if ($period['valid']) {
+	$lead_time_rows = get_lead_time_analysis($period['from'], $period['to'], $supplier_id);
+	$vendor_rows = get_vendor_spend_analysis($period['from'], $period['to'], 50);
+	if ($stock_id !== '')
+		$comparison_rows = get_vendor_comparison_report($stock_id, $period['from'], $period['to']);
+}
+if (isset($_POST['RefreshPerformance']) || list_updated('supplier_id') || list_updated('stock_id'))
+	$Ajax->activate('_page_body');
 
 start_form();
 
 start_table(TABLESTYLE_NOBORDER);
 start_row();
-date_cells(_('From:'), 'date_from', $date_from);
-date_cells(_('To:'), 'date_to', $date_to);
+date_cells(_('From:'), 'date_from');
+date_cells(_('To:'), 'date_to');
 supplier_list_cells(_('Supplier:'), 'supplier_id', $supplier_id, true, true);
-stock_items_list_cells(_('Item for Vendor Comparison:'), 'stock_id', $stock_id, true);
+stock_items_list_cells(_('Item for Vendor Comparison:'), 'stock_id', $stock_id, true, true);
 submit_cells('RefreshPerformance', _('Apply Filter'), '', _('Refresh vendor performance report'), 'default');
 end_row();
 end_table(1);
@@ -58,7 +63,7 @@ foreach ($lead_time_rows as $row) {
 	amount_cell((float)$row['max_lead_days']);
 	end_row();
 }
-if ($k == 0)
+if ($period['valid'] && !$lead_time_rows)
 	label_row('', _('No lead time data was found for the selected criteria.'), 'colspan=5 align=center');
 end_table(1);
 
@@ -73,7 +78,7 @@ foreach ($vendor_rows as $row) {
 	amount_cell((float)$row['total_spend']);
 	end_row();
 }
-if ($k == 0)
+if ($period['valid'] && !$vendor_rows)
 	label_row('', _('No vendor spend rows were found for this period.'), 'colspan=3 align=center');
 end_table(1);
 
@@ -85,13 +90,13 @@ foreach ($comparison_rows as $row) {
 	alt_table_row_color($k);
 	label_cell($row['supp_name']);
 	label_cell((int)$row['invoice_line_count'], 'align=right');
-	amount_cell((float)$row['total_quantity']);
+	qty_cell((float)$row['total_quantity'], false, get_qty_dec($stock_id));
 	amount_cell((float)$row['avg_price']);
 	amount_cell((float)$row['min_price']);
 	amount_cell((float)$row['max_price']);
 	end_row();
 }
-if ($k == 0)
+if ($period['valid'] && !$comparison_rows)
 	label_row('', $stock_id === '' ? _('Select an item to compare vendor pricing.') : _('No vendor comparison rows were found for this item.'), 'colspan=6 align=center');
 end_table(1);
 

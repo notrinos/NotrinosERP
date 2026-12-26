@@ -103,16 +103,36 @@ function agreement_status_color($status)
 }
 
 /**
+ * Find the draft agreements that wait for an approval decision.
+ *
+ * @param int $trans_type ST_SALESAGREEMENT or ST_PURCHAGREEMENT
+ * @return array Agreement id => approval draft id
+ */
+function get_pending_agreement_drafts($trans_type)
+{
+	$result = db_query("SELECT id, JSON_UNQUOTE(JSON_EXTRACT(" . approval_draft_current_json_sql() . ", '$.agreement_id')) AS agreement_id
+		FROM " . TB_PREF . "approval_drafts
+		WHERE trans_type = " . (int)$trans_type . " AND status = " . APPROVAL_STATUS_PENDING . " ORDER BY id",
+		'Could not get pending agreement approvals');
+	$drafts = array();
+	while ($row = db_fetch($result))
+		$drafts[(int)$row['agreement_id']] = (int)$row['id'];
+
+	return $drafts;
+}
+
+/**
  * Return the HTML status badge of an agreement: its status label on the status color.
  *
  * @param string $status
+ * @param bool $pending True when the agreement waits for an approval decision
  * @return string HTML
  */
-function agreement_status_badge($status)
+function agreement_status_badge($status, $pending = false)
 {
 	$statuses = get_agreement_statuses();
-	$label = $statuses[$status ?? ''] ?? $status;
-	$color = agreement_status_color($status);
+	$label = $pending ? _('Pending Approval') : ($statuses[$status ?? ''] ?? $status);
+	$color = $pending ? '#fd7e14' : agreement_status_color($status);
 
 	return '<span style="display:inline-block;padding:2px 8px;border-radius:3px;font-size:11px;'
 		. 'font-weight:bold;color:#fff;background:' . $color . ';">' . $label . '</span>';

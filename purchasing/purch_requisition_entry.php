@@ -342,8 +342,9 @@ if (isset($_POST['CreatePO']) && $selected_id > 0) {
 
 }
 
+$can_create_rfq = get_company_pref('use_purchase_rfq') && $_SESSION['wa_current_user']->can_access('SA_PURCHRFQ');
 if (isset($_POST['CreateRFQ']) && $selected_id > 0) {
-	$rfq_id = create_rfq_from_requisition($selected_id);
+	$rfq_id = $can_create_rfq ? create_rfq_from_requisition($selected_id) : false;
 	if ($rfq_id) {
 		display_notification(_('Purchase RFQ has been created from this requisition.'));
 		meta_forward($path_to_root . '/purchasing/purch_rfq_entry.php', 'rfq_id=' . $rfq_id);
@@ -582,12 +583,15 @@ if ($requisition) {
 			submit('RecoverDuplicateRequisition', _('Recover Duplicate Reviews'), true, _('Cancel every listed review and restart under current policy; all checker decisions restart.'));
 		}
 	} elseif (in_array($requisition['status'], array('approved', 'partially_ordered'))) {
-		start_table(TABLESTYLE_NOBORDER, "style='margin:0 auto;' width='420'");
-		supplier_list_row(_('Create PO For Supplier:'), 'create_po_supplier', null, true, false, true);
-		end_table(1);
-		submit('CreatePO', _('Create Purchase Order(s)'), true, _('Create purchase order from this requisition'));
-		echo '&nbsp;';
-		submit('CreateRFQ', _('Create RFQ'), true, _('Create RFQ from this requisition'));
+		if ($_SESSION['wa_current_user']->can_access('SA_PURCHASEORDER')) {
+			start_table(TABLESTYLE_NOBORDER, "style='margin:0 auto;' width='420'");
+			supplier_list_row(_('Create PO For Supplier:'), 'create_po_supplier', null, true, false, true);
+			end_table(1);
+			submit('CreatePO', _('Create Purchase Order(s)'), true, _('Create purchase order from this requisition'));
+			echo '&nbsp;';
+		}
+		if ($can_create_rfq)
+			submit('CreateRFQ', _('Create RFQ'), true, _('Create RFQ from this requisition'));
 	}
 	echo '</div>';
 }

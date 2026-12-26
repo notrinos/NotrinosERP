@@ -105,6 +105,56 @@ function prepare_rfq_purchase_order($rfq_id, $vendor_id, $line_ids = array(), $o
 	}
 	return array('cart'=>$cart,'header'=>$header,'vendor'=>$vendor,'quotes'=>$quotes,'lines'=>$lines,'effects'=>$effects,'queries'=>$queries,'used'=>$used,'tax_configuration'=>$tax,'location'=>$locations,'supplier'=>$suppliers);
 }
+/**
+ * Show the purchase orders of an awarded RFQ vendor, the order that waits for approval, or the button that
+ * creates the order. The orders of one RFQ are reviewed one at a time, so a waiting order blocks the next.
+ *
+ * @param array $rfq_vendor Row of get_rfq_vendors()
+ * @return void
+ */
+function display_rfq_vendor_purchase_orders($rfq_vendor)
+{
+	global $path_to_root;
+
+	$orders = db_query("SELECT order_no FROM " . TB_PREF . "purch_orders
+		WHERE rfq_id = " . (int)$rfq_vendor['rfq_id'] . " AND supplier_id = " . (int)$rfq_vendor['supplier_id'] . " ORDER BY order_no",
+		'could not get the purchase orders of the RFQ');
+	if (db_num_rows($orders) > 0) {
+		while ($order = db_fetch($orders))
+			echo get_trans_view_str(ST_PURCHORDER, $order['order_no'], sprintf(_('Purchase Order #%d'), $order['order_no'])) . ' ';
+		return;
+	}
+
+	$pending = db_fetch(db_query("SELECT id FROM " . TB_PREF . "approval_drafts
+		WHERE trans_type = " . ST_PURCHORDER . " AND status = " . APPROVAL_STATUS_PENDING . "
+		AND JSON_UNQUOTE(JSON_EXTRACT(" . approval_draft_current_json_sql() . ", '$.rfq_conversion.rfq_id')) = "
+		. db_escape((string)(int)$rfq_vendor['rfq_id']) . " ORDER BY id LIMIT 1", 'could not get the pending order of the RFQ'));
+	if ($pending)
+		echo '<a href="' . $path_to_root . '/admin/approval_view_draft.php?draft_id=' . (int)$pending['id'] . '">'
+			. _('Purchase order waits for approval') . '</a>';
+	elseif ($_SESSION['wa_current_user']->can_access('SA_PURCHASEORDER'))
+		submit('CreatePOFromVendor' . $rfq_vendor['id'], _('Create PO'), true, _('Create purchase order from this awarded vendor'));
+}
+
+/**
+ * Create the purchase order of an awarded RFQ vendor, or submit it for approval, and tell the user the result.
+ *
+ * @param int $rfq_id
+ * @param int $rfq_vendor_id
+ * @return void
+ */
+function handle_rfq_purchase_order_request($rfq_id, $rfq_vendor_id)
+{
+	$result = submit_rfq_purchase_order($rfq_id, $rfq_vendor_id);
+	if ($result && $result['status'] === 'pending')
+		display_notification(_('Purchase order submitted for approval.'));
+	elseif ($result && $result['status'] === 'posted') {
+		display_notification(_('Purchase order has been created from the awarded RFQ vendor.'));
+		display_note(get_trans_view_str(ST_PURCHORDER, $result['trans_no'], _('View Purchase Order') . ' #' . $result['trans_no']), 0, 1);
+	} else
+		display_error(_('The purchase order could not be created from this RFQ. An order may exist already or wait for approval. See the vendor list below.'));
+}
+
 /** Read only matching PO draft identities, using a current locking read under the source lock. */
 function rfq_purchase_order_has_pending($rfq_id) {
 	if (empty($GLOBALS['transaction_level']) || !function_exists('approval_draft_current_json_sql'))
@@ -284,7 +334,7 @@ function write_rfq_purchase_order($snapshot, $approval_draft_id = 0) {
 	$cart = $snapshot['cart']; $actor = $_SESSION['wa_current_user']; $user = $actor->user; $role = $actor->access;
 	$intent = json_decode(json_encode($cart), true);
 	$cart->reference = $Refs->get_next(ST_PURCHORDER, null, array('supplier_id'=>$cart->supplier_id,'date'=>$cart->orig_order_date,'location'=>$cart->Location));
-	$number = add_po($cart, $approval_draft_id);
+	$number = add_po($cart, $approval_draft_id, false, $intent);
 	if (!$number) throw new RuntimeException('RFQ purchase order was not completed.');
 	verify_agreement_purchase_order_effect($intent, $cart, $number);
 	$expected = $snapshot;

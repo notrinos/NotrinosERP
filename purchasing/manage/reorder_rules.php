@@ -91,14 +91,11 @@ function can_save_reorder_overlay()
 if (!isset($_POST['selected_rule_id']))
 	reset_reorder_overlay_form();
 
-$selected_rule_id = (int)get_post('selected_rule_id', 0);
-$edit_rule_id = find_submit('EditRule');
+// The rule to load into the form. Any other post keeps the entered values.
+$load_rule_id = max(0, (int)find_submit('EditRule'));
 
 if (!empty($_POST))
 	$Ajax->activate('_page_body');
-
-if ($edit_rule_id > 0)
-	$selected_rule_id = $edit_rule_id;
 
 if (isset($_POST['SaveOverlay']) && can_save_reorder_overlay()) {
 	if (set_preferred_supplier_for_rule(
@@ -109,26 +106,23 @@ if (isset($_POST['SaveOverlay']) && can_save_reorder_overlay()) {
 		(int)input_num('overlay_lead_time_days')
 	)) {
 		display_notification(_('Reorder rule purchasing overlay has been updated.'));
-		$selected_rule_id = (int)get_post('selected_rule_id');
+		$load_rule_id = (int)get_post('selected_rule_id');
 	} else {
 		display_error(_('The selected replenishment rule no longer exists. Refresh and try again.'));
-		$selected_rule_id = 0;
 		reset_reorder_overlay_form();
 	}
 }
 
-if (isset($_POST['ResetOverlay'])) {
-	$selected_rule_id = 0;
+if (isset($_POST['ResetOverlay']))
 	reset_reorder_overlay_form();
-}
 
 $filter_stock = get_post('filter_stock', '');
 $filter_location = get_post('filter_location', '');
 $filter_supplier = (int)get_post('filter_supplier', 0);
 $show_inactive = check_value('show_inactive');
 
-if ($selected_rule_id > 0) {
-	$rule = get_purchasing_reorder_rule_by_id($selected_rule_id, 1);
+if ($load_rule_id > 0) {
+	$rule = get_purchasing_reorder_rule_by_id($load_rule_id, 1);
 	if ($rule)
 		load_reorder_overlay_form($rule);
 	else
@@ -193,7 +187,7 @@ while ($rule = db_fetch($rules)) {
 	end_row();
 }
 
-if ($k == 0)
+if (db_num_rows($rules) == 0)
 	label_row('', _('No replenishment rules matched the selected filters.'), 'colspan=10 align=center');
 
 end_table(2);

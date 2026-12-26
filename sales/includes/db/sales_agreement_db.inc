@@ -10,8 +10,8 @@
 	See the License here <http://www.gnu.org/licenses/gpl-3.0.html>.
 ***********************************************************************/
 
-include_once($path_to_root . '/includes/date_functions.inc');
-include_once($path_to_root . '/includes/hooks.inc');
+require_once(__DIR__.'/../../../includes/date_functions.inc');
+require_once(__DIR__.'/../../../includes/hooks.inc');
 require_once(__DIR__.'/../../../includes/agreement_rules.inc');
 require_once __DIR__.'/sales_agreement_lifecycle_db.inc';
 require_once __DIR__.'/sales_classification_db.inc';

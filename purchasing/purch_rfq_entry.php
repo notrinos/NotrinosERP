@@ -43,6 +43,15 @@ if ($language_code === 'C' || preg_match('/^en(?:[_-]|$)/i', $language_code)) {
 }
 page(_('Purchase Request for Quotation (RFQ) Entry'), false, false, '', $js);
 
+// The company setting stops new RFQs. Documents that exist stay available until they are finished.
+if (!get_company_pref('use_purchase_rfq')
+	&& ((int)$selected_id <= 0 || isset($_POST['ADD_RFQ']) || isset($_POST['CreateFromRequisition']))) {
+	display_error(_('Purchase RFQs are switched off in Company Setup. Existing RFQs stay available in the RFQ inquiry.'));
+	hyperlink_params($path_to_root . '/purchasing/inquiry/purch_rfq_view.php', _('Back to RFQ Inquiry'), ltrim(get_sel_app_param(), '&'));
+	end_page();
+	exit;
+}
+
 /**
  * Validate the RFQ header form.
  *
@@ -565,18 +574,8 @@ if (isset($_POST['SendRFQ']) && $selected_id > 0) {
 }
 
 $create_po_vendor_id = find_submit('CreatePOFromVendor');
-if ($create_po_vendor_id > 0 && $selected_id > 0) {
-	$result = submit_rfq_purchase_order($selected_id, $create_po_vendor_id);
-	if ($result && $result['status'] === 'pending') {
-		display_notification(_('Purchase order submitted for approval.'));
-	} elseif ($result && $result['status'] === 'posted') {
-		$po_number = $result['trans_no'];
-		display_notification(_('Purchase order has been created from the awarded RFQ vendor.'));
-		display_note(get_trans_view_str(ST_PURCHORDER, $po_number, _('View Purchase Order') . ' #' . $po_number), 0, 1);
-	} else {
-		display_error(_('The purchase order could not be created from this RFQ.'));
-	}
-}
+if ($create_po_vendor_id > 0 && $selected_id > 0)
+	handle_rfq_purchase_order_request($selected_id, $create_po_vendor_id);
 
 $rfq = $selected_id > 0 ? get_purch_rfq($selected_id) : false;
 $editable = !$rfq || in_array($rfq['status'], get_purch_rfq_editable_statuses());
@@ -649,7 +648,7 @@ echo '<div>';
 echo '<h2 style="margin:0;">' . ($rfq ? htmlspecialchars($rfq['reference']) : _('New Purchase RFQ')) . '</h2>';
 if ($rfq) {
 	echo '<div style="margin-top:6px;">' . purch_rfq_status_badge($rfq['status']) . '</div>';
-	if ((int)$rfq['requisition_id'] > 0)
+	if ((int)$rfq['requisition_id'] > 0 && $_SESSION['wa_current_user']->can_access('SA_PURCHREQUISITION'))
 		echo '<div style="margin-top:8px;color:#666;">' . _('Linked Requisition: ') . htmlspecialchars($rfq['requisition_reference']) . '</div>';
 	if ((int)$rfq['responded_count'] > 0 || (int)$rfq['winner_count'] > 0)
 		echo '<div style="margin-top:8px;color:#666;">' . _('Vendor comparison is available once responses are recorded.') . '</div>';
@@ -668,6 +667,8 @@ br();
 if (!$rfq) {
 	display_note(_('Save the RFQ header first, then add items, invite vendors, and record responses.'), 0, 1);
 
+}
+if (!$rfq && $_SESSION['wa_current_user']->can_access('SA_PURCHREQUISITION')) {
 	display_heading(_('Create from Approved Requisition'));
 	start_table(TABLESTYLE2, "width='60%'");
 	hidden('bridge_context', get_purch_rfq_requisition_form_context());
@@ -858,7 +859,7 @@ if ($rfq) {
 		if ((int)$rfq_vendor['is_winner'] === 1) {
 			if ($editable && !in_array($rfq_vendor['status'], array('responded', 'awarded')))
 				echo '&nbsp;';
-			submit('CreatePOFromVendor' . $rfq_vendor['id'], _('Create PO'), true, _('Create purchase order from this awarded vendor'));
+			display_rfq_vendor_purchase_orders($rfq_vendor);
 		}
 		echo '</td>';
 		end_row();
@@ -914,7 +915,7 @@ if ($rfq) {
 				echo '<td><input type="text" name="response_price_' . $rfq_vendor['id'] . '_' . $rfq_item['id'] . '" value="' . ($vendor_line ? price_decimal_format($vendor_line['quoted_price'], $user_price_decimal_places) : '') . '" size="8" class="amount"></td>';
 				echo '<td><input type="text" name="response_qty_' . $rfq_vendor['id'] . '_' . $rfq_item['id'] . '" value="' . ($vendor_line ? number_format2($vendor_line['quoted_quantity'], get_qty_dec($rfq_item['stock_id'])) : number_format2($rfq_item['quantity'], get_qty_dec($rfq_item['stock_id']))) . '" size="8" class="amount"></td>';
 				echo '<td><input type="text" name="response_lead_' . $rfq_vendor['id'] . '_' . $rfq_item['id'] . '" value="' . ($vendor_line ? (int)$vendor_line['delivery_lead_days'] : 0) . '" size="6"></td>';
-				echo '<td><input type="text" name="response_note_' . $rfq_vendor['id'] . '_' . $rfq_item['id'] . '" value="' . htmlspecialchars($vendor_line ? $vendor_line['notes'] : '', ENT_QUOTES, 'UTF-8') . '" size="30"></td>';
+				echo '<td><input type="text" name="response_note_' . $rfq_vendor['id'] . '_' . $rfq_item['id'] . '" value="' . htmlspecialchars($vendor_line ? (string)$vendor_line['notes'] : '', ENT_QUOTES, 'UTF-8') . '" size="30"></td>';
 				end_row();
 			}
 			end_table(1);

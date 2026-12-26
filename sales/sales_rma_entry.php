@@ -384,8 +384,7 @@ hidden('selected_id', $rma_id);
 // Status banner for existing RMA
 if ($rma) {
 	$status_color = get_rma_status_color($rma['status']);
-	$statuses = get_rma_statuses();
-	$status_label = isset($statuses[$rma['status']]) ? $statuses[$rma['status']] : $rma['status'];
+	$status_label = get_rma_status_label($rma);
 	echo '<div style="background:' . $status_color . '; color:#fff; padding:6px 14px; border-radius:4px; margin-bottom:10px; font-weight:bold;">'
 		. sprintf(_('RMA #%d — %s — %s'), $rma['id'], $rma['reference'], $status_label)
 		. '</div>';
@@ -570,7 +569,9 @@ if ($rma) {
 		label_cell($line['stock_id']);
 		label_cell($line['description'] ? $line['description'] : $line['item_name']);
 		label_cell(number_format2((float)$line['quantity_requested'], get_qty_dec($line['stock_id'])));
-		label_cell(number_format2((float)$line['quantity_authorized'], get_qty_dec($line['stock_id'])));
+		// The stored quantity is only a proposal until the RMA is authorized.
+		label_cell(in_array($rma['status'], array('pending', 'rejected'), true) ? '-'
+			: number_format2((float)$line['quantity_authorized'], get_qty_dec($line['stock_id'])));
 		label_cell(price_format((float)$line['unit_price']));
 		$cond_label = isset($conditions[$line['return_condition']]) ? $conditions[$line['return_condition']] : $line['return_condition'];
 		label_cell($cond_label);

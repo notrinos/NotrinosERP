@@ -53,6 +53,9 @@ $agreements = get_sales_agreements(
 	$filter_date_to   !== '' ? date2sql($filter_date_to)   : ''
 );
 
+if (list_updated('filter_customer'))
+	$Ajax->activate('_page_body');
+
 // Collect rows and status summary
 $rows           = array();
 $status_summary = array();
@@ -151,6 +154,7 @@ table_header(array(
 	_(''),
 ));
 
+$pending_drafts = get_pending_agreement_drafts(ST_SALESAGREEMENT);
 $k = 0;
 foreach ($rows as $row) {
 	alt_table_row_color($k);
@@ -167,7 +171,7 @@ foreach ($rows as $row) {
 	label_cell(sql2date($row['date_start']));
 	label_cell($row['date_end'] ? sql2date($row['date_end']) : '-');
 	label_cell($row['currency']);
-	label_cell(agreement_status_badge($row['status']));
+	label_cell(agreement_status_badge($row['status'], $row['status'] === 'draft' && isset($pending_drafts[(int)$row['id']])));
 	amount_cell($row['total_committed']);
 	amount_cell($row['total_ordered']);
 	hyperlink_params_td($path_to_root."/sales/sales_agreement_entry.php", _('Edit'), "agreement_id=" . $row['id'], ICON_EDIT2);

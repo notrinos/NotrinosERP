@@ -29,6 +29,7 @@ class allocation {
 	var $currency;
 
 	var $allocs; /*array of transactions allocated to */
+	var $suggested = false; // true when the cart holds suggested amounts that are not saved
 
 	function __construct($type, $trans_no, $person_id = null, $person_type_id=null) {
 		$this->allocs = array();
@@ -116,6 +117,7 @@ class allocation {
 		outstanding balances ie Total-alloc >0 */
 
 		$this->allocs = array();
+		$this->suggested = false;
 		if ($this->person_id) {
 			if ($this->person_type==PT_SUPPLIER)
 				$trans_items = get_allocatable_to_supp_transactions($this->person_id);
@@ -142,32 +144,36 @@ class allocation {
 		else
 			$trans_items = get_allocatable_to_cust_transactions($this->person_id, $this->trans_no, $this->type);
 
-		$amount = $this->amount;
 		while ($myrow = db_fetch($trans_items)) {
-			$amount -= $myrow['Total'];
 			$this->add_or_update_item ($myrow['type'], $myrow['trans_no'], sql2date($myrow['tran_date']), sql2date($myrow['due_date']), $myrow['Total'], $myrow['alloc'] - $myrow['amt'], $myrow['amt'], $myrow['reference']);
 		}
+	}
 
-		/* Finally, if there any unallocated money remaining, assign the unallocated portion to
-		the earliest transactions. This makes the javascript All/None keys consistent
-		with the transaction amount. */
+	/**
+	 * Suggest the money that is not allocated yet for the earliest open transactions.
+	 *
+	 * Only a page where the user reviews and processes allocations may call this. An editor that saves the
+	 * whole payment would store the suggestion as if the user had entered it.
+	 *
+	 * @return void
+	 */
+	function suggest_allocations() {
+		$left = $this->amount;
+		foreach ($this->allocs as $alloc_item)
+			$left -= $alloc_item->current_allocated;
 
-		if ($amount > 0) {
-			foreach ($this->allocs as $alloc_item) {
-				$allocatable = $alloc_item->amount - $alloc_item->amount_allocated;
-				if ($allocatable > 0) {
-					if ($amount >= $allocatable) {
-						$alloc_item->current_allocated = $allocatable;
-						$amount -= $allocatable;
-					}
-					else {
-						$alloc_item->current_allocated += $amount;
-						break;
-					}
-				}
-			}
+		foreach ($this->allocs as $alloc_item) {
+			if (floatcmp($left, 0) <= 0)
+				break;
+			$open = $alloc_item->amount - $alloc_item->amount_allocated - $alloc_item->current_allocated;
+			if (floatcmp($open, 0) <= 0)
+				continue;
+			$alloc_item->current_allocated += min($open, $left);
+			$left -= min($open, $left);
+			$this->suggested = true;
 		}
 	}
+
 	//
 	//	Update allocations in database.
 	//

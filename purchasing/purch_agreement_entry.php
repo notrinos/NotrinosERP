@@ -403,7 +403,7 @@ if (isset($_POST['ConfirmAgreement']) && $selected_id > 0) {
 			$result['draft_id'],
 			$result['reference']
 		));
-		hyperlink_no_params('admin/approval_dashboard.php', _('Go to Approval Dashboard'));
+		$Ajax->activate('_page_body');
 	} else {
 		meta_forward($_SERVER['PHP_SELF'], 'agreement_id=' . $selected_id . '&sel_app=AP&notice=confirmed');
 	}
@@ -458,7 +458,9 @@ if ($selected_id > 0)
 	update_agreement_fulfillment($selected_id);
 
 $agreement = $selected_id > 0 ? get_purch_agreement($selected_id) : false;
-$editable = !$agreement || in_array($agreement['status'], get_purch_agreement_editable_statuses());
+$pending_draft_id = $agreement && $agreement['status'] === 'draft'
+	? (get_pending_agreement_drafts(ST_PURCHAGREEMENT)[(int)$agreement['id']] ?? 0) : 0;
+$editable = !$agreement || (!$pending_draft_id && in_array($agreement['status'], get_purch_agreement_editable_statuses()));
 
 if ($agreement) {
 	$_POST['agreement_type'] = $agreement['agreement_type'];
@@ -512,7 +514,7 @@ echo '<div style="display:flex;justify-content:space-between;align-items:center;
 echo '<div>';
 echo '<h2 style="margin:0;">' . ($agreement ? htmlspecialchars($agreement['reference']) : _('New Purchase Agreement')) . '</h2>';
 if ($agreement) {
-	echo '<div style="margin-top:6px;">' . agreement_status_badge($agreement['status']) . '</div>';
+	echo '<div style="margin-top:6px;">' . agreement_status_badge($agreement['status'], $pending_draft_id > 0) . '</div>';
 	if ((int)$agreement['rfq_id'] > 0)
 		echo '<div style="margin-top:8px;color:#666;">' . _('Linked RFQ: ') . htmlspecialchars($agreement['rfq_reference']) . '</div>';
 }
@@ -523,6 +525,12 @@ echo '</div>';
 echo '</div>';
 
 br();
+
+if ($pending_draft_id) {
+	display_note(_('This agreement waits for an approval decision and cannot be changed until then.'), 0, 1);
+	hyperlink_params($path_to_root . '/admin/approval_view_draft.php', _('View Approval Draft'), 'draft_id=' . $pending_draft_id);
+	br();
+}
 
 if (!$agreement)
 	display_note(_('Save the agreement header first, then add line items, confirm, and activate it.'), 0, 1);
@@ -692,7 +700,9 @@ if ($agreement) {
 	br();
 
 	echo '<div style="text-align:center;margin-top:18px;">';
-	if ($agreement['status'] === 'draft') {
+	if ($pending_draft_id) {
+		// The approval decides first.
+	} elseif ($agreement['status'] === 'draft') {
 		submit('ConfirmAgreement', _('Confirm Agreement'), true, _('Confirm this agreement'));
 		echo '&nbsp;';
 		submit('DeleteAgreement', _('Delete Agreement'), true, _('Delete this agreement'));

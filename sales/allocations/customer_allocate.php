@@ -59,6 +59,8 @@ function edit_allocations_for_transaction($type, $trans_no) {
 	start_form();
 	div_start('alloc_tbl');
 	if (count($cart->allocs) > 0) {
+		if ($cart->suggested)
+			display_note(_('The amount not allocated yet is suggested for the earliest open transactions. Change it if needed. Nothing is saved until you select Process.'), 0, 1);
 		show_allocatable(true);
 		submit_center_first('UpdateDisplay', _('Refresh'), _('Start again allocation of selected amount'), true);
 		submit('Process', _('Process'), true, _('Process allocations'), 'default');
@@ -95,10 +97,12 @@ if (isset($_POST['Cancel'])) {
 if (isset($_GET['trans_no']) && isset($_GET['trans_type'])) {
 	clear_allocations();
 	$_SESSION['alloc'] = new allocation($_GET['trans_type'], $_GET['trans_no'], @$_GET['debtor_no'], PT_CUSTOMER);
+	$_SESSION['alloc']->suggest_allocations();
 }
 
 if(get_post('UpdateDisplay')) {
 	$_SESSION['alloc']->read();
+	$_SESSION['alloc']->suggest_allocations();
 	$Ajax->activate('alloc_tbl');
 }
 
