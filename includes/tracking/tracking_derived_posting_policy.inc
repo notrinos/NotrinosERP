@@ -169,10 +169,11 @@ function dimension_derived_posting_account_class($account, $options = array())
  * `exchange_diff_act` is installed by the standard chart setup. The two rounding preferences are
  * optional legacy settings; when they are absent the shared rounding helper uses the configured
  * exchange-difference account exactly as the legacy `add_gl_balance()` already did. A blank value
- * is never a declared account.
+ * is never a declared account. `exchange_loss_act` is optional: a company that keeps exchange losses
+ * apart from gains declares it as a second exchange-difference account.
  *
  * @param array $options declared_accounts override (contract tests only)
- * @return array fx, rounding_db, rounding_cr, declared (list of accounts)
+ * @return array fx, fx_loss, rounding_db, rounding_cr, declared (list of accounts)
  */
 function dimension_derived_posting_declared_accounts($options = array())
 {
@@ -181,12 +182,13 @@ function dimension_derived_posting_declared_accounts($options = array())
 	} else {
 		$declared = array(
 			'fx' => get_company_pref('exchange_diff_act'),
+			'fx_loss' => get_company_pref('exchange_loss_act'),
 			'rounding_db' => get_company_pref('rounding_db_act'),
 			'rounding_cr' => get_company_pref('rounding_cr_act'));
 	}
 	$clean = array();
 	$list = array();
-	foreach (array('fx', 'rounding_db', 'rounding_cr') as $key) {
+	foreach (array('fx', 'fx_loss', 'rounding_db', 'rounding_cr') as $key) {
 		$value = isset($declared[$key]) && is_scalar($declared[$key]) ? trim((string)$declared[$key]) : '';
 		if ($value !== '' && strlen($value) <= 15) {
 			$clean[$key] = $value;
@@ -278,7 +280,7 @@ function dimension_derived_posting_policy($role, $account, $options = array())
 			$result['errors'][] = _('The chart of accounts could not be read, so the exchange variance cannot be posted.');
 			return $result;
 		}
-		if ($declared['fx'] !== '' && $result['account'] === $declared['fx']) {
+		if ($result['account'] !== '' && in_array($result['account'], array($declared['fx'], $declared['fx_loss']), true)) {
 			$result['ok'] = true;
 			$result['disposition'] = 'explicit_unassigned';
 			$result['exception'] = 'declared_fx_account';

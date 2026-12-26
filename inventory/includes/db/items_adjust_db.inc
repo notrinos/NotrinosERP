@@ -364,7 +364,10 @@ function add_stock_adjustment_item($adj_id, $stock_id, $location, $date_, $refer
 			$stock_gl_codes['dimension2_id'] = (int)$pair[2];
 		}
 
-		add_gl_trans_std_cost(ST_INVADJUST, $adj_id, $date_, $stock_gl_codes['adjustment_account'], $stock_gl_codes['dimension_id'], $stock_gl_codes['dimension2_id'], $memo_, $adj_value  );
+		// A disposal is not a count difference and keeps the account of the asset.
+		$difference_account = is_fixed_asset($mb_flag) ? $stock_gl_codes['adjustment_account']
+			: \Notrinos\Accounting\AccountingMethods::stockDifferenceAccount($quantity, $stock_gl_codes['adjustment_account']);
+		add_gl_trans_std_cost(ST_INVADJUST, $adj_id, $date_, $difference_account, $stock_gl_codes['dimension_id'], $stock_gl_codes['dimension2_id'], $memo_, $adj_value  );
 
 		add_gl_trans_std_cost(ST_INVADJUST, $adj_id, $date_, $stock_gl_codes['inventory_account'], $stock_gl_codes['dimension_id'], $stock_gl_codes['dimension2_id'], $memo_, $inv_value);
 	}

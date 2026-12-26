@@ -64,7 +64,7 @@ $can_draft_decision = static function ($draft, string $action) use ($current_use
 		return false;
 	if ($action === 'cancel')
 		return (int)$draft['submitted_by'] === (int)$current_user_id;
-	if ($action === 'approve' && !get_approval_workflow_service()->meetsMakerCheckerPolicy($draft))
+	if (($action === 'approve' || $action === 'delegate') && !get_approval_workflow_service()->meetsMakerCheckerPolicy($draft))
 		return false;
 	return get_approval_workflow_service()->canActOnDraft((int)$draft['id']);
 };
@@ -187,7 +187,7 @@ if (isset($_POST['DelegateDraft'])) {
 	$reason = get_post('action_comments', '');
 
 	if ($draft_id > 0 && $delegate_to > 0) {
-		$result = perform_draft_delegation($draft_id, $delegate_to, $reason);
+		$result = get_approval_workflow_service()->delegate($draft_id, $delegate_to, $reason);
 
 		if ($result['status'] === 'error') {
 			display_error($result['message']);
@@ -262,8 +262,8 @@ function dashboard_action_buttons($row)
 		? button('ApproveRow' . $row['id'], _('Approve'), _('Approve this draft'), ICON_OK, 'process') . ' '
 		: '';
 	return $approve . button('RejectRow' . $row['id'], _('Reject'), _('Reject this draft'), ICON_CANCEL, 'cancel')
-		. ' '
-		. button('DelegateRow' . $row['id'], _('Delegate'), _('Delegate this draft to another approver'), ICON_ALLOC, '');
+		. ($approve === '' ? '' : ' ')
+		. ($approve === '' ? '' : button('DelegateRow' . $row['id'], _('Delegate'), _('Delegate this draft to another approver'), ICON_ALLOC, ''));
 }
 
 /**
@@ -351,7 +351,7 @@ hidden('dashboard_tab', $active_tab);
 
 // --- Summary cards ---
 $counts = get_approval_status_counts();
-$my_pending_count = count_pending_approval_drafts($current_role_id);
+$my_pending_count = count_pending_approval_drafts($current_role_id, $current_user_id);
 $counts['my_pending'] = $my_pending_count;
 
 display_approval_summary_cards($counts);
@@ -402,16 +402,12 @@ if (get_post('action_draft_id') > 0 && is_string(get_post('action_type')) && get
 
 		if ($action_type === 'delegate') {
 			// Show delegate-to user selector
-			$eligible = get_eligible_delegates_for_draft($action_draft_id);
-			$delegate_options = array();
-			foreach ($eligible as $delegate) {
-				$delegate_options[$delegate['id']] = $delegate['real_name'] . ' (' . $delegate['user_id'] . ')';
-			}
+			$delegate_options = get_eligible_delegates_for_draft($action_draft_id);
 			if (empty($delegate_options)) {
 				label_row(_('Delegate To') . ':', '<em>' . _('No eligible delegates found.') . '</em>');
 			} else {
 				echo "<tr><td class='label'>" . _('Delegate To') . ":</td><td>";
-				echo array_selector('delegate_to_user', '', $delegate_options);
+				echo array_selector('delegate_to_user', '', $delegate_options, array('spec_option' => _('Select a user'), 'spec_id' => ''));
 				echo "</td></tr>\n";
 			}
 			textarea_row(_('Reason') . ':', 'action_comments', null, 50, 3);

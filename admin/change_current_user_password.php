@@ -37,6 +37,12 @@ function can_process() {
 		set_focus('password');
 		return false;
 	}
+	$storage_error = password_storage_error($_POST['password']);
+	if ($storage_error !== '') {
+		display_error($storage_error);
+		set_focus('password');
+		return false;
+	}
 	if (strstr($_POST['password'], $_SESSION['wa_current_user']->username) != false) {
 		display_error( _('The password cannot contain the user login.'));
 		set_focus('password');

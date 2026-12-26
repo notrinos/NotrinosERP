@@ -237,9 +237,10 @@ function get_fsma_tracking_events($filters = array())
  * @param string $unit        Unit of measure
  * @param int    $supplier_id Supplier id
  * @param string $loc_code    Receiving location
+ * @param string|null $date   Receipt date in database format, today when null
  * @return int|false Event id or false if not FSMA-regulated
  */
-function auto_fsma_receiving_event($grn_id, $stock_id, $batch_id, $lot_code, $quantity, $unit, $supplier_id, $loc_code)
+function auto_fsma_receiving_event($grn_id, $stock_id, $batch_id, $lot_code, $quantity, $unit, $supplier_id, $loc_code, $date = null)
 {
 	if (!is_item_regulated($stock_id, REG_FSMA204))
 		return false;
@@ -251,7 +252,7 @@ function auto_fsma_receiving_event($grn_id, $stock_id, $batch_id, $lot_code, $qu
 	$loc_desc = $loc ? $loc['location_name'] : $loc_code;
 
 	return add_fsma_tracking_event('receiving', $stock_id, $batch_id, $lot_code, array(
-		'event_date'           => date('Y-m-d H:i:s'),
+		'event_date'           => ($date === null ? date('Y-m-d') : $date) . ' ' . date('H:i:s'),
 		'quantity'             => $quantity,
 		'unit_of_measure'      => $unit,
 		'reference_type'       => 'grn',

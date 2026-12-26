@@ -11,7 +11,7 @@
 ***********************************************************************/
 
 /**
- * Return Orders â€” Customer & Supplier return processing with inspection
+ * Return Orders — Customer & Supplier return processing with inspection
  * and disposition routing (restock / refurbish / scrap / return to vendor).
  *
  * Lifecycle: Draft -> Received -> Inspected -> Completed (or Cancelled)
@@ -395,9 +395,9 @@ if ($selected_id > 0 && $order) {
 			label_cell($line['stock_id']);
 			label_cell($line['description']);
 			qty_cell($line['qty_expected']);
-			label_cell($line['serial_no'] ? $line['serial_no'] : 'â€”');
-			label_cell($line['batch_no'] ? $line['batch_no'] : 'â€”');
-			label_cell($line['reason_code'] ? $line['reason_code'] : 'â€”');
+			label_cell($line['serial_no'] ? $line['serial_no'] : '—');
+			label_cell($line['batch_no'] ? $line['batch_no'] : '—');
+			label_cell($line['reason_code'] ? $line['reason_code'] : '—');
 			label_cell($line['memo'] ? $line['memo'] : '');
 			echo "<td>";
 			if (!$line['to_bin_id'])
@@ -494,7 +494,7 @@ if ($selected_id > 0 && $order) {
 				qty_cell($line['qty_scrap']);
 				$disp_codes = get_return_disposition_codes();
 				$disp_label = $line['disposition_code'] && isset($disp_codes[$line['disposition_code']])
-					? $disp_codes[$line['disposition_code']] : 'â€”';
+					? $disp_codes[$line['disposition_code']] : '—';
 				$disp_color = $line['disposition_code'] ? get_disposition_color($line['disposition_code']) : '#6c757d';
 				label_cell("<span style='color:" . $disp_color . ";font-weight:600;'>" . $disp_label . "</span>");
 				label_cell('');
@@ -505,7 +505,7 @@ if ($selected_id > 0 && $order) {
 		end_table(1);
 
 	} else {
-		// Completed/cancelled â€” read-only
+		// Completed/cancelled — read-only
 		start_table(TABLESTYLE, "width='95%'");
 		$th = array(_('Item'), _('Description'), _('Expected'), _('Received'),
 			_('Good'), _('Damaged'), _('Scrap'), _('Disposition'));
@@ -523,7 +523,7 @@ if ($selected_id > 0 && $order) {
 			qty_cell($line['qty_scrap']);
 			$disp_codes = get_return_disposition_codes();
 			$disp_label = $line['disposition_code'] && isset($disp_codes[$line['disposition_code']])
-				? $disp_codes[$line['disposition_code']] : 'â€”';
+				? $disp_codes[$line['disposition_code']] : '—';
 			$disp_color = $line['disposition_code'] ? get_disposition_color($line['disposition_code']) : '#6c757d';
 			label_cell("<span style='color:" . $disp_color . ";font-weight:600;'>" . $disp_label . "</span>");
 			end_row();
@@ -688,7 +688,7 @@ if ($selected_id > 0 && $order) {
 
 		// Customer or supplier name
 		$party_name = $row['return_type'] === 'customer' ? $row['customer_name'] : $row['supplier_name'];
-		label_cell($party_name ? $party_name : 'â€”');
+		label_cell($party_name ? $party_name : '—');
 
 		label_cell($row['warehouse_name']);
 		label_cell($row['line_count'], "align='center'");

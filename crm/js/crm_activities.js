@@ -17,6 +17,9 @@ See the License here <http://www.gnu.org/licenses/gpl-3.0.html>.
 (function() {
     'use strict';
 
+    // Loaded a second time, the page would answer one click twice.
+    if (window.CRMActivities) return;
+
     var CRMActivities = {
         /**
          * Initialize activity UI enhancements.
@@ -43,15 +46,14 @@ See the License here <http://www.gnu.org/licenses/gpl-3.0.html>.
          * Setup quick action buttons for activities (mark done, reschedule).
          */
         setupQuickActions: function() {
-            var completeButtons = document.querySelectorAll('[data-action="complete-activity"]');
-            for (var i = 0; i < completeButtons.length; i++) {
-                completeButtons[i].addEventListener('click', function(e) {
-                    var activityId = this.getAttribute('data-activity-id');
-                    if (activityId && confirm('Mark this activity as done?')) {
-                        CRMActivities.completeActivity(activityId);
-                    }
-                });
-            }
+            // Apply Filter replaces the list, so the listener belongs to the document and not to the buttons.
+            document.addEventListener('click', function(e) {
+                var button = e.target.closest ? e.target.closest('[data-action="complete-activity"]') : null;
+                var activityId = button && button.getAttribute('data-activity-id');
+                if (activityId && confirm('Mark this activity as done?')) {
+                    CRMActivities.completeActivity(activityId);
+                }
+            });
         },
 
         /**

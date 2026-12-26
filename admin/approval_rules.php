@@ -202,6 +202,12 @@ function validate_level_form(&$conditions_json)
 		return false;
 	}
 
+	if (!check_num('level_amount_upper', 0)) {
+		display_error(_('Amount Upper Bound must be a number that is not negative. Use 0 for no bound.'));
+		set_focus('level_amount_upper');
+		return false;
+	}
+
 	$conditions_json = null;
 	$input = trim(get_post('level_conditions', ''));
 	if ($input !== '') {
@@ -535,6 +541,7 @@ if ($level_workflow_id > 0) {
 		// Amount upper bound
 		amount_row(_('Amount Upper Bound:'), 'level_amount_upper',
 			isset($_POST['level_amount_upper']) ? $_POST['level_amount_upper'] : null);
+		label_row('', _('This level approves requests up to this amount on its own. Larger requests go on to the next level. 0 = no bound: every level decides.'));
 
 		// Escalation days
 		small_amount_row(_('Escalation Days (0=none):'), 'level_escalation_days',

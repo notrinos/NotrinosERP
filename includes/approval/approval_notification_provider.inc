@@ -83,7 +83,7 @@ class ApprovalNotificationProvider implements NotificationProvider
 		if ($this->count_cache !== null)
 			return $this->count_cache;
 
-		$this->count_cache = count_pending_approval_drafts($this->role_id);
+		$this->count_cache = count_pending_approval_drafts($this->role_id, $this->user_id);
 
 		return $this->count_cache;
 	}

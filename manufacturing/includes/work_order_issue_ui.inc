@@ -133,14 +133,15 @@ function display_issue_items($title, &$order) {
 								. '<td style="padding:2px 8px;">' . $ab['batch_id'] . '</td>'
 								. '<td style="padding:2px 8px;">' . $ab['batch_no'] . '</td>'
 								. '<td style="padding:2px 8px; text-align:right;">' . number_format2($ab['qty_available'], get_qty_dec($si->stock_id)) . '</td>'
-								. '<td style="padding:2px 8px;">' . ($ab['expiry_date'] ? sql2date($ab['expiry_date']) : '-') . '</td>'
+								. '<td style="padding:2px 8px;">' . ($ab['expiry_date'] ? sql2date($ab['expiry_date'])
+									. ($ab['expiry_date'] < date('Y-m-d') ? ' (' . _('Expired') . ')' : '') : '-') . '</td>'
 								. '</tr>';
 						}
 						echo '</table>';
 					} else {
 						echo ' <small style="color:#999;">' . _('None available') . '</small>';
 					}
-					echo '<br><label>' . _('Batch allocations (batch_id:qty per line, blank = auto FEFO):') . '</label><br>';
+					echo '<br><label>' . _('Batch allocations (batch_id:qty per line, blank = auto FEFO without expired lots):') . '</label><br>';
 					$key = 'issue_batch_' . $ln;
 					echo '<textarea name="' . $key . '" rows="3" cols="50" style="width:90%;">'
 						. (isset($_POST[$key]) ? htmlspecialchars($_POST[$key]) : '')

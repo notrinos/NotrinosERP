@@ -32,7 +32,7 @@ include_once(dirname(__FILE__) . '/db/approval_rules_db.inc');
  * A user is eligible if:
  * - They are not the original submitter (unless self-approve is allowed)
  * - They have not already approved this draft at the current level
- * - They are an active user
+ * - They are an active user whose role opens the Approval Dashboard
  * - No circular delegation exists
  *
  * @param int   $draft_id     Draft ID
@@ -63,12 +63,17 @@ function check_delegation_eligibility($draft_id, $to_user_id, $from_user_id)
 	}
 
 	// Check the target user is active
-	$sql = "SELECT id, inactive FROM " . TB_PREF . "users WHERE id = " . db_escape($to_user_id);
+	$sql = "SELECT u.id, u.inactive, " . approval_dashboard_users_sql() . " AS can_decide FROM " . TB_PREF . "users u
+		LEFT JOIN " . TB_PREF . "security_roles sr ON sr.id = u.role_id
+		WHERE u.id = " . db_escape($to_user_id);
 	$result = db_query($sql, 'could not check delegate user');
 	$user = db_fetch($result);
 
 	if (!$user || $user['inactive']) {
 		return array('eligible' => false, 'reason' => _('Target user is not active.'));
+	}
+	if (!$user['can_decide']) {
+		return array('eligible' => false, 'reason' => _('Target user cannot open the Approval Dashboard.'));
 	}
 
 	// Check the target user hasn't already approved at this level
@@ -179,7 +184,7 @@ function resolve_delegation_chain($user_id, $trans_type = null, $max_depth = 10)
 /**
  * Get all users eligible to receive delegation for a specific draft.
  *
- * Returns active users who are not the submitter (unless self-approve allowed)
+ * Returns active users who can open the Approval Dashboard, are not the submitter (unless self-approve allowed)
  * and have not already approved at the current level.
  *
  * @param int $draft_id Draft ID
@@ -195,16 +200,17 @@ function get_eligible_delegates_for_draft($draft_id)
 
 	$current_user_id = $_SESSION['wa_current_user']->user;
 
-	$sql = "SELECT id, real_name, login_id FROM " . TB_PREF . "users
-		WHERE inactive = 0
-		AND id != " . db_escape($current_user_id);
+	$sql = "SELECT u.id, u.real_name, u.login_id FROM " . TB_PREF . "users u
+		INNER JOIN " . TB_PREF . "security_roles sr ON sr.id = u.role_id
+		WHERE " . approval_dashboard_users_sql() . "
+		AND u.id != " . db_escape($current_user_id);
 
 	// Exclude original submitter if self-approve is not allowed
 	if (!$draft['allow_self_approve']) {
-		$sql .= " AND id != " . db_escape($draft['submitted_by']);
+		$sql .= " AND u.id != " . db_escape($draft['submitted_by']);
 	}
 
-	$sql .= " ORDER BY real_name";
+	$sql .= " ORDER BY u.real_name";
 
 	$result = db_query($sql, 'could not get eligible delegates');
 
@@ -221,55 +227,32 @@ function get_eligible_delegates_for_draft($draft_id)
 }
 
 /**
- * Perform inline delegation of a draft to another user.
+ * Name of a user for messages and the audit trail.
  *
- * Creates audit trail entry and notification to the delegate.
- *
- * @param int    $draft_id     Draft ID
- * @param int    $to_user_id   Target delegate user ID
- * @param string $reason       Delegation reason
- * @return array ['status' => string, 'message' => string]
+ * @param int $user_id User ID
+ * @return string
  */
-function perform_draft_delegation($draft_id, $to_user_id, $reason = '')
+function get_approval_user_name($user_id)
 {
-	$from_user_id = $_SESSION['wa_current_user']->user;
+	$sql = "SELECT real_name FROM " . TB_PREF . "users WHERE id = " . db_escape($user_id);
+	$row = db_fetch(db_query($sql, 'could not get delegate name'));
 
-	$eligibility = check_delegation_eligibility($draft_id, $to_user_id, $from_user_id);
+	return $row ? $row['real_name'] : '';
+}
 
-	if (!$eligibility['eligible']) {
-		return array('status' => 'error', 'message' => $eligibility['reason']);
-	}
+/**
+ * SQL condition for users whose role opens the Approval Dashboard, where a delegated request is decided.
+ *
+ * The query must name users u and security_roles sr.
+ *
+ * @return string
+ */
+function approval_dashboard_users_sql()
+{
+	global $security_areas;
 
-	$draft = get_approval_draft($draft_id);
-
-	// Get delegate user name for the audit comment
-	$sql = "SELECT real_name FROM " . TB_PREF . "users WHERE id = " . db_escape($to_user_id);
-	$result = db_query($sql, 'could not get delegate name');
-	$delegate_user = db_fetch($result);
-	$delegate_name = $delegate_user ? $delegate_user['real_name'] : '';
-
-	begin_transaction();
-
-	// Record delegation action in audit trail
-	$comment = sprintf(_('Delegated to %s.'), $delegate_name);
-	if (!empty($reason)) {
-		$comment .= ' ' . _('Reason') . ': ' . $reason;
-	}
-
-	add_approval_action(
-		$draft_id, 'delegate', $from_user_id,
-		(int)$draft['current_level'], $comment
-	);
-
-	// Create notification for the delegate
-	add_approval_notification($draft_id, $to_user_id, 'delegated');
-
-	commit_transaction();
-
-	return array(
-		'status' => 'delegated',
-		'message' => sprintf(_('Approval has been delegated to %s.'), $delegate_name)
-	);
+	return "u.inactive = 0 AND sr.inactive = 0 AND FIND_IN_SET("
+		. (int)$security_areas['SA_APPROVALDASHBOARD'][0] . ", REPLACE(sr.areas, ';', ',')) > 0";
 }
 
 /**
@@ -284,21 +267,19 @@ function perform_draft_delegation($draft_id, $to_user_id, $reason = '')
  */
 function get_delegation_summary($user_id)
 {
-	$sql_from = "SELECT COUNT(*) AS cnt FROM " . TB_PREF . "approval_delegations
-		WHERE from_user_id = " . db_escape($user_id) . "
-		AND is_active = 1
-		AND from_date <= CURDATE()
-		AND (`to_date` IS NULL OR `to_date` >= CURDATE())";
+	$sql_from = "SELECT COUNT(*) AS cnt FROM " . TB_PREF . "approval_delegations d
+		WHERE d.from_user_id = " . db_escape($user_id) . "
+		AND d.is_active = 1
+		AND " . approval_delegation_valid_today_sql();
 
 	$result = db_query($sql_from, 'could not count delegations from user');
 	$row = db_fetch($result);
 	$from_count = (int)$row['cnt'];
 
-	$sql_to = "SELECT COUNT(*) AS cnt FROM " . TB_PREF . "approval_delegations
-		WHERE to_user_id = " . db_escape($user_id) . "
-		AND is_active = 1
-		AND from_date <= CURDATE()
-		AND (`to_date` IS NULL OR `to_date` >= CURDATE())";
+	$sql_to = "SELECT COUNT(*) AS cnt FROM " . TB_PREF . "approval_delegations d
+		WHERE d.to_user_id = " . db_escape($user_id) . "
+		AND d.is_active = 1
+		AND " . approval_delegation_valid_today_sql();
 
 	$result = db_query($sql_to, 'could not count delegations to user');
 	$row = db_fetch($result);
@@ -318,7 +299,7 @@ function get_delegation_summary($user_id)
  */
 function get_draft_delegation_history($draft_id)
 {
-	$sql = "SELECT a.action_date AS delegated_date, a.comments AS reason,
+	$sql = "SELECT a.action_date AS delegated_date, a.comments AS reason, a.draft_data_snapshot,
 		u_from.real_name AS from_name
 		FROM " . TB_PREF . "approval_actions a
 		LEFT JOIN " . TB_PREF . "users u_from ON u_from.id = a.user_id
@@ -332,7 +313,10 @@ function get_draft_delegation_history($draft_id)
 	while ($row = db_fetch($result)) {
 		// Parse the delegate-to name from the comment (format: "Delegated to <name>. ...")
 		$to_name = '';
-		if (preg_match('/Delegated to ([^.]+)/', $row['reason'], $matches)) {
+		// Current records name the delegate by ID; earlier ones only in the comment.
+		if (preg_match('/delegate_to\D+(\d+)/', (string)$row['draft_data_snapshot'], $matches)) {
+			$to_name = get_approval_user_name($matches[1]);
+		} elseif (preg_match('/Delegated to ([^.]+)/', $row['reason'], $matches)) {
 			$to_name = trim($matches[1]);
 		}
 		// Strip the standard prefix from the reason to show only user-supplied reason

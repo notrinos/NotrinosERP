@@ -50,6 +50,7 @@ function gl_account_in_company_defaults($acc) {
 		OR name='creditors_act' 
 		OR name='bank_charge_act' 
 		OR name='exchange_diff_act'
+		OR name='exchange_loss_act'
 		OR name='profit_loss_year_act'
 		OR name='retained_earnings_act'
 		OR name='freight_act'
@@ -61,6 +62,8 @@ function gl_account_in_company_defaults($acc) {
 		OR name='default_inventory_act'
 		OR name='default_cogs_act'
 		OR name='default_adj_act'
+		OR name='stock_shortage_act'
+		OR name='stock_surplus_act'
 		OR name='default_inv_sales_act'
 		OR name='default_wip_act') AND value=".db_escape($acc);
 	$result = db_query($sql, "Couldn't test for default company GL codes");

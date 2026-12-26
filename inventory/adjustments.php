@@ -27,15 +27,13 @@ if ($SysPrefs->use_popup_windows)
 	$js .= get_js_open_window(800, 500);
 if (user_use_date_picker())
 	$js .= get_js_date_picker();
-if (isset($_GET['NewAdjustment'])) {
-	if (isset($_GET['FixedAsset'])) {
-		$page_security = 'SA_ASSETDISPOSAL';
-		$_SESSION['page_title'] = _($help_context = 'Fixed Assets Disposal');
-	} else {
-		$_SESSION['page_title'] = _($help_context = 'Item Adjustments Note');
-	}
-}
-if (!isset($_SESSION['page_title']) || !in_array($_SESSION['page_title'], array(_('Item Adjustments Note'), _('Fixed Assets Disposal')))) {
+// A link names the mode. A submitted form belongs to the open document, which holds its mode.
+$asset_mode = isset($_GET['NewAdjustment']) || isset($_GET['AddedID']) || !isset($_SESSION['adj_items'])
+	? isset($_GET['FixedAsset']) : (bool)$_SESSION['adj_items']->fixed_asset;
+if ($asset_mode) {
+	$page_security = 'SA_ASSETDISPOSAL';
+	$_SESSION['page_title'] = _($help_context = 'Fixed Assets Disposal');
+} else {
 	$_SESSION['page_title'] = _($help_context = 'Item Adjustments Note');
 }
 page($_SESSION['page_title'], false, false, '', $js);
@@ -243,6 +241,11 @@ function handle_delete_item($id) {
 //-----------------------------------------------------------------------------------------------
 
 function handle_new_item() {
+	$refusal = \Notrinos\Inventory\AssetMode::refusal($_POST['stock_id'], $_SESSION['adj_items']->fixed_asset);
+	if ($refusal !== '') {
+		display_error($refusal);
+		return;
+	}
 	add_to_order($_SESSION['adj_items'], $_POST['stock_id'], 
 	input_num('qty'), input_num('std_cost'));
 	line_start_focus();

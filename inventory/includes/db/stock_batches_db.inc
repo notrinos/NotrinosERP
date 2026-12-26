@@ -720,10 +720,13 @@ function get_batch_location_breakdown($batch_id) {
  * @param string $stock_id  Item code
  * @param string $loc_code  Location code ('' for all)
  * @param float  $qty_needed Quantity needed (0 = return all)
+ * @param bool   $include_expired Whether expired lots are listed too
  * @return array Array of [batch_id, batch_no, expiry_date, qty_available, days_until_expiry]
  */
-function get_fefo_batches($stock_id, $loc_code = '', $qty_needed = 0) {
+function get_fefo_batches($stock_id, $loc_code = '', $qty_needed = 0, $include_expired = true) {
 	$where = "b.stock_id=" . db_escape($stock_id) . " AND b.status='active' AND b.inactive=0";
+	if (!$include_expired)
+		$where .= " AND (b.expiry_date IS NULL OR b.expiry_date >= " . db_escape(date('Y-m-d')) . ")";
 	if ($loc_code !== '' && $loc_code !== null)
 		$where .= " AND bm.loc_code=" . db_escape($loc_code);
 

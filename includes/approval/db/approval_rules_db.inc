@@ -188,7 +188,7 @@ function delete_approval_workflow($workflow_id)
  * @param int    $role_id           Security role ID
  * @param int    $min_approvers     Minimum approvers required at this level
  * @param float  $amount_threshold  Auto-approve if amount <= this value
- * @param float  $amount_upper      Level required only if amount > this
+ * @param float  $amount_upper      Largest amount this level approves without the next level (0 = no bound)
  * @param int    $escalation_days   Days before auto-escalation (0 = disabled)
  * @param int    $escalation_to_level Level to escalate to
  * @param string $loc_code          Location restriction (null = all)
@@ -226,7 +226,7 @@ function add_approval_level($workflow_id, $level, $role_id, $min_approvers = 1,
  * @param int    $role_id           Security role ID
  * @param int    $min_approvers     Minimum approvers required
  * @param float  $amount_threshold  Auto-approve threshold
- * @param float  $amount_upper      Upper bound for level applicability
+ * @param float  $amount_upper      Largest amount this level approves without the next level (0 = no bound)
  * @param int    $escalation_days   Escalation timeout in days
  * @param int    $escalation_to_level Escalation target level
  * @param string $loc_code          Location code restriction
@@ -359,6 +359,33 @@ function get_min_approvers_for_level($workflow_id, $level)
 	$row = db_fetch_row($result);
 
 	return $row ? (int)$row[0] : 1;
+}
+
+/**
+ * May a level finish a request of this amount on its own?
+ *
+ * The amount upper bound of a level is the largest amount that the level approves without the next level. 0 means that no
+ * bound is set. A request without an amount always goes through every level, and when several roles share a level, each of
+ * them must have a bound that covers the amount.
+ *
+ * @param int   $workflow_id Workflow ID
+ * @param int   $level       Level number
+ * @param float $amount      Amount of the request
+ * @return bool              True when no further level is needed
+ */
+function approval_level_covers_amount($workflow_id, $level, $amount)
+{
+	$amount = abs((float)$amount);
+	if ($amount == 0)
+		return false;
+
+	$sql = "SELECT MIN(amount_upper) FROM " . TB_PREF . "approval_levels
+		WHERE workflow_id = " . db_escape($workflow_id) . "
+		AND level = " . db_escape($level) . "
+		AND is_active = 1";
+	$row = db_fetch_row(db_query($sql, 'could not get the amount bound of the approval level'));
+
+	return $row && (float)$row[0] > 0 && $amount <= (float)$row[0];
 }
 
 /**

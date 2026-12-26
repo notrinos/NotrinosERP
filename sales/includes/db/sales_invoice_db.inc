@@ -288,7 +288,7 @@ function void_sales_invoice($type, $type_no) {
 
 	if ($type == ST_CUSTCREDIT) {
 		require_once __DIR__ . '/sales_rma_db.inc';
-		if (!reopen_warehouse_rma_credit($type_no)) {
+		if (!reopen_rma_credit($type_no)) {
 			cancel_transaction();
 			return false;
 		}

@@ -106,12 +106,20 @@ function validate_work_order_issue_tracking($items, $location) {
 
 			if ($batch_text === '') {
 				$available_qty = 0;
-				$fefo_batches = function_exists('get_fefo_batches') ? get_fefo_batches($stock_id, $location, $required_qty) : array();
+				$fefo_batches = function_exists('get_fefo_batches') ? get_fefo_batches($stock_id, $location, $required_qty, false) : array();
 				foreach ($fefo_batches as $batch_row)
 					$available_qty += (float)$batch_row['qty_available'];
 
 				if ($available_qty + 0.000001 < $required_qty) {
-					display_error(sprintf(_('Component %s does not have enough available batch quantity at %s for FEFO issue.'), $stock_id, $location));
+					$expired = array();
+					foreach (function_exists('get_fefo_batches') ? get_fefo_batches($stock_id, $location) : array() as $batch_row)
+						if ($batch_row['expiry_date'] && $batch_row['expiry_date'] < date('Y-m-d'))
+							$expired[] = sprintf(_('%s: %s, expired %s'), htmlspecialchars($batch_row['batch_no'], ENT_QUOTES, 'UTF-8'),
+								number_format2($batch_row['qty_available'], get_qty_dec($stock_id)), sql2date($batch_row['expiry_date']));
+					$message = sprintf(_('Component %s does not have enough available batch quantity at %s for FEFO issue.'), $stock_id, $location);
+					if ($expired)
+						$message .= ' '.sprintf(_('Expired lots are left out (%s). To use one anyway, enter its ID and quantity.'), implode('; ', $expired));
+					display_error($message);
 					set_focus($batch_key);
 					return false;
 				}
@@ -327,7 +335,7 @@ function add_work_order_issue($woid, $ref, $to_work_order, $items, $location, $w
 				} else {
 					// Auto-allocate batches via FEFO
 					if (function_exists('get_fefo_batches')) {
-						$fefo = get_fefo_batches($item->stock_id, $location, abs($item->quantity));
+						$fefo = get_fefo_batches($item->stock_id, $location, abs($item->quantity), false);
 						$remaining_qty = abs($item->quantity);
 						foreach ($fefo as $fb) {
 							if ($remaining_qty <= 0) break;

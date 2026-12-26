@@ -16,7 +16,8 @@ final class CashFlow
         $opening = self::bookCash($from, false);
         $groups = array_fill_keys(['operating', 'investing', 'financing', 'unclassified', 'exchange'], [0.0, 0.0]);
         $tags = self::accountClasses();
-        $exchange = (string) get_company_pref('exchange_diff_act');
+        $gain = (string) get_company_pref('exchange_diff_act');
+        $loss = (string) get_company_pref('exchange_loss_act');
         $cash = self::bankAccounts();
         $sql = 'SELECT cash.type, cash.type_no, cash.tran_date, cash.net,
                        IFNULL(entry.account, \'\') AS counterpart, SUM(entry.amount) AS amount,
@@ -38,7 +39,7 @@ final class CashFlow
         while ($row = db_fetch_assoc($result)) {
             $identity = [$row['tran_date'], $row['type'], $row['type_no']];
             if ($transaction !== null && $identity !== $transaction['identity']) {
-                self::classify($groups, $transaction, $counterparts, $tags, $exchange);
+                self::classify($groups, $transaction, $counterparts, $tags, self::exchangeAccounts($transaction, $gain, $loss));
                 $counterparts = [];
             }
             $transaction = $row + ['identity' => $identity];
@@ -47,7 +48,7 @@ final class CashFlow
             }
         }
         if ($transaction !== null) {
-            self::classify($groups, $transaction, $counterparts, $tags, $exchange);
+            self::classify($groups, $transaction, $counterparts, $tags, self::exchangeAccounts($transaction, $gain, $loss));
         }
 
         return ['opening' => $opening, 'groups' => $groups, 'closing' => self::bookCash($through, true)];
@@ -133,8 +134,25 @@ final class CashFlow
         return $classes;
     }
 
+    /**
+     * Accounts that hold exchange differences in one transaction, as array keys. The loss account can also hold other
+     * finance costs, so it counts only where the system posts exchange differences by itself: revaluation journals,
+     * which move no bank amount, transfers and payments.
+     */
+    private static function exchangeAccounts(array $transaction, string $gain, string $loss): array
+    {
+        $accounts = [$gain => true];
+        $type = (int) $transaction['type'];
+        if (in_array($type, [ST_BANKTRANSFER, ST_CUSTPAYMENT, ST_SUPPAYMENT], true)
+            || ($type === ST_JOURNAL && !$transaction['has_bank_movement'])) {
+            $accounts[$loss] = true;
+        }
+
+        return $accounts;
+    }
+
     /** Exclude internal cash movements and use explicit account classes where present. */
-    private static function classify(array &$groups, array $transaction, array $counterparts, array $tags, string $exchange): void
+    private static function classify(array &$groups, array $transaction, array $counterparts, array $tags, array $exchange): void
     {
         $net = (float) $transaction['net'];
         $type = (int) $transaction['type'];
@@ -142,21 +160,21 @@ final class CashFlow
         if (abs($net) < 0.000001 && !$counterparts) {
             return;
         }
-        $exchangeAmount = -($counterparts[$exchange] ?? 0);
+        $exchangeAmount = -array_sum(array_intersect_key($counterparts, $exchange));
         if ($type === ST_BANKTRANSFER) {
             self::record($groups, 'exchange', $exchangeAmount);
             self::record($groups, 'operating', $net - $exchangeAmount);
             return;
         }
         if ($type === ST_JOURNAL && !$transaction['has_bank_movement']
-            && count($counterparts) === 1 && isset($counterparts[$exchange])) {
+            && $counterparts && !array_diff_key($counterparts, $exchange)) {
             self::record($groups, 'exchange', $net);
             return;
         }
         $fallback = in_array($type, [ST_CUSTPAYMENT, ST_SUPPAYMENT, ST_EMPPAYMENT], true)
             ? 'operating' : 'unclassified';
         foreach ($counterparts as $account => $amount) {
-            if ((string) $account === $exchange) {
+            if (isset($exchange[$account])) {
                 continue;
             }
             $classes = $tags[$account] ?? [];

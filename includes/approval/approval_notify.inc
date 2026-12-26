@@ -51,7 +51,8 @@ function notify_approval_level_approvers($draft_id, $workflow_id, $level,
  * Persist notifications for all distinct active users at an approval level.
  *
  * Recipient discovery intentionally retains the existing workflow role,
- * location, active-user, and duplicate-user rules. The detailed result lets
+ * location, active-user, and duplicate-user rules, and adds the users who
+ * hold the authority of an approver through a standing delegation. The detailed result lets
  * the transaction owner distinguish an empty recipient set from a persistence
  * failure without changing the legacy integer-returning wrapper above.
  *
@@ -75,31 +76,34 @@ function create_approval_level_notifications($draft_id, $workflow_id, $level,
 		return array('status' => 'no_recipients', 'count' => 0);
 
 	$notification_count = 0;
-	$notified_users = array();
+	$recipients = array();
 
 	foreach ($roles as $role_id) {
 		$users = get_users_with_role($role_id, $lock_policy);
+		while ($user = db_fetch($users))
+			$recipients[] = isset($user['id']) ? (int)$user['id'] : 0;
+	}
+	// Whoever holds the authority of an approver through a standing delegation can decide the request too.
+	$draft = get_approval_draft($draft_id);
+	if ($draft)
+		$recipients = array_merge($recipients, get_approval_delegates_of_roles($draft, $roles, $lock_policy));
 
-		while ($user = db_fetch($users)) {
-			$user_id = isset($user['id']) ? (int)$user['id'] : 0;
-			if ($user_id <= 0 || isset($notified_users[$user_id]))
-				continue;
+	foreach (array_unique($recipients) as $user_id) {
+		if ($user_id <= 0)
+			continue;
 
-			$notification_id = add_approval_notification(
-				$draft_id,
-				$user_id,
-				$notification_type
+		$notification_id = add_approval_notification(
+			$draft_id,
+			$user_id,
+			$notification_type
+		);
+		if ((int)$notification_id <= 0) {
+			return array(
+				'status' => 'storage_failed',
+				'count' => $notification_count,
 			);
-			if ((int)$notification_id <= 0) {
-				return array(
-					'status' => 'storage_failed',
-					'count' => $notification_count,
-				);
-			}
-
-			$notified_users[$user_id] = true;
-			$notification_count++;
 		}
+		$notification_count++;
 	}
 
 	if ($notification_count === 0)

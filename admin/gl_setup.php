@@ -83,6 +83,12 @@ function can_process() {
 		display_error(_('The Retained Earnings Account should be a Balance Account or the Profit and Loss Year Account should be an Expense Account (preferred the last one in the Expense Class)'));
 		return false;
 	}
+	list($field, $reason) = \Notrinos\Accounting\AccountingMethods::problem(\Notrinos\Accounting\AccountingMethods::read($_POST));
+	if ($field !== '') {
+		display_error($reason);
+		set_focus($field);
+		return false;
+	}
 	return true;
 }
 
@@ -97,6 +103,7 @@ if (isset($_POST['submit']) && can_process()) {
 		'tax_algorithm', 'no_zero_lines_amount', 'show_po_item_codes', 'accounts_alpha', 'loc_notification', 'print_invoice_no',
 		'allow_negative_prices', 'print_item_images_on_quote', 'allow_negative_stock'=> 0, 'accumulate_shipping'=> 0, 'po_over_receive' => 0.0,
 		'po_over_charge' => 0.0, 'default_credit_limit'=>0.0)));
+	\Notrinos\Accounting\AccountingMethods::save(\Notrinos\Accounting\AccountingMethods::read($_POST));
 
 	display_notification(_('The general GL setup has been updated.'));
 }
@@ -120,6 +127,7 @@ $_POST['deferred_income_act'] = $myrow['deferred_income_act'];
 $_POST['pyt_discount_act']  = $myrow['pyt_discount_act'];
 
 $_POST['exchange_diff_act'] = $myrow['exchange_diff_act'];
+$_POST['exchange_loss_act'] = $myrow['exchange_loss_act'] ?? '';
 $_POST['bank_charge_act'] = $myrow['bank_charge_act'];
 $_POST['tax_algorithm'] = $myrow['tax_algorithm'];
 $_POST['default_sales_act'] = $myrow['default_sales_act'];
@@ -129,6 +137,8 @@ $_POST['default_prompt_payment_act']  = $myrow['default_prompt_payment_act'];
 $_POST['default_inventory_act'] = $myrow['default_inventory_act'];
 $_POST['default_cogs_act'] = $myrow['default_cogs_act'];
 $_POST['default_adj_act'] = $myrow['default_adj_act'];
+$_POST['stock_shortage_act'] = $myrow['stock_shortage_act'] ?? '';
+$_POST['stock_surplus_act'] = $myrow['stock_surplus_act'] ?? '';
 $_POST['default_inv_sales_act'] = $myrow['default_inv_sales_act'];
 $_POST['default_wip_act'] = $myrow['default_wip_act'];
 
@@ -166,6 +176,8 @@ accounts_type_list_row(_('Accounts Type:'), 'accounts_alpha', $_POST['accounts_a
 gl_all_accounts_list_row(_('Retained Earnings:'), 'retained_earnings_act', $_POST['retained_earnings_act']);
 gl_all_accounts_list_row(_('Profit/Loss Year:'), 'profit_loss_year_act', $_POST['profit_loss_year_act']);
 gl_all_accounts_list_row(_('Exchange Variances Account:'), 'exchange_diff_act', $_POST['exchange_diff_act']);
+gl_all_accounts_list_row(_('Exchange Loss Account (optional):'), 'exchange_loss_act', $_POST['exchange_loss_act'], true, false, _('Not used'));
+label_row(null, _('Leave this empty to post exchange gains and losses to the Exchange Variances Account. Choose an account to post losses there and keep only gains on the Exchange Variances Account. Earlier entries do not change.'), '', "colspan=2");
 gl_all_accounts_list_row(_('Bank Charges Account:'), 'bank_charge_act', $_POST['bank_charge_act']);
 tax_algorithm_list_row(_('Tax Algorithm:'), 'tax_algorithm', $_POST['tax_algorithm']);
 
@@ -213,6 +225,11 @@ label_row(null, _('Warning:  This may cause a delay in GL postings'), '', "class
 check_row(_('No zero-amounts (Service):'), 'no_zero_lines_amount', null);
 check_row(_('Location Notifications:'), 'loc_notification', null);
 check_row(_('Allow Negative Prices:'), 'allow_negative_prices', null);
+gl_all_accounts_list_row(_('Stock Shortage Account (optional):'), 'stock_shortage_act', $_POST['stock_shortage_act'], true, false, _('Not used'));
+gl_all_accounts_list_row(_('Stock Surplus Account (optional):'), 'stock_surplus_act', $_POST['stock_surplus_act'], true, false, _('Not used'));
+label_row(null, _('Leave these empty to post stock differences to the adjustment account of the item. Choose accounts to hold the differences of cycle counts and manual inventory adjustments until you decide, then clear them with a journal entry.')
+	.' '._('Enter your opening stock first: with these accounts, opening stock entered as an inventory adjustment goes to the surplus account.')
+	.' '._('Scrap, supplier returns, asset disposals and cost corrections still use the adjustment account. Earlier entries do not change.'), '', "colspan=2");
 
 table_section_title(_('Items Defaults'));
 gl_all_accounts_list_row(_('Sales Account:'), 'default_inv_sales_act', $_POST['default_inv_sales_act']);

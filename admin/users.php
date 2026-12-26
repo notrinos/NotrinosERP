@@ -39,6 +39,12 @@ function can_process($new) {
 			set_focus('password');
 			return false;
 		}
+		$storage_error = password_storage_error($password);
+		if ($storage_error !== '') {
+			display_error($storage_error);
+			set_focus('password');
+			return false;
+		}
 		if (strstr($password, $_POST['login_id']) != false) {
 			display_error( _('The password cannot contain the user login.'));
 			set_focus('password');

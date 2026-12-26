@@ -232,9 +232,9 @@ table_section(2);
 date_row(_('From Date:'), 'delegation_from_date',
 	isset($_POST['delegation_from_date']) ? $_POST['delegation_from_date'] : null);
 
-// To Date (optional)
+// To Date (optional): starts blank, because a date filled in unasked would end the delegation today.
 date_row(_('To Date (blank=indefinite):'), 'delegation_to_date',
-	isset($_POST['delegation_to_date']) ? $_POST['delegation_to_date'] : null, false, 0, 0, 0, null, true);
+	isset($_POST['delegation_to_date']) ? $_POST['delegation_to_date'] : null, false, 0, 0, 1001, null, true);
 
 // Reason
 text_row(_('Reason:'), 'delegation_reason', get_post('delegation_reason'), 60, 255);

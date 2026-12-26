@@ -121,7 +121,7 @@ end_table(1);
 
 display_heading(_('Source Quality Score'));
 
-echo "<p>" . _('Quality score is calculated as: (Won Revenue / Total Leads from source) â€” higher is better.') . "</p>";
+echo "<p>" . _('Quality score is calculated as: (Won Revenue / Total Leads from source) — higher is better.') . "</p>";
 
 $result = \Notrinos\Crm\CrmReportQueries::leadSourceQuality($f_from, $f_to);
 

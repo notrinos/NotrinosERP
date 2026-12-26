@@ -32,6 +32,14 @@ foreach (array('account', 'fyear', 'dim1', 'dim2') as $drill_key)
 	if (!isset($_POST[$drill_key]) && isset($_GET[$drill_key]) && is_string($_GET[$drill_key]) && preg_match('/^[A-Za-z0-9_.-]{1,15}$/D', $_GET[$drill_key]))
 		$_POST[$drill_key] = $_GET[$drill_key];
 
+// A code that is not in the chart selects no account: say so, instead of showing or saving the first account.
+if (isset($_POST['account']) && $_POST['account'] !== '' && !isset($_POST['delete'])
+	&& (!is_string($_POST['account']) || !chart_master_entity::find($_POST['account']))) {
+	display_error(sprintf(_('The ledger account %s does not exist. Nothing was saved.'), is_string($_POST['account']) ? htmlspecialchars($_POST['account']) : ''));
+	unset($_POST['account'], $_POST['add'], $_POST['update']);
+	$Ajax->activate('_page_body');
+}
+
 //-------------------------------------------------------------------------------------
 
 if (isset($_POST['add']) || isset($_POST['delete'])) {

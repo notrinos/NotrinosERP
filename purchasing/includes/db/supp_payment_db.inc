@@ -80,7 +80,9 @@ function write_supp_payment($trans_no, $supplier_id, $bank_account, $date_, $ref
 
 	// Post a balance post if $total != 0 due to variance in AP and bank posted values
 	if ($total != 0) {
-		$variance_act = get_company_pref('exchange_diff_act');
+		// One currency, or a payment rate taken from the bank amount, leaves only a rounding difference.
+		$variance_act = $rate == 0 && $bank['bank_curr_code'] != get_supplier_currency($supplier_id)
+			? \Notrinos\Accounting\AccountingMethods::exchangeDifferenceAccount(-$total) : get_company_pref('exchange_diff_act');
 		add_gl_trans(ST_SUPPAYMENT, $payment_id, $date_, $variance_act, $dimension, $dimension2, '', -$total, null, PT_SUPPLIER,  $supplier_id);
 	}
 

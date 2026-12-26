@@ -634,8 +634,9 @@ class ApprovalWorkflow {
 
 		if ($approvals_at_level >= $min_required) {
 			// Current level is complete
-			if ($current_level >= $max_level) {
-				// All levels approved — execute the draft
+			if ($current_level >= $max_level
+				|| $this->levelFinishesDraft($draft)) {
+				// All levels approved, or this level may finish the amount on its own — execute the draft
 				if (!update_approval_draft_status(
 					$draft_id,
 					APPROVAL_STATUS_APPROVED,
@@ -947,7 +948,10 @@ class ApprovalWorkflow {
 	}
 
 	/**
-	 * Delegate approval to another user.
+	 * Delegate one request to another user, who can then decide it at its current level with the authority of the delegator.
+	 *
+	 * Only a user who may approve the request can pass it on, never its submitter unless the workflow allows self approval.
+	 * The audit action keeps the delegate, and the authority ends with the level or with the authority of the delegator.
 	 *
 	 * @param int    $draft_id   Draft ID
 	 * @param int    $to_user_id User to delegate to
@@ -956,25 +960,42 @@ class ApprovalWorkflow {
 	 */
 	public function delegate($draft_id, $to_user_id, $reason = '')
 	{
-		$draft = get_approval_draft($draft_id);
-
-		if (!$draft)
-			return array('status' => 'error', 'message' => _('Draft not found.'));
-
-		if ((int)$draft['status'] !== APPROVAL_STATUS_PENDING)
-			return array('status' => 'error', 'message' => _('Draft is not pending approval.'));
-		if (!$this->validateRegisteredAction('delegate', $draft['trans_type'], null, $draft, $reason))
-			return array('status'=>'error', 'message'=>_('The business delegation source could not be verified.'));
-
-		if (!$this->canActOnDraft($draft_id))
-			return array('status' => 'error', 'message' => _('You do not have permission to delegate this draft.'));
-
+		include_once(dirname(__FILE__) . '/approval_delegation.inc');
+		// Probe before opening a transaction: type discovery must not start an
+		// earlier repeatable-read snapshot while waiting for the selected draft.
+		$probe = get_approval_draft($draft_id);
 		begin_transaction();
+		$draft = $this->lockRegisteredActionFamily($probe) ? get_approval_draft_for_update($draft_id) : false;
+		if ($draft && (int)$draft['trans_type'] !== (int)$probe['trans_type']) $draft = false;
 
+		$refusal = '';
+		if (!$draft)
+			$refusal = _('Draft not found.');
+		elseif ((int)$draft['status'] !== APPROVAL_STATUS_PENDING)
+			$refusal = _('Draft is not pending approval.');
+		elseif (!$this->validateRegisteredAction('delegate', $draft['trans_type'], null, $draft, $reason))
+			$refusal = _('The business delegation source could not be verified.');
+		elseif (!$this->canActOnDraft($draft_id))
+			$refusal = _('You do not have permission to delegate this draft.');
+		elseif (!$this->meetsMakerCheckerPolicy($draft))
+			$refusal = _('You cannot delegate your own submission.');
+		else {
+			$eligibility = check_delegation_eligibility($draft_id, $to_user_id, $this->user_id);
+			if (!$eligibility['eligible'])
+				$refusal = $eligibility['reason'];
+		}
+		if ($refusal !== '') {
+			cancel_transaction();
+			return array('status' => 'error', 'message' => $refusal);
+		}
+
+		$delegate_name = get_approval_user_name($to_user_id);
+		$comment = sprintf(_('Delegated to %s.'), $delegate_name);
+		if (trim((string)$reason) !== '')
+			$comment .= ' ' . _('Reason') . ': ' . $reason;
 		add_approval_action(
 			$draft_id, 'delegate', $this->user_id,
-			(int)$draft['current_level'],
-			sprintf(_('Delegated to user %d. %s'), $to_user_id, $reason)
+			(int)$draft['current_level'], $comment, approval_draft_delegate_snapshot($to_user_id)
 		);
 
 		// Create notification for delegate
@@ -982,7 +1003,7 @@ class ApprovalWorkflow {
 
 		commit_transaction();
 
-		return array('status' => 'delegated', 'message' => _('Approval has been delegated.'));
+		return array('status' => 'delegated', 'message' => sprintf(_('Approval has been delegated to %s.'), $delegate_name));
 	}
 
 	// =====================================================
@@ -1094,15 +1115,21 @@ class ApprovalWorkflow {
 		if (in_array($this->role_id, $approver_roles))
 			return true;
 
-		// Check delegations
-		$delegations = get_active_delegations_to_user($this->user_id, $draft['trans_type'], $lock_policy);
-		while ($delegation = db_fetch($delegations)) {
-			$delegator_role = $this->getDelegatorRole($delegation['from_user_id'], $lock_policy);
-			if (in_array($delegator_role, $approver_roles))
-				return true;
-		}
+		// Check standing delegations and the delegations of this request
+		return user_holds_delegated_approval($this->user_id, $draft, $approver_roles, $lock_policy);
+	}
 
-		return false;
+	/**
+	 * Does the amount upper bound of the current level cover the whole request?
+	 *
+	 * The new payroll core proves an approval on every level of its workflow, so its requests always pass all of them.
+	 */
+	private function levelFinishesDraft($draft)
+	{
+		$draft_data = (string)$draft['draft_data'];
+		if (strpos($draft_data, 'pay_glb_001_native_approval_schema') !== false || strpos($draft_data, 'native-result-v2') !== false)
+			return false;
+		return approval_level_covers_amount($draft['workflow_id'], $draft['current_level'], $draft['amount']);
 	}
 
 	/** Apply the same independence rule to the approval control and the locked decision. */
@@ -1546,25 +1573,6 @@ class ApprovalWorkflow {
         return call_user_func($config['action_validator'],$action,$data,$draft,
             array('user_id'=>$this->user_id,'role_id'=>$this->role_id),$comments)===true;
     }
-
-	/**
-	 * Get the security role ID for a delegating user.
-	 *
-	 * @param int $user_id User ID
-	 * @param bool $lock_policy Lock the current delegator role
-	 * @return int         Role ID
-	 */
-	private function getDelegatorRole($user_id, $lock_policy = false)
-	{
-		$sql = "SELECT role_id FROM " . TB_PREF . "users
-			WHERE id = " . db_escape($user_id);
-		if ($lock_policy) $sql .= ' FOR UPDATE';
-
-		$result = db_query($sql, 'could not get delegator role');
-		$row = db_fetch($result);
-
-		return $row ? (int)$row['role_id'] : 0;
-	}
 }
 
 /**

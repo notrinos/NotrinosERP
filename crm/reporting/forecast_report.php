@@ -58,7 +58,7 @@ end_table(1);
 // Forecast: Next 3 Months
 //--------------------------------------------------------------------------
 
-display_heading(_('Revenue Forecast â€” Next 3 Months'));
+display_heading(_('Revenue Forecast — Next 3 Months'));
 
 $result = \Notrinos\Crm\CrmReportQueries::forecastByPeriod();
 

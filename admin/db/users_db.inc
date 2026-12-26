@@ -10,6 +10,23 @@
 	See the License here <http://www.gnu.org/licenses/gpl-3.0.html>.
 ***********************************************************************/
 
+/**
+ * Why a new password cannot be stored exactly as typed.
+ *
+ * The password hash reads only the first 72 bytes and no zero byte. A longer text would be cut without a word, so it is
+ * refused before anything changes.
+ *
+ * @param mixed $password New password as typed
+ * @return string Readable reason, or an empty string when the password can be stored
+ */
+function password_storage_error($password) {
+	if (!is_string($password) || strpos($password, "\0") !== false)
+		return _('The password contains a character that cannot be stored.');
+	if (strlen($password) > 72)
+		return _('The password is too long. Use at most 72 characters. Accented letters and symbols count as two or more.');
+	return '';
+}
+
 function add_user($login_id, $real_name, $password, $phone, $email, $role_id, $language, $profile, $rep_popup, $pos) {
 	$sql = "INSERT INTO ".TB_PREF."users (login_id, real_name, password"
 		.", phone, email, role_id, language, pos, print_profile, rep_popup)

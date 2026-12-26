@@ -15,7 +15,8 @@ function direct_purchase_financial_inputs($cart, $lock) {
 			.'payment_discount_account,dimension_id,dimension2_id,inactive FROM '.TB_PREF.'suppliers WHERE supplier_id='.db_escape($cart->supplier_id),
 		'items'=>'SELECT stock_id,mb_flag,tax_type_id,inventory_account,cogs_account,adjustment_account,sales_account,'
 			.'wip_account,dimension_id,dimension2_id,inactive FROM '.TB_PREF.'stock_master WHERE stock_id IN ('.implode(',', $items).') ORDER BY stock_id',
-		'preferences'=>"SELECT name,value FROM ".TB_PREF."sys_prefs WHERE name IN ('curr_default','grn_clearing_act','tax_algorithm','exchange_diff_act') ORDER BY name"
+		'preferences'=>"SELECT name,value FROM ".TB_PREF."sys_prefs WHERE name IN ('curr_default','grn_clearing_act','tax_algorithm','exchange_diff_act')"
+			." OR (name='exchange_loss_act' AND value<>'') ORDER BY name"
 	);
 	if ($cart->cash_account)
 		$queries['bank'] = 'SELECT id,account_code,bank_curr_code,inactive FROM '.TB_PREF.'bank_accounts WHERE id='.db_escape($cart->cash_account);
@@ -40,7 +41,7 @@ function direct_purchase_financial_inputs($cart, $lock) {
 	$preferences = array();
 	foreach ($state['preferences'] as $row) $preferences[$row['name']] = $row['value'];
 	if (empty($preferences['curr_default'])) throw new RuntimeException('Direct invoice home currency is unavailable.');
-	foreach (array('curr_default','grn_clearing_act','tax_algorithm','exchange_diff_act') as $name)
+	foreach (array('curr_default','grn_clearing_act','tax_algorithm','exchange_diff_act','exchange_loss_act') as $name)
 		if ((string)get_company_pref($name) !== (string)(isset($preferences[$name]) ? $preferences[$name] : null))
 			throw new RuntimeException('Direct invoice cached financial policy changed; reload.');
 	global $path_to_root;

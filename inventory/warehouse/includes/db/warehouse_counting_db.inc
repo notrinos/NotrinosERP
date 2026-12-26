@@ -1215,7 +1215,7 @@ function post_cycle_count_adjustments($count_id) {
             $adj_value = $standard_cost * -($variance);
 
             add_gl_trans_std_cost(ST_INVADJUST, $adj_id, $date_,
-                $stock_gl['adjustment_account'],
+                \Notrinos\Accounting\AccountingMethods::stockDifferenceAccount($variance, $stock_gl['adjustment_account']),
                 $stock_gl['dimension_id'], $stock_gl['dimension2_id'],
                 $memo, $adj_value);
 

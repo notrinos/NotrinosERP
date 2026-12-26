@@ -34,18 +34,12 @@ page(_($help_context = 'Commitments, Reservations and Forecast'));
 //-----------------------------------------------------------------------------------------------
 
 /** Parse the forecast textarea: one `account dimension1 dimension2 estimate` line per change (estimate `remove` drops the line). */
-function dimension_commit_page_changes($text)
+function dimension_commit_page_changes($text, &$errors)
 {
 	$changes = array();
-	foreach (preg_split('/\r\n|\n|\r/', (string)$text) as $line) {
-		$line = trim($line);
-		if ($line === '')
-			continue;
-		$parts = preg_split('/[\s,;]+/', $line);
-		$estimate = isset($parts[3]) ? $parts[3] : '';
-		$changes[] = array('account' => $parts[0], 'coordinate_1' => isset($parts[1]) ? $parts[1] : '', 'coordinate_2' => isset($parts[2]) ? $parts[2] : '',
-			'etc_amount' => strtolower($estimate) === 'remove' ? null : $estimate);
-	}
+	foreach (dimension_change_lines($text, 4, 4, 3, $errors) as $parts)
+		$changes[] = array('account' => $parts[0], 'coordinate_1' => $parts[1], 'coordinate_2' => $parts[2],
+			'etc_amount' => strtolower($parts[3]) === 'remove' ? null : $parts[3]);
 	return $changes;
 }
 
@@ -83,8 +77,10 @@ if ($release_id != -1 && check_csrf_token())
 if ($fiscal_year) {
 	if (isset($_POST['ProposeForecast']) && check_csrf_token()) {
 		$latest_forecast = dimension_forecast_latest_approved($fiscal_year);
-		dimension_page_show_result(dimension_forecast_propose($fiscal_year, $latest_forecast ? (int)$latest_forecast['version_id'] : 0,
-			dimension_commit_page_changes(get_post('forecast_changes', '')), get_post('forecast_note', ''), date2sql(get_post('forecast_as_of', Today()))),
+		$changes = dimension_commit_page_changes(get_post('forecast_changes', ''), $line_errors);
+		dimension_page_show_result($line_errors ? array('ok' => false, 'errors' => $line_errors)
+			: dimension_forecast_propose($fiscal_year, $latest_forecast ? (int)$latest_forecast['version_id'] : 0,
+				$changes, get_post('forecast_note', ''), date2sql(get_post('forecast_as_of', Today()))),
 			_('The forecast was proposed and waits for an independent checker.'));
 	}
 	$approve_id = find_submit('ApproveForecast');
@@ -227,7 +223,7 @@ if ($fiscal_year) {
 		}
 		end_table(1);
 	}
-	display_note(_('One line per estimate: account, category 1 value, category 2 value, estimate to complete (the total still expected, including committed work; the word remove drops a line of the approved forecast).'), 0, 1);
+	display_note(_('One line per estimate: account, category 1 value, category 2 value, estimate to complete (the total still expected, including committed work; the word remove drops a line of the approved forecast). Write amounts without a thousands separator.'), 0, 1);
 	textarea_row(_('Estimates:'), 'forecast_changes', get_post('forecast_changes', ''), 50, 6);
 	date_row(_('As of:'), 'forecast_as_of', get_post('forecast_as_of', Today()));
 	text_row_ex(_('Commentary (required):'), 'forecast_note', 50, 500, '', get_post('forecast_note', ''));

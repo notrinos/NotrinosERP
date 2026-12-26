@@ -38,7 +38,7 @@ final class BankStatementReconciliation
         $matches = [];
         foreach (BankStatementImport::matches($entries, $transactions) as $entry => $id) {
             $transaction = $transactions[$id];
-            if ($transaction['reconciled'] === null && !is_closed_trans($transaction['type'], $transaction['trans_no'])) {
+            if ($transaction['reconciled'] === null) {
                 $matches[$entry] = $transaction;
             }
         }

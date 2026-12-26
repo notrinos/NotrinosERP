@@ -107,6 +107,7 @@ if (isset($_POST['update']) && validate_hr_settings_form()) {
         'payroll_attendance_calculate' => check_value('payroll_attendance_calculate') ? 1 : 0,
         'payroll_month_work_days' => (int)input_num('payroll_month_work_days'),
         'payroll_payable_act' => trim((string)$_POST['payroll_payable_act']),
+        'payroll_department_account' => check_value('payroll_department_account') ? 1 : 0,
     );
 
     if (save_hr_settings_values($settings)) {
@@ -143,6 +144,7 @@ $_POST['payroll_month_work_days'] = isset($current['payroll_month_work_days']) ?
 $_POST['attendance_deduction_type'] = isset($current['attendance_deduction_type']) ? (int)$current['attendance_deduction_type'] : 0;
 $_POST['hrm_absence_deduct_from'] = isset($current['hrm_absence_deduct_from']) ? (int)$current['hrm_absence_deduct_from'] : 0;
 $_POST['payroll_payable_act'] = isset($current['payroll_payable_act']) ? $current['payroll_payable_act'] : '';
+$_POST['payroll_department_account'] = !empty($current['payroll_department_account']) ? 1 : 0;
 $_POST['calculate_extra_absent_days'] = !empty($current['calculate_extra_absent_days']) ? 1 : 0;
 
 for ($day = 0; $day <= 6; $day++) {
@@ -194,6 +196,9 @@ if (tab_visible('tabs', 'defaults')) {
     check_row(_('Use Fixed Month Working Days:'), 'payroll_attendance_calculate', null);
     text_row_ex(_('Fixed Month Working Days:'), 'payroll_month_work_days', 5, 5);
     gl_all_accounts_list_row(_('Payroll Payable Account:'), 'payroll_payable_act', null, true);
+    check_row(_('Charge Earnings to the Department Account:'), 'payroll_department_account', null);
+    label_row(null, _('Leave this off to post each earning to the account of its pay element. Turn it on to post basic pay, allowances and bonuses to the Salary Expense Account of the department the employee has when the payslip is calculated.')
+        .' '._('A department without an active account uses the pay element account. Deductions keep their own accounts. Existing payslips do not change. Payroll that posts through the payroll journal follows its own account mapping.'), '', 'colspan=2');
 
     end_outer_table(1);
     submit_center('update', _('Update'), true, '', 'default');

@@ -47,6 +47,11 @@ function check_data($selected_id) {
 			set_focus('admpassword');
 			return false;
 		}
+		if (password_storage_error(get_post('admpassword')) !== '') {
+			display_error(password_storage_error(get_post('admpassword')));
+			set_focus('admpassword');
+			return false;
+		}
 		if (!company_chart_available(get_post('coa'))) {
 			display_error(_('Select an installed chart of accounts.'));
 			return false;

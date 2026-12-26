@@ -754,11 +754,14 @@ function inventory_classification_original_pair($stock_id, $move_id)
 	$move_id = dimension_source_revision_int($move_id, 1);
 	if ($move_id === false || !is_string($stock_id) || $stock_id === '')
 		return null;
+	$accounts = 'sm.cogs_account, sm.adjustment_account';
+	foreach (\Notrinos\Accounting\AccountingMethods::stockShortageAccounts() as $account)
+		$accounts .= ', '.db_escape($account);
 	$rows = db_query('SELECT DISTINCT gl.dimension_id, gl.dimension2_id, m.type, m.trans_no
 		FROM '.TB_PREF.'stock_moves m
 		INNER JOIN '.TB_PREF.'stock_master sm ON sm.stock_id=m.stock_id
 		INNER JOIN '.TB_PREF.'gl_trans gl ON gl.type=m.type AND gl.type_no=m.trans_no
-			AND gl.account IN (sm.cogs_account, sm.adjustment_account)
+			AND gl.account IN ('.$accounts.')
 		LEFT JOIN '.TB_PREF.'voided v ON v.type=m.type AND v.id=m.trans_no
 		WHERE m.stock_id='.db_escape($stock_id).' AND m.qty<0 AND m.trans_id>='.$move_id.'
 			AND ISNULL(v.id) ORDER BY m.type, m.trans_no');

@@ -96,7 +96,7 @@ function copy_bom_items($stock_id, $new_stock_id) {
 
 function on_submit($selected_parent, $selected_component=-1) {
 	global $Mode;
-	if (!check_num('quantity', 0)) {
+	if (!check_num('quantity', 0) || input_num('quantity') == 0) {
 		display_error(_('The quantity entered must be numeric and greater than zero.'));
 		set_focus('quantity');
 		return;

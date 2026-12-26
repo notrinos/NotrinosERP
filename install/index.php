@@ -307,6 +307,10 @@ elseif (isset($_POST['set_admin'])) {
 		display_error(_('Company admin password cannot be empty.'));
 		set_focus('pass');
 	}
+	elseif (password_storage_error(get_post('pass')) !== '') {
+		display_error(password_storage_error(get_post('pass')));
+		set_focus('pass');
+	}
 	elseif (get_post('pass') !== get_post('repass')) {
 		display_error(_('Company admin passwords differ.'));
 		unset($_POST['pass'],$_POST['repass']);

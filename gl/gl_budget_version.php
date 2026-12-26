@@ -35,19 +35,12 @@ page(_($help_context = 'Budget Baselines and Revisions'));
 //-----------------------------------------------------------------------------------------------
 
 /** Parse the revision textarea: one `account dimension1 dimension2 date amount` line per change (amount `remove` drops the line). */
-function dimension_budget_page_changes($text)
+function dimension_budget_page_changes($text, &$errors)
 {
 	$changes = array();
-	foreach (preg_split('/\r\n|\n|\r/', (string)$text) as $line) {
-		$line = trim($line);
-		if ($line === '')
-			continue;
-		$parts = preg_split('/[\s,;]+/', $line);
-		$date = isset($parts[3]) && is_date($parts[3]) ? date2sql($parts[3]) : (isset($parts[3]) ? $parts[3] : '');
-		$amount = isset($parts[4]) ? $parts[4] : '';
-		$changes[] = array('account' => $parts[0], 'coordinate_1' => isset($parts[1]) ? $parts[1] : '', 'coordinate_2' => isset($parts[2]) ? $parts[2] : '',
-			'period_start' => $date, 'amount' => strtolower($amount) === 'remove' ? null : $amount);
-	}
+	foreach (dimension_change_lines($text, 5, 5, 4, $errors) as $parts)
+		$changes[] = array('account' => $parts[0], 'coordinate_1' => $parts[1], 'coordinate_2' => $parts[2],
+			'period_start' => is_date($parts[3]) ? date2sql($parts[3]) : $parts[3], 'amount' => strtolower($parts[4]) === 'remove' ? null : $parts[4]);
 	return $changes;
 }
 
@@ -82,10 +75,12 @@ if ($fiscal_year) {
 	if (isset($_POST['CaptureBaseline']) && check_csrf_token())
 		dimension_budget_page_show_result(dimension_budget_version_capture_baseline($fiscal_year, get_post('baseline_note', '')),
 			_('The baseline was captured from the live budget and waits for an independent checker.'));
-	if (isset($_POST['ProposeRevision']) && check_csrf_token())
-		dimension_budget_page_show_result(dimension_budget_version_propose_revision($fiscal_year, get_post('revision_basis', 0),
-			dimension_budget_page_changes(get_post('revision_changes', '')), get_post('revision_note', '')),
+	if (isset($_POST['ProposeRevision']) && check_csrf_token()) {
+		$changes = dimension_budget_page_changes(get_post('revision_changes', ''), $line_errors);
+		dimension_budget_page_show_result($line_errors ? array('ok' => false, 'errors' => $line_errors)
+			: dimension_budget_version_propose_revision($fiscal_year, get_post('revision_basis', 0), $changes, get_post('revision_note', '')),
 			_('The revision was proposed and waits for an independent checker.'));
+	}
 	$approve_id = find_submit('ApproveVersion');
 	if ($approve_id != -1 && check_csrf_token())
 		dimension_budget_page_show_result(dimension_budget_version_decide($approve_id, 'approve', get_post('decision_note', '')),
@@ -170,7 +165,7 @@ if (!$latest)
 	display_note(_('A revision needs an approved baseline first.'), 0, 1);
 else {
 	hidden('revision_basis', (int)$latest['version_id']);
-	display_note(sprintf(_('The revision builds on the latest approved version #%d (v%d). One line per change: account, category 1 value, category 2 value, date, amount. An amount of 0 is an explicit zero; the word remove drops the line.'),
+	display_note(sprintf(_('The revision builds on the latest approved version #%d (v%d). One line per change: account, category 1 value, category 2 value, date, amount. An amount of 0 is an explicit zero; the word remove drops the line. Write amounts without a thousands separator.'),
 		$latest['version_id'], $latest['version_no']), 0, 1);
 	textarea_row(_('Changes:'), 'revision_changes', get_post('revision_changes', ''), 50, 8);
 	text_row_ex(_('Commentary (required):'), 'revision_note', 50, 500, '', get_post('revision_note', ''));

@@ -498,7 +498,7 @@ function calculate_employee_payslip_legacy_v1($employee, $from_date, $to_date, $
     if (function_exists('hrm_has_hook') && hrm_has_hook('after_calculate_payslip'))
         hrm_fire_hook('after_calculate_payslip', $doc, $employee_full);
 
-    return $doc;
+    return \Notrinos\Hrm\DepartmentSalaryAccount::apply($doc);
 }
 
 /**

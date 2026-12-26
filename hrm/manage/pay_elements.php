@@ -63,7 +63,7 @@ if ($Mode=='ADD_ITEM' || $Mode=='UPDATE_ITEM') {
 		display_error(_('Select Account cannot be empty.'));
 		set_focus('account_code');
 	}
-	elseif(check_pay_element_duplicated($selected_id, $_POST['account_code'])) {
+	elseif(check_pay_element_duplicated($selected_id, $_POST['account_code'], get_post('is_deduction', 0))) {
 		display_error(_('Selected account is being used for another element.'));
 		set_focus('account_code');
 	}

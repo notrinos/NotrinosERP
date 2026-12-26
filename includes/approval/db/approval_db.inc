@@ -283,7 +283,7 @@ function approval_draft_current_json_sql() {
 }
 
 /**
- * Get pending drafts for a specific user based on their role
+ * Get pending drafts that a specific user can decide by role or by delegation
  *
  * @param int   $user_id   User ID
  * @param int   $role_id   Role ID of the user
@@ -295,14 +295,10 @@ function get_pending_approval_drafts_for_user($user_id, $role_id, $filters = arr
 	$sql = "SELECT d.*, w.name AS workflow_name,
 			u.real_name AS submitted_by_name
 		FROM " . TB_PREF . "approval_drafts d
-		LEFT JOIN " . TB_PREF . "approval_workflows w ON w.id = d.workflow_id
+		INNER JOIN " . TB_PREF . "approval_workflows w ON w.id = d.workflow_id
 		LEFT JOIN " . TB_PREF . "users u ON u.id = d.submitted_by
-		INNER JOIN " . TB_PREF . "approval_levels al
-			ON al.workflow_id = d.workflow_id
-			AND al.level = d.current_level
-			AND al.role_id = " . db_escape($role_id) . "
-			AND al.is_active = 1
-		WHERE d.status = " . APPROVAL_STATUS_PENDING;
+		WHERE " . approval_actionable_drafts_sql($user_id, $role_id) . "
+		AND d.status = " . APPROVAL_STATUS_PENDING;
 	// Native metadata and amounts require the admitted native reader, including notification consumers.
 	$sql .= " AND COALESCE(d.draft_data,'') NOT LIKE '%pay_glb_001_native_approval_schema%' AND COALESCE(d.draft_data,'') NOT LIKE '%native-result-v2%'";
 
@@ -353,21 +349,19 @@ function get_approval_drafts_by_submitter($user_id, $filters = array())
 }
 
 /**
- * Count pending drafts for a user's role (for dashboard badge)
+ * Count pending drafts that a user can decide by role or by delegation (for dashboard badge)
  *
  * @param int $role_id Role ID
+ * @param int $user_id User ID, or 0 to count by role only
  * @return int         Count of pending drafts
  */
-function count_pending_approval_drafts($role_id)
+function count_pending_approval_drafts($role_id, $user_id = 0)
 {
 	$sql = "SELECT COUNT(DISTINCT d.id) AS cnt
 		FROM " . TB_PREF . "approval_drafts d
-		INNER JOIN " . TB_PREF . "approval_levels al
-			ON al.workflow_id = d.workflow_id
-			AND al.level = d.current_level
-			AND al.role_id = " . db_escape($role_id) . "
-			AND al.is_active = 1
-		WHERE d.status = " . APPROVAL_STATUS_PENDING;
+		INNER JOIN " . TB_PREF . "approval_workflows w ON w.id = d.workflow_id
+		WHERE " . approval_actionable_drafts_sql($user_id, $role_id) . "
+		AND d.status = " . APPROVAL_STATUS_PENDING;
 	$sql .= " AND COALESCE(d.draft_data,'') NOT LIKE '%pay_glb_001_native_approval_schema%' AND COALESCE(d.draft_data,'') NOT LIKE '%native-result-v2%'";
 
 	$result = db_query($sql, 'could not count pending approval drafts');

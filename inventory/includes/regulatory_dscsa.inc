@@ -208,8 +208,7 @@ function generate_dscsa_grn_transaction_info($grn_id, $grn_date, $supplier_id)
 	$sender_name = $supplier ? $supplier['supp_name'] : '';
 
 	// Get GRN items
-	$sql = "SELECT gi.item_code AS stock_id, gi.qty_recd,
-			sm.description
+	$sql = "SELECT DISTINCT gi.item_code AS stock_id
 		FROM " . TB_PREF . "grn_items gi
 		INNER JOIN " . TB_PREF . "stock_master sm ON gi.item_code = sm.stock_id
 		WHERE gi.grn_batch_id=" . (int)$grn_id
@@ -236,6 +235,20 @@ function generate_dscsa_grn_transaction_info($grn_id, $grn_date, $supplier_id)
 					$serial['id'], $serial['batch_id'],
 					$ndc, $serial['serial_no'],
 					$serial['batch_no'], $serial['expiry_date'],
+					$sender_name, '',
+					$receiver_name, $receiver_license, $grn_date
+				);
+				if ($ti_id)
+					$created_ids[] = $ti_id;
+			}
+		} else {
+			// Batch-level traceability (no individual serials)
+			foreach (_get_grn_batches($grn_id, $stock_id) as $batch) {
+				$ti_id = _create_dscsa_transaction(
+					'sale', null, $grn_id, $stock_id,
+					null, $batch['id'],
+					$ndc, null,
+					$batch['batch_no'], $batch['expiry_date'],
 					$sender_name, '',
 					$receiver_name, $receiver_license, $grn_date
 				);
@@ -859,6 +872,29 @@ function _get_grn_serials($grn_id, $stock_id)
 		WHERE sn.grn_id=" . (int)$grn_id
 		. " AND sn.stock_id=" . db_escape($stock_id);
 	$result = db_query($sql, 'could not get GRN serials');
+	$rows = array();
+	while ($row = db_fetch($result))
+		$rows[] = $row;
+	return $rows;
+}
+
+/**
+ * Get batches received in a GRN for a specific item.
+ *
+ * @param int    $grn_id   GRN batch id
+ * @param string $stock_id Item
+ * @return array Array of batch rows
+ */
+function _get_grn_batches($grn_id, $stock_id)
+{
+	$sql = "SELECT sb.id, sb.batch_no, sb.expiry_date
+		FROM " . TB_PREF . "batch_movements bm
+		INNER JOIN " . TB_PREF . "stock_batches sb ON bm.batch_id = sb.id
+		WHERE bm.trans_type=" . ST_SUPPRECEIVE
+		. " AND bm.trans_no=" . (int)$grn_id
+		. " AND sb.stock_id=" . db_escape($stock_id)
+		. " GROUP BY sb.id, sb.batch_no, sb.expiry_date HAVING SUM(bm.quantity) > 0";
+	$result = db_query($sql, 'could not get GRN batches');
 	$rows = array();
 	while ($row = db_fetch($result))
 		$rows[] = $row;

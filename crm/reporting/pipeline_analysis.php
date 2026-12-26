@@ -128,8 +128,8 @@ $lead_to_opp = $funnel['total_leads'] > 0
 $opp_to_won = $funnel['total_opportunities'] > 0
     ? round(($funnel['won_deals'] / $funnel['total_opportunities']) * 100, 1) : 0;
 
-label_row(_('Lead â†’ Opportunity Rate:'), $lead_to_opp . '%');
-label_row(_('Opportunity â†’ Won Rate:'), $opp_to_won . '%');
+label_row(_('Lead → Opportunity Rate:'), $lead_to_opp . '%');
+label_row(_('Opportunity → Won Rate:'), $opp_to_won . '%');
 end_outer_table(1);
 
 //--------------------------------------------------------------------------

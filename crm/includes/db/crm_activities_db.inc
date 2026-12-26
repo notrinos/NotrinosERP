@@ -119,22 +119,14 @@ function get_crm_activity($id)
 }
 
 /**
- * Retrieve activities with optional filtering.
+ * Conditions of an activity list. The query names activities a and their types at.
  *
  * @param array $filters
- * @param int   $limit
- * @param int   $offset
- * @return resource
+ * @return string
  */
-function get_crm_activities($filters = array(), $limit = 0, $offset = 0)
+function crm_activity_filter_sql($filters)
 {
-    $sql = "SELECT a.*, at.name AS type_name, at.category AS type_category,
-                   at.icon AS type_icon, u.real_name AS assigned_name
-            FROM " . TB_PREF . "crm_activities a
-            LEFT JOIN " . TB_PREF . "crm_activity_types at ON a.activity_type_id = at.id
-            LEFT JOIN " . TB_PREF . "users u ON a.assigned_to = u.id
-            WHERE 1=1";
-
+    $sql = '';
     if (!empty($filters['entity_type'])) {
         $sql .= " AND a.entity_type = " . db_escape($filters['entity_type']);
     }
@@ -162,6 +154,47 @@ function get_crm_activities($filters = array(), $limit = 0, $offset = 0)
     if (!empty($filters['category'])) {
         $sql .= " AND at.category = " . db_escape($filters['category']);
     }
+
+    return $sql;
+}
+
+/**
+ * Count the activities of a list by status.
+ *
+ * @param array $filters Filters of the list. Its status is ignored.
+ * @return array status => count
+ */
+function count_crm_activities($filters)
+{
+    unset($filters['status']);
+    $result = db_query("SELECT a.status, COUNT(*) AS cnt FROM " . TB_PREF . "crm_activities a
+            LEFT JOIN " . TB_PREF . "crm_activity_types at ON a.activity_type_id = at.id
+            WHERE 1=1" . crm_activity_filter_sql($filters) . " GROUP BY a.status", "Could not count CRM activities");
+    $counts = array();
+    while ($row = db_fetch($result)) {
+        $counts[$row['status']] = (int)$row['cnt'];
+    }
+    return $counts;
+}
+
+/**
+ * Retrieve activities with optional filtering.
+ *
+ * @param array $filters
+ * @param int   $limit
+ * @param int   $offset
+ * @return resource
+ */
+function get_crm_activities($filters = array(), $limit = 0, $offset = 0)
+{
+    $sql = "SELECT a.*, at.name AS type_name, at.category AS type_category,
+                   at.icon AS type_icon, u.real_name AS assigned_name
+            FROM " . TB_PREF . "crm_activities a
+            LEFT JOIN " . TB_PREF . "crm_activity_types at ON a.activity_type_id = at.id
+            LEFT JOIN " . TB_PREF . "users u ON a.assigned_to = u.id
+            WHERE 1=1";
+
+    $sql .= crm_activity_filter_sql($filters);
 
     $sql .= " ORDER BY a.date_scheduled ASC";
 

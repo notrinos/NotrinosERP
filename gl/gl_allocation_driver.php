@@ -55,15 +55,11 @@ function dimension_driver_page_selected_sources()
 }
 
 /** Parse the measured-units textarea: one `dimension units [members]` line per Dimension. @return array */
-function dimension_driver_page_values($text)
+function dimension_driver_page_values($text, &$errors)
 {
 	$values = array();
-	foreach (preg_split('/\r\n|\n|\r/', (string)$text) as $line) {
-		$line = trim($line);
-		if ($line === '')
-			continue;
-		$parts = preg_split('/[\s,;]+/', $line);
-		$row = array('dimension_id' => $parts[0], 'units' => isset($parts[1]) ? $parts[1] : '');
+	foreach (dimension_change_lines($text, 2, 3, 1, $errors) as $parts) {
+		$row = array('dimension_id' => $parts[0], 'units' => $parts[1]);
 		if (isset($parts[2]))
 			$row['member_count'] = $parts[2];
 		$values[] = $row;
@@ -71,15 +67,15 @@ function dimension_driver_page_values($text)
 	return $values;
 }
 
-/** Raw driver proposal built from the posted form. @return array */
-function dimension_driver_page_spec()
+/** Raw driver proposal built from the posted form, with the errors of unreadable lines. @return array */
+function dimension_driver_page_spec(&$errors)
 {
 	$spec = array('driver_key' => trim((string)get_post('driver_key', '')), 'axis' => get_post('driver_axis', ''),
 		'source_kind' => get_post('driver_source', ''), 'unit_label' => get_post('driver_unit', ''),
 		'period_from' => is_date(get_post('driver_from', '')) ? date2sql($_POST['driver_from']) : '',
 		'period_to' => is_date(get_post('driver_to', '')) ? date2sql($_POST['driver_to']) : '',
 		'population_units' => trim((string)get_post('driver_population', '')), 'note' => get_post('driver_note', ''),
-		'values' => dimension_driver_page_values(get_post('driver_values', '')));
+		'values' => dimension_driver_page_values(get_post('driver_values', ''), $errors));
 	if (trim((string)get_post('driver_aggregate', '')) !== '')
 		$spec['aggregate_source_sha256'] = trim((string)$_POST['driver_aggregate']);
 	return $spec;
@@ -154,8 +150,10 @@ if (dimension_allocation_schema_ready() !== true || dimension_driver_schema_read
 }
 
 $prepared_state = null;
-if (isset($_POST['ProposeDriver']) && check_csrf_token())
-	dimension_page_show_result(dimension_driver_submit(dimension_driver_page_spec()), _('The driver version was proposed and waits for an independent checker.'));
+if (isset($_POST['ProposeDriver']) && check_csrf_token()) {
+	$spec = dimension_driver_page_spec($line_errors);
+	dimension_page_show_result($line_errors ? array('ok' => false, 'errors' => $line_errors) : dimension_driver_submit($spec), _('The driver version was proposed and waits for an independent checker.'));
+}
 $approve_id = find_submit('ApproveDriver');
 if ($approve_id != -1 && check_csrf_token())
 	dimension_page_show_result(dimension_driver_decide($approve_id, 'approve'), _('The driver version is approved and effective for its period.'));

@@ -260,12 +260,16 @@ function delete_pay_element($element_id) {
 /**
  * Check if another element already uses the same account.
  *
+ * Earnings may share an account while the company charges them to the account of the department.
+ *
  * @param int $element_id
  * @param string $account_code
+ * @param int $is_deduction Type of the element that is saved
  * @return bool
  */
-function check_pay_element_duplicated($element_id, $account_code) {
-	return check_empty_result("SELECT COUNT(*) FROM ".TB_PREF."pay_elements WHERE account_code = ".db_escape($account_code)." AND element_id != ".db_escape((int)$element_id));
+function check_pay_element_duplicated($element_id, $account_code, $is_deduction=1) {
+	$shared = !$is_deduction && \Notrinos\Hrm\DepartmentSalaryAccount::enabled() ? " AND is_deduction != 0" : '';
+	return check_empty_result("SELECT COUNT(*) FROM ".TB_PREF."pay_elements WHERE account_code = ".db_escape($account_code)." AND element_id != ".db_escape((int)$element_id).$shared);
 }
 
 /**

@@ -28,23 +28,15 @@ if ($SysPrefs->use_popup_windows)
 if (user_use_date_picker())
 	$js .= get_js_date_picker();
 
-if (isset($_GET['NewTransfer'])) {
-	if (isset($_GET['FixedAsset'])) {
-		$page_security = 'SA_ASSETTRANSFER';
-		$_SESSION['page_title'] = _($help_context = 'Fixed Assets Location Transfers');
-	}
-	else
-		$_SESSION['page_title'] = _($help_context = 'Inventory Location Transfers');
+// A link names the mode. A submitted form belongs to the open document, which holds its mode.
+$asset_mode = isset($_GET['NewTransfer']) || isset($_GET['AddedID']) || !isset($_SESSION['transfer_items'])
+	? isset($_GET['FixedAsset']) : (bool)$_SESSION['transfer_items']->fixed_asset;
+if ($asset_mode) {
+	$page_security = 'SA_ASSETTRANSFER';
+	$_SESSION['page_title'] = _($help_context = 'Fixed Assets Location Transfers');
 }
-if (!isset($_SESSION['page_title']) || !in_array($_SESSION['page_title'], array(_('Inventory Location Transfers'), _('Fixed Assets Location Transfers')))) {
+else
 	$_SESSION['page_title'] = _($help_context = 'Inventory Location Transfers');
-}
-
-// Form submissions and the confirmation redirect no longer carry NewTransfer.
-if (!isset($help_context)) {
-	$help_context = $_SESSION['page_title'] === _('Fixed Assets Location Transfers')
-		? 'Fixed Assets Location Transfers' : 'Inventory Location Transfers';
-}
 if (isset($_GET['AddedID']) && $help_context === 'Inventory Location Transfers')
 	$help_context = 'View Inventory Transfer';
 
@@ -52,7 +44,10 @@ page($_SESSION['page_title'], false, false, '', $js);
 
 //-----------------------------------------------------------------------------------------------
 
-check_db_has_costable_items(_('There are no inventory items defined in the system (Purchased or manufactured items).'));
+if ($asset_mode)
+	check_db_has_disposable_fixed_assets(_('There are no fixed assets defined in the system.'));
+else
+	check_db_has_costable_items(_('There are no inventory items defined in the system (Purchased or manufactured items).'));
 
 //-----------------------------------------------------------------------------------------------
 
@@ -187,7 +182,7 @@ if (isset($_POST['Process'])) {
 		$_SESSION['transfer_items']->clear_items();
 		unset($_SESSION['transfer_items']);
 		new_doc_date($_POST['AdjDate']);
-		meta_forward($_SERVER['PHP_SELF'], 'AddedID='.$trans_no.get_sel_app_param('&'));
+		meta_forward($_SERVER['PHP_SELF'], 'AddedID='.$trans_no.($asset_mode ? '&FixedAsset=1' : '').get_sel_app_param('&'));
 	}
 	if ($approval_result !== false) {
 		return; // pending approval
@@ -205,7 +200,7 @@ if (isset($_POST['Process'])) {
 	$_SESSION['transfer_items']->clear_items();
 	unset($_SESSION['transfer_items']);
 
-	meta_forward($_SERVER['PHP_SELF'], 'AddedID='.$trans_no.get_sel_app_param('&'));
+	meta_forward($_SERVER['PHP_SELF'], 'AddedID='.$trans_no.($asset_mode ? '&FixedAsset=1' : '').get_sel_app_param('&'));
 	}
 	} // end classification-admitted submission
 } /*end of process credit note */
@@ -241,6 +236,11 @@ function handle_delete_item($id) {
 //-----------------------------------------------------------------------------------------------
 
 function handle_new_item() {
+	$refusal = \Notrinos\Inventory\AssetMode::refusal($_POST['stock_id'], $_SESSION['transfer_items']->fixed_asset);
+	if ($refusal !== '') {
+		display_error($refusal);
+		return;
+	}
 	if (!isset($_POST['std_cost']))
 		$_POST['std_cost'] = 0;
 	add_to_order($_SESSION['transfer_items'], $_POST['stock_id'], input_num('qty'), $_POST['std_cost']);
@@ -266,11 +266,6 @@ if (isset($_POST['CancelItemChanges']))
 //-----------------------------------------------------------------------------------------------
 
 if (isset($_GET['NewTransfer']) || !isset($_SESSION['transfer_items'])) {
-	if (isset($_GET['fixed_asset']))
-		check_db_has_disposable_fixed_assets(_('There are no fixed assets defined in the system.'));
-	else
-		check_db_has_costable_items(_('There are no inventory items defined in the system (Purchased or manufactured items).'));
-
 	handle_new_order();
 }
 

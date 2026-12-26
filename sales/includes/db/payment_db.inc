@@ -90,7 +90,9 @@ function write_customer_payment($trans_no, $customer_id, $branch_id, $bank_accou
 
 	// Post a balance post if $total != 0 due to variance in AR and bank posted values
 	if ($total != 0) {
-		$variance_act = get_company_pref('exchange_diff_act');
+		// Within one currency only a rounding difference is left.
+		$variance_act = $bank['bank_curr_code'] != get_customer_currency($customer_id)
+			? \Notrinos\Accounting\AccountingMethods::exchangeDifferenceAccount(-$total) : get_company_pref('exchange_diff_act');
 		add_gl_trans(ST_CUSTPAYMENT, $payment_no, $date_,	$variance_act, $dim1, $dim2, '', -$total, null, PT_CUSTOMER,  $customer_id);
 	}
 

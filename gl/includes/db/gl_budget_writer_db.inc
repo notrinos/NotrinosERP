@@ -22,6 +22,11 @@ function dimension_native_budget_write($date_, $account, $dimension, $dimension2
     $next = array('dimension_id'=>$dimension, 'dimension2_id'=>$dimension2);
     try {
         if (!begin_transaction()) return false;
+        // An amount needs an account that exists. Rows left behind by a removed account can only be deleted.
+        if (!$remove) {
+            $found = db_query('SELECT account_code FROM '.TB_PREF.'chart_master WHERE account_code='.db_escape($account).' LOCK IN SHARE MODE');
+            if (!$found || !db_fetch($found)) { cancel_transaction(); return false; }
+        }
         // Locking reads see committed current state even after an old MVCC read.
         // This also resolves the required retained column before any mutation.
         $result = db_query('SELECT id, custom_data FROM '.TB_PREF.'budget_trans WHERE '.$where.' ORDER BY id FOR UPDATE');

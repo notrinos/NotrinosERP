@@ -36,8 +36,8 @@ if ($Mode=='ADD_ITEM' || $Mode=='UPDATE_ITEM') {
 		display_error(_('Please select basic account'));
 		set_focus('payroll_expense_account');
 	}
-	elseif(is_account_balancesheet($_POST['payroll_expense_account'])) {
-		display_error(_('Salary Expense Account should not be a balance account.'));
+	elseif(($account_problem = \Notrinos\Hrm\DepartmentSalaryAccount::problem($_POST['payroll_expense_account'])) !== '') {
+		display_error($account_problem);
 		set_focus('payroll_expense_account');
 	}
 	elseif (get_post('parent_department_id') && $Mode=='UPDATE_ITEM' && get_post('parent_department_id') == $selected_id) {

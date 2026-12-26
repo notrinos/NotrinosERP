@@ -848,17 +848,26 @@ function date_row($label, $name, $title=null, $check=null, $inc_days=0, $inc_mon
 
 //-----------------------------------------------------------------------------------
 
+/**
+ * A password entry row. The field sets no maximum length: a browser cuts a longer pasted text without a word, so the
+ * user would save another password than the one they keep. The page refuses what it cannot store.
+ *
+ * @param string $label Label
+ * @param string $name  Field name
+ * @param string $value Initial value
+ * @return void
+ */
 function password_row($label, $name, $value) {
 	if (ui_current_table_mode() != 'table') {
 		echo "<div class='form-group'>";
 		echo "<label class='form-label' for='".$name."'>".$label."</label>";
-		echo "<input type='password' id='".$name."' name='".$name."' size='32' maxlength='32' value='".$value."'>";
+		echo "<input type='password' id='".$name."' name='".$name."' size='32' value='".$value."'>";
 		echo "</div>\n";
 		return;
 	}
 
 	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>";
-	label_cell("<input type='password' name='".$name."' size=32 maxlength=32 value='".$value."' >");
+	label_cell("<input type='password' name='".$name."' size=32 value='".$value."' >");
 	echo "</tr>\n";
 }	
 

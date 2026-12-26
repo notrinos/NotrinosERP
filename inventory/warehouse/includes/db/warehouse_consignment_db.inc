@@ -392,7 +392,8 @@ function consume_consignment_stock($consignment_id, $qty, $date_, $memo = '')
 		PT_SUPPLIER, $supplier_id);
 
 	// 4. Create supplier transaction for AP tracking
-	$reference = 'CONSIGN-' . $consignment_id;
+	// The adjustment number tells the invoices of one record apart.
+	$reference = 'CONSIGN-' . $consignment_id . '-' . $adj_no;
 	$due_date = \Notrinos\Warehouse\ConsignmentConsumption::dueDate($supplier_id, $date_);
 
 	$trans_no = write_supp_trans(ST_SUPPINVOICE, 0, $supplier_id, $date_, $due_date,
@@ -735,7 +736,8 @@ function generate_consignment_invoice($supplier_id, $from_date, $to_date)
 	}
 
 	// Create supplier invoice (write_supp_trans records its audit trail entry)
-	$reference = 'CONSIGN-INV-' . $supplier_id . '-' . date('Ymd');
+	// The first billed movement tells two invoices of one day apart.
+	$reference = 'CONSIGN-INV-' . $supplier_id . '-' . date('Ymd') . '-' . $movement_ids[0];
 	$due_date = \Notrinos\Warehouse\ConsignmentConsumption::dueDate($supplier_id, $to_date);
 
 	$trans_no = write_supp_trans(ST_SUPPINVOICE, 0, $supplier_id, $to_date, $due_date,

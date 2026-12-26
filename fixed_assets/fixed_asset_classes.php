@@ -32,9 +32,9 @@ if ($Mode=='ADD_ITEM' || $Mode=='UPDATE_ITEM') {
 		display_error(_('Duplicate Class ID found.'));
 		set_focus('fa_class_id');
 	}
-	if(!is_numeric($_POST['depreciation_rate']) || input_num('depreciation_rate') > 100) {
+	if (!is_string(get_post('depreciation_rate')) || trim(get_post('depreciation_rate')) === '' || !check_num('depreciation_rate', 0, 100)) {
 		$input_error = 1;
-		display_error(_('The depreciation rate must be a number and cannot be greater than 100%'));
+		display_error(_('The depreciation rate must be a number from 0 to 100%.'));
 		set_focus('depreciation_rate');
 	}
 

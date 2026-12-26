@@ -48,7 +48,7 @@ function add_exchange_variation($trans_no, $date_, $acc_id, $account, $currency,
 		// DIM-GL-002: the bank control leg is a non-P&L control (explicitly unassigned only on a
 		// balance-sheet account); the exchange-difference leg is the declared FX account.
 		add_gl_trans(ST_JOURNAL, $trans_no, $date_, $account, 0, 0, _('Exchange Variance'), -$diff, null, $person_type_id, $person_id, '', 0, null, 'non_pnl_control');
-		add_gl_trans(ST_JOURNAL, $trans_no, $date_, get_company_pref('exchange_diff_act'), 0, 0, _('Exchange Variance'), $diff, null, $person_type_id, $person_id, '', 0, null, 'fx_variance');
+		add_gl_trans(ST_JOURNAL, $trans_no, $date_, \Notrinos\Accounting\AccountingMethods::exchangeDifferenceAccount($diff), 0, 0, _('Exchange Variance'), $diff, null, $person_type_id, $person_id, '', 0, null, 'fx_variance');
 
 		if ($memo)
 			add_comments(ST_JOURNAL, $trans_no, $date_, $memo);
@@ -144,7 +144,6 @@ function add_exchange_variation_all($date, $memo) {
 	// revaluation of customer/supplier currencies
 	if ($date == null)
 		$date = Today();
-	$exchange_act = get_company_pref('exchange_diff_act');
 	$je = 0;
 	// debtors
 	$res = get_cust_account_curr_balances($date);
@@ -155,7 +154,7 @@ function add_exchange_variation_all($date, $memo) {
 		$home = round2(get_account_home_balance($row['debtor_no'], PT_CUSTOMER, $row['receivables_account'], $date), user_price_dec());
 		if ($foreign != $home) {
 			$amount = $foreign - $home;	
-			add_cust_supp_revaluation($row['receivables_account'], $exchange_act, $date, $amount, PT_CUSTOMER, 
+			add_cust_supp_revaluation($row['receivables_account'], \Notrinos\Accounting\AccountingMethods::exchangeDifferenceAccount(-$amount), $date, $amount, PT_CUSTOMER,
 				$row['debtor_no'], $memo);
 			$je++;	
 		}
@@ -169,7 +168,7 @@ function add_exchange_variation_all($date, $memo) {
 		$home = round2(get_account_home_balance($row['supplier_id'], PT_SUPPLIER, $row['payable_account'], $date), user_price_dec());
 		if ($foreign != $home) {
 			$amount = $foreign - $home;	
-			add_cust_supp_revaluation($row['payable_account'], $exchange_act, $date, $amount, PT_SUPPLIER, $row['supplier_id'], $memo);
+			add_cust_supp_revaluation($row['payable_account'], \Notrinos\Accounting\AccountingMethods::exchangeDifferenceAccount(-$amount), $date, $amount, PT_SUPPLIER, $row['supplier_id'], $memo);
 			$je++;	
 		}
 	}
@@ -242,7 +241,7 @@ function add_bank_transfer($from_account, $to_account, $date_, $amount, $ref, $m
 	if ($currency == $to_currency)
 		add_gl_balance($trans_type, $trans_no, $date_, -$total);
 	else	// in this case those are exchange variances between bank and home rates
-		add_gl_trans($trans_type, $trans_no, $date_, get_company_pref('exchange_diff_act'), 0, 0, _('Exchange Variance'), -$total, null, null, null, '', 0, null, 'fx_variance');
+		add_gl_trans($trans_type, $trans_no, $date_, \Notrinos\Accounting\AccountingMethods::exchangeDifferenceAccount(-$total), 0, 0, _('Exchange Variance'), -$total, null, null, null, '', 0, null, 'fx_variance');
 	
 	add_bank_trans($trans_type, $trans_no, $to_account, $ref, $date_, $to_amount, PT_MISC, $person_id, $to_currency, 'Cannot insert a destination bank transaction', 0, $classification);
 

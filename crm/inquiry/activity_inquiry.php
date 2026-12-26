@@ -58,7 +58,7 @@ crm_priority_list_cells(null, 'filter_priority', null, true, _('All Priorities')
 crm_assignee_list_cells(null, 'filter_user', null, false, _('All Assignees'));
 
 date_cells(_('From:'), 'filter_from', _('Due From'), null, -30, 0, 0);
-date_cells(_('To:'), 'filter_to', _('To'), null, 0, 0, 0);
+date_cells(_('To:'), 'filter_to', _('To'), null, 30, 0, 0); // Planned work lies ahead.
 check_cells(_('My Activities Only'), 'filter_mine', null);
 
 submit_cells('RefreshList', _('Apply Filter'), '', _('Apply filter'), 'default');
@@ -95,7 +95,7 @@ if ($f_mine)                                $filters['assigned_to'] = $_SESSION[
 // Summary counts
 //--------------------------------------------------------------------------
 
-$counts = \Notrinos\Crm\CrmLookups::countActivitiesPerStatus();
+$counts = count_crm_activities($filters); // Same period and choices as the list below.
 
 echo "<div style='margin:10px 0; padding:8px; background:#f0f0f0; border-radius:4px;'>";
 echo "<strong>" . _('Summary') . ":</strong> ";
@@ -167,7 +167,8 @@ end_form();
 // Include CRM JS (common + activities)
 crm_page_scripts(true);
 
-// Show "due today" badge if any activities due today exist
+// Show "due today" badge if any activities are due by the end of today
+$counts = count_crm_activities(array('date_to' => date2sql(Today())));
 $due_today_count = (int)@$counts[CRM_ACTIVITY_PLANNED] + (int)@$counts[CRM_ACTIVITY_OVERDUE];
 if ($due_today_count > 0) {
     echo "<script>if(window.CRMActivities) CRMActivities.showDueTodayBadge($due_today_count);</script>\n";

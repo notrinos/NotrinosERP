@@ -169,6 +169,10 @@ if ($max_level > 0) {
 		. default_theme_icon('list-check')
 		. _('Approval Progress') . "</h3>\n";
 
+	// A level that covers the amount finishes the request; the levels after it were not needed.
+	if ((int)$draft['status'] === APPROVAL_STATUS_APPROVED
+		&& approval_level_covers_amount($draft['workflow_id'], $draft['current_level'], $draft['amount']))
+		$max_level = min($max_level, (int)$draft['current_level']);
 	display_approval_progress_bar($draft, $max_level);
 }
 

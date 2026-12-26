@@ -18,7 +18,9 @@ include_once($path_to_root.'/inventory/includes/db/stock_master_entity.inc');
 
 use Notrinos\Navigation\SessionEntryDraft;
 
-$item_editor = !isset($_GET['FixedAsset']) && !get_post('fixed_asset') && empty($_REQUEST['popup']);
+// The link names the asset mode. A submitted form carries it on.
+$asset_mode = isset($_GET['FixedAsset']) || (bool)get_post('fixed_asset');
+$item_editor = !$asset_mode && empty($_REQUEST['popup']);
 $item_draft_fields = array('NewStockID', 'description', 'long_description', 'category_id', 'tax_type_id', 'mb_flag', 'units',
 	'editable', 'no_sale', 'no_purchase', 'dimension_id', 'dimension2_id', 'sales_account', 'inventory_account',
 	'cogs_account', 'adjustment_account', 'wip_account', 'inactive', 'track_by', 'serial_no_prefix', 'batch_no_prefix',
@@ -52,7 +54,7 @@ if ($SysPrefs->use_popup_windows)
 if (user_use_date_picker())
 	$js .= get_js_date_picker();
 
-if (isset($_GET['FixedAsset'])) {
+if ($asset_mode) {
 	$page_security = 'SA_ASSET';
 	$_SESSION['page_title'] = _($help_context = 'Fixed Assets');
 	$_POST['mb_flag'] = 'F';
@@ -60,8 +62,7 @@ if (isset($_GET['FixedAsset'])) {
 }
 else {
 	$_SESSION['page_title'] = _($help_context = 'Items');
-	if (!get_post('fixed_asset'))
-		$_POST['fixed_asset']  = 0;
+	$_POST['fixed_asset']  = 0;
 }
 
 page($_SESSION['page_title'], @$_REQUEST['popup'], false, '', $js);
@@ -76,6 +77,15 @@ include_once($path_to_root.'/fixed_assets/includes/fixed_assets_db.inc');
 include_once($path_to_root.'/inventory/includes/db/serial_batch_db.inc');
 include_once($path_to_root.'/inventory/warehouse/includes/warehouse_ui.inc');
 include_once($path_to_root.'/taxes/db/item_tax_types_entity.inc');
+
+// The right of this page follows its mode, so it must not reach records of the other mode.
+foreach (array($_GET['stock_id'] ?? '', get_post('stock_id'), get_post('NewStockID')) as $code) {
+	$refusal = \Notrinos\Inventory\AssetMode::refusal($code, $asset_mode);
+	if ($refusal !== '') {
+		display_error($refusal);
+		display_footer_exit();
+	}
+}
 
 if ($item_editor && isset($_POST['_entry_draft_key']) && isset($_POST['addupdate'])
 	&& (!SessionEntryDraft::isCurrent($item_draft) || $item_draft['record'] !== $draft_item_code
@@ -594,7 +604,7 @@ function item_settings(&$stock_id, $new_item) {
 
 		if (!isset($_POST['depreciation_rate']) || (list_updated('fa_class_id') || list_updated('depreciation_method'))) {
 			$class_row = get_fixed_asset_class($_POST['fa_class_id']);
-			$_POST['depreciation_rate'] = get_post('depreciation_method') == 'N' ? ceil(100/$class_row['depreciation_rate']) : $class_row['depreciation_rate'];
+			$_POST['depreciation_rate'] = get_post('depreciation_method') == 'N' && $class_row['depreciation_rate'] > 0 ? ceil(100/$class_row['depreciation_rate']) : $class_row['depreciation_rate'];
 		}
 
 		if ($_POST['depreciation_method'] == 'O') {

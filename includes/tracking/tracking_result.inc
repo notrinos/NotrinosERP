@@ -80,6 +80,50 @@ function dimension_parse_uint($value, $max)
 	return $value;
 }
 
+/** Does the current user write thousands with a point (1.250)? @return bool */
+function dimension_user_groups_by_point()
+{
+	global $SysPrefs;
+	return function_exists('user_tho_sep') && isset($SysPrefs->thoseps[user_tho_sep()]) && $SysPrefs->thoseps[user_tho_sep()] === '.';
+}
+
+/**
+ * Split the text of a change box into lines of values, and refuse every line that could mean something else.
+ *
+ * Values stand on one line, separated by spaces, commas or semicolons. An amount typed as 1,250 would fall apart into two
+ * values, and 1.250 would become 1.25 for a user who writes thousands with a point. Such lines, and lines with a missing
+ * or an additional value, are reported instead of being read in part.
+ *
+ * @param mixed $text Text of the box
+ * @param int $min Fewest values of a line
+ * @param int $max Most values of a line
+ * @param int $amount Position of the amount in the line (0 is the first value), or -1
+ * @param array $errors Readable errors, one for each refused line
+ * @return array Values of the accepted lines
+ */
+function dimension_change_lines($text, $min, $max, $amount, &$errors)
+{
+	$rows = array();
+	$errors = array();
+	foreach (preg_split('/\r\n|\n|\r/', is_string($text) ? $text : '') as $index => $line) {
+		$line = rtrim(trim($line), ' ,;');
+		if ($line === '')
+			continue;
+		$values = preg_split('/[\s,;]+/', $line);
+		// A comma right before three digits, in a line that also separates its values otherwise, is a thousands separator.
+		$grouped = preg_match('/\d,\d{3}(?!\d)/', $line) && preg_match('/[\s;]/', $line)
+			|| isset($values[$amount]) && dimension_user_groups_by_point() && preg_match('/^-?\d{1,3}(\.\d{3})+$/D', $values[$amount]);
+		if (count($values) < $min || count($values) > $max)
+			$errors[] = ($min === $max ? sprintf(_('Line %d needs exactly %d values.'), $index + 1, $min) : sprintf(_('Line %d needs %d to %d values.'), $index + 1, $min, $max))
+				.($amount < 0 ? '' : ' '._('Write amounts without a thousands separator, for example 1250.50.'));
+		elseif ($grouped)
+			$errors[] = sprintf(_('Line %d contains a thousands separator. Write the amount without it, for example 1250.50.'), $index + 1);
+		else
+			$rows[] = $values;
+	}
+	return $rows;
+}
+
 /**
  * HTML-escape one text for a Tracking panel or page.
  *

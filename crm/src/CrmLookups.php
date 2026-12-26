@@ -220,20 +220,4 @@ final class CrmLookups
         FROM " . TB_PREF . "crm_campaigns c" . $where . " ORDER BY c.created_date DESC";
         return db_query($sql);
     }
-
-    /**
-     * How many activities there are in each status.
-     *
-     * @return array Activity count by status
-     */
-    public static function countActivitiesPerStatus()
-    {
-        $count_sql = "SELECT status, COUNT(*) as cnt FROM " . TB_PREF . "crm_activities GROUP BY status";
-        $count_res = db_query($count_sql, "Could not count activities");
-        $counts = array();
-        while ($crow = db_fetch($count_res)) {
-            $counts[$crow['status']] = (int)$crow['cnt'];
-        }
-        return $counts;
-    }
 }

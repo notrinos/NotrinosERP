@@ -55,8 +55,9 @@ function rec_checkbox($row) {
 	$hidden = 'last['.$row['id'].']';
 	$value = $row['reconciled'] != '';
 
+	// The bank can clear an item after its period was closed. Only the mark is saved, the ledger entries stay as they are.
 	// save also in hidden field for testing during 'Reconcile'
-	return is_closed_trans($row['type'], $row['trans_no']) ? '--' : checkbox(null, $name, $value, true, _('Reconcile this transaction')).hidden($hidden, $value, false);
+	return checkbox(null, $name, $value, true, _('Reconcile this transaction')).hidden($hidden, $value, false);
 }
 
 function fmt_debit($row) {

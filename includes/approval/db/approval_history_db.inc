@@ -163,6 +163,20 @@ function add_approval_delegation($from_user_id, $to_user_id, $trans_type = null,
 }
 
 /**
+ * SQL condition for delegations (alias d) that are valid today.
+ *
+ * Today is the date of the application, which the delegation page offers and stores. The database server can be in another
+ * time zone and would start or end a delegation hours too early or too late.
+ *
+ * @return string
+ */
+function approval_delegation_valid_today_sql()
+{
+	$today = "'" . date('Y-m-d') . "'";
+	return "d.from_date <= " . $today . " AND (d.to_date IS NULL OR d.to_date >= " . $today . ")";
+}
+
+/**
  * Deactivate a delegation
  *
  * @param int $delegation_id Delegation record ID
@@ -194,8 +208,7 @@ function get_active_delegations_to_user($to_user_id, $trans_type = null, $lock_p
 		LEFT JOIN " . TB_PREF . "users u ON u.id = d.from_user_id
 		WHERE d.to_user_id = " . db_escape($to_user_id) . "
 		AND d.is_active = 1
-		AND d.from_date <= CURDATE()
-		AND (d.to_date IS NULL OR d.to_date >= CURDATE())";
+		AND " . approval_delegation_valid_today_sql();
 
 	if ($trans_type !== null)
 		$sql .= " AND (d.trans_type IS NULL OR d.trans_type = " . db_escape($trans_type) . ")";
@@ -217,10 +230,213 @@ function get_active_delegations_from_user($from_user_id)
 		LEFT JOIN " . TB_PREF . "users u ON u.id = d.to_user_id
 		WHERE d.from_user_id = " . db_escape($from_user_id) . "
 		AND d.is_active = 1
-		AND d.from_date <= CURDATE()
-		AND (d.to_date IS NULL OR d.to_date >= CURDATE())";
+		AND " . approval_delegation_valid_today_sql();
 
 	return db_query($sql, 'could not retrieve delegations from user');
+}
+
+/**
+ * Users whose approval authority a user holds now through delegations.
+ *
+ * Follows the active delegations back to the users who gave them, also over several steps: when A delegates to B and B to C,
+ * C holds the authority of A and of B. A delegation for one transaction type passes on that type only. With a draft, the
+ * delegations of that single request at its current level count as well.
+ *
+ * @param int        $user_id     User who acts
+ * @param int|null   $trans_type  Transaction type, or null for all types
+ * @param array|null $draft       Draft row, to include the delegations of this request
+ * @param bool       $lock_policy Lock current delegation rows in an owning transaction
+ * @return array     List of user_id and trans_type (null = all types)
+ */
+function get_delegated_approval_authorities($user_id, $trans_type = null, $draft = null, $lock_policy = false)
+{
+	$authorities = array();
+	$queue = array(array((int)$user_id, $trans_type === null ? null : (int)$trans_type));
+	$seen = array((int)$user_id.':*' => true);
+	while ($queue) {
+		list($holder, $type) = array_shift($queue);
+		$sources = array();
+		$delegations = get_active_delegations_to_user($holder, $type, $lock_policy);
+		while ($row = db_fetch($delegations))
+			$sources[] = array((int)$row['from_user_id'], $type === null && $row['trans_type'] !== null ? (int)$row['trans_type'] : $type);
+		if ($draft)
+			foreach (get_single_draft_delegators($draft, $holder) as $from_user_id)
+				$sources[] = array($from_user_id, $type);
+		foreach ($sources as $source) {
+			$key = $source[0].':'.($source[1] === null ? '*' : $source[1]);
+			if (isset($seen[$source[0].':*']) || isset($seen[$key]))
+				continue;
+			$seen[$key] = true;
+			$authorities[] = array('user_id' => $source[0], 'trans_type' => $source[1]);
+			$queue[] = $source;
+		}
+	}
+	return $authorities;
+}
+
+/**
+ * Audit text that names the user a single request was delegated to.
+ *
+ * @param int $user_id Delegate
+ * @return string JSON
+ */
+function approval_draft_delegate_snapshot($user_id)
+{
+	return '{"delegate_to":'.(int)$user_id.'}';
+}
+
+/**
+ * Users who delegated one request to a user while it was at its current level.
+ *
+ * @param array $draft   Draft row
+ * @param int   $user_id Delegate
+ * @return int[]
+ */
+function get_single_draft_delegators($draft, $user_id)
+{
+	$sql = "SELECT DISTINCT user_id FROM " . TB_PREF . "approval_actions
+		WHERE draft_id = " . db_escape($draft['id']) . "
+		AND level = " . db_escape($draft['current_level']) . "
+		AND action_type = 'delegate'
+		AND draft_data_snapshot = " . db_escape(approval_draft_delegate_snapshot($user_id));
+	$result = db_query($sql, 'could not retrieve the delegations of a request');
+	$users = array();
+	while ($row = db_fetch($result))
+		$users[] = (int)$row['user_id'];
+	return $users;
+}
+
+/**
+ * Security role of a user.
+ *
+ * @param int  $user_id     User ID
+ * @param bool $lock_policy Lock the current role in an owning transaction
+ * @return int Role ID, 0 when the user does not exist
+ */
+function get_approval_user_role($user_id, $lock_policy = false)
+{
+	$sql = "SELECT role_id FROM " . TB_PREF . "users WHERE id = " . db_escape($user_id);
+	if ($lock_policy) $sql .= ' FOR UPDATE';
+	$row = db_fetch(db_query($sql, 'could not get delegator role'));
+	return $row ? (int)$row['role_id'] : 0;
+}
+
+/**
+ * May a user decide a request with the authority of somebody who delegated to them?
+ *
+ * This is authority only. The maker-checker rule stays with the decision: a backup never approves their own request.
+ *
+ * @param int   $user_id        User who acts
+ * @param array $draft          Draft row with trans_type, id and current_level
+ * @param int[] $approver_roles Roles that decide the current level
+ * @param bool  $lock_policy    Read current delegations and roles inside an owning transaction
+ * @return bool
+ */
+function user_holds_delegated_approval($user_id, $draft, $approver_roles, $lock_policy = false)
+{
+	foreach (get_delegated_approval_authorities($user_id, (int)$draft['trans_type'], $draft, $lock_policy) as $authority)
+		if (in_array(get_approval_user_role($authority['user_id'], $lock_policy), $approver_roles))
+			return true;
+	return false;
+}
+
+/**
+ * SQL condition for the pending requests that a user can decide by role or by delegation.
+ *
+ * A delegation never lists the own request of the user, unless the workflow allows self approval.
+ *
+ * The query must name approval_drafts d and approval_workflows w.
+ *
+ * @param int $user_id User ID
+ * @param int $role_id Role ID of the user
+ * @return string
+ */
+function approval_actionable_drafts_sql($user_id, $role_id)
+{
+	$user_id = (int)$user_id;
+	$authorities = $user_id > 0 ? get_delegated_approval_authorities($user_id) : array();
+	$roles = array('al.role_id = ' . (int)$role_id);
+	$holders = array($user_id);
+	foreach ($authorities as $authority) {
+		$holders[] = $authority['user_id'];
+		$roles[] = '(al.role_id = ' . get_approval_user_role($authority['user_id'])
+			. ($authority['trans_type'] === null ? '' : ' AND d.trans_type = ' . $authority['trans_type'])
+			. ' AND (w.allow_self_approve = 1 OR d.submitted_by <> ' . $user_id . '))';
+	}
+	$sql = "EXISTS (SELECT 1 FROM " . TB_PREF . "approval_levels al
+			WHERE al.workflow_id = d.workflow_id
+			AND al.level = d.current_level
+			AND al.is_active = 1
+			AND (d.loc_code IS NULL OR al.loc_code IS NULL OR al.loc_code = d.loc_code)
+			AND (" . implode(' OR ', $roles) . "))";
+	$single = $user_id > 0 ? get_single_delegated_draft_ids($user_id, array_unique($holders)) : array();
+	return $single ? '(' . $sql . ' OR d.id IN (' . implode(',', $single) . '))' : $sql;
+}
+
+/**
+ * Pending requests that a user can decide because the request itself was delegated.
+ *
+ * @param int   $user_id User ID
+ * @param int[] $holders The user and everybody who delegated to them
+ * @return int[] Draft IDs
+ */
+function get_single_delegated_draft_ids($user_id, $holders)
+{
+	$snapshots = array();
+	foreach ($holders as $holder)
+		$snapshots[] = db_escape(approval_draft_delegate_snapshot($holder));
+	$sql = "SELECT DISTINCT d.id, d.workflow_id, d.trans_type, d.submitted_by, d.current_level, d.loc_code, w.allow_self_approve
+		FROM " . TB_PREF . "approval_drafts d
+		INNER JOIN " . TB_PREF . "approval_workflows w ON w.id = d.workflow_id
+		INNER JOIN " . TB_PREF . "approval_actions a ON a.draft_id = d.id AND a.level = d.current_level
+			AND a.action_type = 'delegate' AND a.draft_data_snapshot IN (" . implode(', ', $snapshots) . ")
+		WHERE d.status = 0";
+	$result = db_query($sql, 'could not retrieve delegated requests');
+	$ids = array();
+	while ($draft = db_fetch($result))
+		if (($draft['allow_self_approve'] || (int)$draft['submitted_by'] !== (int)$user_id)
+			&& user_holds_delegated_approval($user_id, $draft, get_approver_roles_at_level($draft['workflow_id'],
+				$draft['current_level'], $draft['loc_code'])))
+			$ids[] = (int)$draft['id'];
+	return $ids;
+}
+
+/**
+ * Active users who received a standing delegation, directly or over several steps, from a user in one of the given roles.
+ *
+ * @param array $draft       Draft row with trans_type, submitted_by and allow_self_approve
+ * @param int[] $roles       Roles that decide the level
+ * @param bool  $lock_policy Lock current delegation rows in an owning transaction
+ * @return int[]
+ */
+function get_approval_delegates_of_roles($draft, $roles, $lock_policy = false)
+{
+	if (!$roles)
+		return array();
+	$submitter = empty($draft['allow_self_approve']) ? (int)$draft['submitted_by'] : 0;
+	$sql = "SELECT d.from_user_id, d.to_user_id, u.inactive FROM " . TB_PREF . "approval_delegations d
+		INNER JOIN " . TB_PREF . "users f ON f.id = d.from_user_id
+		INNER JOIN " . TB_PREF . "users u ON u.id = d.to_user_id
+		WHERE d.is_active = 1 AND " . approval_delegation_valid_today_sql() . "
+		AND (d.trans_type IS NULL OR d.trans_type = " . db_escape($draft['trans_type']) . ")";
+	$tail = ' ORDER BY d.id' . ($lock_policy ? ' FOR UPDATE' : '');
+	$condition = ' AND f.role_id IN (' . implode(',', array_map('intval', $roles)) . ')';
+	$delegates = $seen = array();
+	do {
+		$result = db_query($sql . $condition . $tail, 'could not retrieve the delegates of approvers');
+		$next = array();
+		while ($row = db_fetch($result)) {
+			$to_user_id = (int)$row['to_user_id'];
+			if (isset($seen[$to_user_id]))
+				continue;
+			$seen[$to_user_id] = true;
+			$next[] = $to_user_id;
+			if (!$row['inactive'] && $to_user_id !== $submitter)
+				$delegates[] = $to_user_id;
+		}
+		$condition = ' AND d.from_user_id IN (' . implode(',', $next) . ')';
+	} while ($next);
+	return $delegates;
 }
 
 // =====================================================

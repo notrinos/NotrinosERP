@@ -298,6 +298,7 @@ function add_grn(&$po, $preserve_approved_intent = false) {
 			return false;
 		}
 	}
+	\Notrinos\Inventory\RegulatedReceipts::record($grn, date2sql($date_), $po->supplier_id, $po->Location);
 
 	if ($clearing_act && $total != 0.0) {
 		$accs = get_supplier_accounts($po->supplier_id);
@@ -660,6 +661,7 @@ function void_grn($grn_batch) {
 
 	// clear the stock move items
 	void_stock_move(ST_SUPPRECEIVE, $grn_batch);
+	\Notrinos\Inventory\RegulatedReceipts::reverse($grn_batch);
 
 	$batch = get_grn_batch($grn_batch);
 	\Notrinos\Warehouse\MaterialPurchaseReceipts::reconcile($batch['purch_order_no']);

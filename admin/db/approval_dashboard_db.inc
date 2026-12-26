@@ -62,6 +62,7 @@ function get_approval_status_counts($filters = array())
  *
  * Returns a SQL string suitable for use with db_pager. Shows drafts
  * that the current user can act on (based on their role and delegations).
+ * The condition stands in the join because db_pager splits a query at its last WHERE.
  *
  * @param int   $user_id   Current user ID
  * @param int   $role_id   Current user's role ID
@@ -76,13 +77,9 @@ function get_sql_for_approval_dashboard($user_id, $role_id, $filters = array())
 			d.submitted_by, w.allow_self_approve, w.name AS workflow_name,
 			u.real_name AS submitted_by_name
 		FROM " . TB_PREF . "approval_drafts d
-		LEFT JOIN " . TB_PREF . "approval_workflows w ON w.id = d.workflow_id
+		INNER JOIN " . TB_PREF . "approval_workflows w ON w.id = d.workflow_id
+			AND " . approval_actionable_drafts_sql($user_id, $role_id) . "
 		LEFT JOIN " . TB_PREF . "users u ON u.id = d.submitted_by
-		INNER JOIN " . TB_PREF . "approval_levels al
-			ON al.workflow_id = d.workflow_id
-			AND al.level = d.current_level
-			AND al.role_id = " . db_escape($role_id) . "
-			AND al.is_active = 1
 		WHERE d.status = " . APPROVAL_STATUS_PENDING . ' AND '.approval_generic_draft_visibility_sql();
 
 	if (!empty($filters['trans_type']))

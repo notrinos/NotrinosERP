@@ -855,13 +855,16 @@ function create_wh_return_from_rma($rma_id, $warehouse_loc_code)
 }
 
 /**
- * Reopen a received RMA when its financial credit is voided. The void and
- * original credit retain their audit records. No receipt quantity is reversed.
+ * Release a return from the credit note that is being voided, so that one new credit can replace it.
+ * The return goes back to where it was before the credit, and its internal notes keep the voided number.
+ *
+ * @param int $credit_no Credit note number
+ * @return bool
  */
-function reopen_warehouse_rma_credit($credit_no)
+function reopen_rma_credit($credit_no)
 {
-	$rows = db_query("SELECT id FROM " . TB_PREF . "sales_rma
-		WHERE credit_note_no = " . (int)$credit_no . " AND wh_return_order_id > 0 AND status = 'refunded'
+	$rows = db_query("SELECT id, wh_return_order_id FROM " . TB_PREF . "sales_rma
+		WHERE credit_note_no = " . (int)$credit_no . " AND status = 'refunded'
 		FOR UPDATE", 'Could not verify the RMA credit being voided');
 	if (!$rows || db_num_rows($rows) > 1)
 		return false;
@@ -869,9 +872,12 @@ function reopen_warehouse_rma_credit($credit_no)
 	if (!$rma)
 		return true;
 	$id = (int)$rma['id'];
-	return sales_dimension_custody_write('sales_rma', $id, array(), function() use ($id) {
-		return db_query("UPDATE " . TB_PREF . "sales_rma SET credit_note_no = 0, status = 'wh_processing'
-			WHERE id = " . $id, 'Could not reopen the warehouse return') ? true : false;
+	$note = "\n" . sprintf(_('Credit note #%d was voided on %s.'), (int)$credit_no, Today());
+	$status = (int)$rma['wh_return_order_id'] > 0 ? 'wh_processing' : 'authorized';
+	return sales_dimension_custody_write('sales_rma', $id, array(), function() use ($id, $note, $status) {
+		return db_query("UPDATE " . TB_PREF . "sales_rma SET credit_note_no = 0, status = '" . $status . "',
+			internal_notes = CONCAT(IFNULL(internal_notes,''), " . db_escape($note) . ")
+			WHERE id = " . $id, 'Could not reopen the return') ? true : false;
 	});
 }
 
