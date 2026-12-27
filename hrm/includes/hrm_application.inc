@@ -18,6 +18,18 @@ class HrmApp extends application {
 		return !pay_ai_001_force_disabled() && !pay_ai_001_company_opted_out();
 	}
 
+	/**
+	 * Access area of a menu entry whose page needs a second right. Without that right nobody can use the page, so the
+	 * entry is left out.
+	 *
+	 * @param string $access Access area of the page
+	 * @param string $also Second access area the page checks
+	 * @return string
+	 */
+	private function access_with($access, $also) {
+		return !isset($_SESSION['wa_current_user']) || user_check_access($also) ? $access : 'SA_DENIED';
+	}
+
 	/** Return the read-only guide to employee management and self service. */
 	function module_user_guide() {
 		$guide = [_('Human Resources'), _('Maintain employee records and use the authorized HR and payroll workflows.'), [
@@ -228,11 +240,11 @@ class HrmApp extends application {
 		if ($people) {
 			$this->add_lapp_function(0, _('Employee Self &Service'), 'hrm/ess/dashboard.php?', 'SA_HRM_ESS_VIEW_SELF', MENU_TRANSACTION);
 			$this->add_lapp_function(0, _('Manager Self Ser&vice'), 'hrm/ess/team.php?', 'SA_HRM_ESS_VIEW_TEAM', MENU_TRANSACTION, MENU_PROFILE_STANDARD);
-			$this->add_lapp_function(0, _('Team &Approvals'), 'hrm/ess/team_approvals.php?', 'SA_HRM_ESS_APPROVE_TEAM', MENU_TRANSACTION, MENU_PROFILE_STANDARD);
-			$this->add_lapp_function(0, _('ESS Dele&gation'), 'hrm/ess/delegation.php?', 'SA_HRM_ESS_MANAGE_PROXY', MENU_TRANSACTION, MENU_PROFILE_ADVANCED);
+			$this->add_lapp_function(0, _('Team &Approvals'), 'hrm/ess/team_approvals.php?', $this->access_with('SA_HRM_ESS_APPROVE_TEAM', 'SA_HRM_ESS_VIEW_TEAM'), MENU_TRANSACTION, MENU_PROFILE_STANDARD);
+			$this->add_lapp_function(0, _('ESS Dele&gation'), 'hrm/ess/delegation.php?', $this->access_with('SA_HRM_ESS_MANAGE_PROXY', 'SA_HRM_ESS_VIEW_SELF'), MENU_TRANSACTION, MENU_PROFILE_ADVANCED);
 			$this->add_lapp_function(0, _('My &Profile Change'),      'hrm/ess/self_profile_change.php?',                 'SA_HRM_ESS_REQUEST_SELF_PROFILE_CHANGE', MENU_TRANSACTION, MENU_PROFILE_ADVANCED);
-			$this->add_lapp_function(0, _('Review Profile &Changes'), 'hrm/ess/self_profile_change_review.php?',          'SA_HRM_APPROVE_ESS_SELF_PROFILE_CHANGE', MENU_TRANSACTION, MENU_PROFILE_ADVANCED);
-			$this->add_lapp_function(0, _('Apply Profile C&hanges'),  'hrm/ess/self_profile_change_apply.php?',           'SA_HRM_EXECUTE_ESS_SELF_PROFILE_CHANGE', MENU_TRANSACTION, MENU_PROFILE_ADVANCED);
+			$this->add_lapp_function(0, _('Review Profile &Changes'), 'hrm/ess/self_profile_change_review.php?', $this->access_with('SA_HRM_APPROVE_ESS_SELF_PROFILE_CHANGE', 'SA_EMPLOYEE'), MENU_TRANSACTION, MENU_PROFILE_ADVANCED);
+			$this->add_lapp_function(0, _('Apply Profile C&hanges'),  'hrm/ess/self_profile_change_apply.php?', $this->access_with('SA_HRM_EXECUTE_ESS_SELF_PROFILE_CHANGE', 'SA_EMPLOYEE'), MENU_TRANSACTION, MENU_PROFILE_ADVANCED);
 		}
 		$this->add_lapp_function(0, _('Attendance S&heet'),         'hrm/transactions/attendance_sheet.php?',              'SA_ATTENDANCE',       MENU_TRANSACTION);
 		$this->add_lapp_function(0, _('&Leave Request'),            'hrm/transactions/leave_request.php?',                 'SA_LEAVEREQUEST',     MENU_TRANSACTION);

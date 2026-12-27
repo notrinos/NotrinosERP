@@ -923,60 +923,27 @@ function payslip_exists_for_period($employee_id, $from_date, $to_date) {
 }
 
 /**
- * Validate if payslip already exists for specific date.
+ * First payslip of an employee that shares a day with a period. Voided payslips do not count.
  *
- * @param string $date
- * @param string $employee
- * @return bool
+ * @param string $employee_id
+ * @param string $from_date SQL or user-format start date
+ * @param string $to_date SQL or user-format end date
+ * @return array|false Number, period and payment state, or false when the period is free
  */
-function payslip_generated_for_date($date, $employee) {
+function get_overlapping_payslip($employee_id, $from_date, $to_date) {
 	$table_name = payslip_header_table();
 	if (!$table_name)
 		return false;
 
-	$sql_date = input_date_to_sql_date($date);
-	if ($sql_date === '')
-		return false;
+	$columns = array();
+	foreach (array('payslip_id', 'from_date', 'to_date', 'status', 'payable_amount', 'net_salary', 'payment_trans_no') as $column)
+		if (payslip_has_column($table_name, $column))
+			$columns[] = '`'.$column.'`';
+	$sql = "SELECT ".implode(', ', $columns)." FROM ".TB_PREF.$table_name." WHERE ".payslip_employee_where($employee_id)
+		." AND ".payslip_period_overlap_condition($table_name, $from_date, $to_date)
+		." AND ".payslip_non_voided_condition($table_name)." ORDER BY from_date, payslip_id LIMIT 1";
 
-	$sql = "SELECT COUNT(*) FROM ".TB_PREF.$table_name." WHERE ".payslip_employee_where($employee)
-		." AND (".db_escape($sql_date)." BETWEEN from_date AND `to_date`)"
-		." AND ".payslip_non_voided_condition($table_name);
-
-	return check_empty_result($sql);
-}
-
-/**
- * Validate if any payslip overlaps the requested period.
- *
- * Any overlap with a non-voided payslip for the same employee is blocked.
- * Overlap is defined as: existing.from_date <= requested.to_date
- *                     AND existing.to_date   >= requested.from_date
- *
- * This replaces the previous logic that only detected full enclosure.
- *
- * @param string $from_date
- * @param string $to_date
- * @param string $employee
- * @return bool
- */
-function payslip_generated_for_period($from_date, $to_date, $employee) {
-	$table_name = payslip_header_table();
-	if (!$table_name)
-		return false;
-
-	$from_sql = input_date_to_sql_date($from_date);
-	$to_sql = input_date_to_sql_date($to_date);
-	if ($from_sql === '' || $to_sql === '')
-		return false;
-
-	// Detect ANY overlap: existing starts before requested ends AND
-	// existing ends after requested starts. This catches partial overlaps,
-	// full enclosures, and edge-to-edge cases.
-	$sql = "SELECT COUNT(*) FROM ".TB_PREF.$table_name." WHERE ".payslip_employee_where($employee)
-		." AND (from_date <= ".db_escape($to_sql)." AND `to_date` >= ".db_escape($from_sql).")"
-		." AND ".payslip_non_voided_condition($table_name);
-
-	return check_empty_result($sql);
+	return db_fetch_assoc(db_query($sql, 'could not check the payslips of the period'));
 }
 
 /**

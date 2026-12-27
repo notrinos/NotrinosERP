@@ -36,6 +36,11 @@ function hrm_ben_001_append_adapter_version($kind,array $x,&$error=null){
 	if($kind==='provider')$p['minimization_sha256']=strtolower($x['minimization_sha256']);
 	$sha=hrm_ben_001_hash($p);
 	begin_transaction();
+	$saved=hrm_ben_001_saved_id($table,$idc,'adapter_sha256',$sha);
+	if($saved>0){
+		commit_transaction();
+		return array($idc=>$saved,'adapter_sha256'=>$sha,'replay'=>true);
+	}
 	if($pred!==null){
 		$q=db_query('SELECT adapter_code,effective_from FROM '.TB_PREF.$table.' WHERE '.$idc.'='.$pred.' LIMIT 2 FOR UPDATE');
 		$old=$q&&db_num_rows($q)===1?db_fetch_assoc($q):false;
@@ -63,7 +68,7 @@ function hrm_ben_001_append_adapter_version($kind,array $x,&$error=null){
 		return false;
 	}
 	commit_transaction();
-	return array($idc=>$id,'adapter_sha256'=>$sha);
+	return array($idc=>$id,'adapter_sha256'=>$sha,'replay'=>false);
 }
 function hrm_ben_001_create_plan($legal_entity_id,$plan_code,&$error=null){
 	$error=null;
@@ -75,6 +80,11 @@ function hrm_ben_001_create_plan($legal_entity_id,$plan_code,&$error=null){
 	}
 	$sha=hrm_ben_001_hash(array('legal_entity_id'=>(int)$legal_entity_id,'plan_code'=>$c));
 	begin_transaction();
+	$saved=hrm_ben_001_saved_id('hrm_ben_plans','plan_id','identity_sha256',$sha);
+	if($saved>0){
+		commit_transaction();
+		return array('plan_id'=>$saved,'identity_sha256'=>$sha,'replay'=>true);
+	}
 	$id=hrm_ben_001_insert_idempotent('hrm_ben_plans','plan_id','identity_sha256',$sha,'INSERT INTO '.TB_PREF.'hrm_ben_plans (legal_entity_id,plan_code,identity_sha256,created_by) VALUES ('
 		.(int)$legal_entity_id.','.db_escape($c).','.db_escape($sha).','.$a.')',$error);
 	if($id===false){
@@ -82,7 +92,7 @@ function hrm_ben_001_create_plan($legal_entity_id,$plan_code,&$error=null){
 		return false;
 	}
 	commit_transaction();
-	return array('plan_id'=>$id,'identity_sha256'=>$sha);
+	return array('plan_id'=>$id,'identity_sha256'=>$sha,'replay'=>false);
 }
 function hrm_ben_001_append_plan_version(array $x,&$error=null){
 	$error=null;
@@ -109,6 +119,11 @@ function hrm_ben_001_append_plan_version(array $x,&$error=null){
 		'predecessor_plan_version_id'=>$pred);
 	$sha=hrm_ben_001_hash($p);
 	begin_transaction();
+	$saved=hrm_ben_001_saved_id('hrm_ben_plan_versions','plan_version_id','version_sha256',$sha);
+	if($saved>0){
+		commit_transaction();
+		return array('plan_version_id'=>$saved,'version_sha256'=>$sha,'replay'=>true);
+	}
 	$q=db_query('SELECT plan_version_id FROM '.TB_PREF.'hrm_ben_plan_versions WHERE plan_id='.$p['plan_id'].' AND effective_from='
 		.db_escape($from).' LIMIT 1 FOR UPDATE');
 	if(!$q||db_num_rows($q)>0){
@@ -143,7 +158,7 @@ function hrm_ben_001_append_plan_version(array $x,&$error=null){
 		return false;
 	}
 	commit_transaction();
-	return array('plan_version_id'=>$id,'version_sha256'=>$sha);
+	return array('plan_version_id'=>$id,'version_sha256'=>$sha,'replay'=>false);
 }
 function hrm_ben_001_resolve_plan_version($plan_id,$as_of,$for_update=false,&$error=null){
 	$error=null;
@@ -195,6 +210,11 @@ function hrm_ben_001_append_eligibility_version(array $x,&$error=null){
 		'rule_payload_json'=>$canon,'rule_artifact_sha256'=>strtolower($x['rule_artifact_sha256']),'predecessor_eligibility_version_id'=>$pred);
 	$sha=hrm_ben_001_hash($p);
 	begin_transaction();
+	$saved=hrm_ben_001_saved_id('hrm_ben_eligibility_versions','eligibility_version_id','eligibility_sha256',$sha);
+	if($saved>0){
+		commit_transaction();
+		return array('eligibility_version_id'=>$saved,'eligibility_sha256'=>$sha,'replay'=>true);
+	}
 	$q=db_query('SELECT eligibility_version_id FROM '.TB_PREF.'hrm_ben_eligibility_versions WHERE plan_version_id='.$p['plan_version_id']
 		.' AND effective_from='.db_escape($from).' LIMIT 1 FOR UPDATE');
 	if(!$q||db_num_rows($q)>0){
@@ -214,7 +234,7 @@ function hrm_ben_001_append_eligibility_version(array $x,&$error=null){
 		return false;
 	}
 	commit_transaction();
-	return array('eligibility_version_id'=>$id,'eligibility_sha256'=>$sha);
+	return array('eligibility_version_id'=>$id,'eligibility_sha256'=>$sha,'replay'=>false);
 }
 function hrm_ben_001_resolve_eligibility(array $scope,$plan_version_id,$as_of,$for_update=false,&$error=null){
 	$error=null;
@@ -262,6 +282,11 @@ function hrm_ben_001_append_window(array $x,&$error=null){
 		'qualifying_basis_code'=>$x['qualifying_basis_code'],'evidence_sha256'=>strtolower($x['evidence_sha256']),'predecessor_window_id'=>$pred);
 	$sha=hrm_ben_001_hash($p);
 	begin_transaction();
+	$saved=hrm_ben_001_saved_id('hrm_ben_enrollment_windows','window_id','window_sha256',$sha);
+	if($saved>0){
+		commit_transaction();
+		return array('window_id'=>$saved,'window_sha256'=>$sha,'replay'=>true);
+	}
 	$sql='INSERT INTO '.TB_PREF.'hrm_ben_enrollment_windows (plan_version_id,window_code,window_start,window_end,'
 		.'qualifying_basis_code,evidence_sha256,predecessor_window_id,window_sha256,created_by) VALUES ('.$p['plan_version_id']
 		.','.db_escape($p['window_code']).','.db_escape($s).','.db_escape($e).','.db_escape($p['qualifying_basis_code']).','.db_escape($p['evidence_sha256'])
@@ -272,6 +297,6 @@ function hrm_ben_001_append_window(array $x,&$error=null){
 		return false;
 	}
 	commit_transaction();
-	return array('window_id'=>$id,'window_sha256'=>$sha);
+	return array('window_id'=>$id,'window_sha256'=>$sha,'replay'=>false);
 }
 ?>

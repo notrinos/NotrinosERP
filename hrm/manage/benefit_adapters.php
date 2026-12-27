@@ -13,7 +13,9 @@ elseif($a==='adapter'){
 		'mapping_sha256'=>trim((string)$_POST['mapping_sha256']),'minimization_sha256'=>trim((string)$_POST['minimization_sha256']),
 		'predecessor_adapter_version_id'=>empty($_POST['predecessor_adapter_version_id'])?null:(int)$_POST['predecessor_adapter_version_id']),
 		$e);
-	$r===false?display_error(_('Adapter version rejected: ').$e):display_notification(_('Immutable adapter contract created.'));
+	$r===false?display_error(_('Adapter version rejected: ').$e):display_notification(sprintf($r['replay']
+		?_('This adapter version is already saved with ID %d. Nothing was added.'):_('Adapter version %d created.'),
+		$r[$kind==='pack'?'pack_adapter_version_id':'provider_adapter_version_id']));
 }
 start_form();
 hidden('_token',ensure_csrf_token());

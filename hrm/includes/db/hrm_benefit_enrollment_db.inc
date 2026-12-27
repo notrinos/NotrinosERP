@@ -430,7 +430,12 @@ function hrm_ben_001_execute_life_event($request_id,&$error=null){
 	$q=db_query('SELECT r.*,t.approval_required FROM '.TB_PREF.'hrm_ben_life_event_requests r INNER JOIN '.TB_PREF.'hrm_ben_life_event_type_versions t ON t.life_event_type_version_id=r.life_event_type_version_id WHERE r.life_event_request_id='
 		.(int)$request_id.' LIMIT 2 FOR UPDATE');
 	$r=$q&&db_num_rows($q)===1?db_fetch_assoc($q):false;
-	if(!$r||$a===(int)$r['requested_by']){
+	if(!$r){
+		cancel_transaction();
+		$error='life_event_request_missing';
+		return false;
+	}
+	if($a===(int)$r['requested_by']){
 		cancel_transaction();
 		$error='distinct_life_event_executor_required';
 		return false;

@@ -179,12 +179,20 @@ function append_hrm_establishment_writer_audit($action, $establishment_id, $lega
     ));
 }
 
-function add_hrm_establishment($code, $name)
+/**
+ * Add one Establishment of the default legal entity.
+ *
+ * @param string $code
+ * @param string $name
+ * @param string $status active or inactive
+ * @return int|false New id, or false when it was refused
+ */
+function add_hrm_establishment($code, $name, $status = 'active')
 {
     global $path_to_root;
     if (!hrm_establishment_writer_authorized() || !hrm_establishment_table_ready())
         return false;
-    $identity = normalize_hrm_establishment_identity($code, $name, 'active');
+    $identity = normalize_hrm_establishment_identity($code, $name, $status);
     if ($identity === false)
         return false;
     if (!function_exists('get_hrm_default_legal_entity_binding_id'))
@@ -200,7 +208,7 @@ function add_hrm_establishment($code, $name)
     $actor = current_user_id_or_zero();
     $sql = "INSERT INTO ".TB_PREF."hrm_establishments (legal_entity_id,establishment_code,establishment_name,establishment_status,"
         ."reference_quality,source,created_by) VALUES (".(int)$legal_entity_id.",".db_escape($identity['establishment_code']).",".db_escape($identity['establishment_name'])
-        .",'active','greenfield_explicit_admin_input','hrm_establishment_admin',".$actor.")";
+        .",".db_escape($identity['establishment_status']).",'greenfield_explicit_admin_input','hrm_establishment_admin',".$actor.")";
     $result = db_query($sql, 'could not create HRM Establishment');
     $establishment_id = $result ? (int)db_insert_id() : 0;
     if ($result && $establishment_id > 0)

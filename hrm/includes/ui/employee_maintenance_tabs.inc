@@ -114,7 +114,7 @@ function tab_personal($employee_id, $new_employee, array $entry_values = array()
 			."<a href='".htmlspecialchars($identifier_request_url, ENT_QUOTES, 'UTF-8')."'>"
 			.escape_employee_restricted_display(_('Submit identifier verification request'))."</a> | "
 			."<a href='".htmlspecialchars($identifier_evidence_url, ENT_QUOTES, 'UTF-8')."'>"
-			.escape_employee_restricted_display(_('Register verification evidence'))."</a> | "
+			.escape_employee_restricted_display(_('Register identifier verification evidence'))."</a> | "
 			."<a href='".htmlspecialchars($identifier_promotion_url, ENT_QUOTES, 'UTF-8')."'>"
 			.escape_employee_restricted_display(_('Promote verified identifier'))."</a>"
 		);
@@ -185,7 +185,7 @@ function tab_personal($employee_id, $new_employee, array $entry_values = array()
 			."<a href='".htmlspecialchars($bank_verification_request_url, ENT_QUOTES, 'UTF-8')."'>"
 			.escape_employee_restricted_display(_('Submit bank verification request'))."</a> | "
 			."<a href='".htmlspecialchars($bank_verification_evidence_url, ENT_QUOTES, 'UTF-8')."'>"
-			.escape_employee_restricted_display(_('Register verification evidence'))."</a> | "
+			.escape_employee_restricted_display(_('Register bank verification evidence'))."</a> | "
 			."<a href='".htmlspecialchars($bank_verification_promotion_url, ENT_QUOTES, 'UTF-8')."'>"
 			.escape_employee_restricted_display(_('Promote verified bank account'))."</a>"
 		);

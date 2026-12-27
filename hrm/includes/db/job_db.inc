@@ -184,12 +184,20 @@ function append_hrm_job_writer_audit($action, $job_id, $legal_entity_id, $change
     ));
 }
 
-function add_hrm_job($code, $name)
+/**
+ * Add one Job of the default legal entity.
+ *
+ * @param string $code
+ * @param string $name
+ * @param string $status active or inactive
+ * @return int|false New id, or false when it was refused
+ */
+function add_hrm_job($code, $name, $status = 'active')
 {
     global $path_to_root;
     if (!hrm_job_writer_authorized() || !hrm_job_table_ready())
         return false;
-    $identity = normalize_hrm_job_identity($code, $name, 'active');
+    $identity = normalize_hrm_job_identity($code, $name, $status);
     if ($identity === false)
         return false;
     if (!function_exists('get_hrm_default_legal_entity_binding_id'))
@@ -205,7 +213,7 @@ function add_hrm_job($code, $name)
     $actor = current_user_id_or_zero();
     $sql = "INSERT INTO ".TB_PREF."hrm_jobs (legal_entity_id,job_code,job_name,job_status,reference_quality,source,created_by) VALUES ("
         .(int)$legal_entity_id.",".db_escape($identity['job_code']).",".db_escape($identity['job_name'])
-        .",'active','greenfield_explicit_admin_input','hrm_job_admin',".$actor.")";
+        .",".db_escape($identity['job_status']).",'greenfield_explicit_admin_input','hrm_job_admin',".$actor.")";
     $result = db_query($sql, 'could not create HRM Job');
     $job_id = $result ? (int)db_insert_id() : 0;
     if ($result && $job_id > 0)

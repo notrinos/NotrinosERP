@@ -157,6 +157,11 @@ if ($Mode == 'Edit') {
     $Mode = 'RESET';
 }
 
+if (list_updated('filter_status')) {
+    unset($_POST['request_id']); // The open request belongs to the previous list.
+    $Ajax->activate('_page_body');
+}
+
 $filter_status = get_post('filter_status', '0');
 
 $leave_approval_history_as_of = hrm_person_worker_utc_now();

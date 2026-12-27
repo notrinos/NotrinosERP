@@ -9,7 +9,8 @@ elseif($a==='enroll'){
 		'window_id'=>(int)$_POST['window_id'],'enrollment_state'=>(string)$_POST['enrollment_state'],'qualifying_basis_code'=>trim((string)$_POST['qualifying_basis_code']),
 		'election_evidence_sha256'=>trim((string)$_POST['election_evidence_sha256']),'predecessor_enrollment_id'=>empty($_POST['predecessor_enrollment_id'])?null:(int)$_POST['predecessor_enrollment_id'],
 		'idempotency_key'=>trim((string)$_POST['idempotency_key'])),$e);
-	$r===false?display_error(_('Enrollment rejected: ').$e):display_notification(_('Enrollment evidence recorded: ').$r['enrollment_sha256']);
+	$r===false?display_error(_('Enrollment rejected: ').$e):display_notification(sprintf(_('Enrollment %d recorded: %s'),
+		$r['enrollment_id'],$r['enrollment_sha256']));
 }
 elseif($a==='consent'){
 	$e=null;
@@ -18,7 +19,8 @@ elseif($a==='consent'){
 		'effective_from'=>is_date($_POST['consent_from'])?date2sql($_POST['consent_from']):'','effective_to'=>empty($_POST['consent_to'])?null:(is_date($_POST['consent_to'])?date2sql($_POST['consent_to']):'invalid'),
 		'evidence_sha256'=>trim((string)$_POST['consent_evidence_sha256']),'predecessor_consent_id'=>empty($_POST['predecessor_consent_id'])?null:(int)$_POST['predecessor_consent_id']),
 		$e);
-	$r===false?display_error(_('Consent rejected: ').$e):display_notification(_('Consent evidence recorded: ').$r['consent_sha256']);
+	$r===false?display_error(_('Consent rejected: ').$e):display_notification(sprintf(_('Consent %d recorded: %s'),$r['consent_id'],
+		$r['consent_sha256']));
 }
 elseif($a==='dependant'){
 	$e=null;

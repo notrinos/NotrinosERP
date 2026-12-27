@@ -247,12 +247,22 @@ function append_hrm_work_location_writer_audit($action, $work_location_id, $lega
     ));
 }
 
-function add_hrm_work_location($code, $name, $establishment_id = null, $establishment_explicit = false)
+/**
+ * Add one Work Location of the default legal entity.
+ *
+ * @param string $code
+ * @param string $name
+ * @param int|string|null $establishment_id Establishment, used only when $establishment_explicit is true
+ * @param bool $establishment_explicit Whether the caller chose the Establishment
+ * @param string $status active or inactive
+ * @return int|false New id, or false when it was refused
+ */
+function add_hrm_work_location($code, $name, $establishment_id = null, $establishment_explicit = false, $status = 'active')
 {
     global $path_to_root;
     if (!hrm_work_location_writer_authorized() || !hrm_work_location_table_ready())
         return false;
-    $identity = normalize_hrm_work_location_identity($code, $name, 'active');
+    $identity = normalize_hrm_work_location_identity($code, $name, $status);
     if ($identity === false)
         return false;
     if ($establishment_explicit && !hrm_work_location_establishment_column_ready())
@@ -289,7 +299,7 @@ function add_hrm_work_location($code, $name, $establishment_id = null, $establis
         ? ','.($target_establishment_id === null ? 'NULL' : (int)$target_establishment_id) : '';
     $sql = "INSERT INTO ".TB_PREF."hrm_work_locations (legal_entity_id".$establishment_column.",work_location_code,work_location_name,work_location_status,"
         ."reference_quality,source,created_by) VALUES (".(int)$legal_entity_id.$establishment_value.",".db_escape($identity['work_location_code']).",".db_escape($identity['work_location_name'])
-        .",'active','greenfield_explicit_admin_input','hrm_work_location_admin',".$actor.")";
+        .",".db_escape($identity['work_location_status']).",'greenfield_explicit_admin_input','hrm_work_location_admin',".$actor.")";
     $result = db_query($sql, 'could not create HRM Work Location');
     $work_location_id = $result ? (int)db_insert_id() : 0;
     if ($result && $work_location_id > 0)

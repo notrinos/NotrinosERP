@@ -36,7 +36,7 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
             display_error(_('The Job update was denied or could not be audited. No changes were committed.'));
         $Mode = 'RESET';
     } else {
-        $created = add_hrm_job($identity['job_code'], $identity['job_name']);
+        $created = add_hrm_job($identity['job_code'], $identity['job_name'], $identity['job_status']);
         if ($created !== false)
             display_notification(_('New Job has been added.'));
         else

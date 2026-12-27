@@ -4,7 +4,8 @@ $page_security='SA_HRM_MANAGE_BENEFITS';$path_to_root='../..';include($path_to_r
 page(_($help_context = 'Optional Benefits Governance'));
 $a=isset($_POST['ben_action'])?(string)$_POST['ben_action']:'';
 if($a!==''&&!check_csrf_token())display_error(_('Invalid CSRF token.'));
-elseif($a==='plan'){$e=null;$r=hrm_ben_001_create_plan((int)$_POST['legal_entity_id'],trim((string)$_POST['plan_code']),$e);$r===false?display_error(_('Plan rejected: ').$e):display_notification(_('Plan identity created: ').$r['plan_id']);}
+elseif($a==='plan'){$e=null;$r=hrm_ben_001_create_plan((int)$_POST['legal_entity_id'],trim((string)$_POST['plan_code']),$e);$r===false?display_error(_('Plan rejected: ').$e):display_notification(sprintf($r['replay']
+	?_('This plan already exists with ID %d. Nothing was added.'):_('Plan %d created.'),$r['plan_id']));}
 elseif($a==='version'){
 	$e=null;
 	$r=hrm_ben_001_append_plan_version(array('plan_id'=>(int)$_POST['plan_id'],'version_token'=>trim((string)$_POST['version_token']),
@@ -13,7 +14,8 @@ elseif($a==='version'){
 		'pack_adapter_version_id'=>empty($_POST['pack_adapter_version_id'])?null:(int)$_POST['pack_adapter_version_id'],'provider_adapter_version_id'=>empty($_POST['provider_adapter_version_id'])?null:(int)$_POST['provider_adapter_version_id'],
 		'source_evidence_sha256'=>trim((string)$_POST['source_evidence_sha256']),'predecessor_plan_version_id'=>empty($_POST['predecessor_plan_version_id'])?null:(int)$_POST['predecessor_plan_version_id']),
 		$e);
-	$r===false?display_error(_('Plan version rejected: ').$e):display_notification(_('Immutable plan version created: ').$r['version_sha256']);
+	$r===false?display_error(_('Plan version rejected: ').$e):display_notification(sprintf($r['replay']
+		?_('This plan version is already saved with ID %d. Nothing was added.'):_('Plan version %d created: %s'),$r['plan_version_id'],$r['version_sha256']));
 }
 elseif($a==='eligibility'){
 	$e=null;
@@ -22,8 +24,9 @@ elseif($a==='eligibility'){
 		'resolver_code'=>'scope_match_v1','rule_payload_json'=>(string)$_POST['rule_payload_json'],'rule_artifact_sha256'=>trim((string)$_POST['rule_artifact_sha256']),
 		'predecessor_eligibility_version_id'=>empty($_POST['predecessor_eligibility_version_id'])?null:(int)$_POST['predecessor_eligibility_version_id']),
 		$e);
-	$r===false?display_error(_('Eligibility version rejected: ').$e):display_notification(_('Eligibility version created: ')
-		.$r['eligibility_sha256']);
+	$r===false?display_error(_('Eligibility version rejected: ').$e):display_notification(sprintf($r['replay']
+		?_('This eligibility version is already saved with ID %d. Nothing was added.'):_('Eligibility version %d created: %s'),
+		$r['eligibility_version_id'],$r['eligibility_sha256']));
 }
 elseif($a==='window'){
 	$e=null;
@@ -31,7 +34,8 @@ elseif($a==='window'){
 		'window_start'=>is_date($_POST['window_start'])?date2sql($_POST['window_start']):'','window_end'=>is_date($_POST['window_end'])?date2sql($_POST['window_end']):'',
 		'qualifying_basis_code'=>trim((string)$_POST['qualifying_basis_code']),'evidence_sha256'=>trim((string)$_POST['evidence_sha256']),
 		'predecessor_window_id'=>empty($_POST['predecessor_window_id'])?null:(int)$_POST['predecessor_window_id']),$e);
-	$r===false?display_error(_('Enrollment window rejected: ').$e):display_notification(_('Enrollment window created: ').$r['window_sha256']);
+	$r===false?display_error(_('Enrollment window rejected: ').$e):display_notification(sprintf($r['replay']
+		?_('This enrollment window is already saved with ID %d. Nothing was added.'):_('Enrollment window %d created: %s'),$r['window_id'],$r['window_sha256']));
 }
 start_form();hidden('_token',ensure_csrf_token());hidden('ben_action','plan');start_table(TABLESTYLE2);text_row_ex(_('Legal Entity ID:'),'legal_entity_id',12,12);text_row_ex(_('Plan Code:'),'plan_code',36,64);end_table(1);submit_center('plan_submit',_('Create Plan Identity'));end_form();
 start_form();

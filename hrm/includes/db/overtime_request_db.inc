@@ -162,6 +162,33 @@ function set_overtime_request_status(
 }
 
 /**
+ * What to correct before an overtime request can be approved.
+ *
+ * @param string|null $code Reason code of the attendance guard or of the overtime receipt
+ * @return string Empty when the user cannot correct it
+ */
+function overtime_approval_refusal_text($code) {
+    switch ((string)$code) {
+        case 'deny_payroll_locked':
+            return _('This day already belongs to a payslip of the employee. Overtime for it can no longer be approved.');
+        case 'deny_suspended_day_mutation':
+            return _('The employee is suspended on this day.');
+        case 'deny_employee_projection_inactive_or_released':
+            return _('The employee is inactive or has left the company.');
+        case 'legacy_employee_assignment_ambiguous_or_missing':
+        case 'assignment_scope_ambiguous_or_missing':
+        case 'assignment_scope_incomplete':
+            return _('The employee needs exactly one complete employment and assignment on this day. Ask HR to check them.');
+        case 'payroll_relationship_ambiguous_or_missing':
+        case 'payroll_relationship_scope_mismatch':
+            return _('The employee has no matching payroll relationship on this day. Ask HR to set it up, then approve again.');
+        case 'request_quantity_not_exact_minute':
+            return _('The requested hours are not whole minutes. The request needs corrected hours.');
+    }
+    return '';
+}
+
+/**
  * Approve an overtime request under HRM-TIM-002 custody.
  *
  * Request approval is authorization evidence only. It MUST NOT create worked
@@ -169,9 +196,14 @@ function set_overtime_request_status(
  * input. Actual worked/approved time remains HRM-TIM-001 custody and is
  * qualified separately under an explicit governed policy.
  *
+ * @param int $request_id
+ * @param string $approved_by
+ * @param string $refusal Set to the reason when the user can act on it, otherwise empty
+ * @return bool
  */
-function approve_overtime_request($request_id, $approved_by='') {
+function approve_overtime_request($request_id, $approved_by='', &$refusal='') {
     global $path_to_root, $transaction_level;
+    $refusal = '';
     if (empty($transaction_level))
         return false;
     if (!function_exists('get_hrm_lifecycle_attendance_mutation_guard_for_update'))
@@ -192,8 +224,10 @@ function approve_overtime_request($request_id, $approved_by='') {
     // TIM-002 no longer mutates attendance as a side effect of request approval.
     $guard = get_hrm_lifecycle_attendance_mutation_guard_for_update(
         $request['employee_id'], $request['date'], 'attendance_write');
-    if (!is_array($guard) || !isset($guard['can_mutate']) || $guard['can_mutate'] !== true)
+    if (!is_array($guard) || !isset($guard['can_mutate']) || $guard['can_mutate'] !== true) {
+        $refusal = overtime_approval_refusal_text(is_array($guard) && isset($guard['decision']) ? $guard['decision'] : '');
         return false;
+    }
 
     $draft_id = isset($GLOBALS['hrm_tim_002_overtime_approval_draft_id'])
         ? (int)$GLOBALS['hrm_tim_002_overtime_approval_draft_id'] : null;
@@ -204,8 +238,10 @@ function approve_overtime_request($request_id, $approved_by='') {
         $draft_id,
         $tim2_error
     );
-    if ($receipt === false)
+    if ($receipt === false) {
+        $refusal = overtime_approval_refusal_text($tim2_error);
         return false;
+    }
 
     return set_overtime_request_status($request_id, 1, $approved_by, 0);
 }

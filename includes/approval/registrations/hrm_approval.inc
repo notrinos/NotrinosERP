@@ -1102,9 +1102,15 @@ function execute_approved_overtime_request($draft_data, $reserved_trans_no, $dra
         cancel_transaction(); return false;
     }
     $GLOBALS['hrm_tim_002_overtime_approval_draft_id'] = (int)$draft_id;
-    $ok = approve_overtime_request($request_id, 'approval_system');
+    $refusal = '';
+    $ok = approve_overtime_request($request_id, 'approval_system', $refusal);
     unset($GLOBALS['hrm_tim_002_overtime_approval_draft_id']);
-    if (!$ok) { cancel_transaction(); return false; }
+    if (!$ok) {
+        cancel_transaction();
+        if ($refusal !== '')
+            display_error($refusal);
+        return false;
+    }
     $request_after = get_overtime_request_for_update($request_id);
     $receipt_after = hrm_tim_002_get_overtime_request_receipt($request_id, true);
     if (!$request_after || (int)$request_after['status'] !== 1 || !$receipt_after
@@ -1307,6 +1313,17 @@ function cancel_overtime_request_draft($draft_data, $draft_id, $comments)
 }
 
 /**
+ * What to set up before an overtime request can be sent for approval.
+ *
+ * @param array $result Answer of the approval workflow
+ * @return string Starts with a space, or is empty when the user cannot correct it
+ */
+function overtime_submission_refusal_text($result) {
+	return isset($result['status']) && $result['status'] === 'no_approvers'
+		? ' '._('Nobody can approve it. Check the approver role in Approval Workflow Rules and the users of that role.') : '';
+}
+
+/**
  * Create an overtime request and send it for approval, or approve it at once when no approval is required.
  *
  * The caller owns the transaction, commits it when 'ok' is true and cancels it otherwise.
@@ -1316,7 +1333,7 @@ function cancel_overtime_request_draft($draft_data, $draft_id, $comments)
  * @param string $date Date (user date format)
  * @param float $hours Requested hours
  * @param string $reason Reason, as plain text
- * @return array 'ok' (bool), 'message' (string) and 'request_id' (int)
+ * @return array 'ok' (bool), 'message' (string) and 'request_id' (int); 'reason' when a setting is missing
  */
 function submit_new_overtime_request($employee_id, $overtime_id, $date, $hours, $reason) {
 	$request_id = add_overtime_request($employee_id, $overtime_id, $date, $hours, $reason);
@@ -1351,7 +1368,8 @@ function submit_new_overtime_request($employee_id, $overtime_id, $date, $hours, 
 		return array('ok' => true, 'request_id' => $request_id, 'message' => sprintf(
 			_('Overtime request has been submitted for approval. Draft #%d, Reference: %s'), $result['draft_id'], $result['reference']));
 
-	return array('ok' => false, 'request_id' => 0, 'message' => _('Overtime approval submission failed. No overtime request was created.'));
+	return array('ok' => false, 'request_id' => 0, 'message' => _('Overtime approval submission failed. No overtime request was created.')
+		.overtime_submission_refusal_text($result), 'reason' => overtime_submission_refusal_text($result));
 }
 
 /**
@@ -1403,7 +1421,8 @@ function revise_pending_overtime_request($request_id, $overtime_id, $date, $hour
 	$result = submit_new_overtime_request($request['employee_id'], $overtime_id, $date, $hours, $reason);
 	if (!$result['ok']) {
 		cancel_transaction();
-		return array('ok' => false, 'message' => _('The changed overtime request could not be sent for approval. The original request still waits for approval.'));
+		return array('ok' => false, 'message' => _('The changed overtime request could not be sent for approval. The original request still waits for approval.')
+			.(isset($result['reason']) ? $result['reason'] : ''));
 	}
 	commit_transaction();
 	return array('ok' => true, 'message' => sprintf(_('Overtime request #%d was cancelled and replaced by #%d.'), $request_id, $result['request_id'])
@@ -1518,7 +1537,8 @@ function reconcile_pending_overtime_request_approval($request_id)
 		cancel_transaction();
 		return array(
 			'status' => 'error',
-			'message' => _('The overtime approval could not be recovered. No changes were committed.'),
+			'message' => _('The overtime approval could not be recovered. No changes were committed.')
+				.overtime_submission_refusal_text($result),
 		);
 	}
 

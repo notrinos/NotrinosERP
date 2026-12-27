@@ -20,6 +20,21 @@ function hrm_ben_001_insert_idempotent($table,$id,$sha_col,$sha,$sql,&$error){
 	}
 	return (int)db_insert_id();
 }
+/**
+ * Id of a row saved before with the same content. A repeated submission returns that row instead of being refused as a
+ * conflict with itself. Runs inside the caller's transaction.
+ *
+ * @param string $table Table name without prefix
+ * @param string $id Id column
+ * @param string $sha_col Digest column
+ * @param string $sha Digest of the submitted content
+ * @return int Id, or 0 when nothing with this content is saved
+ */
+function hrm_ben_001_saved_id($table,$id,$sha_col,$sha){
+	$q=db_query('SELECT '.$id.' FROM '.TB_PREF.$table.' WHERE '.$sha_col.'='.db_escape($sha).' LIMIT 1 FOR UPDATE');
+	$r=$q?db_fetch_assoc($q):false;
+	return $r?(int)$r[$id]:0;
+}
 function hrm_ben_001_resolve_assignment_scope($assignment_id,$as_of,$for_update=false,&$error=null){
 	$s=hrm_tim_001_resolve_assignment_scope($assignment_id,$as_of,$for_update,$error);
 	if($s===false)return false;

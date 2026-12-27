@@ -158,24 +158,17 @@ function validate_payslip_generation() {
 		set_focus('to_date');
 		return false;
 	}
-	if(payslip_generated_for_date($_POST['from_date'], $_POST['employee_id'])) {
-		display_error(_('Selected date has already paid for this person'));
-		set_focus('from_date');
-		return false;
-	}
-	if(payslip_generated_for_date($_POST['to_date'], $_POST['employee_id'])) {
-		display_error(_('Selected date has already paid for this person'));
-		set_focus('to_date');
-		return false;
-	}
-	if(payslip_generated_for_period($_POST['from_date'], $_POST['to_date'], $_POST['employee_id'])) {
-		display_error(_('Selected period contains a period that has already been paid for this person'));
-		set_focus('from_date');
-		return false;
-	}
 	if(date_comp($_POST['from_date'], $_POST['to_date']) > 0) {
 		display_error(_('End date cannot be before the start date'));
 		set_focus('from_date');
+		return false;
+	}
+	$existing = get_overlapping_payslip($_POST['employee_id'], $_POST['from_date'], $_POST['to_date']);
+	if($existing) {
+		display_error(sprintf(_('This employee already has payslip #%d for %s to %s. Payment status: %s. Choose a period that does not include these days.'),
+			$existing['payslip_id'], sql2date($existing['from_date']), sql2date($existing['to_date']), payslip_payment_status_label($existing)));
+		// The start date is wrong when that payslip already covers it, otherwise the end date reaches into it.
+		set_focus($existing['from_date'] <= date2sql($_POST['from_date']) ? 'from_date' : 'to_date');
 		return false;
 	}
 	if(date_comp($_POST['from_date'], Today()) > 0) {

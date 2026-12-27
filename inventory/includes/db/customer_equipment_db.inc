@@ -26,10 +26,12 @@
 /**
  * Get customer equipment summary (counts by warranty status).
  *
- * @param int $customer_id Customer debtor_no
- * @return array ['total', 'active_warranty', 'expired_warranty', 'expiring_soon', 'not_started', 'no_warranty', 'open_claims']
+ * @param int  $customer_id Customer debtor_no
+ * @param bool $with_claims Count the open warranty claims as well
+ * @return array ['total', 'active_warranty', 'expired_warranty', 'expiring_soon', 'not_started', 'no_warranty', 'open_claims'],
+ *   'open_claims' is null when the claims are not counted
  */
-function get_customer_equipment_summary($customer_id)
+function get_customer_equipment_summary($customer_id, $with_claims = true)
 {
 	$today = date('Y-m-d');
 	$soon = date('Y-m-d', strtotime('+30 days'));
@@ -48,12 +50,15 @@ function get_customer_equipment_summary($customer_id)
 	$result = db_query($sql, 'could not get customer equipment summary');
 	$row = db_fetch($result);
 
-	// Count open warranty claims
-	$sql2 = "SELECT COUNT(*) FROM " . TB_PREF . "warranty_claims
-		WHERE customer_id = " . (int)$customer_id
-		. " AND status NOT IN ('closed', 'rejected')";
-	$result2 = db_query($sql2, 'could not count open warranty claims');
-	$row2 = db_fetch_row($result2);
+	$open_claims = null;
+	if ($with_claims) {
+		$sql2 = "SELECT COUNT(*) FROM " . TB_PREF . "warranty_claims
+			WHERE customer_id = " . (int)$customer_id
+			. " AND status NOT IN ('closed', 'rejected')";
+		$result2 = db_query($sql2, 'could not count open warranty claims');
+		$row2 = db_fetch_row($result2);
+		$open_claims = (int)$row2[0];
+	}
 
 	return array(
 		'total'            => (int)$row['total'],
@@ -62,7 +67,7 @@ function get_customer_equipment_summary($customer_id)
 		'expiring_soon'    => (int)$row['expiring_soon'],
 		'not_started'      => (int)$row['not_started'],
 		'no_warranty'      => (int)$row['no_warranty'],
-		'open_claims'      => (int)$row2[0],
+		'open_claims'      => $open_claims,
 	);
 }
 
@@ -158,13 +163,18 @@ function get_batch_specific_cost($batch_id)
  * @param string $stock_id       Item filter
  * @param string $warranty_filter all, active, not_started, expiring_soon or expired
  * @param string $status_filter  Serial status filter
+ * @param bool   $with_claims    Count the warranty claims of each unit
  * @return string SQL query
  */
 function get_sql_for_customer_equipment($customer_id, $stock_id = '', $warranty_filter = 'all',
-	$status_filter = '')
+	$status_filter = '', $with_claims = true)
 {
 	$today = date('Y-m-d');
 	$soon = date('Y-m-d', strtotime('+30 days'));
+
+	$claim_count = !$with_claims ? '' : "(SELECT COUNT(*) FROM " . TB_PREF . "warranty_claims wc
+			 WHERE wc.serial_id = sn.id AND wc.customer_id = " . (int)$customer_id . "
+			) AS claim_count,";
 
 	// The list shows and sorts its columns in the order of these fields. Fields without a column follow at the end.
 	$sql = "SELECT sn.serial_no, sb.batch_no, sn.stock_id, sm.description AS item_description, sn.status,
@@ -177,9 +187,7 @@ function get_sql_for_customer_equipment($customer_id, $stock_id = '', $warranty_
 				ELSE 'active'
 			END AS warranty_status,
 			DATEDIFF(sn.warranty_end, ".db_escape($today).") AS warranty_days_remaining,
-			(SELECT COUNT(*) FROM " . TB_PREF . "warranty_claims wc
-			 WHERE wc.serial_id = sn.id AND wc.customer_id = " . (int)$customer_id . "
-			) AS claim_count,
+			$claim_count
 			sn.id, sn.batch_id, sm.units, sn.loc_code, sn.warranty_type, sn.purchase_cost, sn.actual_cost
 		FROM " . TB_PREF . "serial_numbers sn
 		LEFT JOIN " . TB_PREF . "stock_master sm ON sn.stock_id = sm.stock_id

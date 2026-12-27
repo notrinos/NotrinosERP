@@ -60,7 +60,8 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
             display_error(_('The Work Location update or Establishment relationship was denied or could not be audited. No changes were committed.'));
         $Mode = 'RESET';
     } else {
-        $created = add_hrm_work_location($identity['work_location_code'], $identity['work_location_name'], $establishment_id, true);
+        $created = add_hrm_work_location($identity['work_location_code'], $identity['work_location_name'],
+            $establishment_id, true, $identity['work_location_status']);
         if ($created !== false)
             display_notification(_('New Work Location has been added.'));
         else

@@ -39,7 +39,7 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
             display_error(_('The Establishment update was denied or could not be audited. No changes were committed.'));
         $Mode = 'RESET';
     } else {
-        $created = add_hrm_establishment($identity['establishment_code'], $identity['establishment_name']);
+        $created = add_hrm_establishment($identity['establishment_code'], $identity['establishment_name'], $identity['establishment_status']);
         if ($created !== false)
             display_notification(_('New Establishment has been added.'));
         else

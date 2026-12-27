@@ -14,7 +14,7 @@
  * Customer Equipment Register — View all serialized items delivered to a customer,
  * with warranty status, claim history, and quick links to warranty claims and lifecycle.
  *
- * Access: SA_CUSTOMER_EQUIPMENT
+ * Access: SA_CUSTOMER_EQUIPMENT. Warranty claims are shown only with SA_WARRANTY as well.
  * URL params: ?customer_id=N (optional pre-select)
  */
 $page_security = 'SA_CUSTOMER_EQUIPMENT';
@@ -103,7 +103,8 @@ $customer_id = get_post('customer_id', 0);
 
 if ($customer_id && $customer_id != '' && $customer_id != ALL_TEXT) {
 
-	$summary = get_customer_equipment_summary($customer_id);
+	$show_claims = can_open_claims();
+	$summary = get_customer_equipment_summary($customer_id, $show_claims);
 
 	div_start('summary_cards');
 	echo "<div style='display:flex; flex-wrap:wrap; gap:10px; margin:10px 0;'>";
@@ -114,7 +115,8 @@ if ($customer_id && $customer_id != '' && $customer_id != ALL_TEXT) {
 	display_summary_card(_('Expired'), $summary['expired_warranty'], '#dc3545');
 	display_summary_card(_('Not Started'), $summary['not_started'], '#0d6efd');
 	display_summary_card(_('No Warranty'), $summary['no_warranty'], '#6c757d');
-	display_summary_card(_('Open Claims'), $summary['open_claims'], '#fd7e14');
+	if ($show_claims)
+		display_summary_card(_('Open Claims'), $summary['open_claims'], '#fd7e14');
 
 	echo "</div>";
 	div_end();
@@ -126,7 +128,8 @@ if ($customer_id && $customer_id != '' && $customer_id != ALL_TEXT) {
 		$customer_id,
 		get_post('stock_id', ''),
 		get_post('warranty_filter', 'all'),
-		get_post('status_filter', '')
+		get_post('status_filter', ''),
+		$show_claims
 	);
 
 	$cols = array(
@@ -141,10 +144,12 @@ if ($customer_id && $customer_id != '' && $customer_id != ALL_TEXT) {
 		_('Warranty End')   => array('name' => 'warranty_end', 'type' => 'date'),
 		_('Warranty')   => array('fun' => 'fmt_warranty_badge'),
 		_('Days Left')  => array('fun' => 'fmt_warranty_days', 'align' => 'right'),
-		_('Claims')     => array('fun' => 'fmt_claim_count', 'align' => 'center'),
-		array('insert' => true, 'fun' => 'fmt_warranty_claim_link'),
-		array('insert' => true, 'fun' => 'fmt_lifecycle_link'),
 	);
+	if ($show_claims) {
+		$cols[_('Claims')] = array('fun' => 'fmt_claim_count', 'align' => 'center');
+		$cols[] = array('insert' => true, 'fun' => 'fmt_warranty_claim_link');
+	}
+	$cols[] = array('insert' => true, 'fun' => 'fmt_lifecycle_link');
 
 	$table =& new_db_pager('equipment_tbl', $sql, $cols);
 	$table->width = '95%';
@@ -153,35 +158,37 @@ if ($customer_id && $customer_id != '' && $customer_id != ALL_TEXT) {
 	//----------------------------------------------------------------------
 	// Warranty claims section
 	//----------------------------------------------------------------------
-	echo "<h3 style='margin:20px 0 10px 0; border-bottom:1px solid #ddd; padding-bottom:3px;'>"
-		. _('Recent Warranty Claims') . "</h3>";
+	if ($show_claims) {
+		echo "<h3 style='margin:20px 0 10px 0; border-bottom:1px solid #ddd; padding-bottom:3px;'>"
+			. _('Recent Warranty Claims') . "</h3>";
 
-	$claims = get_customer_warranty_claims($customer_id, '', 10, 0);
-	if (db_num_rows($claims) == 0) {
-		display_note(_('No warranty claims found for this customer.'));
-	} else {
-		start_table(TABLESTYLE, "width='95%'");
-		$th = array(_('Reference'), _('Item'), _('Serial'), _('Date'),
-			_('Status'), _('Issue Type'), _('Chargeable'), '');
-		table_header($th);
+		$claims = get_customer_warranty_claims($customer_id, '', 10, 0);
+		if (db_num_rows($claims) == 0) {
+			display_note(_('No warranty claims found for this customer.'));
+		} else {
+			start_table(TABLESTYLE, "width='95%'");
+			$th = array(_('Reference'), _('Item'), _('Serial'), _('Date'),
+				_('Status'), _('Issue Type'), _('Chargeable'), '');
+			table_header($th);
 
-		$k = 0;
-		while ($claim = db_fetch($claims)) {
-			alt_table_row_color($k);
+			$k = 0;
+			while ($claim = db_fetch($claims)) {
+				alt_table_row_color($k);
 
-			label_cell($claim['reference']);
-			label_cell($claim['item_description']);
-			label_cell($claim['serial_no'] ? $claim['serial_no'] : '-');
-			label_cell(sql2date($claim['claim_date']));
-			label_cell(warranty_claim_status_badge($claim['status']));
-			label_cell($claim['issue_type']);
-			label_cell($claim['is_chargeable'] ? _('Yes') : _('No'), 'align=center');
-			label_cell(!can_open_claims() ? '' : "<a href='" . $path_to_root
-				. "/inventory/manage/warranty_claims.php?id=" . $claim['id'] . "'>"
-				. _('View') . "</a>");
-			end_row();
+				label_cell($claim['reference']);
+				label_cell($claim['item_description']);
+				label_cell($claim['serial_no'] ? $claim['serial_no'] : '-');
+				label_cell(sql2date($claim['claim_date']));
+				label_cell(warranty_claim_status_badge($claim['status']));
+				label_cell($claim['issue_type']);
+				label_cell($claim['is_chargeable'] ? _('Yes') : _('No'), 'align=center');
+				label_cell("<a href='" . $path_to_root
+					. "/inventory/manage/warranty_claims.php?id=" . $claim['id'] . "'>"
+					. _('View') . "</a>");
+				end_row();
+			}
+			end_table();
 		}
-		end_table();
 	}
 
 } else {
@@ -283,7 +290,7 @@ function can_open_claims() {
 function fmt_claim_count($row) {
 	global $path_to_root;
 	$count = (int)$row['claim_count'];
-	if ($count == 0 || !can_open_claims())
+	if ($count == 0)
 		return (string)$count;
 	return "<a href='" . $path_to_root
 		. "/inventory/manage/warranty_claims.php?customer_id=" . get_post('customer_id')
@@ -304,8 +311,6 @@ function fmt_delivery_link($row) {
  */
 function fmt_warranty_claim_link($row) {
 	global $path_to_root;
-	if (!can_open_claims())
-		return '';
 	return "<a href='" . $path_to_root
 		. "/inventory/manage/warranty_claims.php?AddNew=1&customer_id=" . get_post('customer_id')
 		. "&serial_id=" . $row['id'] . "&stock_id=" . urlencode($row['stock_id'])
