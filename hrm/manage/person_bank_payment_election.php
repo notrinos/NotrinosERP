@@ -7,6 +7,7 @@ $bank_payment_election_raw_query=isset($_SERVER['QUERY_STRING'])?(string)$_SERVE
 $bank_payment_election_script_name=isset($_SERVER['SCRIPT_NAME'])?(string)$_SERVER['SCRIPT_NAME']:'';
 $page_security='SA_EMPLOYEE';
 $path_to_root='../..';
+$help_context = 'Human Resources'; // Help on access denial, before the page selects its own topic.
 /* Reject and canonicalize malformed callback-shaped GETs before session/bootstrap output can commit headers.
  * This preflight performs no authentication, OIDC completion, DB access, or mutation. Valid callbacks
  * remain behind the authenticated session boundary below. */

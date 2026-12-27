@@ -6,6 +6,7 @@ $bank_account_verification_promotion_raw_method=isset($_SERVER['REQUEST_METHOD']
 $bank_account_verification_promotion_script_name=isset($_SERVER['SCRIPT_NAME'])?(string)$_SERVER['SCRIPT_NAME']:'';
 $page_security='SA_EMPLOYEE';
 $path_to_root='../..';
+$help_context = 'Human Resources'; // Help on access denial, before the page selects its own topic.
 include_once($path_to_root.'/includes/session.inc');
 include_once($path_to_root.'/includes/ui.inc');
 include_once($path_to_root.'/hrm/includes/hrm_security.inc');
