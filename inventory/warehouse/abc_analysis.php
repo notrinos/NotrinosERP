@@ -35,6 +35,7 @@ include_once($path_to_root . '/inventory/warehouse/includes/warehouse_ui.inc');
 //-------------------------------------------------------------------------------------
 
 $analysis_results = null;
+$analysis_signature = '';
 
 if (isset($_POST['RunAnalysis']) || isset($_POST['ApplyClassification'])) {
 	$months = trim(get_post('months', '12'));
@@ -47,16 +48,28 @@ if (isset($_POST['RunAnalysis']) || isset($_POST['ApplyClassification'])) {
 	if ($parameter_error !== '') {
 		display_error($parameter_error);
 	} else {
-		$classifications = calculate_abc_classification((int)$months, (float)$a_threshold, (float)$b_threshold, get_post('loc_code'), $analysis_method);
+		$analysis_location = (string)get_post('loc_code');
+		$classifications = calculate_abc_classification((int)$months, (float)$a_threshold, (float)$b_threshold, $analysis_location, $analysis_method);
+		$all_items = count($classifications);
+		if ($analysis_location !== '')
+			$classifications = get_abc_classification_with_issues($classifications);
+		$analysis_signature = get_abc_analysis_signature(array((int)$months, (float)$a_threshold, (float)$b_threshold, $analysis_location, $analysis_method), $classifications);
 
 		if (!abc_classification_has_history($classifications, $analysis_method)) {
 			display_warning(_('No goods with a value were issued in this period at the selected location. The classes of the items stay as they are.'));
+		} elseif (isset($_POST['ApplyClassification']) && get_post('reviewed_analysis') !== $analysis_signature) {
+			// The parameters or the stock movements changed since the analysis was shown.
+			$analysis_results = $classifications;
+			display_warning(_('Nothing was saved. Review this analysis first, then select Apply to Items again.'));
 		} elseif (isset($_POST['ApplyClassification'])) {
 			$count = apply_abc_classification($classifications);
 			display_notification(sprintf(_('%d items have been classified and updated.'), $count));
 		} else {
 			$analysis_results = $classifications;
 		}
+		if ($analysis_results !== null && $analysis_location !== '')
+			display_note(sprintf(_('An item has one class for all locations. Applying this analysis changes the class of the %d items issued at the selected location. The other %d items keep their class.'),
+				count($classifications), $all_items - count($classifications)), 0, 1);
 	}
 }
 
@@ -110,6 +123,7 @@ submit_center_last('ApplyClassification', _('Apply to Items'), _('Save classific
 //-------------------------------------------------------------------------------------
 
 if ($analysis_results !== null) {
+	hidden('reviewed_analysis', $analysis_signature);
 
 	echo "<br>";
 	echo "<div class='section-header'>";

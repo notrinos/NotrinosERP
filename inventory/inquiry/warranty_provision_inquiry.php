@@ -41,6 +41,8 @@ include_once($path_to_root . '/inventory/includes/db/warranty_provision_db.inc')
 /**
  * Render warranty provision tracking identifiers with lifecycle drill-through links.
  *
+ * A provision of a whole delivery line names no unit itself. It shows the units that left with the delivery.
+ *
  * @param array $entry Warranty provision log row
  * @return string HTML fragment
  */
@@ -48,9 +50,17 @@ function render_warranty_provision_tracking_cell($entry)
 {
 	global $path_to_root;
 
+	if (empty($entry['serial_no']) && empty($entry['batch_no'])) {
+		$units = get_warranty_provision_delivered_units($entry['trans_type'], $entry['trans_no'], html_entity_decode($entry['stock_id'], ENT_QUOTES));
+		if (!$units)
+			return '-';
+		$shown = array_map('render_warranty_provision_tracking_cell', array_slice($units, 0, 10));
+		return implode('<br>', $shown) . (count($units) > 10 ? '<br>' . sprintf(_('and %d more'), count($units) - 10) : '');
+	}
+
 	$parts = array();
 	if (!empty($entry['serial_no'])) {
-		$serial_label = _('S/N: ') . htmlspecialchars($entry['serial_no']);
+		$serial_label = _('S/N: ') . htmlspecialchars($entry['serial_no'], ENT_QUOTES, 'UTF-8', false);
 		if (!empty($entry['serial_id'])) {
 			$serial_label = "<a href='" . $path_to_root . "/inventory/inquiry/serial_lifecycle.php?serial_id="
 				. (int)$entry['serial_id'] . "'>" . $serial_label . "</a>";
@@ -59,7 +69,7 @@ function render_warranty_provision_tracking_cell($entry)
 	}
 
 	if (!empty($entry['batch_no'])) {
-		$batch_label = _('Batch: ') . htmlspecialchars($entry['batch_no']);
+		$batch_label = _('Batch: ') . htmlspecialchars($entry['batch_no'], ENT_QUOTES, 'UTF-8', false);
 		if (!empty($entry['batch_id'])) {
 			$batch_label = "<a href='" . $path_to_root . "/inventory/inquiry/batch_lifecycle.php?batch_id="
 				. (int)$entry['batch_id'] . "'>" . $batch_label . "</a>";
@@ -67,7 +77,7 @@ function render_warranty_provision_tracking_cell($entry)
 		$parts[] = $batch_label;
 	}
 
-	return !empty($parts) ? implode(' / ', $parts) : '-';
+	return implode(' / ', $parts);
 }
 
 /** Most provisions shown at once. The oldest come first, the rest follows after posting. */
@@ -242,9 +252,9 @@ if (get_post('RefreshInquiry') || list_updated('customer_id')
 //----------------------------------------------------------------------
 // Summary section
 //----------------------------------------------------------------------
-$total_balance = get_warranty_provision_balance(
-	get_post('customer_id', '') != ALL_TEXT ? get_post('customer_id', 0) : 0
-);
+$customer_filter = get_post('customer_id', '') != ALL_TEXT ? (int)get_post('customer_id', 0) : 0;
+$item_filter = get_post('stock_id', '') != ALL_TEXT ? get_post('stock_id', '') : '';
+$total_balance = get_warranty_provision_balance($customer_filter, $item_filter);
 
 echo "<div style='display:flex; flex-wrap:wrap; gap:10px; margin:10px 0;'>";
 
@@ -254,12 +264,12 @@ echo "<div style='background:#17a2b8;color:#fff;padding:12px 20px;border-radius:
 	. "</div>";
 
 echo "</div>";
+display_note(_('The balances and the provisions to release follow the customer and the item. The type and the dates choose the lines of the provision log only.'));
 
 //----------------------------------------------------------------------
 // Provisions a user can release
 //----------------------------------------------------------------------
-display_due_provisions(get_post('customer_id', '') != ALL_TEXT ? (int)get_post('customer_id', 0) : 0,
-	get_post('stock_id', '') != ALL_TEXT ? get_post('stock_id', '') : '');
+display_due_provisions($customer_filter, $item_filter);
 
 //----------------------------------------------------------------------
 // Summary by item
@@ -267,9 +277,9 @@ display_due_provisions(get_post('customer_id', '') != ALL_TEXT ? (int)get_post('
 echo "<h3 style='margin:15px 0 5px 0; border-bottom:1px solid #ddd; padding-bottom:3px;'>"
 	. _('Provision Balance by Item') . "</h3>";
 
-$summary = get_warranty_provision_summary_by_item();
+$summary = get_warranty_provision_summary_by_item($customer_filter, $item_filter);
 if (db_num_rows($summary) == 0) {
-	display_note(_('No warranty provisions recorded yet.'));
+	display_note($customer_filter > 0 || $item_filter !== '' ? _('No open provision for this customer and item.') : _('No warranty provisions recorded yet.'));
 } else {
 	start_table(TABLESTYLE, "width='60%'");
 	$th = array(_('Item Code'), _('Description'), _('Accrued'), _('Released'), _('Balance'));
@@ -307,12 +317,9 @@ if (db_num_rows($summary) == 0) {
 echo "<h3 style='margin:20px 0 5px 0; border-bottom:1px solid #ddd; padding-bottom:3px;'>"
 	. _('Provision Log') . "</h3>";
 
-$customer_filter = (get_post('customer_id', '') != '' && get_post('customer_id') != ALL_TEXT)
-	? (int)get_post('customer_id') : 0;
-
 $log = get_warranty_provision_log(
 	$customer_filter,
-	get_post('stock_id', ''),
+	$item_filter,
 	get_post('provision_type', ''),
 	get_post('from_date', ''),
 	get_post('to_date', '')

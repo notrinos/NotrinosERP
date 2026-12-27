@@ -688,9 +688,10 @@ function get_cross_dock_history($from_date = null, $to_date = null, $loc_code = 
  * @param string|null $from_date  SQL date range start
  * @param string|null $to_date    SQL date range end
  * @param int|null    $supplier_id  Filter by supplier
+ * @param string|null $stock_id     Only orders with this item. The items and quantities stay those of the whole order.
  * @return resource DB result
  */
-function get_drop_ship_orders($from_date = null, $to_date = null, $supplier_id = null)
+function get_drop_ship_orders($from_date = null, $to_date = null, $supplier_id = null, $stock_id = null)
 {
 	$sql = "SELECT po.order_no, po.supplier_id, s.supp_name, po.ord_date,
 			po.delivery_address, po.drop_ship_so_no,
@@ -709,6 +710,8 @@ function get_drop_ship_orders($from_date = null, $to_date = null, $supplier_id =
 		$sql .= " AND po.ord_date <= " . db_escape($to_date);
 	if ($supplier_id)
 		$sql .= " AND po.supplier_id = " . (int)$supplier_id;
+	if ($stock_id)
+		$sql .= " AND po.order_no IN (SELECT line.order_no FROM " . TB_PREF . "purch_order_details line WHERE line.item_code = " . db_escape($stock_id) . ")";
 
 	$sql .= " GROUP BY po.order_no, po.supplier_id, s.supp_name, po.ord_date,
 			po.delivery_address, po.drop_ship_so_no, po.comments, po.total

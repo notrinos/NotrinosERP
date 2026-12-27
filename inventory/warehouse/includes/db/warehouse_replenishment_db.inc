@@ -77,9 +77,9 @@ function get_replenishment_rule_type_color($type) {
  */
 function get_replenishment_supply_methods() {
 	return array(
-		'purchase'    => _('Purchase Order'),
-		'transfer'    => _('Transfer Order'),
-		'manufacture' => _('Work Order'),
+		'purchase'    => _('Purchase (material request)'),
+		'transfer'    => _('Transfer (draft transfer order)'),
+		'manufacture' => _('Manufacture (material request)'),
 	);
 }
 

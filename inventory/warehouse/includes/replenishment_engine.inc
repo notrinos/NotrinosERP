@@ -658,6 +658,15 @@ function execute_replenishment_suggestion($suggestion) {
 }
 
 /**
+ * Whether the user may create the draft transfer order of a transfer suggestion.
+ *
+ * @return bool
+ */
+function can_create_replenishment_transfer() {
+	return $_SESSION['wa_current_user']->can_access('SA_TRANSFERORDERS');
+}
+
+/**
  * Execute a transfer-type suggestion — create a Transfer Order.
  *
  * @param array $suggestion Suggestion array
@@ -674,6 +683,11 @@ function execute_transfer_suggestion($suggestion) {
 	if ($suggestion['rule_type'] == 'pick_face') {
 		// Pick-face is internal within same warehouse
 		$from_loc = $to_loc;
+	}
+
+	if (!can_create_replenishment_transfer()) {
+		$result['message'] = _('You need the right to manage warehouse transfer orders to create this transfer. Ask a user who has it, or your administrator.');
+		return $result;
 	}
 
 	if (!$from_loc || !$to_loc) {
@@ -711,7 +725,7 @@ function execute_transfer_suggestion($suggestion) {
 
 	$result['success'] = true;
 	$result['doc_no'] = $transfer_id;
-	$result['message'] = sprintf(_('Transfer Order #%d created: %s x %.1f from %s to %s'),
+	$result['message'] = sprintf(_('Draft Transfer Order #%d created: %s x %.1f from %s to %s. Submit it for approval in Transfer Orders.'),
 		$transfer_id, $suggestion['stock_id'], $suggestion['suggested_qty'],
 		$from_loc, $to_loc);
 
@@ -783,9 +797,10 @@ function execute_material_request_suggestion($suggestion) {
 
 	$result['success'] = true;
 	$result['doc_no'] = $request_id;
-	$result['message'] = sprintf(_('Material Request #%d created: %s x %.1f (%s)'),
-		$request_no, $suggestion['stock_id'], $suggestion['suggested_qty'],
-		get_replenishment_supply_method_label($suggestion['supply_method']));
+	$result['message'] = sprintf($request_type == 'manufacturing'
+		? _('Draft Material Request #%d for manufacturing created: %s x %.1f. No work order exists yet. Submit the request in Material Requests.')
+		: _('Draft Material Request #%d for purchase created: %s x %.1f. No purchase order exists yet. Submit the request in Material Requests.'),
+		$request_no, $suggestion['stock_id'], $suggestion['suggested_qty']);
 
 	return $result;
 }

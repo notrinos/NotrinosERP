@@ -80,6 +80,8 @@ $filter_stock = get_post('filter_stock_id', '');
 //  S U M M A R Y   C A R D S
 //======================================================================
 
+$warning_days = get_batch_expiry_warning_days();
+$critical_days = get_batch_expiry_critical_days($warning_days);
 $summary = get_batch_expiry_summary($filter_stock);
 $total_active = $summary['expired'] + $summary['critical'] + $summary['warning'] + $summary['ok'] + $summary['no_expiry'];
 
@@ -95,7 +97,7 @@ echo "</div>";
 // Critical card
 echo "<div style='flex:1;min-width:140px;max-width:200px;padding:15px;border-radius:6px;background:#fd7e14;color:#fff;text-align:center;'>";
 echo "<div style='font-size:28px;font-weight:bold;'>" . $summary['critical'] . "</div>";
-echo "<div style='font-size:12px;'>" . _('Critical (≤30 days)') . "</div>";
+echo "<div style='font-size:12px;'>" . str_replace('30', $critical_days, _('Critical (≤30 days)')) . "</div>";
 echo "</div>";
 
 // Warning card
@@ -172,10 +174,6 @@ elseif ($can_expire) {
 //  E X P I R I N G   S O O N   L I S T
 //======================================================================
 
-$warning_days = (int)get_company_pref('expiry_warning_days');
-if ($warning_days <= 0)
-	$warning_days = 90;
-
 echo "<h3 style='margin:20px 0 5px 0;border-bottom:1px solid #ddd;padding-bottom:3px;'>"
 	. sprintf(_('Expiring Within %d Days'), $warning_days) . "</h3>";
 
@@ -200,7 +198,7 @@ while ($row = db_fetch($expiring)) {
 	label_cell(batch_expiry_badge($row['expiry_date']));
 
 	$days = (int)$row['days_until_expiry'];
-	if ($days <= 30)
+	if ($days <= $critical_days)
 		label_cell('<span style="color:red;font-weight:bold;">' . $days . '</span>', "align='right'");
 	else
 		label_cell('<span style="color:orange;">' . $days . '</span>', "align='right'");
@@ -232,7 +230,7 @@ $has_aging = false;
 
 start_table(TABLESTYLE, "width='95%'");
 $th = array(_('Item'), _('Total Batches'),
-	_('Expired'), _('Critical ≤30d'), _('Warning'), _('OK'), _('No Expiry'));
+	_('Expired'), str_replace('30', $critical_days, _('Critical ≤30d')), _('Warning'), _('OK'), _('No Expiry'));
 table_header($th);
 
 $k = 0;

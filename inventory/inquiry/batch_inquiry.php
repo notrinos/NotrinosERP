@@ -51,18 +51,30 @@ if (isset($_GET['batch_no']) && isset($_GET['stock_id'])) {
 //----------------------------------------------------------------------
 // Handle search
 //----------------------------------------------------------------------
+$found_batches = array();
 if (isset($_POST['search_batch'])) {
 	$search = trim(get_post('search_text'));
 	if ($search !== '') {
-		$result = get_stock_batches('', '', $search, false, '', 0, 1, 0);
-		$row = db_fetch($result);
-		if ($row) {
-			$_POST['batch_id'] = $row['id'];
-			$Ajax->activate('_page_body');
-		} else {
-			display_error(sprintf(_('No batch found matching "%s".'), htmlspecialchars($search)));
+		// The details of the previous search must not stay below a message about this one.
+		$_POST['batch_id'] = 0;
+		$found_batches = get_stock_batches_by_code($search);
+		if (!$found_batches) {
+			$result = get_stock_batches('', '', $search, true, '', 0, 51, 0);
+			while ($row = db_fetch($result))
+				$found_batches[] = $row;
 		}
+		if (count($found_batches) == 1) {
+			$_POST['batch_id'] = $found_batches[0]['id'];
+			$found_batches = array();
+		} elseif (!$found_batches)
+			display_error(sprintf(_('No batch found matching "%s".'), $search));
+		$Ajax->activate('_page_body');
 	}
+}
+$chosen_batch = find_submit('ShowBatch');
+if ($chosen_batch > 0) {
+	$_POST['batch_id'] = $chosen_batch;
+	$Ajax->activate('_page_body');
 }
 
 //======================================================================
@@ -81,6 +93,24 @@ submit_cells('search_batch', _('Find'), '', _('Search for batch number'), 'defau
 end_row();
 end_table();
 
+if ($found_batches) {
+	display_note(count($found_batches) > 50 ? _('More than 50 batches match. The first 50 are listed. Enter more of the number.')
+		: _('Several batches match. Choose the one to show.'));
+	start_table(TABLESTYLE, "width='80%'");
+	table_header(array(_('Batch #'), _('Item'), _('Status'), _('Expiry Date'), ''));
+	$k = 0;
+	foreach (array_slice($found_batches, 0, 50) as $row) {
+		alt_table_row_color($k);
+		label_cell($row['batch_no']);
+		label_cell($row['stock_id'] . ' - ' . $row['item_description']);
+		label_cell(batch_status_badge($row['status']) . ($row['inactive'] ? ' ' . _('Inactive') : ''));
+		label_cell($row['expiry_date'] ? batch_expiry_badge($row['expiry_date']) : '-');
+		button_cell('ShowBatch' . $row['id'], _('View'), false, ICON_VIEW);
+		end_row();
+	}
+	end_table(1);
+}
+
 //======================================================================
 //  D I S P L A Y   B A T C H   D E T A I L S
 //======================================================================
@@ -98,7 +128,7 @@ if ($batch_id > 0) {
 		echo "<div style='margin:15px 0;'>";
 		echo "<h3 style='margin:0 0 5px 0;'>"
 			. sprintf(_('Batch: %s'), '<strong>' . $batch['batch_no'] . '</strong>')
-			. " &mdash; " . batch_status_badge($batch['status']);
+			. " &mdash; " . batch_status_badge($batch['status']) . ($batch['inactive'] ? ' ' . _('Inactive') : '');
 		if ($batch['expiry_date'])
 			echo " &mdash; " . batch_expiry_badge($batch['expiry_date']);
 		echo "</h3>";

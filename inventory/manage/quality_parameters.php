@@ -36,6 +36,14 @@ include_once($path_to_root . '/inventory/includes/inventory_db.inc');
 
 simple_page_mode(true);
 
+/** A stored limit in the number format of the user, with the decimals that it has. */
+$limit_text = function($value) {
+	if ($value === null)
+		return '';
+	$decimals = rtrim(substr(sprintf('%.8F', $value), -8), '0');
+	return number_format2($value, strlen($decimals));
+};
+
 //----------------------------------------------------------------------
 // Handle Delete
 //----------------------------------------------------------------------
@@ -54,46 +62,42 @@ if ($Mode == 'Delete') {
 //----------------------------------------------------------------------
 if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 
-	$input_error = 0;
+	// Limits belong to a numeric parameter and values to a list; the form does not send the fields of another type.
+	$parameter_type = get_post('parameter_type');
+	$numeric = $parameter_type === 'numeric';
+	$min_value = $numeric ? input_num('min_value', null) : null;
+	$max_value = $numeric ? input_num('max_value', null) : null;
+	$unit = $numeric && get_post('unit_of_measure') !== '' ? get_post('unit_of_measure') : null;
+	$list_values = array();
+	if ($parameter_type === 'list')
+		foreach (explode(',', html_entity_decode(get_post('acceptable_values'), ENT_QUOTES, 'UTF-8')) as $list_value)
+			if (trim($list_value) !== '')
+				$list_values[] = trim($list_value);
 
-	if (strlen($_POST['param_name']) == 0) {
-		$input_error = 1;
-		display_error(_('Parameter name cannot be empty.'));
-	}
+	$input_errors = validate_quality_parameter(get_post('param_name'), $parameter_type, $min_value, $max_value, $list_values, get_post('sequence'));
+	foreach ($input_errors as $field => $message)
+		display_error($message);
 
-	if ($_POST['parameter_type'] === 'numeric') {
-		if ($_POST['min_value'] !== '' && $_POST['max_value'] !== ''
-			&& (float)$_POST['min_value'] > (float)$_POST['max_value'])
-		{
-			$input_error = 1;
-			display_error(_('Minimum value cannot be greater than maximum value.'));
-		}
-	}
-
-	if ($input_error == 0) {
+	if ($input_errors)
+		set_focus(key($input_errors));
+	else {
 		$stock_id = !empty($_POST['stock_id_filter']) ? $_POST['stock_id_filter'] : null;
 		$category_id = !empty($_POST['category_id_filter']) && (int)$_POST['category_id_filter'] > 0
 			? (int)$_POST['category_id_filter'] : null;
-		$acceptable_values = null;
-		if ($_POST['parameter_type'] === 'list' && !empty($_POST['acceptable_values'])) {
-			// Parse comma-separated into JSON array
-			$vals = array_map('trim', explode(',', $_POST['acceptable_values']));
-			$vals = array_filter($vals, function($v) { return $v !== ''; });
-			$acceptable_values = json_encode(array_values($vals));
-		}
+		$acceptable_values = $list_values ? json_encode($list_values) : null;
 
 		if ($Mode == 'ADD_ITEM') {
 			add_quality_parameter(
 				$_POST['param_name'],
-				$_POST['parameter_type'],
+				$parameter_type,
 				$stock_id,
 				$category_id,
-				$_POST['min_value'] !== '' ? $_POST['min_value'] : null,
-				$_POST['max_value'] !== '' ? $_POST['max_value'] : null,
-				!empty($_POST['unit_of_measure']) ? $_POST['unit_of_measure'] : null,
+				$min_value,
+				$max_value,
+				$unit,
 				$acceptable_values,
 				check_value('is_required'),
-				(int)$_POST['sequence'],
+				(int)get_post('sequence'),
 				!empty($_POST['description']) ? $_POST['description'] : null
 			);
 			display_notification(_('New quality parameter has been added.'));
@@ -101,15 +105,15 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 			$saved = update_quality_parameter(
 				$selected_id,
 				$_POST['param_name'],
-				$_POST['parameter_type'],
+				$parameter_type,
 				$stock_id,
 				$category_id,
-				$_POST['min_value'] !== '' ? $_POST['min_value'] : null,
-				$_POST['max_value'] !== '' ? $_POST['max_value'] : null,
-				!empty($_POST['unit_of_measure']) ? $_POST['unit_of_measure'] : null,
+				$min_value,
+				$max_value,
+				$unit,
 				$acceptable_values,
 				check_value('is_required'),
-				(int)$_POST['sequence'],
+				(int)get_post('sequence'),
 				!empty($_POST['description']) ? $_POST['description'] : null
 			);
 			if ($saved)
@@ -220,13 +224,13 @@ if ($Mode == 'Edit') {
 		$_POST['parameter_type'] = $row['parameter_type'];
 		$_POST['stock_id_filter'] = $row['stock_id'];
 		$_POST['category_id_filter'] = $row['category_id'];
-		$_POST['min_value'] = $row['min_value'] !== null ? $row['min_value'] : '';
-		$_POST['max_value'] = $row['max_value'] !== null ? $row['max_value'] : '';
+		$_POST['min_value'] = $limit_text($row['min_value']);
+		$_POST['max_value'] = $limit_text($row['max_value']);
 		$_POST['unit_of_measure'] = $row['unit'] ? $row['unit'] : '';
 		if ($row['acceptable_values']) {
 			$decoded = html_entity_decode($row['acceptable_values'], ENT_QUOTES, 'UTF-8');
 			$list = json_decode($decoded, true);
-			$_POST['acceptable_values'] = is_array($list) ? implode(', ', $list) : '';
+			$_POST['acceptable_values'] = is_array($list) ? html_specials_encode(implode(', ', $list)) : '';
 		} else {
 			$_POST['acceptable_values'] = '';
 		}

@@ -130,34 +130,38 @@ function add_shipment($warehouse_loc_code, $carrier = '', $tracking_number = '',
 }
 
 /**
- * Update shipment details.
+ * Update the details of a draft shipment. Its warehouse stays: the packages were chosen for it.
  *
  * @param int      $shipment_id  Shipment operation ID.
  * @param string   $carrier      Carrier name.
  * @param string   $tracking     Master tracking number.
  * @param string   $ship_date    Ship date.
- * @param int|null $assigned_to  Assigned worker.
+ * @param int|null $assigned_to  Assigned worker, or null to keep the present one.
  * @param string   $memo         Notes.
+ * @return bool False when the shipment is not a draft any more; nothing is written then.
  */
 function update_shipment($shipment_id, $carrier, $tracking, $ship_date = null,
 	$assigned_to = null, $memo = '')
 {
+	begin_transaction();
+	$op = db_fetch(db_query("SELECT * FROM " . TB_PREF . "wh_operations WHERE op_id=" . (int)$shipment_id . " FOR UPDATE", 'could not lock shipment'));
+	if (!$op || $op['op_type'] !== 'ship' || $op['op_status'] !== 'draft') {
+		cancel_transaction();
+		return false;
+	}
+
 	$custom = array(
 		'carrier'         => $carrier,
 		'tracking_number' => $tracking,
 		'ship_date'       => $ship_date ? $ship_date : date('Y-m-d'),
 	);
 
-	// Get existing custom_data to preserve warehouse
-	$op = get_wh_operation($shipment_id);
-	if ($op && !empty($op['custom_data'])) {
+	// Every other existing key (the warehouse and retained Dimension references included) is carried over;
+	// only the shipment fields set above are replaced.
+	if (!empty($op['custom_data'])) {
 		$existing = json_decode($op['custom_data'], true);
-		if (is_array($existing)) {
-			// Every other existing key (including retained Dimension references) is carried over;
-			// only the shipment fields set above are replaced.
+		if (is_array($existing))
 			$custom = array_merge($existing, $custom);
-			$custom['warehouse'] = isset($existing['warehouse']) ? $existing['warehouse'] : '';
-		}
 	}
 
 	$ship_memo = $memo;
@@ -174,13 +178,35 @@ function update_shipment($shipment_id, $carrier, $tracking, $ship_date = null,
 	$sql = "UPDATE " . TB_PREF . "wh_operations SET "
 		. "memo=" . db_escape($ship_memo) . ", "
 		. "custom_data=" . db_escape_json($custom_text) . ", "
-		. "scheduled_date=" . ($ship_date ? db_escape($ship_date) : 'NULL') . ", "
-		. "assigned_to=" . ($assigned_to ? (int)$assigned_to : 'NULL')
+		. "scheduled_date=" . ($ship_date ? db_escape($ship_date) : 'NULL')
+		. ($assigned_to === null ? '' : ", assigned_to=" . ($assigned_to ? (int)$assigned_to : 'NULL'))
 		. " WHERE op_id=" . (int)$shipment_id;
 	// The merged custom_data keeps every existing key; retained references may not be dropped.
 	warehouse_config_dimension_guard('wh_operations', (int)$shipment_id, array('custom_data' => $custom_text), function() use ($sql) {
 		return db_query($sql, 'could not update shipment') ? true : false;
 	});
+	return commit_transaction() ? true : false;
+}
+
+/**
+ * Get the notes of a shipment as they were entered, without the carrier and tracking summary that is stored before them.
+ *
+ * @param array $shipment Shipment row of get_shipment().
+ * @return string Notes
+ */
+function get_shipment_notes($shipment) {
+	$meta = array();
+	if (!empty($shipment['carrier']))
+		$meta[] = 'Carrier: ' . $shipment['carrier'];
+	if (!empty($shipment['tracking_number']))
+		$meta[] = 'Tracking: ' . $shipment['tracking_number'];
+	$memo = html_entity_decode((string)$shipment['memo'], ENT_QUOTES, 'UTF-8');
+	$summary = html_entity_decode(implode(' | ', $meta), ENT_QUOTES, 'UTF-8');
+	if ($summary !== '' && $memo === $summary)
+		$memo = '';
+	elseif ($summary !== '' && strpos($memo, $summary . ' | ') === 0)
+		$memo = substr($memo, strlen($summary . ' | '));
+	return htmlspecialchars($memo, ENT_QUOTES, 'UTF-8');
 }
 
 /**
@@ -700,7 +726,8 @@ function get_packages_available_for_shipping($warehouse_loc_code = '') {
 
 /**
  * Delete a shipment operation. Refused while the shipment retains a Tracking reference (closed or orphan included).
- * The caller checks that the shipment is a draft without packages.
+ * The caller checks that the shipment is a draft without packages. The shipping task of a delivery is not removed here:
+ * it goes with its delivery.
  *
  * @param int $op_id Shipment operation id
  * @return bool True when the shipment was deleted

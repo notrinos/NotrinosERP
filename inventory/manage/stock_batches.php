@@ -334,13 +334,19 @@ if (isset($_POST['auto_generate_batch']) && $_POST['auto_generate_batch'] != '')
 // Handle Calculate Expiry button
 //----------------------------------------------------------------------
 if (isset($_POST['calc_expiry']) && $_POST['calc_expiry'] != '') {
-	if (strlen(get_post('stock_id_edit')) > 0 && strlen(get_post('manufacturing_date')) > 0) {
-		$calc = calculate_expiry_from_shelf_life(get_post('stock_id_edit'), get_post('manufacturing_date'));
+	$batch_life = trim(get_post('shelf_life_days', ''));
+	if ($batch_life !== '' && !preg_match('/^[1-9][0-9]{0,4}$/D', $batch_life)) {
+		display_error(_('Enter the shelf life in whole days, or leave it empty to use the shelf life of the item.'));
+		set_focus('shelf_life_days');
+	} elseif (strlen(get_post('stock_id_edit')) > 0 && is_date(get_post('manufacturing_date'))) {
+		// The shelf life entered for this batch comes before the one of the item.
+		$calc = calculate_expiry_from_shelf_life(get_post('stock_id_edit'), get_post('manufacturing_date'), (int)$batch_life);
 		if ($calc) {
 			$_POST['expiry_date'] = $calc;
-			display_note(sprintf(_('Expiry date calculated: %s'), $calc));
+			display_note($batch_life !== '' ? sprintf(_('Expiry date calculated: %s, from the %d days entered for this batch.'), $calc, $batch_life)
+				: sprintf(_('Expiry date calculated: %s, from the shelf life of the item.'), $calc));
 		} else {
-			display_warning(_('Could not calculate expiry. Check that the item has a shelf life configured.'));
+			display_warning(_('Could not calculate expiry. Enter a shelf life for this batch, or set one on the item.'));
 		}
 		$Ajax->activate('_page_body');
 	} else {
@@ -409,11 +415,12 @@ display_note(sprintf(_('Showing %d batch(es)'), $total), 0, 0, "style='margin:5p
 
 // Expiry summary cards
 $expiry_summary = get_batch_expiry_summary($stock_id_filter);
+$critical_days = get_batch_expiry_critical_days();
 echo "<div style='margin:5px 0 10px 0;'>";
 echo "<span style='display:inline-block;padding:3px 10px;margin:2px;border-radius:3px;color:#fff;background:#dc3545;'>"
 	. sprintf(_('Expired: %d'), $expiry_summary['expired']) . "</span>";
 echo "<span style='display:inline-block;padding:3px 10px;margin:2px;border-radius:3px;color:#fff;background:#fd7e14;'>"
-	. sprintf(_('Critical (≤30d): %d'), $expiry_summary['critical']) . "</span>";
+	. sprintf(str_replace('30', $critical_days, _('Critical (≤30d): %d')), $expiry_summary['critical']) . "</span>";
 echo "<span style='display:inline-block;padding:3px 10px;margin:2px;border-radius:3px;color:#fff;background:#ffc107;'>"
 	. sprintf(_('Warning: %d'), $expiry_summary['warning']) . "</span>";
 echo "<span style='display:inline-block;padding:3px 10px;margin:2px;border-radius:3px;color:#fff;background:#28a745;'>"
@@ -456,7 +463,7 @@ while ($myrow = db_fetch($result)) {
 		$days = (int)$myrow['days_until_expiry'];
 		if ($days < 0)
 			label_cell('<span style="color:red;font-weight:bold;">' . $days . '</span>', "align='right'");
-		elseif ($days <= 30)
+		elseif ($days <= $critical_days)
 			label_cell('<span style="color:orange;font-weight:bold;">' . $days . '</span>', "align='right'");
 		else
 			label_cell($days, "align='right'");
@@ -566,7 +573,7 @@ text_row_ex(_('Shelf Life (days):'), 'shelf_life_days', 10, 10);
 if (!$is_edit) {
 	echo "<tr><td></td><td>";
 	submit('calc_expiry', _('Calculate Expiry from Shelf Life'), true,
-		_('Auto-calculate expiry date from manufacturing date + item shelf life'), true);
+		_('Manufacturing date plus the shelf life entered here. When that is empty, the shelf life of the item counts.'), true);
 	echo "</td></tr>\n";
 }
 

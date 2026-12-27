@@ -54,20 +54,21 @@ page($title, true, false, '', $js);
 //----------------------------------------------------------------------
 // Handle count entry saves (when in enter mode)
 //----------------------------------------------------------------------
-if (isset($_POST['SaveCounts'])) {
-    $saved = 0;
+if (isset($_POST['SaveCounts']) && $count['status'] == 'in_progress') {
+    $saved = $line_num = 0;
     $lines = get_cycle_count_lines($count_id);
     while ($line = db_fetch($lines)) {
+        $line_num++;
         $key = 'counted_' . $line['line_id'];
+        $memo_key = 'line_memo_' . $line['line_id'];
         if (isset($_POST[$key]) && $_POST[$key] !== '') {
-            $qty = floatval($_POST[$key]);
-            if ($qty < 0) {
-                display_error(sprintf(_('Counted quantity cannot be negative (line %d).'), $line['line_id']));
+            // The entry uses the number format of the user, as the shown quantity does.
+            if (!check_num($key, 0, 99999999999)) {
+                display_error(sprintf(_('Enter the counted quantity of line %d as a number, 0 or more. The line was not saved.'), $line_num));
                 continue;
             }
-            $memo_key = 'line_memo_' . $line['line_id'];
-            $line_memo = isset($_POST[$memo_key]) ? $_POST[$memo_key] : '';
-            record_count_line($line['line_id'], $qty, $line_memo);
+            record_count_line($line['line_id'], input_num($key), get_post($memo_key));
+            unset($_POST[$key], $_POST[$memo_key]);
             $saved++;
         }
     }
@@ -80,22 +81,15 @@ if (isset($_POST['SaveCounts'])) {
 
 // Handle add manual line
 if (isset($_POST['AddManualLine'])) {
-    if ($count['status'] == 'in_progress') {
-        $manual_bin = intval(get_post('manual_bin_id'));
-        $manual_stock = get_post('manual_stock_id');
-        $manual_qty = floatval(get_post('manual_counted_qty'));
-
-        if (!$manual_bin || !$manual_stock) {
-            display_error(_('Please select both a bin and an item for the manual line.'));
-        } elseif ($manual_qty < 0) {
-            display_error(_('Counted quantity cannot be negative.'));
-        } else {
-            add_manual_count_line($count_id, $manual_bin, $manual_stock, $manual_qty,
-                null, null, _('Manually added — unexpected item'));
-            display_notification(_('Manual count line added.'));
-            $count = get_cycle_count($count_id);
-        }
+    $refusal = add_unexpected_count_line($count_id, intval(get_post('manual_bin_id')), html_entity_decode(get_post('manual_stock_id'), ENT_QUOTES, 'UTF-8'),
+        get_post('manual_counted_qty') === '' ? false : input_num('manual_counted_qty'), get_post('manual_batch_no'), get_post('manual_serial_no'));
+    if ($refusal !== '')
+        display_error($refusal);
+    else {
+        display_notification(_('Manual count line added.'));
+        unset($_POST['manual_stock_id'], $_POST['manual_counted_qty'], $_POST['manual_batch_no'], $_POST['manual_serial_no']);
     }
+    $count = get_cycle_count($count_id);
     $Ajax->activate('_page_body');
 }
 
@@ -211,8 +205,9 @@ while ($line = db_fetch($lines)) {
     // Counted qty
     if ($enter_mode && $count['status'] == 'in_progress') {
         echo '<td align="right">';
+        // What was typed but not saved yet stays on the page.
         echo '<input type="text" name="counted_' . $line['line_id'] . '" '
-            . 'value="' . ($line['counted_qty'] !== null ? number_format2($line['counted_qty'], $dec) : '') . '" '
+            . 'value="' . get_post('counted_' . $line['line_id'], $line['counted_qty'] !== null ? number_format2($line['counted_qty'], $dec) : '') . '" '
             . 'size="10" style="text-align:right;padding:2px 4px;">';
         echo '</td>';
     } else {
@@ -248,7 +243,7 @@ while ($line = db_fetch($lines)) {
     if ($enter_mode && $count['status'] == 'in_progress') {
         echo '<td>';
         echo '<input type="text" name="line_memo_' . $line['line_id'] . '" '
-            . 'value="' . htmlspecialchars($line['memo'] ? $line['memo'] : '') . '" '
+            . 'value="' . get_post('line_memo_' . $line['line_id'], (string)$line['memo']) . '" '
             . 'size="15" style="padding:2px 4px;">';
         echo '</td>';
     } else {
@@ -277,17 +272,23 @@ if ($enter_mode && $count['status'] == 'in_progress') {
     // Bin selector
     $bin_sql = get_warehouse_storable_bin_choice_sql($count['warehouse_loc_code']);
     echo _('Bin:') . ' ';
-    echo combo_input('manual_bin_id', '', $bin_sql, 'loc_id', 'display_name',
+    echo combo_input('manual_bin_id', get_post('manual_bin_id'), $bin_sql, 'loc_id', 'display_name',
         array('order' => false));
     echo ' &nbsp;';
 
     // Item selector
     echo _('Item:') . ' ';
-    stock_items_list('manual_stock_id', '', false, true);
+    echo stock_items_list('manual_stock_id', null, _('-- Select Item --'), false, array('where' => array("mb_flag IN ('B','M')")));
     echo ' &nbsp;';
 
+    // Only a tracked item needs these numbers.
+    echo _('Batch No:') . ' ';
+    echo '<input type="text" name="manual_batch_no" value="' . get_post('manual_batch_no') . '" size="12" maxlength="100" style="padding:2px 4px;"> ';
+    echo _('Serial No:') . ' ';
+    echo '<input type="text" name="manual_serial_no" value="' . get_post('manual_serial_no') . '" size="12" maxlength="100" style="padding:2px 4px;"> ';
+
     echo _('Counted Qty:') . ' ';
-    echo '<input type="text" name="manual_counted_qty" value="" size="8" style="text-align:right;padding:2px 4px;"> ';
+    echo '<input type="text" name="manual_counted_qty" value="' . get_post('manual_counted_qty') . '" size="8" style="text-align:right;padding:2px 4px;"> ';
 
     echo '<button type="submit" name="AddManualLine" class="ajaxsubmit" '
         . 'style="padding:4px 12px;cursor:pointer;">' . _('Add Line') . '</button>';

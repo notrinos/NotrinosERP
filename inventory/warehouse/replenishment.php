@@ -236,10 +236,10 @@ if (isset($_POST['execute_all_auto'])) {
 	$auto_results = execute_auto_replenishment($all_suggestions);
 
 	if ($auto_results['executed'] > 0) {
-		display_notification(sprintf(_('%d replenishment orders created successfully.'), $auto_results['executed']));
+		display_notification(sprintf(_('%d drafts created.'), $auto_results['executed']));
 	}
 	if ($auto_results['failed'] > 0) {
-		display_error(sprintf(_('%d replenishment orders failed.'), $auto_results['failed']));
+		display_error(sprintf(_('%d drafts could not be created.'), $auto_results['failed']));
 	}
 	if ($auto_results['executed'] == 0 && $auto_results['failed'] == 0) {
 		display_warning(_('No auto-execute suggestions found.'));
@@ -325,7 +325,7 @@ function display_suggestions_tab() {
 	echo "<div class='form-row'>";
 	submit('evaluate_btn', _('Evaluate Rules'), true, _('Run replenishment engine'), '');
 	echo "</div><div class='form-row'>";
-	submit('execute_all_auto', _('Execute All Auto'), true, _('Execute all auto-execute suggestions'), true);
+	submit('execute_all_auto', _('Execute All Auto'), true, _('Create the drafts of all suggestions marked Auto'), true);
 	echo '</div>';
 	end_row();
 	end_table(1);
@@ -452,13 +452,20 @@ function display_suggestions_tab() {
 
 			// Execute button
 			echo '<td>';
-			echo '<button type="submit" name="execute_suggestion" value="' . (int)$s['rule_id'] . ':' . htmlspecialchars($s['stock_id'], ENT_QUOTES, 'UTF-8') . '" class="ajaxsubmit" style="padding:3px 10px; background:#007bff; color:#fff; border:none; border-radius:3px; cursor:pointer; font-size:11px;">'
+			$makes_transfer = $s['supply_method'] == 'transfer' || $s['rule_type'] == 'pick_face';
+			if ($makes_transfer && !can_create_replenishment_transfer())
+				echo '<small>' . _('Needs the right to manage transfer orders') . '</small>';
+			else
+				echo '<button type="submit" name="execute_suggestion" value="' . (int)$s['rule_id'] . ':' . htmlspecialchars($s['stock_id'], ENT_QUOTES, 'UTF-8') . '"'
+				. ' title="' . ($makes_transfer ? _('Create a draft transfer order') : _('Create a draft material request')) . '"'
+				. ' class="ajaxsubmit" style="padding:3px 10px; background:#007bff; color:#fff; border:none; border-radius:3px; cursor:pointer; font-size:11px;">'
 				. '<i class="fa fa-play"></i> ' . _('Execute') . '</button>';
 			echo '</td>';
 
 			end_row();
 		}
 		end_table();
+		display_note(_('Execute creates a draft: a material request for purchase and manufacture, a transfer order for a transfer. It orders and moves nothing.'));
 		display_note(_('Incoming includes open purchase orders, work orders, transfers and material requests.'));
 	}
 
@@ -614,7 +621,7 @@ function display_rule_form($selected_id, $Mode) {
 	// Rule type selector with submit for conditional field display
 	$types = get_replenishment_rule_types();
 	array_selector_row(_('Rule Type:'), 'rule_type', get_post('rule_type', 'min_max'), $types,
-		array('select_submit' => true));
+		array('select_submit' => true, 'async' => false)); // other fields of the form follow
 
 	$current_type = get_post('rule_type', 'min_max');
 
@@ -651,7 +658,8 @@ function display_rule_form($selected_id, $Mode) {
 
 	// Supply method
 	$methods = get_replenishment_supply_methods();
-	array_selector_row(_('Supply Method:'), 'supply_method', get_post('supply_method', 'purchase'), $methods);
+	array_selector_row(_('Supply Method:'), 'supply_method', get_post('supply_method', 'purchase'), $methods,
+		array('select_submit' => true, 'async' => false));
 
 	// Supply warehouse (for inter-warehouse or transfer supply)
 	if ($current_type == 'inter_warehouse' || get_post('supply_method') == 'transfer') {

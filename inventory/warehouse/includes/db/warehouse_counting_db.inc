@@ -285,15 +285,27 @@ function add_cycle_count($count_date, $warehouse_loc_code, $plan_id = null, $mem
 }
 
 /**
- * Update cycle count header.
+ * Update a draft count session. Its lines are listed anew when the warehouse or the plan changes, so they always
+ * belong to the site and the plan that the session shows.
  *
  * @param int         $count_id
  * @param string      $count_date
  * @param string      $warehouse_loc_code
  * @param int|null    $plan_id
  * @param string      $memo
+ * @return bool False when the session is not a draft any more; nothing is written then
  */
 function update_cycle_count($count_id, $count_date, $warehouse_loc_code, $plan_id = null, $memo = '') {
+    if (!begin_transaction())
+        return false;
+    $draft = db_fetch(db_query("SELECT status, warehouse_loc_code, plan_id FROM " . TB_PREF . "wh_cycle_counts
+        WHERE count_id = " . intval($count_id) . " FOR UPDATE", 'could not lock the cycle count'));
+    if (!$draft || $draft['status'] != 'draft') {
+        cancel_transaction();
+        return false;
+    }
+    $new_scope = $draft['warehouse_loc_code'] != $warehouse_loc_code || (int)$draft['plan_id'] !== (int)$plan_id;
+
     $sql = "UPDATE " . TB_PREF . "wh_cycle_counts SET "
         . "count_date = '" . date2sql($count_date) . "', "
         . "warehouse_loc_code = " . db_escape($warehouse_loc_code) . ", "
@@ -301,9 +313,21 @@ function update_cycle_count($count_id, $count_date, $warehouse_loc_code, $plan_i
         . "memo = " . db_escape($memo)
         . " WHERE count_id = " . db_escape(intval($count_id));
 
-        return warehouse_config_dimension_write('wh_cycle_counts', intval($count_id), array(), function() use ($sql) {
+    if (!warehouse_config_dimension_write('wh_cycle_counts', intval($count_id), array(), function() use ($sql) {
         return db_query($sql, 'could not update cycle count') ? true : false;
-    }) ? true : false;
+    })) {
+        cancel_transaction();
+        return false;
+    }
+    if ($new_scope) {
+        db_query("DELETE FROM " . TB_PREF . "wh_cycle_count_lines WHERE count_id = " . intval($count_id), 'could not clear the count lines');
+        generate_count_lines($count_id, $plan_id);
+    }
+    if (!commit_transaction()) {
+        cancel_transaction();
+        return false;
+    }
+    return true;
 }
 
 /**
@@ -499,6 +523,66 @@ function record_cycle_count_scan($count_id, $warehouse_loc_code, $wh_loc_id, $st
     }
 
     return get_cycle_count_line($line_id);
+}
+
+/**
+ * Add a line for goods that the counter found although the session does not list them at that bin.
+ *
+ * @param int       $count_id
+ * @param int       $wh_loc_id   Bin location id
+ * @param string    $stock_id
+ * @param float|bool $counted_qty Counted quantity, or false when the entry is not a number
+ * @param string    $batch_no    Batch number, for an item tracked by batch
+ * @param string    $serial_no   Serial number, for an item tracked by serial number
+ * @return string Reason why the line was refused, or an empty string when it was added
+ */
+function add_unexpected_count_line($count_id, $wh_loc_id, $stock_id, $counted_qty, $batch_no = '', $serial_no = '') {
+    global $path_to_root;
+    include_once($path_to_root . '/inventory/includes/db/serial_numbers_db.inc');
+    include_once($path_to_root . '/inventory/includes/db/stock_batches_db.inc');
+    $item = $stock_id !== '' ? stock_master_entity::find($stock_id) : false;
+    if (!$wh_loc_id || !$item || !empty($item['inactive']) || !in_array($item['mb_flag'], array('B', 'M'), true))
+        return _('Please select both a bin and an item for the manual line.');
+    if (!is_numeric($counted_qty) || !($counted_qty >= 0 && $counted_qty <= 99999999999) || round($counted_qty, 4) != $counted_qty)
+        return _('Enter the counted quantity, 0 or more.');
+
+    $batch_id = $serial_id = null;
+    if (in_array($item['track_by'], array('batch', 'serial_batch', 'both'), true)) {
+        $batch = trim($batch_no) !== '' ? get_stock_batch_by_code(trim($batch_no), $stock_id) : false;
+        if (!$batch)
+            return sprintf(_('Enter the batch number of item "%s".'), $stock_id);
+        $batch_id = (int)$batch['id'];
+    }
+    if (in_array($item['track_by'], array('serial', 'serial_batch', 'both'), true)) {
+        $serial = trim($serial_no) !== '' ? get_serial_number_by_code(trim($serial_no), $stock_id) : false;
+        if (!$serial)
+            return sprintf(_('Enter the serial number of item "%s".'), $stock_id);
+        if ($counted_qty != 0 && $counted_qty != 1)
+            return _('Count 1 for a serial number that is in the bin, or 0.');
+        $serial_id = (int)$serial['id'];
+    }
+
+    if (!begin_transaction())
+        return _('The count line could not be added.');
+    $refusal = '';
+    $session = db_fetch(db_query("SELECT status, warehouse_loc_code FROM " . TB_PREF . "wh_cycle_counts WHERE count_id = " . intval($count_id) . " FOR UPDATE", 'could not lock the count session'));
+    $bin = db_fetch(db_query("SELECT b.warehouse_loc_code FROM " . TB_PREF . "wh_locations b INNER JOIN " . TB_PREF . "wh_location_types t ON t.id = b.location_type_id
+        WHERE b.loc_id = " . intval($wh_loc_id) . " AND b.is_active = 1 AND t.can_store = 1", 'could not read the bin'));
+    if (!$session || $session['status'] !== 'in_progress' || !$bin || $bin['warehouse_loc_code'] !== $session['warehouse_loc_code'])
+        $refusal = _('Choose a count session in progress and a bin of its warehouse.');
+    elseif (db_num_rows(db_query("SELECT line_id FROM " . TB_PREF . "wh_cycle_count_lines WHERE count_id = " . intval($count_id) . " AND wh_loc_id = " . intval($wh_loc_id) . "
+        AND stock_id = " . db_escape($stock_id) . " AND COALESCE(batch_id, 0) = " . intval($batch_id) . " AND COALESCE(serial_id, 0) = " . intval($serial_id) . " LIMIT 1", 'could not find the count line')))
+        $refusal = sprintf(_('Item "%s" is already listed at this bin. Enter its counted quantity on that line.'), $stock_id);
+    if ($refusal !== '') {
+        cancel_transaction();
+        return $refusal;
+    }
+    add_manual_count_line($count_id, $wh_loc_id, $stock_id, $counted_qty, $batch_id, $serial_id, _('Manually added — unexpected item'));
+    if (!commit_transaction()) {
+        cancel_transaction();
+        return _('The count line could not be added.');
+    }
+    return '';
 }
 
 /**
@@ -1500,9 +1584,10 @@ function add_manual_count_line($count_id, $wh_loc_id, $stock_id, $counted_qty,
 /**
  * Choice query for an active cycle count plan (combo_input source).
  *
+ * @param int|null $chosen_plan_id Plan that stays in the list although it may be inactive
  * @return string SELECT of plan_id, plan_name and inactive
  */
-function get_active_cycle_count_plan_choice_sql()
+function get_active_cycle_count_plan_choice_sql($chosen_plan_id = null)
 {
-    return "SELECT plan_id, plan_name, (1-active) AS inactive FROM " . TB_PREF . "wh_cycle_count_plans WHERE active = 1";
+    return "SELECT plan_id, plan_name, (1-active) AS inactive FROM " . TB_PREF . "wh_cycle_count_plans WHERE active = 1 OR plan_id = " . (int)$chosen_plan_id;
 }

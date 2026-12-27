@@ -65,10 +65,12 @@ echo '<style>
 
 // Action buttons
 echo '<div class="noprint" style="text-align:center;margin:10px 0;">';
-echo '<button onclick="window.print();" style="padding:6px 15px;cursor:pointer;">'
+echo '<button type="button" onclick="window.print();" style="padding:6px 15px;cursor:pointer;">'
 	. '<i class="fa fa-print"></i> ' . _('Print') . '</button>';
 echo '&nbsp;&nbsp;';
-echo '<button onclick="window.close();" style="padding:6px 15px;cursor:pointer;">'
+// The browser closes only a tab that a script opened. From any other tab, go back to the inspections.
+echo '<button type="button" onclick="window.close(); setTimeout(function() { window.location.href = \'' . $path_to_root
+	. '/inventory/quality_inspection.php\'; }, 300);" style="padding:6px 15px;cursor:pointer;">'
 	. '<i class="fa fa-times"></i> ' . _('Close') . '</button>';
 echo '&nbsp;&nbsp;';
 if ($insp['result'] !== 'pending') {

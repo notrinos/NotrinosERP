@@ -86,8 +86,10 @@ if (isset($_POST['UPDATE_ITEM'])) {
 		display_error(_('The entered date is invalid.'));
 		set_focus('ship_date');
 	} else {
-		update_shipment($ship_id, $carrier, $tracking, date2sql($ship_date), null, $memo);
-		display_notification(_('Shipment has been updated.'));
+		if (update_shipment($ship_id, $carrier, $tracking, date2sql($ship_date), null, $memo))
+			display_notification(_('Shipment has been updated.'));
+		else
+			display_error(_('Only draft shipments can be changed. This shipment was confirmed, cancelled or deleted in the meantime.'));
 		$Mode = 'RESET';
 	}
 	$Ajax->activate('_page_body');
@@ -167,7 +169,9 @@ if (isset($_POST['CancelShipment'])) {
 // --- Delete Shipment (only draft with no packages) ---
 if ($Mode == 'Delete') {
 	$op = get_wh_operation($selected_id);
-	if ($op && $op['op_status'] === 'draft') {
+	if ($op && $op['source_doc_type'] !== null) {
+		display_error(_('This shipping task belongs to a document. It is removed together with that document.'));
+	} elseif ($op && $op['op_status'] === 'draft') {
 		$pkg_cnt = count_shipment_packages($selected_id);
 		if ($pkg_cnt === 0) {
 			// Refused while the shipment retains a Dimension reference (closed/orphan included).
@@ -432,26 +436,33 @@ div_end();
 // New Shipment Form
 // =====================================================================
 
+$ship_data = $selected_id == -1 ? false : get_shipment($selected_id);
+if (!$ship_data)
+	$selected_id = -1;
+
 display_heading($selected_id == -1 ? _('New Shipment') : _('Edit Shipment'));
 
 start_table(TABLESTYLE2);
 
-if ($Mode == 'Edit') {
-	$ship_data = get_shipment($selected_id);
-	if ($ship_data) {
-		$_POST['ship_warehouse'] = $ship_data['warehouse'];
+if ($ship_data) {
+	hidden('selected_id', $selected_id);
+	if ($Mode == 'Edit') {
 		$_POST['ship_carrier'] = $ship_data['carrier'];
 		$_POST['ship_tracking'] = $ship_data['tracking_number'];
 		$_POST['ship_date'] = $ship_data['ship_date'] ? sql2date($ship_data['ship_date']) : '';
-		$_POST['ship_memo'] = $ship_data['memo'];
+		$_POST['ship_memo'] = get_shipment_notes($ship_data);
 	}
 }
 
-// Warehouse selector
-echo '<tr><td class="label">' . _('Warehouse:') . '</td><td>';
-echo combo_input('ship_warehouse', get_post('ship_warehouse'), $sql_locs, 'loc_code', 'location_name',
-	array('spec_option' => _('-- Select Warehouse --'), 'spec_id' => '', 'order' => false));
-echo '</td></tr>';
+// The warehouse is chosen once: the packages of a shipment come from it.
+if ($ship_data) {
+	label_row(_('Warehouse:'), $ship_data['warehouse'] ? get_location_name($ship_data['warehouse']) : '-');
+} else {
+	echo '<tr><td class="label">' . _('Warehouse:') . '</td><td>';
+	echo combo_input('ship_warehouse', get_post('ship_warehouse'), $sql_locs, 'loc_code', 'location_name',
+		array('spec_option' => _('-- Select Warehouse --'), 'spec_id' => '', 'order' => false));
+	echo '</td></tr>';
+}
 
 text_row(_('Carrier:'), 'ship_carrier', get_post('ship_carrier'), 40, 60);
 text_row(_('Tracking #:'), 'ship_tracking', get_post('ship_tracking'), 40, 100);

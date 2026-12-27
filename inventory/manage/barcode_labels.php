@@ -470,7 +470,7 @@ echo '<script type="text/javascript">
 	if (!area || typeof BarcodeScanner === "undefined") return;
 
 	var scanner = new BarcodeScanner({
-		ajaxUrl: "' . $path_to_root . '/inventory/includes/barcode_ajax.inc",
+		ajaxUrl: "' . $path_to_root . '/inventory/manage/barcode_lookup.php",
 		minLength: 3,
 		maxDelay: 80,
 		autoLookup: true,

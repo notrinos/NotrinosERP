@@ -57,7 +57,7 @@ display_heading(sprintf(_('Transfer Order #%d'), $transfer_id));
 
 // Status timeline
 echo '<div style="display:flex;align-items:center;gap:0;margin:12px auto 16px;max-width:700px;padding:8px 16px;background:#f8f9fa;border-radius:6px;">';
-$timeline_statuses = array('draft', 'approved', 'shipped', 'in_transit', 'received');
+$timeline_statuses = array('draft', 'submitted', 'approved', 'shipped', 'in_transit', 'received');
 $current_idx = array_search($order['status'], $timeline_statuses);
 if ($order['status'] === 'cancelled') $current_idx = -1;
 
@@ -103,14 +103,22 @@ end_row();
 
 start_row();
 $req_date = !empty($order['request_date']) ? sql2date($order['request_date']) : '-';
-$exp_date = !empty($order['expected_date']) ? sql2date($order['expected_date']) : '-';
+$requested_by = !empty($order['requested_by_name']) ? $order['requested_by_name']
+	: (!empty($order['requested_by']) ? '#'.$order['requested_by'] : '-');
 label_cells(_('Request Date'), $req_date, "class='tableheader2'");
-label_cells(_('Expected Date'), $exp_date, "class='tableheader2'");
+label_cells(_('Requested By'), $requested_by, "class='tableheader2'");
 end_row();
 
 start_row();
-$ship_date = !empty($order['ship_date']) ? sql2date($order['ship_date']) : '-';
-$recv_date = !empty($order['receive_date']) ? sql2date($order['receive_date']) : '-';
+$expected_ship_date = !empty($order['expected_ship_date']) ? sql2date($order['expected_ship_date']) : '-';
+$expected_recv_date = !empty($order['expected_recv_date']) ? sql2date($order['expected_recv_date']) : '-';
+label_cells(_('Expected Ship Date'), $expected_ship_date, "class='tableheader2'");
+label_cells(_('Expected Receive Date'), $expected_recv_date, "class='tableheader2'");
+end_row();
+
+start_row();
+$ship_date = !empty($order['actual_ship_date']) ? sql2date($order['actual_ship_date']) : '-';
+$recv_date = !empty($order['actual_recv_date']) ? sql2date($order['actual_recv_date']) : '-';
 label_cells(_('Ship Date'), $ship_date, "class='tableheader2'");
 label_cells(_('Receive Date'), $recv_date, "class='tableheader2'");
 end_row();
@@ -122,10 +130,12 @@ end_row();
 
 // Audit info
 start_row();
-$created_by = !empty($order['requested_by_name']) ? $order['requested_by_name'] : ('#'.$order['requested_by']);
-$shipped_by = !empty($order['shipped_by']) ? ('#'.$order['shipped_by']) : '-';
-label_cells(_('Requested By'), $created_by, "class='tableheader2'");
+$shipped_by = !empty($order['shipped_by_name']) ? $order['shipped_by_name']
+	: (!empty($order['shipped_by']) ? '#'.$order['shipped_by'] : '-');
+$received_by = !empty($order['received_by_name']) ? $order['received_by_name']
+	: (!empty($order['received_by']) ? '#'.$order['received_by'] : '-');
 label_cells(_('Shipped By'), $shipped_by, "class='tableheader2'");
+label_cells(_('Received By'), $received_by, "class='tableheader2'");
 end_row();
 
 end_table(2);

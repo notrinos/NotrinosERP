@@ -68,19 +68,18 @@ function print_coa_report($inspection_id)
 	$orientation = 'P';
 	$dec = user_qty_dec();
 
-	$cols = array(0, 30, 180, 260, 350, 420, 480, 530);
+	$cols = array(0, 25, 165, 235, 385, 480, 530);
 
 	$headers = array(
 		_('#'),
 		_('Parameter'),
 		_('Type'),
 		_('Specification'),
-		_('Result'),
-		_('P/F'),
-		_('Notes')
+		_('Reading'),
+		_('P/F')
 	);
 
-	$aligns = array('left', 'left', 'left', 'left', 'left', 'center', 'left');
+	$aligns = array('left', 'left', 'left', 'left', 'left', 'center');
 
 	// Build params display
 	$result_label = get_qc_result_label($insp['result']);
@@ -102,114 +101,46 @@ function print_coa_report($inspection_id)
 	);
 
 	$rep->Font();
-	$rep->Info($params, $cols, $headers, $aligns);
+	// The first page has the inspection details above the readings, so only later pages start with the column titles.
+	$rep->Info($params, $cols, array(), $aligns);
 	$rep->NewPage();
+	$rep->headers = $headers;
 
 	// Header section
 	$rep->fontSize += 2;
 	$rep->Font('bold');
-	$rep->TextCol(0, 7, _('CERTIFICATE OF ANALYSIS'));
+	$rep->TextCol(0, 6, _('CERTIFICATE OF ANALYSIS'));
 	$rep->Font();
 	$rep->fontSize -= 2;
 	$rep->NewLine(2);
 
 	// Inspection details section
-	$rep->Font('bold');
-	$rep->TextCol(0, 2, _('Document No:'));
-	$rep->Font();
-	$rep->TextCol(2, 4, sprintf('COA-%06d', $inspection_id));
-	$rep->NewLine();
-
-	$rep->Font('bold');
-	$rep->TextCol(0, 2, _('Item Code:'));
-	$rep->Font();
-	$rep->TextCol(2, 4, $insp['stock_id']);
-	$rep->Font('bold');
-	$rep->TextCol(4, 5, _('Description:'));
-	$rep->Font();
-	$rep->TextCol(5, 7, $insp['item_description']);
-	$rep->NewLine();
-
-	$rep->Font('bold');
-	$rep->TextCol(0, 2, _('Inspection Type:'));
-	$rep->Font();
-	$rep->TextCol(2, 4, $type_label);
-	$rep->Font('bold');
-	$rep->TextCol(4, 5, _('Overall Result:'));
-	$rep->Font('bold');
-	$rep->TextCol(5, 7, strtoupper($result_label));
-	$rep->Font();
-	$rep->NewLine();
-
-	$rep->Font('bold');
-	$rep->TextCol(0, 2, _('Qty Inspected:'));
-	$rep->Font();
-	$rep->TextCol(2, 4, number_format2($insp['inspected_qty'], $dec) . ' ' . $insp['units']);
-	$rep->Font('bold');
-	$rep->TextCol(4, 5, _('Accepted:'));
-	$rep->Font();
-	$rep->TextCol(5, 6, number_format2($insp['accepted_qty'], $dec));
-	$rep->Font('bold');
-	$rep->TextCol(6, 7, _('Rejected:'));
-	$rep->Font();
-	// Print rejected on same line via text col is limited, put on next line
-	$rep->NewLine();
-
-	$rep->Font('bold');
-	$rep->TextCol(0, 2, _('Rejected Qty:'));
-	$rep->Font();
-	$rep->TextCol(2, 4, number_format2($insp['rejected_qty'], $dec));
-	$rep->NewLine();
-
-	if ($insp['batch_no']) {
+	$details = array(
+		array(_('Document No:'), sprintf('COA-%06d', $inspection_id)),
+		array(_('Item Code:'), $insp['stock_id']),
+		array(_('Description:'), $insp['item_description']),
+		array(_('Inspection Type:'), $type_label),
+		array(_('Overall Result:'), strtoupper($result_label)),
+		array(_('Qty Inspected:'), number_format2($insp['inspected_qty'], $dec) . ' ' . $insp['units']),
+		array(_('Accepted:'), number_format2($insp['accepted_qty'], $dec)),
+		array(_('Rejected:'), number_format2($insp['rejected_qty'], $dec)),
+		array(_('Batch / Lot:'), $insp['batch_no']),
+		array(_('Serial Number:'), $insp['serial_no']),
+		array(_('Supplier:'), $supplier_name),
+		array(_('GRN Reference:'), $insp['trans_type'] == ST_SUPPRECEIVE ? '#' . $insp['trans_no'] : ''),
+		array(_('Inspection Date:'), $insp['inspection_date'] ? sql2date($insp['inspection_date']) : ''),
+		array(_('Completed:'), $insp['completion_date'] ? sql2date($insp['completion_date']) : ''),
+		array(_('Inspector:'), $insp['inspector_name'])
+	);
+	foreach ($details as $detail) {
+		if ((string)$detail[1] === '')
+			continue;
 		$rep->Font('bold');
-		$rep->TextCol(0, 2, _('Batch / Lot:'));
+		$rep->TextCol(0, 2, $detail[0]);
 		$rep->Font();
-		$rep->TextCol(2, 4, $insp['batch_no']);
-		$rep->NewLine();
-	}
-
-	if ($insp['serial_no']) {
-		$rep->Font('bold');
-		$rep->TextCol(0, 2, _('Serial Number:'));
-		$rep->Font();
-		$rep->TextCol(2, 4, $insp['serial_no']);
-		$rep->NewLine();
-	}
-
-	if ($supplier_name) {
-		$rep->Font('bold');
-		$rep->TextCol(0, 2, _('Supplier:'));
-		$rep->Font();
-		$rep->TextCol(2, 7, $supplier_name);
-		$rep->NewLine();
-	}
-
-	if ($insp['trans_type'] == ST_SUPPRECEIVE) {
-		$rep->Font('bold');
-		$rep->TextCol(0, 2, _('GRN Reference:'));
-		$rep->Font();
-		$rep->TextCol(2, 4, '#' . $insp['trans_no']);
-		$rep->NewLine();
-	}
-
-	$rep->Font('bold');
-	$rep->TextCol(0, 2, _('Inspection Date:'));
-	$rep->Font();
-	$rep->TextCol(2, 4, $insp['inspection_date']);
-	if ($insp['completion_date']) {
-		$rep->Font('bold');
-		$rep->TextCol(4, 5, _('Completed:'));
-		$rep->Font();
-		$rep->TextCol(5, 7, $insp['completion_date']);
+		$rep->TextColLines(2, 6, $detail[1]);
 	}
 	$rep->NewLine();
-
-	$rep->Font('bold');
-	$rep->TextCol(0, 2, _('Inspector:'));
-	$rep->Font();
-	$rep->TextCol(2, 4, $insp['inspector_name']);
-	$rep->NewLine(2);
 
 	// Separator line
 	$rep->Line($rep->row);
@@ -217,12 +148,8 @@ function print_coa_report($inspection_id)
 
 	// Readings table header
 	$rep->Font('bold');
-	$rep->TextCol(0, 1, _('#'));
-	$rep->TextCol(1, 3, _('Parameter'));
-	$rep->TextCol(3, 4, _('Type'));
-	$rep->TextCol(4, 5, _('Specification'));
-	$rep->TextCol(5, 6, _('Reading'));
-	$rep->TextCol(6, 7, _('P/F'));
+	foreach ($headers as $column => $header)
+		$rep->TextCol($column, $column + 1, $header);
 	$rep->Font();
 	$rep->NewLine();
 	$rep->Line($rep->row);
@@ -231,10 +158,6 @@ function print_coa_report($inspection_id)
 	// Readings
 	$seq = 1;
 	foreach ($readings as $r) {
-		$rep->TextCol(0, 1, $seq++);
-		$rep->TextCol(1, 3, $r['parameter_name']);
-		$rep->TextCol(3, 4, get_qc_parameter_type_label($r['parameter_type']));
-
 		// Specification column
 		$spec = '';
 		if ($r['parameter_type'] === 'numeric') {
@@ -254,24 +177,27 @@ function print_coa_report($inspection_id)
 		} else {
 			$spec = '—';
 		}
-		$rep->TextCol(4, 5, $spec);
+		if ($r['parameter_type'] === 'boolean')
+			$reading = $r['reading_value'] === '1' ? _('Pass') : _('Fail');
+		else
+			$reading = $r['reading_value'];
 
-		// Reading value
-		if ($r['parameter_type'] === 'boolean') {
-			$rep->TextCol(5, 6, $r['reading_value'] === '1' ? _('Pass') : _('Fail'));
-		} else {
-			$rep->TextCol(5, 6, $r['reading_value']);
+		// Every cell wraps, and the next reading starts below the longest one.
+		$rep->NewLine(0, 3);
+		$top = $bottom = $rep->row;
+		foreach (array($seq++, $r['parameter_name'], get_qc_parameter_type_label($r['parameter_type']), $spec, $reading, strtoupper($r['result'])) as $column => $cell) {
+			$rep->row = $top;
+			$rep->TextColLines($column, $column + 1, (string)$cell);
+			$bottom = min($bottom, $rep->row);
 		}
-
-		// Pass/Fail
-		$rep->TextCol(6, 7, strtoupper($r['result']));
-		$rep->NewLine();
+		$rep->row = $bottom;
 	}
 
 	if (empty($readings)) {
-		$rep->TextCol(0, 7, _('No readings recorded.'));
+		$rep->TextCol(0, 6, _('No readings recorded.'));
 		$rep->NewLine();
 	}
+	$rep->headers = array();
 
 	// Separator
 	$rep->Line($rep->row);
@@ -281,26 +207,26 @@ function print_coa_report($inspection_id)
 	$rep->Font('bold');
 	$rep->TextCol(0, 2, _('Summary:'));
 	$rep->Font();
-	$rep->TextCol(2, 7, sprintf(
+	$rep->TextColLines(2, 6, sprintf(
 		_('%d readings — %d pass, %d fail'),
 		$counts['total'], $counts['pass'], $counts['fail']
 	));
-	$rep->NewLine(2);
+	$rep->NewLine();
 
 	// Overall conclusion
 	$rep->Font('bold');
 	$rep->TextCol(0, 2, _('Conclusion:'));
 	$rep->Font();
 	if ($insp['result'] === 'pass') {
-		$rep->TextCol(2, 7, _('This material/product has been inspected and meets all specified quality requirements.'));
+		$rep->TextColLines(2, 6, _('This material/product has been inspected and meets all specified quality requirements.'));
 	} elseif ($insp['result'] === 'fail') {
-		$rep->TextCol(2, 7, _('This material/product has been inspected and does NOT meet specified quality requirements.'));
+		$rep->TextColLines(2, 6, _('This material/product has been inspected and does NOT meet specified quality requirements.'));
 	} elseif ($insp['result'] === 'partial') {
-		$rep->TextCol(2, 7, _('This material/product has been inspected with partial compliance to quality requirements.'));
+		$rep->TextColLines(2, 6, _('This material/product has been inspected with partial compliance to quality requirements.'));
 	} else {
-		$rep->TextCol(2, 7, _('Inspection pending.'));
+		$rep->TextColLines(2, 6, _('Inspection pending.'));
 	}
-	$rep->NewLine(3);
+	$rep->NewLine(2);
 
 	// Signature lines
 	$rep->Line($rep->row, 0, 180);
@@ -322,7 +248,7 @@ function print_coa_report($inspection_id)
 		$rep->Font('bold');
 		$rep->TextCol(0, 2, _('Notes:'));
 		$rep->Font();
-		$rep->TextCol(2, 7, $insp['notes']);
+		$rep->TextColLines(2, 6, $insp['notes']);
 	}
 
 	$rep->End();

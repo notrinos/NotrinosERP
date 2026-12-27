@@ -315,10 +315,11 @@ function get_recall_campaign_progress($campaign_id)
  * @param string $severity    Filter by severity (optional)
  * @param string $date_from   Filter by start_date >= (optional, SQL format)
  * @param string $date_to     Filter by start_date <= (optional, SQL format)
+ * @param int    $campaign_id One campaign only (0 for all)
  * @return array Array of campaign rows with progress subarray
  */
 function get_recall_campaigns_with_progress($stock_id = '', $status = '', $severity = '',
-	$date_from = '', $date_to = '')
+	$date_from = '', $date_to = '', $campaign_id = 0)
 {
 	$sql = "SELECT rc.*,
 		sm.description AS item_description,
@@ -345,6 +346,8 @@ function get_recall_campaigns_with_progress($stock_id = '', $status = '', $sever
 		$sql .= " AND rc.start_date >= " . db_escape($date_from);
 	if ($date_to != '')
 		$sql .= " AND rc.start_date <= " . db_escape($date_to);
+	if ($campaign_id > 0)
+		$sql .= " AND rc.id=" . (int)$campaign_id;
 
 	$sql .= " ORDER BY rc.id DESC";
 

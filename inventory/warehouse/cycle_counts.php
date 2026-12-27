@@ -60,6 +60,26 @@ if (isset($_POST['PlanDelete'])) {
     $plan_mode = 'delete';
 }
 
+if ($plan_mode == 'edit') {
+    $plan_data = get_cycle_count_plan($plan_selected_id);
+    if ($plan_data) {
+        $_POST['plan_name'] = $plan_data['plan_name'];
+        $_POST['count_method'] = $plan_data['count_method'];
+        $_POST['plan_warehouse'] = (string)$plan_data['warehouse_loc_code'];
+        $_POST['frequency_days'] = number_format2($plan_data['frequency_days'], 0);
+        $_POST['plan_abc_class'] = (string)$plan_data['abc_class'];
+        $_POST['plan_active'] = (int)$plan_data['active'];
+    } else
+        $plan_selected_id = -1;
+    $Ajax->activate('_page_body');
+}
+
+/** Empty the plan form after its plan was saved, deleted or left. */
+$clear_count_plan_form = function() {
+    unset($_POST['plan_name'], $_POST['count_method'], $_POST['plan_warehouse'], $_POST['frequency_days'],
+        $_POST['plan_abc_class'], $_POST['plan_active'], $_POST['plan_selected_id']);
+};
+
 // Count mode
 simple_page_mode(true);
 
@@ -72,7 +92,7 @@ if (isset($_POST['AddPlan'])) {
     $count_method = $_POST['count_method'];
     $plan_warehouse = get_post('plan_warehouse');
     if ($plan_warehouse == '' || $plan_warehouse == -1) $plan_warehouse = null;
-    $frequency_days = intval($_POST['frequency_days']);
+    $frequency_days = intval(input_num('frequency_days'));
     $abc_class = get_post('plan_abc_class');
     if ($abc_class == '' || $abc_class == -1) $abc_class = null;
 
@@ -81,12 +101,12 @@ if (isset($_POST['AddPlan'])) {
     } elseif ($frequency_days < 1) {
         display_error(_('Frequency must be at least 1 day.'));
     } else {
-                if (add_cycle_count_plan($plan_name, $count_method, $plan_warehouse, $frequency_days, $abc_class))
+        if (add_cycle_count_plan($plan_name, $count_method, $plan_warehouse, $frequency_days, $abc_class))
             display_notification(_('Count plan has been created.'));
         else
             display_error(_('The count plan could not be created.'));
         $plan_selected_id = -1;
-        $plan_mode = '';
+        $clear_count_plan_form();
     }
     $active_tab = 'plans';
     $Ajax->activate('_page_body');
@@ -97,21 +117,23 @@ if (isset($_POST['UpdatePlan'])) {
     $count_method = $_POST['count_method'];
     $plan_warehouse = get_post('plan_warehouse');
     if ($plan_warehouse == '' || $plan_warehouse == -1) $plan_warehouse = null;
-    $frequency_days = intval($_POST['frequency_days']);
+    $frequency_days = intval(input_num('frequency_days'));
     $abc_class = get_post('plan_abc_class');
     if ($abc_class == '' || $abc_class == -1) $abc_class = null;
     $plan_active = check_value('plan_active') ? 1 : 0;
 
     if (strlen($plan_name) == 0) {
         display_error(_('Plan name cannot be empty.'));
+    } elseif ($frequency_days < 1) {
+        display_error(_('Frequency must be at least 1 day.'));
     } else {
-                if (update_cycle_count_plan($plan_selected_id, $plan_name, $count_method,
+        if (update_cycle_count_plan($plan_selected_id, $plan_name, $count_method,
             $plan_warehouse, $frequency_days, $abc_class, $plan_active))
             display_notification(_('Count plan has been updated.'));
         else
             display_error(_('The count plan could not be updated.'));
         $plan_selected_id = -1;
-        $plan_mode = '';
+        $clear_count_plan_form();
     }
     $active_tab = 'plans';
     $Ajax->activate('_page_body');
@@ -127,14 +149,14 @@ if ($plan_mode == 'delete' && $plan_selected_id > 0) {
         display_error(_('Cannot delete this plan because it has associated count sessions.'));
     }
     $plan_selected_id = -1;
-    $plan_mode = '';
+    $clear_count_plan_form();
     $active_tab = 'plans';
     $Ajax->activate('_page_body');
 }
 
 if (isset($_POST['CancelPlan'])) {
     $plan_selected_id = -1;
-    $plan_mode = '';
+    $clear_count_plan_form();
     $active_tab = 'plans';
     $Ajax->activate('_page_body');
 }
@@ -165,10 +187,10 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
                 display_error(_('The count session could not be created.'));
             }
         } else {
-                        if (update_cycle_count($selected_id, $count_date, $count_warehouse, $count_plan_id, $count_memo))
+            if (update_cycle_count($selected_id, $count_date, $count_warehouse, $count_plan_id, $count_memo))
                 display_notification(_('Count session has been updated.'));
             else
-                display_error(_('The count session could not be updated.'));
+                display_error(_('The count session could not be updated. Only draft counts can be changed.'));
         }
         $Mode = 'RESET';
     }
@@ -262,55 +284,6 @@ if (isset($_POST['CancelCount'])) {
         display_notification(sprintf(_('Count #%d cancelled and deleted.'), $cid));
     else
         display_error(_('Cannot cancel this count.'));
-    $Ajax->activate('_page_body');
-}
-
-// Record count lines
-if (isset($_POST['SaveCounts'])) {
-    $cid = intval($_POST['counting_count_id']);
-    $count = get_cycle_count($cid);
-    if ($count && $count['status'] == 'in_progress') {
-        $saved = 0;
-        $lines = get_cycle_count_lines($cid);
-        while ($line = db_fetch($lines)) {
-            $key = 'counted_' . $line['line_id'];
-            if (isset($_POST[$key]) && $_POST[$key] !== '') {
-                $qty = floatval($_POST[$key]);
-                if ($qty < 0) {
-                    display_error(sprintf(_('Counted quantity cannot be negative (line %d).'), $line['line_id']));
-                    continue;
-                }
-                $memo_key = 'line_memo_' . $line['line_id'];
-                $line_memo = isset($_POST[$memo_key]) ? $_POST[$memo_key] : '';
-                record_count_line($line['line_id'], $qty, $line_memo);
-                $saved++;
-            }
-        }
-        if ($saved > 0)
-            display_notification(sprintf(_('%d count lines saved.'), $saved));
-    }
-    $Ajax->activate('_page_body');
-}
-
-// Add manual count line (unexpected item found)
-if (isset($_POST['AddManualLine'])) {
-    $cid = intval($_POST['counting_count_id']);
-    $count = get_cycle_count($cid);
-    if ($count && $count['status'] == 'in_progress') {
-        $manual_bin = intval(get_post('manual_bin_id'));
-        $manual_stock = get_post('manual_stock_id');
-        $manual_qty = floatval(get_post('manual_counted_qty'));
-
-        if (!$manual_bin || !$manual_stock) {
-            display_error(_('Please select both a bin and an item for the manual line.'));
-        } elseif ($manual_qty < 0) {
-            display_error(_('Counted quantity cannot be negative.'));
-        } else {
-            add_manual_count_line($cid, $manual_bin, $manual_stock, $manual_qty,
-                null, null, _('Manually added — unexpected item'));
-            display_notification(_('Manual count line added.'));
-        }
-    }
     $Ajax->activate('_page_body');
 }
 
@@ -416,46 +389,38 @@ if ($active_tab == 'plans') {
     // ----- Plan Add/Edit Form -----
     div_start('plan_form');
 
-    if ($plan_mode == 'edit' && $plan_selected_id > 0) {
-        $plan_data = get_cycle_count_plan($plan_selected_id);
-        display_heading2(_('Edit Count Plan'));
-    } else {
-        $plan_data = null;
-        display_heading2(_('New Count Plan'));
-    }
+    $edit_plan = $plan_selected_id > 0;
+    display_heading2($edit_plan ? _('Edit Count Plan') : _('New Count Plan'));
 
     start_table(TABLESTYLE2);
 
-    text_row(_('Plan Name:'), 'plan_name', $plan_data ? $plan_data['plan_name'] : '', 40, 100);
+    text_row(_('Plan Name:'), 'plan_name', null, 40, 100);
 
     $methods = get_count_methods();
-    array_selector_row(_('Count Method:'), 'count_method',
-        $plan_data ? $plan_data['count_method'] : 'full', $methods);
+    array_selector_row(_('Count Method:'), 'count_method', get_post('count_method', 'full'), $methods);
 
     // Warehouse selector
     $wh_sql = get_wms_warehouse_with_inactive_choice_sql();
     echo '<tr><td class="label">' . _('Warehouse:') . '</td><td>';
-    echo combo_input('plan_warehouse', $plan_data ? $plan_data['warehouse_loc_code'] : '',
+    echo combo_input('plan_warehouse', get_post('plan_warehouse'),
         $wh_sql, 'loc_code', 'location_name',
         array('spec_option' => _('All Warehouses'), 'spec_id' => '', 'order' => false));
     echo '</td></tr>';
 
-    small_amount_row(_('Frequency (days):'), 'frequency_days',
-        $plan_data ? $plan_data['frequency_days'] : 30, null, null, 0);
+    small_amount_row(_('Frequency (days):'), 'frequency_days', 30, null, null, 0);
 
     $abc_options = array('' => _('N/A'), 'A' => _('Class A'), 'B' => _('Class B'), 'C' => _('Class C'));
-    array_selector_row(_('ABC Class Filter:'), 'plan_abc_class',
-        $plan_data ? ($plan_data['abc_class'] ? $plan_data['abc_class'] : '') : '', $abc_options);
+    array_selector_row(_('ABC Class Filter:'), 'plan_abc_class', get_post('plan_abc_class'), $abc_options);
 
-    if ($plan_data) {
-        check_row(_('Active:'), 'plan_active', $plan_data['active']);
+    if ($edit_plan) {
+        check_row(_('Active:'), 'plan_active', null);
         hidden('plan_selected_id', $plan_selected_id);
     }
 
     end_table(0);
 
     echo '<div style="text-align:center;margin:10px 0;">';
-    if ($plan_data) {
+    if ($edit_plan) {
         echo '<button type="submit" name="UpdatePlan" class="ajaxsubmit" '
             . 'style="padding:5px 15px;cursor:pointer;">' . _('Update Plan') . '</button> ';
         echo '<button type="submit" name="CancelPlan" class="ajaxsubmit" '
@@ -498,6 +463,8 @@ if ($active_tab == 'plans') {
     echo '</div>';
 
     // ----- Filters -----
+    if (list_updated('filter_warehouse') || list_updated('filter_status'))
+        $Ajax->activate('_page_body');
     echo '<div style="margin-bottom:10px;padding:8px;background:#f8f9fa;border-radius:4px;">';
     echo '<b>' . _('Filters:') . '</b> &nbsp;';
 
@@ -586,7 +553,8 @@ if ($active_tab == 'plans') {
             echo '<button type="submit" name="StartCount[' . $cid . ']" class="ajaxsubmit"'
                 . ' style="padding:2px 8px;margin:1px;cursor:pointer;background:#17a2b8;color:#fff;border:none;border-radius:3px;">'
                 . _('Start') . '</button>';
-            edit_button_cell("Edit$cid", _('Edit'));
+            echo '<button type="submit" name="Edit' . $cid . '" class="ajaxsubmit"'
+                . ' style="padding:2px 8px;margin:1px;cursor:pointer;">' . _('Edit') . '</button>';
             echo '<button type="submit" name="CancelCount[' . $cid . ']" class="ajaxsubmit"'
                 . ' style="padding:2px 8px;margin:1px;cursor:pointer;color:#dc3545;">'
                 . _('Delete') . '</button>';
@@ -671,8 +639,9 @@ if ($active_tab == 'plans') {
     end_table(1);
     div_end();
 
-    // ----- New Count Session Form -----
-    if ($selected_id == -1) {
+    // ----- Count Session Form: a new session, or a draft that is changed -----
+    $edit_count = $selected_id == -1 ? false : get_cycle_count($selected_id);
+    if (!$edit_count || $edit_count['status'] != 'draft') {
         div_start('count_form');
         display_heading2(_('New Count Session'));
 
@@ -701,43 +670,48 @@ if ($active_tab == 'plans') {
 
         end_table(0);
 
-        submit_add_or_update_center($selected_id == -1, '', true);
+        submit_add_or_update_center(true, '', true);
 
         div_end();
     } else {
-        // Edit mode
-        $edit_count = get_cycle_count($selected_id);
-        if ($edit_count && $edit_count['status'] == 'draft') {
-            div_start('count_form');
-            display_heading2(_('Edit Count Session'));
+        div_start('count_form');
+        display_heading2(_('Edit Count Session'));
 
-            start_table(TABLESTYLE2);
-
+        if ($Mode == 'Edit') {
             $_POST['count_date'] = sql2date($edit_count['count_date']);
-            date_row(_('Count Date:'), 'count_date', '', null, 0, 0, 0);
-
-            $wh_sql2 = get_wms_warehouse_with_inactive_choice_sql();
-            echo '<tr><td class="label">' . _('Warehouse:') . '</td><td>';
-            echo combo_input('count_warehouse', $edit_count['warehouse_loc_code'],
-                $wh_sql2, 'loc_code', 'location_name',
-                array('order' => false));
-            echo '</td></tr>';
-
-            $plan_sql = get_active_cycle_count_plan_choice_sql();
-            echo '<tr><td class="label">' . _('From Plan (optional):') . '</td><td>';
-            echo combo_input('count_plan_id', $edit_count['plan_id'] ? $edit_count['plan_id'] : '',
-                $plan_sql, 'plan_id', 'plan_name',
-                array('spec_option' => _('No plan (manual)'), 'spec_id' => '', 'order' => false));
-            echo '</td></tr>';
-
-            textarea_row(_('Notes:'), 'count_memo', $edit_count['memo'], 40, 3);
-
-            end_table(0);
-
-            submit_add_or_update_center(false, '', true);
-
-            div_end();
+            $_POST['count_warehouse'] = $edit_count['warehouse_loc_code'];
+            $_POST['count_plan_id'] = (string)$edit_count['plan_id'];
+            $_POST['count_memo'] = $edit_count['memo'];
         }
+        hidden('selected_id', $selected_id);
+
+        start_table(TABLESTYLE2);
+
+        date_row(_('Count Date:'), 'count_date', '', null, 0, 0, 0);
+
+        $wh_sql2 = get_wms_warehouse_with_inactive_choice_sql();
+        echo '<tr><td class="label">' . _('Warehouse:') . '</td><td>';
+        echo combo_input('count_warehouse', get_post('count_warehouse'),
+            $wh_sql2, 'loc_code', 'location_name',
+            array('order' => false));
+        echo '</td></tr>';
+
+        // The plan of the session stays in the list after it was made inactive.
+        $plan_sql = get_active_cycle_count_plan_choice_sql($edit_count['plan_id']);
+        echo '<tr><td class="label">' . _('From Plan (optional):') . '</td><td>';
+        echo combo_input('count_plan_id', get_post('count_plan_id'),
+            $plan_sql, 'plan_id', 'plan_name',
+            array('spec_option' => _('No plan (manual)'), 'spec_id' => '', 'order' => false));
+        echo '</td></tr>';
+
+        textarea_row(_('Notes:'), 'count_memo', null, 40, 3);
+
+        end_table(0);
+        display_note(_('The count lines are listed again when the warehouse or the plan changes.'), 0, 1);
+
+        submit_add_or_update_center(false, '', true);
+
+        div_end();
     }
 }
 

@@ -190,6 +190,38 @@ function get_qc_parameter_type_label($type)
 	return isset($types[$type]) ? $types[$type] : $type;
 }
 
+/**
+ * Check a parameter definition before it is saved.
+ *
+ * @param string     $name              Parameter name
+ * @param string     $parameter_type    Type code
+ * @param mixed      $min_value         Number, null for no limit, or false for an entry that is not a number
+ * @param mixed      $max_value         Same as $min_value
+ * @param array      $acceptable_values Values of a selection list
+ * @param string     $sequence          Display sequence as entered, blank for 0
+ * @return array Form field => error message; empty when the definition is valid
+ */
+function validate_quality_parameter($name, $parameter_type, $min_value, $max_value, $acceptable_values, $sequence)
+{
+	$errors = array();
+	if (trim($name) === '')
+		$errors['param_name'] = _('Parameter name cannot be empty.');
+	if (!array_key_exists($parameter_type, get_qc_parameter_types()))
+		$errors['parameter_type'] = _('Select a parameter type.');
+	elseif ($parameter_type === 'numeric') {
+		foreach (array('min_value' => $min_value, 'max_value' => $max_value) as $field => $limit)
+			if ($limit === false || ($limit !== null && !is_finite((float)$limit)))
+				$errors[$field] = $field === 'min_value' ? _('Minimum value must be a number.') : _('Maximum value must be a number.');
+		if (!isset($errors['min_value']) && !isset($errors['max_value'])
+			&& $min_value !== null && $max_value !== null && $min_value > $max_value)
+			$errors['min_value'] = _('Minimum value cannot be greater than maximum value.');
+	} elseif ($parameter_type === 'list' && !$acceptable_values)
+		$errors['acceptable_values'] = _('Enter at least one acceptable value.');
+	if (!preg_match('/^\d{0,9}$/D', trim($sequence)))
+		$errors['sequence'] = _('Display sequence must be a whole number.');
+	return $errors;
+}
+
 // =====================================================================
 // QUALITY PARAMETERS CRUD
 // =====================================================================

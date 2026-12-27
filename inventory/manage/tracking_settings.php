@@ -67,6 +67,9 @@ if (isset($_POST['update']) && $_POST['update'] != '') {
 		set_tracking_setting('auto_generate_serial', check_value('auto_generate_serial') ? '1' : '0');
 		set_tracking_setting('auto_generate_batch', check_value('auto_generate_batch') ? '1' : '0');
 
+		// The form and its previews show what was saved.
+		$SysPrefs->refresh();
+		$Ajax->activate('_page_body');
 		display_notification(_('Tracking settings have been updated.'));
 	}
 }

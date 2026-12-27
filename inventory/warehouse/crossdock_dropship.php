@@ -464,6 +464,8 @@ if ($current_tab === 'config') {
 // =====================================================================
 
 if ($current_tab === 'history') {
+	if (get_post('REFRESH_HISTORY') || list_updated('hist_stock_id'))
+		$Ajax->activate('history_list');
 	start_form();
 	hidden('tab', $current_tab);
 
@@ -472,8 +474,8 @@ if ($current_tab === 'history') {
 
 	// Filters
 	start_table(TABLESTYLE2);
-	date_row(_('From Date:'), 'hist_from', '', true);
-	date_row(_('To Date:'), 'hist_to', '', true);
+	date_row(_('From Date:'), 'hist_from', '', null, -30);
+	date_row(_('To Date:'), 'hist_to');
 	echo "<tr><td class='label'>" . _('Item:') . "</td>";
 	stock_items_list_cells(null, 'hist_stock_id', null, _('All Items'), true);
 	echo "</tr>";
@@ -527,7 +529,7 @@ if ($current_tab === 'history') {
 	// Drop-ship PO history
 	display_heading2(_('Drop-Ship Purchase Orders'));
 
-	$ds_history = get_drop_ship_orders($from_dt, $to_dt);
+	$ds_history = get_drop_ship_orders($from_dt, $to_dt, null, $hist_item ? $hist_item : null);
 
 	$k = 0;
 	start_table(TABLESTYLE, "width='95%'");

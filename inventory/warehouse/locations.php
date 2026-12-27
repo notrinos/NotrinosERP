@@ -305,9 +305,11 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 		$extra['is_default_scrap'] = check_value('is_default_scrap') ? 1 : 0;
 		$extra['is_default_production'] = check_value('is_default_production') ? 1 : 0;
 
-				try {
+		try {
 		if ($selected_id != -1) {
-			// Update
+			// A field that was emptied is emptied in the saved location too.
+			$extra += array('max_weight' => null, 'max_volume' => null, 'max_units' => null, 'storage_category_id' => null,
+				'zone_type' => null, 'abc_class' => null, 'pick_sequence' => 0, 'barcode' => null);
 			update_warehouse_location(
 				$selected_id,
 				$location_name,

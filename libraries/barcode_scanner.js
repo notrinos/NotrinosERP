@@ -7,7 +7,7 @@
  * Usage:
  *   var scanner = new BarcodeScanner({
  *       onScan: function(result) { console.log(result); },
- *       ajaxUrl: 'inventory/includes/barcode_ajax.inc',
+ *       ajaxUrl: 'inventory/manage/barcode_lookup.php',
  *       minLength: 4,
  *       maxDelay: 50
  *   });
@@ -235,7 +235,9 @@
 			}
 		};
 
-		xhr.send('scan=' + encodeURIComponent(code));
+		// The server refuses a request without the form token of the page.
+		var token = document.getElementById('global_csrf_token');
+		xhr.send('scan=' + encodeURIComponent(code) + (token ? '&_token=' + encodeURIComponent(token.value) : ''));
 	};
 
 	/**

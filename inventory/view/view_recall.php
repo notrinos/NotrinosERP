@@ -175,15 +175,14 @@ echo '<style>
 
 // Action buttons
 echo '<div class="noprint" style="text-align:center;margin:10px 0;">';
-echo '<button onclick="window.print();" style="padding:6px 15px;cursor:pointer;">'
+echo '<button type="button" onclick="window.print();" style="padding:6px 15px;cursor:pointer;">'
 	. '<i class="fa fa-print"></i> ' . _('Print') . '</button>';
 echo '&nbsp;&nbsp;';
 echo '<a href="' . $path_to_root . '/inventory/manage/recall_campaigns.php" '
 	. 'style="padding:6px 15px;text-decoration:none;background:#6c757d;color:#fff;border-radius:4px;">'
 	. '<i class="fa fa-arrow-left"></i> ' . _('Back to Campaigns') . '</a>';
 echo '&nbsp;&nbsp;';
-echo '<a href="' . $path_to_root . '/reporting/rep312.php?PARAM_0=&PARAM_1=' . urlencode($campaign['status'])
-	. '&PARAM_2=&PARAM_3=&PARAM_4=&PARAM_5=1&PARAM_6=0" target="_blank" '
+echo '<a href="' . $path_to_root . '/reporting/rep312.php?campaign_id=' . $campaign_id . '&PARAM_5=1&PARAM_6=0" target="_blank" '
 	. 'style="padding:6px 15px;text-decoration:none;background:#007bff;color:#fff;border-radius:4px;">'
 	. '<i class="fa fa-file-pdf-o"></i> ' . _('PDF Report') . '</a>';
 echo '</div>';

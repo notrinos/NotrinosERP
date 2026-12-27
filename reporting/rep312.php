@@ -25,6 +25,7 @@
  *   PARAM_4: Comments
  *   PARAM_5: Orientation (0=Portrait, 1=Landscape)
  *   PARAM_6: Destination (0=PDF, 1=Excel)
+ *   campaign_id: One campaign only, sent by the PDF Report link of a campaign
  */
 $page_security = 'SA_RECALL';
 $path_to_root = '..';
@@ -68,6 +69,8 @@ function print_recall_status_report()
 	$comments    = recall_report_param('PARAM_4');
 	$orientation = recall_report_param('PARAM_5', 0);
 	$destination = recall_report_param('PARAM_6', 0);
+	$campaign_id = (int)recall_report_param('campaign_id', 0);
+	$campaign = $campaign_id > 0 ? get_recall_campaign($campaign_id) : null;
 
 	if ($date_from != '' && !is_date($date_from))
 		$date_from = '';
@@ -112,6 +115,8 @@ function print_recall_status_report()
 		3 => array('text' => _('Severity'),    'from' => $severity_label, 'to' => ''),
 		4 => array('text' => _('Item'),        'from' => $item_label, 'to' => ''),
 	);
+	if ($campaign_id > 0)
+		$params[5] = array('text' => _('Campaign'), 'from' => $campaign ? $campaign['reference'] : '#' . $campaign_id, 'to' => '');
 
 	// Column definitions
 	$cols = array(0, 60, 180, 210, 250, 295, 340, 385, 430, 475, 515);
@@ -137,7 +142,7 @@ function print_recall_status_report()
 	$rep->NewPage();
 
 	// Fetch data
-	$campaigns = get_recall_campaigns_with_progress($stock_id, $status, $severity, $sql_date_from);
+	$campaigns = get_recall_campaigns_with_progress($stock_id, $status, $severity, $sql_date_from, '', $campaign_id);
 
 	$grand_total = 0;
 	$grand_identified = 0;

@@ -477,12 +477,41 @@ function get_warranty_provision_log($customer_id = 0, $stock_id = '', $provision
 }
 
 /**
+ * Serial numbers and lots that left with a delivery, for a provision line that covers a whole delivery line.
+ *
+ * @param int    $trans_type Transaction type of the provision
+ * @param int    $trans_no   Transaction number
+ * @param string $stock_id   Item
+ * @return array Rows with serial_id and serial_no, or batch_id and batch_no, and unit_no, each once
+ */
+function get_warranty_provision_delivered_units($trans_type, $trans_no, $stock_id)
+{
+	if ((int)$trans_type !== ST_CUSTDELIVERY)
+		return array();
+	$units = array();
+	$sources = array(
+		"SELECT DISTINCT unit.id AS serial_id, unit.serial_no AS serial_no, unit.serial_no AS unit_no
+			FROM " . TB_PREF . "serial_movements move JOIN " . TB_PREF . "serial_numbers unit ON unit.id = move.serial_id",
+		"SELECT DISTINCT unit.id AS batch_id, unit.batch_no AS batch_no, unit.batch_no AS unit_no
+			FROM " . TB_PREF . "batch_movements move JOIN " . TB_PREF . "stock_batches unit ON unit.id = move.batch_id");
+	foreach ($sources as $source) {
+		$result = db_query($source . " WHERE move.trans_type = " . ST_CUSTDELIVERY . " AND move.trans_no = " . (int)$trans_no
+			. " AND unit.stock_id = " . db_escape($stock_id) . " ORDER BY unit_no", 'could not get the units of a delivery');
+		while ($row = db_fetch_assoc($result))
+			$units[] = $row;
+	}
+
+	return $units;
+}
+
+/**
  * Get total outstanding warranty provision balance for a customer or all customers.
  *
- * @param int $customer_id Customer id (0 for all)
+ * @param int    $customer_id Customer id (0 for all)
+ * @param string $stock_id    Item ('' for all)
  * @return float Outstanding provision balance
  */
-function get_warranty_provision_balance($customer_id = 0)
+function get_warranty_provision_balance($customer_id = 0, $stock_id = '')
 {
 	$sql = "SELECT
 		COALESCE(SUM(CASE WHEN provision_type='accrual' THEN amount ELSE 0 END), 0)
@@ -493,6 +522,8 @@ function get_warranty_provision_balance($customer_id = 0)
 
 	if ($customer_id > 0)
 		$sql .= " AND customer_id = " . (int)$customer_id;
+	if ($stock_id !== '')
+		$sql .= " AND stock_id = " . db_escape($stock_id);
 
 	$result = db_query($sql, 'could not get warranty provision balance');
 	$row = db_fetch($result);
@@ -502,9 +533,11 @@ function get_warranty_provision_balance($customer_id = 0)
 /**
  * Get warranty provision summary by item.
  *
+ * @param int    $customer_id Customer id (0 for all)
+ * @param string $stock_id    Item ('' for all)
  * @return resource DB result with stock_id, item_description, accrued, released, balance
  */
-function get_warranty_provision_summary_by_item()
+function get_warranty_provision_summary_by_item($customer_id = 0, $stock_id = '')
 {
 	$sql = "SELECT wpl.stock_id, sm.description AS item_description,
 		SUM(CASE WHEN wpl.provision_type='accrual' THEN wpl.amount ELSE 0 END) AS accrued,
@@ -513,7 +546,9 @@ function get_warranty_provision_summary_by_item()
 		- SUM(CASE WHEN wpl.provision_type='release' THEN wpl.amount ELSE 0 END) AS balance
 		FROM " . TB_PREF . "warranty_provision_log wpl
 		LEFT JOIN " . TB_PREF . "stock_master sm ON wpl.stock_id = sm.stock_id
-		WHERE " . warranty_provision_log_is_current('wpl') . "
+		WHERE " . warranty_provision_log_is_current('wpl')
+		. ($customer_id > 0 ? " AND wpl.customer_id = " . (int)$customer_id : '')
+		. ($stock_id !== '' ? " AND wpl.stock_id = " . db_escape($stock_id) : '') . "
 		GROUP BY wpl.stock_id
 		HAVING balance <> 0
 		ORDER BY balance DESC";

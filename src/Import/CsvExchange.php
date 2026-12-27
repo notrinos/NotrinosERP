@@ -155,16 +155,34 @@ final class CsvExchange
                 fputcsv($out, array_keys($row), ',', '"', '');
                 $first = false;
             }
-            $fields = [];
-            foreach ($row as $field) {
-                $value = htmlspecialchars_decode((string)$field, ENT_QUOTES);
-                if (!is_numeric($value) && preg_match('/^\s*[=+@-]|^[\t\r\n]/u', $value)) {
-                    $value = "'".$value;
-                }
-                $fields[] = $value;
-            }
-            fputcsv($out, $fields, ',', '"', '');
+            fputcsv($out, array_map([self::class, 'cell'], $row), ',', '"', '');
         }
         fclose($out);
+    }
+
+    /** Send named columns and prepared rows as a CSV file. Call it before the page prints anything, and end the request after it. */
+    public static function downloadRows(array $columns, iterable $rows, string $filename): void
+    {
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+        header('Content-Type: text/csv; charset=utf-8');
+        header('Content-Disposition: attachment; filename="'.basename($filename).'"');
+        header('Cache-Control: no-store, private');
+        $out = fopen('php://output', 'wb');
+        fwrite($out, "\xEF\xBB\xBF");
+        fputcsv($out, $columns, ',', '"', '');
+        foreach ($rows as $row) {
+            fputcsv($out, array_map([self::class, 'cell'], $row), ',', '"', '');
+        }
+        fclose($out);
+    }
+
+    /** Stored text as a cell: without HTML codes, and with an apostrophe where a spreadsheet would run it as a formula. */
+    public static function cell($field): string
+    {
+        $value = htmlspecialchars_decode((string)$field, ENT_QUOTES);
+
+        return !is_numeric($value) && preg_match('/^\s*[=+@-]|^[\t\r\n]/u', $value) ? "'".$value : $value;
     }
 }

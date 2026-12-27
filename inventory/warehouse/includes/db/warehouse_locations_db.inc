@@ -1391,6 +1391,30 @@ function abc_classification_has_history($classifications, $method = 'value') {
 }
 
 /**
+ * Items of a one-location analysis that this location can classify. An item has one class for all locations, so an item
+ * without issues at the location keeps the class that it has.
+ *
+ * @param array $classifications Array from calculate_abc_classification().
+ * @return array The items with issues
+ */
+function get_abc_classification_with_issues($classifications) {
+	return array_values(array_filter($classifications, function($item) {
+		return $item['move_count'] > 0;
+	}));
+}
+
+/**
+ * Identify an analysis by its inputs and its result, so that only the classes that were reviewed are saved.
+ *
+ * @param array $inputs          Parameters of the analysis.
+ * @param array $classifications Array from calculate_abc_classification().
+ * @return string
+ */
+function get_abc_analysis_signature($inputs, $classifications) {
+	return hash('sha256', json_encode(array($inputs, array_column($classifications, 'abc_class', 'stock_id'))));
+}
+
+/**
  * Apply ABC classification results to stock_master table.
  *
  * @param array $classifications Array from calculate_abc_classification().

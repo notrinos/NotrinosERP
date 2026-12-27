@@ -208,6 +208,20 @@ function hrm_employee_projection_payroll_ready($employee_id)
 }
 
 /**
+ * The refusal of a page that needs the employee record sync, with advice for the user.
+ *
+ * @param string $reason      Reason for the log and for calling code
+ * @param string $explanation What is wrong, for the user
+ * @return \Notrinos\Core\PageSetupNeeded
+ */
+function hrm_employee_projection_setup_needed($reason, $explanation)
+{
+    return new \Notrinos\Core\PageSetupNeeded($reason, $explanation,
+        _('An HR administrator with access to HR settings and employees can solve this on the page Employee Record Sync.'),
+        'hrm/manage/employee_compatibility.php', _('Employee Record Sync'), array('SA_HRSETTINGS', 'SA_EMPLOYEE'));
+}
+
+/**
  * Require verified active compatibility for current operational readers.
  *
  * Active control and the FND-006 closure already perform a full company scan.
@@ -220,7 +234,8 @@ function hrm_employee_projection_payroll_ready($employee_id)
 function hrm_employee_projection_require_readable()
 {
     $policy = hrm_employee_projection_policy();
-    if (!$policy) throw new RuntimeException('Employee compatibility policy is unavailable.');
+    if (!$policy) throw hrm_employee_projection_setup_needed('Employee compatibility policy is unavailable.',
+        _('This page needs the employee record sync of the company, and it is not set up yet.'));
     if ($policy['mode'] !== 'active') {
         hrm_employee_projection_reader_cache_clear((int)$policy['company_id']);
         return true;
@@ -228,7 +243,8 @@ function hrm_employee_projection_require_readable()
 
     $fingerprint = hrm_employee_projection_state_fingerprint();
     if ($fingerprint === false)
-        throw new RuntimeException('Employee compatibility state fingerprint is unavailable.');
+        throw hrm_employee_projection_setup_needed('Employee compatibility state fingerprint is unavailable.',
+            _('The employee records could not be compared with their source records, so this page stays closed.'));
     $cached = hrm_employee_projection_reader_cache_get($policy);
     if ($cached && (int)$cached['revision'] === (int)$policy['revision']
         && isset($cached['fingerprint']) && (string)$cached['fingerprint'] === $fingerprint)
@@ -250,7 +266,36 @@ function hrm_employee_projection_require_readable()
     }
     cancel_transaction();
     hrm_employee_projection_reader_cache_clear((int)$policy['company_id']);
-    throw new RuntimeException('Employee compatibility differs from its owners. Reconcile in Employee Compatibility before continuing.');
+    throw hrm_employee_projection_setup_needed('Employee compatibility differs from its owners. Reconcile in Employee Compatibility before continuing.',
+        _('Some employee records differ from their source records, so this page stays closed.'));
+}
+
+/**
+ * Whether the company already has employee records.
+ *
+ * @return bool True with at least one employee
+ */
+function hrm_employee_projection_has_employees()
+{
+    return db_num_rows(db_query('SELECT employee_number FROM '.TB_PREF.'employees LIMIT 1', 'could not check for employees')) > 0;
+}
+
+/**
+ * Set the record sync up for a company that has no employees yet, on request of an HR administrator.
+ *
+ * @return bool False when the user may not do it, or the company already has a setting or employees
+ */
+function hrm_employee_projection_start()
+{
+    if (!user_check_access('SA_HRSETTINGS') || !user_check_access('SA_EMPLOYEE') || hrm_person_worker_actor_id() <= 0
+        || !begin_transaction()) return false;
+    $ok = initialize_hrm_fresh_employee_projection()
+        && append_domain_audit_event(array('company_id'=>hrm_person_worker_current_company_id(),
+            'legal_entity_id'=>0,'entity_type'=>'hrm_employee_projection_policy','entity_key'=>array('policy_id'=>1),
+            'action'=>'hrm.employee_projection.policy.created','reason_code'=>'hrm_company_setup',
+            'before'=>array(),'after'=>array('mode'=>'shadow','revision'=>1))) !== false;
+    if ($ok) commit_transaction(); else cancel_transaction();
+    return $ok;
 }
 
 /** An additional fresh company must match the active database connection, not the operator's login. */

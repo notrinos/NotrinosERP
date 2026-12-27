@@ -41,6 +41,24 @@ $js = '';
 if (user_use_date_picker())
 	$js .= get_js_date_picker();
 
+// The file is sent before the page prints anything. A page in front of it would make it unreadable.
+if (isset($_POST['EXPORT_VMI'])) {
+	$export_supplier_id = (int)get_post('export_supplier_id');
+	$export_data = $export_supplier_id > 0 && suppliers_entity::find($export_supplier_id) ? export_vmi_stock_levels($export_supplier_id) : null;
+	if ($export_data) {
+		\Notrinos\Import\CsvExchange::downloadRows(array(_('Item Code'), _('Item Name'), _('Unit'), _('Min Level'), _('Max Level'), _('Reorder Qty'),
+			_('Location'), _('Current On Hand'), _('Suggested Replenish'), _('Status')), array_map(function ($row) {
+				return array($row['stock_id'], $row['item_name'], $row['units'], $row['min_level'], $row['max_level'], $row['reorder_qty'],
+					(string)$row['loc_code'] === '' ? _('Any') : $row['loc_code'], $row['current_on_hand'], $row['suggested_replenish'], $row['status']);
+			}, $export_data), 'vmi_stock_levels_' . date('Ymd') . '.csv');
+		exit;
+	}
+	if ($export_data === null)
+		display_error(_('Selected supplier does not exist.'));
+	else
+		display_warning(_('No VMI levels configured for this supplier.'));
+}
+
 page(_($help_context = 'Consignment & VMI'), false, false, '', $js);
 
 // =====================================================================
@@ -387,42 +405,6 @@ if (isset($_POST['GENERATE_INVOICE'])) {
 		$current_tab = 'history';
 		if (isset($Ajax)) {
 			$Ajax->activate('_page_body');
-		}
-	}
-}
-
-// =====================================================================
-// HANDLE ACTIONS — VMI EXPORT
-// =====================================================================
-
-if (isset($_POST['EXPORT_VMI'])) {
-	$export_supplier_id = (int)get_post('export_supplier_id');
-	if ($export_supplier_id > 0) {
-		if (!suppliers_entity::find($export_supplier_id)) {
-			display_error(_('Selected supplier does not exist.'));
-		} else {
-			$export_data = export_vmi_stock_levels($export_supplier_id);
-
-			if (!empty($export_data)) {
-				// Generate CSV output
-				header('Content-Type: text/csv; charset=utf-8');
-				header('Content-Disposition: attachment; filename="vmi_stock_levels_' . date('Ymd') . '.csv"');
-				$out = fopen('php://output', 'w');
-				fputcsv($out, array('Item Code', 'Item Name', 'Unit', 'Min Level', 'Max Level',
-					'Reorder Qty', 'Location', 'Current On Hand', 'Suggested Replenish', 'Status'), ',', '"', '\\');
-				foreach ($export_data as $row) {
-					fputcsv($out, array(
-						$row['stock_id'], $row['item_name'], $row['units'],
-						$row['min_level'], $row['max_level'], $row['reorder_qty'],
-						$row['loc_code'], $row['current_on_hand'],
-						$row['suggested_replenish'], $row['status']
-					), ',', '"', '\\');
-				}
-				fclose($out);
-				exit;
-			} else {
-				display_warning(_('No VMI levels configured for this supplier.'));
-			}
 		}
 	}
 }
@@ -887,7 +869,7 @@ if ($current_tab == 'vmi') {
 	supplier_list_cells(null, 'export_supplier_id', null, false, false);
 	echo '</tr>';
 	end_table(1);
-	submit_center('EXPORT_VMI', _('Export CSV'), true, '', 'default');
+	submit_center('EXPORT_VMI', _('Export CSV'), true, '', 'download');
 	end_form();
 }
 

@@ -103,7 +103,42 @@ function error_handler($errno, $errstr, $file, $line) {
 	return true;
 }
 
+/**
+ * Tell the user which setup a page is waiting for, with the page heading, its Help and a way to the solution.
+ *
+ * @param \Notrinos\Core\PageSetupNeeded $needed
+ * @return void
+ */
+function show_page_setup_needed($needed) {
+	global $page_nested, $help_context, $path_to_root;
+
+	error_log(user_company().': '.$needed->getMessage());
+	if ($page_nested < 0) { // The page stopped before its heading.
+		$title = isset($help_context) ? _($help_context) : _('Setup needed');
+		$script = page_security_requested_script();
+		if (isset($_SESSION['App']) && is_object($_SESSION['App']))
+			foreach ($_SESSION['App']->applications as $application)
+				foreach ($application->modules as $module)
+					foreach (array_merge($module->lappfunctions, $module->rappfunctions) as $function)
+						if ($script !== '' && strtok($function->link, '?') === $script)
+							$title = access_string($function->label, true);
+		page($title);
+	}
+	display_error($needed->explanation);
+	display_note($needed->advice);
+	$may_open = true;
+	foreach ($needed->areas as $area)
+		$may_open = $may_open && user_check_access($area);
+	if ($may_open)
+		hyperlink_no_params($path_to_root.'/'.$needed->page, $needed->page_name);
+	end_page();
+}
+
 function exception_handler($exception) {
+	if ($exception instanceof \Notrinos\Core\PageSetupNeeded) {
+		show_page_setup_needed($exception);
+		return;
+	}
 	error_handler(E_ERROR, sprintf(_("Unhandled exception [%s]: %s."), $exception->getCode(), $exception->getMessage()), $exception->getFile(), $exception->getLine());
 	end_page();
 }

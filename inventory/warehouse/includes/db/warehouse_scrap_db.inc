@@ -454,6 +454,33 @@ function get_scrap_entry($scrap_id) {
 }
 
 /**
+ * SQL conditions of the scrap filters for the table alias s.
+ *
+ * The warehouse is the one of the source bin. Scrap without a source bin belongs to the warehouse of its stock movement.
+ *
+ * @param array $filters Same as get_scrap_entries()
+ * @return string Conditions, each starting with AND
+ */
+function scrap_filter_sql($filters) {
+	$sql = '';
+	if (!empty($filters['stock_id']))
+		$sql .= " AND s.stock_id = " . db_escape($filters['stock_id']);
+	if (!empty($filters['reason_code']))
+		$sql .= " AND s.reason_code = " . db_escape($filters['reason_code']);
+	if (!empty($filters['date_from']))
+		$sql .= " AND s.scrap_date >= '" . date2sql($filters['date_from']) . "'";
+	if (!empty($filters['date_to']))
+		$sql .= " AND s.scrap_date <= '" . date2sql($filters['date_to']) . "'";
+	if (!empty($filters['loc_code'])) {
+		$loc_code = db_escape($filters['loc_code']);
+		$sql .= " AND (s.from_loc_id IN (SELECT loc_id FROM " . TB_PREF . "wh_locations WHERE warehouse_loc_code = " . $loc_code . ")
+			OR (s.from_loc_id IS NULL AND s.stock_move_id IN (SELECT trans_id FROM " . TB_PREF . "stock_moves WHERE loc_code = " . $loc_code . ")))";
+	}
+
+	return $sql;
+}
+
+/**
  * Get scrap entries with optional filters.
  *
  * @param array $filters Associative array of filter params:
@@ -478,19 +505,7 @@ function get_scrap_entries($filters = array()) {
 		LEFT JOIN " . TB_PREF . "stock_batches sb ON sb.id = s.batch_id
 		WHERE 1=1";
 
-	if (!empty($filters['stock_id']))
-		$sql .= " AND s.stock_id = " . db_escape($filters['stock_id']);
-	if (!empty($filters['reason_code']))
-		$sql .= " AND s.reason_code = " . db_escape($filters['reason_code']);
-	if (!empty($filters['date_from']))
-		$sql .= " AND s.scrap_date >= '" . date2sql($filters['date_from']) . "'";
-	if (!empty($filters['date_to']))
-		$sql .= " AND s.scrap_date <= '" . date2sql($filters['date_to']) . "'";
-	if (!empty($filters['loc_code'])) {
-		// Match from_loc_id by looking up bins belonging to this warehouse
-		$sql .= " AND s.from_loc_id IN (SELECT loc_id FROM " . TB_PREF
-			. "wh_locations WHERE warehouse_loc_code = " . db_escape($filters['loc_code']) . ")";
-	}
+	$sql .= scrap_filter_sql($filters);
 
 	$sql .= " ORDER BY s.scrap_date DESC, s.scrap_id DESC";
 
@@ -509,16 +524,7 @@ function get_scrap_entries($filters = array()) {
  * @return int Count
  */
 function count_scrap_entries($filters = array()) {
-	$sql = "SELECT COUNT(*) FROM " . TB_PREF . "wh_scrap s WHERE 1=1";
-
-	if (!empty($filters['stock_id']))
-		$sql .= " AND s.stock_id = " . db_escape($filters['stock_id']);
-	if (!empty($filters['reason_code']))
-		$sql .= " AND s.reason_code = " . db_escape($filters['reason_code']);
-	if (!empty($filters['date_from']))
-		$sql .= " AND s.scrap_date >= '" . date2sql($filters['date_from']) . "'";
-	if (!empty($filters['date_to']))
-		$sql .= " AND s.scrap_date <= '" . date2sql($filters['date_to']) . "'";
+	$sql = "SELECT COUNT(*) FROM " . TB_PREF . "wh_scrap s WHERE 1=1" . scrap_filter_sql($filters);
 
 	$result = db_query($sql, 'Could not count scrap entries');
 	$row = db_fetch_row($result);
@@ -528,15 +534,11 @@ function count_scrap_entries($filters = array()) {
 /**
  * Get scrap summary statistics.
  *
- * @param string|null $loc_code Warehouse location code filter
+ * @param array $filters Same as get_scrap_entries()
  * @return array Summary with total_entries, total_qty, total_cost, by_reason breakdown
  */
-function get_scrap_summary($loc_code = null) {
-	$where = "1=1";
-	if ($loc_code) {
-		$where = "s.from_loc_id IN (SELECT loc_id FROM " . TB_PREF
-			. "wh_locations WHERE warehouse_loc_code = " . db_escape($loc_code) . ")";
-	}
+function get_scrap_summary($filters = array()) {
+	$where = "1=1" . scrap_filter_sql($filters);
 
 	// Overall totals
 	$sql = "SELECT COUNT(*) AS total_entries,

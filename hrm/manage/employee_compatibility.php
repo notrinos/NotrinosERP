@@ -13,7 +13,9 @@ if (!user_check_access('SA_EMPLOYEE')) {
 }
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $result = false;
-    if (isset($_POST['rebuild'])) {
+    if (isset($_POST['start_sync'])) {
+        $result = hrm_employee_projection_start();
+    } elseif (isset($_POST['rebuild'])) {
         $number = isset($_POST['employee_number']) ? (string)$_POST['employee_number'] : '';
         if (ctype_digit($number) && (int)$number > 0) $result = hrm_employee_projection_reconcile((int)$number,true);
     } elseif (isset($_POST['apply'])) {
@@ -23,7 +25,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     else display_notification(_('Record sync completed.'));
 }
 $policy = hrm_employee_projection_policy();
-if (!$policy) { display_error(_('The company record sync setting is unavailable.')); end_page(); exit; }
+if (!$policy) {
+    display_error(_('The employee record sync of this company is not set up yet.'));
+    if (!hrm_employee_projection_has_employees()) {
+        display_note(_('The company has no employees yet, so it can be set up here. The HR pages open afterwards.'));
+        start_form();
+        submit_center('start_sync', _('Set Up Record Sync'));
+        end_form();
+    } else
+        display_note(_('The company already has employee records. Installing the company update in Setup, Software Upgrade, sets the record sync up and links these records.'));
+    end_page(); exit;
+}
 start_form();
 start_table(TABLESTYLE2);
 label_row(_('Current mode'), htmlspecialchars($policy['mode']));

@@ -430,16 +430,22 @@ if (isset($_POST['addupdate'])) {
 		}
 
 		if (!$new_item) {
-			$saved = begin_transaction() && update_item($_POST['NewStockID'], $_POST['description'],
+			// What the form does not show for this item keeps its saved value.
+			$stored = stock_master_entity::find($_POST['NewStockID']);
+			$dimension_count = get_company_pref('use_dimension');
+			$saved = $stored && begin_transaction() && update_item($_POST['NewStockID'], $_POST['description'],
 				$_POST['long_description'], $_POST['category_id'], 
 				$_POST['tax_type_id'], get_post('units'),
 				get_post('fixed_asset') ? 'F' : get_post('mb_flag'), $_POST['sales_account'],
 				$_POST['inventory_account'], $_POST['cogs_account'],
 				$_POST['adjustment_account'], $_POST['wip_account'], 
-				$_POST['dimension_id'], $_POST['dimension2_id'],
+				$dimension_count >= 1 ? $_POST['dimension_id'] : $stored['dimension_id'],
+				$dimension_count > 1 ? $_POST['dimension2_id'] : $stored['dimension2_id'],
 				check_value('no_sale'), check_value('editable'), check_value('no_purchase'),
-				get_post('depreciation_method'), input_num('depreciation_rate'), input_num('depreciation_factor'), get_post('depreciation_start', null),
-				get_post('fa_class_id'), $tracking);
+				get_post('depreciation_method', $stored['depreciation_method']),
+				isset($_POST['depreciation_rate']) ? input_num('depreciation_rate') : $stored['depreciation_rate'],
+				isset($_POST['depreciation_factor']) ? input_num('depreciation_factor') : $stored['depreciation_factor'],
+				get_post('depreciation_start', null), get_post('fa_class_id', $stored['fa_class_id']), $tracking);
 
 			if($saved)$saved=update_record_status($_POST['NewStockID'],$_POST['inactive'],'stock_master','stock_id')
                 && update_record_status($_POST['NewStockID'],$_POST['inactive'],'item_codes','item_code');

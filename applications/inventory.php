@@ -16,7 +16,9 @@ class InventoryApp extends application {
 		$this->add_module(_('Transactions'));
 		$this->add_lapp_function(0, _('Inventory Location &Transfers'), 'inventory/transfers.php?NewTransfer=1', 'SA_LOCATIONTRANSFER', MENU_TRANSACTION, MENU_PROFILE_STANDARD);
 		$this->add_lapp_function(0, _('Inventory &Adjustments'), 'inventory/adjustments.php?NewAdjustment=1', 'SA_INVENTORYADJUSTMENT', MENU_TRANSACTION);
-		$this->add_lapp_function(0, _('Landed &Cost'), 'inventory/landed_cost.php?', 'SA_STANDARDCOST', MENU_TRANSACTION, MENU_PROFILE_STANDARD);
+		// The page reads supplier invoices as well, so it opens only for a role with both rights.
+		$landed_cost_access = !isset($_SESSION['wa_current_user']) || user_check_access('SA_SUPPTRANSVIEW') ? 'SA_STANDARDCOST' : 'SA_DENIED';
+		$this->add_lapp_function(0, _('Landed &Cost'), 'inventory/landed_cost.php?', $landed_cost_access, MENU_TRANSACTION, MENU_PROFILE_STANDARD);
 
 		$this->add_module(_('Inquiries and Reports'));
 		$this->add_lapp_function(1, _('Inventory Item &Movements'), 'inventory/inquiry/stock_movements.php?', 'SA_ITEMSTRANSVIEW', MENU_INQUIRY);

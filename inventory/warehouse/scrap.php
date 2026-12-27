@@ -123,8 +123,10 @@ if (isset($_POST['ADD_SCRAP'])) {
 	$Ajax->activate('_page_body');
 }
 
-if (get_post('Search'))
+if (get_post('Search')) {
+	$Ajax->activate('scrap_summary');
 	$Ajax->activate('scrap_list');
+}
 
 // =====================================================================
 // RENDER PAGE
@@ -136,7 +138,15 @@ start_form();
 // Summary Cards
 // =====================================================================
 
-$summary = get_scrap_summary(get_post('filter_warehouse'));
+$filters = array();
+if (get_post('filter_warehouse')) $filters['loc_code'] = get_post('filter_warehouse');
+if (get_post('filter_reason')) $filters['reason_code'] = get_post('filter_reason');
+if (get_post('filter_date_from')) $filters['date_from'] = get_post('filter_date_from');
+if (get_post('filter_date_to')) $filters['date_to'] = get_post('filter_date_to');
+
+$summary = get_scrap_summary($filters);
+
+div_start('scrap_summary');
 
 echo "<div style='display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px;'>";
 
@@ -176,6 +186,7 @@ if (!empty($summary['by_reason'])) {
 	}
 	echo "</div>";
 }
+div_end();
 
 // =====================================================================
 // Filter Bar
@@ -198,12 +209,6 @@ end_table(1);
 // =====================================================================
 // Scrap History Table
 // =====================================================================
-
-$filters = array();
-if (get_post('filter_warehouse')) $filters['loc_code'] = get_post('filter_warehouse');
-if (get_post('filter_reason')) $filters['reason_code'] = get_post('filter_reason');
-if (get_post('filter_date_from')) $filters['date_from'] = get_post('filter_date_from');
-if (get_post('filter_date_to')) $filters['date_to'] = get_post('filter_date_to');
 
 $result = get_scrap_entries($filters);
 
