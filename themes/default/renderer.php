@@ -119,7 +119,7 @@ class renderer {
 		echo "<div class='modern-user-menu-header'>" . htmlspecialchars($user_name) . "</div>";
 		echo "<a class='modern-user-menu-item' href='" . $path_to_root . "/admin/dashboard.php?sel_app=" . $selected_application_id . "'>" . $this->icon_label('layout', _('Dashboard')) . "</a>";
 		$label = html_specials_encode(_('Report Catalog'));
-		echo "<a class='modern-user-menu-item' href='".$path_to_root."/reporting/reports_main.php?Catalog=1' aria-label='".$label."'>".$this->icon_label('file', $label)."</a>";
+		echo "<a class='modern-user-menu-item' href='".$path_to_root."/reporting/reports_main.php?Catalog=1' aria-label='".$label."'>".$this->icon_label('file-pdf', $label)."</a>";
 		echo $this->local_help_link($selected_application_id, 'modern-user-menu-item');
 		echo "<div class='modern-user-menu-divider'></div>";
 		echo "<a class='modern-user-menu-item' href='" . $path_to_root . "/admin/display_prefs.php'>" . $this->icon_label('cog', _('Preferences')) . "</a>";
