@@ -190,11 +190,14 @@ if (tab_visible('tabs', 'defaults')) {
     array_selector_row(_('Deduction By:'), 'attendance_deduction_type', null, $deduction_by_options);
     array_selector_row(_('Absence Deduct From:'), 'hrm_absence_deduct_from', null, $absence_deduct_from);
     check_row(_('Calculate Extra Absent Days:'), 'calculate_extra_absent_days', null);
+    label_row(null, _('Payslips do not use Deduction By and Absence Deduct From yet: the choices are saved, but the pay stays the same.')
+        .' '._('A payslip deducts absence by the day from basic pay, as the Attendance Deduction Rules say.'), '', 'colspan=2');
 
     table_section(2);
     table_section_title(_('Payroll Defaults'));
     check_row(_('Use Fixed Month Working Days:'), 'payroll_attendance_calculate', null);
     text_row_ex(_('Fixed Month Working Days:'), 'payroll_month_work_days', 5, 5);
+    label_row(null, _('Payslips do not use the fixed month yet: they count the working days of the period from Working Days and the Holiday Calendar.'), '', 'colspan=2');
     gl_all_accounts_list_row(_('Payroll Payable Account:'), 'payroll_payable_act', null, true);
     check_row(_('Charge Earnings to the Department Account:'), 'payroll_department_account', null);
     label_row(null, _('Leave this off to post each earning to the account of its pay element. Turn it on to post basic pay, allowances and bonuses to the Salary Expense Account of the department the employee has when the payslip is calculated.')

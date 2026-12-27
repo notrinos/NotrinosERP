@@ -115,6 +115,9 @@ if (($Mode=='ADD_ITEM' || $Mode=='UPDATE_ITEM') && check_csrf_token()) {
 			// use current user display preferences as start point for new user
 			$prefs = $_SESSION['wa_current_user']->prefs->get_all();
 			
+			// ... but not where the administrator starts: a new user starts on the start page of the role
+			$prefs['startup_tab'] = '';
+
 			update_user_prefs($id, array_merge($prefs, get_post(array('print_profile', 'rep_popup' => 0, 'language'))));
 
 			display_notification_centered(_('A new user has been added.'));

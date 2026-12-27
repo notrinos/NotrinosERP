@@ -46,9 +46,9 @@ function print_leave_balance_report() {
     $orientation = ($orientation ? 'L' : 'P');
     $rep = new FrontReport(_('Leave Balance Report'), 'LeaveBalanceReport', user_pagesize(), 9, $orientation);
 
-    $cols = array(0, 80, 250, 330, 395, 460, 525, 590, 655);
-    $headers = array(_('Emp ID'), _('Employee'), _('Leave Type'), _('Entitled'), _('Carry Fwd'), _('Adjusted'), _('Taken'), _('Available'));
-    $aligns = array('left', 'left', 'left', 'right', 'right', 'right', 'right', 'right');
+    $cols = array(0, 50, 160, 235, 280, 328, 373, 415, 462, 515);
+    $headers = array(_('Emp ID'), _('Employee'), _('Leave Type'), _('Entitled'), _('Carry Fwd'), _('Adjusted'), _('Taken'), _('Pending'), _('Available'));
+    $aligns = array('left', 'left', 'left', 'right', 'right', 'right', 'right', 'right', 'right');
 
     $params = array(
         0 => $comments,
@@ -84,7 +84,8 @@ function print_leave_balance_report() {
         $rep->AmountCol(4, 5, (float)$row['carried_forward'], $dec);
         $rep->AmountCol(5, 6, (float)$row['adjusted'], $dec);
         $rep->AmountCol(6, 7, (float)$row['taken'], $dec);
-        $rep->AmountCol(7, 8, $available, $dec);
+        $rep->AmountCol(7, 8, (float)$row['pending'], $dec);
+        $rep->AmountCol(8, 9, $available, $dec);
         $rep->NewLine();
 
         if ($rep->row < $rep->bottomMargin + $rep->lineHeight)

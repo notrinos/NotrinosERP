@@ -223,6 +223,9 @@ if (!window.__attendanceSheetEventsBound) {
             closeAttModal();
             var message = document.getElementById('att-edit-message');
             if (message) message.textContent = '';
+            // A message of an earlier save must not look like the result of the discarded edit.
+            var messages = document.getElementById('msgbox');
+            if (messages) messages.innerHTML = '';
             var focusTarget = activeAttCell && activeAttCell.isConnected ? activeAttCell
                 : document.querySelector('.att-clickable, [name=employee_id]');
             if (focusTarget && focusTarget.querySelector('.att-open-cell')) focusTarget = focusTarget.querySelector('.att-open-cell');

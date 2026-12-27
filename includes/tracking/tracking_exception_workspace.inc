@@ -621,7 +621,7 @@ function dimension_export_dataset($params)
     if ($comparison['base']['values'] !== null && $mode !== 'budget')
         $notes[] = sprintf(_('Comparison: %s to %s.'), $comparison['base']['from'], $comparison['base']['to']);
     if ($mode === 'budget') {
-        $notes[] = $comparison['base']['values'] === null ? sprintf(_('Budget is not comparable: %s.'), dimension_budget_reason_text($comparison['base']['reason']))
+        $notes[] = $comparison['base']['values'] === null ? sprintf(_('Budget is not comparable: %s'), dimension_budget_reason_text($comparison['base']['reason']))
             : ($comparison['base']['state'] === 'incomplete' ? _('Some accounts have no complete monthly budget and are left out of the budget figures.') : _('Budget through the comparable monthly basis.'));
     }
     $sections[] = dimension_export_section('comparison', $titles[$mode], array(_('Measure'), _('Current'), _('Comparison'), _('Variance'), _('Variance %')),
@@ -678,7 +678,7 @@ function dimension_export_dataset($params)
         }
         $inotes = array();
         foreach ($queue['summary'] as $reason => $s)
-            if ($s['state'] !== 'ok') $inotes[] = dimension_exception_reason_text($reason).' - '.sprintf(_('not available: %s.'), dimension_budget_reason_text($s['reason_state']));
+            if ($s['state'] !== 'ok') $inotes[] = dimension_exception_reason_text($reason).' - '.sprintf(_('not available: %s'), dimension_budget_reason_text($s['reason_state']));
         if ($queue['truncated']) $inotes[] = sprintf(_('Only the first %d items of a reason are listed.'), dimension_tracking_row_limit());
         $sections[] = dimension_export_section('queue_items', _('Exception queue - items'),
             array(_('Reason'), _('Subject'), _('Source type'), _('First posting'), _('Age (days)'), _('Lines'), _('Absolute amount'), _('Next step')),

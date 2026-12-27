@@ -128,6 +128,31 @@ function get_attendance_entry($employee_id, $date, $for_update=false) {
 }
 
 /**
+ * Days of a period that already have an attendance record, by employee.
+ *
+ * @param array $employee_ids Employee codes.
+ * @param string $from First day in user format.
+ * @param string $to Last day in user format.
+ * @return array Employee code => array(days, regular_hours, overtime_hours, status); only employees with a record.
+ */
+function get_recorded_attendance_days($employee_ids, $from, $to) {
+	if (empty($employee_ids))
+		return array();
+	$sql = "SELECT employee_id, COUNT(*) days, SUM(regular_hours) regular_hours, SUM(overtime_hours) overtime_hours, MIN(status) status
+		FROM ".TB_PREF."attendance
+		WHERE employee_id IN (".implode(',', array_map('db_escape', $employee_ids)).")
+		AND date BETWEEN ".db_escape(date2sql($from))." AND ".db_escape(date2sql($to))."
+		GROUP BY employee_id";
+	$result = db_query($sql, 'could not get recorded attendance days');
+
+	$recorded = array();
+	while ($row = db_fetch_assoc($result))
+		$recorded[$row['employee_id']] = $row;
+
+	return $recorded;
+}
+
+/**
  * Write attendance or leave entry for one employee/day.
  *
  * Backward compatibility:

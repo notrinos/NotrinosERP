@@ -642,7 +642,9 @@ function display_dimension_history_only($history) {
 		return;
 	display_heading2(_('Switched off, history kept'));
 	foreach ($history as $entry) {
-		$text = sprintf(_('Category %d (%s) is switched off for new entries. Its %d values and everything recorded with them stay available for viewing and reports.'),
+		$text = sprintf((int)$entry['masters'] === 1
+			? _('Category %d (%s) is switched off for new entries. Its %d value and everything recorded with it stay available for viewing and reports.')
+			: _('Category %d (%s) is switched off for new entries. Its %d values and everything recorded with them stay available for viewing and reports.'),
 			$entry['axis'], htmlspecialchars($entry['label'], ENT_QUOTES, 'UTF-8'), $entry['masters']);
 		display_note($text);
 		hyperlink_no_params($path_to_root.'/tracking/inquiry/search_tracking_values.php?type_='.(int)$entry['axis'], sprintf(_('View the history of category %d'), $entry['axis']));

@@ -76,8 +76,8 @@ function gl_inquiry_controls() {
 	start_row();
 	// DIM-LFC-002: both historical axes stay filterable even when the posting preference enables only
 	// one of them (or none); the filter lists closed and retained/unknown identities explicitly.
-	dimensions_history_list_cells(dimension_axis_label_html(1, ':'), 'Dimension', null, true, sprintf(_('%s: all'), dimension_axis_label_html(1)));
-	dimensions_history_list_cells(dimension_axis_label_html(2, ':'), 'Dimension2', null, true, sprintf(_('%s: all'), dimension_axis_label_html(2)));
+	dimensions_history_list_cells(dimension_axis_label_html(1, ':'), 'Dimension', null, true, sprintf(_('%s: all'), dimension_axis_label_html(1)), false, 1);
+	dimensions_history_list_cells(dimension_axis_label_html(2, ':'), 'Dimension2', null, true, sprintf(_('%s: all'), dimension_axis_label_html(2)), false, 2);
 
 	ref_cells(_('Memo:'), 'Memo', '',null, _('Enter memo fragment or leave empty'));
 	small_amount_cells(_('Amount min:'), 'amount_min', null, ' ');

@@ -228,8 +228,8 @@ function inquiry_controls() {
 	check_cells(_('Full-month budget:'), 'FullMonth', null, false, _('Show the budget of every month the period touches (actual covers only the selected dates)'));
 
 	// DIM-LFC-002: historical axis filters are independent of the current posting preference.
-	dimensions_history_list_cells(dimension_axis_label_html(1, ':'), 'Dimension', null, true, sprintf(_('%s: all'), dimension_axis_label_html(1)));
-	dimensions_history_list_cells(dimension_axis_label_html(2, ':'), 'Dimension2', null, true, sprintf(_('%s: all'), dimension_axis_label_html(2)));
+	dimensions_history_list_cells(dimension_axis_label_html(1, ':'), 'Dimension', null, true, sprintf(_('%s: all'), dimension_axis_label_html(1)), false, 1);
+	dimensions_history_list_cells(dimension_axis_label_html(2, ':'), 'Dimension2', null, true, sprintf(_('%s: all'), dimension_axis_label_html(2)), false, 2);
 	
 	submit_cells('Show',_('Show'), '', '', 'default');
 	end_row();

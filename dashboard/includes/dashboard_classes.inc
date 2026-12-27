@@ -89,6 +89,7 @@ class Dashboard {
 			}
 		}
 
+		$shown = $refused = 0;
 		echo "<div class='widgets_container'>";
 		foreach($this->ar_dashboards as $dashboard_id => $name) {
 
@@ -110,9 +111,15 @@ class Dashboard {
 					$widget_markup = '';
 					$widget_type_class = '';
 					if($widget_file !== null) {
+						Widget::$refused = false;
 						ob_start();
 						require($widget_file);
 						$widget_markup = ob_get_clean();
+						// A card the user may not read is left out instead of showing a refusal in its place.
+						if (Widget::$refused) {
+							$refused++;
+							continue;
+						}
 
 						if (stripos($widget_markup, '<table') !== false || stripos($widget_markup, 'class="form-table"') !== false || stripos($widget_markup, "class='form-table'") !== false)
 							$widget_type_class = ' widget-has-table';
@@ -128,14 +135,20 @@ class Dashboard {
 					echo "<div class = 'widget $class$widget_type_class$extra_class'>";
 					echo $widget_markup;
 					echo '</div>';
+					$shown++;
 				}
 			}
 		}
+		if ($refused && !$shown)
+			display_note(_('Your access level does not include the cards of this dashboard. Use the menu to open your pages.'));
 		echo '</div>';
 	}
 }
 
 class Widget {
+
+	/** @var bool True once a widget refused the current user; the dashboard then leaves the card out. */
+	public static $refused = false;
 
 	var $title;
 
@@ -150,6 +163,7 @@ class Widget {
 	function checkSecurity($area) {
 
 		if (!$_SESSION['wa_current_user']->can_access_page($area)) {
+			self::$refused = true;
 			echo '<center><br><br><br><b>';
 			echo _('The security settings on your account do not permit you to access this function');
 			echo '</b>';
@@ -175,6 +189,8 @@ class Widget {
 		$scope = report_access_aggregate_scope($aggregate);
 		if (!empty($scope['allowed']))
 			return true;
+		if (isset($scope['state']) && $scope['state'] === REPORT_ACCESS_DENIED)
+			self::$refused = true;
 		report_access_render_aggregate_state($scope);
 		return false;
 	}

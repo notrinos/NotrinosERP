@@ -48,15 +48,21 @@ function dimension_history_label($row, $id) {
  *
  * @param int|string $selected_id Selected stored identity, including a deleted one
  * @param bool $escape Escape option text for HTML rendering
+ * @param int $axis Category of the list, 1 or 2: its own values come first and a value of the other category says so.
+ *                  0 lists all values alike
  * @return array Native ID => explicit historical label
  */
-function dimension_history_options($selected_id = 0, $escape = false) {
+function dimension_history_options($selected_id = 0, $escape = false, $axis = 0) {
 	$options = array();
-	$result = db_query("SELECT id, reference, name, closed FROM ".TB_PREF."dimensions ORDER BY reference, id",
+	$axis = (int)$axis;
+	$result = db_query("SELECT id, reference, name, closed, type_ FROM ".TB_PREF."dimensions ORDER BY "
+		.($axis > 0 ? "type_ <> ".$axis.", " : '')."reference, id",
 		'The historical dimensions could not be retrieved');
 	while ($row = db_fetch($result)) {
 		$id = (int)$row['id'];
 		$label = dimension_history_label($row, $id);
+		if ($axis > 0 && (int)$row['type_'] !== $axis)
+			$label .= ' ['.sprintf(_('category %d'), (int)$row['type_']).']';
 		$options[$id] = $escape ? htmlspecialchars($label, ENT_QUOTES, 'UTF-8') : $label;
 	}
 	$selected_id = is_numeric($selected_id) && (int)$selected_id > 0 ? (int)$selected_id : 0;

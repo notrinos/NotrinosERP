@@ -948,9 +948,10 @@ function dimensions_list($name, $selected_id=null, $no_option=false, $showname='
  * @param bool $no_option Whether to prepend the supplied "all" option
  * @param string $showname Text of the "all" option
  * @param bool $submit_on_change Submit the form when the selection changes
+ * @param int $axis Category the list filters by, 1 or 2; values of the other category are marked. 0 marks nothing
  * @return string Rendered selector HTML
  */
-function dimensions_history_list($name, $selected_id=null, $no_option=false, $showname=' ', $submit_on_change=false) {
+function dimensions_history_list($name, $selected_id=null, $no_option=false, $showname=' ', $submit_on_change=false, $axis=0) {
 	if ($selected_id === null)
 		$selected_id = get_post($name, 0);
 	$options = array(
@@ -959,12 +960,12 @@ function dimensions_history_list($name, $selected_id=null, $no_option=false, $sh
 		'select_submit'=> $submit_on_change,
 		'async' => false,
 	);
-	return array_selector($name, $selected_id, dimension_history_options($selected_id, true), $options);
+	return array_selector($name, $selected_id, dimension_history_options($selected_id, true, $axis), $options);
 }
 
-function dimensions_history_list_cells($label, $name, $selected_id=null, $no_option=false, $showname=null, $submit_on_change=false) {
+function dimensions_history_list_cells($label, $name, $selected_id=null, $no_option=false, $showname=null, $submit_on_change=false, $axis=0) {
 	filter_cell_open($label, '', $name);
-	echo dimensions_history_list($name, $selected_id, $no_option, $showname, $submit_on_change);
+	echo dimensions_history_list($name, $selected_id, $no_option, $showname, $submit_on_change, $axis);
 	filter_cell_close();
 }
 

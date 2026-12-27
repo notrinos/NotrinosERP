@@ -253,6 +253,49 @@ function hrm_can_process_attendance($employees) {
     return true;
 }
 
+/**
+ * Text of the Recorded column: what the period already holds for one employee.
+ *
+ * @param array|null $recorded Row of get_recorded_attendance_days(), or null without a record.
+ * @param int $period_days Number of days in the period.
+ * @return string
+ */
+function hrm_attendance_recorded_text($recorded, $period_days) {
+    if (!$recorded)
+        return '-';
+    if ($period_days > 1)
+        return sprintf(_('%d of %d days'), $recorded['days'], $period_days);
+
+    $statuses = hrm_attendance_status_options();
+    $text = (isset($statuses[(int)$recorded['status']]) ? $statuses[(int)$recorded['status']].', ' : '')
+        .sprintf(_('%s h'), number_format2($recorded['regular_hours'], 2));
+    if ($recorded['overtime_hours'] > 0)
+        $text .= ' + '.sprintf(_('%s h overtime'), number_format2($recorded['overtime_hours'], 2));
+
+    return $text;
+}
+
+/**
+ * Refuse a save that would replace recorded attendance unless the user asked for it.
+ *
+ * @param array $recorded Rows of get_recorded_attendance_days() for the listed employees.
+ * @return bool
+ */
+function hrm_attendance_replacement_confirmed($recorded) {
+    $names = array();
+    foreach ($recorded as $employee_id => $row)
+        if (check_value('selected_'.$employee_id))
+            $names[] = $employee_id;
+    if (!$names || check_value('replace_recorded'))
+        return true;
+
+    display_error(sprintf(_('Nothing was saved. This period already has attendance for: %s. Tick Replace Recorded Attendance to overwrite it, or clear Select for these employees.'),
+        implode(', ', array_slice($names, 0, 10)).(count($names) > 10 ? ', ...' : '')));
+    set_focus('replace_recorded');
+
+    return false;
+}
+
 page(_($help_context = 'Attendance Entry'), false, false, '', $js);
 
 if (!isset($_POST['from_date']))
@@ -289,8 +332,14 @@ if (isset($_POST['bulk_regular'])) {
     $Ajax->activate('_page_body');
 }
 
+$employee_ids = array();
+foreach ($employees as $employee)
+    $employee_ids[] = $employee['employee_id'];
+$period_is_valid = is_date($_POST['from_date']) && is_date($_POST['to_date']);
+
 if (isset($_POST['save_attendance'])) {
-    if (hrm_can_process_attendance($employees)) {
+    if (hrm_can_process_attendance($employees)
+        && hrm_attendance_replacement_confirmed(get_recorded_attendance_days($employee_ids, $_POST['from_date'], $_POST['to_date']))) {
         $saved_rows = 0;
         $denied_rows = 0;
         $statuses = hrm_attendance_status_options();
@@ -340,9 +389,19 @@ if (isset($_POST['save_attendance'])) {
         if ($saved_rows === 0 && $denied_rows === 0)
             display_notification(_('Nothing to save.'));
 
-        $Ajax->activate('_page_body');
+        unset($_POST['replace_recorded']);
     }
+    $Ajax->activate('_page_body');
 }
+if (get_post('_from_date_changed') || get_post('_to_date_changed'))
+    $Ajax->activate('_page_body');
+
+$recorded = $period_is_valid ? get_recorded_attendance_days($employee_ids, $_POST['from_date'], $_POST['to_date']) : array();
+$period_days = $period_is_valid ? date_diff2($_POST['to_date'], $_POST['from_date'], 'd') + 1 : 0;
+// The boxes keep the user's choice while the period stays the same. For a new period the employees who already have
+// attendance start without a tick.
+$period_key = $_POST['from_date'].'|'.$_POST['to_date'];
+$same_period = get_post('listed_period') === $period_key;
 
 $attendance_selector_as_of = hrm_person_worker_utc_now();
 $attendance_selector_name_batch = false;
@@ -352,8 +411,8 @@ start_form();
 
 start_table(TABLESTYLE_NOBORDER);
 start_row();
-date_cells(_('From Date:'), 'from_date', _('Attendance start date'));
-date_cells(_('To Date:'), 'to_date', _('Attendance end date'));
+date_cells(_('From Date:'), 'from_date', _('Attendance start date'), null, 0, 0, 0, null, true);
+date_cells(_('To Date:'), 'to_date', _('Attendance end date'), null, 0, 0, 0, null, true);
 departments_list_cells(_('Department:'), 'department_id', get_post('department_id'), _('All departments'), true);
 
 // Build employee dropdown options: always async=false so selecting an employee
@@ -374,6 +433,7 @@ employees_list_cells(_('Employee:'), 'employee_id', $emp_id, _('All employees'),
 submit_cells('bulk_regular', _('Fill Default Hours'), '', _('Fill selected rows using company default work hours'), false);
 end_row();
 end_table(1);
+hidden('listed_period', $period_key);
 
 if (!db_has_employees()) {
     display_error(_('There are no employees available for attendance entry.'));
@@ -394,6 +454,7 @@ $th = array(
     _('Select'),
     _('Employee ID'),
     _('Employee Name'),
+    _('Recorded'),
     _('Shift'),
     _('Status'),
     _('Clock In'),
@@ -409,8 +470,11 @@ table_header($th);
 foreach ($employees as $employee) {
     $employee_id = $employee['employee_id'];
 
-    if (!isset($_POST['selected_'.$employee_id]))
-        $_POST['selected_'.$employee_id] = 1;
+    if (!$same_period || !get_post('listed_'.$employee_id))
+        $_POST['selected_'.$employee_id] = isset($recorded[$employee_id]) ? 0 : 1;
+    else
+        $_POST['selected_'.$employee_id] = check_value('selected_'.$employee_id);
+    hidden('listed_'.$employee_id, 1);
     if (!isset($_POST[$employee_id.'-status']))
         $_POST[$employee_id.'-status'] = 0;
     if (!isset($_POST[$employee_id.'-ot_type']))
@@ -420,6 +484,7 @@ foreach ($employees as $employee) {
     check_cells('', 'selected_'.$employee_id, $_POST['selected_'.$employee_id]);
     label_cell($employee_id);
     label_cell(attendance_authoritative_roster_employee_name($employee));
+    label_cell(hrm_attendance_recorded_text(isset($recorded[$employee_id]) ? $recorded[$employee_id] : null, $period_days));
 
     if (function_exists('work_shifts_list')) {
         echo "<td>";
@@ -451,6 +516,13 @@ foreach ($employees as $employee) {
 }
 
 end_table(1);
+
+if ($recorded) {
+    start_table(TABLESTYLE_NOBORDER);
+    check_row(_('Replace Recorded Attendance:'), 'replace_recorded', null, false,
+        _('Saving overwrites the attendance the selected employees already have in this period'));
+    end_table(1);
+}
 
 submit_center('save_attendance', _('Save Attendance'), true, '', 'default');
 

@@ -144,10 +144,12 @@ function session_registry_register_current_session()
  * @param int $session_id
  * @param int $actor_id
  * @param string $reason
+ * @param int|null $revoked Receives 1 when this call ended the session, 0 when it had ended before
  * @return bool
  */
-function session_registry_revoke_session($session_id, $actor_id, $reason)
+function session_registry_revoke_session($session_id, $actor_id, $reason, &$revoked=null)
 {
+	$revoked = 0;
 	if (!session_registry_table_exists())
 		return false;
 	$reason = session_security_normalize_outcome($reason);
@@ -155,20 +157,41 @@ function session_registry_revoke_session($session_id, $actor_id, $reason)
 		$reason = 'revoked';
 	$reason = substr($reason, 0, 40);
 
+	$expired = session_registry_close_expired('id='.(int)$session_id);
 	$sql = "UPDATE ".TB_PREF."user_sessions
-		SET revoked_at=COALESCE(revoked_at, UTC_TIMESTAMP()),
-			revoked_by=COALESCE(revoked_by, ".(int)$actor_id."),
-			revocation_reason=COALESCE(revocation_reason, ".db_escape($reason).")
-		WHERE id=".(int)$session_id;
+		SET revoked_at=UTC_TIMESTAMP(), revoked_by=".(int)$actor_id.",
+			revocation_reason=".db_escape($reason)."
+		WHERE id=".(int)$session_id." AND revoked_at IS NULL";
 	$result = db_query($sql, 'Could not revoke authenticated session');
 	if ($result) {
+		$revoked = db_num_affected_rows();
 		// B08: a revoked session can no longer open its carts; drop its draft registration (best effort,
 		// dead sessions are ignored by the draft authority regardless).
 		if (function_exists('dimension_session_draft_release'))
 			dimension_session_draft_release($session_id);
-		session_log_security_event('session_revoked_'.$reason);
+		// A repeated request changes nothing, so it is not a second revocation.
+		if ($revoked > 0 || $expired > 0)
+			session_log_security_event('session_revoked_'.($revoked > 0 ? $reason : 'expired'));
 	}
 	return (bool)$result;
+}
+
+/**
+ * Close the sessions that already ended by time, under their own reason and time.
+ *
+ * A later revocation must not read as if the administrator had ended them. No time is kept open for a session that is
+ * just being refreshed: whatever this leaves open is closed by the revocation that follows.
+ *
+ * @param string $where Condition on user_sessions, built from integers
+ * @return int Number of sessions closed
+ */
+function session_registry_close_expired($where)
+{
+	$sql = "UPDATE ".TB_PREF."user_sessions
+		SET revoked_at=LEAST(idle_expires_at, absolute_expires_at), revocation_reason='expired'
+		WHERE ".$where." AND revoked_at IS NULL
+			AND LEAST(idle_expires_at, absolute_expires_at) <= UTC_TIMESTAMP()";
+	return db_query($sql, 'Could not close expired sessions') ? db_num_affected_rows() : 0;
 }
 
 /**
@@ -177,10 +200,12 @@ function session_registry_revoke_session($session_id, $actor_id, $reason)
  * @param int $user_id
  * @param int $actor_id
  * @param string $reason
+ * @param int|null $revoked Receives the number of active sessions that were ended
  * @return bool
  */
-function session_registry_revoke_user_sessions($user_id, $actor_id, $reason)
+function session_registry_revoke_user_sessions($user_id, $actor_id, $reason, &$revoked=null)
 {
+	$revoked = 0;
 	if (!session_registry_table_exists())
 		return false;
 	$reason = session_security_normalize_outcome($reason);
@@ -188,13 +213,17 @@ function session_registry_revoke_user_sessions($user_id, $actor_id, $reason)
 		$reason = 'revoked';
 	$reason = substr($reason, 0, 40);
 
+	session_registry_close_expired('user_id='.(int)$user_id);
 	$sql = "UPDATE ".TB_PREF."user_sessions
 		SET revoked_at=UTC_TIMESTAMP(), revoked_by=".(int)$actor_id.",
 			revocation_reason=".db_escape($reason)."
 		WHERE user_id=".(int)$user_id." AND revoked_at IS NULL";
 	$result = db_query($sql, 'Could not revoke user sessions');
-	if ($result)
-		session_log_security_event('user_sessions_revoked_'.$reason);
+	if ($result) {
+		$revoked = db_num_affected_rows();
+		if ($revoked > 0)
+			session_log_security_event('user_sessions_revoked_'.$reason);
+	}
 	return (bool)$result;
 }
 

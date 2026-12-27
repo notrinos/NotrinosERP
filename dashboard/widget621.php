@@ -10,6 +10,7 @@ $widget->Start();
 
 if ($widget->checkSecurity('SA_DIMTRANSVIEW')) {
 	$alerts = dimension_alert_evaluate(0);
+	Widget::$refused = $alerts['state'] === 'denied';
 	if ($alerts['state'] === 'available')
 		render_dashboard_small_stat_card(_('Budgets at the limit'), (int)$alerts['counts']['limit'], 'activity', 'danger');
 	else

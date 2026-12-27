@@ -45,14 +45,16 @@ $revoke_user_id = find_submit('RevokeUser');
 if (($revoke_session_id > 0 || $revoke_user_id > 0) && check_csrf_token()) {
 	$actor_id = (int)$_SESSION['wa_current_user']->user;
 	if ($revoke_session_id > 0) {
-		if (session_registry_revoke_session($revoke_session_id, $actor_id, 'admin_revoke'))
-			display_notification(_('The selected session has been revoked.'));
+		if (session_registry_revoke_session($revoke_session_id, $actor_id, 'admin_revoke', $revoked))
+			$revoked > 0 ? display_notification(_('The selected session has been revoked.'))
+				: display_warning(_('The selected session had already ended. Nothing was changed.'));
 		else
 			display_error(_('The selected session could not be revoked.'));
 	}
 	else {
-		if (session_registry_revoke_user_sessions($revoke_user_id, $actor_id, 'admin_user_revoke'))
-			display_notification(_('All active sessions for the selected user have been revoked.'));
+		if (session_registry_revoke_user_sessions($revoke_user_id, $actor_id, 'admin_user_revoke', $revoked))
+			$revoked > 0 ? display_notification(sprintf(_('Active sessions of the selected user that have been revoked: %d.'), $revoked))
+				: display_warning(_('The selected user had no active session. Nothing was changed.'));
 		else
 			display_error(_('The selected user sessions could not be revoked.'));
 	}
@@ -86,9 +88,8 @@ while ($result && ($row = db_fetch_assoc($result))) {
 		&& (int)$_SESSION['security_session_registry_id'] === (int)$row['id'];
 	$login = $row['login_id'] !== '' ? $row['login_id'] : _('Deleted user').' #'.(int)$row['user_id'];
 	$is_expired = $row['revoked_at'] === null && session_inventory_is_expired($row);
-	$status = $row['revoked_at'] !== null
-		? _('Revoked').' - '.htmlspecialchars($row['revocation_reason'])
-		: ($is_expired ? _('Expired') : _('Active'));
+	$status = $is_expired || $row['revocation_reason'] === 'expired' ? _('Expired')
+		: ($row['revoked_at'] !== null ? _('Revoked').' - '.htmlspecialchars($row['revocation_reason']) : _('Active'));
 
 	label_cell((int)$row['id'].($is_current ? ' ('._('current').')' : ''));
 	label_cell(htmlspecialchars($login));

@@ -107,25 +107,26 @@ function employee_trans_repayment_status($row, $cell) {
 }
 
 /**
- * Render a bank payment transaction link for pager output.
+ * Render a bank payment number for pager output: a link only for a user who may open the payment.
  *
  * @param array $row
  * @param string $cell
  * @return string
  */
 function employee_trans_payment_view($row, $cell) {
-    return get_trans_view_str(ST_BANKPAYMENT, $row['trans_no'], $cell !== '' ? $cell : $row['trans_no']);
+    $label = $cell !== '' ? $cell : $row['trans_no'];
+    return user_check_access('SA_BANKTRANSVIEW') ? get_trans_view_str(ST_BANKPAYMENT, $row['trans_no'], $label) : $label;
 }
 
 /**
- * Render a GL view link for pager output.
+ * Render a GL view link for pager output, only for a user who may see GL postings.
  *
  * @param array $row
  * @param string $cell
  * @return string
  */
 function employee_trans_payment_gl_view($row, $cell) {
-    return get_gl_view_str(ST_BANKPAYMENT, $row['trans_no'], _('GL'));
+    return user_check_access('SA_GLTRANSVIEW') ? get_gl_view_str(ST_BANKPAYMENT, $row['trans_no'], _('GL')) : '';
 }
 
 /**

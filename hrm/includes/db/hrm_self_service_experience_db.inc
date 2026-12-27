@@ -26,6 +26,28 @@ function hrm_ess_002_self_time($as_of=null){
 	return hrm_ess_002_rows($q);
 }
 function hrm_ess_002_self_overtime_requests($as_of=null){$c=get_hrm_ess_002_current_self_context($as_of);if(!$c)return false;return hrm_ess_002_rows(get_overtime_requests(null,(string)$c['employee_id']));}
+/**
+ * Leave types the employee may ask for, by their ID.
+ *
+ * @param bool $all Include the types that are switched off, to name an older balance
+ * @return array Leave type ID => name as entered
+ */
+function hrm_ess_002_leave_types($all=false){
+	$types=array();
+	$result=db_query('SELECT leave_id,leave_name FROM '.TB_PREF.'leave_types'.($all?'':' WHERE inactive=0').' ORDER BY leave_name,leave_id','could not read leave types');
+	while($result&&($row=db_fetch_assoc($result)))$types[(int)$row['leave_id']]=html_entity_decode((string)$row['leave_name'],ENT_QUOTES,'UTF-8');
+	return $types;
+}
+/**
+ * Name of one leave type for the employee's own balance.
+ *
+ * @param int|string $leave_id
+ * @return string Name, or the ID when the type no longer exists
+ */
+function hrm_ess_002_leave_type_name($leave_id){
+	$types=hrm_ess_002_leave_types(true);
+	return isset($types[(int)$leave_id])&&$types[(int)$leave_id]!==''?$types[(int)$leave_id]:'#'.(int)$leave_id;
+}
 function hrm_ess_002_self_leave($as_of=null){
 	$c=get_hrm_ess_002_current_self_context($as_of);
 	if(!$c)return false;
@@ -40,7 +62,7 @@ function hrm_ess_002_self_leave($as_of=null){
 		$p=hrm_lve_001_projection((int)$row['entitlement_id'],$c['as_of'],$error);
 		$available=$p===false?false:hrm_lve_001_available_units((int)$row['entitlement_id'],$c['as_of'],$error);
 		if($available===false)return false;
-		$out[]=array('leave_id'=>$row['leave_id'],'unit_code'=>$row['unit_code'],'available_units'=>$available,
+		$out[]=array('leave_id'=>$row['leave_id'],'leave_name'=>hrm_ess_002_leave_type_name($row['leave_id']),'unit_code'=>$row['unit_code'],'available_units'=>$available,
 			'reserved_units'=>isset($p['reserved_units'])?$p['reserved_units']:'0','consumed_units'=>isset($p['consumed_units'])?$p['consumed_units']:'0',
 			'accrued_units'=>isset($p['accrued_units'])?$p['accrued_units']:'0','cycle_start'=>$row['cycle_start'],'cycle_end'=>$row['cycle_end']);
 	}

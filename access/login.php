@@ -118,8 +118,10 @@ else
 echo "</div>\n";
 
 // Subtitle
+// Without CHANGELOG.txt an older config.php gives the first day of 1970, which is not a build date.
+$build_version = in_array($SysPrefs->build_version, array('', '01.01.1970', '31.12.1969'), true) ? '' : '   Build '.$SysPrefs->build_version;
 if (!$login_timeout)
-	echo "<div class='login-subtitle'>"._('Version').' '.$version.'   Build '.$SysPrefs->build_version."</div>\n";
+	echo "<div class='login-subtitle'>"._('Version').' '.$version.$build_version."</div>\n";
 
 $value = $login_timeout ? $_SESSION['wa_current_user']->loginname : ($SysPrefs->allow_demo_mode ? 'demouser' : '');
 

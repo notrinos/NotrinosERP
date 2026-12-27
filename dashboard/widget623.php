@@ -13,6 +13,7 @@ $widget->Start();
 
 if ($widget->checkSecurity('SA_DIMTRANSVIEW')) {
 	$alerts = dimension_alert_evaluate(0);
+	Widget::$refused = $alerts['state'] === 'denied';
 	if ($alerts['state'] !== 'available')
 		echo '<p>'.dimension_html_text(dimension_alert_state_note($alerts)).'</p>';
 	else {
