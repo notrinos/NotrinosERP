@@ -459,9 +459,7 @@ if ($selected_id > 0 || isset($_POST['New'])) {
 
 			if ($editing) {
 				echo '<td>';
-				echo '<button type="submit" name="DeleteLine' . $line['line_id']
-					. '" value="1" class="ajaxsubmit" onclick="return confirm(\'' . _('Delete this line?') . '\');">'
-					. _('Delete') . '</button>';
+				echo delete_button('DeleteLine' . $line['line_id'], '', _('Delete this line?'));
 				echo '</td>';
 			}
 

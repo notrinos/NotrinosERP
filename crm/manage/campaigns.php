@@ -94,9 +94,7 @@ while ($myrow = db_fetch($result)) {
     label_cell($myrow['lead_count'], "align='center'");
     hyperlink_params_td($path_to_root . '/crm/transactions/campaign_entry.php', _('Edit'), "CampaignID=".$myrow['id'].crm_sel_app_param(), ICON_EDIT2);
     // Delete button posts through the enclosing form so the CSRF token is checked.
-    echo "<td><button type='submit' class='editbutton' style='color:#dc2626;' name='crm_delete" . (int)$myrow['id'] . "' value='1'"
-        . " onclick=\"return confirm('" . htmlspecialchars(_('Are you sure delete the selected campaign ?'), ENT_QUOTES, 'UTF-8') . "');\">"
-        . set_icon(ICON_CLOSED, _('Delete')) . "</button></td>";
+    echo '<td>' . delete_button('crm_delete' . (int)$myrow['id'], '', _('Are you sure delete the selected campaign ?')) . '</td>';
 
     end_row();
 }

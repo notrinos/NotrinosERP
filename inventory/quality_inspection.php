@@ -579,9 +579,7 @@ while ($row = db_fetch($inspections)) {
 	}
 	if (can_delete_quality_inspection($row['inspection_id'])) {
 		echo '&nbsp;|&nbsp;';
-		echo '<button type="submit" name="delete_inspection" value="' . $row['inspection_id']
-			. '" style="background:none;border:none;color:#dc3545;cursor:pointer;padding:0;font-size:inherit;">'
-			. _('Delete') . '</button>';
+		echo delete_button('delete_inspection', '', '', false, (string)$row['inspection_id']);
 	}
 	echo '</td>';
 

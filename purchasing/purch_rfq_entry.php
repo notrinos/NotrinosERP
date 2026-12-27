@@ -787,7 +787,7 @@ if ($rfq) {
 			hidden('edit_rfq_stock_' . $rfq_item['id'], $rfq_item['stock_id']);
 			submit('UpdateRfqItem' . $rfq_item['id'], _('Update'), true, _('Update this RFQ item'));
 			echo '&nbsp;';
-			submit('DeleteRfqItem' . $rfq_item['id'], _('Delete'), true, _('Delete this RFQ item'));
+			echo delete_button('DeleteRfqItem' . $rfq_item['id'], _('Delete this RFQ item'), '', false);
 			echo '</td>';
 		} else {
 			label_cell($rfq_item['stock_id']);

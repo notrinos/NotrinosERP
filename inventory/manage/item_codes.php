@@ -140,7 +140,7 @@ while ($myrow = db_fetch($result)) {
 	label_cell($myrow['description']);
 	label_cell($myrow['cat_name']);
 	edit_button_cell('Edit'.$myrow['id'], _('Edit'));
-	edit_button_cell('Delete'.$myrow['id'], _('Delete'));
+	delete_button_cell('Delete'.$myrow['id'], _('Delete'));
 	end_row();
 
 	$j++;

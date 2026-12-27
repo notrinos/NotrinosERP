@@ -505,7 +505,7 @@ if ($requisition) {
 			hidden('edit_uom_' . $line['id'], $line['line_unit_of_measure']);
 			submit('UpdateLine' . $line['id'], _('Update'), true, _('Update this line'));
 			echo '&nbsp;';
-			submit('DeleteLine' . $line['id'], _('Delete'), true, _('Delete this line'));
+			echo delete_button('DeleteLine' . $line['id'], _('Delete this line'), '', false);
 			echo '</td>';
 		} else {
 			label_cell($line['stock_id']);

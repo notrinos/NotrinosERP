@@ -570,9 +570,7 @@ if ($active_tab === 'profiles') {
 		echo '<input type="hidden" name="sel_profile" value="' . $row['id'] . '">';
 		echo '<button type="submit" name="toggle_profile" style="margin-right:5px; cursor:pointer; padding:2px 8px; border:1px solid #6c757d; border-radius:3px; background:#f8f9fa;">'
 			. ($row['enabled'] ? _('Disable') : _('Enable')) . '</button>';
-		echo '<button type="submit" name="delete_profile" onclick="return confirm(\'' . _('Delete this profile?') . '\');" '
-			. 'style="cursor:pointer; padding:2px 8px; border:1px solid #dc3545; border-radius:3px; background:#fff; color:#dc3545;">'
-			. _('Delete') . '</button>';
+		echo delete_button('delete_profile', '', _('Delete this profile?'), false);
 		echo '</form>';
 		echo '</td>';
 
@@ -938,9 +936,7 @@ if ($active_tab === 'udi') {
 		echo '<input type="hidden" name="_token" value="' . ensure_csrf_token() . '">';
 		echo '<input type="hidden" name="tab" value="udi">';
 		echo '<input type="hidden" name="sel_udi" value="' . $row['id'] . '">';
-		echo '<button type="submit" name="delete_udi" onclick="return confirm(\'' . _('Delete this registration?') . '\');" '
-			. 'style="cursor:pointer; padding:2px 8px; border:1px solid #dc3545; border-radius:3px; background:#fff; color:#dc3545; font-size:11px;">'
-			. _('Delete') . '</button>';
+		echo delete_button('delete_udi', '', _('Delete this registration?'), false);
 		echo '</form>';
 		echo '</td>';
 

@@ -825,9 +825,7 @@ if ($current_tab == 'vmi') {
 		label_cell($badge);
 
 		// Delete button (POST + CSRF token via the enclosing form)
-		echo '<td><button type="submit" class="editbutton" name="DELETE_VMI' . (int)$row['id'] . '" value="1"'
-			. ' onclick="return confirm(\'' . htmlspecialchars(_('Delete this VMI level?'), ENT_QUOTES, 'UTF-8') . '\');">'
-			. htmlspecialchars(_('Delete'), ENT_QUOTES, 'UTF-8') . '</button></td>';
+		echo '<td>' . delete_button('DELETE_VMI' . (int)$row['id'], '', _('Delete this VMI level?')) . '</td>';
 		end_row();
 	}
 	if (!$has_vmi) {

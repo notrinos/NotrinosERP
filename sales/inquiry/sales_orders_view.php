@@ -161,7 +161,7 @@ function crm_pipeline_link($row) {
 	$lost_url = '/sales/inquiry/sales_orders_view.php?QuoteLost=' . $row['order_no'];
 	return pager_link(_('Won'),  $win_url,  ICON_ACCEPT)
 		 . '&nbsp;'
-		 . pager_link(_('Lost'), $lost_url, ICON_DELETE);
+		 . pager_link(_('Lost'), $lost_url, ICON_CANCEL);
 }
 
 function tmpl_checkbox($row) {

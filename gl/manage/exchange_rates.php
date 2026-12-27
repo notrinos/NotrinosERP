@@ -82,7 +82,7 @@ function edit_link($row) {
 }
 
 function del_link($row) {
-  return button('Delete'.$row['id'], _('Delete'), true, ICON_DELETE);
+  return delete_button('Delete'.$row['id']);
 }
 
 function display_rates($curr_code){

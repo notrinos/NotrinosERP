@@ -157,14 +157,15 @@ if (isset($_POST['ADD_LINE']) && $selected_id > 0) {
 }
 
 // --- Delete line item ---
-if (isset($_POST['DELETE_LINE'])) {
-	$line_id = (int)get_post('delete_line_id');
-	if ($line_id > 0) {
-				if (delete_return_order_line($line_id))
-			display_notification(_('Line item has been deleted.'));
-		else
-			display_error(_('The line cannot be deleted while it retains a tracking reference.'));
-	}
+$delete_line_id = find_submit('DeleteLine');
+if ($delete_line_id > 0) {
+	$line_deleted = delete_draft_return_order_line($delete_line_id, $selected_id);
+	if ($line_deleted)
+		display_notification(_('Line item has been deleted.'));
+	elseif ($line_deleted === null)
+		display_error(_('This line is no longer part of a draft return order. Nothing was deleted.'));
+	else
+		display_error(_('The line cannot be deleted while it retains a tracking reference.'));
 	$Ajax->activate('_page_body');
 }
 
@@ -402,8 +403,7 @@ if ($selected_id > 0 && $order) {
 			echo "<td>";
 			if (!$line['to_bin_id'])
 				$needs_receipt_bin = true;
-			hidden('delete_line_id', $line['line_id']);
-			submit('DELETE_LINE', _('Delete'), true, _('Delete this line'), 'default');
+			echo delete_button('DeleteLine' . $line['line_id'], _('Delete this line'), _('Delete this line?'));
 			echo "</td>";
 			end_row();
 			$line_count++;

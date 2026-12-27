@@ -563,10 +563,7 @@ if ($selected_id != -1) {
 
 		// Delete button
 		echo '<td>';
-		echo '<button type="submit" name="DeleteRule" value="' . $rule_row['rule_id'] . '" class="btn-small"'
-			. ' onclick="return confirm(\'' . _('Are you sure you want to delete this rule?') . '\');"'
-			. ' style="background:#dc3545;color:#fff;border:none;padding:3px 8px;border-radius:3px;cursor:pointer;">'
-			. '<i class="fa fa-trash"></i></button>';
+		echo delete_button('DeleteRule', '', _('Are you sure you want to delete this rule?'), false, (string)$rule_row['rule_id']);
 		echo '</td>';
 
 		end_row();

@@ -486,7 +486,7 @@ while ($pkg = db_fetch($packages)) {
 		echo ' ';
 		submit('Edit' . $pkg['package_id'], _('Edit'), true, _('Edit'), false, ICON_EDIT);
 		echo ' ';
-		submit('Delete' . $pkg['package_id'], _('Delete'), true, _('Delete'), false, ICON_DELETE);
+		echo delete_button('Delete' . $pkg['package_id'], '', '', false, _('Delete'));
 	} elseif ($pkg['status'] === 'sealed') {
 		echo "<button class='inputsubmit' type='submit' aspect='default' name='UnsealPackage' value='" . $pkg['package_id'] . "' title='" . _('Unseal') . "'>" . set_icon(ICON_SUBMIT) . "<span>" . _('Unseal') . "</span></button>\n";
 	}

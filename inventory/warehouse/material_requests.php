@@ -547,9 +547,7 @@ if ($selected_id > 0 || $is_new_request) {
 				echo '<td nowrap>';
 				echo '<button type="submit" name="UpdateLine' . $line['line_id']
 					. '" value="1" class="ajaxsubmit" style="margin:1px;">' . _('Update') . '</button> ';
-				echo '<button type="submit" name="DeleteLine' . $line['line_id']
-					. '" value="1" class="ajaxsubmit" onclick="return confirm(\'' . _('Delete this line?') . '\');"'
-					. ' style="margin:1px;">' . _('Delete') . '</button>';
+				echo delete_button('DeleteLine' . $line['line_id'], '', _('Delete this line?'));
 				echo '</td>';
 			} else {
 				// Read-only row

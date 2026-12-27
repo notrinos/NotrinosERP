@@ -508,7 +508,11 @@ class simple_crud_view extends user_view {
 	function tool_button($name, $selected_id=null, $params='') {
 		$b = $this->tool_buttons[$name];
 
-		return "<td align='center' $params>".button( "{$this->name}$name".($selected_id === null || $selected_id === $this->_none ? '': "[$selected_id]"), $b[0], $b[1], $b[2], $b[3]).'</td>';
+		$button = button( "{$this->name}$name".($selected_id === null || $selected_id === $this->_none ? '': "[$selected_id]"), $b[0], $b[1], $b[2], $b[3]);
+		if ($name == 'Delete')
+			$button = "<div class='button-cell'>".$button."</div>";
+
+		return "<td align='center' $params>".$button.'</td>';
 	}
 	//
 	//	Main function - display current CRUD editor content

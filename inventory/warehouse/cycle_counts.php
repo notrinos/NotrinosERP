@@ -365,8 +365,7 @@ if ($active_tab == 'plans') {
         echo '<td nowrap>';
         echo '<button type="submit" name="PlanEdit[' . $plan['plan_id'] . ']" class="ajaxsubmit"'
             . ' style="padding:2px 8px;margin:1px;cursor:pointer;">' . _('Edit') . '</button>';
-        echo '<button type="submit" name="PlanDelete[' . $plan['plan_id'] . ']" class="ajaxsubmit"'
-            . ' style="padding:2px 8px;margin:1px;cursor:pointer;color:#dc3545;">' . _('Delete') . '</button>';
+        echo delete_button('PlanDelete[' . $plan['plan_id'] . ']');
         echo '</td>';
 
         end_row();
@@ -555,9 +554,7 @@ if ($active_tab == 'plans') {
                 . _('Start') . '</button>';
             echo '<button type="submit" name="Edit' . $cid . '" class="ajaxsubmit"'
                 . ' style="padding:2px 8px;margin:1px;cursor:pointer;">' . _('Edit') . '</button>';
-            echo '<button type="submit" name="CancelCount[' . $cid . ']" class="ajaxsubmit"'
-                . ' style="padding:2px 8px;margin:1px;cursor:pointer;color:#dc3545;">'
-                . _('Delete') . '</button>';
+            echo delete_button('CancelCount[' . $cid . ']');
         } elseif ($st == 'in_progress') {
             echo '<a href="' . $path_to_root . '/inventory/warehouse/view/view_cycle_count.php?count_id='
                 . $cid . '&enter=1" style="padding:2px 8px;margin:1px;background:#ffc107;color:#000;'

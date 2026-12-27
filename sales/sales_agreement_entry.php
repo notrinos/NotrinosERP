@@ -687,8 +687,7 @@ if ($agreement) {
 			echo '<input type="submit" class="inputsubmit" name="UpdateLine' . $line['id']
 				. '" value="' . _('Update') . '">';
 			echo '&nbsp;';
-			echo '<input type="submit" class="inputsubmit" name="DeleteLine' . $line['id']
-				. '" value="' . _('Delete') . '">';
+			echo delete_button('DeleteLine' . $line['id'], '', '', false);
 			echo '</td>';
 		} else {
 			label_cell($line['stock_id']);

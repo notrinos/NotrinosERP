@@ -167,7 +167,7 @@ function edit_link($row) {
 }
 
 function del_link($row) {
-	return button('Delete'.$row['branch_code'],_('Delete'), '', ICON_DELETE);
+	return delete_button('Delete'.$row['branch_code']);
 }
 
 function select_link($row) {

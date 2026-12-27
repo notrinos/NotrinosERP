@@ -491,6 +491,31 @@ function update_return_order_line($line_id, $stock_id, $qty_expected,
 }
 
 /**
+ * Delete one line of the open return order, only while that order is a draft.
+ *
+ * @param int $line_id   Line ID
+ * @param int $return_id Return order the line must belong to
+ * @return bool|null true when deleted, false when a tracking reference keeps the line, null when it is not a line of that draft
+ */
+function delete_draft_return_order_line($line_id, $return_id) {
+	if (!begin_transaction())
+		return false;
+
+	// The order first, then its line: the same lock order as the receipt.
+	$order = db_fetch(db_query("SELECT status FROM " . TB_PREF . "wh_return_orders WHERE return_id = " . (int)$return_id . " FOR UPDATE",
+		'Could not lock return order'));
+	$line = db_fetch(db_query("SELECT line_id FROM " . TB_PREF . "wh_return_order_lines WHERE line_id = " . (int)$line_id
+		. " AND return_id = " . (int)$return_id . " FOR UPDATE", 'Could not lock return order line'));
+	$deleted = $order && $order['status'] === 'draft' && $line ? delete_return_order_line($line_id) : null;
+	if ($deleted !== true) {
+		cancel_transaction();
+		return $deleted;
+	}
+
+	return commit_transaction() !== false;
+}
+
+/**
  * Delete a return order line.
  *
  * @param int $line_id Line ID

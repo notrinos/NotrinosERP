@@ -643,7 +643,7 @@ if ($agreement) {
 			echo '<input type="hidden" name="edit_stock_' . $line['id'] . '" value="' . htmlspecialchars($line['stock_id'], ENT_QUOTES, 'UTF-8') . '">';
 			echo '<input type="submit" class="inputsubmit" name="UpdateLine' . $line['id'] . '" value="' . _('Update') . '">';
 			echo '&nbsp;';
-			echo '<input type="submit" class="inputsubmit" name="DeleteLine' . $line['id'] . '" value="' . _('Delete') . '">';
+			echo delete_button('DeleteLine' . $line['id'], '', '', false);
 			echo '</td>';
 		} else {
 			label_cell($line['stock_id']);

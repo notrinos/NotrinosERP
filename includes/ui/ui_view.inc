@@ -1676,7 +1676,7 @@ function trans_editor_link($type, $trans_no) {
 
 	return !isset($editor_url[$type]) ? '--' :
 		(is_closed_trans($type, $trans_no) ? set_icon(ICON_CLOSED, _('Closed')) :
-			pager_link(_('Edit'), sprintf($editor_url[$type], $trans_no, $type), ICON_EDIT));
+			pager_link(_('Edit'), sprintf($editor_url[$type], $trans_no, $type), ICON_EDIT2));
 }
 
 function company_logo_on_view() {

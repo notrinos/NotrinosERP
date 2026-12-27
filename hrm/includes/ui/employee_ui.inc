@@ -72,9 +72,7 @@ function display_salary_components($employee_id, $editable=false) {
 			$actions = '';
 			if (isset($comp['salary_id'])) {
 				$actions = "<a href='".$_SERVER['PHP_SELF']."?employee_no=".urlencode($employee_id)."&_tabs_sel=tab_salary&edit_salary=".$comp['salary_id']."'>"._('Edit')."</a>"
-					." | <button type='submit' class='editbutton' name='delete_salary".(int)$comp['salary_id']."' value='1'"
-					." onclick=\"return confirm('".htmlspecialchars(_('Are you sure?'), ENT_QUOTES, 'UTF-8')."');\">"
-					.htmlspecialchars(_('Delete'), ENT_QUOTES, 'UTF-8')."</button>";
+					.' | '.delete_button('delete_salary'.(int)$comp['salary_id'], '', _('Are you sure?'));
 			}
 			label_cell($actions, "align='center' nowrap");
 		}
@@ -179,7 +177,7 @@ function display_employee_documents($employee_id, $options = array()) {
 			$actions[] = "<a href='".($_SERVER['PHP_SELF']."?employee_no=".urlencode($employee_id)."&_tabs_sel=tab_documents&edit_doc=".$doc['doc_id'])."'>"._('Edit')."</a>";
 		}
 		if ($opts['allow_delete']) {
-			$actions[] = button('delete_doc'.(int)$doc['doc_id'], _('Delete'), _('Delete'), ICON_THRASH);
+			$actions[] = delete_button('delete_doc'.(int)$doc['doc_id']);
 		}
 		if ($opts['allow_view']) {
 			$has_file = !empty($doc['attachment_id']) && isset($doc['content_state'])
@@ -248,9 +246,7 @@ function display_employee_dependents($employee_id, $can_view_identity_details = 
 		label_cell($dep['is_beneficiary'] ? _('Yes') : _('No'));
 
 		$actions = "<a href='".($_SERVER['PHP_SELF']."?employee_no=".urlencode($employee_id)."&_tabs_sel=tab_dependents&edit_dep=".$dep['dependent_id'])."'>"._('Edit')."</a>"
-			." | <button type='submit' class='editbutton' name='delete_dep".(int)$dep['dependent_id']."' value='1'"
-			." onclick=\"return confirm('".htmlspecialchars(_('Are you sure?'), ENT_QUOTES, 'UTF-8')."');\">"
-			.htmlspecialchars(_('Delete'), ENT_QUOTES, 'UTF-8')."</button>";
+			.' | '.delete_button('delete_dep'.(int)$dep['dependent_id'], '', _('Are you sure?'));
 		label_cell($actions, "nowrap");
 
 		end_row();

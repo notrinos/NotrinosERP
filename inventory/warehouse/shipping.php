@@ -295,7 +295,7 @@ if ($view_shipment > 0) {
 
 			echo '<td>';
 			if ($sp['was_added'] && in_array($shipment['op_status'], array('draft', 'ready'))) {
-				echo "<button class='inputsubmit' type='submit' aspect='default' name='RemovePkg' value='" . $sp['package_id'] . "' title='" . _('Remove from shipment') . "'>" . set_icon(ICON_DELETE) . "<span>" . _('Remove') . "</span></button>\n";
+				echo "<button class='inputsubmit' type='submit' aspect='default' name='RemovePkg' value='" . $sp['package_id'] . "' title='" . _('Remove from shipment') . "'>" . set_icon(ICON_REMOVE) . "<span>" . _('Remove') . "</span></button>\n";
 			} else {
 				echo '-';
 			}
@@ -416,7 +416,7 @@ while ($ship = db_fetch($shipments)) {
 		echo ' ';
 		submit('Edit' . $ship['op_id'], _('Edit'), true, _('Edit'), false, ICON_EDIT);
 		echo ' ';
-		submit('Delete' . $ship['op_id'], _('Delete'), true, _('Delete'), false, ICON_DELETE);
+		echo delete_button('Delete' . $ship['op_id'], '', '', false, _('Delete'));
 	}
 	echo '</td>';
 

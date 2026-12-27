@@ -359,8 +359,29 @@ function button_cell($name, $value, $title=false, $icon=false, $aspect='') {
 	echo "</td>";
 }
 
+/**
+ * Row Delete button for a table cell that holds more than one control: the red bin of delete_button_cell(),
+ * or the word Delete for users without graphic links.
+ *
+ * @param string $name    control name
+ * @param string $title   tooltip and name for screen readers, Delete when empty
+ * @param string $confirm question asked before the form is sent, no question when empty
+ * @param bool   $async   false sends the whole page instead of an ajax request
+ * @param string $value   posted value
+ * @return string button markup
+ */
+function delete_button($name, $title='', $confirm='', $async=true, $value='1') {
+	$title = html_specials_encode($title === '' ? _('Delete') : $title);
+	$onclick = $confirm === '' ? '' : ' onclick="return confirm('.html_specials_encode(json_encode($confirm)).');"';
+
+	return '<span class="button-cell"><button type="submit" class="'.($async ? 'editbutton' : 'inputsubmit').' delete"'
+		.' name="'.html_specials_encode($name).'" value="'.html_specials_encode($value).'"'
+		.' title="'.$title.'" aria-label="'.$title.'"'.$onclick.'>'
+		.(user_graphic_links() ? set_icon(ICON_DELETE) : _('Delete'))."</button></span>\n";
+}
+
 function delete_button_cell($name, $value, $title=false) {
-	button_cell($name, $value, $title, ICON_THRASH);
+	button_cell($name, $value, $title, ICON_DELETE);
 }
 
 function edit_button_cell($name, $value, $title=false) {
