@@ -150,15 +150,13 @@ if ($policy_authorized) {
 
 //-------------------------------------------------------------------------------------------------
 
-start_outer_table(TABLESTYLE2, "width='98%'");
-table_section(1);
-table_section_title(_('Six axis-count transition preview'));
+display_heading(_('Six axis-count transition preview'));
 display_note(_('Each transition below is read-only. "Blocked" means the Company Setup page refuses the change until every listed conflict is resolved; no historical row changes either way.'), 0, 0, 'class="info"');
 
 $transition_matrix = dimension_category_transition_matrix();
-echo "<tr><th class='label'>"._('Transition')."</th><th>"._('Direction')."</th>"
-	.'<th>'._('Open values to close').'</th><th>'._('Stored defaults').'</th><th>'._('Pending drafts').'</th>'
-	.'<th>'._('HRM bindings').'</th><th>'._('Policy conflicts').'</th><th>'._('Unverifiable sources').'</th><th>'._('Verdict')."</th></tr>\n";
+start_table(TABLESTYLE, "width='98%'");
+table_header(array(_('Transition'), _('Direction'), _('Open values to close'), _('Stored defaults'), _('Pending drafts'),
+	_('HRM bindings'), _('Policy conflicts'), _('Unverifiable sources'), _('Verdict')));
 foreach (array(0, 1, 2) as $from) {
 	foreach (array(0, 1, 2) as $to) {
 		if ($from === $to)
@@ -177,7 +175,7 @@ foreach (array(0, 1, 2) as $from) {
 			.'<td>'.($preview['blocked'] ? _('Blocked') : _('Allowed'))."</td></tr>\n";
 	}
 }
-end_outer_table(1);
+end_table(1);
 
 //-------------------------------------------------------------------------------------------------
 
@@ -197,11 +195,9 @@ foreach ($reductions as $transition) {
 
 $policy_versions = dimension_category_policy_versions(20);
 if (count($policy_versions)) {
-	start_outer_table(TABLESTYLE2, "width='98%'");
-	table_section(1);
-	table_section_title(_('Published versions (append-only)'));
-	echo "<tr><th class='label'>"._('Version').'</th><th>'._('Published at').'</th><th>'._('By user').'</th>'
-		.'<th>'._('Rules').'</th><th>'._('Digest')."</th></tr>\n";
+	display_heading(_('Published versions (append-only)'));
+	start_table(TABLESTYLE, "width='98%'");
+	table_header(array(_('Version'), _('Published at'), _('By user'), _('Rules'), _('Digest')));
 	foreach ($policy_versions as $policy_version) {
 		echo '<tr><td>'.(int)$policy_version['version'].'</td>'
 			.'<td>'.htmlspecialchars((string)$policy_version['created_at'], ENT_QUOTES, 'UTF-8').'</td>'
@@ -209,7 +205,7 @@ if (count($policy_versions)) {
 			.'<td>'.(int)$policy_version['rule_count'].'</td>'
 			.'<td>'.($policy_version['complete'] ? htmlspecialchars((string)$policy_version['digest'], ENT_QUOTES, 'UTF-8') : _('incomplete')).'</td></tr>'."\n";
 	}
-	end_outer_table(1);
+	end_table(1);
 }
 
 end_form();

@@ -15,12 +15,14 @@
  *
  * Features:
  *   - Compliance settings (enable/disable frameworks, company license info)
- *   - Regulatory profiles: assign items/categories to frameworks (DSCSA, FSMA 204, UDI, FMDA)
+ *   - Regulatory profiles: assign items/categories to frameworks (DSCSA, FSMA 204, UDI, FMD)
  *   - DSCSA transaction ledger view with verification actions
  *   - FSMA 204 Critical Tracking Events view with rapid recall lookup
  *   - UDI registration management
  *   - Compliance dashboard summary cards
  */
+use Notrinos\Inventory\ComplianceRules;
+use Notrinos\Inventory\DeviceRegister;
 use Notrinos\Inventory\TrackedNumbers;
 
 $page_security = 'SA_REGULATORY';
@@ -45,6 +47,8 @@ include_once($path_to_root . '/inventory/includes/regulatory_fsma204.inc');
 include_once($path_to_root . '/inventory/includes/regulatory_udi.inc');
 include_once($path_to_root . '/inventory/includes/gs1_standards.inc');
 include_once($path_to_root . '/inventory/includes/inventory_db.inc');
+include_once($path_to_root . '/inventory/includes/db/serial_numbers_db.inc');
+include_once($path_to_root . '/inventory/includes/db/stock_batches_db.inc');
 
 /**
  * Persist a regulatory company preference in DB and session cache.
@@ -78,6 +82,56 @@ function regulatory_posted_text($name)
 	if (!isset($_POST[$name]))
 		return '';
 	return is_string($_POST[$name]) ? htmlspecialchars_decode($_POST[$name], ENT_QUOTES) : false;
+}
+
+/** Link to a document, or its number for a user who may not open it. */
+function device_document_link($type, $number)
+{
+	if (!$number)
+		return '—';
+	$link = get_trans_view_str($type, $number);
+	return $link ? $link : (string)(int)$number;
+}
+
+/**
+ * Show the devices that belong to a scanned code, with the receipt and the customer of their units and lots.
+ *
+ * @param string|false $code Text as the user typed or scanned it
+ */
+function display_found_devices($code)
+{
+	$found = DeviceRegister::find($code === false ? '' : $code);
+	if (!$found['devices'] && !$found['serials'] && !$found['lots']) {
+		display_note(_('No registered device was found for this code.'), 0, 1);
+		return;
+	}
+	foreach ($found['devices'] as $device)
+		display_note(sprintf(_('Device: %s, item %s, UDI-DI %s'), $device['brand_name'] ? $device['brand_name'] : $device['item_name'],
+			$device['stock_id'] . ' - ' . $device['item_name'], $device['udi_di']), 0, 1);
+	if ($found['serials'] || $found['lots']) {
+		start_table(TABLESTYLE, "width='100%'");
+		table_header(array(_('Item'), _('Serial Number'), _('Lot Number'), _('Expiry Date'), _('Status'), _('Receipt'), _('Received'), _('Supplier'), _('Customer'), _('Quantity'), _('Delivery')));
+		$k = 0;
+		foreach (array_merge($found['serials'], DeviceRegister::linesOfLots($found['lots'])) as $line) {
+			alt_table_row_color($k);
+			label_cell($line['stock_id']);
+			label_cell($line['serial_no'] !== '' ? $line['serial_no'] : '—');
+			label_cell($line['batch_no'] ? $line['batch_no'] : '—');
+			label_cell($line['expiry_date'] && $line['expiry_date'] !== '0000-00-00' ? sql2date($line['expiry_date']) : '—');
+			label_cell($line['serial_no'] !== '' ? get_serial_status_label($line['status']) : get_batch_status_label($line['status']));
+			label_cell(device_document_link(ST_SUPPRECEIVE, $line['grn_id']));
+			label_cell($line['received'] ? sql2date($line['received']) : '—');
+			label_cell($line['supplier_name'] ? $line['supplier_name'] : '—');
+			label_cell($line['customer_name'] ? $line['customer_name'] : _('Not with a customer'));
+			qty_cell($line['quantity'], false, get_qty_dec($line['stock_id']));
+			label_cell(device_document_link(ST_CUSTDELIVERY, $line['delivery_id']));
+			end_row();
+		}
+		end_table(1);
+	} else
+		display_note(_('No serial number or lot of this device was found.'), 0, 1);
+	if ($found['more'])
+		display_note(sprintf(_('Only the newest %d are shown. Scan the code with the serial or lot number.'), DeviceRegister::LIMIT), 0, 1);
 }
 
 /** Empty the fields of a form after it was saved, so that it cannot be saved twice by accident. */
@@ -121,6 +175,16 @@ if (isset($_POST['save_settings'])) {
 	display_notification(_('Regulatory compliance settings have been updated.'));
 	$active_tab = 'settings';
 }
+
+// A rule that is switched off keeps its records readable, but takes no new ones.
+$compliance_on = (bool)get_company_pref(ComplianceRules::MAIN_SWITCH);
+$udi_applies = ComplianceRules::apply(REG_UDI);
+foreach (array('verify_dscsa' => $compliance_on, 'report_suspect' => $compliance_on, 'add_fsma_event' => $compliance_on,
+	'add_udi' => $udi_applies, 'delete_udi' => $udi_applies) as $button => $allowed)
+	if (isset($_POST[$button]) && !$allowed) {
+		unset($_POST[$button]);
+		display_error(_('Nothing was changed. This compliance rule is switched off in the settings.'));
+	}
 
 // =====================================================================
 // HANDLE PROFILE ADD/EDIT/DELETE
@@ -392,6 +456,10 @@ $tabs = array(
 	'fsma'     => _('FSMA 204 (Food)'),
 	'udi'      => _('UDI (Medical)'),
 );
+if (!$compliance_on)
+	$tabs = array_intersect_key($tabs, array('settings' => true) + ComplianceRules::tabsWithRecords());
+if (!isset($tabs[$active_tab]))
+	$active_tab = 'settings';
 
 echo '<div style="margin-bottom:15px;">';
 foreach ($tabs as $key => $label) {
@@ -401,6 +469,8 @@ foreach ($tabs as $key => $label) {
 		. $label . '</a>';
 }
 echo '</div>';
+if (($active_tab === 'udi' && !$udi_applies) || (($active_tab === 'dscsa' || $active_tab === 'fsma') && !$compliance_on))
+	display_note(_('This compliance rule is switched off in the settings. The records can be read, but not changed.'), 0, 1);
 
 // =====================================================================
 // TAB: SETTINGS
@@ -472,12 +542,17 @@ if ($active_tab === 'settings') {
 	if (!$current_agency) $current_agency = 'GS1';
 	array_selector_row(_('Default Issuing Agency:'), 'udi_issuing_agency', $current_agency, $agencies);
 
-	table_section_title(_('FMDA — Falsified Medicines Directive (EU Pharma)'));
-	check_row(_('Enable FMDA Compliance:'), 'fmda_enabled', $fmda_on);
-	text_row(_('FMDA License Number:'), 'fmda_company_license', get_company_pref('fmda_company_license'), 50, 50);
+	table_section_title(_('FMD — Falsified Medicines Directive (EU Pharma)'));
+	check_row(_('Enable FMD Compliance:'), 'fmda_enabled', $fmda_on);
+	text_row(_('FMD License Number:'), 'fmda_company_license', get_company_pref('fmda_company_license'), 50, 50);
 	text_row(_('Authority Reference Number:'), 'fmda_authority_reference', get_company_pref('fmda_authority_reference'), 50, 50);
 
 	end_outer_table(1);
+	$sleeping_rules_note = ComplianceRules::sleepingNote(array(ComplianceRules::MAIN_SWITCH => $reg_enabled,
+		'dscsa_enabled' => $dscsa_on, 'fsma204_enabled' => $fsma_on, 'udi_enabled' => $udi_on));
+	if ($sleeping_rules_note !== '')
+		display_note($sleeping_rules_note, 0, 1);
+	display_note(get_unused_regulatory_switches_note(), 0, 1);
 
 	submit_center('save_settings', _('Save Settings'), true, '', 'default');
 
@@ -487,11 +562,12 @@ if ($active_tab === 'settings') {
 	echo '<div style="margin-top:20px; padding:15px; background:#e8f4fd; border-radius:8px; border:1px solid #b8daff;">';
 	echo '<h4 style="margin:0 0 8px 0; color:#004085;">' . _('How Regulatory Compliance Works') . '</h4>';
 	echo '<ul style="margin:0; padding-left:20px; color:#004085; font-size:13px;">';
-	echo '<li><b>' . _('Step 1:') . '</b> ' . _('Enable the master switch and the specific framework(s) your business requires.') . '</li>';
+	echo '<li><b>' . _('Step 1:') . '</b> ' . _('Enable the module and the rules you need: DSCSA for drugs, FSMA 204 for food, UDI for medical devices.') . '</li>';
 	echo '<li><b>' . _('Step 2:') . '</b> ' . _('Go to "Regulatory Profiles" tab and assign items or categories to their applicable frameworks.') . '</li>';
 	echo '<li><b>' . _('Step 3:') . '</b> ' . _('For DSCSA pharma items, set the NDC (National Drug Code) in the profile settings.') . '</li>';
 	echo '<li><b>' . _('Step 4:') . '</b> ' . _('Transaction Info is auto-generated when deliveries/GRNs are processed for regulated items.') . '</li>';
-	echo '<li><b>' . _('Step 5:') . '</b> ' . _('Use the DSCSA/FSMA/UDI tabs to review compliance data, verify products, and manage registrations.') . '</li>';
+	echo '<li><b>' . _('Step 5:') . '</b> ' . _('Register medical devices in the UDI tab. A delivery warns about devices without a registration. Print their labels on the Barcode Labels page.') . '</li>';
+	echo '<li><b>' . _('Step 6:') . '</b> ' . _('Use the DSCSA/FSMA/UDI tabs to review compliance data, verify products, and manage registrations.') . '</li>';
 	echo '</ul>';
 	echo '</div>';
 }
@@ -646,7 +722,7 @@ if ($active_tab === 'dscsa') {
 
 		// Actions
 		echo '<td>';
-		if ($row['verification_status'] === 'pending') {
+		if ($compliance_on && $row['verification_status'] === 'pending') {
 			echo '<form method="post" style="display:inline;">';
 			echo '<input type="hidden" name="_token" value="' . ensure_csrf_token() . '">';
 			echo '<input type="hidden" name="tab" value="dscsa">';
@@ -675,29 +751,31 @@ if ($active_tab === 'dscsa') {
 	end_table(1);
 
 	// --- Report Suspect Product ---
-	start_form();
-	hidden('tab', 'dscsa');
-	echo '<h3 style="margin-top:20px;">' . _('Report Suspect Product') . '</h3>';
-	echo '<div style="padding:15px; background:#fff3cd; border:1px solid #ffc107; border-radius:8px; margin-bottom:15px;">';
-	echo '<p style="margin:0 0 10px 0; font-size:13px; color:#856404;">'
-		. _('Report a product as suspect under DSCSA. The product will be quarantined and a transaction record created.')
-		. '</p>';
+	if ($compliance_on) {
+		start_form();
+		hidden('tab', 'dscsa');
+		echo '<h3 style="margin-top:20px;">' . _('Report Suspect Product') . '</h3>';
+		echo '<div style="padding:15px; background:#fff3cd; border:1px solid #ffc107; border-radius:8px; margin-bottom:15px;">';
+		echo '<p style="margin:0 0 10px 0; font-size:13px; color:#856404;">'
+			. _('Report a product as suspect under DSCSA. The product will be quarantined and a transaction record created.')
+			. '</p>';
 
-	start_table(TABLESTYLE2, "style='background:#fff3cd; border:0'");
-	label_cell(_('Select Item:'));
-	stock_items_list_cells(null, 'suspect_stock_id', null, _('Select item...'), false, true);
-	text_row(_('Serial Number:'), 'suspect_serial_no', '', 30, 100);
-	text_row(_('Lot Number:'), 'suspect_batch_no', '', 30, 100);
-	textarea_row(_('Reason:'), 'suspect_reason', '', 60, 3);
-	$actions = get_dscsa_quarantine_actions();
-	array_selector_row(_('Action:'), 'suspect_action', 'quarantine', $actions);
-	check_row(_('Auto-quarantine the item:'), 'suspect_quarantine', get_post('suspect_stock_id') ? null : 1);
-	end_table(0);
+		start_table(TABLESTYLE2, "style='background:#fff3cd; border:0'");
+		label_cell(_('Select Item:'));
+		stock_items_list_cells(null, 'suspect_stock_id', null, _('Select item...'), false, true);
+		text_row(_('Serial Number:'), 'suspect_serial_no', '', 30, 100);
+		text_row(_('Lot Number:'), 'suspect_batch_no', '', 30, 100);
+		textarea_row(_('Reason:'), 'suspect_reason', '', 60, 3);
+		$actions = get_dscsa_quarantine_actions();
+		array_selector_row(_('Action:'), 'suspect_action', 'quarantine', $actions);
+		check_row(_('Auto-quarantine the item:'), 'suspect_quarantine', get_post('suspect_stock_id') ? null : 1);
+		end_table(0);
 
-	echo '</div>';
-	submit_center('report_suspect', _('Report Suspect Product'), true, '', 'default');
+		echo '</div>';
+		submit_center('report_suspect', _('Report Suspect Product'), true, '', 'default');
 
-	end_form();
+		end_form();
+	}
 }
 
 // =====================================================================
@@ -729,34 +807,36 @@ if ($active_tab === 'fsma') {
 	echo '</div>';
 
 	// --- Add CTE Event ---
-	echo '<h3>' . _('Record Critical Tracking Event') . '</h3>';
-	start_outer_table(TABLESTYLE2);
-	table_section(1);
-	$event_types = get_fsma_event_types();
-	array_selector_row(_('Event Type:'), 'fsma_event_type', null, $event_types);
-	start_row();
-	label_cell(_('Item:'));
-	stock_items_list_cells(null, 'fsma_stock_id', null, _('Select item...'), false, true, false, array('layout_class' => 'combo-layout-equal'));
-	end_row();
-	text_row(_('Traceability Lot Code (TLC):'), 'fsma_lot_code', '', 50, 50);
-	text_row(_('Lot Number:'), 'fsma_batch_no', '', 30, 100);
-	date_row(_('Event Date:'), 'fsma_event_date', '', true);
-	text_row(_('Quantity:'), 'fsma_quantity', '', 15, 20);
-	text_row(_('Unit of Measure:'), 'fsma_unit', '', 20, 20);
+	if ($compliance_on) {
+		echo '<h3>' . _('Record Critical Tracking Event') . '</h3>';
+		start_outer_table(TABLESTYLE2);
+		table_section(1);
+		$event_types = get_fsma_event_types();
+		array_selector_row(_('Event Type:'), 'fsma_event_type', null, $event_types);
+		start_row();
+		label_cell(_('Item:'));
+		stock_items_list_cells(null, 'fsma_stock_id', null, _('Select item...'), false, true, false, array('layout_class' => 'combo-layout-equal'));
+		end_row();
+		text_row(_('Traceability Lot Code (TLC):'), 'fsma_lot_code', '', 50, 50);
+		text_row(_('Lot Number:'), 'fsma_batch_no', '', 30, 100);
+		date_row(_('Event Date:'), 'fsma_event_date', '', true);
+		text_row(_('Quantity:'), 'fsma_quantity', '', 15, 20);
+		text_row(_('Unit of Measure:'), 'fsma_unit', '', 20, 20);
 
-	table_section(2);
-	text_row(_('Location:'), 'fsma_location', '', 60, 200);
-	text_row(_('Trading Partner:'), 'fsma_partner_name', '', 60, 100);
-	$partner_types = array('' => '—', 'supplier' => _('Supplier'), 'customer' => _('Customer'), 'transporter' => _('Transporter'));
-	array_selector_row(_('Partner Type:'), 'fsma_partner_type', null, $partner_types);
+		table_section(2);
+		text_row(_('Location:'), 'fsma_location', '', 60, 200);
+		text_row(_('Trading Partner:'), 'fsma_partner_name', '', 60, 100);
+		$partner_types = array('' => '—', 'supplier' => _('Supplier'), 'customer' => _('Customer'), 'transporter' => _('Transporter'));
+		array_selector_row(_('Partner Type:'), 'fsma_partner_type', null, $partner_types);
 
-	text_row(_('Country of Origin:'), 'fsma_country', '', 50, 50);
-	date_row(_('Harvest Date:'), 'fsma_harvest_date', '', true, 0, 0, 1001);
-	date_row(_('Pack Date:'), 'fsma_pack_date', '', true, 0, 0, 1001);
-	textarea_row(_('Notes:'), 'fsma_notes', '', 60, 3);
+		text_row(_('Country of Origin:'), 'fsma_country', '', 50, 50);
+		date_row(_('Harvest Date:'), 'fsma_harvest_date', '', true, 0, 0, 1001);
+		date_row(_('Pack Date:'), 'fsma_pack_date', '', true, 0, 0, 1001);
+		textarea_row(_('Notes:'), 'fsma_notes', '', 60, 3);
 
-	end_outer_table(1);
-	submit_center('add_fsma_event', _('Record Event'), true, '', 'default');
+		end_outer_table(1);
+		submit_center('add_fsma_event', _('Record Event'), true, '', 'default');
+	}
 
 	// --- FSMA Event Listing ---
 	echo '<h3 style="margin-top:20px;">' . _('Recent Critical Tracking Events') . '</h3>';
@@ -869,43 +949,58 @@ if ($active_tab === 'udi') {
 	echo '</div>';
 	echo '</div>';
 
-	// --- Add UDI Registration ---
-	echo '<h3>' . _('Add UDI Registration') . '</h3>';
-	start_outer_table(TABLESTYLE2);
-
-	table_section(1);
-	label_cell(_('Select Item:'));
-	stock_items_list_cells(null, 'udi_stock_id', null, _('Select item...'), false, true, false,
-		array('layout_class' => 'combo-layout-equal'));
-	text_row(_('Device Identifier (UDI-DI):'), 'udi_di_input', '', 50, 50);
-	$agencies = get_udi_issuing_agencies();
-	if (!isset($_POST['udi_agency']))
-		$_POST['udi_agency'] = get_company_pref('udi_issuing_agency') ?: 'GS1';
-	array_selector_row(_('Issuing Agency:'), 'udi_agency', null, $agencies);
-	text_row(_('GTIN:'), 'udi_gtin', '', 14, 14);
-	textarea_row(_('Device Description:'), 'udi_description', '', 60, 2);
-	text_row(_('Brand Name:'), 'udi_brand', '', 60, 100);
-	text_row(_('Version/Model:'), 'udi_model', '', 60, 100);
-	if (!isset($_POST['udi_company']))
-		$_POST['udi_company'] = get_company_pref('udi_company_name');
-	text_row(_('Company Name:'), 'udi_company', null, 60, 100);
-
-	table_section(2);
-	$mri_options = get_udi_mri_safety_options();
-	array_selector_row(_('MRI Safety:'), 'udi_mri', '', $mri_options);
-	check_row(_('Device is Sterile:'), 'udi_sterile');
-	check_row(_('Single Use:'), 'udi_single_use');
-	check_row(_('Implantable:'), 'udi_implantable');
-	check_row(_('Prescription Only (Rx):'), 'udi_rx_only');
-	check_row(_('Over-the-Counter (OTC):'), 'udi_otc');
-
-	text_row(_('FDA Listing Number:'), 'udi_fda_listing', '', 20, 20);
-	text_row(_('FDA Premarket Number (510(k)/PMA):'), 'udi_fda_premarket', '', 20, 20);
-	textarea_row(_('Notes:'), 'udi_notes', '', 60, 2);
-
-	end_outer_table(1);
-	submit_center('add_udi', _('Add Registration'), true, '', 'default');
+	// --- Search by a scanned code ---
+	echo '<h3>' . _('Find a Device') . '</h3>';
+	start_table(TABLESTYLE2);
+	text_row(_('Scanned code, UDI-DI, serial or lot number:'), 'find_device_code', null, 60, 200);
+	end_table(1);
+	submit_center('find_device', _('Find Device'), true, '', 'default');
+	br();
+	if (isset($_POST['find_device']))
+		display_found_devices(regulatory_posted_text('find_device_code'));
 	end_form();
+
+	// --- Add UDI Registration ---
+	if ($udi_applies) {
+		start_form();
+		hidden('tab', 'udi');
+		echo '<h3>' . _('Add UDI Registration') . '</h3>';
+		start_outer_table(TABLESTYLE2);
+
+		table_section(1);
+		label_cell(_('Select Item:'));
+		stock_items_list_cells(null, 'udi_stock_id', null, _('Select item...'), false, true, false,
+			array('layout_class' => 'combo-layout-equal'));
+		text_row(_('Device Identifier (UDI-DI):'), 'udi_di_input', '', 50, 50);
+		$agencies = get_udi_issuing_agencies();
+		if (!isset($_POST['udi_agency']))
+			$_POST['udi_agency'] = get_company_pref('udi_issuing_agency') ?: 'GS1';
+		array_selector_row(_('Issuing Agency:'), 'udi_agency', null, $agencies);
+		text_row(_('GTIN:'), 'udi_gtin', '', 14, 14);
+		textarea_row(_('Device Description:'), 'udi_description', '', 60, 2);
+		text_row(_('Brand Name:'), 'udi_brand', '', 60, 100);
+		text_row(_('Version/Model:'), 'udi_model', '', 60, 100);
+		if (!isset($_POST['udi_company']))
+			$_POST['udi_company'] = get_company_pref('udi_company_name');
+		text_row(_('Company Name:'), 'udi_company', null, 60, 100);
+
+		table_section(2);
+		$mri_options = get_udi_mri_safety_options();
+		array_selector_row(_('MRI Safety:'), 'udi_mri', '', $mri_options);
+		check_row(_('Device is Sterile:'), 'udi_sterile');
+		check_row(_('Single Use:'), 'udi_single_use');
+		check_row(_('Implantable:'), 'udi_implantable');
+		check_row(_('Prescription Only (Rx):'), 'udi_rx_only');
+		check_row(_('Over-the-Counter (OTC):'), 'udi_otc');
+
+		text_row(_('FDA Listing Number:'), 'udi_fda_listing', '', 20, 20);
+		text_row(_('FDA Premarket Number (510(k)/PMA):'), 'udi_fda_premarket', '', 20, 20);
+		textarea_row(_('Notes:'), 'udi_notes', '', 60, 2);
+
+		end_outer_table(1);
+		submit_center('add_udi', _('Add Registration'), true, '', 'default');
+		end_form();
+	}
 
 	// --- UDI Listing ---
 	echo '<h3 style="margin-top:20px;">' . _('UDI Registrations') . '</h3>';
@@ -931,6 +1026,11 @@ if ($active_tab === 'udi') {
 		label_cell($row['gudid_submitted'] ? '<span style="color:#28a745;">&#10004; ' . sql2date($row['gudid_submission_date']) . '</span>'
 			: '<span style="color:#ffc107;">Pending</span>');
 
+		if (!$udi_applies) {
+			label_cell('');
+			end_row();
+			continue;
+		}
 		echo '<td>';
 		echo '<form method="post" style="display:inline;">';
 		echo '<input type="hidden" name="_token" value="' . ensure_csrf_token() . '">';

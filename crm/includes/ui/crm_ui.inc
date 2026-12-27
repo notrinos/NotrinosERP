@@ -452,6 +452,21 @@ function crm_assignee_list_cells($label, $name, $selected_id = null, $submit_on_
 }
 
 /**
+ * Selector row of every active user, or none.
+ *
+ * @param string $label       Row label
+ * @param string $name        Field name
+ * @param string $spec_option Text for no user
+ * @return void
+ */
+function crm_active_user_list_row($label, $name, $spec_option)
+{
+    $user_sql = "SELECT id, real_name FROM " . TB_PREF . "users WHERE inactive = 0";
+    label_row($label, combo_input($name, get_post($name), $user_sql,
+        'id', 'real_name', array('spec_option' => $spec_option, 'spec_id' => '')));
+}
+
+/**
  * Team leader selector row: every active user, or none.
  *
  * @param string $label Row label
@@ -460,9 +475,7 @@ function crm_assignee_list_cells($label, $name, $selected_id = null, $submit_on_
  */
 function crm_team_leader_list_row($label, $name)
 {
-    $user_sql = "SELECT id, real_name FROM " . TB_PREF . "users WHERE inactive = 0";
-    label_row($label, combo_input($name, get_post($name), $user_sql,
-        'id', 'real_name', array('spec_option' => _('-- None --'), 'spec_id' => '')));
+    crm_active_user_list_row($label, $name, _('-- None --'));
 }
 
 /**

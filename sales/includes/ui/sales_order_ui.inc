@@ -270,6 +270,7 @@ function display_order_summary($title, &$order, $editable_items=false) {
 		if ($order->trans_type == ST_CUSTDELIVERY || $order->trans_type == ST_SALESINVOICE) {
 			display_direct_delivery_tracking_inputs($line_no, $stock_item, count($th));
 			echo \Notrinos\Warehouse\ExpiredStock::row($line_no, $stock_item->stock_id, $_POST['Location'], count($th));
+			echo \Notrinos\Inventory\DeviceRegister::row($stock_item->stock_id, count($th));
 		}
 
 		$total += $line_total;

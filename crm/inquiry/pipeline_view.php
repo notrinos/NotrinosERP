@@ -27,10 +27,15 @@ include_once($path_to_root . '/includes/ui.inc');
 include_once($path_to_root . '/crm/includes/crm_constants.inc');
 include_once($path_to_root . '/crm/includes/db/crm_settings_db.inc');
 include_once($path_to_root . '/crm/includes/db/crm_leads_entity.inc');
+include_once($path_to_root . '/crm/includes/db/crm_communication_db.inc');
 include_once($path_to_root . '/crm/includes/ui/crm_ui.inc');
 include_once($path_to_root . '/crm/includes/ui/crm_pipeline_kanban.inc');
 
 page(_($help_context = 'CRM Pipeline View'));
+
+$stale_closed = \Notrinos\Crm\StaleOpportunities::closeDue();
+if ($stale_closed)
+    display_notification(sprintf(_('Opportunities closed as lost because nobody worked on them: %d.'), $stale_closed));
 
 //--------------------------------------------------------------------------
 // Filters

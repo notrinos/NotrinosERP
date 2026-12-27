@@ -48,35 +48,59 @@ function complete_crm_activity($id, $outcome = null)
     // Handle activity chaining
     if ($ret) {
         $activity = crm_activities_entity::find($id);
-        if ($activity && $activity['activity_type_id']) {
-            $type = get_crm_activity_type($activity['activity_type_id']);
-            if ($type && $type['chaining_type'] === CRM_CHAIN_TRIGGER && $type['chained_activity_type_id']) {
-                $days = (int)$type['schedule_days'];
-                $schedule_from = ($type['schedule_type'] === 'deadline')
-                    ? $activity['date_scheduled']
-                    : date('Y-m-d H:i:s');
-                $new_date = date('Y-m-d H:i:s', strtotime($schedule_from . " +$days days"));
-
-                $new_activity_id = crm_activities_entity::create(array(
-                    'entity_type' => $activity['entity_type'],
-                    'entity_id' => $activity['entity_id'],
-                    'activity_type_id' => $type['chained_activity_type_id'],
-                    'summary' => $type['default_summary'] ?: 'Follow-up',
-                    'date_scheduled' => $new_date,
-                    'assigned_to' => $activity['assigned_to'],
-                    'created_by' => $activity['created_by'],
-                    'status' => CRM_ACTIVITY_PLANNED,
-                ));
-
-                if ($new_activity_id) {
-                    crm_activities_entity::modify($id, array('next_activity_id' => $new_activity_id));
-                }
-            }
+        $next = $activity ? get_crm_chained_activity($activity, CRM_CHAIN_TRIGGER) : null;
+        if ($next && crm_activities_entity::create($next)) {
+            crm_activities_entity::modify($id, array('next_activity_id' => db_insert_id()));
         }
     }
 
     commit_transaction();
     return $ret;
+}
+
+/**
+ * The next step that the type of an activity names.
+ *
+ * @param array  $activity       Activity row
+ * @param string $chaining_type  CRM_CHAIN_TRIGGER or CRM_CHAIN_SUGGEST
+ * @return array|null  Data of the next activity, null when the type has no such step
+ */
+function get_crm_chained_activity($activity, $chaining_type)
+{
+    $type = $activity['activity_type_id'] ? get_crm_activity_type($activity['activity_type_id']) : false;
+    if (!$type || $type['chaining_type'] !== $chaining_type || !$type['chained_activity_type_id']) {
+        return null;
+    }
+    $schedule_from = ($type['schedule_type'] === 'deadline') ? $activity['date_scheduled'] : date('Y-m-d H:i:s');
+
+    return array(
+        'entity_type' => $activity['entity_type'],
+        'entity_id' => $activity['entity_id'],
+        'activity_type_id' => $type['chained_activity_type_id'],
+        'summary' => $type['default_summary'] ?: _('Follow-up'),
+        'date_scheduled' => date('Y-m-d H:i:s', strtotime($schedule_from . ' +' . (int)$type['schedule_days'] . ' days')),
+        'assigned_to' => $activity['assigned_to'],
+        'created_by' => $activity['created_by'],
+        'status' => CRM_ACTIVITY_PLANNED,
+    );
+}
+
+/**
+ * The follow-up to offer after an activity of a type with Chaining set to Suggest.
+ *
+ * @param int $id  Activity that is done
+ * @return array|null  Data of the next activity with its type_name, null when there is nothing to offer
+ */
+function get_crm_suggested_follow_up($id)
+{
+    $activity = crm_activities_entity::find($id);
+    if (!$activity || $activity['status'] !== CRM_ACTIVITY_DONE || $activity['next_activity_id']) {
+        return null;
+    }
+    $next = get_crm_chained_activity($activity, CRM_CHAIN_SUGGEST);
+    $type = $next ? get_crm_activity_type($next['activity_type_id']) : false;
+
+    return $type && $type['active'] ? $next + array('type_name' => $type['name']) : null;
 }
 
 /**
@@ -392,6 +416,19 @@ function get_crm_activity_plans($include_inactive = false)
 }
 
 /**
+ * Get the active plans that have at least one step.
+ *
+ * @return resource  Rows with id, plan_name and steps
+ */
+function get_crm_startable_activity_plans()
+{
+    return db_query("SELECT p.id, p.plan_name, COUNT(*) AS steps
+            FROM " . TB_PREF . "crm_activity_plans p
+            INNER JOIN " . TB_PREF . "crm_activity_plan_lines l ON l.plan_id = p.id
+            WHERE p.active = 1 GROUP BY p.id, p.plan_name ORDER BY p.plan_name", "Could not get activity plans");
+}
+
+/**
  * Get a single plan with its lines.
  *
  * @param int $id
@@ -467,6 +504,52 @@ function add_crm_activity_plan_line($plan_id, $line, $sequence = 0)
 }
 
 /**
+ * Add a step at the end of a plan.
+ *
+ * @param int   $plan_id
+ * @param array $line  See add_crm_activity_plan_line()
+ * @return int  Step ID
+ */
+function append_crm_activity_plan_line($plan_id, $line)
+{
+    $last = db_fetch(db_query("SELECT MAX(sequence) FROM " . TB_PREF . "crm_activity_plan_lines
+            WHERE plan_id = " . db_escape($plan_id), "Could not get plan lines"));
+    return add_crm_activity_plan_line($plan_id, $line, $last[0] === null ? 0 : $last[0] + 1);
+}
+
+/**
+ * Remove one step of a plan. Activities that the plan already created stay.
+ *
+ * @param int $plan_id
+ * @param int $line_id
+ * @return void
+ */
+function delete_crm_activity_plan_line($plan_id, $line_id)
+{
+    db_query("DELETE FROM " . TB_PREF . "crm_activity_plan_lines WHERE id = " . db_escape($line_id)
+        . " AND plan_id = " . db_escape($plan_id), "Could not delete plan line");
+}
+
+/**
+ * Tell whether the lead or customer of an activity exists.
+ *
+ * @param string $entity_type
+ * @param int    $entity_id
+ * @return bool
+ */
+function crm_activity_entity_exists($entity_type, $entity_id)
+{
+    if ($entity_type === CRM_ENTITY_LEAD) {
+        $sql = "SELECT 1 FROM " . TB_PREF . "crm_leads WHERE id = " . (int)$entity_id;
+    } elseif ($entity_type === CRM_ENTITY_CUSTOMER) {
+        $sql = "SELECT 1 FROM " . TB_PREF . "debtors_master WHERE debtor_no = " . (int)$entity_id;
+    } else {
+        return false;
+    }
+    return (int)$entity_id > 0 && db_num_rows(db_query($sql, "Could not check the linked record")) > 0;
+}
+
+/**
  * Update an activity plan.
  *
  * @param int    $id
@@ -527,12 +610,13 @@ function delete_crm_activity_plan($id)
  * @param string $entity_type
  * @param int    $entity_id
  * @param int    $default_assigned_to  User to assign when line says ask_at_launch.
+ * @param int    $created_by  User who starts the plan.
  * @return array  Created activity IDs.
  */
-function launch_crm_activity_plan($plan_id, $entity_type, $entity_id, $default_assigned_to = null)
+function launch_crm_activity_plan($plan_id, $entity_type, $entity_id, $default_assigned_to = null, $created_by = null)
 {
     $plan = get_crm_activity_plan($plan_id);
-    if (!$plan || empty($plan['lines'])) {
+    if (!$plan || !$plan['active'] || empty($plan['lines'])) {
         return array();
     }
 
@@ -556,20 +640,23 @@ function launch_crm_activity_plan($plan_id, $entity_type, $entity_id, $default_a
             ? $line['assigned_to']
             : $default_assigned_to;
 
-        $activity_id = add_crm_activity(array(
+        $created = crm_activities_entity::create(array(
             'entity_type' => $entity_type,
             'entity_id' => $entity_id,
             'activity_type_id' => $line['activity_type_id'],
-            'summary' => $line['summary'] ?: 'Planned activity',
+            'summary' => $line['summary'] ?: $line['type_name'],
             'date_scheduled' => $schedule_date,
             'assigned_to' => $assigned,
-            'created_by' => $default_assigned_to,
+            'created_by' => $created_by,
             'status' => CRM_ACTIVITY_PLANNED,
         ));
 
-        if ($activity_id) {
-            $created_ids[] = $activity_id;
+        // All steps or none.
+        if (!$created) {
+            cancel_transaction();
+            return array();
         }
+        $created_ids[] = db_insert_id();
     }
 
     commit_transaction();

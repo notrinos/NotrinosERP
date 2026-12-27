@@ -183,6 +183,8 @@ function change_tpl_flag($reconcile_id) {
 	
 	update_reconciled_values($reconcile_id, $reconcile_value, $_POST['reconcile_date'], input_num('end_balance'), $_POST['bank_account']);
 		
+	$_POST['loaded_end_balance'] = get_post('end_balance'); // saved with the statement
+	$Ajax->activate('loaded_end_balance');
 	$Ajax->activate('reconciled');
 	$Ajax->activate('difference');
 	return true;
@@ -202,6 +204,7 @@ function set_tpl_flag($reconcile_id) {
 	
 	update_reconciled_values($reconcile_id, $reconcile_value, $_POST['reconcile_date'], input_num('end_balance'), $_POST['bank_account']);
 		
+	$_POST['loaded_end_balance'] = get_post('end_balance'); // saved with the statement
 	$Ajax->activate('reconciled');
 	$Ajax->activate('difference');
 }
@@ -220,7 +223,12 @@ if (list_updated('bank_date')) {
 		get_post('bank_date')=='' ? Today() : sql2date($_POST['bank_date']);
 	update_data();
 }
+$typed_end_balance = null;
 if (get_post('_reconcile_date_changed')) {
+	// A balance that was typed before the date belongs to the statement being entered.
+	if (get_post('end_balance') !== '' && isset($_POST['loaded_end_balance'])
+		&& round(input_num('end_balance') - input_num('loaded_end_balance'), user_price_dec()) != 0)
+		$typed_end_balance = $_POST['end_balance'];
 	$_POST['bank_date'] = check_date() ? date2sql(get_post('reconcile_date')) : '';
 	$Ajax->activate('bank_date');
 	update_data();
@@ -290,11 +298,20 @@ if ($row = db_fetch($result)) {
 		$_POST['last_date'] = sql2date($row['last_date'] ? $row['last_date'] : '');
 		$_POST['beg_balance'] = price_format($row['beg_balance']);
 		$_POST['end_balance'] = price_format($row['end_balance']);
+		$saved_statement = false;
 		if (get_post('bank_date')) {
 			// if it is the last updated bank statement retrieve ending balance
-			$row = get_ending_reconciled($_POST['bank_account'], $_POST['bank_date']);
-			if($row)
-				$_POST['end_balance'] = price_format($row['ending_reconcile_balance']);
+			$saved_statement = get_ending_reconciled($_POST['bank_account'], $_POST['bank_date']);
+			if ($saved_statement)
+				$_POST['end_balance'] = price_format($saved_statement['ending_reconcile_balance']);
+		}
+		$_POST['loaded_end_balance'] = $_POST['end_balance'];
+		if ($typed_end_balance !== null && $typed_end_balance !== $_POST['end_balance']) {
+			if ($saved_statement)
+				display_warning(sprintf(_('The bank statement of this date is already saved. Its ending balance %s replaces the entered %s.'),
+					$_POST['end_balance'], htmlspecialchars($typed_end_balance, ENT_QUOTES, 'UTF-8')));
+			else
+				$_POST['end_balance'] = $typed_end_balance;
 		}
 	} 
 }
@@ -309,6 +326,7 @@ start_row();
 date_cells('', 'reconcile_date', _('Date of bank statement to reconcile'), get_post('bank_date')=='', 0, 0, 0, null, true);
 amount_cells_ex('', 'beg_balance', 15);
 amount_cells_ex('', 'end_balance', 15);
+hidden('loaded_end_balance', get_post('loaded_end_balance'));
 
 $reconciled = input_num('reconciled');
 $difference = input_num('end_balance') - input_num('beg_balance') - $reconciled;
@@ -354,6 +372,7 @@ br(1);
 echo '<center>';
 submit('Reconcile', _('Reconcile'), true, '', null);
 submit('ReconcileAll', _('Reconcile All'), true, '');
+submit_js_confirm('ReconcileAll', _('Reconcile every transaction in this list, also those the bank has not cleared yet?'));
 echo '</center>';
 end_form();
 

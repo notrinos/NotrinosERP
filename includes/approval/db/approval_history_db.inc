@@ -341,6 +341,58 @@ function user_holds_delegated_approval($user_id, $draft, $approver_roles, $lock_
 }
 
 /**
+ * Names of the approvers for whom a backup approved or rejected a request.
+ *
+ * The answer comes from the delegations that covered the day of the decision and from today's roles. A delegation that is
+ * switched off counts only when no active one explains the decision, because the day it was switched off is not recorded.
+ *
+ * @param array $draft  Draft row
+ * @param array $action Row of approval_actions
+ * @return string[]     Empty when the user decided with their own role
+ */
+function get_represented_approvers($draft, $action)
+{
+	$level = (int)$action['level'];
+	if (!in_array($action['action_type'], array('approve', 'reject'), true) || (int)$action['user_id'] <= 0 || $level <= 0)
+		return array();
+	$roles = get_approver_roles_at_level($draft['workflow_id'], $level, $draft['loc_code']);
+	if (!$roles || in_array(get_approval_user_role($action['user_id']), $roles))
+		return array();
+
+	$time = db_escape($action['action_date']);
+	$day = db_escape(substr($action['action_date'], 0, 10));
+	foreach (array(' AND d.is_active = 1', '') as $active_sql) {
+		$names = array();
+		$queue = array((int)$action['user_id']);
+		$seen = $queue;
+		while ($queue) {
+			$holder = array_shift($queue);
+			$result = db_query("SELECT u.id, u.real_name, u.role_id FROM " . TB_PREF . "users u WHERE u.id IN (
+					SELECT d.from_user_id FROM " . TB_PREF . "approval_delegations d
+					WHERE d.to_user_id = " . $holder . " AND (d.trans_type IS NULL OR d.trans_type = " . (int)$draft['trans_type'] . ")
+					AND d.created_date <= " . $time . " AND d.from_date <= " . $day . "
+					AND (d.to_date IS NULL OR d.to_date >= " . $day . ")" . $active_sql . ")
+				OR u.id IN (SELECT a.user_id FROM " . TB_PREF . "approval_actions a
+					WHERE a.draft_id = " . (int)$draft['id'] . " AND a.level = " . $level . " AND a.action_type = 'delegate'
+					AND a.action_date <= " . $time . "
+					AND a.draft_data_snapshot = " . db_escape(approval_draft_delegate_snapshot($holder)) . ")
+				ORDER BY u.id", 'could not retrieve who a backup acted for');
+			while ($user = db_fetch($result)) {
+				if (in_array((int)$user['id'], $seen, true))
+					continue;
+				$seen[] = $queue[] = (int)$user['id'];
+				if (in_array($user['role_id'], $roles))
+					$names[] = $user['real_name'];
+			}
+		}
+		if ($names)
+			return $names;
+	}
+
+	return array();
+}
+
+/**
  * SQL condition for the pending requests that a user can decide by role or by delegation.
  *
  * A delegation never lists the own request of the user, unless the workflow allows self approval.

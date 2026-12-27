@@ -53,7 +53,7 @@ if (!isset($path_to_root) || isset($_GET['path_to_root']) || isset($_POST['path_
     $app_title = 'NotrinosERP';
 
     // Build for development purposes
-    $build_version  = date('d.m.Y', filemtime($path_to_root.'/CHANGELOG.txt'));
+    $build_version  = is_file($path_to_root.'/CHANGELOG.txt') ? date('d.m.Y', filemtime($path_to_root.'/CHANGELOG.txt')) : '';
 
     // Powered by
     $power_by       = 'NotrinosERP';

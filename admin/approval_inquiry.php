@@ -187,14 +187,18 @@ display_db_pager($table);
 
 // --- Summary counts ---
 $counts = get_approval_status_counts($filters);
+div_start('approval_totals');
+$Ajax->activate('approval_totals'); // the list refreshes on its own, the totals belong to it
 echo "<div style='margin:12px 0;padding:8px;background:#f8f9fa;border-radius:4px;font-size:12px;'>";
 echo _('Results') . ": ";
 echo "<strong>" . $counts['total'] . "</strong> " . _('total') . " | ";
 echo "<span style='color:#ffc107;'>" . $counts['pending'] . " " . _('pending') . "</span> | ";
 echo "<span style='color:#28a745;'>" . $counts['approved'] . " " . _('approved') . "</span> | ";
 echo "<span style='color:#dc3545;'>" . $counts['rejected'] . " " . _('rejected') . "</span> | ";
-echo "<span style='color:#6c757d;'>" . $counts['cancelled'] . " " . _('cancelled') . "</span>";
+echo "<span style='color:#6c757d;'>" . $counts['cancelled'] . " " . _('cancelled') . "</span> | ";
+echo "<span style='color:#fd7e14;'>" . $counts['expired'] . " " . _('expired') . "</span>";
 echo "</div>\n";
+div_end();
 
 end_form();
 end_page();

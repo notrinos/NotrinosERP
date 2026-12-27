@@ -174,7 +174,8 @@ class references {
 		$tno_fld = $db_info[2];
 		$ref_fld = $db_info[3];
 		// Compare the native type before SQL quoting. Casting a quoted number yields zero (journal).
-		$counts_drafts = in_array((int)$type, array(ST_JOURNAL, ST_SALESORDER, ST_SALESINVOICE), true);
+		$counts_drafts = in_array((int)$type, array(ST_JOURNAL, ST_SALESORDER, ST_SALESINVOICE, ST_CUSTDELIVERY,
+			ST_BANKPAYMENT, ST_BANKDEPOSIT, ST_INVADJUST, ST_LOCTRANSFER, ST_WORKORDER, ST_SUPPINVOICE), true);
 		$type = db_escape($type);
 
 		// retrieve last ref number in the refline from original transaction table
@@ -186,7 +187,7 @@ class references {
 			." AND `".$ref_fld."` REGEXP ".db_escape('^'.preg_quote($prefix).'[0-9]*'.preg_quote($postfix).'$');
         if ($counts_drafts) {
             $sql="SELECT MAX(CAST(SUBSTR(reference,".(strlen($prefix)+1).",LENGTH(reference)-".(strlen($postfix)+strlen($prefix)).") AS UNSIGNED)) FROM ("
-                ."SELECT tbl.`".$ref_fld."` AS reference FROM `".$trans_table."` tbl LEFT JOIN ".TB_PREF."voided v ON tbl.`".$tno_fld."`=v.id AND v.type=".$type." WHERE ISNULL(v.id) AND tbl.`".$type_fld."`=".$type
+                ."SELECT tbl.`".$ref_fld."` AS reference FROM `".$trans_table."` tbl LEFT JOIN ".TB_PREF."voided v ON tbl.`".$tno_fld."`=v.id AND v.type=".$type." WHERE ISNULL(v.id)".($type_fld ? " AND tbl.`".$type_fld."`=".$type : '')
                 ." UNION ALL SELECT reference FROM ".TB_PREF."approval_drafts WHERE trans_type=".$type." AND status IN (0,1)) native_sales_refs WHERE reference REGEXP ".db_escape('^'.preg_quote($prefix).'[0-9]*'.preg_quote($postfix).'$');
         }
 		$result = db_query($sql, 'cannot retrieve last reference');

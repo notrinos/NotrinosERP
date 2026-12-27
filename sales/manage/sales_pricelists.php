@@ -60,6 +60,15 @@ function clear_pricelist_rule_form() {
 			unset($_POST[$name]);
 }
 
+/**
+ * The base pricelist of the rule form. Only a rule that starts from another pricelist has one.
+ *
+ * @return int
+ */
+function get_rule_base_pricelist() {
+	return $_POST['rule_base_price_type'] == 'other_pricelist' ? (int)get_post('rule_base_pricelist_id') : 0;
+}
+
 function can_process_pricelist() {
 	if (strlen($_POST['pricelist_name']) == 0) {
 		display_error(_('Pricelist name cannot be empty.'));
@@ -106,6 +115,14 @@ function can_process_rule() {
 		return false;
 	}
 	
+	// A fixed price has no base. Every other rule needs to know which pricelist it starts from.
+	if ($_POST['rule_base_price_type'] == 'other_pricelist' && $_POST['rule_computation_type'] != 'fixed'
+		&& !array_key_exists((int)get_post('rule_base_pricelist_id'), get_base_pricelist_choices($GLOBALS['selected_id'], (int)get_post('rule_base_pricelist_id')))) {
+		display_error(_('Select the pricelist that this rule starts from.'));
+		set_focus('rule_base_pricelist_id');
+		return false;
+	}
+
 	return pricelist_dates_valid('rule_date_start', 'rule_date_end');
 }
 
@@ -215,7 +232,7 @@ if (isset($_POST['add_rule']) && $selected_id > 0 && can_process_rule()) {
 		input_num('rule_fixed_price'),
 		input_num('rule_percentage'),
 		$_POST['rule_base_price_type'],
-		input_num('rule_base_pricelist_id'),
+		get_rule_base_pricelist(),
 		input_num('rule_surcharge'),
 		input_num('rule_rounding'),
 		input_num('rule_priority'),
@@ -232,7 +249,7 @@ if (isset($_POST['add_rule']) && $selected_id > 0 && can_process_rule()) {
 }
 
 if (isset($_POST['update_rule']) && $selected_id > 0 && $selected_rule_id > 0 && can_process_rule()) {
-	// The category and the base pricelist have no field on this form and keep their saved values.
+	// The category has no field on this form and keeps its saved value.
 	$rule_updated = update_pricelist_rule($selected_rule_id, array(
 		'stock_id' => $_POST['rule_stock_id'],
 		'min_quantity' => input_num('rule_min_qty'),
@@ -240,6 +257,7 @@ if (isset($_POST['update_rule']) && $selected_id > 0 && $selected_rule_id > 0 &&
 		'fixed_price' => input_num('rule_fixed_price'),
 		'percentage' => input_num('rule_percentage'),
 		'base_price_type' => $_POST['rule_base_price_type'],
+		'base_pricelist_id' => get_rule_base_pricelist(),
 		'surcharge' => input_num('rule_surcharge'),
 		'rounding' => input_num('rule_rounding'),
 		'priority' => input_num('rule_priority'),
@@ -407,6 +425,9 @@ if ($selected_id != -1) {
 	);
 	table_header($th);
 	
+	$computation_types = array('fixed' => _('Fixed Price'), 'percentage' => _('Percentage'), 'formula' => _('Base Price plus Surcharge'));
+	$base_price_types = array('list_price' => _('List Price'), 'cost' => _('Cost'), 'other_pricelist' => _('Other Pricelist'));
+	$base_names = array_column(get_sales_pricelists(true), 'name', 'id');
 	$rules = get_pricelist_rules($selected_id);
 	$k = 0;
 	
@@ -416,17 +437,18 @@ if ($selected_id != -1) {
 			
 			label_cell($rule['min_quantity']);
 			label_cell($rule['stock_id'] ? $rule['stock_id'] : _('All'));
-			label_cell($rule['computation_type']);
+			label_cell($computation_types[$rule['computation_type']]);
 			
 			if ($rule['computation_type'] == 'fixed') {
 				label_cell(number_format2($rule['fixed_price'], user_price_dec()));
 			} else if ($rule['computation_type'] == 'percentage') {
 				label_cell(number_format2($rule['percentage'], 2) . '%');
 			} else {
-				label_cell(_('Formula'));
+				label_cell(_('Base price'));
 			}
 			
-			label_cell($rule['base_price_type']);
+			label_cell($rule['base_price_type'] == 'other_pricelist' && isset($base_names[$rule['base_pricelist_id']])
+				? $base_names[$rule['base_pricelist_id']] : $base_price_types[$rule['base_price_type']]);
 			label_cell(number_format2($rule['surcharge'], user_price_dec()));
 			label_cell(number_format2($rule['rounding'], user_price_dec()));
 			label_cell($rule['priority']);
@@ -454,14 +476,14 @@ if ($selected_id != -1) {
 	text_row_ex(_('Stock Item (empty = all)') . ':', 'rule_stock_id', 20);
 	amount_row(_('Minimum Quantity') . ':', 'rule_min_qty', null, null, null, 4);
 	
-	$comp_types = array('fixed' => _('Fixed Price'), 'percentage' => _('Percentage'), 'formula' => _('Formula'));
-	array_selector_row(_('Computation Type') . ':', 'rule_computation_type', null, $comp_types);
+	array_selector_row(_('Computation Type') . ':', 'rule_computation_type', null, $computation_types);
 	
 	amount_row(_('Fixed Price') . ':', 'rule_fixed_price');
 	amount_row(_('Percentage Discount/Markup') . ':', 'rule_percentage', null, null, null, 2);
 	
-	$base_types = array('list_price' => _('List Price'), 'cost' => _('Cost'), 'other_pricelist' => _('Other Pricelist'));
-	array_selector_row(_('Base Price Type') . ':', 'rule_base_price_type', null, $base_types);
+	array_selector_row(_('Base Price Type') . ':', 'rule_base_price_type', null, $base_price_types);
+	array_selector_row(_('Other Pricelist') . ':', 'rule_base_pricelist_id', null,
+		get_base_pricelist_choices($selected_id, (int)get_post('rule_base_pricelist_id')), array('spec_option' => _('None'), 'spec_id' => 0));
 	
 	amount_row(_('Surcharge') . ':', 'rule_surcharge');
 	amount_row(_('Rounding') . ':', 'rule_rounding', null, null, null, 4);

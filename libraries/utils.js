@@ -145,6 +145,7 @@ JsHttpRequest._request = function(trigger, form, tout, retry) {
 		function(result, errors) {
 			// Write the answer.
 			var newwin = 0;
+			var typing = null; // field the user is typing in while the answer arrives
 			if (result) {
 				for(var i in result ) {
 					atom = result[i];
@@ -164,8 +165,11 @@ JsHttpRequest._request = function(trigger, form, tout, retry) {
 						if(objElement) {
 							if (objElement.tagName == 'INPUT' || objElement.tagName == 'TEXTAREA')
 								objElement.value = data;
-							else
+							else {
+								var typed = JsHttpRequest.typedSince(objElement, content);
 								objElement.innerHTML = data; // selector, div, span etc
+								typing = JsHttpRequest.keepTyped(objElement, typed, content) || typing;
+							}
 						}
 					}
 					else if(cmd=='di') { // disable/enable element
@@ -203,7 +207,12 @@ JsHttpRequest._request = function(trigger, form, tout, retry) {
 				//document.getElementById('msgbox').scrollI/ntoView(true);
 				// Restore focus if we've just lost focus because of DOM element refresh
 				if(!newwin) {
-					setFocus(invalidField || undefined);
+					if (typing && !invalidField && document.body.contains(typing.field)) {
+						typing.field.focus();
+						typing.field.setSelectionRange(typing.start, typing.end);
+					}
+					else
+						setFocus(invalidField || undefined);
 				}
 			}
 			else {
@@ -215,6 +224,31 @@ JsHttpRequest._request = function(trigger, form, tout, retry) {
 		},
 		false  // do not disable caching
 	);
+};
+// Text fields of a region that the user changed after the request was sent.
+JsHttpRequest.typedSince = function(region, sent) {
+	var typed = [];
+	var fields = region.querySelectorAll('textarea[name], input[type=text][name]');
+	for (var i = 0; i < fields.length; i++) {
+		var field = fields[i];
+		if (typeof(sent[field.name]) == 'string' && field.value !== sent[field.name])
+			typed.push({name: field.name, value: field.value, active: field === document.activeElement,
+				start: field.selectionStart, end: field.selectionEnd});
+	}
+	return typed;
+};
+// Put that text back into the redrawn region, unless the answer gave the field another value. Returns the active field.
+JsHttpRequest.keepTyped = function(region, typed, sent) {
+	var typing = null;
+	var fields = typed.length ? region.querySelectorAll('textarea[name], input[type=text][name]') : [];
+	for (var i = 0; i < fields.length; i++)
+		for (var j = 0; j < typed.length; j++)
+			if (fields[i].name === typed[j].name && fields[i].value === sent[typed[j].name]) {
+				fields[i].value = typed[j].value;
+				if (typed[j].active)
+					typing = {field: fields[i], start: typed[j].start, end: typed[j].end};
+			}
+	return typing;
 };
 // collect all form input values plus inp trigger value
 JsHttpRequest.formInputs = function(inp, objForm, upload) {

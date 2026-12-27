@@ -550,10 +550,12 @@ if ($level_workflow_id > 0) {
 		table_section(2);
 
 		// Escalation to level
+		// Only the other levels that exist: a request cannot escalate to the level it is at.
 		$max_level = get_max_approval_level($level_workflow_id);
 		$escalation_options = array('' => _('N/A'));
-		for ($i = 1; $i <= $max_level + 1; $i++) {
-			$escalation_options[$i] = sprintf(_('Level %d'), $i);
+		for ($i = 1; $i <= $max_level; $i++) {
+			if (!$editing_level || $i !== (int)$level_data['level'])
+				$escalation_options[$i] = sprintf(_('Level %d'), $i);
 		}
 		echo "<tr><td class='label'>" . _('Escalate To Level:') . "</td><td>";
 		echo array_selector('level_escalation_to', get_post('level_escalation_to'), $escalation_options);

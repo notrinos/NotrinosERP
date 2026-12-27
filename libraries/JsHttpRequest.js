@@ -755,7 +755,11 @@ JsHttpRequest.LOADERS.form = { loader: function(req) {
 				var k = attr[i][0], v = attr[i][1];
 				// TODO: http://forum.dklab.ru/viewtopic.php?p=129059#129059
 				sv[sv.length] = [k, form.getAttribute(k)];
-				form.setAttribute(k, v);
+				// An attribute the form did not have is removed again. Written as text, null would become the target window "null".
+				if (v === null)
+					form.removeAttribute(k);
+				else
+					form.setAttribute(k, v);
 			}
 			if (e.mergeAttributes)
 				e.mergeAttributes(form, false);

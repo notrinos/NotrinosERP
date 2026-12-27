@@ -597,6 +597,26 @@ function can_process() {
 	return true;
 }
 
+/** Whether a new direct delivery or direct invoice goes through the approval check. Point of sale and asset sales post at once. */
+function direct_document_can_wait($cart) {
+	return !$cart->trans_no && ($cart->trans_type == ST_CUSTDELIVERY
+		|| ($cart->trans_type == ST_SALESINVOICE && !$cart->point_of_sale && !$cart->fixed_asset));
+}
+
+/** Check lots, serial numbers and expired stock before a document waits for approval, because it is posted without this form. */
+function waiting_document_has_its_goods($cart) {
+	global $path_to_root, $Ajax;
+
+	if (!direct_document_can_wait($cart) || !get_approval_workflow_service()->isApprovalRequired($cart->trans_type, $cart->get_items_total()))
+		return true;
+	include_once($path_to_root.'/inventory/warehouse/includes/warehouse_operations.inc');
+	if (delivery_tracking_is_accepted($cart))
+		return true;
+	$Ajax->activate('items_table'); // The lines can now offer their expired stock.
+	display_error(_('The document was not submitted for approval. Check the available bin stock and any serial or batch numbers, then try again.'));
+	return false;
+}
+
 //-----------------------------------------------------------------------------
 
 if (isset($_POST['update'])) {
@@ -604,7 +624,7 @@ if (isset($_POST['update'])) {
 	$Ajax->activate('items_table');
 }
 
-if (isset($_POST['ProcessOrder']) && can_process()) {
+if (isset($_POST['ProcessOrder']) && can_process() && waiting_document_has_its_goods($_SESSION['Items'])) {
 
 	$modified = ($_SESSION['Items']->trans_no != 0);
 	$so_type = $_SESSION['Items']->so_type;
@@ -628,12 +648,12 @@ if (isset($_POST['ProcessOrder']) && can_process()) {
     }
 
 	// --- Approval workflow check (new direct deliveries and direct invoices only) ---
-	$direct_invoice = $trans_type == ST_SALESINVOICE && !$_SESSION['Items']->point_of_sale && !$_SESSION['Items']->fixed_asset;
-	if (!$modified && ($trans_type == ST_CUSTDELIVERY || $direct_invoice)) {
-		$draft_data = collect_sales_cart_data($_SESSION['Items']);
-		$draft_data['so_type'] = $so_type;
+	$direct_invoice = $trans_type == ST_SALESINVOICE;
+	if (direct_document_can_wait($_SESSION['Items'])) {
 		$cart = $_SESSION['Items'];
 		$amount = $cart->get_items_total();
+		$draft_data = \Notrinos\Warehouse\TypedTracking::save(collect_sales_cart_data($cart));
+		$draft_data['so_type'] = $so_type;
 		// The check ends the page when the draft waits. Without its cart the open form cannot submit the document again.
 		unset($_SESSION['Items'], $_SESSION['Processing']);
 		$approval_result = approval_check_before_save($trans_type, $draft_data, $amount, array(

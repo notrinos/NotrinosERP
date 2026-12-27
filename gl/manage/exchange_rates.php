@@ -38,8 +38,10 @@ function check_data($selected_id) {
 		set_focus('BuyRate');
 		return false;
 	}
-	if (!$selected_id && get_date_exchange_rate($_POST['curr_abrev'], $_POST['date_'])) {
-		display_error( _('The exchange rate for the date is already there.'));
+	$saved_rate = $selected_id ? 0 : get_date_exchange_rate($_POST['curr_abrev'], $_POST['date_']);
+	if ($saved_rate) {
+		display_error(sprintf(_('The rate %s is already saved for %s. A transaction in this currency also saves the rate of its day. To change it, choose Edit in the row of that date.'),
+			maxprec_format($saved_rate), $_POST['date_']));
 		set_focus('date_');
 		return false;
 	}

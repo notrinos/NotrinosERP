@@ -7,6 +7,19 @@ final class LaterLotRight
 {
     const FIELD = 'issue_later_lot';
 
+    /** @var bool Whether the saved document that is being posted has the exception of its user. */
+    private static $granted = false;
+
+    /**
+     * Use the exception that is saved with a document while an approver posts it.
+     *
+     * @param bool $granted Whether the user of the document made an exception
+     */
+    public static function granted(bool $granted): void
+    {
+        self::$granted = $granted;
+    }
+
     /** Whether the current user can make an exception now. */
     public static function isOffered(): bool
     {
@@ -21,6 +34,8 @@ final class LaterLotRight
      */
     public static function decide(string $refusal): string
     {
+        if ($refusal !== '' && self::$granted)
+            return '';
         if ($refusal === '' || !self::isOffered())
             return $refusal;
         return empty($_POST[self::FIELD]) ? $refusal.' '._('To make an exception, tick Issue a later lot.') : '';

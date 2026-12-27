@@ -203,11 +203,10 @@ function hrm_bank_payment_election_browser_checker_candidate($employee_ref, $pay
         ||(int)$draft['submitted_by']!==(int)$election['created_by']||(int)$draft['allow_self_approve']!==0)return false;
     $approval=get_approval_workflow_service(); if(!is_object($approval)||!$approval->canActOnDraft($draft_id))return false;
     $current_level=(int)$draft['current_level'];
-    if(!function_exists('get_max_approval_level')||!function_exists('get_min_approvers_for_level')||!function_exists('count_approval_actions_at_level'))return false;
-    $max_level=(int)get_max_approval_level((int)$draft['workflow_id']);
+    if(!function_exists('get_next_approval_level')||!function_exists('get_min_approvers_for_level')||!function_exists('count_approval_actions_at_level'))return false;
     $min_required=(int)get_min_approvers_for_level((int)$draft['workflow_id'],$current_level);
     $approved_count=(int)count_approval_actions_at_level($draft_id,$current_level);
-    if($current_level<=0||$max_level<=0||$current_level!==$max_level||$min_required<1||$approved_count+1<$min_required)return false;
+    if($current_level<=0||get_next_approval_level($draft,$current_level)!==0||$min_required<1||$approved_count+1<$min_required)return false;
     $allocations=hrm_bank_payment_election_browser_read_allocations($payment_election_id); if(!is_array($allocations))return false;
     $draft_data=hrm_bank_payment_election_decode_draft_data((string)$draft['draft_data']);
     if(!hrm_bank_payment_election_draft_matches($draft_data,$election,$allocations,false))return false;

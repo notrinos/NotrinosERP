@@ -493,14 +493,13 @@ foreach ($_SESSION['Items']->line_items as $line=>$ln_itm) {
 			// Show available serials for this item at this location
 			$loc = isset($_POST['Location']) ? $_POST['Location'] : $_SESSION['Items']->Location;
 			if (function_exists('get_serial_numbers_at_location')) {
+				$sn_list = array();
 				$avail_serials = get_serial_numbers_at_location($ln_itm->stock_id, $loc, 'available');
-				if (!empty($avail_serials)) {
+				while ($asn = db_fetch($avail_serials))
+					$sn_list[] = htmlspecialchars($asn['serial_no'], ENT_QUOTES, 'UTF-8', false);
+				if ($sn_list) {
 					echo '<div style="margin:4px 0;padding:4px 8px;background:#e8f4e8;border:1px solid #c3e6c3;border-radius:3px;font-size:11px;">';
 					echo '<b>'._('Available:').'</b> ';
-					$sn_list = array();
-					foreach ($avail_serials as $asn) {
-						$sn_list[] = htmlspecialchars($asn['serial_no']);
-					}
 					echo implode(', ', $sn_list);
 					echo '</div>';
 				}
@@ -557,6 +556,7 @@ foreach ($_SESSION['Items']->line_items as $line=>$ln_itm) {
 	}
 	// --- End serial/batch tracking panels ---
 	echo \Notrinos\Warehouse\ExpiredStock::row($line, $ln_itm->stock_id, $_POST['Location'], count($th));
+	echo \Notrinos\Inventory\DeviceRegister::row($ln_itm->stock_id, count($th));
 }
 
 $_POST['ChargeFreightCost'] =  get_post('ChargeFreightCost', price_format($_SESSION['Items']->freight_cost));

@@ -46,6 +46,13 @@ function can_process()
 		return false;
 	}
 
+	$backups = get_users_for_delegation(true, true);
+	if (!isset($backups[get_post('to_user_id')])) {
+		display_error(_('This user cannot open the Approval Dashboard and could not decide anything. Choose another user or change the access role.'));
+		set_focus('to_user_id');
+		return false;
+	}
+
 	if (get_post('from_user_id') == get_post('to_user_id')) {
 		display_error(_('A user cannot delegate to themselves.'));
 		set_focus('to_user_id');
@@ -169,11 +176,13 @@ $th = array(
 );
 table_header($th);
 
+$deciding_users = get_users_for_delegation(true, true);
 $k = 0;
 while ($row = db_fetch($delegations)) {
 	alt_table_row_color($k);
 	label_cell($row['from_user_name']);
-	label_cell($row['to_user_name']);
+	label_cell($row['to_user_name'] . ($row['is_active'] && !isset($deciding_users[$row['to_user_id']])
+		? ' (' . _('cannot open the Approval Dashboard') . ')' : ''));
 	label_cell($row['trans_type'] !== null ? get_trans_type_label($row['trans_type']) : _('All Types'));
 	label_cell(sql2date($row['from_date']));
 	label_cell($row['to_date'] ? sql2date($row['to_date']) : _('Indefinite'));
@@ -215,7 +224,7 @@ echo "</td></tr>\n";
 
 // To User
 echo "<tr><td class='label'>" . _('Delegate To:') . "</td><td>";
-echo array_selector('to_user_id', get_post('to_user_id'), $users,
+echo array_selector('to_user_id', get_post('to_user_id'), $deciding_users,
 	array('spec_option' => _('-- Select User --'), 'spec_id' => 0));
 echo "</td></tr>\n";
 

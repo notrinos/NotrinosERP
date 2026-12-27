@@ -61,7 +61,11 @@ function compute_gl_rows_for_depreciation($item, $no_months, $period) {
 	$year = get_current_fiscalyear();
 	$y = date('Y', strtotime($year['end']));
 
-	switch ($item['depreciation_method']) {
+	// An asset with rate 0, for example land, keeps its value. Straight line and years divide by the rate.
+	$method = $item['depreciation_rate'] <= 0 && $item['depreciation_method'] != 'O' ? '' : $item['depreciation_method'];
+	$value = 0;
+
+	switch ($method) {
 	case 'D':
 		$line_value = $item['purchase_cost']*$item['depreciation_rate']/100/12;
 		$value = $item['material_cost'] * $item['depreciation_rate'] * $item['depreciation_factor']/100/12;
@@ -93,7 +97,7 @@ function compute_gl_rows_for_depreciation($item, $no_months, $period) {
 	$cnt = 0;
 	for ($i=$m; $i < $m + $no_months; $i++) {
 
-		if ($item['depreciation_method'] == 'S') {
+		if ($method == 'S') {
 			if ($cnt >= $remaining_months)
 				$value = 0;
 		}

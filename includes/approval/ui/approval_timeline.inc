@@ -29,6 +29,7 @@ function display_approval_timeline($draft_id, $reverse = false)
 		return;
 	}
 
+	$draft = get_approval_draft($draft_id);
 	echo "<div class='approval-timeline'>\n";
 	echo "<table class='tablestyle' style='width:100%;'>\n";
 	echo "<tr><th colspan='5' class='tableheader'>" . _('Approval Timeline') . "</th></tr>\n";
@@ -45,6 +46,9 @@ function display_approval_timeline($draft_id, $reverse = false)
 		$row_class = ($row_index % 2 == 0) ? 'oddrow' : 'evenrow';
 		$action_badge = format_approval_action_badge($action['action_type']);
 		$user_name = $action['user_name'] ? $action['user_name'] : _('System');
+		$represented = $draft ? get_represented_approvers($draft, $action) : array();
+		if ($represented)
+			$user_name = sprintf(_('%s, on behalf of %s'), $user_name, implode(', ', $represented));
 		$level_display = (int)$action['level'] > 0
 			? sprintf(_('Level %d'), (int)$action['level'])
 			: '-';
@@ -68,58 +72,72 @@ function display_approval_timeline($draft_id, $reverse = false)
 }
 
 /**
- * Display a compact inline timeline showing the approval progress.
+ * What happened at each level of a request: approved, escalated, skipped, rejected, cancelled, expired, pending or waiting.
  *
- * Shows a horizontal progress bar with level indicators
- * and the current position in the approval chain.
- *
- * @param array $draft   Draft row from approval_drafts
- * @param int   $max_level Maximum level number in the workflow
- * @return void
+ * @param array $draft     Draft row from approval_drafts
+ * @param int[] $levels    Level numbers of the workflow
+ * @param int[] $approved  Levels with a recorded approval
+ * @param int[] $escalated Levels the request left by escalation
+ * @return string[] State by level number
  */
-function display_approval_progress_bar($draft, $max_level)
+function approval_level_states($draft, $levels, $approved, $escalated)
 {
 	$current_level = (int)$draft['current_level'];
 	$status = (int)$draft['status'];
+	$at_current = array(APPROVAL_STATUS_PENDING => 'pending', APPROVAL_STATUS_REJECTED => 'rejected', APPROVAL_STATUS_EXPIRED => 'expired');
+	$states = array();
+	foreach ($levels as $level) {
+		if ($status === APPROVAL_STATUS_CANCELLED)
+			$states[$level] = 'cancelled';
+		elseif ($level === $current_level && isset($at_current[$status]))
+			$states[$level] = $at_current[$status];
+		elseif ($level > $current_level && $status === APPROVAL_STATUS_PENDING)
+			$states[$level] = 'waiting';
+		elseif (in_array($level, $approved, true) || ($status === APPROVAL_STATUS_APPROVED && $level === $current_level))
+			$states[$level] = 'approved';
+		else
+			$states[$level] = in_array($level, $escalated, true) ? 'escalated' : 'skipped';
+	}
 
+	return $states;
+}
+
+/**
+ * Label and color of a level state, the same on every part of the page.
+ *
+ * @param string $state State from approval_level_states()
+ * @return array label, background color, text color, icon
+ */
+function approval_level_state_style($state)
+{
+	$styles = array(
+		'approved'  => array(_('Approved'), '#28a745', '#fff', 'check-circle'),
+		'escalated' => array(_('Escalated'), '#fd7e14', '#fff', 'arrow-up'),
+		'rejected'  => array(_('Rejected'), '#dc3545', '#fff', 'x-circle'),
+		'cancelled' => array(_('Cancelled'), '#6c757d', '#fff', 'x-circle'),
+		'expired'   => array(_('Expired'), '#fd7e14', '#fff', 'x-circle'),
+		'pending'   => array(_('Pending'), '#ffc107', '#212529', 'clock'),
+		'skipped'   => array(_('Skipped'), '#e9ecef', '#6c757d', 'minus-circle'),
+		'waiting'   => array(_('Waiting'), '#e9ecef', '#6c757d', 'hourglass'),
+	);
+
+	return $styles[$state];
+}
+
+/**
+ * Display a compact inline timeline showing the approval progress.
+ *
+ * @param string[] $states State by level number from approval_level_states()
+ * @return void
+ */
+function display_approval_progress_bar($states)
+{
 	echo "<div class='approval-progress' style='margin:8px 0;'>\n";
 	echo "<table style='width:100%;border-collapse:collapse;'><tr>\n";
 
-	for ($level = 1; $level <= $max_level; $level++) {
-		$width = round(100 / $max_level, 1);
-
-		if ($status == APPROVAL_STATUS_APPROVED) {
-			$bg_color = '#28a745';
-			$text_color = '#fff';
-			$label = _('Approved');
-		} elseif ($status == APPROVAL_STATUS_REJECTED) {
-			if ($level <= $current_level) {
-				$bg_color = ($level == $current_level) ? '#dc3545' : '#28a745';
-				$text_color = '#fff';
-				$label = ($level == $current_level) ? _('Rejected') : _('Approved');
-			} else {
-				$bg_color = '#e9ecef';
-				$text_color = '#6c757d';
-				$label = _('Skipped');
-			}
-		} elseif ($status == APPROVAL_STATUS_CANCELLED) {
-			$bg_color = '#6c757d';
-			$text_color = '#fff';
-			$label = _('Cancelled');
-		} elseif ($level < $current_level) {
-			$bg_color = '#28a745';
-			$text_color = '#fff';
-			$label = _('Approved');
-		} elseif ($level == $current_level) {
-			$bg_color = '#ffc107';
-			$text_color = '#212529';
-			$label = _('Pending');
-		} else {
-			$bg_color = '#e9ecef';
-			$text_color = '#6c757d';
-			$label = _('Waiting');
-		}
-
+	$width = round(100 / count($states), 1);
+	foreach ($states as $level => $state) {
+		list($label, $bg_color, $text_color) = approval_level_state_style($state);
 		echo "<td style='width:{$width}%;background:{$bg_color};color:{$text_color};"
 			. "text-align:center;padding:6px 4px;border:1px solid #dee2e6;font-size:11px;'>"
 			. sprintf(_('L%d: %s'), $level, $label) . "</td>\n";

@@ -1099,6 +1099,7 @@ function complete_return_order($return_id, $date_ = null) {
 			}
 		}
 
+		\Notrinos\Inventory\RegulatedCorrections::returnToSupplier(ST_INVADJUST, $adj_id);
 		$Refs->save(ST_INVADJUST, $adj_id, $ref);
 		add_comments(ST_INVADJUST, $adj_id, $date_,
 			sprintf(_('Supplier return RO#%s completed'), $order['return_no']));

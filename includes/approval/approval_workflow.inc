@@ -57,6 +57,9 @@ class ApprovalWorkflow {
 	/** @var string Execution error of the last attempted approved execution */
 	private $last_execution_error = '';
 
+	/** @var string Reason that the running executor gave for its refusal */
+	private static $execution_refusal = '';
+
 	/** @var string Verified/legacy notice of the last approved execution */
 	private $last_execution_notice = '';
 
@@ -502,11 +505,16 @@ class ApprovalWorkflow {
 			return $approved;
 		}
 
-		// Persist level-1 notifications inside the submission transaction.
+		// Wait at the first level whose conditions match.
+		$first_level = get_first_approval_level(get_approval_draft($draft_id), $lock_policy);
+		if ($first_level !== 1)
+			update_approval_draft_level($draft_id, $first_level);
+
+		// Persist the notifications of that level inside the submission transaction.
 		$notification_result = create_approval_level_notifications(
 			$draft_id,
 			$workflow['id'],
-			1,
+			$first_level,
 			'pending',
 			isset($context['loc_code']) ? $context['loc_code'] : null,
 			$lock_policy
@@ -630,13 +638,13 @@ class ApprovalWorkflow {
 		// Check if minimum approvers threshold is met at this level
 		$approvals_at_level = count_approval_actions_at_level($draft_id, $current_level);
 		$min_required = get_min_approvers_for_level($draft['workflow_id'], $current_level);
-		$max_level = get_max_approval_level($draft['workflow_id']);
 
 		if ($approvals_at_level >= $min_required) {
 			// Current level is complete
-			if ($current_level >= $max_level
+			$next_level = get_next_approval_level($draft, $current_level);
+			if ($next_level === 0
 				|| $this->levelFinishesDraft($draft)) {
-				// All levels approved, or this level may finish the amount on its own — execute the draft
+				// No further level applies, or this level may finish the amount on its own — execute the draft
 				if (!update_approval_draft_status(
 					$draft_id,
 					APPROVAL_STATUS_APPROVED,
@@ -683,7 +691,6 @@ class ApprovalWorkflow {
 				));
 			} else {
 				// Advance to next level
-				$next_level = $current_level + 1;
 				update_approval_draft_level($draft_id, $next_level);
 
 				// Check auto-approval at next level
@@ -1121,13 +1128,10 @@ class ApprovalWorkflow {
 
 	/**
 	 * Does the amount upper bound of the current level cover the whole request?
-	 *
-	 * The new payroll core proves an approval on every level of its workflow, so its requests always pass all of them.
 	 */
 	private function levelFinishesDraft($draft)
 	{
-		$draft_data = (string)$draft['draft_data'];
-		if (strpos($draft_data, 'pay_glb_001_native_approval_schema') !== false || strpos($draft_data, 'native-result-v2') !== false)
+		if (approval_draft_needs_every_level($draft))
 			return false;
 		return approval_level_covers_amount($draft['workflow_id'], $draft['current_level'], $draft['amount']);
 	}
@@ -1316,7 +1320,8 @@ class ApprovalWorkflow {
 		$levels = get_approval_levels($workflow['id'], true, $lock_policy);
 		$all_auto = true;
 
-		$condition_context = array_merge(array('amount' => $amount), $context);
+		$condition_context = array_merge(approval_condition_context(get_approval_draft($draft_id)), array('amount' => $amount),
+			array_filter($context, function($value) { return $value !== null; }));
 
 		while ($level = db_fetch($levels)) {
 			// Check conditions — skip levels whose conditions don't match
@@ -1380,7 +1385,7 @@ class ApprovalWorkflow {
 				$draft_data_decoded = array();
 			}
 		}
-		$condition_context = array('amount' => $amount);
+		$condition_context = $draft ? approval_condition_context($draft) : array('amount' => $amount);
 		if (!$this->validateRegisteredAction('auto_approve', $draft['trans_type'], $draft_data_decoded))
 			return false;
 
@@ -1409,6 +1414,16 @@ class ApprovalWorkflow {
 		}
 
 		return $all_auto;
+	}
+
+	/**
+	 * Tell the approver why an executor refuses to post. Call it just before the executor returns false.
+	 *
+	 * @param string $message Message for the approver
+	 */
+	public static function explainRefusal($message)
+	{
+		self::$execution_refusal = $message;
 	}
 
 	/**
@@ -1456,6 +1471,7 @@ class ApprovalWorkflow {
 		// Call the registered executor
 		$executor = $config['executor'];
 		$result = false;
+		self::$execution_refusal = '';
 
 		if (is_callable($executor)) {
 			$result = call_user_func(
@@ -1485,6 +1501,9 @@ class ApprovalWorkflow {
 				}
 			}
 		}
+
+		if ($result === false)
+			$this->last_execution_error = self::$execution_refusal;
 
 		return $result !== false;
 	}

@@ -122,6 +122,33 @@ function hrm_lifecycle_hire_employee_code_available_for_execution($employee_id)
     return $result && db_fetch_assoc($result) ? false : (bool)$result;
 }
 
+/**
+ * Find another request for the same new employee that still waits for approval.
+ *
+ * The draft holds only a hash of the employee code, so the code is compared as written, in capitals and in small letters.
+ *
+ * @param string $employee_id    Employee code
+ * @param int    $own_command_id Hire command that is submitted now, 0 for none
+ * @return int                   Hire command of the waiting request, 0 when there is none
+ */
+function get_waiting_hrm_lifecycle_hire_command($employee_id, $own_command_id = 0)
+{
+    $employee_id = trim((string)$employee_id);
+    $hashes = array();
+    foreach (array($employee_id, strtoupper($employee_id), strtolower($employee_id)) as $code)
+        $hashes[hash('sha256', $code)] = true;
+    $result = db_query("SELECT draft_data FROM ".TB_PREF."approval_drafts WHERE trans_type=".(int)ST_HRM_LIFECYCLE_HIRE
+        ." AND status=".(int)APPROVAL_STATUS_PENDING." ORDER BY id".(empty($GLOBALS['transaction_level']) ? '' : ' FOR UPDATE'),
+        'could not read the waiting Employee Hire requests');
+    while ($result && ($row = db_fetch_assoc($result))) {
+        $data = json_decode(html_entity_decode((string)$row['draft_data'], ENT_QUOTES, 'UTF-8'), true);
+        if (is_array($data) && isset($data['employee_code_hash'], $data['hire_command_id'], $hashes[$data['employee_code_hash']])
+            && (int)$data['hire_command_id'] !== (int)$own_command_id)
+            return (int)$data['hire_command_id'];
+    }
+    return 0;
+}
+
 /** @return bool */
 function hrm_lifecycle_hire_approval_audit($action, $command, $payload_meta, $restricted_diff=array())
 {
@@ -189,7 +216,8 @@ function submit_staged_hrm_lifecycle_employee_hire_for_approval($command_id)
         $loaded = load_hrm_lifecycle_employee_hire_payload_for_update($command_id, array('staged'));
         if (!$loaded || strcmp(gmdate('Y-m-d H:i:s'), (string)$loaded['payload_meta']['purge_after']) > 0
             || substr((string)$command['effective_at'],0,10) !== (string)$loaded['payload']['hire_date']
-            || !hrm_lifecycle_hire_employee_code_available_for_execution($loaded['payload']['employee_id']))
+            || !hrm_lifecycle_hire_employee_code_available_for_execution($loaded['payload']['employee_id'])
+            || get_waiting_hrm_lifecycle_hire_command($loaded['payload']['employee_id'], $command_id))
             break;
         $draft_data = hrm_lifecycle_hire_approval_draft_data($loaded, 2);
         if ($draft_data === false)

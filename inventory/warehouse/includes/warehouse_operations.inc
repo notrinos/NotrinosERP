@@ -1991,6 +1991,7 @@ function process_delivery_tracking_and_wms($delivery, $delivery_no, $date_, $loc
 			continue;
 
 		$serial_ids = array();
+		$serial_lots = array(); // Units per lot of the entered serial numbers
 		$batch_allocations = array();
 		$bin_allocations = array();
 
@@ -2012,6 +2013,8 @@ function process_delivery_tracking_and_wms($delivery, $delivery_no, $date_, $loc
 					if ($serial['status'] === 'available') {
 						$sid = (int)$serial['id'];
 						$serial_ids[] = $sid;
+						if ($serial['batch_id'])
+							$serial_lots[(int)$serial['batch_id']] = ($serial_lots[(int)$serial['batch_id']] ?? 0) + 1;
 
 						// Update serial status to 'delivered', set customer + warranty
 						$warranty_start = $date_;
@@ -2116,10 +2119,17 @@ function process_delivery_tracking_and_wms($delivery, $delivery_no, $date_, $loc
 					}
 				}
 			} else {
+				// The entered serial numbers name their lots. Only units without a lot leave the choice open.
+				foreach ($serial_lots as $lot_id => $units) {
+					$batch_allocations[] = array('batch_id' => $lot_id, 'qty' => $units);
+					add_batch_movement($lot_id, ST_CUSTDELIVERY, $delivery_no, $location, null, -$units, $date_, $delivery->reference,
+						sprintf(_('Delivered via DN #%d'), $delivery_no));
+				}
+				$open_qty = $qty - array_sum($serial_lots);
 				// Auto-allocate using removal strategy (FEFO/FIFO)
-				$allocated = \Notrinos\Warehouse\ExpiredStock::choose($line_no, $stock_id, $location, $qty,
-					allocate_batches($stock_id, PHP_FLOAT_MAX, $location, true), 'qty', $refusals);
-				if (!$allocated)
+				$allocated = $open_qty > 0.000001 ? \Notrinos\Warehouse\ExpiredStock::choose($line_no, $stock_id, $location, $open_qty,
+					allocate_batches($stock_id, PHP_FLOAT_MAX, $location, true), 'qty', $refusals) : array();
+				if (!$allocated && !$batch_allocations)
 					continue;
 				foreach ($allocated as $alloc) {
 					if (!tracking_can_release($stock_id, null, $alloc['batch_id'])
@@ -2267,6 +2277,22 @@ function process_delivery_tracking_and_wms($delivery, $delivery_no, $date_, $loc
 	}
 
 	return true;
+}
+
+/**
+ * Check the serial numbers, lots and expired stock of a delivery without saving anything.
+ *
+ * A delivery that waits for approval is posted later from its saved data. The user must see the refusals and the question
+ * about expired stock before that. The posting runs in a transaction that is taken back.
+ *
+ * @param object $delivery Sales cart
+ * @return bool False when it was refused with a message
+ */
+function delivery_tracking_is_accepted($delivery) {
+	begin_transaction();
+	$accepted = process_delivery_tracking_and_wms($delivery, get_next_trans_no(ST_CUSTDELIVERY), $delivery->document_date, $delivery->Location) !== false;
+	cancel_transaction();
+	return $accepted;
 }
 
 /**

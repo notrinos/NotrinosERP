@@ -77,6 +77,104 @@ function evaluate_approval_conditions($conditions_json, $draft_data, $context = 
 }
 
 /**
+ * Fields of a saved request that conditions can use besides the data of its document.
+ *
+ * @param array $draft Row of approval_drafts
+ * @return array
+ */
+function approval_condition_context($draft)
+{
+	$context = array();
+	foreach (array('amount' => 'amount', 'trans_type' => 'trans_type', 'currency' => 'currency', 'loc_code' => 'loc_code',
+		'person_type_id' => 'person_type', 'person_id' => 'person_id', 'reference' => 'reference', 'summary' => 'summary') as $column => $field)
+		if (isset($draft[$column]))
+			$context[$field] = $draft[$column];
+
+	return $context;
+}
+
+/**
+ * Must a request pass every level of its workflow, whatever its amount or the conditions are?
+ *
+ * The new payroll core proves an approval on every level.
+ *
+ * @param array $draft Row of approval_drafts
+ * @return bool
+ */
+function approval_draft_needs_every_level($draft)
+{
+	$draft_data = (string)$draft['draft_data'];
+
+	return strpos($draft_data, 'pay_glb_001_native_approval_schema') !== false || strpos($draft_data, 'native-result-v2') !== false;
+}
+
+/**
+ * Get the levels that a request goes through. A level whose conditions do not match is left out.
+ *
+ * When several roles share a level, it applies as soon as the conditions of one of them match.
+ *
+ * @param array $draft       Row of approval_drafts
+ * @param bool  $lock_policy Read the levels under the locks of the owning transaction
+ * @return int[]             Level numbers in ascending order
+ */
+function get_applicable_approval_levels($draft, $lock_policy = false)
+{
+	$levels = get_approval_levels($draft['workflow_id'], true, $lock_policy);
+	$every_level = approval_draft_needs_every_level($draft);
+	$draft_data = null;
+	$context = approval_condition_context($draft);
+	$applicable = array();
+
+	while ($level = db_fetch($levels)) {
+		if (!$every_level && !empty($level['conditions'])) {
+			if ($draft_data === null) {
+				$draft_data = get_approval_workflow_service()->decodeStoredDraftData($draft['draft_data']);
+				$draft_data = is_array($draft_data) ? $draft_data : array();
+			}
+			if (!evaluate_approval_conditions($level['conditions'], $draft_data, $context))
+				continue;
+		}
+		$applicable[(int)$level['level']] = (int)$level['level'];
+	}
+	sort($applicable);
+
+	return $applicable;
+}
+
+/**
+ * Get the next level that a request waits for.
+ *
+ * @param array $draft       Row of approval_drafts
+ * @param int   $after_level Level that is finished, 0 for a new request
+ * @param bool  $lock_policy Read the levels under the locks of the owning transaction
+ * @return int               Level number, 0 when no further level applies
+ */
+function get_next_approval_level($draft, $after_level, $lock_policy = false)
+{
+	foreach (get_applicable_approval_levels($draft, $lock_policy) as $level)
+		if ($level > (int)$after_level)
+			return $level;
+
+	return 0;
+}
+
+/**
+ * Get the level at which a new request starts to wait.
+ *
+ * A request that needs a second person starts at level 1 when no condition matches.
+ *
+ * @param array $draft       Row of approval_drafts
+ * @param bool  $lock_policy Read the levels under the locks of the owning transaction
+ * @return int
+ */
+function get_first_approval_level($draft, $lock_policy = false)
+{
+	$level = get_next_approval_level($draft, 0, $lock_policy);
+
+	return $level ? $level : 1;
+}
+
+/**
  * Normalize decoded conditions into a list of condition objects.
  *
  * Supported input shapes:
@@ -233,7 +331,7 @@ function evaluate_single_condition($actual, $operator, $expected)
 		case 'equals':
 			return ((string)$actual === (string)$expected);
 
-			$decoded_conditions = decode_approval_conditions_json($conditions_json);
+		case '!=':
 		case 'not_equals':
 			return ((string)$actual !== (string)$expected);
 

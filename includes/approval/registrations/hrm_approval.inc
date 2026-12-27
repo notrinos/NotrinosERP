@@ -1858,6 +1858,9 @@ function execute_approved_payroll_period($draft_data, $reserved_trans_no, $draft
 	);
 	if ($pay_core_010_approval === false) {
 		error_log('PAY-CORE-010 approval verification failed: ' . (string)$pay_core_010_approval_error);
+		if ($pay_core_010_approval_error === 'pay_core_010_approval_access_denied' && class_exists('ApprovalWorkflow', false))
+			ApprovalWorkflow::explainRefusal(sprintf(_('Your access role needs "%s" to approve this payroll. Nothing was changed.'),
+				$GLOBALS['security_areas']['SA_HRM_APPROVE_PAY_CORE_RESULT'][1]));
 		cancel_transaction();
 		return false;
 	}

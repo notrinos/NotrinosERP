@@ -102,17 +102,31 @@ function can_save_vendor_evaluation_scores($criteria_rows)
 }
 
 /**
+ * Tell whether a formula can only be calculated from inspected goods.
+ *
+ * @param string $formula
+ * @return bool
+ */
+function vendor_formula_needs_inspection($formula)
+{
+	return in_array(trim($formula), array('inspection_pass_rate_pct', '100 - defect_rate_pct'), true);
+}
+
+/**
  * Resolve the computed score for one calculated criteria formula.
  *
  * @param string $formula
  * @param array  $metrics
- * @return float|null Null for a formula that has no calculation, see get_vendor_evaluation_formulas()
+ * @return float|null Null for a formula that has no calculation, see get_vendor_evaluation_formulas(), and for an
+ *                    inspection formula when no goods were inspected in the period
  */
 function resolve_vendor_formula_score($formula, $metrics)
 {
 	$formula = trim($formula);
+	if (vendor_formula_needs_inspection($formula) && empty($metrics['quality']['inspected_count']))
+		return null;
 	if ($formula === 'inspection_pass_rate_pct')
-		return isset($metrics['quality']['inspection_pass_rate_pct']) ? (float)$metrics['quality']['inspection_pass_rate_pct'] : 0;
+		return (float)$metrics['quality']['inspection_pass_rate_pct'];
 	if ($formula === '100 - defect_rate_pct')
 		return max(0, 100 - (isset($metrics['quality']['defect_rate_pct']) ? (float)$metrics['quality']['defect_rate_pct'] : 0));
 	if ($formula === 'on_time_delivery_pct')
@@ -416,7 +430,7 @@ echo '<div style="display:flex;gap:10px;flex-wrap:wrap;margin:12px 0;">';
 $metric_cards = array(
 	array('label' => _('On-Time Delivery'), 'value' => isset($metrics['delivery']['on_time_pct']) ? $metrics['delivery']['on_time_pct'] . '%' : '0%'),
 	array('label' => _('Average Lead Time'), 'value' => isset($metrics['delivery']['avg_lead_time']) ? round2($metrics['delivery']['avg_lead_time'], 2) . ' ' . _('days') : '0'),
-	array('label' => _('Inspection Pass Rate'), 'value' => isset($metrics['quality']['inspection_pass_rate_pct']) ? $metrics['quality']['inspection_pass_rate_pct'] . '%' : '0%'),
+	array('label' => _('Inspection Pass Rate'), 'value' => isset($metrics['quality']['inspection_pass_rate_pct']) ? $metrics['quality']['inspection_pass_rate_pct'] . '%' : _('No goods inspected')),
 	array('label' => _('Defect Rate'), 'value' => isset($metrics['quality']['defect_rate_pct']) ? $metrics['quality']['defect_rate_pct'] . '%' : '0%'),
 	array('label' => _('Price Score'), 'value' => isset($metrics['price']['score']) ? $metrics['price']['score'] : 0),
 	array('label' => _('Payment Reliability'), 'value' => isset($metrics['payment_reliability_score']) ? $metrics['payment_reliability_score'] : 0),
@@ -449,7 +463,8 @@ if (empty($criteria_rows)) {
 			if ($formula_score !== null)
 				$display_score = round2($formula_score, 2);
 			else
-				$formula_note = '<br><span style="font-size:11px;color:#b45309;">' . _('This formula is not supported. Enter the score.') . '</span>';
+				$formula_note = '<br><span style="font-size:11px;color:#b45309;">' . (vendor_formula_needs_inspection($criteria['calculation_formula'])
+					? _('No goods were inspected in this period. Enter the score.') : _('This formula is not supported. Enter the score.')) . '</span>';
 		}
 
 		label_cell(isset($category_labels[$criteria['category']]) ? $category_labels[$criteria['category']] : $criteria['category']);

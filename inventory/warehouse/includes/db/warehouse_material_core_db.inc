@@ -227,7 +227,8 @@ function verify_material_core_completion($outcome, $draft, $actor, $comments)
         if ((int)$old['id'] !== (int)$draft['id']) { if ($row !== $old) return false; continue; }
         $status = $outcome === 'approved' ? APPROVAL_STATUS_APPROVED : ($outcome === 'rejected' ? APPROVAL_STATUS_REJECTED
             : ($outcome === 'cancelled' ? APPROVAL_STATUS_CANCELLED : APPROVAL_STATUS_PENDING));
-        if ((int)$row['status'] !== $status || (int)$row['current_level'] !== (int)$old['current_level'] + ($outcome === 'pending_next_level' ? 1 : 0)) return false;
+        if ((int)$row['status'] !== $status || (int)$row['current_level'] !== ($outcome === 'pending_next_level'
+            ? get_next_approval_level($draft, $old['current_level'], true) : (int)$old['current_level'])) return false;
         $now = db_query_rows('SELECT NOW() AS now_');
         if (!$now || ($terminal && (!$row['completed_date'] || $row['completed_date'] < $permit['audit']['started']
             || $row['completed_date'] > $now[0]['now_']))) return false;
@@ -342,7 +343,7 @@ function submit_standalone_material_to_core($request_id)
         $new_draft = array_pop($current['drafts']); $new_action = array_pop($current['actions']);
         if ($current !== $history || (int)$new_draft['id'] !== (int)$result['draft_id']
             || (int)$new_draft['submitted_by'] !== $actor['user_id'] || (int)$new_draft['status'] !== APPROVAL_STATUS_PENDING
-            || (int)$new_draft['current_level'] !== 1 || $new_draft['completed_date'] !== null || $new_draft['approved_trans_no'] !== null
+            || (int)$new_draft['current_level'] !== get_first_approval_level($new_draft, true) || $new_draft['completed_date'] !== null || $new_draft['approved_trans_no'] !== null
             || (int)$new_draft['workflow_id'] !== (int)$workflow['id'] || (int)$new_draft['workflow_version'] !== (int)$workflow['version']
             || get_approval_workflow_service()->decodeStoredDraftData($new_draft['draft_data']) !== json_decode(json_encode($data), true)
             || $new_action['action_type'] !== 'submit' || (int)$new_action['user_id'] !== $actor['user_id']

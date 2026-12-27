@@ -30,6 +30,36 @@ include_once(dirname(__FILE__) . '/db/approval_history_db.inc');
 include_once(dirname(__FILE__) . '/approval_notify.inc');
 
 /**
+ * SQL for the number of days since a request reached its current level.
+ *
+ * An approval or escalation is recorded with the level it leaves. The last step of the request, on whatever
+ * level, is therefore the moment it reached the current one.
+ *
+ * @param string $draft_id_sql  SQL expression of the draft ID
+ * @param string $submitted_sql SQL expression of the submission date, used while no step is recorded
+ * @param string|int $level_sql SQL of the current level. An approval on it is one of several and does not restart the days
+ * @return string SQL expression
+ */
+function approval_days_at_level_sql($draft_id_sql, $submitted_sql, $level_sql)
+{
+	return "DATEDIFF(NOW(), COALESCE((SELECT MAX(step.action_date) FROM " . TB_PREF . "approval_actions step
+		WHERE step.draft_id = " . $draft_id_sql . "
+		AND (step.action_type IN ('submit', 'resubmit', 'escalate')
+			OR (step.action_type = 'approve' AND step.level <> " . $level_sql . "))), " . $submitted_sql . "))";
+}
+
+/**
+ * Text for a request that has reached its escalation limit.
+ *
+ * @param int $days_overdue Days after the limit; 0 on the day itself
+ * @return string
+ */
+function approval_overdue_text($days_overdue)
+{
+	return $days_overdue > 0 ? sprintf(_('Overdue %d days'), $days_overdue) : _('Due today');
+}
+
+/**
  * Find all pending drafts that are overdue for escalation.
  *
  * Queries approval_drafts joined with approval_levels to find drafts
@@ -42,15 +72,11 @@ function get_overdue_approval_drafts()
 {
 	$sql = "SELECT d.id AS draft_id, d.workflow_id, d.trans_type,
 			d.current_level, d.submitted_date, d.reference, d.summary,
-			d.amount, d.loc_code, d.submitted_by,
+			d.amount, d.loc_code, d.submitted_by, d.draft_data,
+			d.currency, d.person_type_id, d.person_id,
 			l.escalation_days, l.escalation_to_level,
 			w.name AS workflow_name,
-			DATEDIFF(NOW(), COALESCE(
-				(SELECT MAX(a.action_date) FROM " . TB_PREF . "approval_actions a
-				 WHERE a.draft_id = d.id AND a.action_type IN ('submit', 'approve', 'escalate')
-				 AND a.level = d.current_level),
-				d.submitted_date
-			)) AS days_at_level
+			" . approval_days_at_level_sql('d.id', 'd.submitted_date', 'd.current_level') . " AS days_at_level
 		FROM " . TB_PREF . "approval_drafts d
 		INNER JOIN " . TB_PREF . "approval_workflows w ON w.id = d.workflow_id
 		INNER JOIN " . TB_PREF . "approval_levels l
@@ -67,8 +93,8 @@ function get_overdue_approval_drafts()
  * Escalate a single overdue draft to the configured escalation level.
  *
  * If escalation_to_level is set, the draft moves to that level.
- * If null, the draft moves to the next sequential level.
- * If already at the max level, the draft stays but a reminder notification is sent.
+ * If null, the draft moves to the next level whose conditions match.
+ * Without such a level, the draft stays but a reminder notification is sent.
  *
  * @param array $overdue_draft Overdue draft row from get_overdue_approval_drafts()
  * @return array ['status' => string, 'message' => string, 'new_level' => int]
@@ -79,7 +105,7 @@ function escalate_overdue_draft($overdue_draft)
 	$workflow_id = (int)$overdue_draft['workflow_id'];
 	$current_level = (int)$overdue_draft['current_level'];
 	$escalation_to = $overdue_draft['escalation_to_level'];
-	$days_overdue = (int)$overdue_draft['days_at_level'];
+	$days_at_level = (int)$overdue_draft['days_at_level'];
 
 	// Check if this draft was already escalated recently (prevent double-escalation)
 	$last_escalation = get_last_approval_action($draft_id, 'escalate');
@@ -102,7 +128,9 @@ function escalate_overdue_draft($overdue_draft)
 	if ($escalation_to !== null && (int)$escalation_to > 0) {
 		$target_level = (int)$escalation_to;
 	} else {
-		$target_level = $current_level + 1;
+		$target_level = get_next_approval_level($overdue_draft, $current_level);
+		if (!$target_level)
+			$target_level = $current_level;
 	}
 
 	// Clamp to max level
@@ -113,8 +141,8 @@ function escalate_overdue_draft($overdue_draft)
 	begin_transaction();
 
 	$comment = sprintf(
-		_('Auto-escalated from level %d after %d day(s) overdue.'),
-		$current_level, $days_overdue
+		_('Auto-escalated from level %d after %d day(s) at this level.'),
+		$current_level, $days_at_level
 	);
 
 	// Record escalation action (user_id = 0 for system)
@@ -139,12 +167,12 @@ function escalate_overdue_draft($overdue_draft)
 			'status' => 'escalated',
 			'message' => sprintf(
 				_('Draft #%d escalated from level %d to level %d after %d day(s).'),
-				$draft_id, $current_level, $target_level, $days_overdue
+				$draft_id, $current_level, $target_level, $days_at_level
 			),
 			'new_level' => $target_level
 		);
 	} else {
-		// Already at max level — send reminder notification
+		// No later level applies — send reminder notification
 		notify_approval_level_approvers(
 			$draft_id, $workflow_id, $current_level,
 			'escalated', $overdue_draft['loc_code']
@@ -155,8 +183,8 @@ function escalate_overdue_draft($overdue_draft)
 		return array(
 			'status' => 'reminded',
 			'message' => sprintf(
-				_('Draft #%d is at max level %d. Reminder sent after %d day(s).'),
-				$draft_id, $current_level, $days_overdue
+				_('Draft #%d is at its last level %d. Reminder sent after %d day(s).'),
+				$draft_id, $current_level, $days_at_level
 			),
 			'new_level' => $current_level
 		);
@@ -211,7 +239,7 @@ function process_approval_escalations()
  *
  * @param int $draft_id Draft ID
  * @return array ['status' => string, 'has_escalation' => bool, 'escalation_days' => int,
- *               'days_at_level' => int, 'days_remaining' => int,
+ *               'days_at_level' => int, 'days_remaining' => int, 'days_overdue' => int,
  *               'is_overdue' => bool, 'escalation_to_level' => int|null]
  *               status: 'ok', 'warning', 'overdue', 'no_escalation'
  */
@@ -226,6 +254,7 @@ function get_draft_escalation_status($draft_id)
 			'escalation_days' => 0,
 			'days_at_level' => 0,
 			'days_remaining' => 0,
+			'days_overdue' => 0,
 			'is_overdue' => false,
 			'escalation_to_level' => null
 		);
@@ -240,19 +269,14 @@ function get_draft_escalation_status($draft_id)
 			'escalation_days' => 0,
 			'days_at_level' => 0,
 			'days_remaining' => 0,
+			'days_overdue' => 0,
 			'is_overdue' => false,
 			'escalation_to_level' => null
 		);
 	}
 
 	// Calculate days at current level
-	$sql = "SELECT DATEDIFF(NOW(), COALESCE(
-			(SELECT MAX(a.action_date) FROM " . TB_PREF . "approval_actions a
-			 WHERE a.draft_id = " . db_escape($draft_id) . "
-			 AND a.action_type IN ('submit', 'approve', 'escalate')
-			 AND a.level = " . db_escape($draft['current_level']) . "),
-			" . db_escape($draft['submitted_date']) . "
-		)) AS days_at_level";
+	$sql = "SELECT " . approval_days_at_level_sql(db_escape($draft_id), db_escape($draft['submitted_date']), (int)$draft['current_level']) . " AS days_at_level";
 
 	$result = db_query($sql, 'could not calculate days at level');
 	$row = db_fetch($result);
@@ -277,6 +301,7 @@ function get_draft_escalation_status($draft_id)
 		'escalation_days' => $escalation_days,
 		'days_at_level' => $days_at_level,
 		'days_remaining' => $days_remaining,
+		'days_overdue' => max(0, $days_at_level - $escalation_days),
 		'is_overdue' => $is_overdue,
 		'escalation_to_level' => $level['escalation_to_level']
 	);
@@ -297,12 +322,7 @@ function get_escalation_risk_summary()
 			w.name AS workflow_name,
 			l.escalation_days, l.escalation_to_level,
 			u.real_name AS submitter_name,
-			DATEDIFF(NOW(), COALESCE(
-				(SELECT MAX(a.action_date) FROM " . TB_PREF . "approval_actions a
-				 WHERE a.draft_id = d.id AND a.action_type IN ('submit', 'approve', 'escalate')
-				 AND a.level = d.current_level),
-				d.submitted_date
-			)) AS days_at_level
+			" . approval_days_at_level_sql('d.id', 'd.submitted_date', 'd.current_level') . " AS days_at_level
 		FROM " . TB_PREF . "approval_drafts d
 		INNER JOIN " . TB_PREF . "approval_workflows w ON w.id = d.workflow_id
 		INNER JOIN " . TB_PREF . "approval_levels l
@@ -310,18 +330,14 @@ function get_escalation_risk_summary()
 		LEFT JOIN " . TB_PREF . "users u ON u.id = d.submitted_by
 		WHERE d.status = " . APPROVAL_STATUS_PENDING . "
 		AND l.escalation_days > 0
-		ORDER BY (DATEDIFF(NOW(), COALESCE(
-				(SELECT MAX(a2.action_date) FROM " . TB_PREF . "approval_actions a2
-				 WHERE a2.draft_id = d.id AND a2.action_type IN ('submit', 'approve', 'escalate')
-				 AND a2.level = d.current_level),
-				d.submitted_date
-			)) - l.escalation_days) DESC";
+		ORDER BY days_at_level - l.escalation_days DESC";
 
 	$result = db_query($sql, 'could not get escalation risk summary');
 
 	$items = array();
 	while ($row = db_fetch($result)) {
 		$row['days_remaining'] = max(0, (int)$row['escalation_days'] - (int)$row['days_at_level']);
+		$row['days_overdue'] = max(0, (int)$row['days_at_level'] - (int)$row['escalation_days']);
 		$row['is_overdue'] = ((int)$row['days_at_level'] >= (int)$row['escalation_days']);
 		$items[] = $row;
 	}

@@ -359,7 +359,8 @@ function notrinos_store_normalize_api_package($type, $package, $local_package) {
 	$available_version = isset($package['version']) ? trim((string) $package['version']) : '';
 	$downloads = isset($package['downloads']) ? (int) $package['downloads'] : -1;
 	$is_free = isset($package['pricing_model']) && $package['pricing_model'] == 'free';
-	$has_update = check_pkg_upgrade($installed_version, $available_version);
+	$can_install = check_pkg_upgrade($installed_version, $available_version);
+	$has_update = $is_installed && $can_install;
 
 	$store_metadata = array(
 		'pricing_model' => isset($package['pricing_model']) ? $package['pricing_model'] : '',
@@ -410,12 +411,12 @@ function notrinos_store_normalize_api_package($type, $package, $local_package) {
 		'search_text' => strtolower(trim($search_text)),
 		'installed_label' => notrinos_store_installed_label($installed_version, $is_installed),
 		'available_label' => $available_version != '' ? $available_version : _('Local/manual'),
-		'button_name' => notrinos_store_button_name($type, $package_id, $has_update),
+		'button_name' => notrinos_store_button_name($type, $package_id, $can_install),
 		'button_label' => $is_installed ? _('Update') : _('Install'),
 		'button_title' => notrinos_store_button_title($type),
 	);
 
-	if (!$has_update)
+	if (!$can_install)
 		$item['button_name'] = '';
 
 	return $item;
@@ -504,7 +505,8 @@ function notrinos_store_normalize_packages($type, $packages) {
 		$is_free = package_meta_flag_enabled(@$package['IsFree']) || package_meta_flag_enabled(@$package['is_free']);
 		$price_label = get_package_price_label($package, '-');
 		$downloads = isset($package['downloads']) && $package['downloads'] !== null ? (int) $package['downloads'] : -1;
-		$has_update = check_pkg_upgrade($installed_version, $available_version);
+		$can_install = check_pkg_upgrade($installed_version, $available_version);
+		$has_update = $is_installed && $can_install;
 		$search_text = implode(' ', array(
 			$package_id,
 			isset($package['name']) ? $package['name'] : '',
@@ -536,11 +538,11 @@ function notrinos_store_normalize_packages($type, $packages) {
 			'search_text' => strtolower(trim($search_text)),
 			'installed_label' => notrinos_store_installed_label($installed_version, $is_installed),
 			'available_label' => $available_version != '' ? $available_version : _('Local/manual'),
-			'button_name' => notrinos_store_button_name($type, $package_id, $has_update),
+			'button_name' => notrinos_store_button_name($type, $package_id, $can_install),
 			'button_label' => $is_installed ? _('Update') : _('Install'),
 			'button_title' => notrinos_store_button_title($type),
 		);
-		if (!$has_update)
+		if (!$can_install)
 			$items[$package_id]['button_name'] = '';
 	}
 
@@ -569,11 +571,11 @@ function notrinos_store_installed_label($installed_version, $is_installed) {
  *
  * @param string $type
  * @param string $package_id
- * @param bool $has_update
+ * @param bool $can_install The repository has a version that is not installed
  * @return string
  */
-function notrinos_store_button_name($type, $package_id, $has_update) {
-	if (!$has_update)
+function notrinos_store_button_name($type, $package_id, $can_install) {
+	if (!$can_install)
 		return '';
 
 	if ($type == 'language')

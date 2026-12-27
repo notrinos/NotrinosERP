@@ -29,7 +29,7 @@ class crm_sales_teams_entity extends Entity {
 		if ($result && !empty($data['members'])) {
 			$id = db_insert_id();
 			foreach ($data['members'] as $member) {
-				$e->_add_member($id, $member['user_id'], @$member['max_leads_30days'] ?: 30);
+				$e->_add_member($id, $member['user_id'], @$member['max_leads_30days'] ?: 30, !empty($member['skip_auto_assign']));
 			}
 		}
 		if ($result) commit_transaction(); else rollback_transaction();
@@ -44,7 +44,7 @@ class crm_sales_teams_entity extends Entity {
 		if ($result && isset($data['members'])) {
 			$e->_delete_members($key);
 			foreach ($data['members'] as $member) {
-				$e->_add_member($key, $member['user_id'], @$member['max_leads_30days'] ?: 30);
+				$e->_add_member($key, $member['user_id'], @$member['max_leads_30days'] ?: 30, !empty($member['skip_auto_assign']));
 			}
 		}
 		if ($result) commit_transaction(); else rollback_transaction();
@@ -61,12 +61,14 @@ class crm_sales_teams_entity extends Entity {
 		return $result;
 	}
 
-	function _add_member($team_id, $user_id, $max_leads) {
-		$sql = "INSERT IGNORE INTO " . TB_PREF . "crm_sales_team_members
-			(team_id, user_id, max_leads_30days) VALUES ("
+	function _add_member($team_id, $user_id, $max_leads, $skip_auto_assign = false) {
+		$sql = "INSERT INTO " . TB_PREF . "crm_sales_team_members
+			(team_id, user_id, max_leads_30days, skip_auto_assign) VALUES ("
 			. db_escape($team_id) . ", "
 			. db_escape($user_id) . ", "
-			. db_escape($max_leads) . ")";
+			. db_escape($max_leads) . ", "
+			. ($skip_auto_assign ? 1 : 0) . ")
+			ON DUPLICATE KEY UPDATE max_leads_30days = VALUES(max_leads_30days), skip_auto_assign = VALUES(skip_auto_assign)";
 		db_query($sql, "Could not add team member");
 	}
 
@@ -82,16 +84,17 @@ class crm_sales_teams_entity extends Entity {
 	}
 
 	/**
-	 * Add a member to a sales team.
+	 * Add a member to a sales team. The limit and the auto-assign choice of an existing member are replaced.
 	 *
 	 * @param int $team_id
 	 * @param int $user_id
 	 * @param int $max_leads_30days
+	 * @param bool $skip_auto_assign True when the member gets no leads automatically
 	 * @return bool
 	 */
-	public static function add_member($team_id, $user_id, $max_leads_30days = 30) {
+	public static function add_member($team_id, $user_id, $max_leads_30days = 30, $skip_auto_assign = false) {
 		$e = new static();
-		$e->_add_member($team_id, $user_id, $max_leads_30days);
+		$e->_add_member($team_id, $user_id, $max_leads_30days, $skip_auto_assign);
 		return true;
 	}
 

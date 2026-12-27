@@ -831,8 +831,11 @@ if (isset($_POST['addupdate'])) {
 					$hire_payload[$hire_date_field] = date2sql($hire_payload[$hire_date_field]);
 			}
 			$hire_effective_date = isset($hire_payload['hire_date']) ? (string)$hire_payload['hire_date'] : '';
-			$hire_result = submit_hrm_lifecycle_employee_hire_browser($hire_payload, $hire_effective_date);
-			if ($hire_result === false) {
+			$hire_waits = get_waiting_hrm_lifecycle_hire_command($hire_payload['employee_id']);
+			$hire_result = $hire_waits ? false : submit_hrm_lifecycle_employee_hire_browser($hire_payload, $hire_effective_date);
+			if ($hire_waits) {
+				display_field_error('NewEmpID', _('A new employee with this code already waits for approval. Decide or cancel that request first.'));
+			} elseif ($hire_result === false) {
 				display_error(_('Employee Hire could not be submitted for approval. No employee record or pre-approval photo was created.'));
 			} else {
 				$employee_entry_finished = true;
@@ -932,15 +935,15 @@ switch (get_post('_tabs_sel')) {
 	default:
 	case 'tab_personal':
 		if ($employee_editor) {
-			$version = $employee_entry_version((string)$employee_id);
-			if ($resume_employee && $employee_draft['version'] !== $version) {
+			$entry_version = $employee_entry_version((string)$employee_id);
+			if ($resume_employee && $employee_draft['version'] !== $entry_version) {
 				display_error(_('The saved draft was based on an earlier employee record.'));
 				$resume_employee = false;
 				$employee_draft = null;
 			}
 			$employee_draft = SessionEntryDraft::open($employee_draft, $resume_employee);
 			$employee_draft['record'] = (string)$employee_id;
-			$employee_draft['version'] = $version;
+			$employee_draft['version'] = $entry_version;
 			$_SESSION['employee_personal_draft'] = $employee_draft;
 			$employee_entry_values = $resume_employee ? $employee_draft['values'] : array();
 			SessionEntryDraft::start($employee_draft, array_merge($employee_draft_fields, array('employee_id')),

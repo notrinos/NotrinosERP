@@ -240,6 +240,8 @@ function get_applicable_pricelists($customer_id = 0, $branch_code = 0, $sales_ty
 			OR (applicable_to = 'customer' AND applicable_id = ".db_escape($customer_id).")
 			OR (applicable_to = 'sales_type' AND applicable_id = ".db_escape($sales_type).")
 			OR (applicable_to = 'branch' AND applicable_id = ".db_escape($branch_code).")
+			OR (applicable_to = 'customer_group' AND applicable_id > 0 AND applicable_id =
+				(SELECT group_no FROM ".TB_PREF."cust_branch WHERE branch_code = ".db_escape($branch_code)."))
 		)
 		ORDER BY priority ASC, id ASC";
 	
@@ -468,6 +470,8 @@ function compute_pricelist_price($stock_id, $quantity, $customer_id = 0, $branch
 	}
 	
 	$rule_date = date2sql($date);
+	$base_prices = array('list_price' => $standard_price,
+		'cost' => get_unit_cost($stock_id) / get_exchange_rate_from_home_currency($currency, $date));
 	// Find the best matching rule
 	$best_price = $standard_price;
 	$best_rule = null;
@@ -477,58 +481,9 @@ function compute_pricelist_price($stock_id, $quantity, $customer_id = 0, $branch
 		$rules = get_pricelist_rules($pricelist['id'], false);
 		
 		foreach ($rules as $rule) {
-			// Check if rule applies to this item
-			if (!empty($rule['stock_id']) && $rule['stock_id'] != $stock_id) {
+			if (!pricelist_rule_applies($rule, $stock_id, $quantity, $rule_date))
 				continue;
-			}
-			
-			// Check if quantity matches rule
-			if ($quantity < $rule['min_quantity']) {
-				continue;
-			}
-			
-			// Check if rule date range is valid
-			if (!is_null($rule['date_start'])) {
-				if (strtotime($rule_date) < strtotime($rule['date_start'])) {
-					continue;
-				}
-			}
-			if (!is_null($rule['date_end'])) {
-				if (strtotime($rule_date) > strtotime($rule['date_end'])) {
-					continue;
-				}
-			}
-			
-			// Calculate price based on rule
-			$computed_price = $standard_price;
-			
-			// Determine base price
-			if ($rule['base_price_type'] == 'cost') {
-				$computed_price = get_standard_cost($stock_id);
-			} else if ($rule['base_price_type'] == 'other_pricelist' && $rule['base_pricelist_id'] > 0) {
-				// Recursively get price from base pricelist
-				$base_result = compute_pricelist_price_from_pricelist($stock_id, $quantity, $rule['base_pricelist_id']);
-				$computed_price = $base_result['price'];
-			}
-			// else: use list_price (standard_price)
-			
-			// Apply computation
-			if ($rule['computation_type'] == 'fixed') {
-				$computed_price = $rule['fixed_price'];
-			} else if ($rule['computation_type'] == 'percentage') {
-				$computed_price = $computed_price * (1 - $rule['percentage'] / 100);
-			} else if ($rule['computation_type'] == 'formula') {
-				// Could be extended for custom formula support
-				$computed_price = $computed_price;
-			}
-			
-			// Add surcharge
-			$computed_price += $rule['surcharge'];
-			
-			// Apply rounding
-			if ($rule['rounding'] > 0) {
-				$computed_price = round($computed_price / $rule['rounding']) * $rule['rounding'];
-			}
+			$computed_price = get_pricelist_rule_price($rule, $stock_id, $quantity, $base_prices, $rule_date, array($pricelist['id']));
 			
 			// Keep best price (lowest)
 			if ($computed_price < $best_price) {
@@ -566,51 +521,98 @@ function compute_pricelist_price($stock_id, $quantity, $customer_id = 0, $branch
 }
 
 /**
- * Helper function: Compute price from a specific pricelist ID.
- * Used when a rule references another pricelist as its base.
- * 
- * @param string $stock_id Item code
- * @param double $quantity Quantity
- * @param int $pricelist_id Pricelist ID to use as base
- * @return array Price result array
+ * Does a pricelist rule cover this item, quantity and day?
+ *
+ * @param array  $rule      Row of sales_pricelist_rules
+ * @param string $stock_id  Item code
+ * @param float  $quantity  Quantity
+ * @param string $rule_date Date (YYYY-MM-DD)
+ * @return bool
  */
-function compute_pricelist_price_from_pricelist($stock_id, $quantity, $pricelist_id) {
-	// Get rules for this specific pricelist
-	$rules = get_pricelist_rules($pricelist_id, false);
-	$best_price = get_price($stock_id, $quantity);
-	
-	foreach ($rules as $rule) {
-		if (!empty($rule['stock_id']) && $rule['stock_id'] != $stock_id) {
-			continue;
-		}
-		if ($quantity < $rule['min_quantity']) {
-			continue;
-		}
-		
-		$computed_price = get_price($stock_id, $quantity);
-		
-		if ($rule['computation_type'] == 'fixed') {
-			$computed_price = $rule['fixed_price'];
-		} else if ($rule['computation_type'] == 'percentage') {
-			$computed_price = $computed_price * (1 - $rule['percentage'] / 100);
-		}
-		
-		$computed_price += $rule['surcharge'];
-		
-		if ($rule['rounding'] > 0) {
-			$computed_price = round($computed_price / $rule['rounding']) * $rule['rounding'];
-		}
-		
-		if ($computed_price < $best_price) {
-			$best_price = $computed_price;
-		}
+function pricelist_rule_applies($rule, $stock_id, $quantity, $rule_date) {
+	return (empty($rule['stock_id']) || $rule['stock_id'] == $stock_id)
+		&& $quantity >= $rule['min_quantity']
+		&& (is_null($rule['date_start']) || strtotime($rule_date) >= strtotime($rule['date_start']))
+		&& (is_null($rule['date_end']) || strtotime($rule_date) <= strtotime($rule['date_end']));
+}
+
+/**
+ * Price that one pricelist rule gives.
+ *
+ * @param array  $rule           Row of sales_pricelist_rules
+ * @param string $stock_id       Item code
+ * @param float  $quantity       Quantity
+ * @param array  $base_prices    List price and cost of the item, both in the currency of the document
+ * @param string $rule_date      Date (YYYY-MM-DD)
+ * @param int[]  $visited        Pricelists on the way to this rule, so that two lists that name each other end
+ * @return float
+ */
+function get_pricelist_rule_price($rule, $stock_id, $quantity, $base_prices, $rule_date, $visited) {
+	$price = $base_prices['list_price'];
+
+	if ($rule['base_price_type'] == 'cost') {
+		$price = $base_prices['cost'];
+	} else if ($rule['base_price_type'] == 'other_pricelist' && $rule['base_pricelist_id'] > 0) {
+		$price = compute_pricelist_price_from_pricelist($stock_id, $quantity, $rule['base_pricelist_id'], $base_prices, $rule_date, $visited);
 	}
-	
-	return array(
-		'price' => $best_price,
-		'source' => 'pricelist',
-		'pricelist_id' => $pricelist_id
-	);
+
+	if ($rule['computation_type'] == 'fixed') {
+		$price = $rule['fixed_price'];
+	} else if ($rule['computation_type'] == 'percentage') {
+		$price = $price * (1 - $rule['percentage'] / 100);
+	}
+	// 'formula' keeps the base price: such a rule is the base price plus the surcharge.
+
+	$price += $rule['surcharge'];
+
+	if ($rule['rounding'] > 0) {
+		$price = round($price / $rule['rounding']) * $rule['rounding'];
+	}
+
+	return $price;
+}
+
+/**
+ * Lowest price of one pricelist, for a rule that starts from it. Without a matching rule this is the list price.
+ *
+ * @param string $stock_id       Item code
+ * @param float  $quantity       Quantity
+ * @param int    $pricelist_id   Pricelist to use as base
+ * @param array  $base_prices    List price and cost of the item, both in the currency of the document
+ * @param string $rule_date      Date (YYYY-MM-DD)
+ * @param int[]  $visited        Pricelists that led here
+ * @return float
+ */
+function compute_pricelist_price_from_pricelist($stock_id, $quantity, $pricelist_id, $base_prices, $rule_date, $visited = array()) {
+	$best_price = $base_prices['list_price'];
+	if (in_array($pricelist_id, $visited))
+		return $best_price;
+	$visited[] = $pricelist_id;
+
+	foreach (get_pricelist_rules($pricelist_id, false) as $rule) {
+		if (pricelist_rule_applies($rule, $stock_id, $quantity, $rule_date))
+			$best_price = min($best_price, get_pricelist_rule_price($rule, $stock_id, $quantity, $base_prices, $rule_date, $visited));
+	}
+
+	return $best_price;
+}
+
+/**
+ * Pricelists that a rule of one pricelist can start from: every other active one with the same currency or for all currencies.
+ *
+ * @param int $pricelist_id Pricelist the rule belongs to
+ * @param int $current_id   Base that is saved with the rule, offered even when it is inactive now
+ * @return string[]         Names by id
+ */
+function get_base_pricelist_choices($pricelist_id, $current_id = 0) {
+	$own = get_sales_pricelist($pricelist_id);
+	$choices = array();
+	foreach (get_sales_pricelists(true) as $pricelist)
+		if ($pricelist['id'] != $pricelist_id && ($pricelist['id'] == $current_id || (!$pricelist['inactive']
+			&& ($pricelist['currency'] == '' || $pricelist['currency'] == $own['currency']))))
+			$choices[$pricelist['id']] = $pricelist['name'];
+
+	return $choices;
 }
 
 /**

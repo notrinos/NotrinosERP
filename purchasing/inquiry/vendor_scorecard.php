@@ -82,7 +82,8 @@ if ($supplier) {
 	start_table(TABLESTYLE2, "width='100%'");
 	label_row(_('Certifications:'), !empty($supplier['certifications']) ? nl2br(htmlspecialchars($supplier['certifications'])) : '-');
 	label_row(_('Approved Categories:'), !empty($supplier['approved_categories']) ? nl2br(htmlspecialchars($supplier['approved_categories'])) : '-');
-	label_row(_('Inspection Pass Rate:'), number_format2($scorecard['quality_metrics']['inspection_pass_rate_pct'], 2) . '%');
+	$pass_rate = $scorecard['quality_metrics']['inspection_pass_rate_pct'];
+	label_row(_('Inspection Pass Rate:'), $pass_rate === null ? _('No goods inspected') : number_format2($pass_rate, 2) . '%');
 	label_row(_('Comparable Price Items:'), (int)$scorecard['price_metrics']['comparable_item_count']);
 	end_table(1);
 

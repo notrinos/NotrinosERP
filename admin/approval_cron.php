@@ -65,6 +65,10 @@ $escalation_summary = null;
 $email_summary = null;
 $repair_result = null;
 
+// The results, the queue and the risk table all change with every one of these buttons.
+if (!$is_cli && array_intersect_key($_POST, array('RunEscalation' => 1, 'RunEmails' => 1, 'RunBoth' => 1, 'RepairNotification' => 1)))
+    $Ajax->activate('_page_body');
+
 if (!$is_cli && isset($_POST['RepairNotification'])) {
     $repair_id = (int)get_post('RepairNotificationId');
     $operator_user_id = isset($_SESSION['wa_current_user'])
@@ -285,7 +289,7 @@ if (empty($risk_items)) {
         label_cell($item['days_at_level'], "align='center'");
         label_cell($item['escalation_days'] . ' ' . _('days'), "align='center'");
         if ($item['is_overdue']) {
-            label_cell('<span style="color:#e74c3c;font-weight:bold;">' . _('OVERDUE') . '</span>', "align='center'");
+            label_cell('<span style="color:#e74c3c;font-weight:bold;">' . approval_overdue_text($item['days_overdue']) . '</span>', "align='center'");
             label_cell('<span style="color:#e74c3c;font-weight:bold;">' . _('Overdue') . '</span>', "align='center'");
         } else {
             label_cell($item['days_remaining'] . ' ' . _('days'), "align='center'");

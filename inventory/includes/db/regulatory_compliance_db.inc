@@ -50,6 +50,16 @@ function get_regulatory_frameworks()
 }
 
 /**
+ * Say which compliance switch is saved without any effect.
+ *
+ * @return string
+ */
+function get_unused_regulatory_switches_note()
+{
+	return _('Not in use yet: Enable FMD Compliance is saved, but nothing depends on it.');
+}
+
+/**
  * Get framework label.
  *
  * @param string $framework Framework code

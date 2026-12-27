@@ -251,7 +251,7 @@ function refresh_purch_requisition_approval($requisition_id, $expected_draft_id)
         unset($old['decoded']);
         $preserved = $previous;
         if (!$previous || !$successor || (int)$previous['status'] !== APPROVAL_STATUS_CANCELLED || empty($previous['completed_date'])
-            || (int)$successor['current_level'] !== 1
+            || (int)$successor['current_level'] !== get_first_approval_level($successor, true)
             || (int)$successor['submitted_by'] !== (int)$old['submitted_by']) { cancel_transaction(); return false; }
         foreach (array('status','completed_date') as $field)
             if (array_key_exists($field, $old)) $preserved[$field] = $old[$field];

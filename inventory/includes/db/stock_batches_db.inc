@@ -12,6 +12,18 @@
 require_once __DIR__ . '/traceability_tracking_db.inc';
 
 /**
+ * Today for expiry dates, as an SQL value.
+ *
+ * Every check of an expiry date uses the day of the application. The database server can be in another time zone.
+ *
+ * @return string
+ */
+function stock_expiry_day_sql()
+{
+	return "'" . date('Y-m-d') . "'";
+}
+
+/**
  * Batch/Lot CRUD, queries, FEFO/FIFO allocation, expiry management,
  * movement logging, merge/split operations.
  *
@@ -334,15 +346,15 @@ function get_stock_batches($stock_id = '', $status = '', $batch_like = '',
 
 	// Expiry filter
 	if ($expiry_filter === 'expired')
-		$where[] = "b.expiry_date IS NOT NULL AND b.expiry_date < CURDATE()";
+		$where[] = "b.expiry_date IS NOT NULL AND b.expiry_date < " . stock_expiry_day_sql();
 	elseif ($expiry_filter === 'expiring_soon')
-		$where[] = "b.expiry_date IS NOT NULL AND b.expiry_date >= CURDATE() AND b.expiry_date <= DATE_ADD(CURDATE(), INTERVAL " . get_batch_expiry_warning_days() . " DAY)";
+		$where[] = "b.expiry_date IS NOT NULL AND b.expiry_date >= " . stock_expiry_day_sql() . " AND b.expiry_date <= DATE_ADD(" . stock_expiry_day_sql() . ", INTERVAL " . get_batch_expiry_warning_days() . " DAY)";
 	elseif ($expiry_filter === 'ok')
-		$where[] = "(b.expiry_date IS NULL OR b.expiry_date > DATE_ADD(CURDATE(), INTERVAL " . get_batch_expiry_warning_days() . " DAY))";
+		$where[] = "(b.expiry_date IS NULL OR b.expiry_date > DATE_ADD(" . stock_expiry_day_sql() . ", INTERVAL " . get_batch_expiry_warning_days() . " DAY))";
 
 	$sql = "SELECT b.*, sm.description AS item_description,
 			COALESCE(sup.supp_name, '') AS supplier_name,
-			DATEDIFF(b.expiry_date, CURDATE()) AS days_until_expiry
+			DATEDIFF(b.expiry_date, " . stock_expiry_day_sql() . ") AS days_until_expiry
 		FROM " . TB_PREF . "stock_batches b
 		LEFT JOIN " . TB_PREF . "stock_master sm ON b.stock_id = sm.stock_id
 		LEFT JOIN " . TB_PREF . "suppliers sup ON b.supplier_id = sup.supplier_id";
@@ -386,11 +398,11 @@ function count_stock_batches($stock_id = '', $status = '', $batch_like = '',
 		$where[] = "supplier_id=" . (int)$supplier_id;
 
 	if ($expiry_filter === 'expired')
-		$where[] = "expiry_date IS NOT NULL AND expiry_date < CURDATE()";
+		$where[] = "expiry_date IS NOT NULL AND expiry_date < " . stock_expiry_day_sql();
 	elseif ($expiry_filter === 'expiring_soon')
-		$where[] = "expiry_date IS NOT NULL AND expiry_date >= CURDATE() AND expiry_date <= DATE_ADD(CURDATE(), INTERVAL " . get_batch_expiry_warning_days() . " DAY)";
+		$where[] = "expiry_date IS NOT NULL AND expiry_date >= " . stock_expiry_day_sql() . " AND expiry_date <= DATE_ADD(" . stock_expiry_day_sql() . ", INTERVAL " . get_batch_expiry_warning_days() . " DAY)";
 	elseif ($expiry_filter === 'ok')
-		$where[] = "(expiry_date IS NULL OR expiry_date > DATE_ADD(CURDATE(), INTERVAL " . get_batch_expiry_warning_days() . " DAY))";
+		$where[] = "(expiry_date IS NULL OR expiry_date > DATE_ADD(" . stock_expiry_day_sql() . ", INTERVAL " . get_batch_expiry_warning_days() . " DAY))";
 
 	$sql = "SELECT COUNT(*) FROM " . TB_PREF . "stock_batches";
 	if (count($where) > 0)
@@ -583,7 +595,7 @@ function auto_expire_batches($batch_ids) {
 	if ($ids === '' || !begin_transaction())
 		return 0;
 	$rows = db_query("SELECT id FROM " . TB_PREF . "stock_batches
-		WHERE id IN (" . $ids . ") AND status='active' AND inactive=0 AND expiry_date IS NOT NULL AND expiry_date < CURDATE() ORDER BY id FOR UPDATE",
+		WHERE id IN (" . $ids . ") AND status='active' AND inactive=0 AND expiry_date IS NOT NULL AND expiry_date < " . stock_expiry_day_sql() . " ORDER BY id FOR UPDATE",
 		'could not find expired batches');
 	$expired = array();
 	while ($rows && ($row = db_fetch_assoc($rows)))
@@ -739,7 +751,7 @@ function get_fefo_batches($stock_id, $loc_code = '', $qty_needed = 0, $include_e
 
 	$sql = "SELECT b.id AS batch_id, b.batch_no, b.expiry_date,
 			SUM(bm.quantity) AS qty_available,
-			DATEDIFF(b.expiry_date, CURDATE()) AS days_until_expiry
+			DATEDIFF(b.expiry_date, " . stock_expiry_day_sql() . ") AS days_until_expiry
 		FROM " . TB_PREF . "stock_batches b
 		INNER JOIN " . TB_PREF . "batch_movements bm ON b.id = bm.batch_id
 		WHERE ".$where."
@@ -777,7 +789,7 @@ function get_fifo_batches($stock_id, $loc_code = '', $qty_needed = 0) {
 
 	$sql = "SELECT b.id AS batch_id, b.batch_no, b.expiry_date,
 			SUM(bm.quantity) AS qty_available,
-			DATEDIFF(b.expiry_date, CURDATE()) AS days_until_expiry
+			DATEDIFF(b.expiry_date, " . stock_expiry_day_sql() . ") AS days_until_expiry
 		FROM " . TB_PREF . "stock_batches b
 		INNER JOIN " . TB_PREF . "batch_movements bm ON b.id = bm.batch_id
 		WHERE ".$where."
@@ -814,7 +826,7 @@ function get_lifo_batches($stock_id, $loc_code = '', $qty_needed = 0) {
 
 	$sql = "SELECT b.id AS batch_id, b.batch_no, b.expiry_date,
 			SUM(bm.quantity) AS qty_available,
-			DATEDIFF(b.expiry_date, CURDATE()) AS days_until_expiry
+			DATEDIFF(b.expiry_date, " . stock_expiry_day_sql() . ") AS days_until_expiry
 		FROM " . TB_PREF . "stock_batches b
 		INNER JOIN " . TB_PREF . "batch_movements bm ON b.id = bm.batch_id
 		WHERE ".$where."
@@ -1196,25 +1208,25 @@ function get_batch_expiry_summary($stock_id = '') {
 	$critical_days = get_batch_expiry_critical_days($warning_days);
 
 	// Expired
-	$sql = "SELECT COUNT(*) FROM " . TB_PREF . "stock_batches WHERE ".$where_base." AND expiry_date IS NOT NULL AND expiry_date < CURDATE()";
+	$sql = "SELECT COUNT(*) FROM " . TB_PREF . "stock_batches WHERE ".$where_base." AND expiry_date IS NOT NULL AND expiry_date < " . stock_expiry_day_sql();
 	$result = db_query($sql, 'expiry summary');
 	$row = db_fetch_row($result);
 	$summary['expired'] = (int)$row[0];
 
 	// Critical
-	$sql = "SELECT COUNT(*) FROM " . TB_PREF . "stock_batches WHERE ".$where_base." AND expiry_date IS NOT NULL AND expiry_date >= CURDATE() AND expiry_date <= DATE_ADD(CURDATE(), INTERVAL ".$critical_days." DAY)";
+	$sql = "SELECT COUNT(*) FROM " . TB_PREF . "stock_batches WHERE ".$where_base." AND expiry_date IS NOT NULL AND expiry_date >= " . stock_expiry_day_sql() . " AND expiry_date <= DATE_ADD(" . stock_expiry_day_sql() . ", INTERVAL ".$critical_days." DAY)";
 	$result = db_query($sql, 'expiry summary');
 	$row = db_fetch_row($result);
 	$summary['critical'] = (int)$row[0];
 
 	// Warning (after critical_days, up to warning_days)
-	$sql = "SELECT COUNT(*) FROM " . TB_PREF . "stock_batches WHERE ".$where_base." AND expiry_date IS NOT NULL AND expiry_date > DATE_ADD(CURDATE(), INTERVAL ".$critical_days." DAY) AND expiry_date <= DATE_ADD(CURDATE(), INTERVAL ".(int)$warning_days." DAY)";
+	$sql = "SELECT COUNT(*) FROM " . TB_PREF . "stock_batches WHERE ".$where_base." AND expiry_date IS NOT NULL AND expiry_date > DATE_ADD(" . stock_expiry_day_sql() . ", INTERVAL ".$critical_days." DAY) AND expiry_date <= DATE_ADD(" . stock_expiry_day_sql() . ", INTERVAL ".(int)$warning_days." DAY)";
 	$result = db_query($sql, 'expiry summary');
 	$row = db_fetch_row($result);
 	$summary['warning'] = (int)$row[0];
 
 	// OK (beyond warning_days)
-	$sql = "SELECT COUNT(*) FROM " . TB_PREF . "stock_batches WHERE ".$where_base." AND expiry_date IS NOT NULL AND expiry_date > DATE_ADD(CURDATE(), INTERVAL ".(int)$warning_days." DAY)";
+	$sql = "SELECT COUNT(*) FROM " . TB_PREF . "stock_batches WHERE ".$where_base." AND expiry_date IS NOT NULL AND expiry_date > DATE_ADD(" . stock_expiry_day_sql() . ", INTERVAL ".(int)$warning_days." DAY)";
 	$result = db_query($sql, 'expiry summary');
 	$row = db_fetch_row($result);
 	$summary['ok'] = (int)$row[0];
@@ -1238,13 +1250,13 @@ function get_batch_expiry_summary($stock_id = '') {
  */
 function get_expiring_batches($days = 90, $stock_id = '', $limit = 50) {
 	$where = "b.status='active' AND b.inactive=0 AND b.expiry_date IS NOT NULL
-		AND b.expiry_date >= CURDATE() AND b.expiry_date <= DATE_ADD(CURDATE(), INTERVAL " . (int)$days . " DAY)";
+		AND b.expiry_date >= " . stock_expiry_day_sql() . " AND b.expiry_date <= DATE_ADD(" . stock_expiry_day_sql() . ", INTERVAL " . (int)$days . " DAY)";
 
 	if ($stock_id !== '' && $stock_id !== null)
 		$where .= " AND b.stock_id=" . db_escape($stock_id);
 
 	$sql = "SELECT b.*, sm.description AS item_description,
-			DATEDIFF(b.expiry_date, CURDATE()) AS days_until_expiry,
+			DATEDIFF(b.expiry_date, " . stock_expiry_day_sql() . ") AS days_until_expiry,
 			COALESCE(sup.supp_name, '') AS supplier_name
 		FROM " . TB_PREF . "stock_batches b
 		LEFT JOIN " . TB_PREF . "stock_master sm ON b.stock_id = sm.stock_id
@@ -1264,13 +1276,13 @@ function get_expiring_batches($days = 90, $stock_id = '', $limit = 50) {
  * @return resource DB result
  */
 function get_expired_active_batches($stock_id = '', $limit = 50) {
-	$where = "b.status='active' AND b.inactive=0 AND b.expiry_date IS NOT NULL AND b.expiry_date < CURDATE()";
+	$where = "b.status='active' AND b.inactive=0 AND b.expiry_date IS NOT NULL AND b.expiry_date < " . stock_expiry_day_sql();
 
 	if ($stock_id !== '' && $stock_id !== null)
 		$where .= " AND b.stock_id=" . db_escape($stock_id);
 
 	$sql = "SELECT b.*, sm.description AS item_description,
-			DATEDIFF(CURDATE(), b.expiry_date) AS days_past_expiry,
+			DATEDIFF(" . stock_expiry_day_sql() . ", b.expiry_date) AS days_past_expiry,
 			COALESCE(sup.supp_name, '') AS supplier_name
 		FROM " . TB_PREF . "stock_batches b
 		LEFT JOIN " . TB_PREF . "stock_master sm ON b.stock_id = sm.stock_id
@@ -1328,10 +1340,10 @@ function get_batch_expiry_aging_by_item($warning_days, $stock_id = null)
 	$warning_days = max(0, (int)$warning_days);
 	$critical_days = get_batch_expiry_critical_days($warning_days);
 	$aging_sql = "SELECT sm.stock_id, sm.description,
-		SUM(CASE WHEN b.expiry_date IS NOT NULL AND b.expiry_date < CURDATE() THEN 1 ELSE 0 END) AS expired_count,
-		SUM(CASE WHEN b.expiry_date IS NOT NULL AND b.expiry_date >= CURDATE() AND b.expiry_date <= DATE_ADD(CURDATE(), INTERVAL " . $critical_days . " DAY) THEN 1 ELSE 0 END) AS critical_count,
-		SUM(CASE WHEN b.expiry_date IS NOT NULL AND b.expiry_date > DATE_ADD(CURDATE(), INTERVAL " . $critical_days . " DAY) AND b.expiry_date <= DATE_ADD(CURDATE(), INTERVAL " . $warning_days . " DAY) THEN 1 ELSE 0 END) AS warning_count,
-		SUM(CASE WHEN b.expiry_date IS NOT NULL AND b.expiry_date > DATE_ADD(CURDATE(), INTERVAL " . $warning_days . " DAY) THEN 1 ELSE 0 END) AS ok_count,
+		SUM(CASE WHEN b.expiry_date IS NOT NULL AND b.expiry_date < " . stock_expiry_day_sql() . " THEN 1 ELSE 0 END) AS expired_count,
+		SUM(CASE WHEN b.expiry_date IS NOT NULL AND b.expiry_date >= " . stock_expiry_day_sql() . " AND b.expiry_date <= DATE_ADD(" . stock_expiry_day_sql() . ", INTERVAL " . $critical_days . " DAY) THEN 1 ELSE 0 END) AS critical_count,
+		SUM(CASE WHEN b.expiry_date IS NOT NULL AND b.expiry_date > DATE_ADD(" . stock_expiry_day_sql() . ", INTERVAL " . $critical_days . " DAY) AND b.expiry_date <= DATE_ADD(" . stock_expiry_day_sql() . ", INTERVAL " . $warning_days . " DAY) THEN 1 ELSE 0 END) AS warning_count,
+		SUM(CASE WHEN b.expiry_date IS NOT NULL AND b.expiry_date > DATE_ADD(" . stock_expiry_day_sql() . ", INTERVAL " . $warning_days . " DAY) THEN 1 ELSE 0 END) AS ok_count,
 		SUM(CASE WHEN b.expiry_date IS NULL THEN 1 ELSE 0 END) AS no_expiry_count,
 		COUNT(*) AS total_batches
 	FROM " . TB_PREF . "stock_batches b

@@ -181,6 +181,7 @@ if (isset($_POST['Save'])) {
             if ($data['stage_id'] > 0 && $data['stage_id'] != $opp['stage_id']) {
                 crm_leads_entity::update_stage($lead_id, $data['stage_id']);
             }
+            \Notrinos\Crm\StaleOpportunities::recordChange($lead_id, _('Opportunity updated'));
             $saved_message = _('Opportunity has been updated.');
         }
 

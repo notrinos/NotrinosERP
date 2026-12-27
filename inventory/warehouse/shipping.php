@@ -262,13 +262,13 @@ if ($view_shipment > 0) {
 		echo '<div style="background:#f8f9fa;border:1px solid #dee2e6;border-radius:6px;padding:12px;margin:8px 0;">';
 		echo '<table style="width:100%;">';
 		echo '<tr><td><strong>' . _('Status:') . '</strong> ' . shipment_status_badge($shipment['op_status']) . '</td>';
-		echo '<td><strong>' . _('Carrier:') . '</strong> ' . htmlspecialchars($shipment['carrier'] ?: '-') . '</td>';
-		echo '<td><strong>' . _('Tracking:') . '</strong> ' . htmlspecialchars($shipment['tracking_number'] ?: '-') . '</td></tr>';
+		echo '<td><strong>' . _('Carrier:') . '</strong> ' . htmlspecialchars((string)($shipment['carrier'] ?: '-'), ENT_QUOTES, 'UTF-8', false) . '</td>';
+		echo '<td><strong>' . _('Tracking:') . '</strong> ' . htmlspecialchars((string)($shipment['tracking_number'] ?: '-'), ENT_QUOTES, 'UTF-8', false) . '</td></tr>';
 		echo '<tr><td><strong>' . _('Ship Date:') . '</strong> ' . ($shipment['ship_date'] ? sql2date($shipment['ship_date']) : '-') . '</td>';
-		echo '<td><strong>' . _('Warehouse:') . '</strong> ' . htmlspecialchars($shipment['warehouse'] ?: '-') . '</td>';
+		echo '<td><strong>' . _('Warehouse:') . '</strong> ' . htmlspecialchars((string)($shipment['warehouse'] ?: '-'), ENT_QUOTES, 'UTF-8', false) . '</td>';
 		echo '<td><strong>' . _('Created:') . '</strong> ' . sql2date(substr($shipment['created_at'], 0, 10)) . '</td></tr>';
 		if (!empty($shipment['memo'])) {
-			echo '<tr><td colspan="3"><strong>' . _('Notes:') . '</strong> ' . htmlspecialchars($shipment['memo']) . '</td></tr>';
+			echo '<tr><td colspan="3"><strong>' . _('Notes:') . '</strong> ' . htmlspecialchars((string)$shipment['memo'], ENT_QUOTES, 'UTF-8', false) . '</td></tr>';
 		}
 		echo '</table></div>';
 
@@ -287,11 +287,11 @@ if ($view_shipment > 0) {
 			alt_table_row_color($k);
 
 			label_cell($ship_pkg_count);
-			label_cell(htmlspecialchars($sp['package_code']));
+			label_cell(htmlspecialchars((string)$sp['package_code'], ENT_QUOTES, 'UTF-8', false));
 			label_cell(package_type_badge($sp['package_type']));
 			label_cell(package_status_badge($sp['package_status']));
 			label_cell($sp['weight'] ? number_format2((float)$sp['weight'], 2) . ' kg' : '-');
-			label_cell($sp['location_name'] ? htmlspecialchars($sp['location_name']) : '-');
+			label_cell($sp['location_name'] ? htmlspecialchars((string)$sp['location_name'], ENT_QUOTES, 'UTF-8', false) : '-');
 
 			echo '<td>';
 			if ($sp['was_added'] && in_array($shipment['op_status'], array('draft', 'ready'))) {
@@ -342,9 +342,9 @@ if ($view_shipment > 0) {
 			echo '<div style="background:#fff3cd;border:1px solid #ffc107;border-radius:4px;padding:10px;margin:8px 0;">';
 			echo '<strong>' . _('Ship Confirmation') . '</strong><br>';
 			echo _('Carrier:') . ' <input type="text" name="confirm_carrier" size="30" maxlength="60" value="'
-				. htmlspecialchars($shipment['carrier']) . '"> ';
+				. htmlspecialchars((string)$shipment['carrier'], ENT_QUOTES, 'UTF-8', false) . '"> ';
 			echo _('Tracking #:') . ' <input type="text" name="confirm_tracking" size="30" maxlength="100" value="'
-				. htmlspecialchars($shipment['tracking_number']) . '"> ';
+				. htmlspecialchars((string)$shipment['tracking_number'], ENT_QUOTES, 'UTF-8', false) . '"> ';
 			echo "<button class='ajaxsubmit' type='submit' aspect='default' name='ShipShipment' value='" . $view_shipment . "' title='" . _('Confirm Ship') . "'>" . set_icon(ICON_SUBMIT) . "<span>" . _('Confirm Ship') . "</span></button>\n";
 			echo '</div>';
 			echo "<button class='ajaxsubmit' type='submit' name='CancelShipment' value='" . $view_shipment . "' title='" . _('Cancel Shipment') . "'>" . set_icon(ICON_ESCAPE) . "<span>" . _('Cancel Shipment') . "</span></button>\n";
@@ -399,8 +399,8 @@ while ($ship = db_fetch($shipments)) {
 	label_cell($row_num);
 	label_cell('#' . $ship['op_id']);
 	label_cell(shipment_status_badge($ship['op_status']));
-	label_cell($carrier ? htmlspecialchars($carrier) : '-');
-	label_cell($tracking ? htmlspecialchars($tracking) : '-');
+	label_cell($carrier ? htmlspecialchars((string)$carrier, ENT_QUOTES, 'UTF-8', false) : '-');
+	label_cell($tracking ? htmlspecialchars((string)$tracking, ENT_QUOTES, 'UTF-8', false) : '-');
 	label_cell($ship_date ? sql2date($ship_date) : '-');
 
 	// Package count

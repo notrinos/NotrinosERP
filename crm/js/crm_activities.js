@@ -78,7 +78,11 @@ See the License here <http://www.gnu.org/licenses/gpl-3.0.html>.
                         // Session expiry may return a login page.
                     }
                     if (xhr.status === 200 && resp && resp.success) {
-                        window.location.reload();
+                        if (resp.follow_up && confirm(resp.follow_up.question)) {
+                            window.location.href = resp.follow_up.url;
+                        } else {
+                            window.location.reload();
+                        }
                     } else {
                         alert(resp && resp.error ? resp.error : 'Could not complete activity.');
                     }

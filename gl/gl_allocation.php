@@ -58,7 +58,8 @@ function dimension_allocation_page_request()
 	for ($index = 1; $index <= 6; $index++) {
 		$dimension_id = (int)get_post('target_'.$index, 0);
 		$raw = trim((string)get_post('value_'.$index, ''));
-		if ($dimension_id === 0 && $raw === '')
+		// The amount field turns a cleared value into 0.0000, so an unused row may hold an empty or a zero value.
+		if ($dimension_id === 0 && ($raw === '' || (is_numeric(user_numeric($raw)) && (float)user_numeric($raw) === 0.0)))
 			continue;
 		$targets[] = array('dimension_id' => $dimension_id, 'value' => $raw === '' ? '' : input_num('value_'.$index));
 	}

@@ -133,7 +133,8 @@ function generate_dscsa_transaction_info($delivery_id, $delivery_date, $customer
 
 	$recorded = array();
 	foreach (get_dscsa_delivery_transactions($delivery_id) as $earlier)
-		$recorded[(int)$earlier['serial_id'] . '/' . (int)$earlier['batch_id']] = true;
+		$recorded[(int)$earlier['serial_id'] . '/' . (int)$earlier['batch_id']] = $earlier['transaction_type'] !== 'return';
+	$recorded = array_filter($recorded); // Goods that came back can be shipped again.
 
 	while ($line = db_fetch($lines)) {
 		$stock_id = $line['stock_id'];
@@ -518,7 +519,7 @@ function get_dscsa_delivery_transactions($delivery_id)
 		FROM " . TB_PREF . "dscsa_transactions dt
 		LEFT JOIN " . TB_PREF . "stock_master sm ON dt.stock_id = sm.stock_id
 		WHERE dt.delivery_id=" . (int)$delivery_id
-		. " ORDER BY dt.stock_id, dt.serial_no";
+		. " ORDER BY dt.id";
 
 	$result = db_query($sql, 'could not get delivery DSCSA transactions');
 	$rows = array();
@@ -752,7 +753,7 @@ function get_dscsa_transaction($id)
  */
 function _create_dscsa_transaction($type, $delivery_id, $grn_id, $stock_id,
 	$serial_id, $batch_id, $ndc, $serial_no, $lot, $expiry,
-	$sender_name, $sender_license, $receiver_name, $receiver_license, $transaction_date)
+	$sender_name, $sender_license, $receiver_name, $receiver_license, $transaction_date, $notes = null)
 {
 	// Generate GTIN from NDC
 	$gtin = $ndc ? ndc_to_gtin($ndc) : '';
@@ -783,7 +784,7 @@ function _create_dscsa_transaction($type, $delivery_id, $grn_id, $stock_id,
 		(transaction_type, delivery_id, grn_id, stock_id,
 		 serial_id, batch_id, ndc, gtin, serial_no, lot_number, expiry_date,
 		 sender_name, sender_license, receiver_name, receiver_license,
-		 transaction_date, verification_status, gs1_barcode, transaction_history)
+		 transaction_date, verification_status, gs1_barcode, transaction_history, notes)
 		VALUES ("
 		. db_escape($type) . ", "
 		. db_escape($delivery_id, true) . ", "
@@ -803,7 +804,8 @@ function _create_dscsa_transaction($type, $delivery_id, $grn_id, $stock_id,
 		. db_escape($transaction_date) . ", "
 		. "'pending', "
 		. db_escape($gs1) . ", "
-		. db_escape(json_encode($history))
+		. db_escape(json_encode($history)) . ", "
+		. db_escape($notes, true)
 		. ")";
 
 		// The native birth writes no custom_data (NULL). Delivery and receipt flows ignore the result,

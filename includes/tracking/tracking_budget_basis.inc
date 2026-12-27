@@ -230,16 +230,16 @@ function dimension_budget_basis_from_rows($rows, $from, $to, $scope1, $scope2)
 }
 
 /**
- * Achieved percentage with the reports' existing rule (0/0 = 0, no budget = 999, capped at 999).
+ * Achieved percentage with the reports' existing rule (0/0 = 0, capped at 999).
  *
  * @param float $actual Actual
  * @param float $budget Budget
- * @return float
+ * @return float|null null when there is nothing to compare with: an amount against zero has no percentage
  */
 function dimension_budget_achieved($actual, $budget)
 {
     if ($actual == 0 && $budget == 0) return 0;
-    if ($budget == 0) return 999;
+    if ($budget == 0) return null;
     $value = $actual / $budget * 100.0;
     return $value > 999 ? 999 : $value;
 }

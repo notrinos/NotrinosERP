@@ -16,7 +16,7 @@
  * Returns an associative array with status counts for
  * dashboard summary cards.
  *
- * @param array $filters Optional filters: trans_type, from_date, to_date
+ * @param array $filters Optional filters as in get_sql_for_approval_inquiry()
  * @return array         Keys: pending, approved, rejected, cancelled, expired, total
  */
 function get_approval_status_counts($filters = array())
@@ -28,21 +28,8 @@ function get_approval_status_counts($filters = array())
 		SUM(CASE WHEN d.status = " . APPROVAL_STATUS_CANCELLED . " THEN 1 ELSE 0 END) AS cancelled,
 		SUM(CASE WHEN d.status = " . APPROVAL_STATUS_EXPIRED . " THEN 1 ELSE 0 END) AS expired,
 		COUNT(*) AS total
-		FROM " . TB_PREF . "approval_drafts d";
-
-	$where = array(approval_generic_draft_visibility_sql());
-
-	if (!empty($filters['trans_type']))
-		$where[] = "d.trans_type = " . db_escape($filters['trans_type']);
-
-	if (!empty($filters['from_date']))
-		$where[] = "d.submitted_date >= " . db_escape($filters['from_date']);
-
-	if (!empty($filters['to_date']))
-		$where[] = "d.submitted_date <= " . db_escape($filters['to_date'] . ' 23:59:59');
-
-	if (count($where) > 0)
-		$sql .= " WHERE " . implode(' AND ', $where);
+		FROM " . TB_PREF . "approval_drafts d
+		WHERE " . approval_generic_draft_visibility_sql() . approval_inquiry_filter_sql($filters);
 
 	$result = db_query($sql, 'could not get approval status counts');
 	$row = db_fetch($result);
@@ -97,27 +84,14 @@ function get_sql_for_approval_dashboard($user_id, $role_id, $filters = array())
 }
 
 /**
- * Build SQL query for the approval inquiry pager.
+ * Conditions of the approval inquiry, shared by its list and its totals.
  *
- * Returns a SQL string that shows all drafts with flexible filtering.
- * Suitable for use with db_pager for paginated inquiry.
- *
- * @param array $filters Filters: trans_type, status, from_date, to_date,
- *                       submitter, reference, workflow_id
- * @return string         SQL query string
+ * @param array $filters Filters: trans_type, status, from_date, to_date, submitter, reference, workflow_id
+ * @return string SQL starting with AND, or an empty string
  */
-function get_sql_for_approval_inquiry($filters = array())
+function approval_inquiry_filter_sql($filters)
 {
-	$sql = "SELECT d.id, d.trans_type, d.reserved_trans_no, d.reference,
-			d.amount, d.currency, d.status, d.current_level,
-			d.submitted_by, d.submitted_date, d.completed_date,
-			d.summary, d.approved_trans_no, d.loc_code,
-			w.name AS workflow_name,
-			u.real_name AS submitted_by_name
-		FROM " . TB_PREF . "approval_drafts d
-		LEFT JOIN " . TB_PREF . "approval_workflows w ON w.id = d.workflow_id
-		LEFT JOIN " . TB_PREF . "users u ON u.id = d.submitted_by
-		WHERE " . approval_generic_draft_visibility_sql();
+	$sql = '';
 
 	if (isset($filters['status']) && $filters['status'] !== '' && $filters['status'] !== '-1')
 		$sql .= " AND d.status = " . db_escape($filters['status']);
@@ -139,6 +113,32 @@ function get_sql_for_approval_inquiry($filters = array())
 
 	if (!empty($filters['workflow_id']))
 		$sql .= " AND d.workflow_id = " . db_escape($filters['workflow_id']);
+
+	return $sql;
+}
+
+/**
+ * Build SQL query for the approval inquiry pager.
+ *
+ * Returns a SQL string that shows all drafts with flexible filtering.
+ * Suitable for use with db_pager for paginated inquiry.
+ *
+ * @param array $filters Filters: trans_type, status, from_date, to_date,
+ *                       submitter, reference, workflow_id
+ * @return string         SQL query string
+ */
+function get_sql_for_approval_inquiry($filters = array())
+{
+	$sql = "SELECT d.id, d.trans_type, d.reserved_trans_no, d.reference,
+			d.amount, d.currency, d.status, d.current_level,
+			d.submitted_by, d.submitted_date, d.completed_date,
+			d.summary, d.approved_trans_no, d.loc_code,
+			w.name AS workflow_name,
+			u.real_name AS submitted_by_name
+		FROM " . TB_PREF . "approval_drafts d
+		LEFT JOIN " . TB_PREF . "approval_workflows w ON w.id = d.workflow_id
+		LEFT JOIN " . TB_PREF . "users u ON u.id = d.submitted_by
+		WHERE " . approval_generic_draft_visibility_sql() . approval_inquiry_filter_sql($filters);
 
 	$sql .= " ORDER BY d.submitted_date DESC";
 

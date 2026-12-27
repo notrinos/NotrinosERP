@@ -130,22 +130,23 @@ else {
 	text_row_ex(_('Decision note / activation reason:'), 'decision_note', 40, 200, '', get_post('decision_note', ''));
 	start_table(TABLESTYLE);
 	table_header(array(_('Version'), _('Kind'), _('Lines'), _('Total'), _('State'), _('Commentary'), _('Proposed'), _('Decided'), ''));
-	foreach ($versions as $version) {
+	// $version is the release number that the page footer shows.
+	foreach ($versions as $budget_version) {
 		start_row();
-		label_cell('#'.$version['version_id'].' v'.$version['version_no'].((int)$version['version_id'] === (int)$active ? ' *' : ''));
-		label_cell($version['version_kind'] === 'baseline' ? _('Baseline') : _('Revision of #').(int)$version['basis_version_id']);
-		label_cell($version['line_count'], "align='right'");
-		amount_cell($version['total_amount']);
-		label_cell($version['status']);
-		label_cell(htmlspecialchars($version['commentary']));
-		label_cell(sql2date(substr($version['created_at'], 0, 10)).' ('.(int)$version['maker_id'].')');
-		label_cell($version['decided_at'] === null ? '' : sql2date(substr($version['decided_at'], 0, 10)).' ('.(int)$version['checker_id'].')');
+		label_cell('#'.$budget_version['version_id'].' v'.$budget_version['version_no'].((int)$budget_version['version_id'] === (int)$active ? ' *' : ''));
+		label_cell($budget_version['version_kind'] === 'baseline' ? _('Baseline') : _('Revision of #').(int)$budget_version['basis_version_id']);
+		label_cell($budget_version['line_count'], "align='right'");
+		amount_cell($budget_version['total_amount']);
+		label_cell($budget_version['status']);
+		label_cell(htmlspecialchars($budget_version['commentary']));
+		label_cell(sql2date(substr($budget_version['created_at'], 0, 10)).' ('.(int)$budget_version['maker_id'].')');
+		label_cell($budget_version['decided_at'] === null ? '' : sql2date(substr($budget_version['decided_at'], 0, 10)).' ('.(int)$budget_version['checker_id'].')');
 		echo '<td>';
-		if ($version['status'] === 'pending') {
-			submit('ApproveVersion'.$version['version_id'], _('Approve'), true, _('Independent checker approval'), false);
-			submit('RejectVersion'.$version['version_id'], _('Reject'), true, _('Reject this version'), false);
-		} elseif ($version['status'] === 'approved' && (int)$version['version_id'] !== (int)$active)
-			submit('ActivateVersion'.$version['version_id'], _('Make active'), true, _('Compare reports against this version'), false);
+		if ($budget_version['status'] === 'pending') {
+			submit('ApproveVersion'.$budget_version['version_id'], _('Approve'), true, _('Independent checker approval'), false);
+			submit('RejectVersion'.$budget_version['version_id'], _('Reject'), true, _('Reject this version'), false);
+		} elseif ($budget_version['status'] === 'approved' && (int)$budget_version['version_id'] !== (int)$active)
+			submit('ActivateVersion'.$budget_version['version_id'], _('Make active'), true, _('Compare reports against this version'), false);
 		echo '</td>';
 		end_row();
 	}
@@ -175,8 +176,8 @@ else {
 display_heading(_('Part 4 - compare'));
 if ($versions !== false && count($versions)) {
 	$options = array();
-	foreach ($versions as $version)
-		$options[$version['version_id']] = '#'.$version['version_id'].' v'.$version['version_no'].' ('.$version['status'].')';
+	foreach ($versions as $budget_version)
+		$options[$budget_version['version_id']] = '#'.$budget_version['version_id'].' v'.$budget_version['version_no'].' ('.$budget_version['status'].')';
 	$right = $options;
 	$right[0] = _('Live budget entry');
 	start_table(TABLESTYLE2);

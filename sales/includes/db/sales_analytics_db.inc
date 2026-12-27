@@ -362,6 +362,9 @@ function get_product_analysis($date_from, $date_to, $top_n = 20)
  */
 function get_salesman_performance_report($date_from, $date_to)
 {
+    // Revenue without tax and freight and the cost at the time of the invoice, as in get_margin_analysis().
+    $line_revenue = "detail.quantity * (detail.unit_price - dt.tax_included * detail.unit_tax)
+                        * (1 - detail.discount_percent) * (1 + COALESCE(dt.ov_discount / NULLIF(dt.ov_amount, 0), 0))";
     $sql = "SELECT sm.salesman_code, sm.salesman_name,
                 sm.provision, sm.break_pt, sm.provision2,
                 COALESCE(revenue.total_revenue, 0) AS total_revenue,
@@ -371,19 +374,12 @@ function get_salesman_performance_report($date_from, $date_to)
             FROM ".TB_PREF."salesman sm
             LEFT JOIN (
                 SELECT so.salesman_code,
-                    SUM(dt.ov_amount + dt.ov_gst + dt.ov_freight + dt.ov_freight_tax + dt.ov_discount) AS total_revenue,
+                    SUM(".$line_revenue.") AS total_revenue,
                     COUNT(DISTINCT dt.order_) AS order_count,
-                    SUM(
-                        dt.ov_amount + dt.ov_gst + dt.ov_freight + dt.ov_freight_tax + dt.ov_discount
-                        - COALESCE(
-                            (SELECT SUM((sm2.material_cost + sm2.labour_cost + sm2.overhead_cost) * dtd.quantity)
-                             FROM ".TB_PREF."debtor_trans_details dtd
-                             LEFT JOIN ".TB_PREF."stock_master sm2 ON sm2.stock_id = dtd.stock_id
-                             WHERE dtd.debtor_trans_no = dt.trans_no
-                               AND dtd.debtor_trans_type = dt.type
-                            ), 0)
-                    ) AS total_margin
+                    SUM(".$line_revenue." - detail.quantity * detail.standard_cost) AS total_margin
                 FROM ".TB_PREF."debtor_trans dt
+                LEFT JOIN ".TB_PREF."debtor_trans_details detail
+                    ON detail.debtor_trans_no = dt.trans_no AND detail.debtor_trans_type = dt.type
                 INNER JOIN ".TB_PREF."sales_orders so ON so.order_no = dt.order_
                     AND so.trans_type = ".ST_SALESORDER."
                 LEFT JOIN ".TB_PREF."voided v ON v.type = dt.type AND v.id = dt.trans_no

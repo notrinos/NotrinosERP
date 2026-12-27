@@ -61,4 +61,13 @@ if (!$updated || !commit_transaction()) {
     crm_ajax_response(array('error' => 'Could not update activity'), 500);
 }
 
-crm_ajax_response(array('success' => true, 'activity_id' => $activity_id, 'action' => $action), 200);
+$response = array('success' => true, 'activity_id' => $activity_id, 'action' => $action);
+$follow_up = $action === 'complete' ? get_crm_suggested_follow_up($activity_id) : null;
+if ($follow_up) {
+    $response['follow_up'] = array(
+        'question' => sprintf(_('Schedule the suggested follow-up %s for %s?'), html_entity_decode($follow_up['type_name'], ENT_QUOTES, 'UTF-8'),
+            sql2date(substr($follow_up['date_scheduled'], 0, 10))),
+        'url' => '../transactions/schedule_activity.php?follow_up_of=' . $activity_id,
+    );
+}
+crm_ajax_response($response, 200);

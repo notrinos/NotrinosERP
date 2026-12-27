@@ -117,6 +117,9 @@ while ($row = db_fetch_assoc($result)) {
             _('Append exact opposite GL and restore only immutable snapshot-proven loan and leave state.'),
             true
         );
+        submit_js_confirm('Reverse'.(int)$row['period_id'], _(
+            'Reverse this Posted payroll period? Original payroll and accounting rows remain immutable. Exact opposite GL entries will be appended and snapshot-proven loan/leave state restored. This command does not reverse Paid or Closed payroll.'
+        ));
     } else {
         label_cell(_('Recorded at reversal'));
         submit_cells(
@@ -129,9 +132,6 @@ while ($row = db_fetch_assoc($result)) {
     end_row();
 }
 end_table(1);
-submit_js_confirm('Reverse', _(
-    'Reverse this Posted payroll period? Original payroll and accounting rows remain immutable. Exact opposite GL entries will be appended and snapshot-proven loan/leave state restored. This command does not reverse Paid or Closed payroll.'
-));
 end_form();
 
 end_page();

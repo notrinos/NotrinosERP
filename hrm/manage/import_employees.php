@@ -256,6 +256,9 @@ if (isset($_POST['import_employees'])) {
                     display_error(isset($plan['error']) ? $plan['error'] : _('CSV Employee import preflight failed.'));
                 } elseif (empty($plan['existing_updates']) && empty($plan['new_hires'])) {
                     display_notification(sprintf(_('No valid Employee rows were accepted. Validation skipped: %s'), (int)$plan['skipped']));
+                } elseif ($waiting = get_waiting_hrm_lifecycle_hire_csv_codes($plan['new_hires'])) {
+                    display_error(sprintf(_('Nothing was imported. These new employees already wait for approval: %s. Decide or cancel those requests first, or remove the rows.'),
+                        implode(', ', $waiting)));
                 } else {
                     $updated = 0;
                     $submitted = 0;

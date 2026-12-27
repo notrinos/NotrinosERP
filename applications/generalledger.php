@@ -27,7 +27,7 @@ class GeneralLedgerApp extends application {
 		// DIM-ADV-001: advisory purchase commitments, separately activated reservations and the forecast.
 		$this->add_rapp_function(0, _('Commitments, Reservations and &Forecast'), 'gl/gl_commitment_forecast.php?', 'SA_BUDGETENTRY', MENU_TRANSACTION, MENU_PROFILE_ADVANCED);
 		$this->add_rapp_function(0, _('&Reconcile Bank Account'), 'gl/bank_account_reconcile.php?', 'SA_RECONCILE', MENU_TRANSACTION);
-		$this->add_rapp_function(0, _('Revenue / &Costs Accruals'), 'gl/accruals.php?', 'SA_ACCRUALS', MENU_TRANSACTION, MENU_PROFILE_STANDARD);
+		$this->add_rapp_function(0, _('Revenue / &Cost Accruals'), 'gl/accruals.php?', 'SA_ACCRUALS', MENU_TRANSACTION, MENU_PROFILE_STANDARD);
 
 		$this->add_module(_('Inquiries and Reports'));
 		$this->add_lapp_function(1, _('&Journal Inquiry'), 'gl/inquiry/journal_inquiry.php?', 'SA_GLANALYTIC', MENU_INQUIRY);

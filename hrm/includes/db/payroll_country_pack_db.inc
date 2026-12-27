@@ -505,6 +505,21 @@ function pay_ctry_001_import_trust_key($signer_id,$key_id,$public_key_pem,$valid
     }
     commit_transaction();return array('trust_key_id'=>$new,'public_key_sha256'=>$finger,'key_sha256'=>$sha);
 }
+/** Publishers with their signers and trusted keys, for the ID fields of the trust page. Reads only. */
+function pay_ctry_001_trust_records(&$error)
+{
+    $error=null;
+    if(pay_ctry_001_require_trust_authority($error)===false)return false;
+    $result=db_query('SELECT p.publisher_id,p.publisher_code,s.signer_id,s.signer_code,k.trust_key_id,k.key_id,'
+      .'EXISTS(SELECT 1 FROM '.TB_PREF.'pay_ctry_publisher_revocations pr WHERE pr.publisher_id=p.publisher_id) AS publisher_revoked,'
+      .'EXISTS(SELECT 1 FROM '.TB_PREF.'pay_ctry_trust_key_revocations kr WHERE kr.trust_key_id=k.trust_key_id) AS key_revoked FROM '
+      .TB_PREF.'pay_ctry_publishers p LEFT JOIN '.TB_PREF.'pay_ctry_signers s ON s.publisher_id=p.publisher_id LEFT JOIN '
+      .TB_PREF.'pay_ctry_trust_keys k ON k.signer_id=s.signer_id ORDER BY p.publisher_id,s.signer_id,k.trust_key_id');
+    if(!$result)return pay_ctry_001_fail($error,'trust_records_unavailable');
+    $records=array();
+    while($row=db_fetch_assoc($result))$records[]=$row;
+    return $records;
+}
 function pay_ctry_001_revoke_trust_key($trust_key_id,$reason_code,$reason_text,$compromised,&$error)
 {
     $error=null;

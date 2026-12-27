@@ -121,7 +121,7 @@ function submit_purch_requisition_to_core($requisition_id)
             || (int)$draft['submitted_by'] !== (int)$_SESSION['wa_current_user']->user
             || (int)$draft['workflow_id'] !== (int)$workflow['id']
             || (int)$draft['workflow_version'] !== (int)$workflow['version']
-            || (int)$draft['current_level'] !== 1 || $draft['completed_date'] !== null
+            || (int)$draft['current_level'] !== get_first_approval_level($draft, true) || $draft['completed_date'] !== null
             || $draft['approved_trans_no'] !== null
             || (float)$draft['amount'] !== (float)$audit[3]
             || $approval->decodeStoredDraftData($draft['draft_data']) !== json_decode(json_encode($data), true)) { cancel_transaction(); return false; }

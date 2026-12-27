@@ -1025,7 +1025,7 @@ function calculate_delivery_performance($supplier_id, $period_from = '', $period
 }
 
 /**
- * Calculate quality performance metrics.
+ * Calculate quality performance metrics. Received lines without a finished inspection are not part of the rates.
  *
  * @param int    $supplier_id
  * @param string $period_from
@@ -1035,7 +1035,7 @@ function calculate_delivery_performance($supplier_id, $period_from = '', $period
 function calculate_quality_performance($supplier_id, $period_from = '', $period_to = '')
 {
 	$sql = "SELECT
-		COUNT(*) AS inspected_count,
+		SUM(CASE WHEN item.inspection_status IN ('pass', 'fail', 'partial') THEN 1 ELSE 0 END) AS inspected_count,
 		SUM(CASE WHEN item.inspection_status = 'pass' THEN 1 ELSE 0 END) AS pass_count,
 		SUM(CASE WHEN item.inspection_status = 'fail' THEN 1 ELSE 0 END) AS fail_count,
 		SUM(CASE WHEN item.inspection_status = 'pending' THEN 1 ELSE 0 END) AS pending_count
@@ -1071,7 +1071,7 @@ function calculate_quality_performance($supplier_id, $period_from = '', $period_
 		'pass_count' => $pass_count,
 		'fail_count' => $fail_count,
 		'pending_count' => $row ? (int)$row['pending_count'] : 0,
-		'inspection_pass_rate_pct' => $inspected_count > 0 ? round2(($pass_count / $inspected_count) * 100, 2) : 0,
+		'inspection_pass_rate_pct' => $inspected_count > 0 ? round2(($pass_count / $inspected_count) * 100, 2) : null,
 		'defect_rate_pct' => $inspected_count > 0 ? round2(($fail_count / $inspected_count) * 100, 2) : 0,
 		'credit_count' => $credit_row ? (int)$credit_row['credit_count'] : 0,
 	);

@@ -1271,6 +1271,7 @@ function post_cycle_count_adjustments($count_id) {
 
     // Re-query variance lines for processing
     $var_lines = get_cycle_count_lines($count_id, true);
+    $changed_bins = array();
 
     while ($line = db_fetch($var_lines)) {
         if ($line['adjustment_posted']) continue;
@@ -1359,11 +1360,18 @@ function post_cycle_count_adjustments($count_id) {
             }
         }
 
+        $changed_bins[(int)$line['wh_loc_id']] = true;
+
         // Mark line as posted
         $sql = "UPDATE " . TB_PREF . "wh_cycle_count_lines SET adjustment_posted = 1
             WHERE line_id = " . db_escape(intval($line['line_id']));
         db_query($sql, 'could not mark line as posted');
     }
+
+    // The weight, volume and units shown for a bin follow its counted stock.
+    require_once $path_to_root . '/inventory/warehouse/includes/db/warehouse_locations_db.inc';
+    foreach (array_keys($changed_bins) as $bin_id)
+        recalculate_bin_capacity($bin_id);
 
     if ($has_variances) {
         add_comments(ST_INVADJUST, $adj_id, $date_, $memo);

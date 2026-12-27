@@ -336,6 +336,46 @@ function display_barcode_image($code, $type = null, $width = 300, $height = 80, 
 }
 
 /**
+ * Size of a label in points (1 inch = 72 points).
+ *
+ * @param string $label_size small, medium or large
+ * @return array w and h
+ */
+function get_barcode_label_size($label_size) {
+	$sizes = array(
+		'small'  => array('w' => 144, 'h' => 72),   // 2" x 1"
+		'medium' => array('w' => 216, 'h' => 108),   // 3" x 1.5"
+		'large'  => array('w' => 288, 'h' => 144),   // 4" x 2"
+	);
+	return isset($sizes[$label_size]) ? $sizes[$label_size] : $sizes['medium'];
+}
+
+/**
+ * Width of the thinnest bar of a GS1-128 code that fills a label with its quiet zones, at most 0.33 mm.
+ *
+ * @param array  $bars       Bars as get_linear_barcode_bars() returns them
+ * @param string $label_size small, medium or large
+ * @return float Points
+ */
+function get_gs1_bar_width($bars, $label_size) {
+	$size = get_barcode_label_size($label_size);
+	return min(0.94, ($size['w'] - 16) / ($bars['maxw'] + 20));
+}
+
+/**
+ * Whether a scanner can read a GS1-128 code on a label: at most 48 characters, and bars of 0.17 mm or more.
+ *
+ * @param string $code       GS1 data with its identifiers in parentheses
+ * @param string $label_size small, medium or large
+ * @return bool
+ */
+function is_gs1_code_readable($code, $label_size) {
+	$code = html_entity_decode($code, ENT_QUOTES, 'UTF-8');
+	$bars = strlen(str_replace(array('(', ')'), '', $code)) <= 48 ? get_linear_barcode_bars($code, 'GS1-128') : false;
+	return $bars !== false && get_gs1_bar_width($bars, $label_size) * 25.4 / 72 >= 0.17;
+}
+
+/**
  * Generate barcode labels as PDF using TCPDF.
  *
  * @param array  $labels      Array of label data, each: array('code' => '...', 'title' => '...', 'subtitle' => '...')
@@ -347,14 +387,7 @@ function display_barcode_image($code, $type = null, $width = 300, $height = 80, 
 function generate_barcode_labels_pdf($labels, $barcode_type = 'C128B', $label_size = 'medium', $filename = 'labels.pdf') {
 	global $path_to_root;
 
-	// Label sizes in points (1 inch = 72 points)
-	$sizes = array(
-		'small'  => array('w' => 144, 'h' => 72),   // 2" x 1"
-		'medium' => array('w' => 216, 'h' => 108),   // 3" x 1.5"
-		'large'  => array('w' => 288, 'h' => 144),   // 4" x 2"
-	);
-
-	$sz = isset($sizes[$label_size]) ? $sizes[$label_size] : $sizes['medium'];
+	$sz = get_barcode_label_size($label_size);
 
 	// Columns and rows per page (A4 portrait)
 	$page_w = 595; // A4 width in points
@@ -442,7 +475,13 @@ function generate_barcode_labels_pdf($labels, $barcode_type = 'C128B', $label_si
 							array('border' => false, 'padding' => 0, 'fgcolor' => array(0, 0, 0), 'bgcolor' => false));
 					} else {
 						list($data, $library_type) = get_linear_barcode_content($code, $bc_type);
-						$pdf->write1DBarcode($data, $library_type, $x + 8, $bc_y, $bc_w, $bc_h, 0.4, $style, 'N');
+						$bar_width = 0.4;
+						$bc_x = $x + 8;
+						if ($bc_type === 'GS1-128' && ($gs1_bars = get_linear_barcode_bars($code, $bc_type))) { // As wide as the label allows, in the middle
+							$bar_width = get_gs1_bar_width($gs1_bars, $label_size);
+							$bc_x += ($bc_w - $bar_width * ($gs1_bars['maxw'] + 20)) / 2;
+						}
+						$pdf->write1DBarcode($data, $library_type, $bc_x, $bc_y, $bc_w, $bc_h, $bar_width, $style, 'N');
 					}
 				}
 

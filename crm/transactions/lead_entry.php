@@ -122,8 +122,19 @@ if (isset($_POST['Save'])) {
         if ($is_new) {
             $data['lead_ref']   = crm_next_lead_ref();
             $data['created_by'] = $_SESSION['wa_current_user']->user;
+            $saved_message = _('Lead has been created successfully.');
+            $assign_next = !$data['assigned_to'] && \Notrinos\Crm\LeadAssignment::automatic();
+            begin_transaction();
+            // The choice comes first in the transaction: an earlier read would hide a lead that another user just saved.
+            if ($assign_next) {
+                $data['assigned_to'] = \Notrinos\Crm\LeadAssignment::nextUser($data['sales_team_id']);
+                $assigned_user = $data['assigned_to'] ? \Notrinos\Crm\CrmLookups::userRealName($data['assigned_to']) : null;
+                $saved_message .= ' ' . ($assigned_user ? sprintf(_('It is assigned to %s.'), $assigned_user['real_name'])
+                    : _('No team member can take another lead, so it is not assigned.'));
+            }
             crm_leads_entity::create($data);
             $lead_id = db_insert_id();
+            commit_transaction();
             $_SESSION['crm_saved_lead_forms'][$lead_form] = $lead_id;
             $_SESSION['crm_saved_lead_forms'] = array_slice($_SESSION['crm_saved_lead_forms'], -50, null, true);
         } else {
@@ -145,7 +156,7 @@ if (isset($_POST['Save'])) {
 
         if ($is_new) {
             crm_forward_with_message($_SERVER['PHP_SELF'], 'LeadID=' . $lead_id . crm_sel_app_param(),
-                _('Lead has been created successfully.'));
+                $saved_message);
         }
     }
 }
@@ -202,6 +213,14 @@ if ($is_new) {
     echo crm_priority_badge($lead_data['priority']);
     if ($lead_data['probability'] > 0) {
         echo " &nbsp; <strong>" . _('Probability') . ":</strong> " . (int)$lead_data['probability'] . '%';
+    }
+    $scoring = \Notrinos\Crm\LeadScoring::enabled() ? new \Notrinos\Crm\LeadScoring() : null;
+    if ($scoring && ($lead_score = $scoring->score($lead_data))) {
+        $factor_names = \Notrinos\Crm\LeadScoring::factorNames();
+        $score_parts = array();
+        foreach ($lead_score['parts'] as $factor => $part)
+            $score_parts[] = $factor_names[$factor] . ' ' . $part;
+        echo " &nbsp; <strong>" . _('Score') . ":</strong> " . $lead_score['score'] . ' (' . implode(', ', $score_parts) . ')';
     }
     echo "</div>";
 }

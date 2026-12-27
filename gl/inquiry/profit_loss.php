@@ -193,7 +193,7 @@ function budget_amount_cell($amount, $na) {
 }
 
 /**
- * Achieved percentage cell: N/A whenever the budget side is not comparable.
+ * Achieved percentage cell: N/A whenever the budget side is not comparable or zero.
  *
  * @param float $actual Actual
  * @param float $budget Budget
@@ -201,10 +201,11 @@ function budget_amount_cell($amount, $na) {
  * @return void
  */
 function budget_achieved_cell($actual, $budget, $na) {
-	if ($na)
+	$achieved = $na ? null : dimension_budget_achieved($actual, $budget);
+	if ($achieved === null)
 		label_cell(_('N/A'), "align='right'");
 	else
-		amount_cell(dimension_budget_achieved($actual, $budget));
+		amount_cell($achieved);
 }
 
 function inquiry_controls() {

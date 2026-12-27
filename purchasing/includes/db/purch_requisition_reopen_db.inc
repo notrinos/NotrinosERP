@@ -316,7 +316,7 @@ function verify_purchase_requisition_core_completion($outcome, $draft, $actor, $
         } elseif (!verify_purch_requisition_reopen($snapshot, $permit['context'])) return false;
     } elseif ($permit['action'] === 'approve' && in_array($outcome, array('pending_next_level','pending_more_approvers'), true)) {
         if ($outcome === 'pending_next_level') {
-            if ((int)$row['current_level'] !== (int)$draft['current_level'] + 1) return false;
+            if ((int)$row['current_level'] !== get_next_approval_level($draft, $draft['current_level'], true)) return false;
             $allowed[] = 'current_level';
         }
         if (purch_requisition_reopen_source($identity, 'submitted', $permit['data']) !== $snapshot) return false;

@@ -15,11 +15,11 @@ final class RegulatedReceipts
      */
     public static function record($grn_no, $date, $supplier_id, $loc_code): void
     {
-        $drugs = get_company_pref('dscsa_enabled');
-        $food = get_company_pref('fsma204_enabled');
+        $drugs = ComplianceRules::apply('dscsa');
+        $food = ComplianceRules::apply('fsma204');
         if (!$drugs && !$food)
             return;
-        self::load();
+        RegulatedCorrections::load();
         if ($drugs)
             generate_dscsa_grn_transaction_info($grn_no, $date, $supplier_id);
         if (!$food)
@@ -42,44 +42,12 @@ final class RegulatedReceipts
     public static function reverse($grn_no): void
     {
         $no = (int)$grn_no;
-        $drugs = self::rows("SELECT * FROM ".TB_PREF."dscsa_transactions WHERE grn_id=".$no." AND transaction_type='sale' ORDER BY id");
-        $food = self::rows("SELECT * FROM ".TB_PREF."fsma_tracking_events WHERE event_type='receiving' AND reference_type='grn' AND reference_id=".$no." ORDER BY id");
-        if (!$drugs && !$food)
-            return;
-        self::load();
+        $drugs = RegulatedCorrections::rows("SELECT * FROM ".TB_PREF."dscsa_transactions WHERE grn_id=".$no." AND transaction_type='sale' ORDER BY id");
+        $food = RegulatedCorrections::rows("SELECT * FROM ".TB_PREF."fsma_tracking_events WHERE event_type='receiving' AND reference_type='grn' AND reference_id=".$no." ORDER BY id");
+        $note = _('Goods receipt voided.');
         foreach ($drugs as $row)
-            _create_dscsa_transaction('return', null, $no, $row['stock_id'], $row['serial_id'], $row['batch_id'], $row['ndc'], $row['serial_no'],
-                $row['lot_number'], $row['expiry_date'], $row['receiver_name'], $row['receiver_license'], $row['sender_name'], $row['sender_license'], date('Y-m-d'));
+            RegulatedCorrections::drug($row, 'return', $note);
         foreach ($food as $row)
-            add_fsma_tracking_event('receiving', $row['stock_id'], $row['batch_id'], $row['lot_code'], array(
-                'quantity' => -$row['quantity'],
-                'unit_of_measure' => $row['unit_of_measure'],
-                'reference_type' => 'grn',
-                'reference_id' => $no,
-                'trading_partner_type' => $row['trading_partner_type'],
-                'trading_partner_id' => $row['trading_partner_id'],
-                'trading_partner_name' => $row['trading_partner_name'],
-                'loc_code' => $row['loc_code'],
-                'location_description' => $row['location_description'],
-                'notes' => _('Goods receipt voided.'),
-            ));
-    }
-
-    /** All rows of a query. */
-    private static function rows($sql): array
-    {
-        $rows = array();
-        $result = db_query($sql, 'could not read the regulatory records of the receipt');
-        while ($row = db_fetch($result))
-            $rows[] = $row;
-        return $rows;
-    }
-
-    /** Load the writers of both record types. */
-    private static function load(): void
-    {
-        $inventory = dirname(__DIR__, 2).'/inventory/includes/';
-        foreach (array('db/regulatory_compliance_db', 'gs1_standards', 'regulatory_dscsa', 'regulatory_fsma204') as $file)
-            include_once $inventory.$file.'.inc';
+            RegulatedCorrections::food($row, -$row['quantity'], 'grn', $no, $note);
     }
 }

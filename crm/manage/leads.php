@@ -137,6 +137,9 @@ $th = array(
     _('Ref'), _('Title'), _('Company'), _('Contact'), _('Email'),
     _('Source'), _('Status'), _('Priority'), _('Assigned To'), _('Created'), '', '', ''
 );
+$scoring = \Notrinos\Crm\LeadScoring::enabled() ? new \Notrinos\Crm\LeadScoring() : null;
+if ($scoring)
+    array_splice($th, 8, 0, array(_('Score')));
 table_header($th);
 
 $k = 0;
@@ -153,6 +156,10 @@ while ($myrow = db_fetch($result)) {
     label_cell($myrow['source_name']);
     label_cell(crm_status_badge($myrow['lead_status']));
     label_cell(crm_priority_badge($myrow['priority']));
+    if ($scoring) {
+        $lead_score = $scoring->score($myrow);
+        label_cell($lead_score ? $lead_score['score'] : '-', "align='right'");
+    }
 
     // Get assigned user name
     if ($myrow['assigned_to']) {

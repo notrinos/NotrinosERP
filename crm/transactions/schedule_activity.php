@@ -39,6 +39,20 @@ $entity_type = isset($_GET['entity_type']) ? $_GET['entity_type'] : '';
 $entity_id   = isset($_GET['entity_id']) ? (int)$_GET['entity_id'] : 0;
 $activity_id = isset($_GET['activity_id']) ? (int)$_GET['activity_id'] : (isset($_GET['selected_id']) ? (int)$_GET['selected_id'] : 0);
 
+// The suggested next step of an activity that is done fills in a new activity.
+$follow_up_of = isset($_GET['follow_up_of']) ? (int)$_GET['follow_up_of'] : 0;
+$follow_up = $follow_up_of > 0 && !isset($_POST['subject']) ? get_crm_suggested_follow_up($follow_up_of) : null;
+if ($follow_up) {
+    $entity_type = $follow_up['entity_type'];
+    $entity_id = (int)$follow_up['entity_id'];
+    $_POST['follow_up_of'] = $follow_up_of;
+    $_POST['activity_type_id'] = $follow_up['activity_type_id'];
+    $_POST['subject'] = $follow_up['summary'];
+    $_POST['due_date'] = sql2date(substr($follow_up['date_scheduled'], 0, 10));
+    $_POST['due_time'] = substr($follow_up['date_scheduled'], 11, 5);
+    $_POST['assigned_to'] = $follow_up['assigned_to'];
+}
+
 if (!isset($_POST['entity_type']) && $entity_type !== '')
     $_POST['entity_type'] = $entity_type;
 if (!isset($_POST['entity_id']) && $entity_id > 0)
@@ -122,7 +136,13 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
         } else {
             $data['created_by'] = $_SESSION['wa_current_user']->user;
             $data['status'] = CRM_ACTIVITY_PLANNED;
-            crm_activities_entity::create($data);
+            begin_transaction();
+            if (crm_activities_entity::create($data)) {
+                $new_activity_id = db_insert_id();
+                if (get_crm_suggested_follow_up((int)get_post('follow_up_of')))
+                    crm_activities_entity::modify((int)get_post('follow_up_of'), array('next_activity_id' => $new_activity_id));
+            }
+            commit_transaction();
             display_notification(_('Activity has been scheduled.'));
         }
         $Mode = 'RESET';
@@ -138,7 +158,12 @@ if (isset($_POST['Complete']) && $selected_id != '') {
     complete_crm_activity($selected_id);
     commit_transaction();
     display_notification(_('Activity marked as done.'));
+    $follow_up = get_crm_suggested_follow_up($selected_id);
+    if ($follow_up)
+        hyperlink_params('schedule_activity.php', sprintf(_('Schedule the suggested follow-up %s for %s'), $follow_up['type_name'],
+            sql2date(substr($follow_up['date_scheduled'], 0, 10))), 'follow_up_of=' . (int)$selected_id . crm_sel_app_param());
     $Mode = 'RESET';
+    $Ajax->activate('_page_body');
 }
 
 if (isset($_POST['CancelActivity']) && $selected_id != '') {
@@ -147,6 +172,34 @@ if (isset($_POST['CancelActivity']) && $selected_id != '') {
     commit_transaction();
     display_notification(_('Activity cancelled.'));
     $Mode = 'RESET';
+    $Ajax->activate('_page_body');
+}
+
+//--------------------------------------------------------------------------
+// Start an activity plan
+//--------------------------------------------------------------------------
+
+if (isset($_POST['StartPlan'])) {
+    $plan_entity_type = get_post('entity_type');
+    $plan_entity_id = (int)get_post('entity_id');
+    if (!(int)get_post('plan_id')) {
+        display_error(_('Choose an activity plan.'));
+        set_focus('plan_id');
+    } elseif (!crm_activity_entity_exists($plan_entity_type, $plan_entity_id)) {
+        display_error(_('Enter the lead or customer for the plan under Linked Entity.'));
+        set_focus('entity_id');
+    } else {
+        $planned = launch_crm_activity_plan((int)get_post('plan_id'), $plan_entity_type, $plan_entity_id,
+            (int)get_post('assigned_to') ?: null, $_SESSION['wa_current_user']->user);
+        if ($planned) {
+            display_notification(sprintf(_('The plan has scheduled %d activities.'), count($planned)));
+            $_POST['plan_id'] = '';
+        } else
+            display_error(_('The plan is inactive or has no steps. Nothing was scheduled.'));
+    }
+    $entity_type = $plan_entity_type;
+    $entity_id = $plan_entity_id;
+    $Ajax->activate('_page_body');
 }
 
 //--------------------------------------------------------------------------
@@ -166,6 +219,7 @@ if ($Mode == 'Delete') {
 if ($Mode == 'RESET') {
     $selected_id = '';
     $_POST['selected_id'] = '';
+    unset($_POST['follow_up_of']);
     $_POST['activity_type_id'] = 0;
     $_POST['entity_type'] = $entity_type;
     $_POST['entity_id'] = $entity_id;
@@ -252,8 +306,25 @@ text_row(_('Entity ID:'), 'entity_id', null, 10, 10);
 end_outer_table(1);
 
 // -- Buttons -------------------------------------------------------------
+if (get_post('follow_up_of'))
+    hidden('follow_up_of', (int)get_post('follow_up_of'));
 submit_add_or_update_center($selected_id == '', '', 'both');
 br();
+
+// -- Activity plan ---------------------------------------------------------
+$plan_options = array('' => _('-- Select Plan --'));
+$plans = get_crm_startable_activity_plans();
+while ($plan = db_fetch($plans))
+    $plan_options[$plan['id']] = sprintf(_('%s (%d steps)'), $plan['plan_name'], $plan['steps']);
+if ($selected_id == '' && count($plan_options) > 1) {
+    display_heading(_('Start an Activity Plan'));
+    start_table(TABLESTYLE2);
+    array_selector_row(_('Activity Plan:'), 'plan_id', null, $plan_options);
+    end_table();
+    display_note(_('Schedules every step of the plan for the linked lead or customer, counted from today. Steps without a fixed user go to Assigned To.'), 0, 1);
+    submit_center('StartPlan', _('Start Plan'), true, '', true);
+    br();
+}
 
 if ($selected_id != '') {
     echo "<center>";

@@ -138,26 +138,27 @@ else {
 	text_row_ex(_('Decision note:'), 'decision_note', 40, 200, '', get_post('decision_note', ''));
 	start_table(TABLESTYLE);
 	table_header(array(_('Version'), _('Effective from'), _('Parent postings'), _('Members'), _('State'), _('Commentary'), ''));
-	foreach ($versions as $version) {
+	// $version is the release number that the page footer shows.
+	foreach ($versions as $structure_version) {
 		start_row();
-		label_cell('#'.$version['version_id'].' v'.$version['version_no'].((int)$version['retroactive'] ? ' ('._('retroactive').')' : ''));
-		label_cell(sql2date($version['effective_from']));
-		label_cell($version['parent_policy'] === 'leaf_only' ? _('Leaves only (exceptions reported)') : _('Allowed'));
-		label_cell($version['member_count'], "align='right'");
-		label_cell($version['status']);
-		label_cell(htmlspecialchars($version['commentary']));
+		label_cell('#'.$structure_version['version_id'].' v'.$structure_version['version_no'].((int)$structure_version['retroactive'] ? ' ('._('retroactive').')' : ''));
+		label_cell(sql2date($structure_version['effective_from']));
+		label_cell($structure_version['parent_policy'] === 'leaf_only' ? _('Leaves only (exceptions reported)') : _('Allowed'));
+		label_cell($structure_version['member_count'], "align='right'");
+		label_cell($structure_version['status']);
+		label_cell(htmlspecialchars($structure_version['commentary']));
 		echo '<td>';
-		if ($version['status'] === 'pending') {
-			submit('ApproveHierarchy'.$version['version_id'], _('Approve'), true, _('Independent checker approval'), false);
-			submit('RejectHierarchy'.$version['version_id'], _('Reject'), true, _('Reject this structure'), false);
+		if ($structure_version['status'] === 'pending') {
+			submit('ApproveHierarchy'.$structure_version['version_id'], _('Approve'), true, _('Independent checker approval'), false);
+			submit('RejectHierarchy'.$structure_version['version_id'], _('Reject'), true, _('Reject this structure'), false);
 		}
 		echo '</td>';
 		end_row();
 	}
 	end_table(1);
-	foreach ($versions as $version)
-		if ($version['status'] === 'pending')
-			dimension_hier_page_show_changes($version, $names);
+	foreach ($versions as $structure_version)
+		if ($structure_version['status'] === 'pending')
+			dimension_hier_page_show_changes($structure_version, $names);
 }
 
 display_heading(_('Part 2 - propose a structure'));

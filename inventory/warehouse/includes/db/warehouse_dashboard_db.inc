@@ -221,8 +221,8 @@ function get_dashboard_alert_counts($warehouse_loc_code = '') {
 	// Expiring soon (within 30 days)
 	$sql = "SELECT COUNT(*) FROM " . TB_PREF . "stock_batches
 		WHERE status = 'active' AND inactive = 0
-		AND expiry_date IS NOT NULL AND expiry_date >= CURDATE()
-		AND expiry_date <= DATE_ADD(CURDATE(), INTERVAL 30 DAY)" . $held_here;
+		AND expiry_date IS NOT NULL AND expiry_date >= '" . date('Y-m-d') . "'
+		AND expiry_date <= DATE_ADD('" . date('Y-m-d') . "', INTERVAL 30 DAY)" . $held_here;
 	$result = db_query($sql, 'alert count');
 	$row = db_fetch_row($result);
 	$alerts['expiring_soon'] = (int)$row[0];
@@ -230,7 +230,7 @@ function get_dashboard_alert_counts($warehouse_loc_code = '') {
 	// Expired but still active
 	$sql = "SELECT COUNT(*) FROM " . TB_PREF . "stock_batches
 		WHERE status = 'active' AND inactive = 0
-		AND expiry_date IS NOT NULL AND expiry_date < CURDATE()" . $held_here;
+		AND expiry_date IS NOT NULL AND expiry_date < '" . date('Y-m-d') . "'" . $held_here;
 	$result = db_query($sql, 'alert count');
 	$row = db_fetch_row($result);
 	$alerts['expired'] = (int)$row[0];

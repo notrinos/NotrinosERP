@@ -52,6 +52,7 @@ if (isset($_POST['print_labels'])) {
 	$barcode_type = get_post('barcode_type_label', get_default_barcode_format());
 	$label_size = get_post('label_size', 'medium');
 	$labels = array();
+	$label_errors = array();
 
 	if ($label_type === 'item') {
 		$stock_id = get_post('stock_id');
@@ -121,6 +122,22 @@ if (isset($_POST['print_labels'])) {
 				);
 			}
 		}
+	} elseif ($label_type === 'udi' && \Notrinos\Inventory\ComplianceRules::apply('udi')) {
+		if ($barcode_type !== 'QRCODE')
+			$barcode_type = 'GS1-128';
+		$copies = max(1, min(100, (int)get_post('label_copies', 1)));
+		foreach ($_POST as $key => $val) {
+			if (!$val || !preg_match('/^sel_(serial|batch)_(\d+)$/', $key, $unit))
+				continue;
+			$lbl = \Notrinos\Inventory\DeviceRegister::label($unit[1], (int)$unit[2]);
+			if (!isset($lbl['error']) && $barcode_type === 'GS1-128' && !is_gs1_code_readable($lbl['code'], $label_size))
+				$lbl = array('error' => sprintf(_('GS1-128 is too fine to scan on this label size: %s. Choose a larger label or QR Code.'), $lbl['subtitle']));
+			if (isset($lbl['error']))
+				$label_errors[] = $lbl['error'];
+			else
+				for ($i = 0; $i < $copies; $i++)
+					$labels[] = $lbl;
+		}
 	} elseif ($label_type === 'custom') {
 		$custom_code = get_post('custom_code', '');
 		$custom_title = get_post('custom_title', '');
@@ -141,7 +158,10 @@ if (isset($_POST['print_labels'])) {
 	$refused = array_filter($labels, function ($label) use ($barcode_type) {
 		return !can_encode_barcode(html_entity_decode($label['code'], ENT_QUOTES, 'UTF-8'), $barcode_type);
 	});
-	if (!$labels)
+	if ($label_errors)
+		foreach (array_unique($label_errors) as $label_error)
+			display_error($label_error);
+	elseif (!$labels)
 		display_error(_('No label data available. Please select items to print.'));
 	elseif ($refused)
 		display_error(sprintf(_('The chosen barcode format cannot hold "%s". Choose another format, such as Code 128.'), reset($refused)['code']));
@@ -163,7 +183,7 @@ if (isset($_POST['preview_barcode'])) {
 }
 
 // Every label source has its own fields.
-if (list_updated('label_source'))
+if (list_updated('label_source') || list_updated('udi_label_item') || isset($_POST['udi_label_filter']))
 	$Ajax->activate('_page_body');
 
 //-------------------------------------------------------------------------------------
@@ -249,6 +269,8 @@ $label_sources = array(
 	'gs1'    => _('GS1 Composite'),
 	'custom' => _('Custom Code'),
 );
+if (\Notrinos\Inventory\ComplianceRules::apply('udi'))
+	$label_sources['udi'] = _('UDI (Medical Device)');
 array_selector_row(_('Label Source:'), 'label_source', get_post('label_source', 'item'), $label_sources,
 	array('select_submit' => true));
 
@@ -384,6 +406,38 @@ if ($label_source === 'item') {
 		echo display_barcode_image($gs1_preview, 'GS1-128', 500, 80);
 		echo '</div>';
 	}
+
+} elseif ($label_source === 'udi' && isset($label_sources['udi'])) {
+	$devices = \Notrinos\Inventory\DeviceRegister::items();
+	if (!get_post('udi_label_item') || !isset($devices[get_post('udi_label_item')]))
+		$_POST['udi_label_item'] = (string)key($devices);
+	if ($devices) {
+		start_table(TABLESTYLE2);
+		array_selector_row(_('Device:'), 'udi_label_item', null, $devices, array('select_submit' => true));
+		text_row(_('Serial or lot number contains:'), 'udi_label_search', null, 25, 100);
+		small_amount_row(_('Number of Copies:'), 'label_copies', get_post('label_copies', 1), null, null, 0);
+		end_table();
+		submit_center('udi_label_filter', _('Search'), true, '', 'default');
+		br();
+	}
+	$units = $devices ? \Notrinos\Inventory\DeviceRegister::units(get_post('udi_label_item'), get_post('udi_label_search')) : array();
+	if ($units) {
+		start_table(TABLESTYLE);
+		table_header(array('', _('Serial Number'), _('Lot Number'), _('Expiry Date')));
+		$k = 0;
+		foreach ($units as $unit) {
+			$name = 'sel_' . $unit['kind'] . '_' . (int)$unit['id'];
+			alt_table_row_color($k);
+			label_cell('<input type="checkbox" name="' . $name . '" value="1"' . (get_post($name) ? ' checked' : '') . '>');
+			label_cell($unit['serial_no'] !== '' ? $unit['serial_no'] : '-');
+			label_cell($unit['batch_no'] ? $unit['batch_no'] : '-');
+			label_cell($unit['expiry'] && $unit['expiry'] !== '0000-00-00' ? sql2date($unit['expiry']) : '-');
+			echo '</tr>';
+		}
+		end_table();
+		display_note(sprintf(_('The newest %d in stock are shown. The label uses GS1-128, or QR Code when you choose it.'), \Notrinos\Inventory\DeviceRegister::LIMIT), 1);
+	} else
+		display_note($devices ? _('No serial number or lot in stock was found.') : _('No item has a UDI registration yet.'));
 
 } elseif ($label_source === 'custom') {
 	start_table(TABLESTYLE2);

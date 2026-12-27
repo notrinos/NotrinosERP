@@ -93,6 +93,9 @@ while ($row = db_fetch_assoc($result)) {
             _('Create the approved payroll financial effects exactly once.'),
             true
         );
+        submit_js_confirm('Post'.(int)$row['period_id'], _(
+            'Post this approved payroll period? This creates GL, loan, and leave effects and cannot be undone without a linked reversal.'
+        ));
     } else {
         submit_cells(
             'Verify'.(int)$row['period_id'],
@@ -104,9 +107,6 @@ while ($row = db_fetch_assoc($result)) {
     end_row();
 }
 end_table(1);
-submit_js_confirm('Post', _(
-    'Post this approved payroll period? This creates GL, loan, and leave effects and cannot be undone without a linked reversal.'
-));
 end_form();
 
 end_page();

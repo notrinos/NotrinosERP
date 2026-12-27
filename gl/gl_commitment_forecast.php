@@ -204,19 +204,20 @@ if ($fiscal_year) {
 		text_row_ex(_('Decision note:'), 'decision_note', 40, 200, '', get_post('decision_note', ''));
 		start_table(TABLESTYLE);
 		table_header(array(_('Version'), _('Kind'), _('As of'), _('Lines'), _('Total estimate'), _('State'), _('Commentary'), ''));
-		foreach ($versions as $version) {
+		// $version is the release number that the page footer shows.
+		foreach ($versions as $forecast_version) {
 			start_row();
-			label_cell('#'.$version['version_id'].' v'.$version['version_no']);
-			label_cell($version['version_kind']);
-			label_cell(sql2date($version['as_of_date']));
-			label_cell($version['line_count'], "align='right'");
-			amount_cell($version['total_amount']);
-			label_cell($version['status']);
-			label_cell(htmlspecialchars($version['commentary']));
+			label_cell('#'.$forecast_version['version_id'].' v'.$forecast_version['version_no']);
+			label_cell($forecast_version['version_kind']);
+			label_cell(sql2date($forecast_version['as_of_date']));
+			label_cell($forecast_version['line_count'], "align='right'");
+			amount_cell($forecast_version['total_amount']);
+			label_cell($forecast_version['status']);
+			label_cell(htmlspecialchars($forecast_version['commentary']));
 			echo '<td>';
-			if ($version['status'] === 'pending') {
-				submit('ApproveForecast'.$version['version_id'], _('Approve'), true, _('Independent checker approval'), false);
-				submit('RejectForecast'.$version['version_id'], _('Reject'), true, _('Reject this forecast'), false);
+			if ($forecast_version['status'] === 'pending') {
+				submit('ApproveForecast'.$forecast_version['version_id'], _('Approve'), true, _('Independent checker approval'), false);
+				submit('RejectForecast'.$forecast_version['version_id'], _('Reject'), true, _('Reject this forecast'), false);
 			}
 			echo '</td>';
 			end_row();

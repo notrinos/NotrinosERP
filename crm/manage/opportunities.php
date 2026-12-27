@@ -28,6 +28,10 @@ include_crm_files();
 
 page(_($help_context = 'CRM Opportunities'));
 
+$stale_closed = \Notrinos\Crm\StaleOpportunities::closeDue();
+if ($stale_closed)
+    display_notification(sprintf(_('Opportunities closed as lost because nobody worked on them: %d.'), $stale_closed));
+
 //--------------------------------------------------------------------------
 // Filter form
 //--------------------------------------------------------------------------

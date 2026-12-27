@@ -529,6 +529,8 @@ function add_supp_invoice(&$supp_trans, $options = array()) {
 		else
 			purchasing_receipt_record_line($entered_grn, $trans_type, $invoice_id, $line_no, $grn_detail_id, $classification_plan);
 	} /* end of GRN postings */
+	if ($trans_type == ST_SUPPCREDIT)
+		\Notrinos\Inventory\RegulatedCorrections::returnToSupplier(ST_SUPPCREDIT, $invoice_id);
 
 	/*Post a balance post if $total != 0 */
 	add_gl_balance($trans_type, $invoice_id, $date_, -$total, PT_SUPPLIER, $supp_trans->supplier_id); // ??
@@ -788,8 +790,10 @@ function void_supp_invoice($type, $type_no) {
 		}
 	}
 
-	if ($type == ST_SUPPCREDIT) // void the credits in stock moves
-		void_stock_move($type, $type_no); 
+	if ($type == ST_SUPPCREDIT) { // void the credits in stock moves
+		void_stock_move($type, $type_no);
+		\Notrinos\Inventory\RegulatedCorrections::supplierCreditVoided($type_no);
+	}
 	void_supp_invoice_items($type, $type_no);
 	void_trans_tax_details($type, $type_no);
 

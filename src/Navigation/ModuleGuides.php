@@ -548,7 +548,7 @@ final class ModuleGuides
                         _('Enter the statement date and leave the field, then type the ending balance. Each tick is saved at once. Difference must be 0.00. Reconcile All also ticks uncleared items.')],
                 ] : []),
                 ...($english && self::menuProfileShows('standard') ? [
-                    [_('Revenue / Costs Accruals'), 'gl/accruals.php', 'SA_ACCRUALS',
+                    [_('Revenue / Cost Accruals'), 'gl/accruals.php', 'SA_ACCRUALS',
                         _('Choose Show GL Rows first. Process Accruals posts every period at once, so each period date needs an open fiscal year.')],
                     [_('Revaluation of Currency Accounts'), 'gl/manage/revaluate_currencies.php', 'SA_EXCHANGERATE',
                         _('Check the month-end rate in Exchange Rates first. Edit the row if one already exists for that date.')],

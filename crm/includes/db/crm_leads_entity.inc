@@ -390,14 +390,14 @@ class crm_leads_entity extends Entity {
 	}
 
 	/**
-	 * Move an opportunity to a different pipeline stage and update probability.
+	 * Move an opportunity to a different pipeline stage and update probability. A lost one is open again.
 	 *
 	 * @param int $lead_id
 	 * @param int $stage_id
 	 * @return bool
 	 */
 	public static function update_stage($lead_id, $stage_id) {
-		$sql = "SELECT probability FROM " . TB_PREF . "crm_sales_stages
+		$sql = "SELECT name, probability FROM " . TB_PREF . "crm_sales_stages
 				WHERE id = " . db_escape($stage_id);
 		$res = db_query($sql, "Could not get stage probability");
 		$stage = db_fetch($res);
@@ -405,6 +405,10 @@ class crm_leads_entity extends Entity {
 		$data = array('stage_id' => $stage_id);
 		if ($stage) {
 			$data['probability'] = $stage['probability'];
+			$lead = self::find($lead_id);
+			if ($lead && $lead['lead_status'] === CRM_LEAD_LOST && !in_array($stage['name'], array('Won', 'Lost'), true))
+				$data += array('lead_status' => CRM_LEAD_QUALIFIED, 'date_lost' => null, 'date_converted' => null,
+					'lost_reason_id' => null, 'lost_notes' => null);
 		}
 		return self::modify($lead_id, $data);
 	}

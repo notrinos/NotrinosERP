@@ -207,12 +207,13 @@ function combo_input($name, $selected_id, $sql, $valfield, $namefield, $options=
 			$descr_text_raw = trim((string)$descr);
 			$data_descr_raw = trim((string)$data_descr);
 			$value_attr = htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
-			$descr_text = htmlspecialchars((string)$descr, ENT_QUOTES, 'UTF-8');
+			// Stored names already carry HTML codes. Encoding them once more would show A &amp; B instead of A & B.
+			$descr_text = htmlspecialchars((string)$descr, ENT_QUOTES, 'UTF-8', false);
 			$sel = '';
             if (!isset($opts['employee_selector_token']) && isset($_POST[$search_button]) && $txt_match !== ''
 				&& ($txt_match === $value_text
-					|| $txt_match === $descr_text_raw
-					|| $txt_match === $data_descr_raw))
+					|| in_array($txt_match, array($descr_text_raw, $data_descr_raw, html_entity_decode($descr_text_raw, ENT_QUOTES, 'UTF-8'),
+						html_entity_decode($data_descr_raw, ENT_QUOTES, 'UTF-8')), true)))
 				$selected_id[] = $value_text;
 
 			if (in_array((string)$value, $selected_id, true)) {
@@ -235,14 +236,14 @@ function combo_input($name, $selected_id, $sql, $valfield, $namefield, $options=
 				if ($opts['category'] !== false && $cat != $lastcat) {
 					if ($lastcat!==null)
 						$selector .= '</optgroup>';
-					$selector .= "<optgroup label='".htmlspecialchars((string)$cat, ENT_QUOTES, 'UTF-8')."'>\n";
+					$selector .= "<optgroup label='".htmlspecialchars((string)$cat, ENT_QUOTES, 'UTF-8', false)."'>\n";
 					$lastcat = $cat;
 				}
 				$selector .= "<option ".$sel.' '.$optclass." value='".$value_attr."'>".$descr_text."</option>\n";
 			}
 
 			// Data list entry - use data_format if set, otherwise regular format
-			$data_options .= "<option value='".$value_attr."'>".htmlspecialchars((string)$data_descr, ENT_QUOTES, 'UTF-8')."</option>\n";
+			$data_options .= "<option value='".$value_attr."'>".htmlspecialchars((string)$data_descr, ENT_QUOTES, 'UTF-8', false)."</option>\n";
 		}
 		if ($lastcat!==null)
 			$selector .= '</optgroup>';
@@ -255,7 +256,7 @@ function combo_input($name, $selected_id, $sql, $valfield, $namefield, $options=
 		$first_opt = $spec_option;
 		$sel = $found===false ? 'selected' : '';
 		$optclass = @$contact_row['inactive'] ? "class='inactive'" : '';
-		$selector = "<option ".$sel." value='".htmlspecialchars((string)$first_id, ENT_QUOTES, 'UTF-8')."'>".htmlspecialchars((string)$first_opt, ENT_QUOTES, 'UTF-8')."</option>\n".$selector;
+		$selector = "<option ".$sel." value='".htmlspecialchars((string)$first_id, ENT_QUOTES, 'UTF-8')."'>".htmlspecialchars((string)$first_opt, ENT_QUOTES, 'UTF-8', false)."</option>\n".$selector;
 	}
 
 	if ($found===false)
@@ -1640,6 +1641,14 @@ function workcenter_list_cells($label, $name, $selected_id=null, $all_option=fal
 }
 
 function workcenter_list_row($label, $name, $selected_id=null, $all_option=false) {
+	if (ui_current_table_mode() != 'table') {
+		echo "<div class='form-group'>";
+		echo form_field_label($label, $name, "class='form-label'");
+		echo "<div class='form-control-wrap'>";
+		echo workcenter_list($name, $selected_id, $all_option);
+		echo "</div></div>\n";
+		return;
+	}
 	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>";
 	workcenter_list_cells(null, $name, $selected_id, $all_option);
 	echo "</tr>\n";
@@ -1951,6 +1960,14 @@ function yesno_list_cells($label, $name, $selected_id=null, $name_yes='', $name_
 }
 
 function yesno_list_row($label, $name, $selected_id=null, $name_yes='', $name_no='', $submit_on_change=false) {
+	if (ui_current_table_mode() != 'table') {
+		echo "<div class='form-group'>";
+		echo form_field_label($label, $name, "class='form-label'");
+		echo "<div class='form-control-wrap'>";
+		echo yesno_list($name, $selected_id, $name_yes, $name_no, $submit_on_change);
+		echo "</div></div>\n";
+		return;
+	}
 	echo "<tr><td class='label'>".form_field_label($label, $name)."</td>";
 	yesno_list_cells(null, $name, $selected_id, $name_yes, $name_no, $submit_on_change);
 	echo "</tr>\n";

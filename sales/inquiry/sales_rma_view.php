@@ -103,8 +103,9 @@ customer_list_cells(null, 'filter_customer', $filter_customer, true, true);
 
 $status_options = array('' => _('All Statuses')) + $statuses;
 echo '<td>' .array_selector('filter_status', $filter_status, $status_options).'</td>';
-date_cells(_('From:'), 'filter_date_from', $filter_date_from, null, -30);
-date_cells(_('To:'), 'filter_date_to', $filter_date_to, null, 0);
+// An empty date does not limit the list, so it stays empty.
+date_cells(_('From:'), 'filter_date_from', '', null, 0, 0, 1001);
+date_cells(_('To:'), 'filter_date_to', '', null, 0, 0, 1001);
 submit_cells('filter_btn', _('Apply Filter'), '', _('Filter RMAs'), false);
 end_row();
 end_table(1);

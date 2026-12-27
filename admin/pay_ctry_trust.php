@@ -34,12 +34,32 @@ if ($action!=='') {
     elseif ($action==='revoke_key') $result=pay_ctry_001_revoke_trust_key((int)$_POST['trust_key_id'],trim((string)$_POST['reason_code']),trim((string)$_POST['reason_text']),!empty($_POST['compromised']),$error);
     elseif ($action==='revoke_publisher') $result=pay_ctry_001_revoke_publisher((int)$_POST['publisher_id'],trim((string)$_POST['reason_code']),trim((string)$_POST['reason_text']),$error);
     else $error='unknown_trust_action';
-    if ($result===false && $error!==null) display_error(_('Trust mutation rejected: ').(string)$error); elseif ($result!==false) display_notification(_('Immutable country-pack trust evidence was recorded.'));
+    if ($result===false && $error!==null) display_error(_('Trust mutation rejected: ').(string)$error); elseif ($result!==false) {
+        display_notification(_('Immutable country-pack trust evidence was recorded.'));
+        $new_id_labels=array('publisher'=>array('publisher_id',_('New Publisher ID: %d')),'signer'=>array('signer_id',_('New Signer ID: %d')),
+            'key'=>array('trust_key_id',_('New Trust-key ID: %d')));
+        if (isset($new_id_labels[$action])) display_notification(sprintf($new_id_labels[$action][1],$result[$new_id_labels[$action][0]]));
+    }
 }
 function pay_ctry_001_trust_form_open($action){start_form();hidden('_token',ensure_csrf_token());hidden('trust_action',$action);hidden('action_nonce',pay_ctry_001_issue_action_nonce('trust_'.$action));start_table(TABLESTYLE2);}
 function pay_ctry_001_trust_form_close($label){password_row(_('Current password (step-up):'),'current_password',null);end_table(1);submit_center('trust_submit',$label);end_form();}
 
 echo '<p>'._('Trust administration is independent from country-pack installation. Store public keys only; private signing keys must never be imported into ERP.').'</p>';
+$records=pay_ctry_001_trust_records($error);
+if (!empty($records)) {
+    display_heading(_('Saved publishers, signers and keys'));
+    start_table(TABLESTYLE);
+    table_header(array(_('Publisher ID'),_('Publisher code'),_('Signer ID'),_('Signer code'),_('Trust-key ID'),_('Key ID'),_('Status')));
+    $k=0;
+    foreach ($records as $record) {
+        alt_table_row_color($k);
+        foreach (array('publisher_id','publisher_code','signer_id','signer_code','trust_key_id','key_id') as $field)
+            label_cell($record[$field]===null?'-':htmlspecialchars((string)$record[$field],ENT_QUOTES,'UTF-8',false));
+        label_cell($record['publisher_revoked']?_('Publisher revoked'):($record['key_revoked']?_('Key revoked'):_('Active')));
+        end_row();
+    }
+    end_table(1);
+}
 pay_ctry_001_trust_form_open('publisher');text_row_ex(_('Publisher code:'),'publisher_code',40,64);text_row_ex(_('Display name:'),'display_name',60,160);text_row_ex(_('Valid from (UTC, ISO-8601):'),'valid_from',24,32);text_row_ex(_('Valid to (optional UTC):'),'valid_to',24,32);pay_ctry_001_trust_form_close(_('Create publisher'));
 pay_ctry_001_trust_form_open('signer');text_row_ex(_('Publisher ID:'),'publisher_id',12,20);text_row_ex(_('Signer code:'),'signer_code',40,64);text_row_ex(_('Display name:'),'display_name',60,160);pay_ctry_001_trust_form_close(_('Create signer'));
 pay_ctry_001_trust_form_open('key');

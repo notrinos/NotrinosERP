@@ -169,7 +169,7 @@ function verify_requisition_purchase_order_completion($outcome, $draft, $actor, 
             }
         } elseif ($state['action'] === 'approve' && in_array($outcome, array('pending_next_level','pending_more_approvers'), true)) {
             if ($outcome === 'pending_next_level') {
-                if ((int)$row['current_level'] !== (int)$draft['current_level'] + 1) return false;
+                if ((int)$row['current_level'] !== get_next_approval_level($draft, $draft['current_level'], true)) return false;
                 $allowed[] = 'current_level';
             }
         } else return false;

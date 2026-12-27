@@ -596,9 +596,14 @@ text_row_ex(_('UDI Issuing Agency:'), 'udi_issuing_agency', 20, 10);
 
 table_section(2);
 table_section_title(_('Regulatory Compliance Controls'));
-check_row(_('Enable FMDA Compliance:'), 'fmda_enabled', $_POST['fmda_enabled']);
-text_row_ex(_('FMDA Company License:'), 'fmda_company_license', 30, 50);
-text_row_ex(_('FMDA Authority Reference:'), 'fmda_authority_reference', 30, 50);
+check_row(_('Enable FMD Compliance:'), 'fmda_enabled', $_POST['fmda_enabled']);
+text_row_ex(_('FMD Company License:'), 'fmda_company_license', 30, 50);
+text_row_ex(_('FMD Authority Reference:'), 'fmda_authority_reference', 30, 50);
+require_once $path_to_root.'/inventory/includes/db/regulatory_compliance_db.inc';
+$sleeping_rules_note = \Notrinos\Inventory\ComplianceRules::sleepingNote($_POST);
+if ($sleeping_rules_note !== '')
+	label_row(null, $sleeping_rules_note, '', 'colspan=2');
+label_row(null, get_unused_regulatory_switches_note(), '', 'colspan=2');
 label_row(_('Detailed regulatory setup:'), "<a href='$path_to_root/inventory/manage/regulatory_compliance.php?sel_app=stock'>"._('Regulatory Compliance')."</a>");
 
 end_outer_table(1);

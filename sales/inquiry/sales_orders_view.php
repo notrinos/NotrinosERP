@@ -38,6 +38,10 @@ elseif (isset($_GET['type']) && $_GET['type'] == ST_SALESQUOTE)
 else
 	$trans_type = ST_SALESORDER;
 
+// The delivery and invoice modes list sales orders. Quotations need the right to view sales.
+if ($page_security != 'SA_SALESTRANSVIEW')
+	$_POST['type'] = $trans_type = ST_SALESORDER;
+
 if ($trans_type == ST_SALESORDER) {
 	if (isset($_GET['OutstandingOnly']) && ($_GET['OutstandingOnly'] == true)) {
 		$_POST['order_view_mode'] = 'OutstandingOnly';

@@ -82,8 +82,9 @@ if ($Mode == 'Delete') {
 //--------------------------------------------------------------------------
 if (isset($_POST['AddMember']) && !empty($_POST['new_member_id']) && !empty($_POST['editing_team_id'])) {
     crm_sales_teams_entity::add_member($_POST['editing_team_id'], $_POST['new_member_id'],
-        (int)$_POST['member_max_leads']);
-    display_notification(_('Team member added.'));
+        (int)$_POST['member_max_leads'], check_value('member_skip_auto_assign'));
+    unset($_POST['new_member_id'], $_POST['member_max_leads'], $_POST['member_skip_auto_assign']);
+    display_notification(_('Team member saved.'));
 }
 
 foreach ($_POST as $key => $val) {
@@ -213,10 +214,11 @@ if (!empty($_POST['editing_team_id'])) {
 
     // Add member form
     start_table(TABLESTYLE2);
-    label_row(_('Add User:'), combo_input('new_member_id', '', $user_sql,
-        'id', 'real_name', array('spec_option' => _('-- Select User --'), 'spec_id' => '')));
+    crm_active_user_list_row(_('Add User:'), 'new_member_id', _('-- Select User --'));
     text_row_ex(_('Max Leads (30 days):'), 'member_max_leads', 10, 10, null, '30');
+    check_row(_('Skip Auto-Assign:'), 'member_skip_auto_assign', null);
     end_table(1);
+    display_note(_('Add a user again to change the limit or the automatic assignment.'), 0, 1);
     submit_center('AddMember', _('Add Member'), true, '', 'default');
 }
 

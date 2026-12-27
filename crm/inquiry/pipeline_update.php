@@ -30,6 +30,7 @@ include_once($path_to_root . '/crm/includes/crm_constants.inc');
 include_once($path_to_root . '/crm/includes/db/crm_settings_db.inc');
 include_once($path_to_root . '/crm/includes/db/crm_leads_entity.inc');
 include_once($path_to_root . '/crm/includes/db/crm_sales_stages_entity.inc');
+include_once($path_to_root . '/crm/includes/db/crm_communication_db.inc');
 
 $lead_id  = isset($_POST['lead_id'])  ? (int)$_POST['lead_id']  : 0;
 $stage_id = isset($_POST['stage_id']) ? (int)$_POST['stage_id'] : 0;
@@ -51,7 +52,10 @@ if (!$stage || !$stage['active']) {
 if (!begin_transaction()) {
     crm_ajax_response(array('error' => 'Could not start pipeline update'), 500);
 }
-if (!crm_leads_entity::update_stage($lead_id, $stage_id) || !commit_transaction()) {
+$stage_saved = crm_leads_entity::update_stage($lead_id, $stage_id);
+if ($stage_saved)
+    \Notrinos\Crm\StaleOpportunities::recordChange($lead_id, sprintf(_('Stage changed to %s'), $stage['name']));
+if (!$stage_saved || !commit_transaction()) {
     cancel_transaction();
     crm_ajax_response(array('error' => 'Could not update pipeline stage'), 500);
 }

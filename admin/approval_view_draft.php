@@ -163,17 +163,26 @@ if (is_array($snapshot_review) && $snapshot_review['state'] !== 'not_governed'
 }
 
 // --- Section 2: Approval Progress Bar ---
-$max_level = get_max_approval_level($draft['workflow_id']);
-if ($max_level > 0) {
+$level_rows = array();
+$levels = get_approval_levels_with_roles($draft['workflow_id']);
+while ($levels && ($level = db_fetch($levels)))
+	$level_rows[(int)$level['level']] = $level;
+$level_steps = array('approve' => array(), 'escalate' => array());
+$level_history = get_approval_history($draft_id);
+while ($level_history && ($step = db_fetch($level_history)))
+	if (isset($level_steps[$step['action_type']]))
+		$level_steps[$step['action_type']][] = (int)$step['level'];
+$level_states = approval_level_states($draft, array_keys($level_rows), $level_steps['approve'], $level_steps['escalate']);
+$applicable_levels = get_applicable_approval_levels($draft);
+foreach ($level_states as $level_no => $level_state)
+	if ($level_state === 'waiting' && !in_array($level_no, $applicable_levels, true))
+		$level_states[$level_no] = 'skipped'; // Its conditions do not match this request.
+if ($level_states) {
 	echo "<h3 style='margin:16px 0 8px 0;'>"
 		. default_theme_icon('list-check')
 		. _('Approval Progress') . "</h3>\n";
 
-	// A level that covers the amount finishes the request; the levels after it were not needed.
-	if ((int)$draft['status'] === APPROVAL_STATUS_APPROVED
-		&& approval_level_covers_amount($draft['workflow_id'], $draft['current_level'], $draft['amount']))
-		$max_level = min($max_level, (int)$draft['current_level']);
-	display_approval_progress_bar($draft, $max_level);
+	display_approval_progress_bar($level_states);
 }
 
 // --- Section 2b: Escalation Status ---
@@ -194,7 +203,8 @@ if ((int)$draft['status'] === APPROVAL_STATUS_PENDING) {
 		} elseif ($escalation_status['status'] === 'overdue') {
 			$esc_color = '#dc3545';
 			$esc_icon = 'x-circle';
-			$esc_label = sprintf(_('Overdue — Past escalation deadline by %d day(s)'), abs($escalation_status['days_remaining']));
+			$esc_label = $escalation_status['days_overdue'] > 0
+				? sprintf(_('Overdue — Past escalation deadline by %d day(s)'), $escalation_status['days_overdue']) : approval_overdue_text(0);
 		} elseif ($escalation_status['status'] === 'no_escalation') {
 			$esc_color = '#6c757d';
 			$esc_icon = 'minus-circle';
@@ -246,8 +256,7 @@ echo "<h3 style='margin:16px 0 8px 0;'>"
 	. default_theme_icon('layers')
 	. _('Workflow Levels') . "</h3>\n";
 
-$levels = get_approval_levels_with_roles($draft['workflow_id']);
-if ($levels && db_num_rows($levels) > 0) {
+if ($level_rows) {
 	echo "<table class='tablestyle' style='width:100%;'>\n";
 	echo "<tr>";
 	echo "<th>" . _('Level') . "</th>";
@@ -258,26 +267,10 @@ if ($levels && db_num_rows($levels) > 0) {
 	echo "</tr>\n";
 
 	$row_index = 0;
-	while ($level = db_fetch($levels)) {
+	foreach ($level_rows as $level_num => $level) {
 		$row_class = ($row_index % 2 == 0) ? 'oddrow' : 'evenrow';
-		$level_num = (int)$level['level'];
-		$current_level = (int)$draft['current_level'];
-		$draft_status = (int)$draft['status'];
-
-		// Determine this level's status
-		if ($draft_status == APPROVAL_STATUS_APPROVED) {
-			$level_status = "<span style='color:#28a745;'>".default_theme_icon('check-circle')." " . _('Completed') . "</span>";
-		} elseif ($draft_status == APPROVAL_STATUS_REJECTED && $level_num == $current_level) {
-			$level_status = "<span style='color:#dc3545;'>".default_theme_icon('x-circle')." " . _('Rejected') . "</span>";
-		} elseif ($draft_status == APPROVAL_STATUS_CANCELLED) {
-			$level_status = "<span style='color:#6c757d;'>".default_theme_icon('x-circle')." " . _('Cancelled') . "</span>";
-		} elseif ($level_num < $current_level) {
-			$level_status = "<span style='color:#28a745;'>".default_theme_icon('check-circle')." " . _('Completed') . "</span>";
-		} elseif ($level_num == $current_level && $draft_status == APPROVAL_STATUS_PENDING) {
-			$level_status = "<span style='color:#ffc107;'>".default_theme_icon('clock')." <strong>" . _('Current') . "</strong></span>";
-		} else {
-			$level_status = "<span style='color:#6c757d;'>".default_theme_icon('hourglass')." " . _('Waiting') . "</span>";
-		}
+		list($state_label, , , $state_icon) = approval_level_state_style($level_states[$level_num]);
+		$level_status = default_theme_icon($state_icon) . ' ' . $state_label;
 
 		$role_name = $level['role_name']
 			? htmlspecialchars($level['role_name'] . ' - ' . $level['role_description'], ENT_QUOTES, 'UTF-8')
@@ -404,7 +397,7 @@ if ((int)$draft['trans_type'] === ST_SALESORDER && is_array($draft_data) && isse
 	);
 
 	// Boolean display fields
-	$boolean_fields = array('tax_included', 'prepaid', 'fixed_asset', 'cash_sale', 'credit_sale');
+	$boolean_fields = array('tax_included', 'prepaid', 'fixed_asset', 'cash_sale', 'credit_sale', 'issue_later_lot');
 
 	// --- Render key-value fields ---
 	echo "<table class='tablestyle' style='width:100%;'>\n";
@@ -499,6 +492,7 @@ if ((int)$draft['trans_type'] === ST_SALESORDER && is_array($draft_data) && isse
 			$stock_id = isset($item['stock_id']) ? htmlspecialchars($item['stock_id'], ENT_QUOTES, 'UTF-8') : '-';
 			$description = isset($item['item_description']) ? htmlspecialchars($item['item_description'], ENT_QUOTES, 'UTF-8')
 				: (isset($item['description']) ? htmlspecialchars($item['description'], ENT_QUOTES, 'UTF-8') : '-');
+			$description .= \Notrinos\Warehouse\TypedTracking::summary($item);
 			$qty_dec = isset($item['stock_id']) ? get_qty_dec($item['stock_id']) : get_qty_dec();
 			$qty = isset($item['quantity']) ? (float)$item['quantity'] : 0;
 			$units = isset($item['units']) ? htmlspecialchars($item['units'], ENT_QUOTES, 'UTF-8') : '';
@@ -559,7 +553,8 @@ if ($is_pending) {
 
 			submit_center_first('ApproveDraft', _('Approve'), '', 'default');
 			echo "&nbsp;&nbsp;";
-		}
+		} else
+			display_note(_('Your own request: another approver must approve it.'));
 
 		start_table(TABLESTYLE2);
 		textarea_row(_('Rejection Comments') . ':', 'reject_comments', '', 50, 3);

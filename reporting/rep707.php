@@ -23,6 +23,21 @@ check_page_security('SA_GLANALYTIC');
 
 //----------------------------------------------------------------------------------------------------
 
+/**
+ * Print the achieved percentage, or N/A when there is no amount to compare with.
+ *
+ * @param object $rep Report
+ * @param float|null $achieved Percentage from dimension_budget_achieved()
+ * @param int $pdec Decimals
+ * @return void
+ */
+function achieved_column($rep, $achieved, $pdec) {
+	if ($achieved === null)
+		$rep->TextCol(4, 5, _('N/A'));
+	else
+		$rep->AmountCol(4, 5, $achieved, $pdec);
+}
+
 function display_type ($type, $typename, $from, $to, $begin, $end, $compare, $convert, &$dec, &$pdec, &$rep, $dimension, $dimension2, $tags, &$pg, $graphics) {
 	$code_na = 0;
 	$na_total = 0;
@@ -77,7 +92,7 @@ function display_type ($type, $typename, $from, $to, $begin, $end, $compare, $co
 		}
 		else {
 			$rep->AmountCol(3, 4, $acc_balance * $convert, $dec);
-			$rep->AmountCol(4, 5, dimension_budget_achieved($per_balance, $acc_balance), $pdec);
+			achieved_column($rep, dimension_budget_achieved($per_balance, $acc_balance), $pdec);
 		}
 
 		$rep->NewLine();
@@ -123,7 +138,7 @@ function display_type ($type, $typename, $from, $to, $begin, $end, $compare, $co
 		}
 		else {
 			$rep->AmountCol(3, 4, ($code_acc_balance + $acc_balance_total) * $convert, $dec);
-			$rep->AmountCol(4, 5, dimension_budget_achieved(($code_per_balance + $per_balance_total), ($code_acc_balance + $acc_balance_total)), $pdec);
+			achieved_column($rep, dimension_budget_achieved(($code_per_balance + $per_balance_total), ($code_acc_balance + $acc_balance_total)), $pdec);
 		}
 		if ($graphics) {
 			$pg->x[] = $typename;
@@ -261,7 +276,7 @@ function print_profit_and_loss_statement() {
 		}
 		else {
 			$rep->AmountCol(3, 4, $class_acc_total * $convert, $dec);
-			$rep->AmountCol(4, 5, dimension_budget_achieved($class_per_total, $class_acc_total), $pdec);
+			achieved_column($rep, dimension_budget_achieved($class_per_total, $class_acc_total), $pdec);
 		}
 		$rep->Font();
 		$rep->NewLine(2);	
@@ -280,7 +295,7 @@ function print_profit_and_loss_statement() {
 	}
 	else {
 		$rep->AmountCol(3, 4, $salesacc * -1, $dec);
-		$rep->AmountCol(4, 5, dimension_budget_achieved($salesper, $salesacc), $pdec);
+		achieved_column($rep, dimension_budget_achieved($salesper, $salesacc), $pdec);
 	}
 	if ($graphics) {
 		$pg->x[] = _('Calculated Return');

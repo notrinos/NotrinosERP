@@ -29,8 +29,13 @@ page(_($help_context = 'Closing GL Transactions'), false, false, '', $js);
 function check_data() {
 	global $SysPrefs;
 	
-	if (!is_date($_POST['date']) || date1_greater_date2($_POST['date'], Today())) {
+	if (!is_date($_POST['date'])) {
 		display_error( _('The entered date is invalid.'));
+		set_focus('date');
+		return false;
+	}
+	if (date1_greater_date2($_POST['date'], Today())) {
+		display_error(_('The closing date cannot be after today. Nothing was closed.'));
 		set_focus('date');
 		return false;
 	}

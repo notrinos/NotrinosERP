@@ -230,15 +230,19 @@ function delete_approval_delegation_record($delegation_id)
  * Get all users for delegation dropdowns.
  *
  * @param bool $active_only Only return active users
+ * @param bool $can_decide  Only return users who can open the Approval Dashboard, where requests are decided
  * @return array            Array of user_id => real_name
  */
-function get_users_for_delegation($active_only = true)
+function get_users_for_delegation($active_only = true, $can_decide = false)
 {
-	$sql = "SELECT id, real_name, login_id FROM " . TB_PREF . "users";
-	if ($active_only) {
-		$sql .= " WHERE inactive = 0";
-	}
-	$sql .= " ORDER BY real_name";
+	global $path_to_root;
+
+	include_once($path_to_root . '/includes/approval/approval_delegation.inc');
+
+	$sql = "SELECT u.id, u.real_name, u.login_id FROM " . TB_PREF . "users u
+		LEFT JOIN " . TB_PREF . "security_roles sr ON sr.id = u.role_id
+		WHERE " . ($can_decide ? approval_dashboard_users_sql() : ($active_only ? 'u.inactive = 0' : '1 = 1')) . "
+		ORDER BY u.real_name";
 
 	$result = db_query($sql, 'could not get users');
 

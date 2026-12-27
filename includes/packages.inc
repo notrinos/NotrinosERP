@@ -995,9 +995,11 @@ function check_pkg_upgrade($current, $available) {
 	preg_match_all('/[\d]+/', $current, $cver);
 	if (!count($cver[0]))
 		return true;
+	// The first different part decides, so 1.0.5 does not replace 2.0.1.
 	foreach($aver[0] as $n => $ver) {
-		if ($ver>@$cver[0][$n]) 
-			return true;
+		$current_part = isset($cver[0][$n]) ? (int)$cver[0][$n] : 0;
+		if ((int)$ver != $current_part)
+			return (int)$ver > $current_part;
 	}
 	return false;
 }

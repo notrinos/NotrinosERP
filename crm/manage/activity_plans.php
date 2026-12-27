@@ -30,6 +30,16 @@ page(_($help_context = 'CRM Activity Plans'));
 
 simple_page_mode(false);
 
+/**
+ * Units of the time between the start of a plan and a step.
+ *
+ * @return array
+ */
+function crm_plan_interval_units()
+{
+    return array('days' => _('days'), 'weeks' => _('weeks'), 'months' => _('months'));
+}
+
 if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
     if (empty(trim($_POST['plan_name']))) {
         display_error(_('Plan name cannot be empty.'));
@@ -55,6 +65,40 @@ if ($Mode == 'Delete') {
         display_notification(_('Activity plan has been deleted.'));
     }
     $Mode = 'RESET';
+}
+
+// Steps of the plan that is open.
+$plan_id = (int)get_post('plan_id');
+if ($plan_id && isset($_POST['AddStep'])) {
+    $units = crm_plan_interval_units();
+    if ((int)get_post('step_type') <= 0) {
+        display_error(_('Activity type is required.'));
+        set_focus('step_type');
+    } elseif (!check_num('step_interval', 0, 999) || input_num('step_interval') != (int)input_num('step_interval') || !isset($units[get_post('step_unit')])) {
+        display_error(_('Enter a whole number from 0 to 999.'));
+        set_focus('step_interval');
+    } else {
+        $step_user = (int)get_post('step_user');
+        append_crm_activity_plan_line($plan_id, array(
+            'activity_type_id' => (int)get_post('step_type'),
+            'summary' => trim(get_post('step_summary')),
+            'assignment' => $step_user ? 'default_user' : 'ask_at_launch',
+            'assigned_to' => $step_user,
+            'interval_value' => (int)input_num('step_interval'),
+            'interval_unit' => get_post('step_unit'),
+        ));
+        display_notification(_('The step has been added.'));
+        unset($_POST['step_type'], $_POST['step_summary'], $_POST['step_user'], $_POST['step_interval'], $_POST['step_unit']);
+    }
+    $selected_id = $plan_id;
+    $Ajax->activate('_page_body');
+}
+$step_id = find_submit('RemoveStep');
+if ($plan_id && $step_id > 0) {
+    delete_crm_activity_plan_line($plan_id, $step_id);
+    display_notification(_('The step has been removed.'));
+    $selected_id = $plan_id;
+    $Ajax->activate('_page_body');
 }
 
 if ($Mode == 'RESET') {
@@ -108,6 +152,41 @@ if ($selected_id != '') {
 end_table(1);
 
 submit_add_or_update_center($selected_id == '', '', 'both');
+
+if ($selected_id != '') {
+    $plan = get_crm_activity_plan($selected_id);
+    $units = crm_plan_interval_units();
+    $users = array(0 => _('The user chosen at the start'));
+    $users_result = \Notrinos\Crm\CrmLookups::assignableUsers();
+    while ($user = db_fetch($users_result))
+        $users[$user['id']] = $user['real_name'];
+
+    hidden('plan_id', $selected_id);
+    display_heading(_('Steps of the Plan'));
+    start_table(TABLESTYLE, "width='70%'");
+    table_header(array(_('Activity Type'), _('Subject'), _('Days or weeks after the start'), _('Assigned To'), ''));
+    $k = 0;
+    foreach ($plan['lines'] as $line) {
+        alt_table_row_color($k);
+        label_cell($line['type_name']);
+        label_cell($line['summary'] ?: '-');
+        label_cell((int)$line['interval_value'] . ' ' . (isset($units[$line['interval_unit']]) ? $units[$line['interval_unit']] : $line['interval_unit']));
+        label_cell($line['assignment'] === 'default_user' && isset($users[$line['assigned_to']]) ? $users[$line['assigned_to']] : $users[0]);
+        delete_button_cell('RemoveStep' . $line['id'], _('Delete'), _('Remove this step'));
+        end_row();
+    }
+    end_table(1);
+
+    start_table(TABLESTYLE2);
+    crm_activity_type_list_row(_('Activity Type:'), 'step_type', null);
+    text_row_ex(_('Subject:'), 'step_summary', 50, 255);
+    text_row_ex(_('Interval after the start:'), 'step_interval', 5, 3, null, get_post('step_interval', '0'));
+    array_selector_row(_('Unit:'), 'step_unit', null, $units);
+    array_selector_row(_('Assigned To:'), 'step_user', null, $users);
+    end_table(1);
+    submit_center('AddStep', _('Add Step'), true, '', true);
+    display_note(_('Start the plan on a lead, opportunity or customer with Schedule Activity.'), 1);
+}
 
 end_form();
 end_page();

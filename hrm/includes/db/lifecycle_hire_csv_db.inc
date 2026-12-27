@@ -151,6 +151,27 @@ function hrm_lifecycle_hire_csv_pending_payload_matches($command_id, $canonical,
         && domain_audit_hash_equals(hash('sha256',$actual_json), hash('sha256',$expected_json));
 }
 
+/**
+ * Codes of new employees who already wait for approval through another request.
+ *
+ * A row that this session sent before is left out, because the same request is used again for it.
+ *
+ * @param array $rows New employees of the file
+ * @return string[]
+ */
+function get_waiting_hrm_lifecycle_hire_csv_codes($rows)
+{
+    $store =& hrm_lifecycle_hire_csv_session_store();
+    $codes = array();
+    foreach ($rows as $row) {
+        $slot = hrm_lifecycle_hire_csv_slot($row['employee_id']);
+        $own_command_id = isset($store[$slot]['hire_command_id']) ? (int)$store[$slot]['hire_command_id'] : 0;
+        if (get_waiting_hrm_lifecycle_hire_command($row['employee_id'], $own_command_id))
+            $codes[] = $row['employee_id'];
+    }
+    return $codes;
+}
+
 /** @return array|false */
 function hrm_lifecycle_hire_csv_submit_one($item)
 {

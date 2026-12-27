@@ -97,8 +97,9 @@ echo '<td>'.array_selector('filter_type', $filter_type, $types, array('class' =>
 end_row();
 
 start_row();
-date_cells(_('From:'), 'filter_date_from', $filter_date_from, null, -user_transaction_days());
-date_cells(_('To:'),   'filter_date_to',   $filter_date_to);
+// An empty date does not limit the list, so it stays empty.
+date_cells(_('From:'), 'filter_date_from', '', null, 0, 0, 1001);
+date_cells(_('To:'),   'filter_date_to',   '', null, 0, 0, 1001);
 submit_cells('SearchAgreements', _('Apply Filter'), '', _('Filter agreements'), false);
 echo '<td>';
 hyperlink_params(

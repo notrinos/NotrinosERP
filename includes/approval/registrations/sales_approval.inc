@@ -263,7 +263,7 @@ function execute_approved_sales_invoice($draft_data, $reserved_trans_no, $draft_
 	$cart = restore_sales_cart_from_data($draft_data);
 	$cart->trans_type = ST_SALESINVOICE;
 
-	$invoice_no = $cart->write();
+	$invoice_no = \Notrinos\Warehouse\TypedTracking::post($draft_data, function() use ($cart) { return $cart->write(); });
 
 	if ($invoice_no === false || $invoice_no <= 0)
 		return false;
@@ -304,7 +304,7 @@ function execute_approved_customer_delivery($draft_data, $reserved_trans_no, $dr
 	$cart->trans_type = ST_CUSTDELIVERY;
 
 	$policy = isset($draft_data['bo_policy']) ? (int)$draft_data['bo_policy'] : 0;
-	$ret = $cart->write($policy);
+	$ret = \Notrinos\Warehouse\TypedTracking::post($draft_data, function() use ($cart, $policy) { return $cart->write($policy); });
 
 	if ($ret === false || $ret <= 0)
 		return false;
@@ -438,7 +438,8 @@ function render_sales_draft($draft_data)
 			$grand_total += $line_total;
 
 			$html .= '<tr><td>' . htmlspecialchars($line['stock_id']) . '</td>';
-			$html .= '<td>' . htmlspecialchars(isset($line['item_description']) ? $line['item_description'] : '') . '</td>';
+			$html .= '<td>' . htmlspecialchars(isset($line['item_description']) ? $line['item_description'] : '')
+				. \Notrinos\Warehouse\TypedTracking::summary($line) . '</td>';
 			$html .= '<td align="right">' . number_format($qty, 2) . '</td>';
 			$html .= '<td align="right">' . number_format($price, 2) . '</td>';
 			$html .= '<td align="right">' . number_format($discount * 100, 1) . '%</td>';

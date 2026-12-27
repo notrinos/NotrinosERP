@@ -307,8 +307,8 @@ function display_suggestions_tab() {
 	$result = get_replenishment_filter_warehouses();
 	while ($row = db_fetch($result)) {
 		$sel = (get_post('filter_warehouse') == $row['loc_code']) ? ' selected' : '';
-		echo "<option value='" . htmlspecialchars($row['loc_code'], ENT_QUOTES, 'UTF-8') . "'$sel>"
-			. htmlspecialchars($row['location_name'], ENT_QUOTES, 'UTF-8') . "</option>";
+		echo "<option value='" . htmlspecialchars($row['loc_code'], ENT_QUOTES, 'UTF-8', false) . "'$sel>"
+			. htmlspecialchars($row['location_name'], ENT_QUOTES, 'UTF-8', false) . "</option>";
 	}
 	echo "</select></div>";
 
@@ -409,19 +409,19 @@ function display_suggestions_tab() {
 				. '<i class="fa ' . $picon . '"></i> ' . ucfirst($s['priority']) . '</span></td>';
 
 			// Item
-			echo '<td><b>' . htmlspecialchars($s['stock_id'], ENT_QUOTES, 'UTF-8') . '</b>';
+			echo '<td><b>' . htmlspecialchars($s['stock_id'], ENT_QUOTES, 'UTF-8', false) . '</b>';
 			if ($s['item_description'])
-				echo '<br><small style="color:#6c757d;">' . htmlspecialchars($s['item_description'], ENT_QUOTES, 'UTF-8') . '</small>';
+				echo '<br><small style="color:#6c757d;">' . htmlspecialchars($s['item_description'], ENT_QUOTES, 'UTF-8', false) . '</small>';
 			echo '</td>';
 
 			// Warehouse
-			echo '<td>' . htmlspecialchars($s['warehouse_name'], ENT_QUOTES, 'UTF-8') . '</td>';
+			echo '<td>' . htmlspecialchars($s['warehouse_name'], ENT_QUOTES, 'UTF-8', false) . '</td>';
 
 			// Rule
 			$rtcolor = get_replenishment_rule_type_color($s['rule_type']);
 			echo '<td><span style="display:inline-block; padding:1px 6px; border-radius:3px; background:' . $rtcolor . '22; color:' . $rtcolor . '; font-size:11px;">'
 				. get_replenishment_rule_type_label($s['rule_type']) . '</span>';
-			echo '<br><small>' . htmlspecialchars($s['rule_name'], ENT_QUOTES, 'UTF-8') . '</small></td>';
+			echo '<br><small>' . htmlspecialchars($s['rule_name'], ENT_QUOTES, 'UTF-8', false) . '</small></td>';
 
 			// Quantities
 			echo '<td style="text-align:right;">' . number_format2($s['current_qty'], 1) . '</td>';
@@ -434,9 +434,9 @@ function display_suggestions_tab() {
 			// Supply method
 			echo '<td>' . get_replenishment_supply_method_label($s['supply_method']);
 			if ($s['supply_warehouse'])
-				echo '<br><small>' . _('from') . ' ' . htmlspecialchars($s['supply_warehouse'], ENT_QUOTES, 'UTF-8') . '</small>';
+				echo '<br><small>' . _('from') . ' ' . htmlspecialchars($s['supply_warehouse'], ENT_QUOTES, 'UTF-8', false) . '</small>';
 			if ($s['bin_code'])
-				echo '<br><small>' . _('bin') . ' ' . htmlspecialchars($s['bin_code'], ENT_QUOTES, 'UTF-8') . '</small>';
+				echo '<br><small>' . _('bin') . ' ' . htmlspecialchars($s['bin_code'], ENT_QUOTES, 'UTF-8', false) . '</small>';
 			echo '</td>';
 
 			// Auto flag
@@ -448,7 +448,7 @@ function display_suggestions_tab() {
 			echo '</td>';
 
 			// Reason
-			echo '<td><small>' . htmlspecialchars($s['reason'], ENT_QUOTES, 'UTF-8') . '</small></td>';
+			echo '<td><small>' . htmlspecialchars($s['reason'], ENT_QUOTES, 'UTF-8', false) . '</small></td>';
 
 			// Execute button
 			echo '<td>';
@@ -456,7 +456,7 @@ function display_suggestions_tab() {
 			if ($makes_transfer && !can_create_replenishment_transfer())
 				echo '<small>' . _('Needs the right to manage transfer orders') . '</small>';
 			else
-				echo '<button type="submit" name="execute_suggestion" value="' . (int)$s['rule_id'] . ':' . htmlspecialchars($s['stock_id'], ENT_QUOTES, 'UTF-8') . '"'
+				echo '<button type="submit" name="execute_suggestion" value="' . (int)$s['rule_id'] . ':' . htmlspecialchars($s['stock_id'], ENT_QUOTES, 'UTF-8', false) . '"'
 				. ' title="' . ($makes_transfer ? _('Create a draft transfer order') : _('Create a draft material request')) . '"'
 				. ' class="ajaxsubmit" style="padding:3px 10px; background:#007bff; color:#fff; border:none; border-radius:3px; cursor:pointer; font-size:11px;">'
 				. '<i class="fa fa-play"></i> ' . _('Execute') . '</button>';
@@ -509,7 +509,7 @@ function display_rules_tab($selected_id, $Mode) {
 		alt_table_row_color($k);
 
 		// Rule name
-		echo '<td><b>' . htmlspecialchars($rule['rule_name'], ENT_QUOTES, 'UTF-8') . '</b></td>';
+		echo '<td><b>' . htmlspecialchars($rule['rule_name'], ENT_QUOTES, 'UTF-8', false) . '</b></td>';
 
 		// Type badge
 		$rtcolor = get_replenishment_rule_type_color($rule['rule_type']);
@@ -519,18 +519,18 @@ function display_rules_tab($selected_id, $Mode) {
 		// Item / Category
 		echo '<td>';
 		if ($rule['stock_id']) {
-			echo htmlspecialchars($rule['stock_id'], ENT_QUOTES, 'UTF-8');
+			echo htmlspecialchars($rule['stock_id'], ENT_QUOTES, 'UTF-8', false);
 			if ($rule['item_description'])
-				echo '<br><small style="color:#6c757d;">' . htmlspecialchars($rule['item_description'], ENT_QUOTES, 'UTF-8') . '</small>';
+				echo '<br><small style="color:#6c757d;">' . htmlspecialchars($rule['item_description'], ENT_QUOTES, 'UTF-8', false) . '</small>';
 		} elseif ($rule['category_name']) {
-			echo '<i class="fa fa-folder-o"></i> ' . htmlspecialchars($rule['category_name'], ENT_QUOTES, 'UTF-8');
+			echo '<i class="fa fa-folder-o"></i> ' . htmlspecialchars($rule['category_name'], ENT_QUOTES, 'UTF-8', false);
 		} else {
 			echo '<i style="color:#6c757d;">' . _('All Items') . '</i>';
 		}
 		echo '</td>';
 
 		// Warehouse
-		echo '<td>' . ($rule['warehouse_name'] ? htmlspecialchars($rule['warehouse_name'], ENT_QUOTES, 'UTF-8') : '-') . '</td>';
+		echo '<td>' . ($rule['warehouse_name'] ? htmlspecialchars($rule['warehouse_name'], ENT_QUOTES, 'UTF-8', false) : '-') . '</td>';
 
 		// Quantities
 		echo '<td style="text-align:right;">' . ($rule['min_qty'] !== null ? number_format2($rule['min_qty'], 1) : '-') . '</td>';
@@ -541,7 +541,7 @@ function display_rules_tab($selected_id, $Mode) {
 		// Supply
 		echo '<td>' . get_replenishment_supply_method_label($rule['supply_method']);
 		if ($rule['supply_warehouse_name'])
-			echo '<br><small>' . _('from') . ' ' . htmlspecialchars($rule['supply_warehouse_name'], ENT_QUOTES, 'UTF-8') . '</small>';
+			echo '<br><small>' . _('from') . ' ' . htmlspecialchars($rule['supply_warehouse_name'], ENT_QUOTES, 'UTF-8', false) . '</small>';
 		echo '</td>';
 
 		// Auto-execute toggle

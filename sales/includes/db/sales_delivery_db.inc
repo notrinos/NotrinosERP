@@ -236,8 +236,8 @@ function write_sales_delivery(&$delivery,$bo_policy) {
 		. '/inventory/includes/db/regulatory_compliance_db.inc';
 	if (file_exists($reg_compliance_path)) {
 		include_once($reg_compliance_path);
-		$dscsa_enabled = get_company_pref('dscsa_enabled');
-		$fsma_enabled = get_company_pref('fsma204_enabled');
+		$dscsa_enabled = \Notrinos\Inventory\ComplianceRules::apply(REG_DSCSA);
+		$fsma_enabled = \Notrinos\Inventory\ComplianceRules::apply(REG_FSMA204);
 
 		if ($dscsa_enabled) {
 			$dscsa_path = dirname(dirname(dirname(dirname(__FILE__))))
@@ -260,6 +260,10 @@ function write_sales_delivery(&$delivery,$bo_policy) {
 			}
 		}
 	}
+
+	// What a changed delivery no longer ships is corrected, also when the rules are off now.
+	if ($trans_no)
+		\Notrinos\Inventory\RegulatedCorrections::delivery($delivery_no);
 
 	if ($delivery->is_prepaid()) {
 		$deferred_act = get_company_pref('deferred_income_act');
@@ -354,6 +358,7 @@ function void_sales_delivery($type, $type_no, $transactions=true) {
 	// do this last because other voidings can depend on it
 	// DO NOT MOVE THIS ABOVE VOIDING or we can end up with trans with alloc < 0
 	void_customer_trans($type, $type_no);
+	\Notrinos\Inventory\RegulatedCorrections::delivery($type_no);
 
 	if ($transactions)
 		return commit_transaction();

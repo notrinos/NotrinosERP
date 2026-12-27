@@ -261,7 +261,8 @@ function dashboard_action_buttons($row)
 	$approve = get_approval_workflow_service()->meetsMakerCheckerPolicy($row)
 		? button('ApproveRow' . $row['id'], _('Approve'), _('Approve this draft'), ICON_OK, 'process') . ' '
 		: '';
-	return $approve . button('RejectRow' . $row['id'], _('Reject'), _('Reject this draft'), ICON_CANCEL, 'cancel')
+	return ($approve === '' ? _('Your own request: another approver must approve it.') . ' ' : '')
+		. $approve . button('RejectRow' . $row['id'], _('Reject'), _('Reject this draft'), ICON_CANCEL, 'cancel')
 		. ($approve === '' ? '' : ' ')
 		. ($approve === '' ? '' : button('DelegateRow' . $row['id'], _('Delegate'), _('Delegate this draft to another approver'), ICON_ALLOC, ''));
 }
@@ -283,7 +284,7 @@ function dashboard_escalation_cell($row)
 			. "</span>";
 	} elseif ($escalation['status'] === 'overdue') {
 		return "<span class='approval-escalation-badge is-overdue'>"
-			. sprintf(_('Overdue %d days'), abs($escalation['days_remaining']))
+			. approval_overdue_text($escalation['days_overdue'])
 			. "</span>";
 	}
 	return '-';
