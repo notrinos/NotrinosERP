@@ -579,6 +579,17 @@ function get_total_due_loan_deduction($employee_id, $from_date, $to_date) {
 }
 
 /**
+ * What a payslip deducts for the loans: never more than the pay that is left. The rest stays open on the loan.
+ *
+ * @param float $due Instalments due in the period
+ * @param float $net Pay after all other deductions
+ * @return float
+ */
+function loan_deduction_within_pay($due, $net) {
+    return min((float)$due, max((float)$net, 0.0));
+}
+
+/**
  * Apply payment for one repayment row.
  *
  * @param int $repayment_id
@@ -611,7 +622,7 @@ function apply_loan_repayment($repayment_id, $paid_amount, $paid_date='', $paysl
     $update = "UPDATE ".TB_PREF."loan_repayments SET
         paid_amount = ".db_escape($new_paid).",
         paid_date = ".db_escape($paid_date_sql).",
-        payslip_id = ".((int)$payslip_id > 0 ? db_escape((int)$payslip_id) : 'NULL').",
+        payslip_id = ".((int)$payslip_id > 0 ? db_escape((int)$payslip_id) : 'payslip_id').",
         status = ".db_escape($status)."
         WHERE repayment_id = ".db_escape((int)$repayment_id);
     db_query($update, 'could not update repayment row');
@@ -642,13 +653,17 @@ function apply_loan_repayment($repayment_id, $paid_amount, $paid_date='', $paysl
  * @param int $payslip_id
  * @param float $deduction Approved loan line amount
  * @param string $account Approved line's receivable account
+ * @param bool $pay_used_up The deductions took the whole pay, so the loan line can be lower than what is due
  * @return float|false False requires rollback of the owning payroll transaction.
  */
 function mark_loan_repayments_paid_by_payslip($employee_id, $from_date, $to_date, $payslip_id=0,
-    $deduction=null, $account='')
+    $deduction=null, $account='', $pay_used_up=false)
 {
     if (empty($GLOBALS['transaction_level']) || $payslip_id <= 0 || !is_numeric($deduction) || $deduction < 0)
         return false;
+
+    if ($pay_used_up && $deduction <= 0.000001)
+        return 0.0;
 
     $rows = get_due_loan_repayments($employee_id, $from_date, $to_date, true);
     if (!$rows)
@@ -664,7 +679,7 @@ function mark_loan_repayments_paid_by_payslip($employee_id, $from_date, $to_date
         $loans[(int)$row['loan_id']] = true;
         $total += $due;
     }
-    if (abs($total - $deduction) > 0.000001)
+    if ($deduction - $total > 0.000001 || ($total - $deduction > 0.000001 && !$pay_used_up))
         return false;
 
     // Recomputing outstanding from a partial schedule would erase principal.
@@ -689,11 +704,17 @@ function mark_loan_repayments_paid_by_payslip($employee_id, $from_date, $to_date
         if (!$count || $count !== (int)$loan['installments'] || abs($remaining - $loan['outstanding_amount']) > 0.000001)
             return false;
     }
+    // The oldest instalment first.
+    $left = (float)$deduction;
     foreach ($payments as $repayment_id => $due) {
-        if (!apply_loan_repayment($repayment_id, $due, $to_date, (int)$payslip_id))
+        $paid = min($due, $left);
+        if ($paid <= 0.000001)
+            break;
+        if (!apply_loan_repayment($repayment_id, $paid, $to_date, (int)$payslip_id))
             return false;
+        $left -= $paid;
     }
-    return $total;
+    return (float)$deduction;
 }
 
 /**

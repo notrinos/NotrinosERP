@@ -146,6 +146,7 @@ function print_sales_orders() {
 			$rep->NewLine();
 		}
 
+		$prices = \Notrinos\Sales\PromotionTax::taxedAmounts($prices, $discount_cart->applied_discounts, user_price_dec());
 		$tax_items = get_tax_for_items($items, $prices, $myrow['freight_cost'], $myrow['tax_group_id'], $myrow['tax_included'],  null);
 		$first = true;
 		foreach($tax_items as $tax_item) {

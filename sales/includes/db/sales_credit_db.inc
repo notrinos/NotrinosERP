@@ -248,7 +248,7 @@ function write_credit_note(&$credit_note, $write_off_acc) {
 	if ($promotion != 0)
 		$total += add_gl_trans_customer(ST_CUSTCREDIT, $credit_no, $credit_date,
 			$branch_data['sales_discount_account'], $credit_note->dimension_id, $credit_note->dimension2_id,
-			-$promotion, $credit_note->customer_id, 'The promotion discount reversal could not be inserted');
+			$credit_note->get_promotion_tax() - $promotion, $credit_note->customer_id, 'The promotion discount reversal could not be inserted');
 
 	if (($credit_note_total + $credit_note->freight_cost + $items_added_tax + $freight_added_tax) != 0) {
 

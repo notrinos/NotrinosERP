@@ -586,18 +586,23 @@ class Cart {
 		return 0;
 	}
 
-	function get_taxes($shipping_cost=null) {
+	function get_taxes($shipping_cost=null, $after_promotion=true) {
 		$items = array();
 		$prices = array();
+		$sources = array();
 		if($shipping_cost==null)
 			$shipping_cost = $this->freight_cost;
 
 		foreach ($this->line_items as $ln_itm) {
 			$items[] = $ln_itm->stock_id;
+			$sources[] = $ln_itm->src_id;
 			$prices[] = round(((
 				$this->trans_type==ST_SALESORDER ? 	$ln_itm->quantity : $ln_itm->qty_dispatched) *
 				$ln_itm->line_price()* (1 - $ln_itm->discount_percent)),  user_price_dec());
 		}
+
+		if ($after_promotion)
+			$prices = \Notrinos\Sales\PromotionTax::taxedAmounts($prices, $this->applied_discounts, user_price_dec(), $sources);
 
 		$taxes = get_tax_for_items($items, $prices, $shipping_cost,
 			$this->tax_group_id, $this->tax_included,  $this->tax_group_array);
@@ -611,6 +616,21 @@ class Cart {
 		return $taxes;
 	}
 
+
+	/**
+	 * Tax that is contained in the promotion when prices include tax. The ledger gets the promotion without it.
+	 *
+	 * @return float
+	 */
+	function get_promotion_tax() {
+		if (!$this->tax_included || !\Notrinos\Sales\PromotionTax::amount($this->applied_discounts))
+			return 0;
+		$tax = 0;
+		foreach (array(1 => false, -1 => true) as $sign => $after_promotion)
+			foreach ($this->get_taxes(null, $after_promotion) as $item)
+				$tax += $sign * round2($item['Value'], user_price_dec());
+		return round2($tax, user_price_dec());
+	}
 
 	function get_tax_free_shipping() {
 

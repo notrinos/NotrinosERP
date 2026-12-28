@@ -205,7 +205,7 @@ function write_sales_invoice(&$invoice) {
 
 	if ($posted_discount_total != 0) {
 		$total += add_gl_trans_customer(ST_SALESINVOICE, $invoice_no, $date_, $branch_data['sales_discount_account'],
-			$invoice->dimension_id, $invoice->dimension2_id, $posted_discount_total,
+			$invoice->dimension_id, $invoice->dimension2_id, $posted_discount_total - $invoice->get_promotion_tax() * $prepaid_factor,
 			$invoice->customer_id, 'The promotion discount GL posting could not be inserted');
 	}
 

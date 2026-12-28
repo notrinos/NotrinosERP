@@ -548,6 +548,7 @@ function apply_discount_to_cart(&$cart, $program_id, $coupon_code = '') {
 		'reward_type'     => $prog['reward_type'],
 		'reward_value'    => $prog['reward_value'],
 		'discount_amount' => $discount_amount,
+		\Notrinos\Sales\PromotionTax::MARK => true,
 		'stackable'       => (bool)$prog['stackable'],
 		'coupon_code'     => $coupon_code,
 		'coupon_id'       => $coupon_id,
@@ -921,17 +922,18 @@ function sales_fulfillment_discounts($cart, $type, $lock = false)
 		$number = (int)$number;
 		$sql = $order
 			? 'SELECT custom_data FROM '.TB_PREF.'sales_orders WHERE trans_type='.$parent.' AND order_no='.$number
-			: 'SELECT ov_discount FROM '.TB_PREF.'debtor_trans WHERE type='.$parent.' AND trans_no='.$number;
+			: 'SELECT ov_discount,custom_data,order_ FROM '.TB_PREF.'debtor_trans WHERE type='.$parent.' AND trans_no='.$number;
 		$row = db_fetch(db_query($sql.' AND debtor_no='.(int)$cart->customer_id.$suffix, 'Could not read promotion source'));
 		if (!$row)
 			continue;
-		if ($order) {
-			$source = new stdClass();
-			restore_cart_discount_state($source, $row['custom_data']);
-			$approved = get_cart_total_discount($source);
-		} else {
-			$approved = -(float)$row['ov_discount'];
+		$source = new stdClass();
+		if ($type == ST_SALESINVOICE) { // a delivery stores the amount only, the tax rule is that of its order
+			$rule = db_fetch(db_query('SELECT custom_data FROM '.TB_PREF.'sales_orders WHERE trans_type='.ST_SALESORDER
+				.' AND order_no='.(int)$row['order_'], 'Could not read the promotion of the order'));
+			$row['custom_data'] = $rule ? $rule['custom_data'] : null;
 		}
+		restore_cart_discount_state($source, $row['custom_data']);
+		$approved = $order ? get_cart_total_discount($source) : -(float)$row['ov_discount'];
 		if ($approved <= 0)
 			continue;
 
@@ -977,9 +979,10 @@ function sales_fulfillment_discounts($cart, $type, $lock = false)
 		}
 		$share = sales_promotion_share($approved, $basis, $portion, $remaining, $used, user_price_dec());
 		if ($share > 0)
-			$entries[] = array('name'=>_('Promotion discount'), 'reward_type'=>'fixed_discount',
-				'discount_amount'=>$share, 'coupon_code'=>'', 'program_id'=>0, 'coupon_id'=>0,
-				'delivery_no'=>$type == ST_SALESINVOICE ? $number : 0);
+			$entries = array_merge($entries, \Notrinos\Sales\PromotionTax::follow($share, $source->applied_discounts,
+				array('name'=>_('Promotion discount'), 'reward_type'=>'fixed_discount',
+				'coupon_code'=>'', 'program_id'=>0, 'coupon_id'=>0, 'source_lines'=>array_keys($prices),
+				'delivery_no'=>$type == ST_SALESINVOICE ? $number : 0), user_price_dec()));
 	}
 	return $entries;
 }

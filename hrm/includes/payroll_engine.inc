@@ -499,6 +499,9 @@ function calculate_employee_payslip_legacy_v1($employee, $from_date, $to_date, $
             $loan_account = get_due_loan_deduction_account($doc->employee_id, $from_date, $to_date);
     }
 
+    $doc->recalculate_totals();
+    $loan_deduction = loan_deduction_within_pay($loan_deduction, _payroll_round($doc->net_salary));
+
     if (floatcmp($loan_deduction, 0) != 0) {
         $doc->loan_deduction = (float)$loan_deduction;
         $doc->add_line(0, _('Loan Repayment'), HRM_ELEM_DEDUCTION, 1, HRM_AMTTYPE_FIXED,
@@ -623,7 +626,8 @@ function payroll_build_legacy_posting_plan(&$payslip_doc) {
         return $plan;
     }
 
-    if (empty($gl_totals) || floatcmp($total, 0) == 0) {
+    // Deductions can use up the whole pay. Then nothing is payable, but the cost and the deductions are posted.
+    if (!array_filter($gl_totals, function($amount) { return floatcmp($amount, 0) != 0; })) {
         $plan['reason'] = 'empty_gl_plan';
         $plan['message'] = _('Cannot post payslip. No valid GL account lines were found.');
         return $plan;
@@ -872,7 +876,8 @@ function payroll_apply_legacy_balance_side_effects(&$payslip_doc) {
         $payslip_doc->to_date,
         $payslip_doc->payslip_id,
         $deduction,
-        $loan_account
+        $loan_account,
+        $net <= 0.000001
     );
     if ($paid === false || abs($paid - $deduction) > 0.000001)
         return false;
@@ -1226,15 +1231,19 @@ function payroll_apply_balance_effects_with_reversal_evidence(
     $effective_date = (string)$identity['tran_date'];
     $actor_id = payroll_side_effect_control_actor_id();
 
+    // When the pay is used up, an instalment can stay open in part or in full.
+    $pay_used_up = (float)$payslip_doc->net_salary <= 0.000001;
+    $repayment_count = 0;
     foreach ($snapshot['repayments'] as $repayment_id => $before) {
         $current = payroll_reversal_get_repayment_for_update($repayment_id);
-        if (!$current
-            || (int)$current['payslip_id'] !== $payslip_id
-            || (int)$current['status'] !== 1
-        ) {
+        if (!$current)
             return false;
-        }
         $after = payroll_reversal_project_repayment($current);
+        if ($pay_used_up && payroll_reversal_state_hash($after) === payroll_reversal_state_hash($before))
+            continue;
+        if ((int)$current['payslip_id'] !== $payslip_id || ((int)$current['status'] !== 1 && !$pay_used_up))
+            return false;
+        $repayment_count++;
         if (!insert_payroll_reversal_evidence(array(
             'payroll_period_id' => $period_id,
             'payslip_id' => $payslip_id,
@@ -1301,7 +1310,7 @@ function payroll_apply_balance_effects_with_reversal_evidence(
     }
 
     $counts = array(
-        'loan_repayment_count' => count($snapshot['repayments']),
+        'loan_repayment_count' => $repayment_count,
         'employee_loan_count' => count($snapshot['employee_loans']),
         'leave_balance_count' => count($snapshot['leave_balances']),
     );

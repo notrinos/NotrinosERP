@@ -312,6 +312,8 @@ class payslip_doc {
 
 		$this->gross_salary = $this->basic_salary + $this->total_earnings;
 		$this->net_salary = $this->gross_salary - $this->total_deductions;
+		if (abs($this->net_salary) < 0.000001) // no rest of the calculation when the deductions use up the pay
+			$this->net_salary = 0;
 		$this->total_cost = $this->net_salary + $this->employer_contributions;
 		$this->net_salary_home = $this->exchange_rate > 0 ? ($this->net_salary * $this->exchange_rate) : $this->net_salary;
 	}
