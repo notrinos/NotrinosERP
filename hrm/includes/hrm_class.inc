@@ -299,6 +299,8 @@ class payslip_doc {
 		$basic_lines_total = 0;
 
 		foreach ($this->lines as $line) {
+			if (\Notrinos\Payroll\EmployerContribution::isLine($line))
+				continue; // a cost of the employer, not part of the pay
 			if ($line->is_deduction)
 				$this->total_deductions += $line->final_amount;
 			elseif ((int)$line->element_category === (int)$basic_category)

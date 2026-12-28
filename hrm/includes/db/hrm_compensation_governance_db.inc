@@ -4,6 +4,7 @@ require_once(__DIR__.'/../../../includes/value_helpers.inc');
 include_once(dirname(__FILE__).'/../compensation/hrm_compensation_contract.inc');
 include_once(dirname(__FILE__).'/hrm_compensation_legacy_guard_db.inc');
 include_once(dirname(__FILE__).'/employee_salary_db.inc');
+include_once(dirname(__FILE__).'/../hrm_constants.inc');
 include_once(dirname(__FILE__).'/payroll_element_governance_db.inc');
 include_once(dirname(__FILE__).'/hrm_time_governance_db.inc');
 
@@ -48,19 +49,41 @@ function hrm_cmp_001_resolve_employee_scope($employee_id,$as_of,$for_update=fals
       'employment_id'=>(int)$r['employment_id'],'assignment_id'=>(int)$r['assignment_id'],'legal_entity_id'=>(int)$r['legal_entity_id'],
       'grade_id'=>$grade,'position_id'=>empty($r['legacy_position_id'])?0:(int)$r['legacy_position_id'],'personal_salary'=>(int)$r['personal_salary']);
 }
+/**
+ * Pay element that holds the base salary: the active element of the category Basic Salary. With several of them, or with
+ * none, the element with the code HRM_ELEM_BASIC counts.
+ *
+ * @param string|null $error Reason of a refusal
+ * @return array|false
+ */
 function hrm_cmp_001_basic_element(&$error=null){
 	$error=null;
-	$q=db_query("SELECT element_id,element_code,inactive,amount_type FROM ".TB_PREF."pay_elements WHERE element_code='HRM_ELEM_BASIC' LIMIT 2");
-	if(!$q||db_num_rows($q)!==1){
-		$error='basic_element_ambiguous_or_missing';
-		return false;
+	$q=db_query("SELECT element_id,element_code,element_category,inactive,amount_type FROM ".TB_PREF."pay_elements WHERE element_category="
+		.HRM_ELEM_BASIC." OR element_code='HRM_ELEM_BASIC' ORDER BY element_id");
+	$coded=null;
+	$basic=array();
+	while($q&&($r=db_fetch_assoc($q))){
+		if($r['element_code']==='HRM_ELEM_BASIC')$coded=$r;
+		if((int)$r['inactive']===0&&(int)$r['element_category']===HRM_ELEM_BASIC)$basic[]=$r;
 	}
-	$r=db_fetch_assoc($q);
-	if((int)$r['element_id']<=0||(int)$r['inactive']!==0){
-		$error='basic_element_inactive';
-		return false;
-	}
-	return $r;
+	if($coded&&(int)$coded['inactive']===0)return $coded;
+	if(count($basic)===1)return $basic[0];
+	$error=!$basic&&$coded?'basic_element_inactive':'basic_element_ambiguous_or_missing';
+	return false;
+}
+
+/**
+ * Words for the refusals that a person can solve in Manage Pay Elements. Other codes stay as they are.
+ *
+ * @param string|null $error Refusal code
+ * @return string
+ */
+function hrm_cmp_001_refusal_text($error){
+	if($error==='basic_element_ambiguous_or_missing')
+		return _('There must be one active pay element with the category Basic Salary. Check Manage Pay Elements. With several of them, the element with the code HRM_ELEM_BASIC counts.');
+	if($error==='basic_element_inactive')
+		return _('The pay element with the code HRM_ELEM_BASIC is inactive. Add an active one with the category Basic Salary in Manage Pay Elements.');
+	return (string)$error;
 }
 
 /** Read exactly one legacy base source as opening evidence; no currency or basis is invented. */

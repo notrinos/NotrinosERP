@@ -59,6 +59,18 @@ function hr_setting_definitions() {
             'length' => 15,
             'default' => ''
         ),
+        'payroll_deduct_act' => array(
+            'category' => 'hrm.payroll',
+            'type' => 'varchar',
+            'length' => 15,
+            'default' => ''
+        ),
+        'payroll_tax_act' => array(
+            'category' => 'hrm.payroll',
+            'type' => 'varchar',
+            'length' => 15,
+            'default' => ''
+        ),
         'payroll_department_account' => array(
             'category' => 'hrm.payroll',
             'type' => 'tinyint',

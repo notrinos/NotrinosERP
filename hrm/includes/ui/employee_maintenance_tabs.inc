@@ -55,6 +55,9 @@ function tab_personal($employee_id, $new_employee, array $entry_values = array()
 	file_row(_('Photo (.jpg/.png/.gif):'), 'pic', 'pic');
 	show_image(get_post('NewEmpID'));
 
+	if ($new_employee)
+		new_employee_employment_fields();
+
 	table_section_title(_('Personal Information'));
 
 	text_row(_('First Name:'), 'first_name', null, 42, 100);
@@ -217,11 +220,40 @@ function tab_personal($employee_id, $new_employee, array $entry_values = array()
 	end_outer_table(1);
 }
 
+/**
+ * Employment fields of a new employee. The other tabs open only after the hire is approved, so these stand on the first one.
+ *
+ * @return void
+ */
+function new_employee_employment_fields() {
+	table_section_title(_('Employment'));
+
+	date_row(_('Hire Date:'), 'hire_date', '', null, 0, 0, 1001);
+	employment_type_list_row(_('Employment Type:'), 'employment_type');
+	departments_list_row(_('Department:'), 'department_id', null, false, _('Select department'));
+	positions_list_row(_('Job Position:'), 'position_id', null, false, _('Select position'));
+	grades_list_row(_('Pay Grade:'), 'grade_id', null, _('Basic'));
+	work_shifts_list_row(_('Work Shift:'), 'shift_id', null, true);
+	reporting_to_list_row(_('Reports To:'), 'reporting_to', null, '', false, array(
+		'employee_name_batch' => array('target' => 'employee_maintenance_name_batch',
+			'as_of' => $GLOBALS['employee_maintenance_selector_as_of']),
+		'format' => 'employee_reporting_to_authoritative_employee_list'
+	));
+	users_list_row(_('System Login:'), 'login_id', null, false, _('Select user'));
+	if ((int)get_company_pref('use_dimension') > 0) {
+		dimensions_list_row(_('Cost Center:'), 'cost_center_id', null, true, ' ', false, 1, false);
+		$cost_center_category_note = hrm_dimension_compat_display_note(1);
+		if ($cost_center_category_note !== '')
+			label_row('', htmlspecialchars($cost_center_category_note, ENT_QUOTES, 'UTF-8'));
+	}
+	yesno_list_row(_('Personal Salary Structure:'), 'personal_salary');
+}
+
 //======================================================================
 // TAB 2: EMPLOYMENT INFORMATION
 //======================================================================
 /** Render the employment and lifecycle controls. */
-function tab_employment($employee_id, $new_employee) {
+function tab_employment() {
 	global $path_to_root;
 
 	hidden('NewEmpID', get_post('NewEmpID'));
@@ -233,7 +265,7 @@ function tab_employment($employee_id, $new_employee) {
 	// IMPORTANT: use array_merge($row, $_POST) so that any value the user has
 	// already changed on THIS tab — in particular a freshly-selected Job Position
 	// triggered via select_submit — is NOT overwritten by the DB-stored value.
-	if (!$new_employee && get_post('NewEmpID') && empty(get_post('hire_date'))) {
+	if (get_post('NewEmpID') && empty(get_post('hire_date'))) {
 		$row = get_employee_by_code(get_post('NewEmpID'));
 		if ($row) {
 			$date_fields = array('hire_date', 'confirmation_date', 'probation_end_date', 'released_date');
@@ -252,99 +284,78 @@ function tab_employment($employee_id, $new_employee) {
 
 	table_section_title(_('Employment Details'));
 
-	if ($new_employee) {
-		date_row(_('Hire Date:'), 'hire_date', null, null, 0, 0, 1001);
+	$stored_hire_date = '';
+	$hire_employee = get_employee_by_code(get_post('NewEmpID'));
+	if ($hire_employee && !empty($hire_employee['hire_date']))
+		$stored_hire_date = sql2date($hire_employee['hire_date']);
+	label_row(_('Hire Date:'), htmlspecialchars($stored_hire_date === '' ? _('Not set') : $stored_hire_date, ENT_QUOTES, 'UTF-8'));
+	$current_confirmation = get_post('confirmation_date', '');
+	if ($current_confirmation !== '') {
+		label_row(_('Confirmation Date:'), htmlspecialchars($current_confirmation, ENT_QUOTES, 'UTF-8'));
+		hrm_lifecycle_confirmation_browser_forget_idempotency_key(get_post('NewEmpID'));
 	} else {
-		$stored_hire_date = '';
-		$hire_employee = get_employee_by_code(get_post('NewEmpID'));
-		if ($hire_employee && !empty($hire_employee['hire_date']))
-			$stored_hire_date = sql2date($hire_employee['hire_date']);
-		label_row(_('Hire Date:'), htmlspecialchars($stored_hire_date === '' ? _('Not set') : $stored_hire_date, ENT_QUOTES, 'UTF-8'));
-	}
-	if ($new_employee) {
-		label_row(_('Confirmation Date:'), _('Set after employee creation through approval'));
-	} else {
-		$current_confirmation = get_post('confirmation_date', '');
-		if ($current_confirmation !== '') {
-			label_row(_('Confirmation Date:'), htmlspecialchars($current_confirmation, ENT_QUOTES, 'UTF-8'));
-			hrm_lifecycle_confirmation_browser_forget_idempotency_key(get_post('NewEmpID'));
-		} else {
-			$confirmation_status = get_hrm_lifecycle_employee_confirmation_browser_status(get_post('NewEmpID'));
-			$status = isset($confirmation_status['status']) ? (string)$confirmation_status['status'] : 'inconsistent';
-			$status_labels = array(
-				'none'=>_('Not submitted'), 'pending'=>_('Pending approval'), 'blocked'=>_('Another lifecycle request is pending'),
-				'rejected'=>_('Latest request rejected'), 'cancelled'=>_('Latest request cancelled'),
-				'completed'=>_('Completed; refresh employee state'), 'inconsistent'=>_('Blocked: inconsistent approval custody'),
-			);
-			label_row(_('Confirmation Status:'), isset($status_labels[$status]) ? $status_labels[$status] : _('Blocked'));
-			if (in_array($status, array('none','rejected','cancelled'), true)) {
-				date_row(_('Confirmation Effective Date:'), 'confirmation_effective_date', null, null, 0, 0, 1001);
-				textarea_row(_('Confirmation Reason:'), 'confirmation_reason', null, 40, 3);
-				submit_cells('submit_confirmation', _('Submit Confirmation for Approval'));
-			} elseif ($status === 'pending') {
-				label_row(_('Confirmation Action:'), _('Awaiting independent approval'));
-			}
+		$confirmation_status = get_hrm_lifecycle_employee_confirmation_browser_status(get_post('NewEmpID'));
+		$status = isset($confirmation_status['status']) ? (string)$confirmation_status['status'] : 'inconsistent';
+		$status_labels = array(
+			'none'=>_('Not submitted'), 'pending'=>_('Pending approval'), 'blocked'=>_('Another lifecycle request is pending'),
+			'rejected'=>_('Latest request rejected'), 'cancelled'=>_('Latest request cancelled'),
+			'completed'=>_('Completed; refresh employee state'), 'inconsistent'=>_('Blocked: inconsistent approval custody'),
+		);
+		label_row(_('Confirmation Status:'), isset($status_labels[$status]) ? $status_labels[$status] : _('Blocked'));
+		if (in_array($status, array('none','rejected','cancelled'), true)) {
+			date_row(_('Confirmation Effective Date:'), 'confirmation_effective_date', null, null, 0, 0, 1001);
+			textarea_row(_('Confirmation Reason:'), 'confirmation_reason', null, 40, 3);
+			submit_cells('submit_confirmation', _('Submit Confirmation for Approval'));
+		} elseif ($status === 'pending') {
+			label_row(_('Confirmation Action:'), _('Awaiting independent approval'));
 		}
 	}
-	if ($new_employee) {
-		label_row(_('Probation End Date:'), _('Set after employee creation through approval'));
+	$current_probation = get_post('probation_end_date', '');
+	$current_confirmation = get_post('confirmation_date', '');
+	label_row(_('Probation End Date:'), $current_probation !== ''
+		? htmlspecialchars($current_probation, ENT_QUOTES, 'UTF-8') : _('Not scheduled'));
+	label_row(_('Probation Outcomes:'), _('Use Confirmation for a successful review, Probation Schedule for an extension, or Employee Separation for a failed review. Each outcome requires approval.'));
+	if ($current_confirmation !== '') {
+		hrm_lifecycle_probation_schedule_browser_forget_idempotency_key(get_post('NewEmpID'));
+		label_row(_('Probation Schedule Status:'), _('Unavailable after confirmation'));
+	} elseif ($current_probation !== '' && is_date($current_probation) && date_comp($current_probation, Today()) < 0) {
+		hrm_lifecycle_probation_schedule_browser_forget_idempotency_key(get_post('NewEmpID'));
+		label_row(_('Probation Schedule Status:'), _('Past schedule cannot be rewritten'));
 	} else {
-		$current_probation = get_post('probation_end_date', '');
-		$current_confirmation = get_post('confirmation_date', '');
-		label_row(_('Probation End Date:'), $current_probation !== ''
-			? htmlspecialchars($current_probation, ENT_QUOTES, 'UTF-8') : _('Not scheduled'));
-		label_row(_('Probation Outcomes:'), _('Use Confirmation for a successful review, Probation Schedule for an extension, or Employee Separation for a failed review. Each outcome requires approval.'));
-		if ($current_confirmation !== '') {
+		$probation_status = get_hrm_lifecycle_employee_probation_schedule_browser_status(get_post('NewEmpID'));
+		$probation_status_code = isset($probation_status['status']) ? (string)$probation_status['status'] : 'inconsistent';
+		if ($probation_status_code === 'completed') {
 			hrm_lifecycle_probation_schedule_browser_forget_idempotency_key(get_post('NewEmpID'));
-			label_row(_('Probation Schedule Status:'), _('Unavailable after confirmation'));
-		} elseif ($current_probation !== '' && is_date($current_probation) && date_comp($current_probation, Today()) < 0) {
-			hrm_lifecycle_probation_schedule_browser_forget_idempotency_key(get_post('NewEmpID'));
-			label_row(_('Probation Schedule Status:'), _('Past schedule cannot be rewritten'));
-		} else {
-			$probation_status = get_hrm_lifecycle_employee_probation_schedule_browser_status(get_post('NewEmpID'));
-			$probation_status_code = isset($probation_status['status']) ? (string)$probation_status['status'] : 'inconsistent';
-			if ($probation_status_code === 'completed') {
-				hrm_lifecycle_probation_schedule_browser_forget_idempotency_key(get_post('NewEmpID'));
-				$probation_status_code = 'none'; // a later extension is a distinct fixed command
-			}
-			$probation_status_labels = array(
-				'none'=>_('Not submitted'), 'pending'=>_('Pending approval'), 'blocked'=>_('Another lifecycle request is pending'),
-				'rejected'=>_('Latest request rejected'), 'cancelled'=>_('Latest request cancelled'),
-				'completed'=>_('Completed; refresh employee state'), 'inconsistent'=>_('Blocked: inconsistent approval custody'),
-			);
-			label_row(_('Probation Schedule Status:'), isset($probation_status_labels[$probation_status_code])
-				? $probation_status_labels[$probation_status_code] : _('Blocked'));
-			if (in_array($probation_status_code, array('none','rejected','cancelled'), true)) {
-				date_row($current_probation === '' ? _('Probation End Date Request:') : _('Extended Probation End Date:'),
-					'probation_schedule_effective_date', null, null, 0, 0, 1001);
-				textarea_row(_('Probation Schedule Reason:'), 'probation_schedule_reason', null, 40, 3);
-				submit_cells('submit_probation_schedule', _('Submit Probation Schedule for Approval'));
-			} elseif ($probation_status_code === 'pending') {
-				label_row(_('Probation Schedule Action:'), _('Awaiting independent approval'));
-			}
+			$probation_status_code = 'none'; // a later extension is a distinct fixed command
+		}
+		$probation_status_labels = array(
+			'none'=>_('Not submitted'), 'pending'=>_('Pending approval'), 'blocked'=>_('Another lifecycle request is pending'),
+			'rejected'=>_('Latest request rejected'), 'cancelled'=>_('Latest request cancelled'),
+			'completed'=>_('Completed; refresh employee state'), 'inconsistent'=>_('Blocked: inconsistent approval custody'),
+		);
+		label_row(_('Probation Schedule Status:'), isset($probation_status_labels[$probation_status_code])
+			? $probation_status_labels[$probation_status_code] : _('Blocked'));
+		if (in_array($probation_status_code, array('none','rejected','cancelled'), true)) {
+			date_row($current_probation === '' ? _('Probation End Date Request:') : _('Extended Probation End Date:'),
+				'probation_schedule_effective_date', null, null, 0, 0, 1001);
+			textarea_row(_('Probation Schedule Reason:'), 'probation_schedule_reason', null, 40, 3);
+			submit_cells('submit_probation_schedule', _('Submit Probation Schedule for Approval'));
+		} elseif ($probation_status_code === 'pending') {
+			label_row(_('Probation Schedule Action:'), _('Awaiting independent approval'));
 		}
 	}
-	if ($new_employee) {
-		employment_type_list_row(_('Employment Type:'), 'employment_type');
-	} else {
-		$employment_types = hrm_get_employment_types();
-		$stored_employment_type = (int)get_post('employment_type', -1);
-		$employment_type_label = isset($employment_types[$stored_employment_type])
-			? $employment_types[$stored_employment_type] : _('Unknown');
-		label_row(_('Employment Type:'), htmlspecialchars((string)$employment_type_label, ENT_QUOTES, 'UTF-8'));
-	}
+	$employment_types = hrm_get_employment_types();
+	$stored_employment_type = (int)get_post('employment_type', -1);
+	$employment_type_label = isset($employment_types[$stored_employment_type])
+		? $employment_types[$stored_employment_type] : _('Unknown');
+	label_row(_('Employment Type:'), htmlspecialchars((string)$employment_type_label, ENT_QUOTES, 'UTF-8'));
 
 	table_section_title(_('Organization'));
 
-	if ($new_employee) {
-		departments_list_row(_('Department:'), 'department_id', null, false, _('Select department'));
-		positions_list_row(_('Job Position:'), 'position_id', null, true, _('Select position'));
-	} else {
-		$department_label = trim((string)get_post('department_name', ''));
-		$position_label = trim((string)get_post('position_name', ''));
-		label_row(_('Department:'), htmlspecialchars($department_label === '' ? _('Not assigned') : $department_label, ENT_QUOTES, 'UTF-8'));
-		label_row(_('Job Position:'), htmlspecialchars($position_label === '' ? _('Not assigned') : $position_label, ENT_QUOTES, 'UTF-8'));
-	}
+	$department_label = trim((string)get_post('department_name', ''));
+	$position_label = trim((string)get_post('position_name', ''));
+	label_row(_('Department:'), htmlspecialchars($department_label === '' ? _('Not assigned') : $department_label, ENT_QUOTES, 'UTF-8'));
+	label_row(_('Job Position:'), htmlspecialchars($position_label === '' ? _('Not assigned') : $position_label, ENT_QUOTES, 'UTF-8'));
 	
 	// Display Job Class as label (read-only) — fetched from the selected/stored position
 	$job_class_name = _('Not assigned');
@@ -358,67 +369,43 @@ function tab_employment($employee_id, $new_employee) {
 	}
 	label_row(_('Job Class:'), $job_class_name);
 	
-	if ($new_employee) {
-		grades_list_row(_('Pay Grade:'), 'grade_id', null, _('Basic'));
-	} else {
-		$grade_label = trim((string)get_post('grade_name', ''));
-		label_row(_('Pay Grade:'), htmlspecialchars($grade_label === '' ? _('Not assigned') : $grade_label, ENT_QUOTES, 'UTF-8'));
-	}
+	$grade_label = trim((string)get_post('grade_name', ''));
+	label_row(_('Pay Grade:'), htmlspecialchars($grade_label === '' ? _('Not assigned') : $grade_label, ENT_QUOTES, 'UTF-8'));
 
 	// ── RIGHT COLUMN ─────────────────────────────────────
 	table_section(2);
 
 	table_section_title(_('Assignment'));
 
-	if ($new_employee) {
-		work_shifts_list_row(_('Work Shift:'), 'shift_id', null, true);
-	} else {
-		$stored_shift_id = (int)get_post('shift_id', 0);
-		$stored_shift_label = _('Not assigned');
-		if ($stored_shift_id > 0) {
-			$shift = work_shifts_entity::find($stored_shift_id);
-			if ($shift && !empty($shift['shift_name']))
-				$stored_shift_label = (string)$shift['shift_name'];
+	$stored_shift_id = (int)get_post('shift_id', 0);
+	$stored_shift_label = _('Not assigned');
+	if ($stored_shift_id > 0) {
+		$shift = work_shifts_entity::find($stored_shift_id);
+		if ($shift && !empty($shift['shift_name']))
+			$stored_shift_label = (string)$shift['shift_name'];
+	}
+	label_row(_('Work Shift:'), htmlspecialchars($stored_shift_label, ENT_QUOTES, 'UTF-8'));
+	$manager_code = trim((string)get_post('reporting_to', ''));
+	$manager_label = _('Not assigned');
+	if ($manager_code !== '') {
+		$manager = get_employee_by_code($manager_code);
+		$manager_label = $manager && !empty($manager['employee_name'])
+			? $manager['employee_name'].' ('.$manager_code.')' : $manager_code;
+	}
+	label_row(_('Reports To:'), htmlspecialchars($manager_label, ENT_QUOTES, 'UTF-8'));
+	$stored_login_id = trim((string)get_post('login_id', ''));
+	label_row(_('System Login:'), htmlspecialchars($stored_login_id === '' ? _('Not assigned') : $stored_login_id, ENT_QUOTES, 'UTF-8'));
+	$stored_cost_center_id = (int)get_post('cost_center_id', 0);
+	$stored_cost_center_label = _('Not assigned');
+	if ($stored_cost_center_id > 0) {
+		$cost_center = get_dimension($stored_cost_center_id, true);
+		if ($cost_center) {
+			$stored_cost_center_label = trim((string)$cost_center['reference'].' '.(string)$cost_center['name']);
+		} else {
+			$stored_cost_center_label = sprintf(_('Unknown tracking value #%d'), $stored_cost_center_id);
 		}
-		label_row(_('Work Shift:'), htmlspecialchars($stored_shift_label, ENT_QUOTES, 'UTF-8'));
 	}
-	if ($new_employee) {
-		reporting_to_list_row(_('Reports To:'), 'reporting_to', null, get_post('NewEmpID'), false, array(
-			'employee_name_batch' => array('target' => 'employee_maintenance_name_batch',
-				'as_of' => $GLOBALS['employee_maintenance_selector_as_of']),
-			'format' => 'employee_reporting_to_authoritative_employee_list'
-		));
-	} else {
-		$manager_code = trim((string)get_post('reporting_to', ''));
-		$manager_label = _('Not assigned');
-		if ($manager_code !== '') {
-			$manager = get_employee_by_code($manager_code);
-			$manager_label = $manager && !empty($manager['employee_name'])
-				? $manager['employee_name'].' ('.$manager_code.')' : $manager_code;
-		}
-		label_row(_('Reports To:'), htmlspecialchars($manager_label, ENT_QUOTES, 'UTF-8'));
-	}
-	if ($new_employee) {
-		users_list_row(_('System Login:'), 'login_id', null, false, _('Select user'));
-	} else {
-		$stored_login_id = trim((string)get_post('login_id', ''));
-		label_row(_('System Login:'), htmlspecialchars($stored_login_id === '' ? _('Not assigned') : $stored_login_id, ENT_QUOTES, 'UTF-8'));
-	}
-	if ($new_employee) {
-		dimensions_list_row(_('Cost Center:'), 'cost_center_id', null, true, ' ', false, 1, false);
-	} else {
-		$stored_cost_center_id = (int)get_post('cost_center_id', 0);
-		$stored_cost_center_label = _('Not assigned');
-		if ($stored_cost_center_id > 0) {
-			$cost_center = get_dimension($stored_cost_center_id, true);
-			if ($cost_center) {
-				$stored_cost_center_label = trim((string)$cost_center['reference'].' '.(string)$cost_center['name']);
-			} else {
-				$stored_cost_center_label = sprintf(_('Unknown tracking value #%d'), $stored_cost_center_id);
-			}
-		}
-		label_row(_('Cost Center:'), htmlspecialchars($stored_cost_center_label, ENT_QUOTES, 'UTF-8'));
-	}
+	label_row(_('Cost Center:'), htmlspecialchars($stored_cost_center_label, ENT_QUOTES, 'UTF-8'));
 	// DIM-HRM-001: the legacy "Cost Center" name never silently stands for a differently labelled company category.
 	$cost_center_category_note = hrm_dimension_compat_display_note(1);
 	if ($cost_center_category_note !== '')
@@ -426,19 +413,10 @@ function tab_employment($employee_id, $new_employee) {
 
 	table_section_title(_('Salary & Status'));
 
-	if ($new_employee) {
-		yesno_list_row(_('Personal Salary Structure:'), 'personal_salary');
-	} else {
-		label_row(_('Personal Salary Structure:'), get_post('personal_salary')
-			? _('Personal (Individual Override)') : _('Position-based (Salary Structure)'));
-	}
-	if ($new_employee) {
-		label_row(_('Release Date:'), _('Not set'));
-		label_row(_('Employee Status:'), _('Active (default)'));
-	} else {
-		label_row(_('Release Date:'), trim((string)get_post('released_date')) === '' ? _('Not set') : get_post('released_date'));
-		label_row(_('Employee Status:'), get_post('inactive') ? _('Inactive') : _('Active'));
-	}
+	label_row(_('Personal Salary Structure:'), get_post('personal_salary')
+		? _('Personal (Individual Override)') : _('Position-based (Salary Structure)'));
+	label_row(_('Release Date:'), trim((string)get_post('released_date')) === '' ? _('Not set') : get_post('released_date'));
+	label_row(_('Employee Status:'), get_post('inactive') ? _('Inactive') : _('Active'));
 
 	table_section_title(_('Notes'));
 

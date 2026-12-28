@@ -151,7 +151,11 @@ if ($selected_id > 0) {
             start_table(TABLESTYLE);
             table_header(array(_('Element'), _('Category'), _('Amount Type'), _('Earnings'), _('Deductions')));
 
-            while ($line = db_fetch($details)) {
+            $detail_rows = array();
+            while ($line = db_fetch($details))
+                $detail_rows[] = $line;
+            foreach (\Notrinos\Payroll\EmployerContribution::readable($detail_rows) as $readable) {
+                list($line, $is_employer_cost) = $readable;
                 $line_name = isset($line['element_name']) && $line['element_name'] !== ''
                     ? $line['element_name']
                     : (isset($line['element_id']) ? '#'.$line['element_id'] : '');
@@ -160,12 +164,15 @@ if ($selected_id > 0) {
                 $final_amount = isset($line['final_amount']) ? (float)$line['final_amount'] : 0;
                 $is_deduction = !empty($line['is_deduction']);
 
-                label_cell($line_name);
+                label_cell($is_employer_cost ? sprintf(_('%s: paid by the employer, not part of the pay'), $line_name) : $line_name);
                 label_cell((string)$category);
                 label_cell((string)$amount_type);
                 if ($is_deduction) {
                     label_cell('');
                     amount_cell($final_amount);
+                } elseif ($is_employer_cost) {
+                    label_cell('('.price_format($final_amount).')', 'align=right nowrap');
+                    label_cell('');
                 } else {
                     amount_cell($final_amount);
                     label_cell('');

@@ -343,7 +343,8 @@ function execute_approved_hrm_lifecycle_rehire($data, $reserved_trans_no, $draft
     $columns = array('legacy_department_id','organization_unit_id','legacy_position_id','position_id',
         'job_id','work_location_id','manager_assignment_id','legacy_grade_id','grade_id','legacy_shift_id',
         'legacy_reporting_to','legacy_cost_center_id','legacy_dimension2_id','reference_quality');
-    $values = array(); foreach ($columns as $column) $values[] = db_escape($assignment[$column]);
+    // An empty reference, such as a person without a job, is stored as empty and not as text.
+    $values = array(); foreach ($columns as $column) $values[] = $assignment[$column] === null ? 'NULL' : db_escape($assignment[$column]);
     if (!hrm_assignment_dimension_admit(null, array(
         'legacy_cost_center_id' => $assignment['legacy_cost_center_id'],
         'legacy_dimension2_id' => $assignment['legacy_dimension2_id']))) return false; // B04

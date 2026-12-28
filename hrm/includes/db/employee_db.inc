@@ -884,7 +884,7 @@ function get_employee_salary_components($employee_id, $as_of_date=null, $positio
 					es.effective_from, es.effective_to, es.reference,
 					pe.element_name, pe.element_code, pe.element_category,
 					pe.is_deduction, pe.amount_type, pe.account_code,
-					pe.is_taxable, pe.affects_gross, pe.display_order
+					pe.employer_account, pe.is_taxable, pe.affects_gross, pe.display_order
 				FROM ".TB_PREF."employee_salary es
 				JOIN ".TB_PREF."pay_elements pe ON es.element_id = pe.element_id
 				WHERE es.employee_id = ".db_escape($employee_id)."
@@ -898,7 +898,7 @@ function get_employee_salary_components($employee_id, $as_of_date=null, $positio
 					ss.effective_from, ss.effective_to,
 					pe.element_name, pe.element_code, pe.element_category,
 					pe.is_deduction, pe.amount_type, pe.account_code,
-					pe.is_taxable, pe.affects_gross, pe.display_order
+					pe.employer_account, pe.is_taxable, pe.affects_gross, pe.display_order
 				FROM ".TB_PREF."salary_structure ss
 				JOIN ".TB_PREF."pay_elements pe ON ss.element_id = pe.element_id
 				WHERE ss.position_id = ".db_escape($emp['position_id'])."
@@ -1026,7 +1026,7 @@ function get_salary_components_for_employees($employees, $as_of_date=null) {
 					es.effective_from, es.effective_to, es.reference,
 					pe.element_name, pe.element_code, pe.element_category,
 					pe.is_deduction, pe.amount_type, pe.account_code,
-					pe.is_taxable, pe.affects_gross, pe.display_order
+					pe.employer_account, pe.is_taxable, pe.affects_gross, pe.display_order
 				FROM ".TB_PREF."employee_salary es
 				JOIN ".TB_PREF."pay_elements pe ON es.element_id = pe.element_id
 				WHERE es.employee_id IN (".implode(', ', $id_list).")
@@ -1049,7 +1049,7 @@ function get_salary_components_for_employees($employees, $as_of_date=null) {
 					ss.effective_from, ss.effective_to,
 					pe.element_name, pe.element_code, pe.element_category,
 					pe.is_deduction, pe.amount_type, pe.account_code,
-					pe.is_taxable, pe.affects_gross, pe.display_order
+					pe.employer_account, pe.is_taxable, pe.affects_gross, pe.display_order
 				FROM ".TB_PREF."salary_structure ss
 				JOIN ".TB_PREF."pay_elements pe ON ss.element_id = pe.element_id
 				WHERE (".implode(' OR ', $where).")

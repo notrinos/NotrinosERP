@@ -36,7 +36,14 @@ function plan_purchase_has_pending($id, $line_ids, $core = false) {
  return false;
 }
 
-/** Lock the plan and all lines before partitioning the selected unconsumed supplier groups. */
+/**
+ * Lock the plan and all lines before partitioning the selected unconsumed lines, one group for each supplier and site.
+ * A line without a site goes with the first site of its supplier.
+ *
+ * @param int $id Procurement plan
+ * @param array $line_ids Selected lines, or empty for all lines without an order
+ * @return array Groups with supplier, location, and lines
+ */
 function plan_purchase_groups($id, $line_ids = array()) {
  if (!plan_purchase_authorized() || empty($GLOBALS['transaction_level']) || !is_scalar($id)
   || (string)(int)$id !== (string)$id || (int)$id <= 0 || !is_array($line_ids)) throw new RuntimeException('Plan purchase authority or identity is unavailable.');
@@ -48,27 +55,38 @@ function plan_purchase_groups($id, $line_ids = array()) {
   if (!is_int($line_id) || $line_id <= 0 || isset($selected[$line_id])) throw new RuntimeException('Plan line selection is invalid.');
   $selected[$line_id] = true;
  }
- $groups = array(); $used = array();
+ $groups = array(); $used = array(); $sites = array();
  foreach ($lines as $line) {
   if ($selected && !isset($selected[(int)$line['id']])) continue;
   if ($line['status'] !== 'approved' || (int)$line['po_number'] !== 0) continue;
   if (!is_finite((float)$line['suggested_order_qty']) || (float)$line['suggested_order_qty'] <= 0
    || !is_finite((float)$line['estimated_price']) || (float)$line['estimated_price'] < 0) throw new RuntimeException('Plan quantities or prices require reconciliation.');
   $supplier = (int)$line['supplier_id']; if ($supplier <= 0) continue;
-  $groups[$supplier][] = (int)$line['id']; $used[(int)$line['id']] = true;
+  $sites[$supplier][(string)$line['location']][] = (int)$line['id']; $used[(int)$line['id']] = true;
+ }
+ ksort($sites, SORT_NUMERIC);
+ foreach ($sites as $supplier => $locations) {
+  $without_site = isset($locations['']) ? $locations[''] : array(); unset($locations['']);
+  ksort($locations, SORT_STRING);
+  if ($without_site) {
+   $first = $locations ? (string)key($locations) : '';
+   $locations[$first] = array_merge(isset($locations[$first]) ? $locations[$first] : array(), $without_site);
+   sort($locations[$first], SORT_NUMERIC);
+  }
+  foreach ($locations as $location => $ids) $groups[] = array('supplier'=>(int)$supplier, 'location'=>(string)$location, 'lines'=>$ids);
  }
  if (!$groups || ($selected && count($selected) !== count($used))) throw new RuntimeException('Selected plan lines are unavailable.');
- ksort($groups, SORT_NUMERIC); return $groups;
+ return $groups;
 }
 
 /** Header status is derived progress; retain every other field and opaque payload exactly. */
 function plan_purchase_header_intent($header) { unset($header['status']); return $header; }
 
-/** Build one supplier's locked native intent, retaining legacy first-line receiving location. */
+/** Build the locked native intent of one supplier and site. */
 function prepare_plan_purchase_order($id, $supplier_id, $line_ids = array(), $order_date = null) {
  $groups = plan_purchase_groups($id, $line_ids);
- if (!is_int($supplier_id) || $supplier_id <= 0 || count($groups) !== 1 || !isset($groups[$supplier_id])) throw new RuntimeException('One exact plan supplier group is required.');
- $used = $groups[$supplier_id]; $cart = new purch_order(); $pricing = array();
+ if (!is_int($supplier_id) || $supplier_id <= 0 || count($groups) !== 1 || $groups[0]['supplier'] !== $supplier_id) throw new RuntimeException('One exact plan supplier group is required.');
+ $used = $groups[0]['lines']; $location_id = $groups[0]['location']; $cart = new purch_order(); $pricing = array();
  $queries = array('header'=>'SELECT * FROM '.TB_PREF.'procurement_plan WHERE id='.(int)$id.' FOR UPDATE',
   'all_lines'=>'SELECT * FROM '.TB_PREF.'procurement_plan_lines WHERE plan_id='.(int)$id.' ORDER BY id FOR UPDATE');
  $header = read_plan_purchase_rows($queries['header']); $header = $header[0];
@@ -78,12 +96,15 @@ function prepare_plan_purchase_order($id, $supplier_id, $line_ids = array(), $or
    .TB_PREF.'item_tax_types tax ON tax.id=item.tax_type_id LEFT JOIN '.TB_PREF.'purch_data purchase ON purchase.stock_id=line.stock_id AND purchase.supplier_id='
    .$supplier_id.' WHERE line.plan_id='.(int)$id.' AND line.id IN ('.implode(',', $used).') ORDER BY line.id FOR UPDATE';
  $lines = read_plan_purchase_rows($queries['lines']);
+ // An order for another site of the same supplier does not change this one.
+ $without_site = false; foreach ($lines as $line) if ($line['location'] === '') $without_site = true;
+ $same_order = ' AND supplier_id='.$supplier_id.' AND location IN ('.db_escape($location_id).($without_site ? ",''" : '').')';
  // The existing source line stores the native PO identity; do not infer lineage from comments.
  $queries['effects'] = 'SELECT po.*, detail.po_detail_item, detail.item_code, detail.description AS line_description, detail.quantity_ordered, detail.quantity_received, detail.qty_invoiced, detail.unit_price, detail.delivery_date FROM '
    .TB_PREF.'purch_orders po LEFT JOIN '.TB_PREF.'purch_order_details detail ON detail.order_no=po.order_no WHERE po.order_no IN (SELECT po_number FROM '
-   .TB_PREF.'procurement_plan_lines WHERE plan_id='.(int)$id.' AND supplier_id='.$supplier_id.' AND po_number>0) ORDER BY po.order_no,detail.po_detail_item FOR UPDATE';
+   .TB_PREF.'procurement_plan_lines WHERE plan_id='.(int)$id.$same_order.' AND po_number>0) ORDER BY po.order_no,detail.po_detail_item FOR UPDATE';
  $effects = read_plan_purchase_rows($queries['effects']);
- $queries['all_effects'] = str_replace(' AND supplier_id='.$supplier_id, '', $queries['effects']);
+ $queries['all_effects'] = str_replace($same_order, '', $queries['effects']);
  $all_effects = read_plan_purchase_rows($queries['all_effects']);
  foreach ($all_lines as $line) if ((int)$line['po_number'] > 0) {
   $matched = false;
@@ -93,7 +114,6 @@ function prepare_plan_purchase_order($id, $supplier_id, $line_ids = array(), $or
  }
  $queries['supplier'] = 'SELECT * FROM '.TB_PREF.'suppliers WHERE supplier_id='.$supplier_id.' AND inactive=0 FOR UPDATE';
  $supplier = read_plan_purchase_rows($queries['supplier']);
- $location_id = ''; foreach ($lines as $line) if ($line['location'] !== '') { $location_id = $line['location']; break; }
  if ($location_id === '') $location_id = $cart->Location;
  // Lock all selected line locations, including secondary locations retained by the native source.
  $location_ids = array($location_id); foreach ($lines as $line) if ($line['location'] !== '') $location_ids[] = $line['location'];
@@ -257,7 +277,7 @@ function write_plan_purchase_order($snapshot,$approval_draft_id = 0,$defer_compl
  return (int)$number;
 }
 
-/** Submit every supplier atomically through current native policy, or execute direct groups together. */
+/** Submit the orders of every supplier and site atomically through current native policy, or execute direct groups together. */
 function submit_plan_purchase_orders($id,$direct_only = false) {
  global $path_to_root;
  include_once($path_to_root.'/purchasing/includes/po_class.inc');
@@ -269,8 +289,9 @@ function submit_plan_purchase_orders($id,$direct_only = false) {
   if (!class_exists('ApprovalWorkflow') || !ApprovalWorkflow::isRegistered(ST_PURCHORDER)) throw new RuntimeException('Plan PO approval authority is unavailable.');
   $groups = plan_purchase_groups($id); $results = array(); $completed = array();
   $actor = $_SESSION['wa_current_user']; $user = $actor->user; $role = $actor->access; $company_cart = new purch_order();
-  foreach ($groups as $supplier=>$ids) {
-   $snapshot = prepare_plan_purchase_order($id,(int)$supplier,$ids); $cart = $snapshot['cart'];
+  foreach ($groups as $group) {
+   $ids = $group['lines'];
+   $snapshot = prepare_plan_purchase_order($id,$group['supplier'],$ids); $cart = $snapshot['cart'];
    if (plan_purchase_has_pending($id,$ids)) throw new RuntimeException('Plan purchase approval is pending.');
    $approval = new ApprovalWorkflow($role,$user);
    if ($approval->isApprovalRequired(ST_PURCHORDER,$cart->get_trans_total(),true)) {

@@ -71,6 +71,14 @@ if ($Mode=='ADD_ITEM' || $Mode=='UPDATE_ITEM') {
 		display_error(_('Formula is required when Amount Type is Formula.'));
 		set_focus('formula');
 	}
+	elseif((int)get_post('element_category', 0) == HRM_ELEM_EMPLOYER_CONTRIB && get_post('is_deduction', 0)) {
+		display_error(_('An employer contribution is not deducted from the pay. Choose Earnings as Element Type, or another category.'));
+		set_focus('element_category');
+	}
+	elseif((int)get_post('element_category', 0) == HRM_ELEM_EMPLOYER_CONTRIB && empty(get_post('employer_account'))) {
+		display_error(_('Select the Employer Account of the employer contribution. The payroll posts the cost to Select Account and the amount owed to Employer Account.'));
+		set_focus('employer_account');
+	}
 	else {
 		$extra = array(
 			'element_code' => get_post('element_code', ''),

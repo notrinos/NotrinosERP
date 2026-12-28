@@ -280,6 +280,9 @@ function check_db_error($msg, $sql_statement, $exit_if_error=true, $rollback_if_
 			$rollback_result = db_query('rollback');
 		
 		if ($exit_if_error) {
+			// The cause is in the error log. Without a message the page would look as if nothing had happened.
+			if (!$SysPrefs->go_debug && $db_error != DB_DUPLICATE_ERROR)
+				display_error(_('The database refused this step, so it was not completed. Ask your administrator to look at the error log.'));
 			end_page();
 			exit;
 		}

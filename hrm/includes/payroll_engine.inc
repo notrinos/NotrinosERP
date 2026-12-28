@@ -449,6 +449,7 @@ function calculate_employee_payslip_legacy_v1($employee, $from_date, $to_date, $
             empty($component['is_taxable']) ? 0 : 1,
             empty($component['display_order']) ? 0 : $component['display_order']
         );
+        \Notrinos\Payroll\EmployerContribution::complete($doc, $component);
 
         $formula_variables['GROSS'] = $basic + _payroll_doc_total_earnings($doc);
     }
@@ -490,6 +491,8 @@ function calculate_employee_payslip_legacy_v1($employee, $from_date, $to_date, $
         if (floatcmp($employer_amt, 0) != 0)
             $doc->employer_contributions += $employer_amt;
     }
+
+    $doc->employer_contributions += \Notrinos\Payroll\EmployerContribution::total($doc);
 
     $loan_deduction = 0.0;
     $loan_account = '';
@@ -4058,7 +4061,8 @@ function _payroll_doc_total_earnings($doc) {
 	$basic_category = defined('HRM_ELEM_BASIC') ? HRM_ELEM_BASIC : 1;
     $total = 0.0;
     foreach ((array)$doc->lines as $line) {
-		if (empty($line->is_deduction) && (int)$line->element_category !== (int)$basic_category)
+		if (empty($line->is_deduction) && (int)$line->element_category !== (int)$basic_category
+			&& !\Notrinos\Payroll\EmployerContribution::isLine($line))
             $total += (float)$line->final_amount;
     }
     return $total;
@@ -4265,7 +4269,7 @@ function _payroll_round($amount) {
  * programmatically and don't have a fixed pay_element_id. This function
  * resolves their GL account using a priority chain:
  *
- *   1. Company preference (payroll_deduct_act for deductions)
+ *   1. Account chosen in HR Settings (payroll_deduct_act for absence, payroll_tax_act for income tax)
  *   2. First deduction element account from salary components
  *   3. Payroll payable account (last resort for balancing)
  *

@@ -1060,6 +1060,12 @@ function create_credit_from_rma($rma_id)
 	}
 
 	$branch_code = $branch ? (int)$branch['branch_code'] : (int)$rma['branch_code'];
+	list($site, $site_refusal) = \Notrinos\Sales\ReturnSite::ofCredit($rma, $lines,
+		isset($branch['default_location']) ? (string)$branch['default_location'] : '');
+	if ($site_refusal !== '') {
+		cancel_transaction();
+		return false;
+	}
 
 	$cart->set_customer(
 		$rma['debtor_no'],
@@ -1072,7 +1078,7 @@ function create_credit_from_rma($rma_id)
 		'', '', '');
 	$price_list = get_sales_rma_price_list($rma, $customer_row);
 	$cart->set_sales_type($price_list['id'], $price_list['name'], $price_list['tax_included'], 1);
-	$cart->set_location(isset($branch['default_location']) ? $branch['default_location'] : '', '');
+	$cart->set_location($site, '');
 	$cart->Branch = $branch_code;
 	$cart->ship_via = isset($branch['default_ship_via']) ? (int)$branch['default_ship_via'] : 0;
 	$cart->deliver_to = isset($branch['br_name']) ? $branch['br_name'] : '';

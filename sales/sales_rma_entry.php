@@ -274,6 +274,8 @@ if (isset($_POST['CREATE_CREDIT']) && $rma_id > 0) {
 	$credit_no = current_user_has_access('SA_SALESCREDIT') ? create_credit_from_rma($rma_id) : false;
 	if ($credit_no) {
 		display_notification(sprintf(_('Credit Note #%d has been created.'), $credit_no));
+	} elseif (current_user_has_access('SA_SALESCREDIT') && ($site_refusal = \Notrinos\Sales\ReturnSite::refusal($rma_id)) !== '') {
+		display_error($site_refusal);
 	} else {
 		display_error(_('Cannot create the credit. Check the RMA authorization and lines. If a warehouse return is linked, receive the matching items and quantities first.'));
 	}
@@ -629,6 +631,14 @@ if (!$rma) {
 } elseif ($rma['status'] === 'authorized') {
 	// WH Return creation
 	if ($rma['wh_return_order_id'] == 0) {
+		if (!isset($_POST['wh_location'])) {
+			$delivered_lines = array();
+			$rma_line_rows = get_rma_lines($rma_id);
+			while ($rma_line = db_fetch($rma_line_rows))
+				$delivered_lines[] = $rma_line;
+			$delivered_sites = \Notrinos\Sales\ReturnSite::delivered($rma, $delivered_lines);
+			$_POST['wh_location'] = $delivered_sites ? $delivered_sites[0] : '';
+		}
 		echo '<td>' . _('Warehouse') . ': ';
 		echo locations_list('wh_location', get_post('wh_location', ''));
 		echo '</td><td>&nbsp;';

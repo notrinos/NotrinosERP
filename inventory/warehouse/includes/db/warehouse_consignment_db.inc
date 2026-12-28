@@ -266,6 +266,8 @@ function count_consignment_stocks($filters = array())
  */
 function consume_consignment_stock($consignment_id, $qty, $date_, $memo = '')
 {
+	global $path_to_root;
+
 	$record = get_consignment_record($consignment_id);
 	if (!$record) {
 		display_error(_('Consignment record not found.'));
@@ -330,9 +332,6 @@ function consume_consignment_stock($consignment_id, $qty, $date_, $memo = '')
 	}
 
 	// 2. Create stock move — positive qty = stock in (now owned)
-	$item_row = stock_master_entity::find($stock_id);
-	$std_cost = $item_row ? $item_row['material_cost'] : $unit_cost;
-
 	// The stock movement and the ledger rows share one adjustment identity (the movement used to be
 	// written under number 0 and so could never be reconciled with its own ledger rows).
 	$adj_no = get_next_trans_no(ST_INVADJUST);
@@ -359,11 +358,23 @@ function consume_consignment_stock($consignment_id, $qty, $date_, $memo = '')
 		}
 	}
 
+	// The bought units change the average cost of the item, as a receipt does. Voiding takes back the same amount.
+	$stock_gl = inventory_event_classification_apply_pair(get_stock_gl_code($stock_id), $captured, 0);
+	if (!function_exists('update_average_material_cost'))
+		include_once($path_to_root . '/purchasing/includes/db/grn_db.inc');
+	if ($captured !== null)
+		inventory_classification_context('push', array('type' => ST_INVADJUST, 'number' => (int)$adj_no, 'stock_id' => $stock_id,
+			'axes' => array(1 => (int)$stock_gl['dimension_id'], 2 => (int)$stock_gl['dimension2_id'])));
+	try {
+		update_average_material_cost(null, $stock_id, $unit_cost, $qty, $date_);
+	} finally {
+		if ($captured !== null)
+			inventory_classification_context('pop');
+	}
 	$move_id = add_stock_move(ST_INVADJUST, $stock_id, $adj_no, $loc_code, $date_,
-		'CONSIGN-' . $consignment_id, $qty, $std_cost, $unit_cost);
+		'CONSIGN-' . $consignment_id, $qty, $unit_cost, $unit_cost);
 
 	// 3. GL posting — Debit inventory, Credit supplier payable
-	$stock_gl = inventory_event_classification_apply_pair(get_stock_gl_code($stock_id), $captured, 0);
 	$supplier = suppliers_entity::find($supplier_id);
 
 	if (!$supplier) {

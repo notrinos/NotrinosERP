@@ -45,6 +45,7 @@ function get_approvable_transaction_types()
 		ST_MANURECEIVE,
 		ST_SALESORDER,
 		ST_SALESQUOTE,
+		ST_SALESAGREEMENT,
 		ST_PAYSLIP,
 		// HRM core approval transactions
 		ST_LEAVE_REQUEST,

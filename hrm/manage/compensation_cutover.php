@@ -15,12 +15,12 @@ elseif($a==='inventory'){
 	$e=null;
 	$r=hrm_cmp_001_inventory_opening(trim((string)$_POST['employee_id']),is_date($_POST['as_of_date'])?date2sql($_POST['as_of_date']):'',
 		trim((string)$_POST['currency_code']),trim((string)$_POST['pay_basis']),trim((string)$_POST['evidence_sha256']),$e);
-	$r===false?display_error(_('Opening inventory rejected: ').$e):display_notification(sprintf(_('Opening inventory %d recorded, %s.'),
+	$r===false?display_error(_('Opening inventory rejected: ').hrm_cmp_001_refusal_text($e)):display_notification(sprintf(_('Opening inventory %d recorded, %s.'),
 		$r['opening_inventory_id'],$approval_text[$r['approval_status']]));
 }elseif($a==='plan'){
 	$e=null;
 	$r=hrm_cmp_001_plan_cutover((int)$_POST['opening_review_id'],trim((string)$_POST['request_key']),$e);
-	$r===false?display_error(_('Go-live plan refused: ').$e):display_notification(sprintf(_('Go-live plan %d recorded, %s.'),
+	$r===false?display_error(_('Go-live plan refused: ').hrm_cmp_001_refusal_text($e)):display_notification(sprintf(_('Go-live plan %d recorded, %s.'),
 		$r['cutover_plan_id'],$approval_text[$r['approval_status']]));
 }
 start_form();

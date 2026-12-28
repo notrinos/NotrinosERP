@@ -15,6 +15,7 @@
  * 7-Tab interface: Personal, Employment, Salary, Documents, History, Dependents, Transactions
  */
 
+require_once(__DIR__.'/../../includes/value_helpers.inc');
 $page_security = 'SA_EMPLOYEE';
 $path_to_root  = '../..';
 
@@ -266,6 +267,7 @@ function clear_inputs() {
 		'emergency_name', 'emergency_relation', 'emergency_phone',
 		'notes', 'NewEmpID', 'hire_date', 'confirmation_date', 'probation_end_date', 'released_date',
 		'department_id', 'position_id', 'grade_id', 'shift_id', 'login_id', 'reporting_to',
+		'employment_type', 'cost_center_id', 'personal_salary',
 	);
 	foreach ($fields as $f)
 		unset($_POST[$f]);
@@ -760,9 +762,23 @@ if (isset($_POST['addupdate'])) {
 
 	if ($new_employee) {
 		$hire_date = get_post('hire_date', '');
-		if (!empty($hire_date) && !is_date($hire_date)) {
+		if (empty($hire_date)) {
+			$input_error = 1;
+			display_field_error('hire_date', _('Hire date must be entered.'));
+		} elseif (!is_date($hire_date)) {
 			$input_error = 1;
 			display_field_error('hire_date', _('Hire date is not in a valid format.'));
+		}
+		if (get_post('NewEmpID') !== '' && parse_employee_code(get_post('NewEmpID')) === false) {
+			$input_error = 1;
+			display_field_error('NewEmpID', _('The employee ID can have up to 20 letters without accents, digits, hyphens and underscores.'));
+		}
+		// The approval stores these numbers with the same rule. It would fail there without naming the field.
+		foreach (array('phone' => _('Phone'), 'mobile' => _('Mobile'), 'emergency_phone' => _('Emergency contact phone')) as $phone_field => $phone_label) {
+			if (!hrm_person_sensitive_semantic_value_is_valid('contact', $phone_field === 'mobile' ? 'mobile' : 'phone', get_post($phone_field, ''))) {
+				$input_error = 1;
+				display_field_error($phone_field, sprintf(_('%s must have 7 to 15 digits. Only digits, spaces, brackets, dots, slashes, hyphens and a plus sign at the start are allowed.'), $phone_label));
+			}
 		}
 	}
 
@@ -832,8 +848,12 @@ if (isset($_POST['addupdate'])) {
 			}
 			$hire_effective_date = isset($hire_payload['hire_date']) ? (string)$hire_payload['hire_date'] : '';
 			$hire_waits = get_waiting_hrm_lifecycle_hire_command($hire_payload['employee_id']);
-			$hire_result = $hire_waits ? false : submit_hrm_lifecycle_employee_hire_browser($hire_payload, $hire_effective_date);
-			if ($hire_waits) {
+			$hire_workflow_ready = hrm_lifecycle_hire_approval_workflow_is_maker_checker();
+			$hire_result = $hire_waits || !$hire_workflow_ready ? false : submit_hrm_lifecycle_employee_hire_browser($hire_payload, $hire_effective_date);
+			if (!$hire_workflow_ready) {
+				display_error(sprintf(_('A new employee needs approval by another person. Add an active workflow for %s in Approval Rules, without self approval, amounts and conditions. Then submit again.'),
+					$GLOBALS['systypes_array'][ST_HRM_LIFECYCLE_HIRE]));
+			} elseif ($hire_waits) {
 				display_field_error('NewEmpID', _('A new employee with this code already waits for approval. Decide or cancel that request first.'));
 			} elseif ($hire_result === false) {
 				display_error(_('Employee Hire could not be submitted for approval. No employee record or pre-approval photo was created.'));
@@ -956,7 +976,7 @@ switch (get_post('_tabs_sel')) {
 			echo '</div>';
 		break;
 	case 'tab_employment':
-		tab_employment($employee_id, $new_employee);
+		tab_employment();
 		break;
 	case 'tab_salary':
 		tab_salary($employee_id);

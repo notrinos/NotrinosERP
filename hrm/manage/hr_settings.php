@@ -107,6 +107,8 @@ if (isset($_POST['update']) && validate_hr_settings_form()) {
         'payroll_attendance_calculate' => check_value('payroll_attendance_calculate') ? 1 : 0,
         'payroll_month_work_days' => (int)input_num('payroll_month_work_days'),
         'payroll_payable_act' => trim((string)$_POST['payroll_payable_act']),
+        'payroll_deduct_act' => trim((string)get_post('payroll_deduct_act', '')),
+        'payroll_tax_act' => trim((string)get_post('payroll_tax_act', '')),
         'payroll_department_account' => check_value('payroll_department_account') ? 1 : 0,
     );
 
@@ -144,6 +146,8 @@ $_POST['payroll_month_work_days'] = isset($current['payroll_month_work_days']) ?
 $_POST['attendance_deduction_type'] = isset($current['attendance_deduction_type']) ? (int)$current['attendance_deduction_type'] : 0;
 $_POST['hrm_absence_deduct_from'] = isset($current['hrm_absence_deduct_from']) ? (int)$current['hrm_absence_deduct_from'] : 0;
 $_POST['payroll_payable_act'] = isset($current['payroll_payable_act']) ? $current['payroll_payable_act'] : '';
+$_POST['payroll_deduct_act'] = isset($current['payroll_deduct_act']) ? $current['payroll_deduct_act'] : '';
+$_POST['payroll_tax_act'] = isset($current['payroll_tax_act']) ? $current['payroll_tax_act'] : '';
 $_POST['payroll_department_account'] = !empty($current['payroll_department_account']) ? 1 : 0;
 $_POST['calculate_extra_absent_days'] = !empty($current['calculate_extra_absent_days']) ? 1 : 0;
 
@@ -199,6 +203,9 @@ if (tab_visible('tabs', 'defaults')) {
     text_row_ex(_('Fixed Month Working Days:'), 'payroll_month_work_days', 5, 5);
     label_row(null, _('Payslips do not use the fixed month yet: they count the working days of the period from Working Days and the Holiday Calendar.'), '', 'colspan=2');
     gl_all_accounts_list_row(_('Payroll Payable Account:'), 'payroll_payable_act', null, true);
+    gl_all_accounts_list_row(_('Absence Deduction Account:'), 'payroll_deduct_act', null, true, false, _('First deduction of the employee'));
+    gl_all_accounts_list_row(_('Income Tax Account:'), 'payroll_tax_act', null, true, false, _('First deduction of the employee'));
+    label_row(null, _('Without an account here, absence and income tax are posted to the account of the first deduction of the employee, or to the Payroll Payable Account when there is none. A new choice counts for payslips that are calculated from now on.'), '', 'colspan=2');
     check_row(_('Charge Earnings to the Department Account:'), 'payroll_department_account', null);
     label_row(null, _('Leave this off to post each earning to the account of its pay element. Turn it on to post basic pay, allowances and bonuses to the Salary Expense Account of the department the employee has when the payslip is calculated.')
         .' '._('A department without an active account uses the pay element account. Deductions keep their own accounts. Existing payslips do not change. Payroll that posts through the payroll journal follows its own account mapping.'), '', 'colspan=2');

@@ -155,19 +155,26 @@ function print_payslip_report($email_mode=false) {
 
         $lines = \Notrinos\Hrm\HrmReportQueries::get_report_payslip_lines((int)$row['payslip_row_id']);
         if ($lines && db_num_rows($lines) > 0) {
-            while ($line = db_fetch($lines)) {
+            $detail_rows = array();
+            while ($line = db_fetch($lines))
+                $detail_rows[] = $line;
+            foreach (\Notrinos\Payroll\EmployerContribution::readable($detail_rows) as $readable) {
+                list($line, $is_employer_cost) = $readable;
                 $line_name = isset($line['element_name']) && $line['element_name'] !== ''
                     ? $line['element_name']
                     : (isset($line['element_id']) ? '#'.$line['element_id'] : '');
 
                 $rep->TextCol(0, 1, $line_name);
-                $rep->TextCol(1, 2, isset($line['element_category']) ? $line['element_category'] : '');
+                $rep->TextCol(1, 2, $is_employer_cost ? _('Paid by employer') : (isset($line['element_category']) ? $line['element_category'] : ''));
                 $rep->TextCol(2, 3, isset($line['amount_type']) ? $line['amount_type'] : '');
 
                 $amount = isset($line['final_amount']) ? (float)$line['final_amount'] : 0;
                 if (!empty($line['is_deduction'])) {
                     $rep->TextCol(3, 4, '');
                     $rep->AmountCol(4, 5, $amount, $dec);
+                } elseif ($is_employer_cost) {
+                    $rep->TextCol(3, 4, '('.number_format2($amount, $dec).')');
+                    $rep->TextCol(4, 5, '');
                 } else {
                     $rep->AmountCol(3, 4, $amount, $dec);
                     $rep->TextCol(4, 5, '');

@@ -685,6 +685,19 @@ function purchasing_classification_line_controls(&$order, $line_no, $column_span
 	end_row();
 }
 
+/**
+ * Put the stored categories of a line into its form, or empty them for the next new line.
+ *
+ * @param object|null $line Order line that is opened for editing, or null for a new line
+ * @return void
+ */
+function purchasing_classification_line_post($line) {
+	$values = purchasing_classification_carrier_values($line);
+	$_POST['line_dimension_id'] = $values['ids'][1];
+	$_POST['line_dimension2_id'] = $values['ids'][2];
+	$_POST['_line_classification_unassigned_1'] = $values['unassigned'][1];
+	$_POST['_line_classification_unassigned_2'] = $values['unassigned'][2];
+}
 function po_item_controls(&$order, &$rowcounter, $line_no=-1) {
 	global $Ajax, $SysPrefs;
 
@@ -705,6 +718,8 @@ function po_item_controls(&$order, &$rowcounter, $line_no=-1) {
 
 		$_POST['units'] = $order->line_items[$id]->units;
 		$_POST['item_description'] = $order->line_items[$id]->item_description;
+		if ($order->trans_type == ST_PURCHORDER)
+			purchasing_classification_line_post($order->line_items[$id]);
 
 		hidden('stock_id', $_POST['stock_id']);
 		label_cell($_POST['stock_id']);
@@ -720,6 +735,8 @@ function po_item_controls(&$order, &$rowcounter, $line_no=-1) {
 		$qty_rcvd = $order->line_items[$id]->qty_received;
 	}
 	else {
+		if ($order->trans_type == ST_PURCHORDER && (isset($_POST['UpdateLine']) || isset($_POST['CancelUpdate'])))
+			purchasing_classification_line_post(null);
 
 		// Manufactured item can be purchased
 		if ($order->fixed_asset) {

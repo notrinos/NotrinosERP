@@ -764,13 +764,14 @@ function get_payslip_display_lines($doc) {
 		);
 	}
 
-	foreach ((array)$doc->lines as $line) {
+	foreach (\Notrinos\Payroll\EmployerContribution::readable((array)$doc->lines) as $readable) {
+		list($line, $is_employer_cost) = $readable;
 		if (empty($line->is_deduction) && (int)$line->element_category === (int)$basic_category)
 			continue;
 
 		$rows[] = array(
 			'element_name' => isset($line->element_name) ? $line->element_name : '',
-			'type_key' => !empty($line->is_deduction) ? 'deduction' : 'earning',
+			'type_key' => $is_employer_cost ? 'employer' : (!empty($line->is_deduction) ? 'deduction' : 'earning'),
 			'amount' => isset($line->final_amount) ? (float)$line->final_amount : 0.0,
 		);
 	}
@@ -906,10 +907,13 @@ function display_order_summary($title, $order, $editable_items=false) {
 	echo "</tr></thead><tbody>";
 	foreach (get_payslip_display_lines($doc) as $row) {
 		$type_key = $row['type_key'];
-		$type_label = $type_key === 'basic' ? _('Basic') : ($type_key === 'deduction' ? _('Deduction') : _('Earning'));
+		$type_label = $type_key === 'basic' ? _('Basic') : ($type_key === 'deduction' ? _('Deduction')
+			: ($type_key === 'employer' ? _('Paid by the employer, not part of the pay') : _('Earning')));
 		echo "<tr><td>".payslip_escape($row['element_name'])."</td><td><span class='payslip-entry-badge payslip-entry-badge-".payslip_escape($type_key)."'>".payslip_escape($type_label)."</span></td>";
 		if ($type_key === 'deduction') {
 			echo "<td class='is-right'>-</td><td class='is-right'>".payslip_escape(price_format($row['amount']))."</td>";
+		} elseif ($type_key === 'employer') {
+			echo "<td class='is-right'>(".payslip_escape(price_format($row['amount'])).")</td><td class='is-right'>-</td>";
 		} else {
 			echo "<td class='is-right'>".payslip_escape(price_format($row['amount']))."</td><td class='is-right'>-</td>";
 		}
