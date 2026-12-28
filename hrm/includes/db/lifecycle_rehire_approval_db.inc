@@ -353,7 +353,8 @@ function execute_approved_hrm_lifecycle_rehire($data, $reserved_trans_no, $draft
         .$number.",1,'legacy_primary',1,".implode(',', $values).','.db_escape($date)
         .",NULL,'exact','runtime_rehire',".$actor.")", 'could not create Rehire Assignment')) return false;
     $assignment_id = (int)db_insert_id();
-    if ($assignment_id <= 0 || !hrm_assignment_employment_interval_policy_allows($employment_id)) return false;
+    if ($assignment_id <= 0 || !hrm_assignment_employment_interval_policy_allows($employment_id)
+        || !\Notrinos\Payroll\Relationships::ensureAssignment($assignment_id)) return false;
     $history_id = add_employee_history($employee['employee_id'], HRM_HIST_REHIRE, $date,
         null, $employee['department_id'], null, $employee['position_id'], null, $employee['grade_id'],
         null, null, 'lifecycle_command:'.(int)$command['lifecycle_command_id']);

@@ -570,6 +570,15 @@ function ship_transfer_order($transfer_id, $ship_date) {
 	$lines = get_transfer_order_lines($identity);
     if (!$lines) { cancel_transaction(); return false; }
 
+	// Held goods are counted before the shipment writes its own movements.
+	$unnamed = array();
+	while ($line = db_fetch($lines))
+		if (!$line['from_bin_id'])
+			$unnamed[] = transfer_order_line_goods($line, $line['qty_requested']);
+	$refusal = \Notrinos\Warehouse\TransferBins::heldRefusal($order['from_loc_code'], $unnamed);
+	if ($refusal !== '') { cancel_transaction(); display_error($refusal); return false; }
+	$lines = get_transfer_order_lines($identity);
+
 	$unassigned = array(); // Lines without a bin leave whatever bins their goods are in.
 	while ($line = db_fetch($lines)) {
 		$qty = $line['qty_requested'];

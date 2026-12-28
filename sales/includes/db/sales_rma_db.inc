@@ -594,6 +594,30 @@ function get_sales_rma_document_defaults($debtor_no, $branch_code)
 }
 
 /**
+ * Price list of a return, with the choice whether its prices include tax.
+ *
+ * The return lines keep the price of the source document, so that document decides. The price list of the customer counts
+ * only for a return without a source document.
+ *
+ * @param array $rma          Return header
+ * @param array $customer_row Customer of the return
+ * @return array id, name and tax_included
+ */
+function get_sales_rma_price_list($rma, $customer_row)
+{
+	$document = false;
+	if (in_array((int)$rma['source_type'], array(ST_SALESINVOICE, ST_CUSTDELIVERY), true) && (int)$rma['source_no'] > 0)
+		$document = db_fetch(db_query("SELECT tpe, tax_included FROM " . TB_PREF . "debtor_trans
+			WHERE type = " . (int)$rma['source_type'] . " AND trans_no = " . (int)$rma['source_no'] . "
+			AND debtor_no = " . (int)$rma['debtor_no'], 'Could not read the price list of the source document'));
+	$id = $document ? (int)$document['tpe'] : (int)($customer_row['sales_type'] ?? 0);
+	$list = db_fetch(db_query("SELECT sales_type, tax_included FROM " . TB_PREF . "sales_types WHERE id = " . $id,
+		'Could not read the price list of the return'));
+	return array('id' => $id, 'name' => $list ? $list['sales_type'] : '',
+		'tax_included' => (int)($document ? $document['tax_included'] : ($list ? $list['tax_included'] : 0)));
+}
+
+/**
  * Build approval draft payload for a sales RMA.
  *
  * @param int $rma_id
@@ -1046,8 +1070,8 @@ function create_credit_from_rma($rma_id)
 	);
 	$cart->set_branch($branch_code, $branch ? (int)$branch['tax_group_id'] : 0,
 		'', '', '');
-	$cart->set_sales_type(isset($customer_row['sales_type']) ? $customer_row['sales_type'] : 0,
-		'', 0, 1);
+	$price_list = get_sales_rma_price_list($rma, $customer_row);
+	$cart->set_sales_type($price_list['id'], $price_list['name'], $price_list['tax_included'], 1);
 	$cart->set_location(isset($branch['default_location']) ? $branch['default_location'] : '', '');
 	$cart->Branch = $branch_code;
 	$cart->ship_via = isset($branch['default_ship_via']) ? (int)$branch['default_ship_via'] : 0;
@@ -1188,8 +1212,8 @@ function create_replacement_from_rma($rma_id)
 	);
 	$cart->set_branch($branch_code, $branch ? (int)$branch['tax_group_id'] : 0,
 		'', '', '');
-	$cart->set_sales_type(isset($customer_row['sales_type']) ? $customer_row['sales_type'] : 0,
-		'', 0, 1);
+	$price_list = get_sales_rma_price_list($rma, $customer_row);
+	$cart->set_sales_type($price_list['id'], $price_list['name'], $price_list['tax_included'], 1);
 	$cart->set_location(isset($branch['default_location']) ? $branch['default_location'] : '', '');
 	$cart->Branch = $branch_code;
 	$cart->ship_via = isset($branch['default_ship_via']) ? (int)$branch['default_ship_via'] : 0;
@@ -1200,6 +1224,7 @@ function create_replacement_from_rma($rma_id)
 	$cart->cust_ref = isset($branch['branch_ref']) ? $branch['branch_ref'] : '';
 	$cart->phone = isset($branch['phone']) ? $branch['phone'] : '';
 	$cart->document_date = today();
+	$cart->salesman = isset($branch['salesman']) ? (int)$branch['salesman'] : 0;
 	$cart->reference = 'Replacement-' . $rma['reference'];
 	$cart->Comments = _('Replacement order for RMA ') . $rma['reference'];
 

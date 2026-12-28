@@ -76,7 +76,10 @@ function hrm_pay_core_009_start_run($period_name,$from_date,$to_date,$department
     if(!hrm_pay_core_009_date($from)||!hrm_pay_core_009_date($to)||$from>$to||empty($employees)){$error='run_request_invalid';return false;}
     $manage=!db_transaction_is_open();if($manage)begin_transaction();
     $items=array();
-    foreach($employees as $employee){$employee_id=is_array($employee)?trim((string)($employee['employee_id']??'')):'';$scope=hrm_pay_core_009_resolve_employee_scope($employee_id,$from,$to,true,$se);if($scope===false){if($manage)cancel_transaction();$error=$se;return false;}$items[]=array('employee_id'=>$employee_id,'scope'=>$scope);}
+    foreach($employees as $employee){$employee_id=is_array($employee)?trim((string)($employee['employee_id']??'')):'';
+      // People hired before payroll relationships were created get theirs with the first run.
+      if(!\Notrinos\Payroll\Relationships::ensureEmployee($employee_id)){if($manage)cancel_transaction();$error='payroll_relationship_create_failed';return false;}
+      $scope=hrm_pay_core_009_resolve_employee_scope($employee_id,$from,$to,true,$se);if($scope===false){if($manage)cancel_transaction();$error=$se;return false;}$items[]=array('employee_id'=>$employee_id,'scope'=>$scope);}
     $request=hrm_pay_core_009_run_request($period_name,$from,$to,$items,$chunk_size,$re);if($request===false){if($manage)cancel_transaction();$error=$re;return false;}
     $same=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_core_009_runs WHERE request_sha256='.db_escape($request['request_sha256']).' LIMIT 2 FOR UPDATE');
     if($same){if((int)$same['created_by']!==$actor){if($manage)cancel_transaction();$error='request_owned_by_other_actor';return false;}if($manage)commit_transaction();return array('run_id'=>(int)$same['run_id'],'payroll_period_id'=>(int)$same['payroll_period_id'],'run_key'=>$same['run_key'],'replayed'=>true);}

@@ -823,7 +823,8 @@ function execute_hrm_assignment_effective_change($employee, $effective_date, $ch
     $assignment_id = (int)db_insert_id();
     if ($assignment_id <= 0)
         return false;
-    if (!hrm_assignment_employment_interval_policy_allows((int)$employment['employment_id']))
+    if (!hrm_assignment_employment_interval_policy_allows((int)$employment['employment_id'])
+        || !\Notrinos\Payroll\Relationships::ensureAssignment($assignment_id))
         return false;
     $changed[] = 'effective_interval';
     return append_hrm_assignment_domain_audit(
@@ -1029,7 +1030,8 @@ function create_hrm_assignment_from_employee($employee, $audit = true,
     $assignment_id = (int)db_insert_id();
     if ($assignment_id <= 0)
         return false;
-    if (!hrm_assignment_employment_interval_policy_allows((int)$employment['employment_id']))
+    if (!hrm_assignment_employment_interval_policy_allows((int)$employment['employment_id'])
+        || !\Notrinos\Payroll\Relationships::ensureAssignment($assignment_id))
         return false;
     if ($audit && !append_hrm_assignment_domain_audit(
         'hrm.assignment.created', $assignment_id, (int)$projection['employment_id'], $employee_number,

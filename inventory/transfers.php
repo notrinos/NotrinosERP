@@ -139,6 +139,9 @@ if (isset($_POST['Process'])) {
 		if (!validate_transfer_tracking_input($tr->line_items, $_POST['FromStockLocation'], $tracking_error)) {
 			display_error($tracking_error);
 			$input_error = 1;
+		} elseif (($held_goods = transfer_held_goods_refusal($tr->line_items, $_POST['FromStockLocation'])) !== '') {
+			display_error($held_goods);
+			$input_error = 1;
 		}
 	}
 

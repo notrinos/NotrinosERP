@@ -486,5 +486,8 @@ ALTER TABLE `0_hrm_pay_core_009_runs` ADD COLUMN `country_pack_check` enum('snap
 INSERT INTO `0_sys_prefs` (`name`, `category`, `type`, `length`, `value`) VALUES ('payroll_pro', 'setup.company', 'varchar', 8, 'active');
 INSERT INTO `0_sys_prefs` (`name`, `category`, `type`, `length`, `value`) VALUES ('exchange_loss_act', 'glsetup.general', 'varchar', 15, ''), ('stock_shortage_act', 'glsetup.items', 'varchar', 15, ''), ('stock_surplus_act', 'glsetup.items', 'varchar', 15, ''), ('payroll_department_account', 'hrm.payroll', 'tinyint', 1, '0');
 
+-- The main compliance switch had no effect in 1.1.0. It is switched on where a rule is in use, so that recording goes on.
+INSERT INTO `0_sys_prefs` (`name`, `category`, `type`, `length`, `value`) SELECT 'regulatory_compliance_enabled', 'tracking', 'tinyint', 1, '1' FROM `0_sys_prefs` WHERE `name` IN ('dscsa_enabled', 'fsma204_enabled', 'udi_enabled', 'fmda_enabled') AND `value` = '1' LIMIT 1 ON DUPLICATE KEY UPDATE `value` = '1';
+
 -- Derive optional replay keys from the signed event. Ordinary audit rows have NULL keys.
 ALTER TABLE `0_domain_audit_events` ADD COLUMN `audit_replay_digest` char(64) CHARACTER SET ascii COLLATE ascii_bin GENERATED ALWAYS AS (CASE WHEN JSON_VALID(`restricted_diff`) THEN JSON_UNQUOTE(JSON_EXTRACT(`restricted_diff`, '$.audit_replay_digest')) END) VIRTUAL, ADD COLUMN `audit_replay_position` char(64) CHARACTER SET ascii COLLATE ascii_bin GENERATED ALWAYS AS (CASE WHEN JSON_VALID(`restricted_diff`) THEN JSON_UNQUOTE(JSON_EXTRACT(`restricted_diff`, '$.audit_replay_position')) END) VIRTUAL, ADD UNIQUE KEY `domain_audit_replay_digest_uq` (`audit_replay_digest`), ADD UNIQUE KEY `domain_audit_replay_position_uq` (`audit_replay_position`);

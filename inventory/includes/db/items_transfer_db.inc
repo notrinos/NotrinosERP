@@ -200,6 +200,26 @@ function validate_transfer_tracking_input($items, $location_from, &$error_messag
 }
 
 /**
+ * Refuse a transfer of goods without tracking that inspection has not accepted.
+ *
+ * @param array  $items         Transfer cart line items
+ * @param string $location_from Source location code
+ * @return string Refusal, or an empty string
+ */
+function transfer_held_goods_refusal($items, $location_from) {
+	global $path_to_root;
+
+	include_once($path_to_root . '/inventory/includes/db/serial_batch_db.inc');
+	include_once($path_to_root . '/inventory/warehouse/includes/warehouse_operations.inc');
+
+	$goods = array();
+	foreach ($items as $line_item)
+		if (get_item_tracking_mode($line_item->stock_id) === 'none')
+			$goods[] = array('stock_id' => $line_item->stock_id, 'quantity' => $line_item->quantity, 'batch_id' => null, 'serial_ids' => array());
+	return \Notrinos\Warehouse\TransferBins::heldRefusal($location_from, $goods);
+}
+
+/**
  * Post an ordinary location transfer.
  *
  * DIM-INV-001: a same-owner location transfer recognises no cost and writes no ledger row, so the
@@ -225,6 +245,14 @@ function add_stock_transfer($Items, $location_from, $location_to, $date_, $refer
 	$args = (object)array_combine(array('Items', 'location_from', 'location_to', 'date_', 'reference', 'memo_'), $args);
 	$args->trans_no = 0;
 	hook_db_prewrite($args, ST_LOCTRANSFER);
+
+	// Held goods are counted before this transfer writes its own movements.
+	$refusal = transfer_held_goods_refusal($Items, $location_from);
+	if ($refusal !== '') {
+		cancel_transaction();
+		display_error($refusal);
+		return false;
+	}
 
 	$transfer_id = get_next_trans_no(ST_LOCTRANSFER);
 	if (inventory_classification_schema_ready()) {
