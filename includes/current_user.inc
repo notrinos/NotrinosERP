@@ -708,6 +708,45 @@ function recalculate_cols(&$cols) {
 		$cols[$key] = intval($col * $factor); 
 }
 
+/**
+ * Check that an existing folder lies below another folder, after links and '..' are resolved.
+ *
+ * Use it before a folder with a stored or entered name is deleted.
+ *
+ * @param string $path   Folder to check
+ * @param string $parent Folder that must contain it
+ * @return bool False also when one of the folders does not exist or both are the same
+ */
+function is_folder_below($path, $parent) {
+	$path = realpath($path);
+	$parent = realpath($parent);
+
+	return $path !== false && $parent !== false && is_dir($path)
+		&& strpos($path, rtrim($parent, '/\\').DIRECTORY_SEPARATOR) === 0;
+}
+
+/**
+ * Check whether a folder entry is a link to another place. Covers symbolic links and Windows junctions.
+ *
+ * @param string $parent Folder that contains the entry
+ * @param string $name   Name of the entry
+ * @return bool
+ */
+function is_linked_folder($parent, $name) {
+	if (is_link($parent.'/'.$name))
+		return true;
+	$expected = rtrim((string)realpath($parent), '/\\').DIRECTORY_SEPARATOR.$name;
+
+	return strcasecmp((string)realpath($parent.'/'.$name), $expected) !== 0;
+}
+
+/**
+ * Delete the files in a folder and its subfolders. The content of linked folders is never deleted.
+ *
+ * @param string $path Folder to empty
+ * @param bool   $wipe True to delete index.php files, subfolders and links to folders as well
+ * @return void
+ */
 function flush_dir($path, $wipe = false) {
 	if (!file_exists($path))
 		return;
@@ -718,6 +757,10 @@ function flush_dir($path, $wipe = false) {
 	while(false !== ($fname = readdir($dir))) {
 		if($fname=='.' || $fname=='..' || $fname=='CVS' || (!$wipe && $fname=='index.php')) continue;
 		if(is_dir($path.'/'.$fname)) {
+			if (is_linked_folder($path, $fname)) { // remove the link, keep the files it leads to
+				if ($wipe && !@rmdir($path.'/'.$fname)) @unlink($path.'/'.$fname);
+				continue;
+			}
 			flush_dir($path.'/'.$fname, $wipe);
 			if ($wipe) @rmdir($path.'/'.$fname);
 		}
