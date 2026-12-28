@@ -605,6 +605,20 @@ function sales_order_line_classification_controls(&$order, $line_no, $column_spa
 	end_row();
 }
 
+/**
+ * Put the stored categories of a line into its form, or empty them for the next new line.
+ *
+ * @param object|null $line Cart line that is opened for editing, or null for a new line
+ * @return void
+ */
+function sales_order_line_classification_post($line) {
+	$values = sales_classification_carrier_values($line);
+	$_POST['line_dimension_id'] = $values['ids'][1];
+	$_POST['line_dimension2_id'] = $values['ids'][2];
+	$_POST['_line_classification_unassigned_1'] = $values['unassigned'][1];
+	$_POST['_line_classification_unassigned_2'] = $values['unassigned'][2];
+}
+
 function sales_order_item_controls(&$order, &$rowcounter, $line_no=-1) {
 	global $Ajax;
 
@@ -619,6 +633,7 @@ function sales_order_item_controls(&$order, &$rowcounter, $line_no=-1) {
 		$_POST['Disc'] = percent_format($order->line_items[$id]->discount_percent*100);
 		$units = $order->line_items[$id]->units;
 		$_POST['item_description'] = $order->line_items[$id]->item_description;
+		sales_order_line_classification_post($order->line_items[$id]);
 		hidden('stock_id', $_POST['stock_id']);
 		label_cell($_POST['stock_id']);
 		if ($order->line_items[$id]->descr_editable)
@@ -630,6 +645,8 @@ function sales_order_item_controls(&$order, &$rowcounter, $line_no=-1) {
 		$Ajax->activate('items_table');
 	}
 	else { // prepare new line
+		if (isset($_POST['UpdateItem']) || isset($_POST['CancelItemChanges']))
+			sales_order_line_classification_post(null);
 		if ($order->fixed_asset)
 			stock_disposable_fa_list_cells(null,'stock_id', null, _('[Select item]'), true, $order->line_items);
 		else {

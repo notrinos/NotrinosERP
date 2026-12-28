@@ -80,6 +80,8 @@ function sales_classification_intent_from_values($id, $unassigned, $axis, $origi
 /**
  * Normalize one intent stored on a Cart, line, or approval payload.
  *
+ * A document that was loaded again carries its stored decision. It is read as stored evidence, not as a new choice.
+ *
  * @param array|null $carrier Object/array carrying classification_intents
  * @param int $axis Native axis
  * @param string $origin Fallback descriptive origin
@@ -93,7 +95,24 @@ function sales_classification_carried_intent($carrier, $axis, $origin)
 			? $carrier['classification_intents'] : null);
 	if (!is_array($intents) || !array_key_exists((int)$axis, $intents))
 		return null;
-	return dimension_resolution_normalize_source($intents[(int)$axis], 'header_explicit');
+	$intent = $intents[(int)$axis];
+	return dimension_resolution_normalize_source($intent,
+		is_array($intent) && !empty($intent['persisted']) ? 'header_snapshot' : 'header_explicit');
+}
+
+/**
+ * Whether a carried intent is the stored decision of the document itself and still counts.
+ *
+ * A category that was not in use when the document was saved has no decision yet.
+ *
+ * @param array|null $intent Normalized builder result
+ * @param int $axis Native axis
+ * @return bool
+ */
+function sales_classification_is_stored_decision($intent, $axis)
+{
+	return is_array($intent) && !empty($intent['ok']) && !empty($intent['intent']['persisted'])
+		&& !($intent['intent']['mode'] === 'not_applicable' && $axis <= (int)get_company_pref('use_dimension'));
 }
 
 /**
@@ -364,21 +383,32 @@ function sales_classification_resolve_entry($cart, $line, $line_index, $new_line
 	foreach (array(1, 2) as $axis) {
 		$allow_native = !isset($header_snapshot['state']) || $header_snapshot['state'] !== 'available';
 		$header_intent[$axis] = sales_classification_header_intent($cart, $axis, $allow_native);
+		$line_evidence = dimension_source_revision_snapshot_axis_intent($line_snapshot, $axis);
 		if ($line !== null) {
-			// A template's saved decision is already supplied by its verified snapshot.
-			$line_intent = !empty($line->classification_intents[$axis]['persisted'])
-				&& ($line_snapshot['state'] ?? '') === 'available'
-				? null : sales_classification_line_intent($line, $axis);
-			$sources[$axis] = sales_classification_add_intent_source($sources[$axis],
-				'line_explicit', $line_intent);
+			$line_intent = sales_classification_line_intent($line, $axis);
+			if (!is_array($line_intent) || empty($line_intent['intent']['persisted'])) {
+				$sources[$axis] = sales_classification_add_intent_source($sources[$axis],
+					'line_explicit', $line_intent);
+			} elseif (!in_array($line_snapshot['state'] ?? 'none', array('none', 'absent', 'available'), true)) {
+				$result['codes'][] = 'unverified_source';
+				$result['errors'][] = _('The stored category of a line could not be verified.');
+				return $result;
+			} elseif (sales_classification_is_stored_decision($line_intent, $axis)) {
+				// A line that was not edited keeps its own stored decision, also before that of a converted source.
+				$line_evidence = $line_intent;
+			}
 		}
-		$sources[$axis] = sales_classification_add_intent_source($sources[$axis],
-			'line_snapshot', dimension_source_revision_snapshot_axis_intent($line_snapshot, $axis));
-		$sources[$axis] = sales_classification_add_intent_source($sources[$axis],
-			'header_explicit', $header_intent[$axis] === null
-				? dimension_resolution_inherit('sales_header') : $header_intent[$axis]);
-		$sources[$axis] = sales_classification_add_intent_source($sources[$axis],
-			'header_snapshot', dimension_source_revision_snapshot_axis_intent($header_snapshot, $axis));
+		$sources[$axis] = sales_classification_add_intent_source($sources[$axis], 'line_snapshot', $line_evidence);
+		if (sales_classification_is_stored_decision($header_intent[$axis], $axis)) {
+			$sources[$axis] = sales_classification_add_intent_source($sources[$axis],
+				'header_snapshot', $header_intent[$axis]);
+		} else {
+			$sources[$axis] = sales_classification_add_intent_source($sources[$axis],
+				'header_explicit', $header_intent[$axis] === null || !empty($header_intent[$axis]['intent']['persisted'])
+					? dimension_resolution_inherit('sales_header') : $header_intent[$axis]);
+			$sources[$axis] = sales_classification_add_intent_source($sources[$axis],
+				'header_snapshot', dimension_source_revision_snapshot_axis_intent($header_snapshot, $axis));
+		}
 		$sources[$axis]['partner_default'] = dimension_resolution_default_intent(
 			$customer[$axis], 'partner_default');
 		if ($new_line)

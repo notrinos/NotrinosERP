@@ -532,7 +532,7 @@ function putaway_strategy_least_packages($rule, $stock_id, $warehouse_loc_code, 
 		. "INNER JOIN " . TB_PREF . "wh_location_types lt ON wl.location_type_id = lt.id "
 		. "LEFT JOIN " . $usage_sql . " bs ON wl.loc_id = bs.wh_loc_id "
 		. "WHERE wl.warehouse_loc_code = " . db_escape($warehouse_loc_code)
-		. " AND lt.can_store = 1 AND wl.is_active = 1 ";
+		. " AND " . get_putaway_bin_condition() . " ";
 
 	if ($rule['target_zone_id']) {
 		$sql .= " AND wl.location_path LIKE (SELECT CONCAT(location_path, '%') FROM " . TB_PREF . "wh_locations WHERE loc_id = " . db_escape((int)$rule['target_zone_id']) . ")";

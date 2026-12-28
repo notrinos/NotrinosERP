@@ -256,7 +256,7 @@ function putaway_rule_storage_category_exists($storage_category_id) {
  * @return array|false The location row or false when missing.
  */
 function get_putaway_rule_location($location_id) {
-	$sql = "SELECT wl.loc_id, wl.loc_code, wl.loc_name, wl.warehouse_loc_code, wl.is_active, lt.can_store "
+	$sql = "SELECT wl.loc_id, wl.loc_code, wl.loc_name, wl.warehouse_loc_code, wl.is_active, lt.can_store, lt.type_code "
 		. "FROM " . TB_PREF . "wh_locations wl "
 		. "INNER JOIN " . TB_PREF . "wh_location_types lt ON wl.location_type_id = lt.id "
 		. "WHERE wl.loc_id = " . db_escape((int)$location_id);
@@ -305,7 +305,7 @@ function validate_putaway_rule_definition($warehouse_loc_code, $stock_id, $categ
 			$validation_errors[] = _('Selected target bin does not exist.');
 		} elseif (!$target_location['is_active']) {
 			$validation_errors[] = _('Selected target bin is inactive.');
-		} elseif (!$target_location['can_store']) {
+		} elseif (!$target_location['can_store'] || $target_location['type_code'] !== 'bin') {
 			$validation_errors[] = _('Selected target bin must be a storable bin location.');
 		}
 	}
@@ -358,8 +358,8 @@ function validate_putaway_rule_definition($warehouse_loc_code, $stock_id, $categ
 }
 
 /**
- * Whether a putaway rule may choose a bin at a warehouse: it is not limited to another warehouse, and its target bin or
- * zone is at this one.
+ * Whether a putaway rule may choose a bin at a warehouse: it is not limited to another warehouse, its target bin or zone
+ * is at this one, and a target bin is a real bin and not, for example, a dock.
  *
  * @param array  $rule               Putaway rule row.
  * @param string $warehouse_loc_code Warehouse that receives the goods.
@@ -372,7 +372,8 @@ function putaway_rule_applies_at($rule, $warehouse_loc_code) {
 	foreach (array('target_loc_id', 'target_zone_id') as $target) {
 		if ($rule[$target]) {
 			$location = get_putaway_rule_location($rule[$target]);
-			if (!$location || $location['warehouse_loc_code'] !== $warehouse_loc_code) {
+			if (!$location || $location['warehouse_loc_code'] !== $warehouse_loc_code
+				|| ($target === 'target_loc_id' && $location['type_code'] !== 'bin')) {
 				return false;
 			}
 		}
@@ -462,6 +463,16 @@ function find_putaway_rule_for_item($stock_id, $warehouse_loc_code) {
 }
 
 /**
+ * SQL condition for the places where a putaway task may store goods: active bins. Receiving areas, docks, inspection and
+ * scrap places can hold goods as well, but a goods receipt refuses them as the target. Use it with the aliases wl and lt.
+ *
+ * @return string
+ */
+function get_putaway_bin_condition() {
+	return "lt.can_store = 1 AND lt.type_code = 'bin' AND wl.is_active = 1";
+}
+
+/**
  * Build the shared usage subquery used by putaway bin candidate lookups.
  *
  * @return string SQL subquery text.
@@ -505,7 +516,7 @@ function get_bins_for_putaway($zone_loc_id, $warehouse_loc_code, $storage_catego
 		. "LEFT JOIN " . TB_PREF . "wh_storage_categories sc ON wl.storage_category_id = sc.id "
 		. "LEFT JOIN " . $usage_sql . " bs ON wl.loc_id = bs.wh_loc_id "
 		. "WHERE wl.warehouse_loc_code = " . db_escape($warehouse_loc_code)
-		. " AND lt.can_store = 1 AND wl.is_active = 1 "
+		. " AND " . get_putaway_bin_condition() . " "
 		. " AND wl.location_path LIKE (SELECT CONCAT(location_path, '%') FROM " . TB_PREF . "wh_locations WHERE loc_id = " . db_escape((int)$zone_loc_id) . ")";
 
 	if ($storage_category_id) {
@@ -539,7 +550,7 @@ function get_all_bins_for_putaway($warehouse_loc_code, $storage_category_id = nu
 		. "INNER JOIN " . TB_PREF . "wh_location_types lt ON wl.location_type_id = lt.id "
 		. "LEFT JOIN " . $usage_sql . " bs ON wl.loc_id = bs.wh_loc_id "
 		. "WHERE wl.warehouse_loc_code = " . db_escape($warehouse_loc_code)
-		. " AND lt.can_store = 1 AND wl.is_active = 1";
+		. " AND " . get_putaway_bin_condition();
 
 	if ($storage_category_id) {
 		$sql .= " AND wl.storage_category_id = " . db_escape((int)$storage_category_id);
@@ -574,7 +585,7 @@ function get_bins_with_existing_item($stock_id, $warehouse_loc_code, $zone_loc_i
 		. "LEFT JOIN " . $usage_sql . " bs ON bs.wh_loc_id = wl.loc_id "
 		. "WHERE item_bins.stock_id = " . db_escape($stock_id)
 		. " AND wl.warehouse_loc_code = " . db_escape($warehouse_loc_code)
-		. " AND lt.can_store = 1 AND wl.is_active = 1 ";
+		. " AND " . get_putaway_bin_condition() . " ";
 
 	if ($zone_loc_id !== null) {
 		$sql .= " AND wl.location_path LIKE (SELECT CONCAT(location_path, '%') FROM " . TB_PREF . "wh_locations WHERE loc_id = " . db_escape((int)$zone_loc_id) . ")";
@@ -610,7 +621,7 @@ function get_bins_by_abc_class($abc_class, $warehouse_loc_code, $zone_loc_id = n
 		. "INNER JOIN " . TB_PREF . "wh_location_types lt ON wl.location_type_id = lt.id "
 		. "LEFT JOIN " . $usage_sql . " bs ON wl.loc_id = bs.wh_loc_id "
 		. "WHERE wl.warehouse_loc_code = " . db_escape($warehouse_loc_code)
-		. " AND lt.can_store = 1 AND wl.is_active = 1 "
+		. " AND " . get_putaway_bin_condition() . " "
 		. " AND wl.abc_class = " . db_escape($abc_class);
 
 	if ($zone_loc_id !== null) {
@@ -633,7 +644,7 @@ function get_putaway_storable_bin_choice_sql()
 		FROM " . TB_PREF . "wh_locations wl
 		INNER JOIN " . TB_PREF . "wh_location_types lt ON wl.location_type_id = lt.id
 		INNER JOIN " . TB_PREF . "locations l ON wl.warehouse_loc_code = l.loc_code
-		WHERE lt.can_store = 1 AND wl.is_active = 1
+		WHERE " . get_putaway_bin_condition() . "
 		ORDER BY l.location_name, wl.location_path";
 }
 

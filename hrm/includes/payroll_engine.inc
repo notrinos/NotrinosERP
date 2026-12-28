@@ -1340,6 +1340,162 @@ function payroll_apply_balance_effects_with_reversal_evidence(
 }
 
 /**
+ * Whether a payslip that still counts took something from a loan after a given posting.
+ *
+ * @param int $loan_id
+ * @param int $payslip_id Payslip of the given posting
+ * @param int $evidence_id Loan evidence of the given posting
+ * @return bool True also when it could not be read
+ */
+function payroll_reversal_loan_used_by_later_payslip($loan_id, $payslip_id, $evidence_id) {
+    $result = db_query(
+        "SELECT (SELECT COUNT(*) FROM ".TB_PREF."loan_repayments"
+            ." WHERE loan_id = ".(int)$loan_id." AND payslip_id > ".(int)$payslip_id.")"
+            ." + (SELECT COUNT(*) FROM ".TB_PREF."payroll_reversal_evidence e"
+            ." JOIN ".TB_PREF."payslips p ON p.payslip_id = e.payslip_id"
+            ." WHERE e.evidence_type = 'employee_loan' AND e.target_id = ".(int)$loan_id
+            ." AND e.payslip_id <> ".(int)$payslip_id
+            ." AND e.evidence_id > ".(int)$evidence_id." AND p.status <> 6) AS later",
+        'could not check later payslips of a loan'
+    );
+    $row = $result ? db_fetch_assoc($result) : false;
+    return !$row || (int)$row['later'] !== 0;
+}
+
+/**
+ * Whether the open amount and status of a loan follow from its instalments.
+ *
+ * @param array $loan Locked loan state
+ * @return bool
+ */
+function payroll_reversal_loan_matches_instalments($loan) {
+    $rows = payroll_approval_binding_fetch_rows(
+        "SELECT total_amount,paid_amount,status FROM ".TB_PREF."loan_repayments"
+            ." WHERE loan_id = ".(int)$loan['loan_id']." ORDER BY repayment_id FOR UPDATE",
+        'could not check the instalments of a loan'
+    );
+    if (!$rows)
+        return false;
+    $open = 0.0;
+    foreach ($rows as $row) {
+        $rest = (float)$row['total_amount'] - (float)$row['paid_amount'];
+        if ($rest < -0.000001 || ((int)$row['status'] === 1) !== ($rest <= 0.000001))
+            return false;
+        $open += $rest;
+    }
+    return abs($open - (float)$loan['outstanding_amount']) <= 0.000001
+        && (int)$loan['status'] === ($open <= 0.000001 ? 2 : 1);
+}
+
+/**
+ * Whether an instalment differs from a known state only by a later payment by hand.
+ *
+ * Loan Repayment adds to the paid amount and keeps the payslip of the instalment.
+ *
+ * @param array $known Known state
+ * @param array $current Locked current state
+ * @return bool
+ */
+function payroll_reversal_repayment_paid_by_hand($known, $current) {
+    $result = db_query(
+        "SELECT total_amount FROM ".TB_PREF."loan_repayments WHERE repayment_id = ".(int)$known['repayment_id'],
+        'could not read the instalment amount'
+    );
+    $row = $result ? db_fetch_assoc($result) : false;
+    if (!$row || $current['loan_id'] !== $known['loan_id'] || $current['payslip_id'] !== $known['payslip_id'])
+        return false;
+    $rest = (float)$row['total_amount'] - (float)$current['paid_amount'];
+    return (float)$current['paid_amount'] - (float)$known['paid_amount'] > 0.000001
+        && $rest >= -0.000001
+        && ($rest <= 0.000001 ? $current['status'] === 1 : in_array($current['status'], array(0, $known['status']), true));
+}
+
+/**
+ * Check the loans of a posted payslip and find out what the payslip took from each instalment.
+ *
+ * Instalments and loans must be as the posting left them. The one exception is a later payment by hand on Loan
+ * Repayment, because the rest of an instalment that did not fit into the pay is paid there. The state that the posting
+ * left is then calculated from the approved loan deduction and must match its evidence. The payment by hand stays.
+ *
+ * @param array $groups Evidence by type
+ * @param array $payslip
+ * @return array ok, code, taken by instalment, and the locked states of the instalments and loans that were paid by hand
+ */
+function payroll_verify_posted_loan_states($groups, $payslip) {
+    $result = array('ok' => false, 'code' => 'loan_repayment_post_state_drift', 'taken' => array(),
+        'loans' => array(), 'by_hand' => array(), 'loans_by_hand' => array());
+    $changed = array();
+    $taken_total = 0.0;
+    foreach (isset($groups['loan_repayment']) ? $groups['loan_repayment'] : array() as $row) {
+        $id = (int)$row['target_id'];
+        $before = payroll_reversal_decode_state($row['before_state']);
+        $current = payroll_reversal_get_repayment_for_update($id);
+        if (!$before || !$current)
+            return $result;
+        $state = payroll_reversal_project_repayment($current);
+        $result['loans'][$id] = (int)$before['loan_id'];
+        if (hash_equals((string)$row['after_state_hash'], payroll_reversal_state_hash($state))) {
+            $result['taken'][$id] = (float)$state['paid_amount'] - (float)$before['paid_amount'];
+            $taken_total += $result['taken'][$id];
+        } else {
+            $changed[$id] = array($row, $before, $state);
+        }
+    }
+    // The pay runs out in one instalment only. All others were paid in full and nothing can be added to them.
+    if (count($changed) > 1)
+        return $result;
+    foreach ($changed as $id => $entry) {
+        list($row, $before, $state) = $entry;
+        if (!isset($payslip['loan_deduction'], $payslip['to_date']))
+            return $result;
+        $taken = (float)$payslip['loan_deduction'] - $taken_total;
+        $posted = array('paid_amount' => payroll_reversal_decimal((float)$before['paid_amount'] + $taken),
+            'paid_date' => (string)$payslip['to_date'], 'payslip_id' => (int)$payslip['payslip_id'],
+            'status' => 0) + $before;
+        $posted = payroll_reversal_project_repayment($posted);
+        if ($taken <= 0.000001
+            || !hash_equals((string)$row['after_state_hash'], payroll_reversal_state_hash($posted))
+            || !payroll_reversal_repayment_paid_by_hand($posted, $state))
+            return $result;
+        $result['taken'][$id] = $taken;
+        $result['by_hand'][$id] = $state;
+    }
+
+    $result['code'] = 'employee_loan_post_state_drift';
+    foreach (isset($groups['employee_loan']) ? $groups['employee_loan'] : array() as $row) {
+        $loan_id = (int)$row['target_id'];
+        $before = payroll_reversal_decode_state($row['before_state']);
+        $current = payroll_reversal_get_employee_loan_for_update($loan_id);
+        if (!$before || !$current)
+            return $result;
+        $state = payroll_reversal_project_employee_loan($current);
+        if (hash_equals((string)$row['after_state_hash'], payroll_reversal_state_hash($state)))
+            continue;
+        $open = (float)$before['outstanding_amount'];
+        foreach ($result['loans'] as $id => $loan)
+            if ($loan === $loan_id)
+                $open -= $result['taken'][$id];
+        $open = max($open, 0.0);
+        $posted = payroll_reversal_project_employee_loan(array('loan_id' => $loan_id,
+            'outstanding_amount' => $open, 'status' => $open <= 0.000001 ? 2 : 1));
+        if (!hash_equals((string)$row['after_state_hash'], payroll_reversal_state_hash($posted))
+            || (float)$state['outstanding_amount'] >= (float)$posted['outstanding_amount']
+            || payroll_reversal_loan_used_by_later_payslip($loan_id, $payslip['payslip_id'], $row['evidence_id'])
+            || !payroll_reversal_loan_matches_instalments($state))
+            return $result;
+        $result['loans_by_hand'][$loan_id] = $state;
+    }
+    // A payment by hand always changes the loan as well.
+    foreach ($result['by_hand'] as $id => $unused)
+        if (empty($result['loans_by_hand'][$result['loans'][$id]]))
+            return $result;
+
+    $result['ok'] = true;
+    $result['code'] = 'loan_states_verified';
+    return $result;
+}
+
+/**
  * Verify the immutable posting snapshot against the current post-state.
  *
  * @param int $period_id
@@ -1392,21 +1548,10 @@ function payroll_verify_posting_reversal_snapshot(
         return $failed;
     }
 
-    foreach (isset($groups['loan_repayment']) ? $groups['loan_repayment'] : array() as $row) {
-        $current = payroll_reversal_get_repayment_for_update((int)$row['target_id']);
-        $state = $current ? payroll_reversal_project_repayment($current) : false;
-        if (!$state || !hash_equals((string)$row['after_state_hash'], payroll_reversal_state_hash($state))) {
-            $failed['code'] = 'loan_repayment_post_state_drift';
-            return $failed;
-        }
-    }
-    foreach (isset($groups['employee_loan']) ? $groups['employee_loan'] : array() as $row) {
-        $current = payroll_reversal_get_employee_loan_for_update((int)$row['target_id']);
-        $state = $current ? payroll_reversal_project_employee_loan($current) : false;
-        if (!$state || !hash_equals((string)$row['after_state_hash'], payroll_reversal_state_hash($state))) {
-            $failed['code'] = 'employee_loan_post_state_drift';
-            return $failed;
-        }
+    $loan_states = payroll_verify_posted_loan_states($groups, $payslip);
+    if (!$loan_states['ok']) {
+        $failed['code'] = $loan_states['code'];
+        return $failed;
     }
     if (!function_exists('hrm_lve_001_tables_ready') || !hrm_lve_001_tables_ready()) foreach (isset($groups['leave_balance']) ? $groups['leave_balance'] : array() as $row) {
         $before = payroll_reversal_decode_state($row['before_state']);
@@ -1463,11 +1608,14 @@ function payroll_verify_posting_reversal_snapshot(
         'code' => 'reversal_snapshot_verified',
         'groups' => $groups,
         'counts' => $counts,
+        'loan_states' => $loan_states,
     );
 }
 
 /**
  * Restore loan and leave state after current-state evidence was verified.
+ *
+ * Of a loan that was also paid by hand since, only the part that the payslip took is given back.
  *
  * @param array $payslip
  * @param array $snapshot_verification
@@ -1477,11 +1625,18 @@ function payroll_restore_posting_reversal_snapshot($payslip, $snapshot_verificat
     if (empty($snapshot_verification['ok']) || empty($snapshot_verification['groups']))
         return false;
     $groups = $snapshot_verification['groups'];
+    $loan_states = $snapshot_verification['loan_states'];
 
     foreach (isset($groups['loan_repayment']) ? $groups['loan_repayment'] : array() as $row) {
         $before = payroll_reversal_decode_state($row['before_state']);
         if (!$before || (int)$before['repayment_id'] !== (int)$row['target_id'])
             return false;
+        if (!empty($loan_states['by_hand'][(int)$row['target_id']])) {
+            $current = $loan_states['by_hand'][(int)$row['target_id']];
+            $before['paid_amount'] = payroll_reversal_decimal(
+                (float)$current['paid_amount'] - $loan_states['taken'][(int)$row['target_id']]);
+            $before['paid_date'] = $current['paid_date'];
+        }
         $sql = "UPDATE ".TB_PREF."loan_repayments SET"
             ." paid_amount = ".db_escape($before['paid_amount'])
             .", paid_date = ".($before['paid_date'] === null ? 'NULL' : db_escape($before['paid_date']))
@@ -1503,6 +1658,14 @@ function payroll_restore_posting_reversal_snapshot($payslip, $snapshot_verificat
         $before = payroll_reversal_decode_state($row['before_state']);
         if (!$before || (int)$before['loan_id'] !== (int)$row['target_id'])
             return false;
+        if (!empty($loan_states['loans_by_hand'][(int)$row['target_id']])) {
+            $open = (float)$loan_states['loans_by_hand'][(int)$row['target_id']]['outstanding_amount'];
+            foreach ($loan_states['loans'] as $repayment_id => $loan_id)
+                if ($loan_id === (int)$row['target_id'])
+                    $open += $loan_states['taken'][$repayment_id];
+            $before['outstanding_amount'] = payroll_reversal_decimal($open);
+            $before['status'] = $open <= 0.000001 ? 2 : 1;
+        }
         $sql = "UPDATE ".TB_PREF."employee_loans SET"
             ." outstanding_amount = ".db_escape($before['outstanding_amount'])
             .", status = ".db_escape((int)$before['status'])
@@ -1831,6 +1994,8 @@ function payroll_verify_linked_gl_reversal_evidence($evidence, $lock=true) {
 /**
  * Verify all loan/leave states have been restored to their recorded pre-state.
  *
+ * A payment by hand on Loan Repayment, before or after the reversal, is not a difference.
+ *
  * @param array $payslip
  * @param array $groups
  * @return bool
@@ -1839,9 +2004,11 @@ function payroll_verify_restored_snapshot_states($payslip, $groups) {
     foreach (isset($groups['loan_repayment']) ? $groups['loan_repayment'] : array() as $row) {
         $before = payroll_reversal_decode_state($row['before_state']);
         $current = payroll_reversal_get_repayment_for_update((int)$row['target_id']);
-        if (!$before || !$current
-            || payroll_reversal_state_hash($before)
-                !== payroll_reversal_state_hash(payroll_reversal_project_repayment($current))
+        if (!$before || !$current)
+            return false;
+        $state = payroll_reversal_project_repayment($current);
+        if (payroll_reversal_state_hash($before) !== payroll_reversal_state_hash($state)
+            && !payroll_reversal_repayment_paid_by_hand($before, $state)
         ) {
             return false;
         }
@@ -1849,9 +2016,13 @@ function payroll_verify_restored_snapshot_states($payslip, $groups) {
     foreach (isset($groups['employee_loan']) ? $groups['employee_loan'] : array() as $row) {
         $before = payroll_reversal_decode_state($row['before_state']);
         $current = payroll_reversal_get_employee_loan_for_update((int)$row['target_id']);
-        if (!$before || !$current
-            || payroll_reversal_state_hash($before)
-                !== payroll_reversal_state_hash(payroll_reversal_project_employee_loan($current))
+        if (!$before || !$current)
+            return false;
+        $state = payroll_reversal_project_employee_loan($current);
+        if (payroll_reversal_state_hash($before) !== payroll_reversal_state_hash($state)
+            && ((float)$state['outstanding_amount'] >= (float)$before['outstanding_amount']
+                || payroll_reversal_loan_used_by_later_payslip($row['target_id'], $payslip['payslip_id'], $row['evidence_id'])
+                || !payroll_reversal_loan_matches_instalments($state))
         ) {
             return false;
         }
