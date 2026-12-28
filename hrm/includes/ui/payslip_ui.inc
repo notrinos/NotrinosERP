@@ -135,7 +135,7 @@ function build_payslip_preview($order, $employee_id, $from_date, $to_date) {
 		return array(null, _('The selected employee does not have a job position, please select another employee or set job position for the selected employee.'));
 
 	$salary_components = function_exists('get_employee_salary_components')
-		? get_employee_salary_components($employee_id, date2sql($to_date))
+		? \Notrinos\Payroll\PartMonth::salaryComponents($employee, date2sql($from_date), date2sql($to_date))
 		: array();
 
 	if (empty($salary_components))

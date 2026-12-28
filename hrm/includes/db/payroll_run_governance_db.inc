@@ -20,19 +20,24 @@ function hrm_pay_core_009_resolve_employee_scope($employee_id,$from_date,$to_dat
 {
     $error=null;$employee_id=trim((string)$employee_id);
     if($employee_id===''||!hrm_pay_core_009_date($from_date)||!hrm_pay_core_009_date($to_date)||$from_date>$to_date){$error='scope_request_invalid';return false;}
+    // Who starts or leaves during the period is paid for the days of employment. Everything else must be in force on them.
+    $first='GREATEST('.db_escape($from_date).',COALESCE(h.start_date,'.db_escape($from_date).'))';
+    // After a promotion or transfer the pay follows the earlier assignment until the end of the month.
+    $day=\Notrinos\Payroll\PartMonth::assignmentDay($from_date);
+    $last='LEAST('.db_escape($to_date).',COALESCE(h.end_date,'.db_escape($to_date).'))';
     $sql='SELECT m.employee_number,m.worker_id,w.person_id,h.employment_id,h.legal_entity_id,a.assignment_id,'
         .'r.payroll_relationship_id,r.relationship_sha256,rm.member_sha256 '
         .'FROM '.TB_PREF.'hrm_employee_worker_map m '
         .'INNER JOIN '.TB_PREF.'hrm_workers w ON w.worker_id=m.worker_id '
         .'INNER JOIN '.TB_PREF.'hrm_employments h ON h.worker_id=m.worker_id AND h.legacy_employee_number=m.employee_number AND h.legacy_current=1 '
-        .'INNER JOIN '.TB_PREF.'hrm_assignments a ON a.employment_id=h.employment_id AND a.legacy_employee_number=m.employee_number AND a.legacy_current=1 AND a.primary_flag=1 AND a.assignment_type_code=\'legacy_primary\' '
+        .'INNER JOIN '.TB_PREF.'hrm_assignments a ON a.employment_id=h.employment_id AND a.legacy_employee_number=m.employee_number AND (a.legacy_current=1 OR a.effective_to IS NOT NULL) AND a.primary_flag=1 AND a.assignment_type_code=\'legacy_primary\' '
         .'INNER JOIN '.TB_PREF.'hrm_payroll_relationships r ON r.worker_id=m.worker_id AND r.employment_id=h.employment_id AND r.legal_entity_id=h.legal_entity_id '
         .'INNER JOIN '.TB_PREF.'hrm_payroll_relationship_members rm ON rm.payroll_relationship_id=r.payroll_relationship_id AND rm.assignment_id=a.assignment_id '
         .'WHERE m.employee_id='.db_escape($employee_id).' AND m.retired_at IS NULL'
-        .' AND (h.start_date IS NULL OR h.start_date<='.db_escape($from_date).') AND (h.end_date IS NULL OR h.end_date>='.db_escape($to_date).')'
-        .' AND (a.effective_from IS NULL OR a.effective_from<='.db_escape($from_date).') AND (a.effective_to IS NULL OR a.effective_to>='.db_escape($to_date).')'
-        .' AND r.effective_from<='.db_escape($from_date).' AND (r.effective_to IS NULL OR r.effective_to>='.db_escape($to_date).')'
-        .' AND rm.effective_from<='.db_escape($from_date).' AND (rm.effective_to IS NULL OR rm.effective_to>='.db_escape($to_date).')'
+        .' AND (h.start_date IS NULL OR h.start_date<='.db_escape($to_date).') AND (h.end_date IS NULL OR h.end_date>='.db_escape($from_date).')'
+        .' AND (a.effective_from IS NULL OR a.effective_from<='.$day.') AND (a.effective_to IS NULL OR a.effective_to>='.$day.')'
+        .' AND r.effective_from<='.$first.' AND (r.effective_to IS NULL OR r.effective_to>='.$last.')'
+        .' AND rm.effective_from<='.$first.' AND (rm.effective_to IS NULL OR rm.effective_to>='.$last.')'
         .' ORDER BY r.payroll_relationship_id,a.assignment_id LIMIT 2'.($for_update?' FOR UPDATE':'');
     $q=db_query($sql,'could not resolve PAY-CORE-009 employee object scope');
     if(!$q||db_num_rows($q)!==1){$error=$q?'employee_scope_ambiguous_or_missing':'employee_scope_lookup_failed';return false;}
@@ -78,8 +83,8 @@ function hrm_pay_core_009_start_run($period_name,$from_date,$to_date,$department
     $items=array();
     foreach($employees as $employee){$employee_id=is_array($employee)?trim((string)($employee['employee_id']??'')):'';
       // People hired before payroll relationships were created get theirs with the first run.
-      if(!\Notrinos\Payroll\Relationships::ensureEmployee($employee_id)){if($manage)cancel_transaction();$error='payroll_relationship_create_failed';return false;}
-      $scope=hrm_pay_core_009_resolve_employee_scope($employee_id,$from,$to,true,$se);if($scope===false){if($manage)cancel_transaction();$error=$se;return false;}$items[]=array('employee_id'=>$employee_id,'scope'=>$scope);}
+      if(!\Notrinos\Payroll\Relationships::ensureEmployee($employee_id,$from)){if($manage)cancel_transaction();$error='payroll_relationship_create_failed';return false;}
+      $scope=hrm_pay_core_009_resolve_employee_scope($employee_id,$from,$to,true,$se);if($scope===false){if($manage)cancel_transaction();$error=$se.', '.$employee_id;return false;}$items[]=array('employee_id'=>$employee_id,'scope'=>$scope);}
     $request=hrm_pay_core_009_run_request($period_name,$from,$to,$items,$chunk_size,$re);if($request===false){if($manage)cancel_transaction();$error=$re;return false;}
     $same=db_query_single_row('SELECT * FROM '.TB_PREF.'hrm_pay_core_009_runs WHERE request_sha256='.db_escape($request['request_sha256']).' LIMIT 2 FOR UPDATE');
     if($same){if((int)$same['created_by']!==$actor){if($manage)cancel_transaction();$error='request_owned_by_other_actor';return false;}if($manage)commit_transaction();return array('run_id'=>(int)$same['run_id'],'payroll_period_id'=>(int)$same['payroll_period_id'],'run_key'=>$same['run_key'],'replayed'=>true);}

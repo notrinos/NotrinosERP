@@ -1032,9 +1032,10 @@ function get_payslip_history_employee_name($employee_id) {
  *
  * @param string $employee_id Employee code (for example, EMP001).
  * @param string $date Eligibility date in a supported application date format.
+ * @param string|null $hired_by Last day to be hired, when the employee may start after the eligibility date.
  * @return string|false
  */
-function get_payslip_hire_eligibility_sql($employee_id, $date) {
+function get_payslip_hire_eligibility_sql($employee_id, $date, $hired_by = null) {
 	$employee_id = trim((string)$employee_id);
 	if ($employee_id === '')
 		return false;
@@ -1048,9 +1049,13 @@ function get_payslip_hire_eligibility_sql($employee_id, $date) {
 		|| !checkdate((int)$date_parts[1], (int)$date_parts[2], (int)$date_parts[0]))
 		return false;
 
+	$sql_hired_by = $hired_by === null ? $sql_date : input_date_to_sql_date($hired_by);
+	if (!preg_match('/^\d{4}-\d{2}-\d{2}$/D', $sql_hired_by))
+		return false;
+
 	return "SELECT COUNT(*) AS eligible_count FROM ".TB_PREF."employees
 		WHERE employee_id = ".db_escape($employee_id)."
-		AND (hire_date IS NULL OR hire_date = '0000-00-00' OR hire_date <= ".db_escape($sql_date).")
+		AND (hire_date IS NULL OR hire_date = '0000-00-00' OR hire_date <= ".db_escape($sql_hired_by).")
 		AND (
 			released_date IS NULL
 			OR released_date = ''
@@ -1064,10 +1069,11 @@ function get_payslip_hire_eligibility_sql($employee_id, $date) {
  *
  * @param string $employee_id
  * @param string $date
+ * @param string|null $hired_by Last day to be hired, when the employee may start after the date.
  * @return bool
  */
-function check_employee_hired($employee_id, $date) {
-	$sql = get_payslip_hire_eligibility_sql($employee_id, $date);
+function check_employee_hired($employee_id, $date, $hired_by = null) {
+	$sql = get_payslip_hire_eligibility_sql($employee_id, $date, $hired_by);
 	if ($sql === false)
 		return false;
 

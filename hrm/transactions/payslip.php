@@ -181,9 +181,14 @@ function validate_payslip_generation() {
 		set_focus('to_date');
 		return false;
 	}
-	if(!check_employee_hired($_POST['employee_id'], $_POST['from_date'])) {
-		display_error(_('Cannot pay for the date before hired date'));
+	if(!check_employee_hired($_POST['employee_id'], $_POST['from_date'], $_POST['to_date'])) {
+		display_error(_('This employee was not employed in the period.'));
 		set_focus('from_date');
+		return false;
+	}
+	if (!\Notrinos\Payroll\PartMonth::hasWorkingDay(array('employee_id' => $_POST['employee_id']), $_POST['from_date'], $_POST['to_date'])) {
+		display_error(_('This employee has no working day in the period.'));
+		set_focus('to_date');
 		return false;
 	}
 	// The following two cases need to be set in correct order
@@ -192,7 +197,7 @@ function validate_payslip_generation() {
 		set_focus('employee_id');
 		return false;
 	}
-	elseif (function_exists('get_employee_salary_components') && empty(get_employee_salary_components($_POST['employee_id'], date2sql($_POST['to_date'])))) {
+	elseif (function_exists('get_employee_salary_components') && empty(\Notrinos\Payroll\PartMonth::salaryComponents(get_employee_by_code($_POST['employee_id']), date2sql($_POST['from_date']), date2sql($_POST['to_date'])))) {
 		display_error(_('No salary components were found for the selected employee and period. Configure salary structure or personal salary first.'));
 		set_focus('employee_id');
 		return false;
@@ -219,7 +224,7 @@ if(isset($_POST['Process'])) {
 		} else {
 			$preview_context = array(
 				'salary_components' => array(
-					get_post('employee_id') => get_employee_salary_components(get_post('employee_id'), date2sql(get_post('to_date')))
+					get_post('employee_id') => \Notrinos\Payroll\PartMonth::salaryComponents($employee, date2sql(get_post('from_date')), date2sql(get_post('to_date')))
 				)
 			);
 			$payslip_doc = calculate_employee_payslip_read_only($employee, get_post('from_date'), get_post('to_date'), 0, $preview_context);

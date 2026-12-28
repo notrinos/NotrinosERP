@@ -107,10 +107,11 @@ function validate_payroll_request() {
  *
  * @param int $department_id
  * @param string $employee_id
+ * @param string $from_date First day of the period. Who left since then is still paid for the days before.
  * @param bool $invalid_employee_selection
  * @return array
  */
-function resolve_payroll_employees($department_id, $employee_id, &$invalid_employee_selection) {
+function resolve_payroll_employees($department_id, $employee_id, $from_date, &$invalid_employee_selection) {
     $employees = array();
     $invalid_employee_selection = false;
     $employee_id = trim((string)$employee_id);
@@ -125,7 +126,7 @@ function resolve_payroll_employees($department_id, $employee_id, &$invalid_emplo
         return $employees;
     }
 
-    $result = get_active_employees((int)$department_id);
+    $result = get_active_employees((int)$department_id, $from_date);
     while ($row = db_fetch_assoc($result))
         $employees[] = $row;
 
@@ -183,8 +184,13 @@ function is_employee_payroll_eligible($employee, $from_date, $to_date, $salary_c
     if ($employee_id === '')
         return false;
 
-	if (function_exists('check_employee_hired') && !check_employee_hired($employee_id, $from_date)) {
+	if (function_exists('check_employee_hired') && !check_employee_hired($employee_id, $from_date, $to_date)) {
 		add_payroll_skip_reason($skip_reasons, 'not_hired', $employee_id);
+		return false;
+	}
+
+	if (!\Notrinos\Payroll\PartMonth::hasWorkingDay($employee, $from_date, $to_date)) {
+		add_payroll_skip_reason($skip_reasons, 'no_working_day', $employee_id);
 		return false;
 	}
 
@@ -194,11 +200,8 @@ function is_employee_payroll_eligible($employee, $from_date, $to_date, $salary_c
     }
 
     if (function_exists('get_employee_salary_components')) {
-        $salary_components = array();
-        if (isset($salary_components_by_employee[$employee_id]) && is_array($salary_components_by_employee[$employee_id]))
-            $salary_components = $salary_components_by_employee[$employee_id];
-        else
-            $salary_components = get_employee_salary_components($employee_id, date2sql($to_date));
+        $salary_components = \Notrinos\Payroll\PartMonth::salaryComponents($employee, date2sql($from_date), date2sql($to_date),
+            $salary_components_by_employee[$employee_id] ?? null);
 
         if (empty($salary_components)) {
             add_payroll_skip_reason($skip_reasons, 'missing_salary_components', $employee_id);
@@ -267,8 +270,15 @@ function display_payroll_skip_messages($skip_reasons) {
 
 	if (!empty($skip_reasons['not_hired'])) {
 		display_note(sprintf(
-			_('Skipped employees not yet hired for the requested period: %s'),
+			_('Skipped employees who were not employed in the requested period: %s'),
 			implode(', ', $skip_reasons['not_hired'])
+		));
+	}
+
+	if (!empty($skip_reasons['no_working_day'])) {
+		display_note(sprintf(
+			_('Skipped employees without a working day in the requested period: %s'),
+			implode(', ', $skip_reasons['no_working_day'])
 		));
 	}
 
@@ -384,7 +394,7 @@ if (isset($_POST['process_payroll']) && validate_payroll_request()) {
     $employee_id = trim((string)get_post('employee_id', ''));
 
     $invalid_employee_selection = false;
-    $employees = resolve_payroll_employees($department_id, $employee_id, $invalid_employee_selection);
+    $employees = resolve_payroll_employees($department_id, $employee_id, $from_date, $invalid_employee_selection);
     $skip_reasons = get_payroll_skip_reason_buckets();
     if (!$invalid_employee_selection && !empty($employees))
         $employees = filter_payroll_eligible_employees($employees, $from_date, $to_date, $skip_reasons);
@@ -412,9 +422,10 @@ if (isset($_POST['process_payroll']) && validate_payroll_request()) {
             && empty($skip_reasons['existing_payslips'])
             && empty($skip_reasons['missing_position'])
             && empty($skip_reasons['missing_salary_components']))
-            display_error(_('Selected employees were not yet hired for the requested period.'));
+            display_error(_('Selected employees were not employed in the requested period.'));
         elseif (!empty($skip_reasons['existing_payslips'])
             || !empty($skip_reasons['not_hired'])
+            || !empty($skip_reasons['no_working_day'])
             || !empty($skip_reasons['missing_position'])
             || !empty($skip_reasons['missing_salary_components']))
             display_error(_('No eligible employees were found for payroll processing.'));
@@ -430,7 +441,7 @@ if (isset($_POST['process_payroll']) && validate_payroll_request()) {
         if ($start === false) {
             display_error(sprintf(
                 _('Restartable payroll run could not be started (%s). No partial payroll result was prepared.'),
-                $start_error
+                htmlspecialchars((string)$start_error, ENT_QUOTES, 'UTF-8')
             ));
         } else {
             $chunk = hrm_pay_core_009_run_chunk($start['run_id'], 'browser', null, $run_error);

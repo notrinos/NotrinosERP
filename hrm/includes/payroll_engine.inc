@@ -244,9 +244,8 @@ function payroll_suspension_readiness_for_update($employee, $from_date, $to_date
         return $country_runtime;
     if (!function_exists('get_hrm_fnd_005_suspension_payroll_calculation_readiness_for_update'))
         return array('can_use_legacy_calculation'=>false, 'decision'=>'deny_service_state_dependency_unavailable');
-    return get_hrm_fnd_005_suspension_payroll_calculation_readiness_for_update(
-        $employee['employee_id'], date2sql($from_date), date2sql($to_date)
-    );
+    $days = \Notrinos\Payroll\PartMonth::employedDays($employee, date2sql($from_date), date2sql($to_date));
+    return get_hrm_fnd_005_suspension_payroll_calculation_readiness_for_update($employee['employee_id'], $days[0], $days[1]);
 }
 
 /** Revalidate one calculated document before any persistence mutation. */
@@ -259,9 +258,9 @@ function payroll_suspension_revalidate_document_for_update($payslip_doc) {
         return $country_runtime;
     if (!function_exists('get_hrm_fnd_005_suspension_payroll_calculation_readiness_for_update'))
         return array('can_use_legacy_calculation'=>false, 'decision'=>'deny_service_state_dependency_unavailable');
-    return get_hrm_fnd_005_suspension_payroll_calculation_readiness_for_update(
-        $payslip_doc->employee_id, date2sql($payslip_doc->from_date), date2sql($payslip_doc->to_date)
-    );
+    $days = \Notrinos\Payroll\PartMonth::employedDays(array('employee_id' => $payslip_doc->employee_id) + (array)$payslip_doc->employee,
+        date2sql($payslip_doc->from_date), date2sql($payslip_doc->to_date));
+    return get_hrm_fnd_005_suspension_payroll_calculation_readiness_for_update($payslip_doc->employee_id, $days[0], $days[1]);
 }
 
 /**
@@ -364,7 +363,17 @@ function calculate_employee_payslip_legacy_v1($employee, $from_date, $to_date, $
         ? (float)$employee_full['contract_ex_rate']
         : 1;
 
-    $attendance = get_attendance_summary($doc->employee_id, $from_date, $to_date);
+    // Who starts or leaves during the period is paid for the days of employment, in working days of the whole period.
+    list($first_day, $last_day) = \Notrinos\Payroll\PartMonth::employedDays($employee_full, date2sql($from_date), date2sql($to_date));
+    $leaves = $last_day !== date2sql($to_date);
+    $part_month = $leaves || $first_day !== date2sql($from_date);
+    $attendance = get_attendance_summary($doc->employee_id, $part_month ? sql2date($first_day) : $from_date, $leaves ? sql2date($last_day) : $to_date);
+    $paid_share = 1.0;
+    if ($part_month) {
+        $employed_days = (float)$attendance['working_days'];
+        $attendance['working_days'] = (float)get_working_days_in_period($from_date, $to_date);
+        $paid_share = \Notrinos\Payroll\PartMonth::share($employed_days, $attendance['working_days']);
+    }
     $doc->working_days = $attendance['working_days'];
     $doc->worked_days = $attendance['worked_days'];
     $doc->leave_days = $attendance['leave_days'];
@@ -382,11 +391,12 @@ function calculate_employee_payslip_legacy_v1($employee, $from_date, $to_date, $
         ? $attendance['overtime_breakdown']
         : array();
 
+    // A new position or grade is paid from the month after the change.
     $salary_components = array();
-    if (isset($context['salary_components'][$doc->employee_id]) && is_array($context['salary_components'][$doc->employee_id]))
-        $salary_components = $context['salary_components'][$doc->employee_id];
-    elseif (function_exists('get_employee_salary_components'))
-        $salary_components = get_employee_salary_components($doc->employee_id, date2sql($to_date));
+    if (function_exists('get_employee_salary_components'))
+        $salary_components = \Notrinos\Payroll\PartMonth::salaryComponents($employee_full, date2sql($from_date), date2sql($to_date),
+            $context['salary_components'][$doc->employee_id] ?? null);
+    $employee_full = $doc->employee = \Notrinos\Payroll\PartMonth::position($employee_full, date2sql($from_date)) + $employee_full;
 
     if (!is_array($salary_components))
         $salary_components = array();
@@ -396,7 +406,7 @@ function calculate_employee_payslip_legacy_v1($employee, $from_date, $to_date, $
 
     $working_days = max((float)$doc->working_days, 1.0);
     $worked_days = min(max((float)$doc->payable_days, 0.0), $working_days);
-    if ($worked_days <= 0 && (float)$doc->unpaid_leave_days <= 0)
+    if (!$part_month && $worked_days <= 0 && (float)$doc->unpaid_leave_days <= 0)
         $worked_days = $working_days;
 
     $daily_rate = $basic / $working_days;
@@ -442,6 +452,9 @@ function calculate_employee_payslip_legacy_v1($employee, $from_date, $to_date, $
 
         $formula_variables['GROSS'] = $basic + _payroll_doc_total_earnings($doc);
     }
+
+    if ($part_month)
+        \Notrinos\Payroll\PartMonth::reduce($doc, $paid_share);
 
     if (function_exists('hrm_has_hook') && hrm_has_hook('after_calculate_earnings'))
         hrm_fire_hook('after_calculate_earnings', $doc, $employee_full);

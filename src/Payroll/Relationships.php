@@ -70,15 +70,17 @@ final class Relationships
      * An employee without a current assignment is left alone. The payroll run then names what is missing.
      *
      * @param string $employee_id Employee code
+     * @param string|null $from First day of a payroll period, SQL date. After a promotion it can need an earlier assignment.
      * @return bool False when the relationship could not be written
      */
-    public static function ensureEmployee($employee_id)
+    public static function ensureEmployee($employee_id, $from = null)
     {
         $assignment = self::row('SELECT a.assignment_id FROM '.TB_PREF.'hrm_employee_worker_map m INNER JOIN '
             .TB_PREF.'hrm_employments h ON h.worker_id=m.worker_id AND h.legacy_employee_number=m.employee_number AND h.legacy_current=1 INNER JOIN '
             .TB_PREF."hrm_assignments a ON a.employment_id=h.employment_id AND a.legacy_current=1 AND a.primary_flag=1 AND a.assignment_type_code='legacy_primary'"
             .' WHERE m.employee_id='.db_escape($employee_id).' AND m.retired_at IS NULL LIMIT 1');
-        return !$assignment || self::ensureAssignment($assignment['assignment_id']);
+        $paid = $from === null ? false : PartMonth::assignment($employee_id, $from);
+        return (!$assignment || self::ensureAssignment($assignment['assignment_id'])) && (!$paid || self::ensureAssignment($paid['assignment_id']));
     }
 
     /** First row of a query, or false. */

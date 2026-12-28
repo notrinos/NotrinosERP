@@ -752,13 +752,17 @@ function get_employees($department_id=0, $all=false, $position_id=0, $grade_id=0
 }
 
 /**
- * Get active employees for payroll (not separated, has position).
+ * Get the employees with a position who can be paid.
+ *
+ * @param int $department_id Department, 0 for all
+ * @param string|null $left_since Also who left on or after this date. They are paid for the days until they left.
+ * @return resource
  */
-function get_active_employees($department_id=0) {
+function get_active_employees($department_id=0, $left_since=null) {
 	$sql = "SELECT e.*, CONCAT(e.first_name, ' ', e.last_name) as employee_name
 			FROM ".TB_PREF."employees e
-			WHERE e.inactive = 0
-			AND (e.released_date IS NULL OR e.released_date = '0000-00-00' OR e.released_date = '')
+			WHERE ((e.inactive = 0 AND (e.released_date IS NULL OR e.released_date = '0000-00-00' OR e.released_date = ''))"
+			.($left_since === null ? '' : " OR e.released_date >= ".db_escape(employee_to_sql_date($left_since))).")
 			AND e.position_id > 0";
 
 	if (!empty($department_id))
@@ -849,9 +853,10 @@ function filter_latest_salary_component_rows($rows) {
  * Get employee salary components (from salary_structure or personal salary).
  * @param string $employee_id
  * @param string $as_of_date SQL date (Y-m-d)
+ * @param array|null $position position_id and grade_id to use instead of the present ones
  * @return array Array of pay element rows with amounts
  */
-function get_employee_salary_components($employee_id, $as_of_date=null) {
+function get_employee_salary_components($employee_id, $as_of_date=null, $position=null) {
 	static $cache = array();
 
 	if (!$as_of_date)
@@ -859,7 +864,7 @@ function get_employee_salary_components($employee_id, $as_of_date=null) {
 	else
 		$as_of_date = employee_to_sql_date($as_of_date);
 
-	$cache_key = $employee_id.'|'.$as_of_date;
+	$cache_key = $employee_id.'|'.$as_of_date.($position ? '|'.(int)$position['position_id'].'|'.(int)$position['grade_id'] : '');
 	if (array_key_exists($cache_key, $cache))
 		return $cache[$cache_key];
 
@@ -868,6 +873,8 @@ function get_employee_salary_components($employee_id, $as_of_date=null) {
 		$cache[$cache_key] = array();
 		return $cache[$cache_key];
 	}
+	if ($position)
+		$emp = $position + $emp;
 	if (function_exists('hrm_log_restricted_employee_projection'))
 		hrm_log_restricted_employee_projection('salary_component_routing');
 
