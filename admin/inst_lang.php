@@ -122,18 +122,42 @@ function display_languages() {
 
 //---------------------------------------------------------------------------------------------
 
+/**
+ * Check a language code, which is also the name of the language folder.
+ *
+ * Letters, digits, _ and - are allowed, and dots between them. So a code can never lead to another folder.
+ *
+ * @param string $code
+ * @return bool
+ */
+function is_valid_language_code($code) {
+	return is_string($code) && preg_match('/^[a-zA-Z0-9_\-]+(\.[a-zA-Z0-9_\-]+)*$/D', $code) === 1;
+}
+
 // Non standard (manually entered) languages support.
 function check_data() {
-	global $installed_languages;
+	global $installed_languages, $selected_id;
 
 	if (get_post('code') == '' || get_post('name') == '' || get_post('encoding') == '') {
 		display_error(_('Language name, code nor encoding cannot be empty'));
 		return false;
 	}
-	$id = array_search_value($_POST['code'], $installed_languages, 'code');
-	if ($id !== null && $installed_languages[$id]['package'] != null) {
-		display_error(_('Standard package for this language is already installed. If you want to install this language manually, uninstall standard language package first.'));
+	if (!is_valid_language_code($_POST['code'])) {
+		display_error(_('The language code can contain only letters, digits, underscores and hyphens, with dots between them.'));
 		return false;
+	}
+	foreach ($installed_languages as $id => $lang) {
+		// some file systems do not distinguish upper and lower case in folder names
+		if (strcasecmp($lang['code'], $_POST['code']) != 0)
+			continue;
+		if (!empty($lang['package'])) {
+			display_error(_('Standard package for this language is already installed. If you want to install this language manually, uninstall standard language package first.'));
+			return false;
+		}
+		if ((string)$id !== (string)$selected_id) {
+			display_error(_('A language with this code is already in the list. Edit the existing entry instead.'));
+			return false;
+		}
 	}
 	return true;
 }
@@ -234,6 +258,10 @@ function handle_delete($id) {
 
 	$dirname = $path_to_root.'/lang/'.$lang;
 	if ($lang && is_dir($dirname)) { // remove nonstadard language dir
+		if (!is_valid_language_code($lang) || !is_folder_below($dirname, $path_to_root.'/lang')) {
+			display_warning(_('The language was removed from the list. No files were deleted, because its folder is not a separate folder below the language folder.'));
+			return;
+		}
 		flush_dir($dirname, true);
 		rmdir($dirname);
 	}
