@@ -858,6 +858,8 @@ function confirm_pick_line($line_id, $qty_picked, $picked_before = null) {
 		$refusal = sprintf(_('Enter a quantity up to %s, which is still to be picked.'), number_format2($open, get_qty_dec($line['stock_id'])));
 	elseif (!tracking_can_release($line['stock_id'], $line['serial_id'], $line['batch_id']))
 		$refusal = _('Stock is held or unavailable for picking.');
+	else
+		$refusal = \Notrinos\Inventory\WholeUnits::refusal($line['stock_id'], $qty_picked, $open);
 	if ($refusal !== '') {
 		cancel_transaction();
 		return array('success' => false, 'message' => $refusal);

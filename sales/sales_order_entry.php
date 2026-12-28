@@ -1130,7 +1130,7 @@ if ($customer_error == '') {
 				$val = ($ad['reward_type'] === 'percentage_discount')
 					? number_format2($ad['reward_value'], 1) . '%'
 					: price_format($ad['reward_value']);
-				echo '<li>' . htmlspecialchars($ad['name']) . ' &mdash; ' . $val . '</li>';
+				echo '<li>' . htmlspecialchars($ad['name'], ENT_QUOTES, 'UTF-8', false) . ' &mdash; ' . $val . '</li>';
 			}
 			echo '</ul>';
 		}
@@ -1143,9 +1143,9 @@ if ($customer_error == '') {
 			$kd = 0;
 			foreach ($_SESSION['Items']->applied_discounts as $disc) {
 				alt_table_row_color($kd);
-				label_cell(htmlspecialchars($disc['name']));
+				label_cell(htmlspecialchars($disc['name'], ENT_QUOTES, 'UTF-8', false));
 				label_cell(!empty($disc['coupon_code'])
-					? _('Coupon') . ' (' . htmlspecialchars($disc['coupon_code']) . ')'
+					? _('Coupon') . ' (' . htmlspecialchars($disc['coupon_code'], ENT_QUOTES, 'UTF-8', false) . ')'
 					: ucfirst(str_replace('_', ' ', $disc['reward_type'])));
 				amount_cell($disc['discount_amount']);
 				end_row();

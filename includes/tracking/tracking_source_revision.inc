@@ -1111,7 +1111,7 @@ function dimension_source_revision_persist($prepared)
 			if (!is_array($current) || $current['payload_sha256'] !== $fields['payload_sha256']) {
 				cancel_transaction();
 				$failed['codes'][] = 'conflicting_revision';
-				$failed['errors'][] = _('A different tracking revision already exists for this source identity and revision number.');
+				$failed['errors'][] = _('Another document was saved in the same moment and took this number, or the tracking values of this document changed. Nothing was saved. Reload the page and try again.');
 				return $failed;
 			}
 			commit_transaction();

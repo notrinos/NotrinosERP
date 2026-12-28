@@ -396,7 +396,8 @@ if (isset($_POST['DeleteAgreement']) && $selected_id > 0) {
 if (isset($_POST['ConfirmAgreement']) && $selected_id > 0) {
 	$result = submit_purchase_agreement($selected_id);
 	if ($result === false) {
-		display_error(_('The purchase agreement could not be submitted. Check its lines, retained history and active shared approval policy.'));
+		display_error(_('The purchase agreement could not be submitted.').' '
+			.(\Notrinos\Core\ApprovalGuidance::submissionRefusal(ST_PURCHAGREEMENT) ?: _('Check its lines and its history.')));
 	} elseif (is_array($result) && isset($result['status']) && $result['status'] === 'pending') {
 		display_notification_centered(sprintf(
 			_('Purchase agreement has been submitted for approval. Draft #%d, Reference: %s'),

@@ -261,6 +261,10 @@ while ($row = db_fetch($result)) {
 		$transfer_label = sprintf(_('Transfer #%d'), $doc_no);
 		label_cell($_SESSION['wa_current_user']->can_access('SA_ITEMSTRANSVIEW')
 			? get_trans_view_str($doc_type, $doc_no, $transfer_label) : $transfer_label);
+	} elseif ($doc_type == ST_INVADJUST) {
+		$adjustment_label = sprintf(_('Adjustment #%d'), $doc_no);
+		label_cell($_SESSION['wa_current_user']->can_access('SA_ITEMSTRANSVIEW')
+			? get_trans_view_str($doc_type, $doc_no, $adjustment_label) : $adjustment_label);
 	} else {
 		label_cell($doc_type . '-' . $doc_no);
 	}

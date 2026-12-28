@@ -10,12 +10,12 @@ elseif($action==='range'){
 	$pred=hrm_compensation_latest_range_version_id($entity,$code);
 	$x=array('legal_entity_id'=>$entity,'grade_id'=>(int)$_POST['grade_id'],'range_code'=>$code,'version_token'=>trim((string)$_POST['version_token']),
 		'effective_from'=>is_date($_POST['effective_from'])?date2sql($_POST['effective_from']):'','effective_to'=>empty($_POST['effective_to'])?null:(is_date($_POST['effective_to'])?date2sql($_POST['effective_to']):'invalid'),
-		'currency_code'=>trim((string)$_POST['currency_code']),'pay_basis'=>trim((string)$_POST['pay_basis']),'minimum_amount'=>trim((string)$_POST['minimum_amount']),
-		'midpoint_amount'=>trim((string)$_POST['midpoint_amount']),'maximum_amount'=>trim((string)$_POST['maximum_amount']),'source_kind'=>(string)$_POST['source_kind'],
+		'currency_code'=>trim((string)$_POST['currency_code']),'pay_basis'=>trim((string)$_POST['pay_basis']),'minimum_amount'=>\Notrinos\Hrm\EnteredAmount::fromForm('minimum_amount'),
+		'midpoint_amount'=>\Notrinos\Hrm\EnteredAmount::fromForm('midpoint_amount'),'maximum_amount'=>\Notrinos\Hrm\EnteredAmount::fromForm('maximum_amount'),'source_kind'=>(string)$_POST['source_kind'],
 		'source_ref'=>trim((string)$_POST['source_ref']),'source_evidence_sha256'=>trim((string)$_POST['evidence_sha256']),'predecessor_range_version_id'=>$pred);
 	$e=null;
 	$r=hrm_cmp_001_create_salary_range($x,$e);
-	$r===false?display_error(_('Range rejected: ').$e):display_notification(_('Immutable range created: ').$r['range_sha256']);
+	$r===false?display_error(_('Range rejected: ').\Notrinos\Hrm\SalaryRangeRefusal::text($e,$x)):display_notification(_('Immutable range created: ').$r['range_sha256']);
 }
 elseif($action==='cycle'){
 	$entity=(int)$_POST['legal_entity_id'];
@@ -34,7 +34,7 @@ elseif($action==='budget'){
 	$currency=strtoupper(trim((string)$_POST['currency_code']));
 	$pred=hrm_compensation_latest_budget_version_id($cycle,$currency);
 	$e=null;
-	$r=hrm_cmp_001_create_budget(array('review_cycle_id'=>$cycle,'currency_code'=>$currency,'budget_amount'=>trim((string)$_POST['budget_amount']),
+	$r=hrm_cmp_001_create_budget(array('review_cycle_id'=>$cycle,'currency_code'=>$currency,'budget_amount'=>\Notrinos\Hrm\EnteredAmount::fromForm('budget_amount'),
 		'evidence_sha256'=>trim((string)$_POST['evidence_sha256']),'predecessor_budget_version_id'=>$pred),$e);
 	$r===false?display_error(_('Budget rejected: ').$e):display_notification(empty($r['unchanged'])
 		?_('Immutable budget created: ').$r['budget_sha256']:_('This is already the current budget. No new version was created.'));

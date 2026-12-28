@@ -249,6 +249,8 @@ if (isset($_POST['AddLine'])) {
 		display_error(_('You must select an item.'));
 	} elseif ($line_qty <= 0) {
 		display_error(_('Quantity must be positive.'));
+	} elseif (($part_refusal = \Notrinos\Inventory\WholeUnits::refusal($line_stock, $line_qty)) !== '') {
+		display_error($part_refusal);
 	} elseif ($selected_id > 0) {
 		$line_result = add_material_request_line(
 			$selected_id,

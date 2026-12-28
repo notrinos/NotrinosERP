@@ -75,7 +75,8 @@ if (isset($_POST['Submit']) && $selected_id > 0) {
 			display_notification(_('Transfer order has been submitted for approval.'));
 		}
 	} else {
-		display_error(_('Cannot submit this transfer order. It must be in Draft status, have at least one line, and pass approval setup validation.'));
+		display_error(_('Cannot submit this transfer order.').' '.(\Notrinos\Core\ApprovalGuidance::submissionRefusal(ST_WH_TRANSFER_ORDER)
+			?: _('It must be your own draft with at least one line.')));
 	}
 	$selected_id = -1;
 }
@@ -99,15 +100,19 @@ if (isset($_POST['Receive']) && $selected_id > 0) {
 
 	// Collect received qty per line
 	$received = array();
+	$part_refusal = '';
 	$lines = get_transfer_order_lines($selected_id);
 	while ($line = db_fetch($lines)) {
 		$key = 'recv_qty_' . $line['line_id'];
 		if (isset($_POST[$key])) {
 			$received[(int)$line['line_id']] = input_num($key);
+			if ($part_refusal === '')
+				$part_refusal = \Notrinos\Inventory\WholeUnits::refusal($line['stock_id'], input_num($key), $line['qty_shipped']);
 		}
 	}
 
-	$recv_result = receive_transfer_order($selected_id, $recv_date, $received, get_post('transfer_receipt_source', ''));
+	$recv_result = $part_refusal !== '' ? array('success' => false, 'message' => $part_refusal)
+		: receive_transfer_order($selected_id, $recv_date, $received, get_post('transfer_receipt_source', ''));
 	if ($recv_result['success']) {
 		display_notification($recv_result['message']);
 		if ($recv_result['backorder_id']) {
@@ -203,6 +208,8 @@ if (isset($_POST['AddLine'])) {
 		display_error(_('You must select an item.'));
 	} elseif ($line_qty <= 0) {
 		display_error(_('Quantity must be positive.'));
+	} elseif (($part_refusal = \Notrinos\Inventory\WholeUnits::refusal($line_stock, $line_qty)) !== '') {
+		display_error($part_refusal);
 	} elseif ($selected_id > 0) {
 		$item_info = get_item_edit_info($line_stock);
 		$unit_cost = $item_info ? $item_info['material_cost'] : 0;

@@ -257,10 +257,10 @@ if (!in_array($campaign['status'], array('completed', 'cancelled'))) {
 $company = get_company_prefs();
 
 echo '<div class="recall-header" style="text-align:center;">';
-echo '<h2>' . htmlspecialchars($company['coy_name']) . '</h2>';
+echo '<h2>' . htmlspecialchars($company['coy_name'], ENT_QUOTES, 'UTF-8', false) . '</h2>';
 echo '<h3>' . _('Recall Campaign Report') . '</h3>';
 echo '<p style="font-size:14px;font-weight:600;">'
-	. htmlspecialchars($campaign['reference']) . ' &mdash; '
+	. htmlspecialchars($campaign['reference'], ENT_QUOTES, 'UTF-8', false) . ' &mdash; '
 	. recall_campaign_status_badge($campaign['status'])
 	. ' ' . recall_severity_badge($campaign['severity']) . '</p>';
 echo '</div>';
@@ -273,12 +273,12 @@ echo '<hr class="recall-separator">';
 echo '<h3>' . _('Campaign Details') . '</h3>';
 
 echo '<table class="recall-detail-table">';
-echo '<tr><td class="label">' . _('Reference') . ':</td><td>' . htmlspecialchars($campaign['reference']) . '</td>';
-echo '<td class="label">' . _('Title') . ':</td><td>' . htmlspecialchars($campaign['title']) . '</td></tr>';
+echo '<tr><td class="label">' . _('Reference') . ':</td><td>' . htmlspecialchars($campaign['reference'], ENT_QUOTES, 'UTF-8', false) . '</td>';
+echo '<td class="label">' . _('Title') . ':</td><td>' . htmlspecialchars($campaign['title'], ENT_QUOTES, 'UTF-8', false) . '</td></tr>';
 
-echo '<tr><td class="label">' . _('Item') . ':</td><td>' . htmlspecialchars($campaign['item_description']) . ' (' . htmlspecialchars($campaign['stock_id']) . ')</td>';
+echo '<tr><td class="label">' . _('Item') . ':</td><td>' . htmlspecialchars($campaign['item_description'], ENT_QUOTES, 'UTF-8', false) . ' (' . htmlspecialchars($campaign['stock_id'], ENT_QUOTES, 'UTF-8', false) . ')</td>';
 $recall_types = get_recall_types();
-echo '<td class="label">' . _('Recall Type') . ':</td><td>' . htmlspecialchars(isset($recall_types[$campaign['recall_type']]) ? $recall_types[$campaign['recall_type']] : $campaign['recall_type']) . '</td></tr>';
+echo '<td class="label">' . _('Recall Type') . ':</td><td>' . htmlspecialchars(isset($recall_types[$campaign['recall_type']]) ? $recall_types[$campaign['recall_type']] : $campaign['recall_type'], ENT_QUOTES, 'UTF-8', false) . '</td></tr>';
 
 echo '<tr><td class="label">' . _('Severity') . ':</td><td>' . recall_severity_badge($campaign['severity']) . '</td>';
 echo '<td class="label">' . _('Status') . ':</td><td>' . recall_campaign_status_badge($campaign['status']) . '</td></tr>';
@@ -287,10 +287,10 @@ echo '<tr><td class="label">' . _('Start Date') . ':</td><td>' . sql2date($campa
 echo '<td class="label">' . _('End Date') . ':</td><td>' . ($campaign['end_date'] ? sql2date($campaign['end_date']) : '&mdash;') . '</td></tr>';
 
 if ($campaign['affected_batch_ids']) {
-	echo '<tr><td class="label">' . _('Affected Batch IDs') . ':</td><td colspan="3">' . htmlspecialchars($campaign['affected_batch_ids']) . '</td></tr>';
+	echo '<tr><td class="label">' . _('Affected Batch IDs') . ':</td><td colspan="3">' . htmlspecialchars($campaign['affected_batch_ids'], ENT_QUOTES, 'UTF-8', false) . '</td></tr>';
 }
 if ($campaign['affected_serial_from']) {
-	echo '<tr><td class="label">' . _('Serial Range') . ':</td><td colspan="3">' . htmlspecialchars($campaign['affected_serial_from']) . ' &mdash; ' . htmlspecialchars($campaign['affected_serial_to']) . '</td></tr>';
+	echo '<tr><td class="label">' . _('Serial Range') . ':</td><td colspan="3">' . htmlspecialchars($campaign['affected_serial_from'], ENT_QUOTES, 'UTF-8', false) . ' &mdash; ' . htmlspecialchars($campaign['affected_serial_to'], ENT_QUOTES, 'UTF-8', false) . '</td></tr>';
 }
 if ($campaign['affected_date_from'] || $campaign['affected_date_to']) {
 	echo '<tr><td class="label">' . _('Mfg Date Range') . ':</td><td colspan="3">'
@@ -299,20 +299,20 @@ if ($campaign['affected_date_from'] || $campaign['affected_date_to']) {
 		. '</td></tr>';
 }
 if ($campaign['regulatory_reference']) {
-	echo '<tr><td class="label">' . _('Regulatory Reference') . ':</td><td colspan="3">' . htmlspecialchars($campaign['regulatory_reference']) . '</td></tr>';
+	echo '<tr><td class="label">' . _('Regulatory Reference') . ':</td><td colspan="3">' . htmlspecialchars($campaign['regulatory_reference'], ENT_QUOTES, 'UTF-8', false) . '</td></tr>';
 }
 if ($campaign['resolution']) {
-	echo '<tr><td class="label">' . _('Resolution Approach') . ':</td><td colspan="3">' . htmlspecialchars($campaign['resolution']) . '</td></tr>';
+	echo '<tr><td class="label">' . _('Resolution Approach') . ':</td><td colspan="3">' . htmlspecialchars($campaign['resolution'], ENT_QUOTES, 'UTF-8', false) . '</td></tr>';
 }
 if ($campaign['description']) {
-	echo '<tr><td class="label">' . _('Description') . ':</td><td colspan="3">' . nl2br(htmlspecialchars($campaign['description'])) . '</td></tr>';
+	echo '<tr><td class="label">' . _('Description') . ':</td><td colspan="3">' . nl2br(htmlspecialchars($campaign['description'], ENT_QUOTES, 'UTF-8', false)) . '</td></tr>';
 }
 if ($campaign['notes']) {
-	echo '<tr><td class="label">' . _('Notes') . ':</td><td colspan="3">' . nl2br(htmlspecialchars($campaign['notes'])) . '</td></tr>';
+	echo '<tr><td class="label">' . _('Notes') . ':</td><td colspan="3">' . nl2br(htmlspecialchars($campaign['notes'], ENT_QUOTES, 'UTF-8', false)) . '</td></tr>';
 }
 
 echo '<tr><td class="label">' . _('Created') . ':</td><td colspan="3">'
-	. sql2date($campaign['created_at']) . ' ' . _('by') . ' ' . htmlspecialchars($campaign['created_by_name'])
+	. sql2date($campaign['created_at']) . ' ' . _('by') . ' ' . htmlspecialchars($campaign['created_by_name'], ENT_QUOTES, 'UTF-8', false)
 	. '</td></tr>';
 echo '</table>';
 
@@ -416,7 +416,7 @@ if (!empty($customers)) {
 
 		label_cell($cust['customer_id']);
 		label_cell(htmlspecialchars($cust['customer_name'], ENT_QUOTES, 'UTF-8', false));
-		label_cell(htmlspecialchars($cust['debtor_ref']));
+		label_cell(htmlspecialchars($cust['debtor_ref'], ENT_QUOTES, 'UTF-8', false));
 
 		// Truncate long serial/batch lists
 		$serial_display = $cust['serial_numbers'] ? $cust['serial_numbers'] : '&mdash;';
@@ -542,7 +542,7 @@ while ($item = db_fetch($items_result)) {
 	label_cell($item['notification_date'] ? sql2date($item['notification_date']) : '&mdash;');
 	label_cell($item['return_date'] ? sql2date($item['return_date']) : '&mdash;');
 	label_cell($item['resolution_date'] ? sql2date($item['resolution_date']) : '&mdash;');
-	label_cell($item['notes'] ? htmlspecialchars(html_entity_decode($item['notes'], ENT_QUOTES, 'UTF-8')) : '&mdash;');
+	label_cell($item['notes'] ? htmlspecialchars(html_entity_decode($item['notes'], ENT_QUOTES, 'UTF-8'), ENT_QUOTES, 'UTF-8', false) : '&mdash;');
 
 	end_row();
 }
@@ -573,8 +573,8 @@ if (!empty($timeline)) {
 
 		echo '<div class="recall-timeline-item">';
 		echo '<span class="date">' . ($event['date'] ? sql2date($event['date']) : '&mdash;') . '</span>';
-		echo '<span class="action" style="color:' . $event_color . ';">' . htmlspecialchars($event['action']) . '</span>';
-		echo '<span class="detail">' . htmlspecialchars($event['detail']) . '</span>';
+		echo '<span class="action" style="color:' . $event_color . ';">' . htmlspecialchars($event['action'], ENT_QUOTES, 'UTF-8', false) . '</span>';
+		echo '<span class="detail">' . htmlspecialchars($event['detail'], ENT_QUOTES, 'UTF-8', false) . '</span>';
 		echo '</div>';
 	}
 
@@ -593,7 +593,7 @@ function fmt_recall_serial_link($item)
 	if (empty($item['serial_id']) || empty($item['serial_no']))
 		return '&mdash;';
 	return "<a href='" . $path_to_root . "/inventory/inquiry/serial_lifecycle.php?serial_id="
-		. (int)$item['serial_id'] . "'>" . htmlspecialchars($item['serial_no']) . "</a>";
+		. (int)$item['serial_id'] . "'>" . htmlspecialchars($item['serial_no'], ENT_QUOTES, 'UTF-8', false) . "</a>";
 }
 
 /**
@@ -608,7 +608,7 @@ function fmt_recall_batch_link($item)
 	if (empty($item['batch_id']) || empty($item['batch_no']))
 		return '&mdash;';
 	return "<a href='" . $path_to_root . "/inventory/inquiry/batch_lifecycle.php?batch_id="
-		. (int)$item['batch_id'] . "'>" . htmlspecialchars($item['batch_no']) . "</a>";
+		. (int)$item['batch_id'] . "'>" . htmlspecialchars($item['batch_no'], ENT_QUOTES, 'UTF-8', false) . "</a>";
 }
 
 /**
@@ -623,7 +623,7 @@ function fmt_recall_customer_link($item)
 	if (empty($item['customer_id']) || empty($item['customer_name']))
 		return '&mdash;';
 	return "<a href='" . $path_to_root . "/inventory/inquiry/customer_equipment.php?customer_id="
-		. (int)$item['customer_id'] . "'>" . htmlspecialchars($item['customer_name']) . "</a>";
+		. (int)$item['customer_id'] . "'>" . htmlspecialchars($item['customer_name'], ENT_QUOTES, 'UTF-8', false) . "</a>";
 }
 
 /**
@@ -647,7 +647,7 @@ function fmt_recall_tracked_state($item)
 		$color = isset($colors[$status]) ? $colors[$status] : '#6c757d';
 		$label = ucfirst(str_replace('_', ' ', $status));
 		return "<span style='background:" . $color . ";color:#fff;padding:2px 8px;border-radius:3px;font-size:11px;'>"
-			. htmlspecialchars($label) . "</span>";
+			. htmlspecialchars($label, ENT_QUOTES, 'UTF-8', false) . "</span>";
 	}
 	if (!empty($item['batch_id']))
 		return "<span style='background:#adb5bd;color:#fff;padding:2px 8px;border-radius:3px;font-size:11px;'>"

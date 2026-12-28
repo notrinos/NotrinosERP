@@ -503,15 +503,13 @@ function resolve_rma_line_tracking_payload($line)
 		$batch_number = !empty($line['batch_number']) ? trim((string)$line['batch_number']) : '';
 
 		if ($batch_number !== '') {
-			$batch = false;
-			if (preg_match('/^\d+$/', $batch_number)) {
+			// The number of the lot counts. Older lines can hold the record number instead.
+			$batch = get_stock_batch_by_code($batch_number, $stock_id);
+			if (!$batch && preg_match('/^\d+$/', $batch_number)) {
 				$batch = get_stock_batch((int)$batch_number);
 				if ($batch && isset($batch['stock_id']) && $batch['stock_id'] !== $stock_id)
 					$batch = false;
 			}
-
-			if (!$batch && function_exists('get_stock_batch_by_code'))
-				$batch = get_stock_batch_by_code($batch_number, $stock_id);
 
 			if ($batch)
 				$payload['batch_id'] = (int)$batch['id'];
@@ -842,7 +840,11 @@ function create_wh_return_from_rma($rma_id, $warehouse_loc_code)
 		return false;
 	}
 	$lines_result = get_rma_lines($rma_id);
-	if (!$lines_result || !db_num_rows($lines_result)) {
+	$lines = array();
+	while ($lines_result && $line = db_fetch($lines_result))
+		$lines[] = $line;
+	// The warehouse cannot receive goods with serial numbers or lots without knowing which ones come back.
+	if (!$lines || \Notrinos\Sales\ReturnNumbers::missing($lines)) {
 		cancel_transaction();
 		return false;
 	}
@@ -862,7 +864,7 @@ function create_wh_return_from_rma($rma_id, $warehouse_loc_code)
 		return false;
 	}
 
-	while ($line = db_fetch($lines_result)) {
+	foreach ($lines as $line) {
 		$tracking = resolve_rma_line_tracking_payload($line);
 				if (add_return_order_line(
 			$wh_return_id,
@@ -955,8 +957,9 @@ function sales_rma_receipt_matches($rma, $lines)
 			|| (float)$received['qty_received'] !== (float)$line['quantity_authorized']
 			|| (!empty($line['serial_number']) && !$tracking['serial_id'])
 			|| (!empty($line['batch_number']) && !$tracking['batch_id'])
-			|| (int)$received['serial_id'] !== (int)$tracking['serial_id']
-			|| (int)$received['batch_id'] !== (int)$tracking['batch_id'])
+			// Tracked goods from before the return asked for their numbers take them from the receipt.
+			|| (((int)$received['serial_id'] !== (int)$tracking['serial_id'] || (int)$received['batch_id'] !== (int)$tracking['batch_id'])
+				&& !(empty($line['serial_number']) && empty($line['batch_number']) && \Notrinos\Sales\ReturnNumbers::needed($line['stock_id']))))
 			return false;
 	}
 	return true;

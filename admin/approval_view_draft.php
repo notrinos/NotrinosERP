@@ -153,9 +153,10 @@ display_approval_summary_box($draft);
 // compatibility outcome; no classification is recalculated on this page.
 $snapshot_review = approval_dimension_snapshot_review($draft);
 $ledger_draft = in_array((int)$draft['trans_type'], array(ST_JOURNAL, ST_BANKPAYMENT, ST_BANKDEPOSIT), true);
-// Journals and bank entries keep the tracking values on their lines, which are listed below.
+// Journals and bank entries keep the tracking values on their lines, which are listed below. A company without tracking
+// has nothing to say here.
 if (is_array($snapshot_review) && $snapshot_review['state'] !== 'not_governed'
-	&& !($ledger_draft && $snapshot_review['state'] === 'legacy')) {
+	&& !($snapshot_review['state'] === 'legacy' && ($ledger_draft || !get_company_pref('use_dimension')))) {
 	echo "<h3 style='margin:16px 0 8px 0;'>"
 		. default_theme_icon('check-circle')
 		. _('Classification Snapshot') . "</h3>\n";

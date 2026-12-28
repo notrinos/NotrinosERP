@@ -20,6 +20,7 @@
  *   - "Create WH Return" button (after authorization, delegates to existing WH system)
  *   - "Create Credit Note" button (after WH processing or upon authorization)
  *   - "Create Replacement Order" button (when return_method = replacement)
+ *   - Serial numbers and lots of the goods that come back
  *
  * @package NotrinosERP
  * @subpackage Sales
@@ -36,6 +37,8 @@ include_once($path_to_root . '/includes/ui.inc');
 include_once($path_to_root . '/includes/ui/ui_lists.inc');
 include_once($path_to_root . '/sales/includes/db/sales_rma_db.inc');
 include_once($path_to_root . '/sales/includes/db/customers_db.inc');
+
+use Notrinos\Sales\ReturnNumbers;
 
 $js = '';
 if ($SysPrefs->use_popup_windows && $SysPrefs->use_popup_search)
@@ -143,10 +146,28 @@ function create_requested_sales_rma()
 			return false;
 		}
 		$rows = $type == ST_SALESINVOICE ? get_invoice_items_for_rma($number) : get_delivery_items_for_rma($number);
+		$header = array('id' => 0, 'debtor_no' => $source['debtor_no'], 'source_type' => $type, 'source_no' => $number);
+		$used = array();
 		while ($rows && ($item = db_fetch($rows))) {
 			$id = (int)$item['id'];
 			if (get_post('select_item_'.$id) !== '1')
 				continue;
+			if (ReturnNumbers::needed($item['stock_id'])) {
+				$used += array($item['stock_id'] => array());
+				$numbers = ReturnNumbers::chosen('item'.$id, $item['stock_id'], ReturnNumbers::offered($header, $item['stock_id']),
+					$used[$item['stock_id']], $refusal);
+				if ($refusal === '' && round(array_sum(array_column($numbers, 'quantity')) - (float)$item['quantity'], 4) > 0)
+					$refusal = _('Enter a valid return quantity within the source quantity.');
+				if ($refusal === '' && !$numbers)
+					$refusal = sprintf(_('Choose the serial numbers or lots that come back for item %s, or clear its tick box.'), $item['stock_id']);
+				if ($refusal !== '') {
+					display_error($refusal);
+					return false;
+				}
+				foreach ($numbers as $row)
+					$lines[] = array('requested' => $row['quantity'], 'serial_number' => $row['serial_number'], 'batch_number' => $row['batch_number']) + $item;
+				continue;
+			}
 			$field = 'qty_'.$id;
 			if (!is_string(get_post($field)) || !check_num($field, 0, (float)$item['quantity'])) {
 				display_error(_('Enter a valid return quantity within the source quantity.'));
@@ -171,7 +192,7 @@ function create_requested_sales_rma()
 	foreach ($lines as $item) {
 		$price = (float)$item['unit_price'] * (1 - (float)$item['discount_percent']);
 		if (!$rma_id || !add_rma_line($rma_id, $item['stock_id'], $item['description'] ?: $item['item_name'],
-			$item['requested'], $price)) {
+			$item['requested'], $price, 'good', $item['serial_number'] ?? '', $item['batch_number'] ?? '')) {
 			cancel_transaction();
 			return false;
 		}
@@ -183,6 +204,16 @@ function create_requested_sales_rma()
 	return $rma_id;
 }
 
+/** Items of a return whose serial numbers or lots are not chosen yet, in words. */
+function return_numbers_refusal($rma_id)
+{
+	$lines = array();
+	$rows = get_rma_lines($rma_id);
+	while ($rows && $line = db_fetch($rows))
+		$lines[] = $line;
+	return ReturnNumbers::refusal($lines);
+}
+
 /**
  * Save or resubmit under the source lock. A failed approval cannot leave a new orphan.
  */
@@ -192,6 +223,11 @@ function submit_requested_sales_rma($existing_id)
 		return false;
 	$id = $existing_id > 0 ? $existing_id : create_requested_sales_rma();
 	$row = $id ? lock_sales_rma_for_posting($id) : false;
+	if ($row && ($refusal = return_numbers_refusal($id)) !== '') {
+		cancel_transaction();
+		display_error($refusal);
+		return false;
+	}
 	if (!$row || $row['status'] !== 'pending' || has_pending_sales_rma_approval($id)
 		|| !($data = get_sales_rma_approval_draft_data($id))) {
 		cancel_transaction();
@@ -253,6 +289,16 @@ if (isset($_POST['SAVE_RMA_UPDATE']) && $rma_id > 0) {
 	}
 }
 
+// --- Serial numbers and lots of lines that have none ---
+if (isset($_POST['SAVE_RMA_NUMBERS']) && $rma_id > 0) {
+	$number_refusal = ReturnNumbers::save($rma_id);
+	if ($number_refusal === '')
+		display_notification(_('The serial numbers and lots have been saved.'));
+	else
+		display_error($number_refusal);
+	$Ajax->activate('_page_body');
+}
+
 // --- Create WH Return ---
 if (isset($_POST['CREATE_WH_RETURN']) && $rma_id > 0) {
 	$wh_loc = get_post('wh_location', '');
@@ -262,6 +308,8 @@ if (isset($_POST['CREATE_WH_RETURN']) && $rma_id > 0) {
 		$wh_id = create_wh_return_from_rma($rma_id, $wh_loc);
 		if ($wh_id) {
 			display_notification(sprintf(_('WH Return Order #%d has been created.'), $wh_id));
+		} elseif (($number_refusal = return_numbers_refusal($rma_id)) !== '') {
+			display_error($number_refusal);
 		} else {
 			display_error(_('Could not create WH Return Order. Make sure the RMA is authorized.'));
 		}
@@ -432,10 +480,10 @@ if ($rma) {
 		table_section(2);
 
 		start_row(); label_cell(_('Customer Notes'));
-		echo '<td><textarea name="customer_notes" rows="2" style="width:350px">' . htmlspecialchars($rma['customer_notes']) . '</textarea></td>'; end_row();
+		echo '<td><textarea name="customer_notes" rows="2" style="width:350px">' . htmlspecialchars($rma['customer_notes'], ENT_QUOTES, 'UTF-8', false) . '</textarea></td>'; end_row();
 
 		start_row(); label_cell(_('Internal Notes'));
-		echo '<td><textarea name="internal_notes" rows="2" style="width:350px">' . htmlspecialchars($rma['internal_notes']) . '</textarea></td>'; end_row();
+		echo '<td><textarea name="internal_notes" rows="2" style="width:350px">' . htmlspecialchars($rma['internal_notes'], ENT_QUOTES, 'UTF-8', false) . '</textarea></td>'; end_row();
 	} else {
 		// Read-only display for non-pending RMAs
 		$methods = get_rma_return_methods();
@@ -444,12 +492,12 @@ if ($rma) {
 		label_row(_('Restocking Fee %'), number_format2((float)$rma['restocking_fee_percent'], 2) . '%');
 
 		if ($rma['customer_notes'])
-			label_row(_('Customer Notes'), nl2br(htmlspecialchars($rma['customer_notes'])));
+			label_row(_('Customer Notes'), nl2br(htmlspecialchars($rma['customer_notes'], ENT_QUOTES, 'UTF-8', false)));
 		
 		table_section(2);
 
 		if ($rma['internal_notes'])
-			label_row(_('Internal Notes'), nl2br(htmlspecialchars($rma['internal_notes'])));
+			label_row(_('Internal Notes'), nl2br(htmlspecialchars($rma['internal_notes'], ENT_QUOTES, 'UTF-8', false)));
 	}
 
 	// Totals
@@ -520,12 +568,12 @@ if ($rma) {
 
 	start_row();
 	label_cell(_('Customer Notes'));
-	echo '<td><textarea name="customer_notes" rows="2">' . htmlspecialchars(get_post('customer_notes', '')) . '</textarea></td>';
+	echo '<td><textarea name="customer_notes" rows="2">' . htmlspecialchars(get_post('customer_notes', ''), ENT_QUOTES, 'UTF-8', false) . '</textarea></td>';
 	end_row();
 
 	start_row();
 	label_cell(_('Internal Notes'));
-	echo '<td><textarea name="internal_notes" rows="2">' . htmlspecialchars(get_post('internal_notes', '')) . '</textarea></td>';
+	echo '<td><textarea name="internal_notes" rows="2">' . htmlspecialchars(get_post('internal_notes', ''), ENT_QUOTES, 'UTF-8', false) . '</textarea></td>';
 	end_row();
 }
 
@@ -539,6 +587,8 @@ if (!$rma && !empty($source_items)) {
 	$th = array(_(''), _('Item Code'), _('Description'), _('Qty'), _('Return Qty'));
 	table_header($th);
 	$k = 0;
+	$proposed = array();
+	$number_header = array('id' => 0, 'debtor_no' => $source['debtor_no'], 'source_type' => $source_type_init, 'source_no' => $source_no_init);
 	foreach ($source_items as $item) {
 		$id = (int)$item['id'];
 		$checked = !$source_loaded || get_post('select_item_'.$id) === '1';
@@ -549,9 +599,14 @@ if (!$rma && !empty($source_items)) {
 		label_cell($item['stock_id']);
 		label_cell($item['item_name'] ? $item['item_name'] : $item['description']);
 		label_cell(number_format2((float)$item['quantity'], get_qty_dec($item['stock_id'])));
-		echo '<td><input type="text" name="qty_' . (int)$item['id']
-			. '" value="' . htmlspecialchars((string)$quantity, ENT_QUOTES)
-			. '" size="8"></td>';
+		if (ReturnNumbers::needed($item['stock_id'])) {
+			$proposed += array($item['stock_id'] => array());
+			echo '<td>'.ReturnNumbers::fields('item'.$id, $item['stock_id'], ReturnNumbers::offered($number_header, $item['stock_id']), (float)$item['quantity'],
+				$proposed[$item['stock_id']], $source_loaded).'</td>';
+		} else
+			echo '<td><input type="text" name="qty_' . (int)$item['id']
+				. '" value="' . htmlspecialchars((string)$quantity, ENT_QUOTES)
+				. '" size="8"></td>';
 		end_row();
 	}
 	end_table(1);
@@ -591,6 +646,32 @@ if ($rma) {
 		end_row();
 	}
 	end_table(1);
+
+	$unnumbered = array();
+	if (ReturnNumbers::editable($rma)) {
+		$line_rows = get_rma_lines($rma['id']);
+		while ($line = db_fetch($line_rows))
+			$unnumbered[] = $line;
+		$unnumbered = ReturnNumbers::missing($unnumbered);
+	}
+	if ($unnumbered) {
+		echo '<b>'._('Choose the serial numbers or lots that come back').'</b><br>';
+		start_table(TABLESTYLE);
+		table_header(array(_('Item Code'), _('Quantity'), _('Serial numbers or lots')));
+		$k = 0;
+		$proposed = array();
+		foreach ($unnumbered as $line) {
+			alt_table_row_color($k);
+			label_cell($line['stock_id']);
+			label_cell(number_format2((float)$line['quantity_authorized'], get_qty_dec($line['stock_id'])));
+			$proposed += array($line['stock_id'] => array());
+			echo '<td>'.ReturnNumbers::fields('line'.(int)$line['id'], $line['stock_id'], ReturnNumbers::offered($rma, $line['stock_id']),
+				(float)$line['quantity_authorized'], $proposed[$line['stock_id']], isset($_POST['SAVE_RMA_NUMBERS'])).'</td>';
+			end_row();
+		}
+		end_table(1);
+		submit_center('SAVE_RMA_NUMBERS', _('Save Serial Numbers and Lots'), true, '', ICON_SUBMIT);
+	}
 
 	// Add line form (only in pending status)
 	if ($rma['status'] === 'pending' && !$has_pending_core_approval) {

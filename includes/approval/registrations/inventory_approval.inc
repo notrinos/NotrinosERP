@@ -41,6 +41,7 @@ ApprovalWorkflow::registerTransactionType(ST_LOCTRANSFER, array(
 ));
 
 ApprovalWorkflow::registerTransactionType(ST_WH_MATERIAL_REQUEST, array(
+	'approver_areas' => array('SA_MATERIALREQUEST'),
 	'action_locker' => 'lock_material_core_action',
 	'independent_approval' => true,
 	'action_validator' => 'validate_material_core_action',
@@ -56,6 +57,7 @@ ApprovalWorkflow::registerTransactionType(ST_WH_MATERIAL_REQUEST, array(
 ));
 
 ApprovalWorkflow::registerTransactionType(ST_WH_TRANSFER_ORDER, array(
+	'approver_areas' => array('SA_TRANSFERORDERS'),
     'action_locker' => 'lock_transfer_core_action',
     'independent_approval' => true,
     'action_validator' => 'validate_transfer_core_action',

@@ -709,6 +709,12 @@ function receive_return_order($return_id, $date_ = null, $quarantine_bin = 0) {
 				cancel_transaction();
 				return false;
 			}
+			require_once $path_to_root.'/inventory/includes/db/serial_batch_db.inc';
+			if ((item_has_serial_tracking($row['stock_id']) && !$row['serial_id']) || (item_has_batch_tracking($row['stock_id']) && !$row['batch_id'])) {
+				cancel_transaction();
+				display_error(sprintf(_('The line of item %s names no serial number or lot. Remove it and add it again with the number.'), $row['stock_id']));
+				return false;
+			}
 			// RMA lines have no destination until the warehouse clerk receives them.
 			if (!$row['to_bin_id']) {
 				if ($location === null)

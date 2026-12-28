@@ -262,7 +262,7 @@ function count_consignment_stocks($filters = array())
  * @param float  $qty            Quantity to consume
  * @param string $date_          Consumption date (display format)
  * @param string $memo           Notes
- * @return array|false Array with keys: trans_no, consignment_id, amount — or false on error
+ * @return array|false Array with keys: trans_no, adj_no, consignment_id, amount, putaway_no (0 without a task) — or false on error
  */
 function consume_consignment_stock($consignment_id, $qty, $date_, $memo = '')
 {
@@ -373,6 +373,13 @@ function consume_consignment_stock($consignment_id, $qty, $date_, $memo = '')
 	}
 	$move_id = add_stock_move(ST_INVADJUST, $stock_id, $adj_no, $loc_code, $date_,
 		'CONSIGN-' . $consignment_id, $qty, $unit_cost, $unit_cost);
+	// At a site with bins the goods need a place before they can be delivered.
+	list($putaway_no, $bin_refusal) = \Notrinos\Warehouse\ConsignmentBins::store($adj_no, $record, $qty);
+	if ($bin_refusal !== '') {
+		cancel_transaction();
+		display_error($bin_refusal);
+		return false;
+	}
 
 	// 3. GL posting — Debit inventory, Credit supplier payable
 	$supplier = suppliers_entity::find($supplier_id);
@@ -426,6 +433,7 @@ function consume_consignment_stock($consignment_id, $qty, $date_, $memo = '')
 		'adj_no'         => $adj_no,
 		'consignment_id' => $consignment_id,
 		'amount'         => $total_cost,
+		'putaway_no'     => $putaway_no,
 	);
 }
 

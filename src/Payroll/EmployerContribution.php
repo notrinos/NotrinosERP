@@ -2,8 +2,6 @@
 
 namespace Notrinos\Payroll;
 
-require_once(__DIR__.'/../../hrm/includes/hrm_constants.inc');
-
 /**
  * Employer contributions of a payslip, such as a pension part that the employer pays on top of the salary.
  *
@@ -16,6 +14,7 @@ final class EmployerContribution
     /** Whether a payslip line belongs to an employer contribution. */
     public static function isLine($line): bool
     {
+        require_once __DIR__.'/../../hrm/includes/hrm_constants.inc';
         return (int)(((array)$line)['element_category'] ?? -1) === HRM_ELEM_EMPLOYER_CONTRIB;
     }
 
@@ -31,6 +30,7 @@ final class EmployerContribution
      */
     public static function complete($payslip, $component)
     {
+        require_once __DIR__.'/../../hrm/includes/hrm_constants.inc';
         $line = end($payslip->lines);
         if (!$line || !self::isLine($line)) {
             return;

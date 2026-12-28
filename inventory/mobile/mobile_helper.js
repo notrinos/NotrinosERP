@@ -133,6 +133,7 @@
 	 */
 	MobileHelper.prototype.offerMatches = function(containerId, resp, callback) {
 		var container = document.getElementById(containerId);
+		var helper = this;
 		if (!container || !resp.success || !resp.matches || resp.matches.length < 2) return false;
 		container.innerHTML = '';
 		resp.matches.forEach(function(match) {
@@ -141,7 +142,7 @@
 			button.className = 'mobile-btn mobile-btn-secondary';
 			button.style.marginTop = '8px';
 			button.setAttribute('data-stock-id', match.stock_id);
-			button.textContent = [match.stock_id, match.description, match.status, match.loc_code].filter(Boolean).join(' — ');
+			button.textContent = [match.stock_id, helper.plainText(match.description), match.status, match.loc_code].filter(Boolean).join(' — ');
 			button.addEventListener('click', function() {
 				container.innerHTML = '';
 				callback({ success: true, matches: [match] });
@@ -206,14 +207,25 @@
 	};
 
 	/**
+	 * Text as the user entered it. The database keeps quotes, < > and & as HTML codes.
+	 *
+	 * @param {string} str  Stored string
+	 * @return {string}     Plain text, never HTML
+	 */
+	MobileHelper.prototype.plainText = function(str) {
+		var codes = { '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#039;': "'", '&#39;': "'", '&amp;': '&' };
+		return String(str || '').replace(/&(?:lt|gt|quot|#0?39|amp);/g, function(code) { return codes[code]; });
+	};
+
+	/**
 	 * Escape HTML entities.
 	 *
-	 * @param {string} str  Raw string
+	 * @param {string} str  Raw or stored string
 	 * @return {string}     Escaped string
 	 */
 	MobileHelper.prototype.escapeHtml = function(str) {
 		var div = document.createElement('div');
-		div.appendChild(document.createTextNode(str || ''));
+		div.appendChild(document.createTextNode(this.plainText(str)));
 		return div.innerHTML;
 	};
 

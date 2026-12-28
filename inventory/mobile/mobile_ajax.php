@@ -532,6 +532,9 @@ function mobile_confirm_inbound_line($type) {
 		return $error;
 
 	$stock_id = $line['stock_id'];
+	$part_refusal = \Notrinos\Inventory\WholeUnits::refusal($stock_id, $qty, $line['qty_planned'] - $line['qty_done']);
+	if ($part_refusal !== '')
+		return array('success' => false, 'error' => $part_refusal);
 	$item_check = mobile_validate_stock_item($stock_id, $item);
 	if (!$item_check['success'])
 		return $item_check;
@@ -663,6 +666,9 @@ function mobile_move_bin_stock() {
 		|| ($target && $target[0]['qty_on_hand'] != 0))))
 		return $error;
 
+	$part_refusal = \Notrinos\Inventory\WholeUnits::refusal($stock_id, $qty, $source[0]['qty_available']);
+	if ($part_refusal !== '')
+		return array('success' => false, 'error' => $part_refusal);
 	$check = mobile_validate_stock_item($stock_id, $item);
 	if (!$check['success'])
 		return $check;
@@ -709,6 +715,9 @@ function mobile_count_line() {
 	if (!is_numeric($counted) || !((float)$counted >= 0 && (float)$counted <= 99999999999) || round((float)$counted, 4) != (float)$counted)
 		return array('success' => false, 'error' => _('Enter the counted quantity, 0 or more.'));
 	$counted = (float)$counted;
+	$part_refusal = \Notrinos\Inventory\WholeUnits::refusal($stock_id, $counted);
+	if ($part_refusal !== '')
+		return array('success' => false, 'error' => $part_refusal);
 
 	$batch_id = $serial_id = null;
 	if (mobile_item_has_batch_tracking($item['track_by'])) {

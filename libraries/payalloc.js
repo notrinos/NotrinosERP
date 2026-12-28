@@ -13,6 +13,9 @@ function focus_alloc(i) {
 	i.setAttribute('_last', get_amount(i.name));
 }
 
+/** Receipt amount that the user typed. It is still right when the page is redrawn under the typing. */
+var typed_receipt = null;
+
 /** Keep the cashier's entered receipt unchanged while distributing it across invoices. */
 function receipt_amount_entered() {
 	var marker = document.getElementsByName('receipt_amount_entered')[0];
@@ -26,6 +29,8 @@ function blur_alloc(i) {
 		change = Math.min(change, get_amount('maxval'+i.name.substr(6), 1))
 
 	price_format(i.name, change, user.pdec);
+	if (i.name == 'amount' && typed_receipt !== null)
+		typed_receipt = get_amount('amount');
 	if (i.name != 'amount' && i.name != 'charge' && !receipt_amount_entered()) {
 		if (change<0) change = 0;
 		change = change-i.getAttribute('_last');
@@ -66,7 +71,13 @@ function allocate_none(doc) {
 var allocations = {
 	'.amount': function(e) {
 		if (e.name === 'amount' && e.form && e.form.elements.receipt_amount_entered) {
+			// The answer to an earlier choice can redraw the field with the typed amount in it.
+			if (typed_receipt !== null && e.value !== '' && get_amount('amount') === typed_receipt)
+				e.form.elements.receipt_amount_entered.value = '1';
+			else
+				typed_receipt = null;
 			e.oninput = function() {
+				typed_receipt = this.value === '' ? null : get_amount('amount');
 				this.form.elements.receipt_amount_entered.value = '1';
 			};
 		}

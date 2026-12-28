@@ -65,8 +65,11 @@ final class ConsignmentConsumption
 		// Only the invoice was voided, before both halves were kept together. Finish the reversal from here.
 		if (!begin_transaction())
 			return _('The consignment consumption could not be reversed.');
-		void_stock_adjustment($adjustment_no);
-		$refusal = self::returnQuantity($consumption, $adjustment_no, $date, $memo);
+		$refusal = ConsignmentBins::takeBack($adjustment_no, $consumption['loc_code']);
+		if ($refusal === '') {
+			void_stock_adjustment($adjustment_no);
+			$refusal = self::returnQuantity($consumption, $adjustment_no, $date, $memo);
+		}
 		if ($refusal === '' && !commit_transaction())
 			$refusal = _('The consignment consumption could not be reversed.');
 		if ($refusal !== '')
@@ -118,6 +121,9 @@ final class ConsignmentConsumption
 			$shortage = validate_void_stock(ST_INVADJUST, $adjustment_no, $date);
 			if ($shortage)
 				return $shortage;
+			$refusal = ConsignmentBins::takeBack($adjustment_no, $consumption['loc_code']);
+			if ($refusal !== '')
+				return $refusal;
 			void_stock_adjustment($adjustment_no);
 			add_audit_trail(ST_INVADJUST, $adjustment_no, $date, _('Voided.')."\n".$memo);
 			add_voided_entry(ST_INVADJUST, $adjustment_no, $date, $memo);

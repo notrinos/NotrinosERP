@@ -142,7 +142,7 @@ if ($insp['completion_date']) {
 }
 
 if ($insp['notes']) {
-	echo '<tr><td class="label">' . _('Notes') . ':</td><td colspan="3">' . nl2br(htmlspecialchars($insp['notes'])) . '</td></tr>';
+	echo '<tr><td class="label">' . _('Notes') . ':</td><td colspan="3">' . nl2br(htmlspecialchars($insp['notes'], ENT_QUOTES, 'UTF-8', false)) . '</td></tr>';
 }
 
 echo '</table>';

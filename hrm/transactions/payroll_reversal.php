@@ -30,8 +30,7 @@ if ($period_id > 0) {
     if (!empty($reversal['ok']))
         display_notification($reversal['message']);
     else
-        display_error(sprintf('%s (%s)', $reversal['message'] ?? _('The posted payroll period could not be reversed.'),
-            htmlspecialchars($reversal['code'] ?? 'reversal_failed', ENT_QUOTES, 'UTF-8')));
+        display_error(\Notrinos\Payroll\PostingRefusal::reversal($reversal));
 
     if (isset($Ajax))
         $Ajax->activate('_page_body');

@@ -89,6 +89,7 @@ class ApprovalWorkflow {
 	 *   'action_completion_validator' => callable Optional final approve/reject/cancel verification
 	 *   'submitted'      => callable Optional atomic business custody after draft submission
 	 *   'independent_approval' => bool Require a checker; disallow direct/self/automatic approval
+	 *   'approver_areas' => array    Rights that the action_validator requires of an approver; used for messages only
 	 * @return void
 	 */
 	public static function registerTransactionType($trans_type, $config)
@@ -107,6 +108,7 @@ class ApprovalWorkflow {
 			'action_locker' => null,
 			'action_completion_validator' => null,
 			'independent_approval' => false,
+			'approver_areas' => array(),
 			'submitted'      => null,
 		);
 
@@ -578,7 +580,7 @@ class ApprovalWorkflow {
 
 		if (!$draft) {
 			cancel_transaction();
-			return array('status' => 'error', 'trans_no' => null, 'message' => _('Draft not found.'));
+			return array('status' => 'error', 'trans_no' => null, 'message' => $this->missingRight($probe) ?: _('Draft not found.'));
 		}
 
 		if ((int)$draft['status'] !== APPROVAL_STATUS_PENDING) {
@@ -589,7 +591,8 @@ class ApprovalWorkflow {
 		// Verify user can approve at this level
 		if (!$this->validateRegisteredAction('approve', $draft['trans_type'], null, $draft, $comments)) {
 			cancel_transaction();
-			return array('status'=>'error', 'trans_no'=>null, 'message'=>_('The business approval source could not be verified.'));
+			return array('status'=>'error', 'trans_no'=>null, 'message'=>$this->missingRight($draft)
+				?: _('The business approval source could not be verified.'));
 		}
 		if (!$this->canActOnDraft($draft_id)) {
 			cancel_transaction();
@@ -806,7 +809,7 @@ class ApprovalWorkflow {
 
 		if (!$draft) {
 			cancel_transaction();
-			return array('status' => 'error', 'message' => _('Draft not found.'));
+			return array('status' => 'error', 'message' => $this->missingRight($probe) ?: _('Draft not found.'));
 		}
 
 		if ((int)$draft['status'] !== APPROVAL_STATUS_PENDING) {
@@ -822,7 +825,8 @@ class ApprovalWorkflow {
 		// Require comments if configured
 		if (!$this->validateRegisteredAction('reject', $draft['trans_type'], null, $draft, $comments)) {
 			cancel_transaction();
-			return array('status'=>'error', 'message'=>_('The business rejection source could not be verified.'));
+			return array('status'=>'error', 'message'=>$this->missingRight($draft)
+				?: _('The business rejection source could not be verified.'));
 		}
 
 		if ($draft['require_comments_on_reject'] && empty(trim($comments))) {
@@ -897,7 +901,7 @@ class ApprovalWorkflow {
 
 		if (!$draft) {
 			cancel_transaction();
-			return array('status' => 'error', 'message' => _('Draft not found.'));
+			return array('status' => 'error', 'message' => $this->missingRight($probe) ?: _('Draft not found.'));
 		}
 
 		if ((int)$draft['status'] !== APPROVAL_STATUS_PENDING) {
@@ -1134,6 +1138,13 @@ class ApprovalWorkflow {
 		if (approval_draft_needs_every_level($draft))
 			return false;
 		return approval_level_covers_amount($draft['workflow_id'], $draft['current_level'], $draft['amount']);
+	}
+
+	/** Right that the current user lacks to decide about a draft, in words, or an empty string. */
+	private function missingRight($draft)
+	{
+		require_once __DIR__.'/../../src/Core/ApprovalGuidance.php';
+		return \Notrinos\Core\ApprovalGuidance::decisionRefusal($draft);
 	}
 
 	/** Apply the same independence rule to the approval control and the locked decision. */

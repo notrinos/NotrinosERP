@@ -1189,7 +1189,7 @@ function approval_dimension_snapshot_restore($data, $snapshot, $validation)
 function approval_dimension_snapshot_notice($state)
 {
 	if ($state === 'legacy')
-		return _('Older draft: it carries no tracking classification snapshot. It is executed as before and no classification is recalculated.');
+		return _('No separate snapshot of the tracking values was saved with this request. It is posted with the tracking values saved in the request itself. No value is chosen again.');
 	if ($state === 'versioned' || $state === 'valid')
 		return _('Classification snapshot version 2 was verified against its exact durable source revisions.');
 	return '';
@@ -1304,7 +1304,7 @@ function approval_dimension_snapshot_review($draft, $data = null)
 function approval_dimension_snapshot_review_label($state)
 {
 	$labels = array(
-		'legacy' => _('Legacy payload - no classification snapshot'),
+		'legacy' => _('Tracking values as saved in the request'),
 		'valid' => _('Version 2 verified'),
 		'stale' => _('Source revision superseded'),
 		'invalid' => _('Classification no longer valid'),

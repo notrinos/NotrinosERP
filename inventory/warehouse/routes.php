@@ -407,10 +407,10 @@ while ($myrow = db_fetch($result)) {
 	alt_table_row_color($k);
 
 	label_cell($myrow['route_id']);
-	label_cell('<strong>' . htmlspecialchars($myrow['route_name'], ENT_QUOTES) . '</strong>'
-		. ($myrow['description'] ? '<br><small style="color:#888;">' . htmlspecialchars($myrow['description'], ENT_QUOTES) . '</small>' : ''));
+	label_cell('<strong>' . htmlspecialchars($myrow['route_name'], ENT_QUOTES, 'UTF-8', false) . '</strong>'
+		. ($myrow['description'] ? '<br><small style="color:#888;">' . htmlspecialchars($myrow['description'], ENT_QUOTES, 'UTF-8', false) . '</small>' : ''));
 	label_cell(route_type_badge($myrow['route_type']));
-	label_cell($myrow['warehouse_name'] ? htmlspecialchars($myrow['warehouse_name'], ENT_QUOTES) : '<em>' . _('Global') . '</em>');
+	label_cell($myrow['warehouse_name'] ? htmlspecialchars($myrow['warehouse_name'], ENT_QUOTES, 'UTF-8', false) : '<em>' . _('Global') . '</em>');
 	label_cell($myrow['is_default']
 		? '<span style="color:#28a745;font-weight:bold;"><i class="fa fa-star"></i> ' . _('Yes') . '</span>'
 		: '<span style="color:#999;">' . _('No') . '</span>', 'align=center');
@@ -484,7 +484,7 @@ text_row_ex(_('Sequence (Priority):'), 'sequence', 10, 10, null, null, null, get
 
 // Description
 echo "<tr><td class='label'>" . _('Description:') . "</td><td>";
-echo "<textarea name='description' rows='2' cols='60'>" . htmlspecialchars(get_post('description', ''), ENT_QUOTES) . "</textarea>";
+echo "<textarea name='description' rows='2' cols='60'>" . htmlspecialchars(get_post('description', ''), ENT_QUOTES, 'UTF-8', false) . "</textarea>";
 echo "</td></tr>\n";
 
 if ($selected_id != -1) {
@@ -528,7 +528,7 @@ if ($selected_id != -1) {
 		$rt_color = ($rule_row['rule_type'] === 'push') ? '#28a745' : '#007bff';
 		label_cell('<span style="display:inline-block;padding:2px 8px;border-radius:3px;background:'
 			. $rt_color . ';color:#fff;font-size:11px;font-weight:bold;">'
-			. htmlspecialchars(strtoupper($rule_row['rule_type']), ENT_QUOTES) . '</span>');
+			. htmlspecialchars(strtoupper($rule_row['rule_type']), ENT_QUOTES, 'UTF-8', false) . '</span>');
 
 		// Operation type
 		$op_types = get_rule_operation_types();
@@ -537,12 +537,12 @@ if ($selected_id != -1) {
 
 		// From location
 		label_cell($rule_row['from_loc_name']
-			? htmlspecialchars($rule_row['from_loc_code'] . ' - ' . $rule_row['from_loc_name'] . ' [' . $rule_row['from_warehouse'] . ']', ENT_QUOTES)
+			? htmlspecialchars($rule_row['from_loc_code'] . ' - ' . $rule_row['from_loc_name'] . ' [' . $rule_row['from_warehouse'] . ']', ENT_QUOTES, 'UTF-8', false)
 			: '<em>' . _('Any / Auto') . '</em>');
 
 		// To location
 		label_cell($rule_row['to_loc_name']
-			? htmlspecialchars($rule_row['to_loc_code'] . ' - ' . $rule_row['to_loc_name'] . ' [' . $rule_row['to_warehouse'] . ']', ENT_QUOTES)
+			? htmlspecialchars($rule_row['to_loc_code'] . ' - ' . $rule_row['to_loc_name'] . ' [' . $rule_row['to_warehouse'] . ']', ENT_QUOTES, 'UTF-8', false)
 			: '<em>' . _('Any / Auto') . '</em>');
 
 		// Trigger
@@ -664,8 +664,8 @@ foreach ($templates as $key => $tpl) {
 		$steps[] = isset($op_types[$r['operation_type']]) ? $op_types[$r['operation_type']] : $r['operation_type'];
 	}
 	echo "<div style='margin-bottom:4px;'>";
-	echo "<strong>" . htmlspecialchars($tpl['name'], ENT_QUOTES) . "</strong>: ";
-	echo htmlspecialchars($tpl['description'], ENT_QUOTES);
+	echo "<strong>" . htmlspecialchars($tpl['name'], ENT_QUOTES, 'UTF-8', false) . "</strong>: ";
+	echo htmlspecialchars($tpl['description'], ENT_QUOTES, 'UTF-8', false);
 	echo " <em>(" . implode(' → ', $steps) . ")</em>";
 	echo "</div>";
 }
@@ -712,9 +712,9 @@ if ($test_result !== null && $test_result !== false) {
 	echo "<div style='background:#d4edda;border:1px solid #c3e6cb;border-radius:4px;padding:12px;margin-top:10px;'>";
 	echo "<strong><i class='fa fa-check-circle' style='color:#28a745;'></i> " . _('Resolved Route:') . "</strong><br>";
 	echo "<table style='margin-top:8px;'>";
-	echo "<tr><td style='padding-right:15px;'><strong>" . _('Route:') . "</strong></td><td>#" . $test_result['route_id'] . " — " . htmlspecialchars($test_result['route_name'], ENT_QUOTES) . "</td></tr>";
+	echo "<tr><td style='padding-right:15px;'><strong>" . _('Route:') . "</strong></td><td>#" . $test_result['route_id'] . " — " . htmlspecialchars($test_result['route_name'], ENT_QUOTES, 'UTF-8', false) . "</td></tr>";
 	echo "<tr><td><strong>" . _('Type:') . "</strong></td><td>" . route_type_badge($test_result['route_type']) . "</td></tr>";
-	echo "<tr><td><strong>" . _('Warehouse:') . "</strong></td><td>" . ($test_result['warehouse_name'] ? htmlspecialchars($test_result['warehouse_name'], ENT_QUOTES) : _('Global')) . "</td></tr>";
+	echo "<tr><td><strong>" . _('Warehouse:') . "</strong></td><td>" . ($test_result['warehouse_name'] ? htmlspecialchars($test_result['warehouse_name'], ENT_QUOTES, 'UTF-8', false) : _('Global')) . "</td></tr>";
 	echo "<tr><td><strong>" . _('Default:') . "</strong></td><td>" . ($test_result['is_default'] ? _('Yes') : _('No')) . "</td></tr>";
 
 	// Show rules

@@ -244,7 +244,7 @@ function new_employee_employment_fields() {
 		dimensions_list_row(_('Cost Center:'), 'cost_center_id', null, true, ' ', false, 1, false);
 		$cost_center_category_note = hrm_dimension_compat_display_note(1);
 		if ($cost_center_category_note !== '')
-			label_row('', htmlspecialchars($cost_center_category_note, ENT_QUOTES, 'UTF-8'));
+			label_row('', htmlspecialchars($cost_center_category_note, ENT_QUOTES, 'UTF-8', false));
 	}
 	yesno_list_row(_('Personal Salary Structure:'), 'personal_salary');
 }
@@ -348,14 +348,14 @@ function tab_employment() {
 	$stored_employment_type = (int)get_post('employment_type', -1);
 	$employment_type_label = isset($employment_types[$stored_employment_type])
 		? $employment_types[$stored_employment_type] : _('Unknown');
-	label_row(_('Employment Type:'), htmlspecialchars((string)$employment_type_label, ENT_QUOTES, 'UTF-8'));
+	label_row(_('Employment Type:'), htmlspecialchars((string)$employment_type_label, ENT_QUOTES, 'UTF-8', false));
 
 	table_section_title(_('Organization'));
 
 	$department_label = trim((string)get_post('department_name', ''));
 	$position_label = trim((string)get_post('position_name', ''));
-	label_row(_('Department:'), htmlspecialchars($department_label === '' ? _('Not assigned') : $department_label, ENT_QUOTES, 'UTF-8'));
-	label_row(_('Job Position:'), htmlspecialchars($position_label === '' ? _('Not assigned') : $position_label, ENT_QUOTES, 'UTF-8'));
+	label_row(_('Department:'), htmlspecialchars($department_label === '' ? _('Not assigned') : $department_label, ENT_QUOTES, 'UTF-8', false));
+	label_row(_('Job Position:'), htmlspecialchars($position_label === '' ? _('Not assigned') : $position_label, ENT_QUOTES, 'UTF-8', false));
 	
 	// Display Job Class as label (read-only) — fetched from the selected/stored position
 	$job_class_name = _('Not assigned');
@@ -370,7 +370,7 @@ function tab_employment() {
 	label_row(_('Job Class:'), $job_class_name);
 	
 	$grade_label = trim((string)get_post('grade_name', ''));
-	label_row(_('Pay Grade:'), htmlspecialchars($grade_label === '' ? _('Not assigned') : $grade_label, ENT_QUOTES, 'UTF-8'));
+	label_row(_('Pay Grade:'), htmlspecialchars($grade_label === '' ? _('Not assigned') : $grade_label, ENT_QUOTES, 'UTF-8', false));
 
 	// ── RIGHT COLUMN ─────────────────────────────────────
 	table_section(2);
@@ -384,7 +384,7 @@ function tab_employment() {
 		if ($shift && !empty($shift['shift_name']))
 			$stored_shift_label = (string)$shift['shift_name'];
 	}
-	label_row(_('Work Shift:'), htmlspecialchars($stored_shift_label, ENT_QUOTES, 'UTF-8'));
+	label_row(_('Work Shift:'), htmlspecialchars($stored_shift_label, ENT_QUOTES, 'UTF-8', false));
 	$manager_code = trim((string)get_post('reporting_to', ''));
 	$manager_label = _('Not assigned');
 	if ($manager_code !== '') {
@@ -392,7 +392,7 @@ function tab_employment() {
 		$manager_label = $manager && !empty($manager['employee_name'])
 			? $manager['employee_name'].' ('.$manager_code.')' : $manager_code;
 	}
-	label_row(_('Reports To:'), htmlspecialchars($manager_label, ENT_QUOTES, 'UTF-8'));
+	label_row(_('Reports To:'), htmlspecialchars($manager_label, ENT_QUOTES, 'UTF-8', false));
 	$stored_login_id = trim((string)get_post('login_id', ''));
 	label_row(_('System Login:'), htmlspecialchars($stored_login_id === '' ? _('Not assigned') : $stored_login_id, ENT_QUOTES, 'UTF-8'));
 	$stored_cost_center_id = (int)get_post('cost_center_id', 0);
@@ -405,11 +405,11 @@ function tab_employment() {
 			$stored_cost_center_label = sprintf(_('Unknown tracking value #%d'), $stored_cost_center_id);
 		}
 	}
-	label_row(_('Cost Center:'), htmlspecialchars($stored_cost_center_label, ENT_QUOTES, 'UTF-8'));
+	label_row(_('Cost Center:'), htmlspecialchars($stored_cost_center_label, ENT_QUOTES, 'UTF-8', false));
 	// DIM-HRM-001: the legacy "Cost Center" name never silently stands for a differently labelled company category.
 	$cost_center_category_note = hrm_dimension_compat_display_note(1);
 	if ($cost_center_category_note !== '')
-		label_row('', htmlspecialchars($cost_center_category_note, ENT_QUOTES, 'UTF-8'));
+		label_row('', htmlspecialchars($cost_center_category_note, ENT_QUOTES, 'UTF-8', false));
 
 	table_section_title(_('Salary & Status'));
 

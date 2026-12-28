@@ -122,6 +122,9 @@ if (isset($_POST['ADD_CONSIGNMENT'])) {
 	if ($recv_qty <= 0) {
 		display_error(_('Quantity must be greater than zero.'));
 		$input_error = 1;
+	} elseif (($part_refusal = \Notrinos\Inventory\WholeUnits::refusal($recv_stock_id, $recv_qty)) !== '') {
+		display_error($part_refusal);
+		$input_error = 1;
 	}
 
 	$recv_cost = input_num('recv_unit_cost', 0);
@@ -187,6 +190,10 @@ if (isset($_POST['CONSUME_CONSIGNMENT'])) {
 	if ($consume_qty <= 0) {
 		display_error(_('Consume quantity must be greater than zero.'));
 		$input_error = 1;
+	} elseif (($consumed_record = get_consignment_record($consume_id)) && ($part_refusal = \Notrinos\Inventory\WholeUnits::refusal($consumed_record['stock_id'],
+		$consume_qty, $consumed_record['qty_on_hand'])) !== '') {
+		display_error($part_refusal);
+		$input_error = 1;
 	}
 
 	if (!is_date($consume_date)) {
@@ -210,6 +217,9 @@ if (isset($_POST['CONSUME_CONSIGNMENT'])) {
 				$result['trans_no'],
 				price_format($result['amount'])
 			));
+			if ($result['putaway_no'])
+				display_notification(sprintf(_('Putaway task #%d was created. Complete it on Receipt Operations or with the mobile scanner, so that the goods get their bin.'),
+					$result['putaway_no']));
 			$current_tab = 'consume';
 			if (isset($Ajax)) {
 				$Ajax->activate('_page_body');
@@ -236,6 +246,10 @@ if (isset($_POST['RETURN_CONSIGNMENT'])) {
 	$return_qty = input_num('return_qty', 0);
 	if ($return_qty <= 0) {
 		display_error(_('Return quantity must be greater than zero.'));
+		$input_error = 1;
+	} elseif (($returned_record = get_consignment_record($return_id)) && ($part_refusal = \Notrinos\Inventory\WholeUnits::refusal($returned_record['stock_id'],
+		$return_qty, $returned_record['qty_on_hand'])) !== '') {
+		display_error($part_refusal);
 		$input_error = 1;
 	}
 

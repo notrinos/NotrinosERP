@@ -1365,7 +1365,8 @@ function receipt_inspection_status($insp)
 	while ($row = db_fetch($rows)) {
 		if ($row['result'] === 'pending' || ($row['serial_id'] && isset($seen[$row['serial_id']])))
 			return 'pending';
-		$seen[$row['serial_id']] = true;
+		if ($row['serial_id'])
+			$seen[$row['serial_id']] = true;
 		$accepted += $row['accepted_qty'];
 		$rejected += $row['rejected_qty'];
 	}

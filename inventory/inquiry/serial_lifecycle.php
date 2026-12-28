@@ -66,7 +66,7 @@ if (isset($_POST['search_serial'])) {
 			$_POST['serial_id'] = $row['id'];
 			$Ajax->activate('_page_body');
 		} else {
-			display_error(sprintf(_('No serial number found matching "%s".'), htmlspecialchars($search)));
+			display_error(sprintf(_('No serial number found matching "%s".'), htmlspecialchars($search, ENT_QUOTES, 'UTF-8', false)));
 		}
 	}
 }
@@ -105,11 +105,11 @@ if ($serial_id > 0) {
 		// ─────────────────────────────────────────────────────────
 		echo "<div style='margin:15px 0;'>";
 		echo "<h3 style='margin:0 0 5px 0;'>"
-			. sprintf(_('Serial Lifecycle: %s'), '<strong>' . htmlspecialchars($serial['serial_no']) . '</strong>')
+			. sprintf(_('Serial Lifecycle: %s'), '<strong>' . htmlspecialchars($serial['serial_no'], ENT_QUOTES, 'UTF-8', false) . '</strong>')
 			. " &mdash; " . serial_status_badge($serial['status'])
 			. "</h3>";
 		echo "<div style='color:#666;font-size:12px;'>"
-			. sprintf(_('Item: %s — %s'), htmlspecialchars($serial['stock_id']), htmlspecialchars($serial['item_description']))
+			. sprintf(_('Item: %s — %s'), htmlspecialchars($serial['stock_id'], ENT_QUOTES, 'UTF-8', false), htmlspecialchars($serial['item_description'], ENT_QUOTES, 'UTF-8', false))
 			. "</div>";
 		echo "</div>";
 
@@ -169,19 +169,19 @@ if ($serial_id > 0) {
 			foreach ($components as $comp) {
 				alt_table_row_color($k);
 				label_cell($comp['wo_ref'] ? $comp['wo_ref'] : '#' . $comp['work_order_id']);
-				label_cell(htmlspecialchars($comp['component_stock_id']));
-				label_cell(htmlspecialchars($comp['component_description']));
+				label_cell(htmlspecialchars($comp['component_stock_id'], ENT_QUOTES, 'UTF-8', false));
+				label_cell(htmlspecialchars($comp['component_description'], ENT_QUOTES, 'UTF-8', false));
 
 				if ($comp['component_serial_no']) {
 					label_cell("<a href='serial_lifecycle.php?serial_id=" . $comp['component_serial_id'] . "'>"
-						. htmlspecialchars($comp['component_serial_no']) . "</a>");
+						. htmlspecialchars($comp['component_serial_no'], ENT_QUOTES, 'UTF-8', false) . "</a>");
 				} else {
 					label_cell('-');
 				}
 
 				if ($comp['component_batch_no']) {
 					label_cell("<a href='batch_lifecycle.php?batch_id=" . $comp['component_batch_id'] . "'>"
-						. htmlspecialchars($comp['component_batch_no']) . "</a>");
+						. htmlspecialchars($comp['component_batch_no'], ENT_QUOTES, 'UTF-8', false) . "</a>");
 				} else {
 					label_cell('-');
 				}
@@ -219,22 +219,22 @@ if ($serial_id > 0) {
 			foreach ($products as $prod) {
 				alt_table_row_color($k);
 				label_cell($prod['wo_ref'] ? $prod['wo_ref'] : '#' . $prod['work_order_id']);
-				label_cell(htmlspecialchars($prod['finished_stock_id']));
-				label_cell(htmlspecialchars($prod['finished_description']));
+				label_cell(htmlspecialchars($prod['finished_stock_id'], ENT_QUOTES, 'UTF-8', false));
+				label_cell(htmlspecialchars($prod['finished_description'], ENT_QUOTES, 'UTF-8', false));
 
 				if ($prod['finished_serial_no']) {
 					$badge = '';
 					if (function_exists('serial_status_badge') && $prod['finished_serial_status'])
 						$badge = ' ' . serial_status_badge($prod['finished_serial_status']);
 					label_cell("<a href='serial_lifecycle.php?serial_id=" . $prod['finished_serial_id'] . "'>"
-						. htmlspecialchars($prod['finished_serial_no']) . "</a>" . $badge);
+						. htmlspecialchars($prod['finished_serial_no'], ENT_QUOTES, 'UTF-8', false) . "</a>" . $badge);
 				} else {
 					label_cell('-');
 				}
 
 				if ($prod['finished_batch_no']) {
 					label_cell("<a href='batch_lifecycle.php?batch_id=" . $prod['finished_batch_id'] . "'>"
-						. htmlspecialchars($prod['finished_batch_no']) . "</a>");
+						. htmlspecialchars($prod['finished_batch_no'], ENT_QUOTES, 'UTF-8', false) . "</a>");
 				} else {
 					label_cell('-');
 				}
@@ -262,9 +262,9 @@ if ($serial_id > 0) {
 				alt_table_row_color($k);
 				label_cell(get_trans_view_str(ST_CUSTDELIVERY, $del['delivery_no']));
 				label_cell(sql2date($del['delivery_date']));
-				label_cell(htmlspecialchars($del['stock_id']) . ' - ' . htmlspecialchars($del['item_description']));
+				label_cell(htmlspecialchars($del['stock_id'], ENT_QUOTES, 'UTF-8', false) . ' - ' . htmlspecialchars($del['item_description'], ENT_QUOTES, 'UTF-8', false));
 				qty_cell($del['qty']);
-				label_cell(htmlspecialchars($del['customer_name']));
+				label_cell(htmlspecialchars($del['customer_name'], ENT_QUOTES, 'UTF-8', false));
 				end_row();
 			}
 			end_table();
@@ -287,9 +287,9 @@ if ($serial_id > 0) {
 				alt_table_row_color($k);
 				label_cell(get_trans_view_str(ST_SUPPRECEIVE, $rec['grn_no']));
 				label_cell(sql2date($rec['receipt_date']));
-				label_cell(htmlspecialchars($rec['stock_id']) . ' - ' . htmlspecialchars($rec['item_description']));
+				label_cell(htmlspecialchars($rec['stock_id'], ENT_QUOTES, 'UTF-8', false) . ' - ' . htmlspecialchars($rec['item_description'], ENT_QUOTES, 'UTF-8', false));
 				qty_cell($rec['qty']);
-				label_cell($rec['supplier_name'] ? htmlspecialchars($rec['supplier_name']) : '-');
+				label_cell($rec['supplier_name'] ? htmlspecialchars($rec['supplier_name'], ENT_QUOTES, 'UTF-8', false) : '-');
 				end_row();
 			}
 			end_table();
@@ -326,10 +326,10 @@ if ($serial_id > 0) {
 				else
 					label_cell('-');
 
-				label_cell($event['reference'] ? htmlspecialchars($event['reference']) : '-');
+				label_cell($event['reference'] ? htmlspecialchars($event['reference'], ENT_QUOTES, 'UTF-8', false) : '-');
 				label_cell($event['detail'] ? $event['detail'] : '-');
-				label_cell($event['notes'] ? htmlspecialchars($event['notes']) : '-');
-				label_cell($event['user_name'] ? htmlspecialchars($event['user_name']) : '-');
+				label_cell($event['notes'] ? htmlspecialchars($event['notes'], ENT_QUOTES, 'UTF-8', false) : '-');
+				label_cell($event['user_name'] ? htmlspecialchars($event['user_name'], ENT_QUOTES, 'UTF-8', false) : '-');
 
 				end_row();
 			}

@@ -223,6 +223,15 @@ function validate_level_form(&$conditions_json)
 	return true;
 }
 
+/** Tell the user when the role of a saved level cannot decide about the documents of its workflow. */
+function warn_about_level_role($workflow_id, $role_id)
+{
+	$workflow = get_approval_workflow($workflow_id);
+	$warning = $workflow ? \Notrinos\Core\ApprovalGuidance::roleWarning((int)$workflow['trans_type'], (int)$role_id) : '';
+	if ($warning !== '')
+		display_warning($warning);
+}
+
 if (get_post('add_level') && $selected_workflow > 0) {
 	if (validate_level_form($conditions_json)) {
 		$max_level = get_max_approval_level($selected_workflow);
@@ -241,6 +250,7 @@ if (get_post('add_level') && $selected_workflow > 0) {
 			$conditions_json
 		);
 		display_notification(sprintf(_('Approval level %d has been added.'), $new_level));
+		warn_about_level_role($selected_workflow, get_post('level_role_id'));
 		$selected_level = -1;
 		$Ajax->activate('_page_body');
 	}
@@ -261,6 +271,9 @@ if (get_post('update_level') && $selected_level > 0) {
 			$conditions_json
 		);
 		display_notification(_('Approval level has been updated.'));
+		$updated_level = get_approval_level($selected_level);
+		if ($updated_level)
+			warn_about_level_role($updated_level['workflow_id'], get_post('level_role_id'));
 		$selected_level = -1;
 		$Ajax->activate('_page_body');
 	}

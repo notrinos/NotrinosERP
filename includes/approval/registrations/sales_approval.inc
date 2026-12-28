@@ -48,6 +48,7 @@ require_once __DIR__.'/../../../sales/includes/db/sales_agreement_order_db.inc';
 require_once __DIR__.'/../../../sales/includes/db/sales_order_source_db.inc';
 
 ApprovalWorkflow::registerTransactionType(ST_SALESAGREEMENT, array(
+	'approver_areas' => array('SA_SALESAGREEMENT'),
 	'label'          => _('Sales Agreement'),
 	'application'    => 'orders',
 	'executor'       => 'execute_approved_sales_agreement',

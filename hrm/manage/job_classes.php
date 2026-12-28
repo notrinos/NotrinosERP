@@ -73,6 +73,7 @@ if($Mode == 'RESET') {
 	$selected_id = '';
 	$_POST['selected_id'] = '';
 	$_POST['class_name'] = '';
+	$_POST['pay_basis'] = HRM_PAY_MONTHLY;
 }
 
 //--------------------------------------------------------------------------
@@ -118,10 +119,12 @@ if($selected_id != '') {
 }
 
 text_row_ex(_('Class Name:'), 'class_name', 50, 60);
-label_row(_('Pay Basis:'), 
-	radio(_('Monthly salary'), 'pay_basis', HRM_PAY_MONTHLY, 1) . '&nbsp;&nbsp;' .
-	radio(_('Daily wage'), 'pay_basis', HRM_PAY_DAILY) . '&nbsp;&nbsp;' .
-	radio(_('Hourly rate'), 'pay_basis', HRM_PAY_HOURLY)
+// One of the three is always chosen: the stored basis on Edit, Monthly salary for a new class.
+$pay_basis = (int)get_post('pay_basis', HRM_PAY_MONTHLY);
+label_row(_('Pay Basis:'),
+	radio(_('Monthly salary'), 'pay_basis', HRM_PAY_MONTHLY, !in_array($pay_basis, array(HRM_PAY_DAILY, HRM_PAY_HOURLY), true)) . '&nbsp;&nbsp;' .
+	radio(_('Daily wage'), 'pay_basis', HRM_PAY_DAILY, $pay_basis === HRM_PAY_DAILY) . '&nbsp;&nbsp;' .
+	radio(_('Hourly rate'), 'pay_basis', HRM_PAY_HOURLY, $pay_basis === HRM_PAY_HOURLY)
 );
 
 end_table(1);

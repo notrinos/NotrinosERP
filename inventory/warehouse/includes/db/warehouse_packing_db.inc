@@ -891,6 +891,8 @@ function confirm_pack_line($line_id, $package_id, $qty) {
 	elseif (!is_numeric($qty) || $qty <= 0 || round($qty, 4) != $qty || round($qty - $line['qty_planned'], 4) > 0
 		|| ($line['serial_id'] && $qty != 1))
 		$refusal = sprintf(_('Enter a quantity up to %s.'), number_format2($line['qty_planned'], get_qty_dec($line['stock_id'])));
+	else
+		$refusal = \Notrinos\Inventory\WholeUnits::refusal($line['stock_id'], $qty, $line['qty_planned']);
 	if ($refusal !== '') {
 		cancel_transaction();
 		return $refusal;

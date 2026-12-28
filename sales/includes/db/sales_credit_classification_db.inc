@@ -394,6 +394,7 @@ function sales_credit_rma_source_links($rma, $lines)
 	if (!in_array($source_type, array(ST_SALESINVOICE, ST_CUSTDELIVERY), true) || $source_no <= 0)
 		return null;
 	$links = array();
+	$taken = array(); // Several lines can come from one source line, for example one for each serial number.
 	$any_snapshot = false;
 	foreach ($lines as $index => $line) {
 		$rows = db_query('SELECT id,quantity,qty_done FROM '.TB_PREF.'debtor_trans_details WHERE debtor_trans_type='
@@ -420,15 +421,15 @@ function sales_credit_rma_source_links($rma, $lines)
 		foreach ($snapshotted as $candidate)
 			$pairs[json_encode(array((int)$candidate['snapshot']['revision']['axes'][1]['value'],
 				(int)$candidate['snapshot']['revision']['axes'][2]['value']))] = true;
-		$chosen = $snapshotted[0];
-		if (count($pairs) > 1) {
-			$chosen = null;
-			foreach ($snapshotted as $candidate)
-				if ($candidate['quantity'] - $candidate['qty_done'] + 1e-9 >= (float)$line['quantity_authorized']) {
-					$chosen = $candidate;
-					break;
-				}
-			if ($chosen === null)
+		$chosen = null;
+		foreach ($snapshotted as $candidate)
+			if ($candidate['quantity'] - $candidate['qty_done'] - ($taken[$candidate['id']] ?? 0) + 1e-9 >= (float)$line['quantity_authorized']) {
+				$chosen = $candidate;
+				break;
+			}
+		if ($chosen === null) {
+			$chosen = $snapshotted[0];
+			if (count($pairs) > 1)
 				throw new DimensionFinancialReferenceWriteException(sprintf(
 					_('The returned item %s matches several source lines with different classifications. Nothing was saved.'),
 					(string)$line['stock_id']));
@@ -437,6 +438,7 @@ function sales_credit_rma_source_links($rma, $lines)
 			throw new DimensionFinancialReferenceWriteException(sprintf(
 				_('The returned item %s matches source lines that are not all classified. Nothing was saved.'),
 				(string)$line['stock_id']));
+		$taken[$chosen['id']] = ($taken[$chosen['id']] ?? 0) + (float)$line['quantity_authorized'];
 		$links[$index] = array('trans_type' => $source_type, 'id' => $chosen['id'],
 			'revision_id' => (int)$chosen['snapshot']['revision']['source_revision_id'],
 			'pair' => array((int)$chosen['snapshot']['revision']['axes'][1]['value'],

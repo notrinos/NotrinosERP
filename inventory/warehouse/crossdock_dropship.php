@@ -83,6 +83,9 @@ if (isset($_POST['CREATE_DS_PO'])) {
 	elseif (!check_num('ds_qty', 0) || input_num('ds_qty') <= 0) {
 		display_error(_('Quantity must be greater than zero.'));
 		set_focus('ds_qty');
+	} elseif (($part_refusal = \Notrinos\Inventory\WholeUnits::refusal($so_lines[0]['stk_code'], input_num('ds_qty'))) !== '') {
+		display_error($part_refusal);
+		set_focus('ds_qty');
 	} else {
 		$so_line = $so_lines[0];
 		$supplier_id = (int)get_post('ds_supplier_id');

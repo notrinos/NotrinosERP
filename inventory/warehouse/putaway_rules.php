@@ -425,18 +425,18 @@ if ($test_result !== null) {
 		echo "<strong><i class='fa fa-exclamation-triangle' style='color:#dc3545;'></i> " . _('Putaway Result') . "</strong><br>";
 	}
 
-	echo "<div style='margin-top:8px; white-space:pre-line;'>" . htmlspecialchars($test_result['message']) . "</div>";
+	echo "<div style='margin-top:8px; white-space:pre-line;'>" . htmlspecialchars($test_result['message'], ENT_QUOTES, 'UTF-8', false) . "</div>";
 
 	// Show matched rule details
 	if ($test_result['rule']) {
 		$r = $test_result['rule'];
 		echo "<div style='margin-top:8px; padding:8px; background:rgba(255,255,255,0.7); border-radius:3px; font-size:12px;'>";
-		echo "<strong>" . _('Matched Rule:') . "</strong> " . htmlspecialchars($r['rule_name'])
+		echo "<strong>" . _('Matched Rule:') . "</strong> " . htmlspecialchars($r['rule_name'], ENT_QUOTES, 'UTF-8', false)
 			. " (ID: " . $r['rule_id'] . ", Seq: " . $r['sequence'] . ")<br>";
-		echo "<strong>" . _('Strategy:') . "</strong> " . htmlspecialchars($r['strategy']) . "<br>";
-		if ($r['stock_id']) echo "<strong>" . _('Item Filter:') . "</strong> " . htmlspecialchars($r['stock_id']) . "<br>";
+		echo "<strong>" . _('Strategy:') . "</strong> " . htmlspecialchars($r['strategy'], ENT_QUOTES, 'UTF-8', false) . "<br>";
+		if ($r['stock_id']) echo "<strong>" . _('Item Filter:') . "</strong> " . htmlspecialchars($r['stock_id'], ENT_QUOTES, 'UTF-8', false) . "<br>";
 		if ($r['category_id']) echo "<strong>" . _('Category Filter:') . "</strong> #" . $r['category_id'] . "<br>";
-		if ($r['warehouse_loc_code']) echo "<strong>" . _('Warehouse:') . "</strong> " . htmlspecialchars($r['warehouse_loc_code']) . "<br>";
+		if ($r['warehouse_loc_code']) echo "<strong>" . _('Warehouse:') . "</strong> " . htmlspecialchars($r['warehouse_loc_code'], ENT_QUOTES, 'UTF-8', false) . "<br>";
 		echo "</div>";
 	}
 
@@ -452,8 +452,8 @@ if ($test_result !== null) {
 		$total = 0;
 		foreach ($test_result['assignments'] as $a) {
 			echo "<tr style='border-bottom:1px solid #ccc;'>";
-			echo "<td style='padding:4px 8px;'><i class='fa fa-cube'></i> " . htmlspecialchars($a['bin_code']) . "</td>";
-			echo "<td style='padding:4px 8px;'>" . htmlspecialchars($a['bin_name']) . "</td>";
+			echo "<td style='padding:4px 8px;'><i class='fa fa-cube'></i> " . htmlspecialchars($a['bin_code'], ENT_QUOTES, 'UTF-8', false) . "</td>";
+			echo "<td style='padding:4px 8px;'>" . htmlspecialchars($a['bin_name'], ENT_QUOTES, 'UTF-8', false) . "</td>";
 			echo "<td style='padding:4px 8px; text-align:right;'>" . number_format2($a['qty'], 4) . "</td>";
 			echo "</tr>";
 			$total += $a['qty'];

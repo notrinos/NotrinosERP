@@ -20,6 +20,7 @@ include_once($path_to_root . '/purchasing/includes/db/purch_requisition_reopen_d
 // =====================================================
 
 ApprovalWorkflow::registerTransactionType(ST_PURCHORDER, array(
+	'approver_areas' => array('SA_PURCHASEORDER'),
 	'label'          => _('Purchase Order'),
 	'application'    => 'AP',
 	'executor'       => 'execute_approved_purchase_order',
@@ -31,6 +32,7 @@ ApprovalWorkflow::registerTransactionType(ST_PURCHORDER, array(
 ));
 
 ApprovalWorkflow::registerTransactionType(ST_SUPPINVOICE, array(
+	'approver_areas' => array('SA_SUPPLIERINVOICE'),
 	'label'          => _('Supplier Invoice'),
 	'application'    => 'AP',
 	'executor'       => 'execute_approved_supplier_invoice',
@@ -41,6 +43,7 @@ ApprovalWorkflow::registerTransactionType(ST_SUPPINVOICE, array(
 ));
 
 ApprovalWorkflow::registerTransactionType(ST_PURCHREQUISITION, array(
+	'approver_areas' => array('SA_PURCHREQUISITION', 'SA_MATERIALREQUEST'),
 	'label'          => _('Purchase Requisition'),
 	'independent_approval' => true,
 	'application'    => 'AP',
@@ -57,6 +60,7 @@ ApprovalWorkflow::registerTransactionType(ST_PURCHREQUISITION, array(
 require_once __DIR__.'/../../../purchasing/includes/db/purch_agreement_lifecycle_db.inc';
 
 ApprovalWorkflow::registerTransactionType(ST_PURCHAGREEMENT, array(
+	'approver_areas' => array('SA_PURCHAGREEMENT'),
 	'label'          => _('Purchase Agreement'),
 	'application'    => 'AP',
 	'executor'       => 'execute_approved_purchase_agreement',

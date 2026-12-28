@@ -44,9 +44,7 @@ if ($period_id > 0) {
             ? $posting['message']
             : _('Fresh federated reauthentication is required before this approved payroll period can be posted.'));
     } else
-        display_error(isset($posting['message'])
-            ? $posting['message']
-            : _('The approved payroll period could not be posted.'));
+        display_error(\Notrinos\Payroll\PostingRefusal::posting($posting, $period_id));
 
     if (isset($Ajax))
         $Ajax->activate('_page_body');

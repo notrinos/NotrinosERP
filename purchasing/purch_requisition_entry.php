@@ -288,7 +288,9 @@ if ($delete_line_id > 0 && $selected_id > 0) {
 if (isset($_POST['SubmitRequisition']) && $selected_id > 0) {
 	$result = submit_requisition($selected_id);
 	if ($result === false) {
-		display_error(_('The purchase requisition could not be submitted.'));
+		display_error(_('The purchase requisition could not be submitted.').' '
+			.(\Notrinos\Core\ApprovalGuidance::submissionRefusal(ST_PURCHREQUISITION, array('SA_MATERIALREQUEST'))
+				?: _('Check that it is a draft with at least one line and reload the page.')));
 	} elseif (is_array($result) && isset($result['status']) && $result['status'] === 'pending') {
 		display_notification_centered(sprintf(
 			_('Purchase requisition has been submitted for approval. Draft #%d, Reference: %s'),
@@ -342,6 +344,15 @@ if (isset($_POST['CreatePO']) && $selected_id > 0) {
 
 }
 
+/** What stops an RFQ from a requisition: the right for the linked material request, or its lines. */
+function requisition_rfq_refusal($requisition_id)
+{
+	$requisition = get_purch_requisition($requisition_id);
+	if ($requisition && (int)$requisition['material_request_id'] > 0 && !$_SESSION['wa_current_user']->can_access('SA_MATERIALREQUEST'))
+		return sprintf(_('Your role also needs access to: %s.'), $GLOBALS['security_areas']['SA_MATERIALREQUEST'][1]);
+	return _('Check that it is approved and that a line is still open for an active item, supplier and location.');
+}
+
 $can_create_rfq = get_company_pref('use_purchase_rfq') && $_SESSION['wa_current_user']->can_access('SA_PURCHRFQ');
 if (isset($_POST['CreateRFQ']) && $selected_id > 0) {
 	$rfq_id = $can_create_rfq ? create_rfq_from_requisition($selected_id) : false;
@@ -349,7 +360,7 @@ if (isset($_POST['CreateRFQ']) && $selected_id > 0) {
 		display_notification(_('Purchase RFQ has been created from this requisition.'));
 		meta_forward($path_to_root . '/purchasing/purch_rfq_entry.php', 'rfq_id=' . $rfq_id);
 	} else {
-		display_error(_('No RFQ could be created from this requisition.'));
+		display_error(_('No RFQ could be created from this requisition.').' '.requisition_rfq_refusal($selected_id));
 	}
 }
 

@@ -59,6 +59,10 @@ final class ReturnSite
 				.(int)$rma['wh_return_order_id'], 'could not read the warehouse of the return'));
 			return array($receipt ? (string)$receipt['warehouse_loc_code'] : $default, '');
 		}
+		foreach ($lines as $line)
+			if (is_inventory_item($line['stock_id']) && ReturnNumbers::needed($line['stock_id']))
+				return array('', sprintf(_('Item %s has serial numbers or lots. Choose Create WH Return and receive the goods, so that the numbers that come back are checked. Then create the credit note.'),
+					$line['stock_id']));
 		$sites = self::delivered($rma, $lines);
 		if (count($sites) > 1)
 			return array('', sprintf(_('These goods were delivered from several sites (%s). Create one return for each site, or create a warehouse return.'),
@@ -68,7 +72,7 @@ final class ReturnSite
 			'could not read the site of the return'));
 		if ($settings && !empty($settings['wh_enabled']))
 			foreach ($lines as $line)
-				if (is_inventory_item($line['stock_id']) && empty($line['serial_number']) && empty($line['batch_number']))
+				if (is_inventory_item($line['stock_id']))
 					return array('', sprintf(_('The goods go back to %s, which uses Warehouse Management. Choose Create WH Return and receive the goods there, so that they get a bin. Then create the credit note.'),
 						$settings['location_name']));
 		return array($site, '');

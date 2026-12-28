@@ -80,7 +80,7 @@ function hrm_ess_self_change_review_render_values($detail)
 {
     if(!is_array($detail)||!isset($detail['values'])||!is_array($detail['values']))return false;$labels=hrm_ess_self_change_review_field_labels();
     echo '<table class="tablestyle2" role="table" aria-label="'.htmlspecialchars(_('Requested bounded profile changes'),ENT_QUOTES,'UTF-8').'">';
-    echo '<tr><th scope="col">'.htmlspecialchars(_('Field'),ENT_QUOTES,'UTF-8').'</th><th scope="col">'.htmlspecialchars(_('Requested value'),ENT_QUOTES,'UTF-8').'</th></tr>';
-    foreach($detail['values'] as $field=>$value){$label=$labels[$field]??$field;echo '<tr><th scope="row">'.htmlspecialchars($label,ENT_QUOTES,'UTF-8').'</th><td>'.htmlspecialchars((string)$value,ENT_QUOTES,'UTF-8').'</td></tr>';}
+    echo '<tr><th scope="col">'.htmlspecialchars(_('Field'),ENT_QUOTES,'UTF-8').'</th><th scope="col">'.htmlspecialchars(_('Requested value'), ENT_QUOTES, 'UTF-8', false).'</th></tr>';
+    foreach($detail['values'] as $field=>$value){$label=$labels[$field]??$field;echo '<tr><th scope="row">'.htmlspecialchars($label,ENT_QUOTES,'UTF-8').'</th><td>'.htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8', false).'</td></tr>';}
     echo '</table>';return true;
 }

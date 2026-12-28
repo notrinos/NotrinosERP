@@ -64,6 +64,10 @@ if (isset($_POST['ADD_SCRAP'])) {
 	if ($qty <= 0) {
 		display_error(_('Quantity must be greater than zero.'));
 		$input_error = 1;
+	} elseif (!empty($_POST['stock_id']) && ($part_refusal = \Notrinos\Inventory\WholeUnits::refusal($_POST['stock_id'], $qty,
+		get_post('warehouse') === '' ? null : get_qoh_on_date($_POST['stock_id'], $_POST['warehouse']))) !== '') {
+		display_error($part_refusal);
+		$input_error = 1;
 	}
 
 	if (empty($_POST['reason_code'])) {

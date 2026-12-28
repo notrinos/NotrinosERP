@@ -125,6 +125,7 @@ if($Mode == 'Delete') {
 
 if($Mode == 'RESET') {
 	$selected_id = '';
+	$_POST['is_deduction'] = '0';
 	$_POST['account_code'] = '';
 	$_POST['element_code'] = '';
 	$_POST['element_name'] = '';
@@ -186,7 +187,7 @@ if($selected_id != '') {
 		$_POST['element_code']  = @$myrow['element_code'];
 		$_POST['element_name']  = $myrow['element_name'];
 		$_POST['account_code']  = $myrow['account_code'];
-		$_POST['is_deduction'] = $myrow['is_deduction'];
+		$_POST['is_deduction'] = (string)$myrow['is_deduction'];
 		$_POST['amount_type'] = $myrow['amount_type'];
 		$_POST['element_category'] = @$myrow['element_category'];
 		$_POST['default_amount'] = @$myrow['default_amount'];
@@ -212,7 +213,9 @@ text_row_ex(_('Element Name:'), 'element_name', 37, 50);
 array_selector_row(_('Element Category:'), 'element_category', get_post('element_category', 1), $categories);
 gl_all_accounts_list_row(_('Select Account:'), 'account_code', null, true);
 gl_all_accounts_list_row(_('Employer Account:'), 'employer_account', null, true, false, _('Optional'));
-label_row(_('Element Type:'), radio(_('Earnings'), 'is_deduction', 0, 1).'&nbsp;&nbsp;'.radio(_('Deduction'), 'is_deduction', 1));
+// One of the two is always chosen: the stored type on Edit, Earnings for a new element.
+$is_deduction = (int)get_post('is_deduction', 0) === 1;
+label_row(_('Element Type:'), radio(_('Earnings'), 'is_deduction', 0, !$is_deduction).'&nbsp;&nbsp;'.radio(_('Deduction'), 'is_deduction', 1, $is_deduction));
 $types = array(_('Fixed Amount'), _('Percentage of Basic'), _('Percentage of Gross'), _('Formula'), _('Attendance Based'));
 array_selector_row(_('Amount Type:'), 'amount_type', 0, $types);
 amount_row(_('Default Amount:'), 'default_amount');

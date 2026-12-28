@@ -192,9 +192,9 @@ if ($view_mode == 'summary') {
         else
             echo '<td></td>';
         label_cell(sql2date($row['trans_date']));
-        label_cell(htmlspecialchars($row['salesman_name']));
-        label_cell(htmlspecialchars($row['plan_name'] ?? '-'));
-        label_cell(htmlspecialchars($row['customer_name']));
+        label_cell(htmlspecialchars($row['salesman_name'], ENT_QUOTES, 'UTF-8', false));
+        label_cell(htmlspecialchars($row['plan_name'] ?? '-', ENT_QUOTES, 'UTF-8', false));
+        label_cell(htmlspecialchars($row['customer_name'], ENT_QUOTES, 'UTF-8', false));
         $trans_label = $row['trans_type'] == ST_SALESINVOICE ? _('Invoice') : _('Credit');
         label_cell($trans_label.' #'.$row['trans_no']);
         amount_cell($row['base_amount']);
@@ -207,7 +207,7 @@ if ($view_mode == 'summary') {
             $status_label .= ' (' . _('Pending Core Approval') . ')';
         label_cell("<span style='color:{$color}'>".$status_label."</span>");
         if ($row['status'] == 'paid')
-            label_cell(htmlspecialchars($row['payment_reference']));
+            label_cell(htmlspecialchars($row['payment_reference'], ENT_QUOTES, 'UTF-8', false));
         else
             label_cell('');
         end_row();
@@ -229,11 +229,11 @@ if ($view_mode == 'summary') {
     echo "</div>";
     echo "<div style='min-width:220px;'>";
     echo "<div style='font-size:12px;color:#666;margin-bottom:4px;'>" . _('Payment Ref:') . "</div>";
-    echo "<input type='text' name='payment_ref' size='24' value='" . htmlspecialchars(get_post('payment_ref'), ENT_QUOTES, 'UTF-8') . "'>";
+    echo "<input type='text' name='payment_ref' size='24' value='" . htmlspecialchars(get_post('payment_ref'), ENT_QUOTES, 'UTF-8', false) . "'>";
     echo "</div>";
     echo "<div style='min-width:220px;'>";
     echo "<div style='font-size:12px;color:#666;margin-bottom:4px;'>" . _('Payment Date:') . "</div>";
-    echo "<input type='text' name='payment_date' value='" . htmlspecialchars(get_post('payment_date', Today()), ENT_QUOTES, 'UTF-8') . "' size='12'>";
+    echo "<input type='text' name='payment_date' value='" . htmlspecialchars(get_post('payment_date', Today()), ENT_QUOTES, 'UTF-8', false) . "' size='12'>";
     echo "</div>";
     echo "<div>";
     submit('action_paid', _('Mark Selected as Paid'), true, '', false);

@@ -134,6 +134,9 @@ if (isset($_POST['ADD_LINE']) && $selected_id > 0) {
 	if ($line_qty <= 0) {
 		display_error(_('Quantity must be greater than zero.'));
 		$input_error = 1;
+	} elseif (($part_refusal = \Notrinos\Inventory\WholeUnits::refusal(get_post('line_stock_id'), $line_qty)) !== '') {
+		display_error($part_refusal);
+		$input_error = 1;
 	}
 
 	if ($input_error == 0) {
@@ -188,7 +191,16 @@ if (isset($_POST['INSPECT_LINE'])) {
 	$disposition = get_post('inspect_disposition_' . $line_id);
 
 	if ($line_id > 0) {
-		if (inspect_return_line($line_id, $qty_good, $qty_damaged, $qty_scrap, $disposition)) {
+		$part_refusal = '';
+		$inspected_lines = get_return_order_lines($selected_id);
+		while ($part_refusal === '' && $inspected_line = db_fetch($inspected_lines))
+			if ((int)$inspected_line['line_id'] === $line_id)
+				foreach (array($qty_good, $qty_damaged, $qty_scrap) as $inspected_qty)
+					if ($part_refusal === '')
+						$part_refusal = \Notrinos\Inventory\WholeUnits::refusal($inspected_line['stock_id'], $inspected_qty, $inspected_line['qty_received']);
+		if ($part_refusal !== '') {
+			display_error($part_refusal);
+		} elseif (inspect_return_line($line_id, $qty_good, $qty_damaged, $qty_scrap, $disposition)) {
 			display_notification(_('Line inspection has been saved.'));
 		} else {
 			display_error(_('Cannot save line inspection. Check the entered quantities.'));

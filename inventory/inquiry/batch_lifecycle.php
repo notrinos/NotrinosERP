@@ -66,7 +66,7 @@ if (isset($_POST['search_batch'])) {
 			$_POST['batch_id'] = $row['id'];
 			$Ajax->activate('_page_body');
 		} else {
-			display_error(sprintf(_('No batch found matching "%s".'), htmlspecialchars($search)));
+			display_error(sprintf(_('No batch found matching "%s".'), htmlspecialchars($search, ENT_QUOTES, 'UTF-8', false)));
 		}
 	}
 }
@@ -105,13 +105,13 @@ if ($batch_id > 0) {
 		// ─────────────────────────────────────────────────────────
 		echo "<div style='margin:15px 0;'>";
 		echo "<h3 style='margin:0 0 5px 0;'>"
-			. sprintf(_('Batch Lifecycle: %s'), '<strong>' . htmlspecialchars($batch['batch_no']) . '</strong>')
+			. sprintf(_('Batch Lifecycle: %s'), '<strong>' . htmlspecialchars($batch['batch_no'], ENT_QUOTES, 'UTF-8', false) . '</strong>')
 			. " &mdash; " . batch_status_badge($batch['status']);
 		if ($batch['expiry_date'])
 			echo " &mdash; " . batch_expiry_badge($batch['expiry_date']);
 		echo "</h3>";
 		echo "<div style='color:#666;font-size:12px;'>"
-			. sprintf(_('Item: %s — %s'), htmlspecialchars($batch['stock_id']), htmlspecialchars($batch['item_description']))
+			. sprintf(_('Item: %s — %s'), htmlspecialchars($batch['stock_id'], ENT_QUOTES, 'UTF-8', false), htmlspecialchars($batch['item_description'], ENT_QUOTES, 'UTF-8', false))
 			. "</div>";
 		echo "</div>";
 
@@ -169,12 +169,12 @@ if ($batch_id > 0) {
 			$k = 0;
 			foreach ($customers as $cust) {
 				alt_table_row_color($k);
-				label_cell(htmlspecialchars($cust['customer_name']));
+				label_cell(htmlspecialchars($cust['customer_name'], ENT_QUOTES, 'UTF-8', false));
 				label_cell($cust['delivery_no']
 					? get_trans_view_str(ST_CUSTDELIVERY, $cust['delivery_no'])
 					: '-');
 				label_cell($cust['delivery_date'] ? sql2date($cust['delivery_date']) : '-');
-				label_cell(htmlspecialchars($cust['stock_id']) . ' - ' . htmlspecialchars($cust['item_description']));
+				label_cell(htmlspecialchars($cust['stock_id'], ENT_QUOTES, 'UTF-8', false) . ' - ' . htmlspecialchars($cust['item_description'], ENT_QUOTES, 'UTF-8', false));
 				qty_cell($cust['qty_delivered']);
 
 				$path_label = $cust['trace_path'] === 'direct'
@@ -211,19 +211,19 @@ if ($batch_id > 0) {
 			foreach ($components as $comp) {
 				alt_table_row_color($k);
 				label_cell($comp['wo_ref'] ? $comp['wo_ref'] : '#' . $comp['work_order_id']);
-				label_cell(htmlspecialchars($comp['component_stock_id']));
-				label_cell(htmlspecialchars($comp['component_description']));
+				label_cell(htmlspecialchars($comp['component_stock_id'], ENT_QUOTES, 'UTF-8', false));
+				label_cell(htmlspecialchars($comp['component_description'], ENT_QUOTES, 'UTF-8', false));
 
 				if ($comp['component_serial_no']) {
 					label_cell("<a href='serial_lifecycle.php?serial_id=" . $comp['component_serial_id'] . "'>"
-						. htmlspecialchars($comp['component_serial_no']) . "</a>");
+						. htmlspecialchars($comp['component_serial_no'], ENT_QUOTES, 'UTF-8', false) . "</a>");
 				} else {
 					label_cell('-');
 				}
 
 				if ($comp['component_batch_no']) {
 					label_cell("<a href='batch_lifecycle.php?batch_id=" . $comp['component_batch_id'] . "'>"
-						. htmlspecialchars($comp['component_batch_no']) . "</a>");
+						. htmlspecialchars($comp['component_batch_no'], ENT_QUOTES, 'UTF-8', false) . "</a>");
 				} else {
 					label_cell('-');
 				}
@@ -259,22 +259,22 @@ if ($batch_id > 0) {
 			foreach ($products as $prod) {
 				alt_table_row_color($k);
 				label_cell($prod['wo_ref'] ? $prod['wo_ref'] : '#' . $prod['work_order_id']);
-				label_cell(htmlspecialchars($prod['finished_stock_id']));
-				label_cell(htmlspecialchars($prod['finished_description']));
+				label_cell(htmlspecialchars($prod['finished_stock_id'], ENT_QUOTES, 'UTF-8', false));
+				label_cell(htmlspecialchars($prod['finished_description'], ENT_QUOTES, 'UTF-8', false));
 
 				if ($prod['finished_serial_no']) {
 					$badge = '';
 					if (function_exists('serial_status_badge') && $prod['finished_serial_status'])
 						$badge = ' ' . serial_status_badge($prod['finished_serial_status']);
 					label_cell("<a href='serial_lifecycle.php?serial_id=" . $prod['finished_serial_id'] . "'>"
-						. htmlspecialchars($prod['finished_serial_no']) . "</a>" . $badge);
+						. htmlspecialchars($prod['finished_serial_no'], ENT_QUOTES, 'UTF-8', false) . "</a>" . $badge);
 				} else {
 					label_cell('-');
 				}
 
 				if ($prod['finished_batch_no']) {
 					label_cell("<a href='batch_lifecycle.php?batch_id=" . $prod['finished_batch_id'] . "'>"
-						. htmlspecialchars($prod['finished_batch_no']) . "</a>");
+						. htmlspecialchars($prod['finished_batch_no'], ENT_QUOTES, 'UTF-8', false) . "</a>");
 				} else {
 					label_cell('-');
 				}
@@ -323,11 +323,11 @@ if ($batch_id > 0) {
 				else
 					label_cell('-');
 
-				label_cell($event['reference'] ? htmlspecialchars($event['reference']) : '-');
+				label_cell($event['reference'] ? htmlspecialchars($event['reference'], ENT_QUOTES, 'UTF-8', false) : '-');
 
 				// Location
 				label_cell(isset($event['location']) && $event['location']
-					? htmlspecialchars($event['location']) : '-');
+					? htmlspecialchars($event['location'], ENT_QUOTES, 'UTF-8', false) : '-');
 
 				// Quantity (colored)
 				if (isset($event['quantity']) && $event['quantity'] !== null) {
@@ -340,7 +340,7 @@ if ($batch_id > 0) {
 
 				label_cell($event['detail'] ? $event['detail'] : '-');
 				label_cell(isset($event['user_name']) && $event['user_name']
-					? htmlspecialchars($event['user_name']) : '-');
+					? htmlspecialchars($event['user_name'], ENT_QUOTES, 'UTF-8', false) : '-');
 
 				end_row();
 			}
