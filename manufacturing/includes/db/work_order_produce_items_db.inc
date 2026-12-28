@@ -44,6 +44,36 @@ function parse_work_order_production_serials($serial_text) {
 }
 
 /**
+ * Refuse a production or unassembly that exceeds the work order or the stock.
+ *
+ * @param array $work_order Work order row.
+ * @param float $quantity Quantity to produce or to take apart.
+ * @param bool $unassemble True when finished items are taken apart.
+ * @param string $date_ Date in display format.
+ * @return string Refusal, or an empty string.
+ */
+function work_order_production_refusal($work_order, $quantity, $unassemble, $date_) {
+	global $SysPrefs;
+
+	// don't produce more that required. Otherwise change the Work Order.
+	if ($quantity > ($work_order['units_reqd'] - $work_order['units_issued']))
+		return _('The production exceeds the quantity needed. Please change the Work Order.');
+	if ($SysPrefs->allow_negative_stock())
+		return '';
+	// if unassembling we need to check the qoh
+	if ($unassemble)
+		return check_negative_stock($work_order['stock_id'], -$quantity, $work_order['loc_code'], $date_)
+			? _('The unassembling cannot be processed because there is insufficient stock.') : '';
+	// if production we need to check the qoh of the wo requirements
+	$refusals = array();
+	$result = get_wo_requirements($work_order['id']);
+	while ($row = db_fetch($result))
+		if ($row['mb_flag'] != 'D' && check_negative_stock($row['stock_id'], -$row['units_req'] * $quantity, $row['loc_code'], $date_)) // not for services
+			$refusals[] = _('The production cannot be processed because a required item would cause a negative inventory balance :').' '.$row['stock_id'].' - '.$row['description'];
+	return implode('<br>', $refusals);
+}
+
+/**
  * Validate finished-goods tracking input before production is posted.
  *
  * @param array $product Work order product row.
@@ -510,6 +540,8 @@ function work_order_produce($woid, $ref, $quantity, $date_, $memo, $close_wo) {
 	hook_db_postwrite($args, ST_MANURECEIVE);
 
 	commit_transaction();
+
+	return $id;
 }
 
 function get_work_order_produce($id) {

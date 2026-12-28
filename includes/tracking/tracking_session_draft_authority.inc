@@ -84,6 +84,8 @@ function dimension_session_draft_ignored_keys()
         'bank_statement_preview'=>true,
         // Landed cost reviews hold source document IDs, review ownership and a digest. The writer resolves axes from the ledger and receipt.
         'landed_cost_review'=>true,
+        // Digests of submitted documents with their draft numbers. The drafts themselves are read from approval_drafts.
+        'approval_submitted'=>true,
         // Report access binding (schema, actor, company, connection ids and a principal fingerprint) and its random epoch.
         'report_access_binding'=>true, 'report_access_epoch'=>true);
 }

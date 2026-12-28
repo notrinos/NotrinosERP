@@ -14,8 +14,8 @@
 	Approval registrations at bootstrap.
 
 	includes/session.inc loads this file on every page. Only the sales
-	registration loads here; the GL, inventory, manufacturing, purchasing
-	and HRM registrations, delegation and escalation load on first use,
+	registration loads here; the GL, inventory, manufacturing, purchasing,
+	entry document and HRM registrations, delegation and escalation load on first use,
 	through approval_registrations_load(). ApprovalWorkflow calls it before
 	it reads the registered types, and get_systype_db_info() calls it before
 	it refuses a type, so a type registered by a deferred file is found.
@@ -38,6 +38,7 @@ function approval_deferred_registration_files()
 		'includes/approval/registrations/inventory_approval.inc',
 		'includes/approval/registrations/manufacturing_approval.inc',
 		'includes/approval/registrations/purchasing_approval.inc',
+		'includes/approval/registrations/entry_documents_approval.inc',
 		'includes/approval/approval_delegation.inc',
 		'includes/approval/approval_escalation.inc',
 	);

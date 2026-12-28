@@ -339,6 +339,28 @@ function sales_credit_options_valid() {
 	return false;
 }
 
+/**
+ * Submit a new customer credit note for approval when a rule covers it. The page ends when the credit note waits.
+ *
+ * @param object $credit Credit note
+ * @param string $write_off_account Account of a write-off, 0 when the goods come back
+ * @return array|false Result of the submission, or false when the credit note is posted at once
+ */
+function customer_credit_approval($credit, $write_off_account) {
+	global $path_to_root;
+	include_once($path_to_root.'/includes/approval/ui/approval_ui.inc');
+
+	$data = \Notrinos\Core\EntryDocuments::customerCredit($credit, $write_off_account);
+	return approval_check_before_save(ST_CUSTCREDIT, $data, \Notrinos\Core\EntryDocuments::customerCreditAmount($data), array(
+		'summary' => sprintf(_('Credit Note to %s'), $credit->customer_name),
+		'date' => $credit->document_date,
+		'currency' => $credit->customer_currency,
+		'person_type' => PT_CUSTOMER,
+		'person_id' => $credit->customer_id,
+		'once' => true,
+	));
+}
+
 function credit_options_controls($credit) {
 	global $Ajax;
 	br();

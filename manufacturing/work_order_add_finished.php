@@ -74,8 +74,6 @@ if ($wo_details === false) {
 //--------------------------------------------------------------------------------------------------
 
 function can_process($wo_details) {
-	global $SysPrefs;
-
 	if (!check_reference($_POST['ref'], ST_MANURECEIVE)) {
 		set_focus('ref');
 		return false;
@@ -102,38 +100,11 @@ function can_process($wo_details) {
 		set_focus('date_');
 		return false;
 	}
-	// don't produce more that required. Otherwise change the Work Order.
-	if (input_num('quantity') > ($wo_details['units_reqd'] - $wo_details['units_issued'])) {
-		display_error(_('The production exceeds the quantity needed. Please change the Work Order.'));
+	$refusal = work_order_production_refusal($wo_details, input_num('quantity'), $_POST['ProductionType'] == 0, $_POST['date_']);
+	if ($refusal !== '') {
+		display_error($refusal);
 		set_focus('quantity');
 		return false;
-	}
-	// if unassembling we need to check the qoh
-	if (($_POST['ProductionType'] == 0) && !$SysPrefs->allow_negative_stock()) {
-		if (check_negative_stock($wo_details['stock_id'], -input_num('quantity'), $wo_details['loc_code'], $_POST['date_'])) {
-			display_error(_('The unassembling cannot be processed because there is insufficient stock.'));
-			set_focus('quantity');
-			return false;
-		}
-	}
-
-	// if production we need to check the qoh of the wo requirements
-	if (($_POST['ProductionType'] == 1) && !$SysPrefs->allow_negative_stock()) {
-		$err = false;
-		$result = get_wo_requirements($_POST['selected_id']);
-		while ($row = db_fetch($result)) {
-			if ($row['mb_flag'] == 'D') // service, non stock
-				continue;
-
-			if (check_negative_stock($row['stock_id'], -$row['units_req'] * input_num('quantity'), $row['loc_code'], $_POST['date_'])) {
-				display_error( _('The production cannot be processed because a required item would cause a negative inventory balance :').' '.$row['stock_id'].' - '.$row['description']);
-				$err = true;
-			}
-		}
-		if ($err) {
-			set_focus('quantity');
-			return false;
-		}	
 	}
 
 	if ($_POST['ProductionType'] == 1 && !validate_work_order_production_tracking($wo_details, input_num('quantity'), $_POST['date_'])) {
@@ -151,15 +122,26 @@ if ((isset($_POST['Process']) || isset($_POST['ProcessAndClose'])) && can_proces
 	if (isset($_POST['ProcessAndClose']) && ($_POST['ProcessAndClose'] != ''))
 		$close_wo = 1;
 
+	include_once($path_to_root.'/includes/approval/ui/approval_ui.inc');
+	$draft_data = \Notrinos\Core\EntryDocuments::workOrderProduction($wo_details, $close_wo);
+	$approval_result = approval_check_before_save(ST_MANURECEIVE, $draft_data, \Notrinos\Core\EntryDocuments::workOrderAmount($draft_data), array(
+		'summary' => sprintf($_POST['ProductionType'] == 0 ? _('Unassembly for work order %s') : _('Production of work order %s'), $wo_details['id']),
+		'date' => $_POST['date_'],
+		'currency' => get_company_currency(),
+		'loc_code' => $wo_details['loc_code'],
+		'once' => true,
+	));
+
 	// if unassembling, negate quantity
-	if ($_POST['ProductionType'] == 0)
+	if ($_POST['ProductionType'] == 0 && $approval_result === false)
 		$_POST['quantity'] = -$_POST['quantity'];
 
 	// DIM-MFG-001: a refused work-order classification (closed category, unverifiable lineage) cancels
 	// the whole production and is reported instead of forwarding as if it had posted.
-	$classification_failed = false;
+	$classification_failed = $approval_result !== false && $approval_result['status'] !== 'auto_approved';
 	try {
-		$id = work_order_produce($_POST['selected_id'], $_POST['ref'], input_num('quantity'), $_POST['date_'], $_POST['memo_'], $close_wo);
+		if ($approval_result === false)
+			$id = work_order_produce($_POST['selected_id'], $_POST['ref'], input_num('quantity'), $_POST['date_'], $_POST['memo_'], $close_wo);
 	} catch (DimensionFinancialReferenceWriteException $exception) {
 		display_error($exception->getMessage());
 		$classification_failed = true;

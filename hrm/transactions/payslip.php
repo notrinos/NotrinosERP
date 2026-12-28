@@ -237,8 +237,22 @@ if(isset($_POST['Process'])) {
 				$payslip_doc->reference = trim((string)get_post('reference'));
 				$payslip_doc->comments = trim((string)get_post('Comments'));
 
-				$trans_no = post_payslip_to_gl($payslip_doc);
-				if ($trans_no)
+				include_once($path_to_root.'/includes/approval/ui/approval_ui.inc');
+				$draft_data = \Notrinos\Payroll\ManualPayslip::fromPayslip($payslip_doc);
+				$approval_result = approval_check_before_save(ST_PAYSLIP, $draft_data, \Notrinos\Payroll\ManualPayslip::amount($draft_data), array(
+					'summary' => sprintf(_('Payslip of %s, %s to %s'), $draft_data['employee_name'], $payslip_doc->from_date, $payslip_doc->to_date),
+					'date' => $payslip_doc->tran_date,
+					'currency' => get_company_currency(),
+					'once' => true,
+				));
+				if ($approval_result === false)
+					$trans_no = post_payslip_to_gl($payslip_doc);
+				else
+					$trans_no = $approval_result['status'] === 'auto_approved' ? $approval_result['trans_no'] : null;
+				if ($trans_no === null) {
+					// Not posted. The reason is on the page.
+				}
+				elseif ($trans_no)
 					meta_forward($_SERVER['PHP_SELF'], 'AddedID='.$trans_no);
 				else
 					display_error(_('Could not post payslip to the general ledger.'));

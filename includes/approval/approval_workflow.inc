@@ -260,7 +260,8 @@ class ApprovalWorkflow {
 						continue;
 					}
 					$observed = $ok ? dimension_reference_payload_status($payload, (int)$id) : 'unknown';
-					if ($ok && defined('ST_SUPPINVOICE') && (int)$row['source_type'] === (int)ST_SUPPINVOICE)
+					if ($ok && ((defined('ST_SUPPINVOICE') && (int)$row['source_type'] === (int)ST_SUPPINVOICE)
+						|| (defined('ST_SUPPCREDIT') && (int)$row['source_type'] === (int)ST_SUPPCREDIT)))
 						$observed = purchasing_invoice_approval_dimension_status($payload, (int)$id);
 					if ($observed === 'used') { $status = 'used'; break; }
 					if ($observed !== 'unused') $status = 'unknown';
@@ -283,7 +284,8 @@ class ApprovalWorkflow {
 		$types = array();
 		foreach (array('ST_JOURNAL','ST_BANKPAYMENT','ST_BANKDEPOSIT','ST_PURCHORDER','ST_SUPPINVOICE','ST_PURCHREQUISITION','ST_PURCHAGREEMENT',
 			'ST_SALESINVOICE','ST_SALESORDER','ST_CUSTDELIVERY','ST_INVADJUST','ST_LOCTRANSFER','ST_WORKORDER',
-			'ST_WH_MATERIAL_REQUEST','ST_WH_TRANSFER_ORDER','ST_WH_SCRAP','ST_WH_CYCLE_COUNT','ST_RECALL_OUTCOME') as $type)
+			'ST_WH_MATERIAL_REQUEST','ST_WH_TRANSFER_ORDER','ST_WH_SCRAP','ST_WH_CYCLE_COUNT','ST_RECALL_OUTCOME',
+			'ST_SALESQUOTE','ST_CUSTCREDIT','ST_CUSTPAYMENT','ST_SUPPAYMENT','ST_SUPPCREDIT','ST_SUPPRECEIVE','ST_MANUISSUE','ST_MANURECEIVE') as $type)
 			if (defined($type)) $types[] = (int)constant($type);
 		return $types;
 	}

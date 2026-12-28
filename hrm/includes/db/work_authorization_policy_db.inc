@@ -101,6 +101,22 @@ function hrm_work_authorization_policy_validate_metadata($row)
 }
 
 /**
+ * Whether the company works with work authorization policies on a date: any approved policy is in effect.
+ *
+ * @param string $as_of SQL date
+ * @return bool Also true when the date is invalid, so that a check is never left out by mistake
+ */
+function hrm_work_authorization_policy_in_use($as_of)
+{
+    if (!hrm_work_authorization_validate_date($as_of, false))
+        return true;
+    $result = db_query('SELECT policy_version_id FROM '.TB_PREF."hrm_work_authorization_policy_versions WHERE policy_status='approved'"
+        .' AND effective_from<='.db_escape($as_of).' AND (effective_to IS NULL OR effective_to>='.db_escape($as_of).') LIMIT 1',
+        'could not check the Work Authorization policies');
+    return !$result || db_num_rows($result) > 0;
+}
+
+/**
  * Return one approved current policy leaf effective for a jurisdiction/date.
  *
  * Missing or overlapping approved policies fail closed. The returned row is

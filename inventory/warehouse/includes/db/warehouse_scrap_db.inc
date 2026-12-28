@@ -223,6 +223,10 @@ function lock_scrap_source($stock_id, $site, $qty, $bin, $serial, $batch, $desti
 		if (!$serial && !$return_scrap && !$rejected && round(batch_dispatch_quantity($batch, $site) - $qty, 4) < 0)
 			return false;
 	}
+	// At a site without bins, inspected goods are held as a quantity. Rejects may be scrapped as a QC failure.
+	if (!$item['wh_enabled'] && !$serial && !$batch && !$return_scrap
+		&& \Notrinos\Warehouse\InspectionHold::disposable($stock_id, $site, $qty, $reason === 'qc_fail') === false)
+		return false;
 	if ($destination && (!$bin || $destination == $bin || !db_fetch(db_query("SELECT loc_id FROM ".TB_PREF."wh_locations
 		WHERE loc_id=".(int)$destination." AND warehouse_loc_code=".db_escape($site)." AND is_active=1 FOR UPDATE",
 		'Could not check scrap destination'))))
@@ -284,7 +288,7 @@ function add_scrap_entry($stock_id, $qty, $loc_code, $date_, $reason_code, $reas
 	$source = lock_scrap_source($stock_id, $loc_code, $qty, $from_bin_id, $serial_id, $batch_id, $scrap_loc_id, $return_scrap, $reason_code);
 	if ($source === false) {
 		cancel_transaction();
-		display_error(_('Select available stock in the source warehouse, including its bin and required serial or lot. For rejected or returned lots use the reason QC Failure or Customer Return.'));
+		display_error(_('Select available stock in the source warehouse, including its bin and required serial or lot. Goods that wait for their inspection must stay. For rejected goods use the reason QC Failure, for returned lots Customer Return.'));
 		return false;
 	}
 	if (!scrap_stock_is_available($stock_id, $loc_code, $date_, $qty)) {

@@ -18,6 +18,7 @@ include_once($path_to_root . '/hrm/includes/hrm_constants.inc');
 include_once($path_to_root . '/hrm/includes/hrm_ui.inc');
 include_once($path_to_root . '/hrm/includes/hrm_security.inc');
 include_once($path_to_root . '/hrm/includes/db/employee_person_worker_db.inc');
+include_once($path_to_root . '/hrm/includes/db/work_authorization_policy_db.inc');
 include_once($path_to_root . '/hrm/includes/db/lifecycle_transfer_browser_db.inc');
 include_once($path_to_root . '/hrm/includes/db/lifecycle_transfer_task_browser_db.inc');
 include_once($path_to_root . '/hrm/includes/db/lifecycle_transfer_task_document_browser_db.inc');
@@ -249,9 +250,11 @@ if (isset($_POST['Process'])) {
         && (preg_match('/^[1-9][0-9]*$/D', trim((string)$_POST['new_work_location_id'])) !== 1)) {
         display_error(_('New Work Location selection is invalid.'));
         set_focus('new_work_location_id');
-    } elseif (!function_exists('hrm_work_authorization_validate_jurisdiction')
-        || !hrm_work_authorization_validate_jurisdiction(strtoupper(trim((string)$_POST['work_authorization_jurisdiction'])))) {
-        display_error(_('Work Authorization Jurisdiction is required and must be a set-up jurisdiction code.'));
+    } elseif (trim((string)$_POST['work_authorization_jurisdiction']) === '' && hrm_work_authorization_policy_in_use(date2sql($_POST['effective_date']))) {
+        display_error(_('Work Authorization Jurisdiction is required, because this company has a work authorization policy.'));
+        set_focus('work_authorization_jurisdiction');
+    } elseif (!hrm_lifecycle_transfer_jurisdiction_valid(strtoupper(trim((string)$_POST['work_authorization_jurisdiction'])))) {
+        display_error(_('Work Authorization Jurisdiction must be a jurisdiction code such as VN, or empty.'));
         set_focus('work_authorization_jurisdiction');
     } elseif (strlen(trim((string)$_POST['new_manager_employee_id'])) > 20) {
         display_error(_('New Manager selection is invalid.'));
@@ -290,7 +293,7 @@ if (isset($_POST['Process'])) {
                     strtoupper(trim((string)$_POST['work_authorization_jurisdiction']))
                 );
                 if (!is_array($result) || !isset($result['status']) || $result['status'] !== 'pending') {
-                    display_error(_('Could not submit the employee transfer. The work authorization setup, the jurisdiction and the maker/checker approval setup must all be ready. There is no direct transfer; no employee or assignment change was made.'));
+                    display_error(_('Could not submit the employee transfer. Check the dates, the current assignment and the approval setup, and the work authorization of the employee if this company has a policy for it. There is no direct transfer; no employee or assignment change was made.'));
                 } elseif (!empty($result['exact_retry'])) {
                     display_notification(sprintf(
                         _('Employee Transfer request #%d was already submitted and remains pending approval.'),

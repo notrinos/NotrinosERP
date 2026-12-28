@@ -33,6 +33,7 @@
  *   'person_type' => int     Person type constant
  *   'person_id'   => string  Person identifier
  *   'loc_code'    => string  Location code
+ *   'once'        => bool    Refuse the same document while its first draft is pending, for forms that stay open
  * @return array|false Result array on submission, false if no approval needed
  */
 function approval_check_before_save($trans_type, $draft_data, $amount = 0, $context = array())
@@ -41,6 +42,14 @@ function approval_check_before_save($trans_type, $draft_data, $amount = 0, $cont
 
 	if (!$approval->isApprovalRequired($trans_type, $amount))
 		return false;
+
+	$mark = empty($context['once']) ? '' : hash('sha256', $trans_type.json_encode($draft_data));
+	unset($context['once']);
+	$waiting = $mark !== '' && isset($_SESSION['approval_submitted'][$mark]) ? get_approval_draft($_SESSION['approval_submitted'][$mark]) : false;
+	if ($waiting && (int)$waiting['status'] === APPROVAL_STATUS_PENDING) {
+		display_error(sprintf(_('This document already waits for approval as draft #%d.'), $waiting['id']));
+		return array('draft_id' => (int)$waiting['id'], 'trans_no' => 0, 'reference' => $waiting['reference'], 'status' => 'already_pending');
+	}
 
 	$result = $approval->submit($trans_type, $draft_data, $amount, $context);
 
@@ -51,6 +60,8 @@ function approval_check_before_save($trans_type, $draft_data, $amount = 0, $cont
 	}
 
 	if ($result['status'] === 'pending') {
+		if ($mark !== '')
+			$_SESSION['approval_submitted'] = array_slice(array($mark => (int)$result['draft_id']) + ($_SESSION['approval_submitted'] ?? array()), 0, 20, true);
 		// Draft submitted for approval — display message and stop page.
 		display_notification_centered(sprintf(
 			_('Transaction has been submitted for approval. Draft #%d, Reference: %s'),

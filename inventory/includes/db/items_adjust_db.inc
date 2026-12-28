@@ -228,7 +228,7 @@ function validate_adjustment_tracking_input($items, $location, &$error_message) 
  * @param string $reference Reference
  * @param string $memo_ Memo
  * @param object|null $classification_cart Header classification carrier
- * @return int Posted transaction number
+ * @return int Posted transaction number, or 0 when goods that inspection holds would leave
  */
 function add_stock_adjustment($items, $location, $date_, $reference, $memo_, $classification_cart = null) {
 	global $SysPrefs, $path_to_root, $Refs;
@@ -238,6 +238,13 @@ function add_stock_adjustment($items, $location, $date_, $reference, $memo_, $cl
 	$args = (object)array_combine(array('items', 'location', 'date_', 'reference', 'memo_'), $args);
 	$args->trans_no = 0;
 	hook_db_prewrite($args, ST_INVADJUST);
+
+	$refusal = \Notrinos\Warehouse\InspectionHold::lineRefusal($location, $items, 'quantity', -1);
+	if ($refusal !== '') {
+		cancel_transaction();
+		display_error($refusal);
+		return 0;
+	}
 
 	$adj_id = get_next_trans_no(ST_INVADJUST);
 	$classified = null;

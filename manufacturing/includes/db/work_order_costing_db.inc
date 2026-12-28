@@ -194,6 +194,12 @@ function work_order_production_gl($woid, $stock_id, $quantity, $date_, $rcv_no) 
 	while ($bom_row = db_fetch($result))
 		$bom_rows[] = $bom_row;
 
+	$refusal = \Notrinos\Warehouse\InspectionHold::productionRefusal($woid, $bom_rows, $quantity);
+	if ($refusal !== '') {
+		cancel_transaction();
+		throw new DimensionFinancialReferenceWriteException($refusal); // The entry pages show this as a refused posting.
+	}
+
 	// DIM-MFG-001: bill-of-material consumption posts both legs on the pair frozen on the work order,
 	// snapshotted once under the production receipt identity before the first stock or ledger row. A
 	// refusal cancels the whole production; no companion schema keeps the legacy zero pair.

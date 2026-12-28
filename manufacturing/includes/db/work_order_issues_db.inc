@@ -82,7 +82,7 @@ function validate_work_order_issue_tracking($items, $location) {
 
 			foreach ($serial_numbers as $serial_no) {
 				$serial = get_serial_number_by_code($serial_no, $stock_id);
-				if (!$serial || $serial['status'] !== 'available' || $serial['loc_code'] !== $location) {
+				if (!$serial || $serial['loc_code'] !== $location || !tracking_can_release($stock_id, $serial['id'], $serial['batch_id'])) {
 					display_error(sprintf(_('Component serial %s is not available at location %s for item %s.'), $serial_no, $location, $stock_id));
 					set_focus($serial_key);
 					return false;
@@ -162,8 +162,8 @@ function validate_work_order_issue_tracking($items, $location) {
 					return false;
 				}
 
-				$available_qty = function_exists('get_batch_quantity_on_hand') ? (float)get_batch_quantity_on_hand($batch_id, $location) : 0;
-				if ($available_qty + 0.000001 < $batch_qty) {
+				$available_qty = function_exists('get_batch_quantity_on_hand') ? (float)get_batch_quantity_on_hand($batch_id, $location) - batch_held_quantity($batch_id, $location) : 0;
+				if (!tracking_can_release($stock_id, null, $batch_id) || $available_qty + 0.000001 < $batch_qty) {
 					display_error(sprintf(_('Batch %d for component %s does not have enough quantity at location %s.'), $batch_id, $stock_id, $location));
 					set_focus($batch_key);
 					return false;
@@ -202,6 +202,12 @@ function add_work_order_issue($woid, $ref, $to_work_order, $items, $location, $w
 		'workcentre', 'date_', 'memo_'), $args);
 	$args->trans_no = 0;
 	hook_db_prewrite($args, ST_MANUISSUE);
+
+	$refusal = $to_work_order ? '' : \Notrinos\Warehouse\InspectionHold::lineRefusal($location, $items);
+	if ($refusal !== '') {
+		cancel_transaction();
+		throw new DimensionFinancialReferenceWriteException($refusal); // The entry pages show this as a refused posting.
+	}
 
 	$sql = "INSERT INTO ".TB_PREF."wo_issues (workorder_id, reference, issue_date, loc_code, workcentre_id)
 		VALUES (".db_escape($woid).", ".db_escape($ref).", '" .

@@ -197,8 +197,15 @@ function can_process() {
 
 if (isset($_POST['ProcessCredit']) && can_process() && sales_credit_options_valid()) {
 	copy_to_cn();
-	$credit_no = $_SESSION['Items']->write($_POST['WriteOffGLCode']);
-	if ($credit_no == -1) {
+	$approval_result = $_SESSION['Items']->trans_no ? false : customer_credit_approval($_SESSION['Items'], $_POST['WriteOffGLCode']);
+	if ($approval_result === false)
+		$credit_no = $_SESSION['Items']->write($_POST['WriteOffGLCode']);
+	else
+		$credit_no = $approval_result['status'] === 'auto_approved' ? $approval_result['trans_no'] : null;
+	if ($credit_no === null) {
+		// Not posted. The reason is on the page.
+	}
+	elseif ($credit_no == -1) {
 		display_error(_('The entered reference is already in use.'));
 		set_focus('ref');
 	}

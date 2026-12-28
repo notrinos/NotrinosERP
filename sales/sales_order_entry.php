@@ -597,9 +597,9 @@ function can_process() {
 	return true;
 }
 
-/** Whether a new direct delivery or direct invoice goes through the approval check. Point of sale and asset sales post at once. */
+/** Whether a new quotation, direct delivery or direct invoice goes through the approval check. Point of sale and asset sales post at once. */
 function direct_document_can_wait($cart) {
-	return !$cart->trans_no && ($cart->trans_type == ST_CUSTDELIVERY
+	return !$cart->trans_no && ($cart->trans_type == ST_CUSTDELIVERY || $cart->trans_type == ST_SALESQUOTE
 		|| ($cart->trans_type == ST_SALESINVOICE && !$cart->point_of_sale && !$cart->fixed_asset));
 }
 
@@ -607,7 +607,7 @@ function direct_document_can_wait($cart) {
 function waiting_document_has_its_goods($cart) {
 	global $path_to_root, $Ajax;
 
-	if (!direct_document_can_wait($cart) || !get_approval_workflow_service()->isApprovalRequired($cart->trans_type, $cart->get_items_total()))
+	if (!direct_document_can_wait($cart) || $cart->trans_type == ST_SALESQUOTE || !get_approval_workflow_service()->isApprovalRequired($cart->trans_type, $cart->get_items_total()))
 		return true;
 	include_once($path_to_root.'/inventory/warehouse/includes/warehouse_operations.inc');
 	if (delivery_tracking_is_accepted($cart))
@@ -647,17 +647,22 @@ if (isset($_POST['ProcessOrder']) && can_process() && waiting_document_has_its_g
         meta_forward($_SERVER['PHP_SELF'],'AddedID='.(int)$approval_result['trans_no']);
     }
 
-	// --- Approval workflow check (new direct deliveries and direct invoices only) ---
+	// --- Approval workflow check (new quotations, direct deliveries and direct invoices only) ---
 	$direct_invoice = $trans_type == ST_SALESINVOICE;
 	if (direct_document_can_wait($_SESSION['Items'])) {
 		$cart = $_SESSION['Items'];
 		$amount = $cart->get_items_total();
 		$draft_data = \Notrinos\Warehouse\TypedTracking::save(collect_sales_cart_data($cart));
 		$draft_data['so_type'] = $so_type;
+		if ($trans_type == ST_SALESQUOTE) {
+			$draft_data = \Notrinos\Core\WaitingDocument::saveDates($draft_data, array('document_date', 'due_date', 'validity_date'));
+			$draft_data['pos'] = null; // Not used here, and its opaque column would block the deletion of tracking values.
+		}
+		$labels = array(ST_SALESQUOTE => _('Sales Quotation'), ST_SALESINVOICE => _('Sales Invoice'), ST_CUSTDELIVERY => _('Delivery'));
 		// The check ends the page when the draft waits. Without its cart the open form cannot submit the document again.
 		unset($_SESSION['Items'], $_SESSION['Processing']);
 		$approval_result = approval_check_before_save($trans_type, $draft_data, $amount, array(
-			'summary'     => sprintf(_('%s to %s'), $direct_invoice ? _('Sales Invoice') : _('Delivery'), $cart->customer_name),
+			'summary'     => sprintf(_('%s to %s'), $labels[$trans_type], $cart->customer_name),
 			'date'        => $cart->document_date,
 			'currency'    => $cart->customer_currency,
 			'person_type' => PT_CUSTOMER,
@@ -669,6 +674,8 @@ if (isset($_POST['ProcessOrder']) && can_process() && waiting_document_has_its_g
 			$trans_no = isset($approval_result['trans_no']) ? $approval_result['trans_no'] : 0;
 			new_doc_date($_SESSION['Items']->document_date);
 			processing_end();
+			if ($trans_type == ST_SALESQUOTE)
+				meta_forward($_SERVER['PHP_SELF'], 'AddedQU='.$trans_no);
 			meta_forward($_SERVER['PHP_SELF'], ($direct_invoice ? 'AddedDI=' : 'AddedDN=').$trans_no.'&Type='.$so_type);
 		}
 		if ($approval_result !== false) {

@@ -225,6 +225,19 @@ function reserve_approval_trans_number($trans_type, $context = array())
 		$native_number++;
 	}
 
+	// These documents get their number from an auto-increment key when they are posted. A placeholder would take the
+	// number of the next one, and its stock movements would be left out as voided. So only the draft keeps a number.
+	$numbered_by_key = false;
+	foreach (array('ST_SUPPRECEIVE', 'ST_WORKORDER', 'ST_MANUISSUE', 'ST_MANURECEIVE') as $name)
+		$numbered_by_key = $numbered_by_key || (defined($name) && (int)$trans_type === (int)constant($name));
+	if ($numbered_by_key) {
+		$drafts = db_query('SELECT MAX(reserved_trans_no) FROM '.TB_PREF.'approval_drafts WHERE trans_type='.(int)$trans_type, 'could not read the approval numbers');
+		$last_draft = $drafts ? db_fetch_row($drafts) : false;
+		if (!$last_draft)
+			return false;
+		$native_number = max((int)$last_draft[0] + 1, (int)get_next_trans_no($trans_type));
+	}
+
 	// PO native keys auto-increment independently of retained approval numbers.
 	// A caller's consistent snapshot must not reserve an already committed key.
 	$next_no = $native_number !== null ? $native_number : ((int)$trans_type === ST_SALESORDER ? get_next_sales_order_approval_number() : ((int)$trans_type === ST_PURCHORDER
@@ -241,7 +254,7 @@ function reserve_approval_trans_number($trans_type, $context = array())
 		. "NOW(), "
 		. db_escape('APPROVAL_RESERVED') . ")";
 
-	if (!db_query($sql, 'could not reserve transaction number for approval'))
+	if (!$numbered_by_key && !db_query($sql, 'could not reserve transaction number for approval'))
 		return false;
 
 	// Generate the reference string for this reserved number

@@ -281,7 +281,21 @@ function process_receive_po() {
 	$grn->Location = $_POST['Location'];
 	$grn->ex_rate = input_num('_ex_rate', null);
 
-	$grn_no = add_grn($grn);
+	include_once($path_to_root.'/includes/approval/ui/approval_ui.inc');
+	$draft_data = \Notrinos\Core\EntryDocuments::goodsReceipt($grn);
+	$approval_result = approval_check_before_save(ST_SUPPRECEIVE, $draft_data, \Notrinos\Core\EntryDocuments::goodsReceiptAmount($draft_data), array(
+		'summary' => sprintf(_('Goods Receipt from %s, purchase order %s'), $grn->supplier_name, $grn->order_no),
+		'date' => $_POST['DefaultReceivedDate'],
+		'currency' => $grn->curr_code,
+		'person_type' => PT_SUPPLIER,
+		'person_id' => $grn->supplier_id,
+		'loc_code' => $grn->Location,
+		'once' => true,
+	));
+	if ($approval_result === false)
+		$grn_no = add_grn($grn);
+	else
+		$grn_no = $approval_result['status'] === 'auto_approved' ? $approval_result['trans_no'] : 0;
 	if (!$grn_no) {
 		unset($_POST['ProcessGoodsReceived']);
 		$Ajax->activate('_page_body');

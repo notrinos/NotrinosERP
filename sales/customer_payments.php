@@ -290,9 +290,26 @@ if (get_post('AddPaymentItem') && can_process()) {
 	new_doc_date($_POST['DateBanked']);
 
 	$new_pmt = !$_SESSION['alloc']->trans_no;
+	$approval_result = false;
+	if ($new_pmt) {
+		include_once($path_to_root.'/includes/approval/ui/approval_ui.inc');
+		$approval_result = approval_check_before_save(ST_CUSTPAYMENT, \Notrinos\Core\WaitingPayment::fromForm(ST_CUSTPAYMENT, $_SESSION['alloc']),
+			input_num('amount'), array(
+				'summary' => sprintf(_('Payment from %s'), payment_person_name(PT_CUSTOMER, $_POST['customer_id'], false)),
+				'date' => $_POST['DateBanked'],
+				'currency' => get_customer_currency($_POST['customer_id']),
+				'person_type' => PT_CUSTOMER,
+				'person_id' => $_POST['customer_id'],
+				'once' => true,
+			));
+		if ($approval_result !== false && $approval_result['status'] === 'auto_approved') {
+			unset($_SESSION['alloc'], $_SESSION['customer_payment_draft']);
+			meta_forward($_SERVER['PHP_SELF'], 'AddedID='.$approval_result['trans_no']);
+		}
+	}
 	// To support Edit feature
 	try {
-		$payment_no = write_customer_payment($_SESSION['alloc']->trans_no, $_POST['customer_id'], $_POST['BranchID'], $_POST['bank_account'], $_POST['DateBanked'], $_POST['ref'], input_num('amount'), input_num('discount'), $_POST['memo_'], input_num('charge'), input_num('bank_amount', input_num('amount')), $_POST['dimension_id'], $_POST['dimension2_id']);
+		$payment_no = $approval_result !== false ? false : write_customer_payment($_SESSION['alloc']->trans_no, $_POST['customer_id'], $_POST['BranchID'], $_POST['bank_account'], $_POST['DateBanked'], $_POST['ref'], input_num('amount'), input_num('discount'), $_POST['memo_'], input_num('charge'), input_num('bank_amount', input_num('amount')), $_POST['dimension_id'], $_POST['dimension2_id']);
 	}
 	catch (DimensionFinancialReferenceWriteException $exception) {
 		// DIM-SAL-003: a refused classification saves nothing and keeps the page for correction.

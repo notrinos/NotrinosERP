@@ -268,7 +268,7 @@ function submit_or_post_purchase_document($cart, $context = array()) {
 			$amount = $working->direct_finance_binding['amount'];
 		}
 		$approval = new ApprovalWorkflow($_SESSION['wa_current_user']->access, $_SESSION['wa_current_user']->user);
-		$governed = $type == ST_PURCHORDER || $type == ST_SUPPINVOICE;
+		$governed = $type == ST_PURCHORDER || $type == ST_SUPPINVOICE || ($type == ST_SUPPRECEIVE && ApprovalWorkflow::isRegistered($type));
 		if ($governed && !ApprovalWorkflow::isRegistered($type))
 			throw new RuntimeException('Purchase approval registration is unavailable.');
 		$required = $governed && $approval->isApprovalRequired($type, $amount, true);
@@ -283,6 +283,10 @@ function submit_or_post_purchase_document($cart, $context = array()) {
 		if ($required) {
 			$data = collect_purchase_order_data($working);
 			if ($data === false) throw new RuntimeException('Purchase approval envelope is unavailable.');
+			if ($type == ST_SUPPRECEIVE) {
+				$data['typed'] = \Notrinos\Core\WaitingDocument::typedLines(array_keys(\Notrinos\Core\EntryDocuments::receiptFields()), array_keys($working->line_items));
+				$data = \Notrinos\Core\WaitingDocument::saveDates($data, array('orig_order_date', 'due_date'));
+			}
 			if ($dimension_snapshot !== null)
 				$context['dimension_snapshot'] = $dimension_snapshot;
 			$result = $approval->submit($type, $data, $amount, $context, true);

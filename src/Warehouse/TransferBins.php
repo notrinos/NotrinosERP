@@ -17,7 +17,8 @@ final class TransferBins
 	 * Accepted goods must be put away first. Otherwise their putaway task would later show rejected goods as available.
 	 *
 	 * At a site with bins such goods never reach a bin, so a delivery cannot pick them. A transfer must not take them to
-	 * another site either. Call it before the stock movements are written, and again inside the transaction that posts them.
+	 * another site either. A site without bins holds them as a quantity (InspectionHold). Call it before the stock
+	 * movements are written, and again inside the transaction that posts them.
 	 *
 	 * @param string $from Source location
 	 * @param array $goods Goods that leave without naming a bin
@@ -25,12 +26,14 @@ final class TransferBins
 	 */
 	public static function heldRefusal($from, $goods)
 	{
-		if (!$goods || !get_wms_location_settings($from))
+		if (!$goods)
 			return '';
+		$plain = array_filter(self::storable($goods), function ($row) { return !$row['batch_id'] && !$row['serial_ids']; });
+		if (!get_wms_location_settings($from))
+			return InspectionHold::refusal($from, $plain);
 		$wanted = array();
-		foreach (self::storable($goods) as $row)
-			if (!$row['batch_id'] && !$row['serial_ids'])
-				$wanted[$row['stock_id']] = ($wanted[$row['stock_id']] ?? 0) + (float)$row['quantity'];
+		foreach ($plain as $row)
+			$wanted[$row['stock_id']] = ($wanted[$row['stock_id']] ?? 0) + (float)$row['quantity'];
 		foreach ($wanted as $stock_id => $quantity) {
 			$held = self::heldOutsideBins($stock_id, $from);
 			if ($held <= 0)

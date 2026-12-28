@@ -310,11 +310,13 @@ echo "<h3 style='margin:16px 0 8px 0;'>"
 
 $draft_data = null;
 $raw_draft_data = $draft['draft_data'];
+// These documents keep more than the approver needs, so each has a view of its own.
+$readable_types = array(ST_SALESQUOTE, ST_CUSTCREDIT, ST_CUSTPAYMENT, ST_SUPPCREDIT, ST_SUPPAYMENT, ST_SUPPRECEIVE, ST_MANUISSUE, ST_MANURECEIVE, ST_PAYSLIP);
 $agreement_reviews = array(
     ST_PURCHAGREEMENT=>array('schema'=>'purchase_agreement_schema','security'=>'SA_PURCHAGREEMENT'),
     ST_SALESAGREEMENT=>array('schema'=>'sales_agreement_schema','security'=>'SA_SALESAGREEMENT'));
 $agreement_review = isset($agreement_reviews[(int)$draft['trans_type']]) ? $agreement_reviews[(int)$draft['trans_type']] : null;
-if ($agreement_review !== null || in_array((int)$draft['trans_type'], array(ST_SALESORDER, ST_RECALL_OUTCOME), true)) {
+if ($agreement_review !== null || in_array((int)$draft['trans_type'], array_merge($readable_types, array(ST_SALESORDER, ST_RECALL_OUTCOME)), true)) {
 	$draft_data = get_approval_workflow_service()->decodeStoredDraftData($raw_draft_data);
 } elseif ($raw_draft_data) {
 	$draft_data = json_decode($raw_draft_data, true);
@@ -330,6 +332,9 @@ if ((int)$draft['trans_type'] === ST_SALESORDER && is_array($draft_data) && isse
     if ($_SESSION['wa_current_user']->can_access('SA_SALESORDER') && $_SESSION['wa_current_user']->can_access('SA_SALESAGREEMENT'))
         echo render_agreement_sales_order_draft($draft_data);
     else display_note(_('Sales agreement order review is unavailable for this role.'));
+} elseif (in_array((int)$draft['trans_type'], $readable_types, true) && is_array($draft_data)) {
+	$config = ApprovalWorkflow::getTypeConfig((int)$draft['trans_type']);
+	echo call_user_func($config['draft_renderer'], \Notrinos\Core\WaitingDocument::restoreDates($draft_data));
 } elseif ((int)$draft['trans_type'] === ST_RECALL_OUTCOME && is_array($draft_data)) {
 	// The approver decides every item, so the request lists each one with its outcome.
 	$config = ApprovalWorkflow::getTypeConfig(ST_RECALL_OUTCOME);

@@ -1406,8 +1406,13 @@ function process_grn_tracking_and_wms($po, $grn_no, $date_, $location) {
 		$receive_qty = $order_line->receive_qty;
 		$tracking_mode = get_item_tracking_mode($stock_id);
 
-		if ($tracking_mode === 'none' && !$is_wms)
+		if ($tracking_mode === 'none' && !$is_wms) {
+			// A site without bins has nothing to store here, but it inspects its goods too.
+			$item_data = stock_master_entity::find($stock_id);
+			if (!empty($item_data['quality_inspection_required']) && has_stock_holding($item_data['mb_flag']))
+				$has_qc_required_items = true;
 			continue;
+		}
 
 		$serial_ids = array();
 		$batch_id = null;
@@ -1978,6 +1983,12 @@ function process_delivery_tracking_and_wms($delivery, $delivery_no, $date_, $loc
 	$wms_settings = get_wms_location_settings($location);
 	if ($wms_settings)
 		$is_wms = true;
+
+	$held_goods = \Notrinos\Warehouse\InspectionHold::lineRefusal($location, $delivery->line_items, 'qty_dispatched', 1, ST_CUSTDELIVERY, $delivery_no);
+	if ($held_goods !== '') {
+		display_error($held_goods);
+		return false;
+	}
 
 	foreach ($delivery->line_items as $line_no => $delivery_line) {
 		if ($delivery_line->qty_dispatched == 0)

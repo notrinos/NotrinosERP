@@ -113,16 +113,26 @@ if (isset($_POST['Process']) && can_process()) {
 	// DIM-MFG-001: a refused work-order classification cancels the whole issue and is reported.
 	$classification_failed = false;
 	$failed_data = null;
+	include_once($path_to_root.'/includes/approval/ui/approval_ui.inc');
+	$draft_data = \Notrinos\Core\EntryDocuments::workOrderIssue($_SESSION['issue_items']);
+	$approval_result = approval_check_before_save(ST_MANUISSUE, $draft_data, \Notrinos\Core\EntryDocuments::workOrderAmount($draft_data), array(
+		'summary' => sprintf($_POST['IssueType'] ? _('Return of items from work order %s') : _('Issue of items to work order %s'), $_SESSION['issue_items']->order_id),
+		'date' => $_POST['date_'],
+		'currency' => get_company_currency(),
+		'loc_code' => $_POST['Location'],
+		'once' => true,
+	));
 	try {
-		$failed_data = add_work_order_issue($_SESSION['issue_items']->order_id,
-			$_POST['ref'], $_POST['IssueType'], $_SESSION['issue_items']->line_items,
-			$_POST['Location'], $_POST['WorkCentre'], $_POST['date_'], $_POST['memo_']);
+		if ($approval_result === false)
+			$failed_data = add_work_order_issue($_SESSION['issue_items']->order_id,
+				$_POST['ref'], $_POST['IssueType'], $_SESSION['issue_items']->line_items,
+				$_POST['Location'], $_POST['WorkCentre'], $_POST['date_'], $_POST['memo_']);
 	} catch (DimensionFinancialReferenceWriteException $exception) {
 		display_error($exception->getMessage());
 		$classification_failed = true;
 	}
 
-	if ($classification_failed) {
+	if ($classification_failed || ($approval_result !== false && $approval_result['status'] !== 'auto_approved')) {
 		// nothing was posted; the entry stays on screen
 	}
 	elseif ($failed_data != null)

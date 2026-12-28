@@ -67,6 +67,11 @@ final class SupplierReturns
 			return self::refuse($line, _('choose the bin that holds it'));
 
 		$held = $on_hold ? $quantity : 0;
+		if (!$serial_id && !$batch_id && !$item['wh_enabled']) {
+			$held = InspectionHold::disposable($line['stock_id'], $order['warehouse_loc_code'], $quantity, true);
+			if ($held === false)
+				return self::refuse($line, _('finish its inspection or customer return first'));
+		}
 		if ($batch_id && !$serial_id) {
 			require_once $path_to_root.'/inventory/includes/db/stock_batches_db.inc';
 			$held = min($quantity, batch_held_quantity($batch_id, $order['warehouse_loc_code']), $bin ? self::unavailable($bin) : $quantity);

@@ -604,7 +604,7 @@ function handle_commit_order() {
 
 			$trans_type = $cart->trans_type;
 			$result = submit_or_post_purchase_document($cart, array(
-				'summary'=>sprintf(_('%s from %s'), ($trans_type == ST_PURCHORDER ? _('Purchase Order') : _('Supplier Invoice')), $cart->supplier_name),
+				'summary'=>sprintf(_('%s from %s'), ($trans_type == ST_PURCHORDER ? _('Purchase Order') : ($trans_type == ST_SUPPRECEIVE ? _('Goods Receipt') : _('Supplier Invoice'))), $cart->supplier_name),
 				'currency'=>$cart->curr_code, 'person_type'=>PT_SUPPLIER, 'person_id'=>$cart->supplier_id,
 			));
 			if ($result === false) return;

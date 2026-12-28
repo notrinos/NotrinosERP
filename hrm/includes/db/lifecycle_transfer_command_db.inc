@@ -108,12 +108,46 @@ function hrm_lifecycle_transfer_request_hash_v1($company, $worker_id, $employmen
         .'|work_location_id='.(int)$work_location_id.'|manager_employee_number='.(int)$manager_employee_number);
 }
 
+/** A jurisdiction code, or nothing. A company without work authorization policies does not need one. */
+function hrm_lifecycle_transfer_jurisdiction_valid($jurisdiction)
+{
+    return $jurisdiction === '' || (function_exists('hrm_work_authorization_validate_jurisdiction')
+        && hrm_work_authorization_validate_jurisdiction($jurisdiction));
+}
+
+/**
+ * Work authorization of the employee for a transfer, under the lock of the caller.
+ *
+ * A company that has no approved policy on the date does not check work authorizations. As soon as it has one, every
+ * transfer needs a jurisdiction and an authorization that is ready.
+ *
+ * @return array|false Policy and authorization of the transfer, both 0 without policies, or false when it is refused
+ */
+function hrm_lifecycle_transfer_work_authorization($worker_id, $employment_id, $assignment_id, $employee_number,
+    $work_authorization_jurisdiction, $effective_date)
+{
+    if (!hrm_work_authorization_policy_in_use($effective_date))
+        return array('policy_version_id'=>0,'authorization_id'=>0);
+    if ($work_authorization_jurisdiction === '')
+        return false;
+    $readiness = get_hrm_work_authorization_assignment_readiness_for_update($employee_number,
+        (int)$assignment_id, $work_authorization_jurisdiction, $effective_date);
+    if (!is_array($readiness) || empty($readiness['assignment_ready'])
+        || (int)$readiness['worker_id'] !== (int)$worker_id
+        || (int)$readiness['employment_id'] !== (int)$employment_id
+        || (int)$readiness['assignment_id'] !== (int)$assignment_id
+        || (string)$readiness['jurisdiction'] !== $work_authorization_jurisdiction
+        || (string)$readiness['effective_date'] !== $effective_date
+        || (int)$readiness['policy_version_id'] <= 0 || (int)$readiness['authorization_id'] <= 0)
+        return false;
+    return $readiness;
+}
+
 function hrm_lifecycle_transfer_request_hash($company, $worker_id, $employment_id, $assignment_id,
     $employee_number, $effective_date, $department_id, $position_id, $grade_id,
     $job_id, $work_location_id, $manager_employee_number, $work_authorization_jurisdiction)
 {
-    if (!function_exists('hrm_work_authorization_validate_jurisdiction')
-        || !hrm_work_authorization_validate_jurisdiction($work_authorization_jurisdiction))
+    if (!hrm_lifecycle_transfer_jurisdiction_valid($work_authorization_jurisdiction))
         return false;
     $base = hrm_lifecycle_transfer_request_hash_v1($company, $worker_id, $employment_id, $assignment_id,
         $employee_number, $effective_date, $department_id, $position_id, $grade_id,
@@ -214,8 +248,7 @@ function hrm_lifecycle_transfer_draft_matches($draft_data, $command, $allow_term
     foreach (array('new_position_id','new_grade_id','new_job_id','new_work_location_id','manager_employee_number') as $key)
         if (parse_non_negative_integer($draft_data[$key]) === false)
             return false;
-    if (!$legacy_v1 && (!function_exists('hrm_work_authorization_validate_jurisdiction')
-        || !hrm_work_authorization_validate_jurisdiction($draft_data['work_authorization_jurisdiction'])))
+    if (!$legacy_v1 && !hrm_lifecycle_transfer_jurisdiction_valid($draft_data['work_authorization_jurisdiction']))
         return false;
     $draft_version = parse_positive_integer($draft_data['command_row_version']);
     $terminal_successor = $allow_terminal_version && (int)$command['row_version'] === 2 && $draft_version === 1;
@@ -255,7 +288,8 @@ function hrm_lifecycle_transfer_draft_matches($draft_data, $command, $allow_term
  * Submit one fixed Employee Transfer lifecycle command.
  *
  * Effective date is canonical SQL Y-m-d and must not be future-dated. The
- * production browser route requires an explicit Work Authorization jurisdiction.
+ * production browser route requires an explicit Work Authorization jurisdiction
+ * as soon as the company has an approved work authorization policy.
  */
 function submit_hrm_lifecycle_employee_transfer($employee_id, $effective_date, $new_department_id,
     $new_position_id, $new_grade_id, $new_job_id, $new_work_location_id,
@@ -275,8 +309,7 @@ function submit_hrm_lifecycle_employee_transfer($employee_id, $effective_date, $
     if ($employee_id === '' || strlen($employee_id) > 20 || $effective_date === false
         || $new_department_id === false || $new_position_id === false || $new_grade_id === false
         || $new_job_id === false || $new_work_location_id === false || $idempotency_hash === false
-        || !function_exists('hrm_work_authorization_validate_jurisdiction')
-        || !hrm_work_authorization_validate_jurisdiction($work_authorization_jurisdiction)
+        || !hrm_lifecycle_transfer_jurisdiction_valid($work_authorization_jurisdiction)
         || strcmp($effective_date, today_as_sql_date()) > 0 || $actor <= 0 || $company < 0
         || !current_user_has_access('SA_EMPTRANSFER') || !hrm_lifecycle_transfer_workflow_is_maker_checker()
         || !function_exists('get_hrm_person_worker_binding') || !function_exists('get_hrm_legacy_current_employment')
@@ -324,15 +357,9 @@ function submit_hrm_lifecycle_employee_transfer($employee_id, $effective_date, $
             && $new_job_id === 0 && $new_work_location_id === 0 && $manager_employee_number === 0)
             break;
 
-        $readiness = get_hrm_work_authorization_assignment_readiness_for_update($employee_number,
-            (int)$assignment['assignment_id'], $work_authorization_jurisdiction, $effective_date);
-        if (!is_array($readiness) || empty($readiness['assignment_ready'])
-            || (int)$readiness['worker_id'] !== (int)$binding['worker_id']
-            || (int)$readiness['employment_id'] !== (int)$employment['employment_id']
-            || (int)$readiness['assignment_id'] !== (int)$assignment['assignment_id']
-            || (string)$readiness['jurisdiction'] !== $work_authorization_jurisdiction
-            || (string)$readiness['effective_date'] !== $effective_date
-            || (int)$readiness['policy_version_id'] <= 0 || (int)$readiness['authorization_id'] <= 0)
+        $readiness = hrm_lifecycle_transfer_work_authorization($binding['worker_id'], $employment['employment_id'],
+            $assignment['assignment_id'], $employee_number, $work_authorization_jurisdiction, $effective_date);
+        if ($readiness === false)
             break;
 
         $request_hash = hrm_lifecycle_transfer_request_hash($company, (int)$binding['worker_id'],
@@ -439,8 +466,7 @@ function execute_approved_hrm_lifecycle_transfer($draft_data, $reserved_trans_no
         || (int)$command['requested_by'] <= 0 || (int)$command['requested_by'] === $actor)
         return false;
     if (!array_key_exists('work_authorization_jurisdiction', $draft_data)
-        || !function_exists('hrm_work_authorization_validate_jurisdiction')
-        || !hrm_work_authorization_validate_jurisdiction($draft_data['work_authorization_jurisdiction']))
+        || !hrm_lifecycle_transfer_jurisdiction_valid($draft_data['work_authorization_jurisdiction']))
         return false;
     $work_authorization_jurisdiction = (string)$draft_data['work_authorization_jurisdiction'];
     $effective_date = (string)$draft_data['effective_date'];
@@ -475,16 +501,13 @@ function execute_approved_hrm_lifecycle_transfer($draft_data, $reserved_trans_no
         $manager_employee_id = (string)$manager['employee_id'];
     }
 
-    $readiness = get_hrm_work_authorization_assignment_readiness_for_update($employee_number,
-        (int)$assignment['assignment_id'], $work_authorization_jurisdiction, $effective_date);
-    if (!is_array($readiness) || empty($readiness['assignment_ready'])
-        || (int)$readiness['worker_id'] !== (int)$command['worker_id']
-        || (int)$readiness['employment_id'] !== (int)$command['employment_id']
-        || (int)$readiness['assignment_id'] !== (int)$command['assignment_id']
-        || (string)$readiness['jurisdiction'] !== $work_authorization_jurisdiction
-        || (string)$readiness['effective_date'] !== $effective_date
-        || (int)$readiness['policy_version_id'] <= 0 || (int)$readiness['authorization_id'] <= 0)
+    // A policy that was approved while the request waited counts too.
+    $readiness = hrm_lifecycle_transfer_work_authorization($command['worker_id'], $command['employment_id'],
+        $assignment['assignment_id'], $employee_number, $work_authorization_jurisdiction, $effective_date);
+    if ($readiness === false) {
+        ApprovalWorkflow::explainRefusal(_('This company has a work authorization policy, and the employee has no valid work authorization for this transfer. Reject the request, so that it can be entered again with the jurisdiction.'));
         return false;
+    }
 
     $assignment_effective_change = array('effective_date'=>$effective_date,'change_type'=>HRM_HIST_TRANSFER);
     if ((int)$draft_data['new_job_id'] > 0)
@@ -509,7 +532,7 @@ function execute_approved_hrm_lifecycle_transfer($draft_data, $reserved_trans_no
         || (string)$successor_assignment['assignment_type_code'] !== 'legacy_primary'
         || (string)$successor_assignment['effective_from'] !== $effective_date)
         return false;
-    if (!bind_hrm_assignment_work_authorization_jurisdiction((int)$successor_assignment['assignment_id'],
+    if ($work_authorization_jurisdiction !== '' && !bind_hrm_assignment_work_authorization_jurisdiction((int)$successor_assignment['assignment_id'],
         $work_authorization_jurisdiction, HRM_ASSIGNMENT_WA_JURISDICTION_SOURCE_TRANSFER))
         return false;
     $approved_by = isset($_SESSION['wa_current_user']->loginname) ? (string)$_SESSION['wa_current_user']->loginname : '';
@@ -534,7 +557,7 @@ function execute_approved_hrm_lifecycle_transfer($draft_data, $reserved_trans_no
             'predecessor_assignment_id'=>(int)$command['assignment_id'],
             'successor_assignment_id'=>(int)$successor_assignment['assignment_id'],
             'assignment_effective_change_delegated'=>true,'work_authorization_final_revalidation'=>true,
-            'work_authorization_successor_jurisdiction_bound'=>true,'work_authorization_jurisdiction_explicit'=>true,
+            'work_authorization_successor_jurisdiction_bound'=>$work_authorization_jurisdiction !== '','work_authorization_jurisdiction_explicit'=>true,
             'jurisdiction_inferred_from_legacy_identity'=>false,
             'work_authorization_policy_version_id'=>(int)$readiness['policy_version_id'],
             'work_authorization_id'=>(int)$readiness['authorization_id'],

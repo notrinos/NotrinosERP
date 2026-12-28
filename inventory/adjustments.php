@@ -139,6 +139,12 @@ function can_process() {
 		unset($_POST['Process']);
 		return false;
 	}
+	$held_goods = \Notrinos\Warehouse\InspectionHold::lineRefusal($_POST['StockLocation'], $adj->line_items, 'quantity', -1);
+	if ($held_goods !== '') {
+		display_error($held_goods);
+		unset($_POST['Process']);
+		return false;
+	}
 	return true;
 }
 

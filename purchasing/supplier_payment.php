@@ -201,6 +201,23 @@ function check_inputs() {
 //----------------------------------------------------------------------------------------
 
 function handle_add_payment() {
+	global $path_to_root;
+
+	include_once($path_to_root.'/includes/approval/ui/approval_ui.inc');
+	$approval_result = approval_check_before_save(ST_SUPPAYMENT, \Notrinos\Core\WaitingPayment::fromForm(ST_SUPPAYMENT, $_SESSION['alloc']),
+		input_num('amount'), array(
+			'summary' => sprintf(_('Payment to %s'), payment_person_name(PT_SUPPLIER, $_POST['supplier_id'], false)),
+			'date' => $_POST['DatePaid'],
+			'currency' => get_supplier_currency($_POST['supplier_id']),
+			'person_type' => PT_SUPPLIER,
+			'person_id' => $_POST['supplier_id'],
+			'once' => true,
+		));
+	if ($approval_result !== false && $approval_result['status'] === 'auto_approved')
+		meta_forward($_SERVER['PHP_SELF'], 'AddedID='.$approval_result['trans_no'].'&supplier_id='.$_POST['supplier_id']);
+	if ($approval_result !== false)
+		return false; // Not posted. The reason is on the page.
+
 	// DIM-PUR-004: a refused settlement classification keeps the form and reports the refusal.
 	try {
 		$payment_id = write_supp_payment(0, $_POST['supplier_id'], $_POST['bank_account'], $_POST['DatePaid'], $_POST['ref'], input_num('amount'),	input_num('discount'), $_POST['memo_'], input_num('charge'), input_num('bank_amount', input_num('amount')), $_POST['dimension_id'], $_POST['dimension2_id']);

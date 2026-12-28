@@ -77,7 +77,10 @@ function pay_dimension_reference_owner_names()
  */
 function pay_dimension_approval_family_types()
 {
-    return defined('ST_PAYROLL_PERIOD') ? array((int)ST_PAYROLL_PERIOD) : array();
+    $types = array();
+    foreach (array('ST_PAYROLL_PERIOD', 'ST_PAYSLIP') as $type)
+        if (defined($type)) $types[] = (int)constant($type);
+    return $types;
 }
 
 /**
@@ -118,8 +121,8 @@ function pay_dimension_fixed_payload_status($payload)
 }
 
 /**
- * Classify one decoded ST_PAYROLL_PERIOD draft or action snapshot. Neither the
- * legacy period producer nor the PAY-GLB native producer stores a coordinate.
+ * Classify one decoded ST_PAYROLL_PERIOD or ST_PAYSLIP draft or action snapshot.
+ * Neither the period producers nor the manual payslip stores a coordinate.
  *
  * @param mixed $payload Decoded draft payload
  * @return string unused or unknown

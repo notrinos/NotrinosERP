@@ -203,14 +203,34 @@ function check_data() {
 //---------------------------------------------------------------------------------------------------
 
 function handle_commit_credit_note() {
+	global $path_to_root;
+
 	copy_to_trans($_SESSION['supp_trans']);
 
 	if (!check_data())
 		return;
 
-	$invoice_no = add_supp_invoice($_SESSION['supp_trans']);
-	// DIM-PUR-004: a refused credit (for example a closed source classification) keeps the form and
-	// reports the refusal instead of forwarding to a success page.
+	$credit = $_SESSION['supp_trans'];
+	$approval_result = false;
+	if (!$credit->trans_no) {
+		include_once($path_to_root.'/includes/approval/ui/approval_ui.inc');
+		$draft_data = \Notrinos\Core\EntryDocuments::supplierCredit($credit);
+		$approval_result = approval_check_before_save(ST_SUPPCREDIT, $draft_data, \Notrinos\Core\EntryDocuments::supplierCreditAmount($draft_data), array(
+			'summary' => sprintf(_('Credit Note from %s'), $credit->supplier_name),
+			'date' => $credit->tran_date,
+			'currency' => $credit->currency,
+			'person_type' => PT_SUPPLIER,
+			'person_id' => $credit->supplier_id,
+			'once' => true,
+		));
+	}
+
+	if ($approval_result === false)
+		$invoice_no = add_supp_invoice($_SESSION['supp_trans']);
+	else
+		$invoice_no = $approval_result['status'] === 'auto_approved' ? $approval_result['trans_no'] : 0;
+	// DIM-PUR-004: a refused credit (for example a closed source classification) or one that was not approved,
+	// keeps the form and reports the refusal instead of forwarding to a success page.
 	if (!$invoice_no)
 		return;
 

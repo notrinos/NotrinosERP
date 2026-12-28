@@ -582,6 +582,17 @@ ApprovalWorkflow::registerTransactionType(ST_PAYROLL_PERIOD, array(
 	'edit_url'       => 'hrm/transactions/payroll_approval.php',
 ));
 
+// A payslip entered by hand. Payslips of a payroll period are covered by the approval of the period.
+if (defined('ST_PAYSLIP'))
+	ApprovalWorkflow::registerTransactionType(ST_PAYSLIP, array(
+		'label'          => _('Payslip'),
+		'application'    => 'HRM',
+		'executor'       => 'Notrinos\Payroll\ManualPayslip::post',
+		'amount_getter'  => 'Notrinos\Payroll\ManualPayslip::amount',
+		'draft_renderer' => 'Notrinos\Payroll\ManualPayslip::show',
+		'edit_url'       => 'hrm/transactions/payslip.php?NewPayslip=Yes',
+	));
+
 ApprovalWorkflow::registerTransactionType(ST_LOAN_REQUEST, array(
 	'label'          => _('Loan Request'),
 	'application'    => 'HRM',
