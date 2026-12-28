@@ -93,7 +93,7 @@ class package extends gzip_file {
 		$flist = $dpackage->extract_files(true);
 		$success &= copy_files($flist, $cachepath.'/_back', $targetdir, true);
 
-		if (strpos($ctrl['InstallPath'], 'modules/') === 0) { // flush module directory
+		if (strpos($ctrl['InstallPath'], 'modules/') === 0 && is_folder_below($targetdir, $path_to_root.'/modules')) { // flush module directory
 			flush_dir($targetdir, true);
 			rmdir($targetdir);
 		}

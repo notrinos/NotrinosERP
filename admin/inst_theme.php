@@ -36,8 +36,10 @@ if (($id = find_submit('Delete', false)) && isset($installed_extensions[$id]) &&
 
 	if (uninstall_package($theme)) {
 		$dirname = $path_to_root.'/'.$path;
-		flush_dir($dirname, true);
-		rmdir($dirname);
+		if (is_folder_below($dirname, $path_to_root.'/themes')) {
+			flush_dir($dirname, true);
+			rmdir($dirname);
+		}
 		unset($extensions[$id]);
 		if (update_extensions($extensions)) {
 			display_notification(_('Selected theme has been successfully deleted'));

@@ -290,7 +290,7 @@ function write_lang() {
 
 	$msg .= "\$installed_languages = " . var_export($installed_languages, true);
 	$msg .= ";\n";
-	$msg .= "\n\$dflt_lang = '$dflt_lang';\n";
+	$msg .= "\n\$dflt_lang = " . var_export((string)$dflt_lang, true) . ";\n";
 
 	$path = $path_to_root."/lang";
 	$filename = $path.'/installed_languages.inc';
