@@ -168,9 +168,13 @@ function native_sales_order_metadata($cart)
     return $permit['context']===sales_order_source_context() && $permit['cart']===spl_object_id($cart)?$permit:false;
 }
 
+/** Why the last order was not sent for approval, in words for the user. */
+function native_sales_order_refusal($text=null){static $refusal='';if($text!==null)$refusal=$text;return $refusal;}
+
 /** Submit the existing core policy or post the same native direct-policy command. */
 function submit_native_sales_order($cart)
 {
+    native_sales_order_refusal('');
     if(!class_exists('ApprovalWorkflow') || !ApprovalWorkflow::isRegistered(ST_SALESORDER))return false;
     try{
         if(!begin_transaction())return false;$snapshot=prepare_native_sales_order($cart);
@@ -186,6 +190,8 @@ function submit_native_sales_order($cart)
                 'date'=>$cart->document_date,'customer'=>$cart->customer_id,'branch'=>$cart->Branch,'currency'=>$cart->customer_currency,'person_type'=>PT_CUSTOMER,'person_id'=>$cart->customer_id,'loc_code'=>$cart->Location,
                 'native_sales_order_reference'=>$cart->reference,
                 'dimension_snapshot'=>sales_classification_approval_request($classification)),true);
+            if(is_array($result) && $result['status']==='no_approvers')
+                native_sales_order_refusal(\Notrinos\Core\ApprovalGuidance::submissionFailure($result['status'],ST_SALESORDER));
             if(!is_array($result) || !in_array($result['status'],array('pending','auto_approved'),true))
                 throw new RuntimeException('Native Sales order submission failed.');
             $published=get_approval_draft_for_update($result['draft_id']);
@@ -323,6 +329,9 @@ function verify_native_sales_order_completion($outcome,$draft,$actor,$comments='
 /** Review the native user's prices and inherited labels without requiring agreement management. */
 function render_native_sales_order_draft($data)
 {
+    // Version 2 keeps database dates. The approver reads them in the own date format.
+    if(($data['native_sales_order']['version'] ?? 1)===2)
+        foreach(array('document_date','due_date','validity_date') as $field)if(!empty($data[$field]))$data[$field]=sql2date($data[$field]);
     $html=render_sales_draft($data).'<h3>'.htmlspecialchars(_('Order classifications')).'</h3>';
     foreach($data['native_sales_order']['dimensions'] as $dimension)$html.='<p>'.htmlspecialchars($dimension['name']).' ('.htmlspecialchars($dimension['id']).')</p>';
     return $html;

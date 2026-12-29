@@ -228,7 +228,8 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
                     display_notification(_('Loan request has been auto-approved by the core approval workflow.'));
                 } else {
                     cancel_transaction();
-                    display_error(_('Loan request approval returned an unexpected result. No loan request was created.'));
+                    display_error(_('Loan request approval returned an unexpected result. No loan request was created.').' '
+                        .\Notrinos\Core\ApprovalGuidance::submissionFailure($approval_result['status'] ?? '', ST_LOAN_REQUEST));
                 }
             }
         }

@@ -44,7 +44,7 @@ if (isset($_POST['import_attendance'])) {
     if (!isset($_FILES['csv_file']) || $_FILES['csv_file']['error'] != UPLOAD_ERR_OK)
         display_error(_('Please choose a valid CSV file.'));
     elseif ($connector_key==='' || $source_batch_key==='')
-        display_error(_('Connector key and upstream source batch ID are required.'));
+        display_error(_('Select the source and enter the upstream source batch ID.'));
     else {
         $command_key='attendance-csv:'.hash('sha256',$connector_key.'|'.$source_batch_key.'|'.$retry_of_batch_id.'|'.hash_file('sha256',$_FILES['csv_file']['tmp_name']));
         $error=null;
@@ -61,7 +61,8 @@ if (!isset($_POST['from_date'])) $_POST['from_date'] = begin_month(Today());
 if (!isset($_POST['to_date'])) $_POST['to_date'] = end_month(Today());
 start_form(true);start_table(TABLESTYLE2);
 file_row(_('CSV File:'), 'csv_file', 'csv_file');
-text_row(_('Connector key:'),'connector_key',get_post('connector_key'),32,64);
+$attendance_sources = \Notrinos\Hrm\SetupRecords::attendanceSourcesForFiles();
+array_selector_row(_('Source:'), 'connector_key', null, $attendance_sources ?: array('' => _('No source is set up. Add one in Attendance Import Sources.')));
 text_row(_('Upstream source batch ID:'),'source_batch_key',get_post('source_batch_key'),48,128);
 text_row(_('Retry predecessor batch ID (optional):'),'retry_of_batch_id',get_post('retry_of_batch_id'),12,20);
 label_row(_('Expected import columns:'), _('source_item_id, assignment_id, event_kind, event_time_local, timezone_name, utc_offset_minutes'));

@@ -89,6 +89,7 @@ class ApprovalWorkflow {
 	 *   'action_completion_validator' => callable Optional final approve/reject/cancel verification
 	 *   'submitted'      => callable Optional atomic business custody after draft submission
 	 *   'independent_approval' => bool Require a checker; disallow direct/self/automatic approval
+	 *   'date_fields'    => array    Dates as the user typed them, see WaitingDocument::storeTypedDates()
 	 *   'approver_areas' => array    Rights that the action_validator requires of an approver; used for messages only
 	 * @return void
 	 */
@@ -109,6 +110,7 @@ class ApprovalWorkflow {
 			'action_completion_validator' => null,
 			'independent_approval' => false,
 			'approver_areas' => array(),
+			'date_fields'    => array(),
 			'submitted'      => null,
 		);
 
@@ -401,8 +403,14 @@ class ApprovalWorkflow {
 			);
 		}
 
-		// JSON-encode the transaction data
-		$draft_data = json_encode($data);
+		// JSON-encode the transaction data. The approver can use another date format than the submitter.
+		$type_config = self::getTypeConfig($trans_type);
+		$stored_data = $data;
+		if ($type_config && $type_config['date_fields'] && is_array($data)) {
+			require_once __DIR__.'/../../src/Core/WaitingDocument.php';
+			$stored_data = \Notrinos\Core\WaitingDocument::storeTypedDates($data, $type_config['date_fields']);
+		}
+		$draft_data = json_encode($stored_data);
 		if (!is_string($draft_data) || json_last_error() !== JSON_ERROR_NONE) {
 			cancel_transaction();
 			return array(
@@ -577,6 +585,9 @@ class ApprovalWorkflow {
 		// earlier repeatable-read snapshot while waiting for the selected draft.
 		$probe = get_approval_draft($draft_id);
 		begin_transaction();
+		// Two documents of one kind approved at the same time are posted one after the other.
+		if ($probe && class_exists('Notrinos\\Core\\WaitingDocument'))
+			\Notrinos\Core\WaitingDocument::lockNumbering($probe['trans_type']);
 		$draft = $this->lockRegisteredActionFamily($probe) ? get_approval_draft_for_update($draft_id) : false;
 		if ($draft && (int)$draft['trans_type'] !== (int)$probe['trans_type']) $draft = false;
 
@@ -748,7 +759,7 @@ class ApprovalWorkflow {
 				}
 
 				// Notify next level approvers
-				notify_approval_level_approvers(
+				$next_approvers = notify_approval_level_approvers(
 					$draft_id,
 					$draft['workflow_id'],
 					$next_level,
@@ -766,7 +777,8 @@ class ApprovalWorkflow {
 				return $this->decorateDecisionResult(array(
 					'status'   => 'pending_next_level',
 					'trans_no' => null,
-					'message'  => sprintf(_('Approved at level %d. Pending approval at level %d.'), $current_level, $next_level),
+					'message'  => sprintf(_('Approved at level %d. Pending approval at level %d.'), $current_level, $next_level)
+						.($next_approvers === 0 ? ' '._('No active user can approve it there yet, and the person who sent it cannot do that. Check the roles of this level in Approval Rules.') : ''),
 				));
 			}
 		}
@@ -1301,7 +1313,10 @@ class ApprovalWorkflow {
 			$decoded = json_decode($candidate, true);
 			if (json_last_error() === JSON_ERROR_NONE) {
 				$decode_ok = true;
-				return $decoded;
+				if (!is_array($decoded) || !isset($decoded['typed_dates']))
+					return $decoded;
+				require_once __DIR__.'/../../src/Core/WaitingDocument.php';
+				return \Notrinos\Core\WaitingDocument::readTypedDates($decoded);
 			}
 		}
 
@@ -1437,6 +1452,16 @@ class ApprovalWorkflow {
 	public static function explainRefusal($message)
 	{
 		self::$execution_refusal = $message;
+	}
+
+	/**
+	 * Reason that the last executor gave for its refusal, also when a page called it directly.
+	 *
+	 * @return string Empty when none was given
+	 */
+	public static function refusalReason()
+	{
+		return self::$execution_refusal;
 	}
 
 	/**

@@ -276,7 +276,8 @@ function adjustment_edit_item_controls(&$order, $line_no=-1) {
 	else {
 		$qoh = get_qoh_on_date(get_post('stock_id'), $_POST['StockLocation']);
 		qty_cell($qoh, false, $dec);
-		label_cell( text_input('qty', get_post('qty', '0'), 15, 15, '',  'class="amount active" dec='.$dec), 'nowrap align=right');
+		label_cell( text_input('qty', get_post('qty', '0'), 15, 15, '',  'class="amount active" dec='.$dec
+			.(\Notrinos\Inventory\WholeUnits::limited(get_post('stock_id')) ? ' data-exact="1"' : '')), 'nowrap align=right');
 	}
 	label_cell(get_post('units'), '', 'units');
 

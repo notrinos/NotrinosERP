@@ -701,6 +701,37 @@ function get_consignment_qty_on_hand($stock_id, $supplier_id)
 // =====================================================================
 
 /**
+ * Consumption of a supplier that no supplier document bills yet.
+ *
+ * @param int    $supplier_id Supplier ID
+ * @param string $from_date   Start date (display format)
+ * @param string $to_date     End date (display format)
+ * @param bool   $lock        Lock the movements until the transaction ends
+ * @return array Rows with id, consignment_id, qty, stock_id, unit_cost and line_total
+ */
+function get_unbilled_consignment_movements($supplier_id, $from_date, $to_date, $lock = false)
+{
+	$sql = "SELECT cm.id, cm.consignment_id, cm.qty, cs.stock_id, cs.unit_cost,
+			(cm.qty * cs.unit_cost) AS line_total
+		FROM " . TB_PREF . "wh_consignment_movements cm
+		JOIN " . TB_PREF . "wh_consignment_stock cs ON cm.consignment_id = cs.id
+		WHERE cm.movement_type = 'consume'
+		AND cs.supplier_id = " . db_escape($supplier_id) . "
+		AND cm.movement_date BETWEEN '" . date2sql($from_date) . "' AND '" . date2sql($to_date) . "'
+		AND cm.invoiced = 0
+		AND NOT EXISTS (SELECT 1 FROM " . TB_PREF . "supp_trans st
+			WHERE st.type = " . ST_SUPPINVOICE . " AND st.trans_no = cm.reference_no
+			AND st.supplier_id = cs.supplier_id)
+		ORDER BY cm.movement_date, cm.id" . ($lock ? "
+		FOR UPDATE" : '');
+	$result = db_query($sql, 'Could not get uninvoiced consignment consumption');
+	$rows = array();
+	while ($row = db_fetch($result))
+		$rows[] = $row;
+	return $rows;
+}
+
+/**
  * Generate a consolidated supplier invoice for consumed consignment stock within a date range that no supplier
  * document bills yet.
  *
@@ -713,43 +744,27 @@ function get_consignment_qty_on_hand($stock_id, $supplier_id)
  * @param int    $supplier_id Supplier ID
  * @param string $from_date   Start date (display format)
  * @param string $to_date     End date (display format)
+ * @param array|null $approved Movement IDs of an approved request: exactly these are billed, or nothing
  * @return array|false Invoice summary or false if nothing to invoice
  */
-function generate_consignment_invoice($supplier_id, $from_date, $to_date)
+function generate_consignment_invoice($supplier_id, $from_date, $to_date, $approved = null)
 {
-	$from_sql = date2sql($from_date);
-	$to_sql = date2sql($to_date);
-
 	begin_transaction();
 
 	// Consumed movements of this supplier that no supplier document bills yet, locked until the commit.
-	$sql = "SELECT cm.id, cm.consignment_id, cm.qty, cs.stock_id, cs.unit_cost,
-			(cm.qty * cs.unit_cost) AS line_total
-		FROM " . TB_PREF . "wh_consignment_movements cm
-		JOIN " . TB_PREF . "wh_consignment_stock cs ON cm.consignment_id = cs.id
-		WHERE cm.movement_type = 'consume'
-		AND cs.supplier_id = " . db_escape($supplier_id) . "
-		AND cm.movement_date BETWEEN '" . $from_sql . "' AND '" . $to_sql . "'
-		AND cm.invoiced = 0
-		AND NOT EXISTS (SELECT 1 FROM " . TB_PREF . "supp_trans st
-			WHERE st.type = " . ST_SUPPINVOICE . " AND st.trans_no = cm.reference_no
-			AND st.supplier_id = cs.supplier_id)
-		ORDER BY cm.movement_date, cm.id
-		FOR UPDATE";
-
-	$result = db_query($sql, 'Could not get uninvoiced consignment consumption');
-
 	$lines = array();
 	$total = 0;
 	$movement_ids = array();
 
-	while ($row = db_fetch($result)) {
+	foreach (get_unbilled_consignment_movements($supplier_id, $from_date, $to_date, true) as $row) {
+		if ($approved !== null && !in_array((int)$row['id'], $approved, true))
+			continue;
 		$lines[] = $row;
 		$total += $row['line_total'];
 		$movement_ids[] = (int)$row['id'];
 	}
 
-	if (empty($lines)) {
+	if (empty($lines) || ($approved !== null && count($lines) !== count($approved))) {
 		cancel_transaction();
 		return false;
 	}

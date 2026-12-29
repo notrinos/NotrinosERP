@@ -181,6 +181,10 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
                 || find_approval_draft_for_hrm_request(ST_LEAVE_REQUEST, (int)$selected_id))) {
                 display_error(_('A pending leave request cannot be changed once its days are reserved. Cancel it and create a new request.'));
                 $Mode = 'RESET';
+            } elseif ($overlap = get_overlapping_leave_request($_POST['employee_id'], date2sql($_POST['from_date']), date2sql($_POST['to_date']),
+                (int)$_POST['half_day'], (int)$selected_id)) {
+                display_error(leave_overlap_message($overlap));
+                set_focus('from_date');
             } else {
             update_leave_request(
                 $selected_id,
@@ -197,6 +201,12 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
             }
         } else {
             begin_transaction();
+            $overlap = get_overlapping_leave_request($_POST['employee_id'], date2sql($_POST['from_date']), date2sql($_POST['to_date']), (int)$_POST['half_day']);
+            if ($overlap) {
+                cancel_transaction();
+                display_error(leave_overlap_message($overlap));
+                set_focus('from_date');
+            } else {
             $request_id = add_leave_request(
                 $_POST['employee_id'],
                 (int)$_POST['leave_id'],
@@ -259,12 +269,13 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
                     ));
                 } else {
                     cancel_transaction();
-                    display_error(_('Leave approval submission failed. No leave request was created.'));
+                    display_error(_('Leave approval submission failed. No leave request was created.').' '
+                        .(ApprovalWorkflow::refusalReason() ?: \Notrinos\Core\ApprovalGuidance::submissionFailure($approval_result['status'], ST_LEAVE_REQUEST)));
                 }
             } else {
                 if (execute_approved_leave_request($leave_draft_data, 0, 0) === false) {
                     cancel_transaction();
-                    display_error(_('Leave approval failed. No leave request was created.'));
+                    display_error(trim(_('Leave approval failed. No leave request was created.').' '.ApprovalWorkflow::refusalReason()));
                 } else {
                     commit_transaction();
                     display_notification(_('Leave request has been created and auto-approved under the direct policy.'));
@@ -273,8 +284,11 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
             if (isset($Ajax))
                 $Ajax->activate('_page_body');
             }
+            }
         }
-        $Mode = 'RESET';
+        // After overlapping leave the entry stays, so that only the days have to be corrected.
+        if (empty($overlap))
+            $Mode = 'RESET';
     }
 }
 
@@ -403,8 +417,7 @@ foreach (hrm_person_worker_name_batch_rows($result, array('employee_id'), $leave
     label_cell(sql2date($row['from_date']));
     label_cell(sql2date($row['to_date']));
     qty_cell($row['days']);
-    // XSS protection for Reason field
-    label_cell(htmlspecialchars(isset($row['reason']) ? (string)$row['reason'] : '', ENT_QUOTES, 'UTF-8'));
+    label_cell(\Notrinos\Core\WaitingDocument::text($row['reason']));
     label_cell($status_labels[(int)$row['status']]);
     label_cell(sql2date(substr($row['request_date'], 0, 10)));
     if ((int)$row['status'] == 0) {

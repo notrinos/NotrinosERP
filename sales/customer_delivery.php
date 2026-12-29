@@ -288,6 +288,57 @@ if (get_company_pref('use_advanced_credit_control') && get_company_pref('credit_
 	}
 }
 
+/**
+ * Send a new delivery for approval when a rule asks for it. Without this form it is posted later from its saved data.
+ *
+ * @param int $bo_policy 1 = the rest of the order stays open, 0 = it is cancelled
+ * @return array|false Result of the submission, or false when no approval is needed
+ */
+function submit_delivery_for_approval($bo_policy) {
+	global $path_to_root, $Ajax;
+
+	$cart = $_SESSION['Items'];
+	$amount = $cart->get_items_total_dispatch();
+	if (!get_approval_workflow_service()->isApprovalRequired(ST_CUSTDELIVERY, $amount))
+		return false;
+	include_once($path_to_root.'/inventory/warehouse/includes/warehouse_operations.inc');
+	try {
+		$refused = !delivery_tracking_is_accepted($cart);
+		if ($refused)
+			display_error(_('The document was not submitted for approval. Check the available bin stock and any serial or batch numbers, then try again.'));
+		else
+			// The approver reviews the tracking values that the delivery will post with.
+			$cart->classification_fulfillment = sales_fulfillment_approval_evidence($cart, ST_CUSTDELIVERY);
+	} catch (DimensionFinancialReferenceWriteException $exception) {
+		$refused = true;
+		display_error($exception->getMessage());
+	}
+	if ($refused) {
+		$Ajax->activate('items_table'); // The lines can now offer their expired stock.
+		return array('status' => 'refused');
+	}
+
+	$draft_data = \Notrinos\Warehouse\TypedTracking::save(collect_sales_cart_data($cart));
+	$draft_data['order_no'] = $cart->order_no;
+	$draft_data['bo_policy'] = $bo_policy;
+	// The check ends the page when the delivery waits. Without its cart the open form cannot submit it again.
+	unset($_SESSION['Items'], $_SESSION['Processing']);
+	$approval_result = approval_check_before_save(ST_CUSTDELIVERY, $draft_data, $amount, array(
+		'summary'     => sprintf(_('%s to %s'), _('Delivery'), $cart->customer_name),
+		'date'        => $cart->document_date,
+		'currency'    => $cart->customer_currency,
+		'person_type' => PT_CUSTOMER,
+		'person_id'   => $cart->customer_id,
+		'loc_code'    => $cart->Location,
+		'once'        => true,
+	));
+	$_SESSION['Items'] = $cart;
+	$_SESSION['Processing'] = $_SERVER['PHP_SELF'];
+	$cart->classification_fulfillment = null; // It belongs to the submitted delivery only.
+
+	return $approval_result;
+}
+
 if (isset($_POST['process_delivery']) && check_data()) {
 	$dn = &$_SESSION['Items'];
 
@@ -301,9 +352,24 @@ if (isset($_POST['process_delivery']) && check_data()) {
 	if ($newdelivery)
 		new_doc_date($dn->document_date);
 
-	$delivery_no = $dn->write($bo_policy);
+	$approval_result = false;
+	if ($newdelivery) {
+		include_once($path_to_root.'/includes/approval/ui/approval_ui.inc');
+		$approval_result = submit_delivery_for_approval($bo_policy);
+		$dn = &$_SESSION['Items'];
+	}
 
-	if ($delivery_no == -1) {
+	if ($approval_result === false)
+		$delivery_no = $dn->write($bo_policy);
+	else // Only a delivery that is posted already goes on. The reason for anything else is on the page.
+		$delivery_no = $approval_result['status'] === 'auto_approved' ? $approval_result['trans_no'] : 0;
+
+	if (!$delivery_no) {
+		unset($_POST['process_delivery']);
+		if ($approval_result === false)
+			display_error(_('The delivery was not saved. Check the available bin stock and any serial or batch numbers, then try again.'));
+	}
+	elseif ($delivery_no == -1) {
 		display_error(_('The entered reference is already in use.'));
 		set_focus('ref');
 	}

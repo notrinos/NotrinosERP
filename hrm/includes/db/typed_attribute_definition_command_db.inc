@@ -68,8 +68,14 @@ function hrm_typed_attribute_definition_validation_json($value_type, $raw)
         $out['allowedValues'] = array_values($values);
     }
     ksort($out, SORT_STRING);
-    $json = json_encode($out, JSON_UNESCAPED_SLASHES);
+    $json = json_encode((object)$out, JSON_UNESCAPED_SLASHES);
     return $json === false || strlen($json) > 4000 ? false : $json;
+}
+
+/** Rules of a stored version. Earlier drafts without a rule are stored as an empty list. */
+function hrm_typed_attribute_definition_stored_rules($stored)
+{
+    return trim((string)$stored) === '[]' ? '{}' : (string)$stored;
 }
 
 /** Return one exact draft definition/version command or false. */

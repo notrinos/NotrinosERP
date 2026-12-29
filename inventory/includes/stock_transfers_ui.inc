@@ -180,7 +180,7 @@ function transfer_edit_item_controls(&$order, $line_no=-1) {
 		qty_cell(1, false, 0);
 	}
 	else
-		small_qty_cells(null, 'qty', $_POST['qty'], null, null, $dec);
+		small_qty_cells(null, 'qty', $_POST['qty'], null, null, $dec, _('Quantity'), \Notrinos\Inventory\WholeUnits::limited($_POST['stock_id']));
 
 	label_cell($_POST['units'], '', 'units');
 

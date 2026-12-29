@@ -29,8 +29,8 @@ if (user_use_date_picker())
 	$js .= get_js_date_picker();
 
 // A link names the mode. A submitted form belongs to the open document, which holds its mode.
-$asset_mode = isset($_GET['NewTransfer']) || isset($_GET['AddedID']) || !isset($_SESSION['transfer_items'])
-	? isset($_GET['FixedAsset']) : (bool)$_SESSION['transfer_items']->fixed_asset;
+$asset_mode = isset($_GET['NewTransfer']) || isset($_GET['AddedID']) || (!$_POST && !isset($_SESSION['transfer_items']))
+	? isset($_GET['FixedAsset']) : \Notrinos\Core\SentDocument::isFixedAsset('transfer_items');
 if ($asset_mode) {
 	$page_security = 'SA_ASSETTRANSFER';
 	$_SESSION['page_title'] = _($help_context = 'Fixed Assets Location Transfers');
@@ -67,6 +67,9 @@ if (isset($_GET['AddedID'])) {
 
 	display_footer_exit();
 }
+if ($_POST && !isset($_GET['NewTransfer']))
+	\Notrinos\Core\SentDocument::stopWithoutDocument('transfer_items', $asset_mode
+		? array(_('Enter &Another Fixed Assets Transfer') => 'NewTransfer=1&FixedAsset=1') : array(_('Enter &Another Inventory Transfer') => 'NewTransfer=1'));
 
 //--------------------------------------------------------------------------------------------------
 
@@ -158,6 +161,7 @@ if (isset($_POST['Process'])) {
 	$approval_context = array(
 		'summary'  => sprintf(_('Inventory Transfer: %s'), $_POST['ref']),
 		'loc_code' => $_POST['FromStockLocation'],
+		'cart'     => 'transfer_items',
 	);
 	// DIM-INV-001: a pending transfer seals its operational classification evidence exactly like
 	// an adjustment; the transfer itself recognises no cost.
@@ -213,6 +217,14 @@ if (isset($_POST['Process'])) {
 function check_item_data() {
 	if (!check_num('qty', 0) || input_num('qty') == 0) {
 		display_error(_('The quantity entered must be a positive number.'));
+		set_focus('qty');
+		return false;
+	}
+	// A quantity that is on the line already stays possible. A part that is in stock can leave, when only whole units stay.
+	$edited_line = isset($_POST['UpdateItem'], $_POST['LineNo']) ? ($_SESSION['transfer_items']->line_items[$_POST['LineNo']] ?? null) : null;
+	if ((!$edited_line || input_num('qty') != $edited_line->quantity)
+		&& ($part_refusal = \Notrinos\Inventory\WholeUnits::refusal($_POST['stock_id'], input_num('qty'), get_qoh_on_date($_POST['stock_id'], $_POST['FromStockLocation']))) !== '') {
+		display_error($part_refusal);
 		set_focus('qty');
 		return false;
 	}

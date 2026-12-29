@@ -20,10 +20,11 @@ if (file_exists($serial_batch_db_path))
 /**
  * Quote the item in the customer's currency at the selected quantity.
  * Keep kit distribution and the standard fallback independent of the rule.
+ * The date is the one on the form, unless another day is given.
  */
-function sales_entry_unit_price($order, $stock_id, $quantity)
+function sales_entry_unit_price($order, $stock_id, $quantity, $date = null)
 {
-	$date = get_post('OrderDate', $order->document_date);
+	$date = $date ?? get_post('OrderDate', $order->document_date);
 	if ($order->customer_id > 0 && $stock_id !== '' && get_company_pref('use_advanced_pricelists')) {
 		$quote = compute_pricelist_price($stock_id, $quantity, $order->customer_id,
 			$order->Branch, $order->sales_type, $order->customer_currency, $date);
@@ -31,6 +32,23 @@ function sales_entry_unit_price($order, $stock_id, $quantity)
 			return round2($quote['price'], user_price_dec());
 	}
 	return get_kit_price($stock_id, $order->customer_currency, $order->sales_type, $order->price_factor, $date);
+}
+
+/**
+ * Price the lines for a new order date. A price that differs from the list on the earlier date was typed or agreed, and stays.
+ *
+ * @param object $order Open document, still with its earlier date
+ * @return void
+ */
+function sales_entry_follow_date($order)
+{
+	$new_date = get_post('OrderDate');
+	if (!is_date($new_date))
+		return;
+	foreach ($order->line_items as $line)
+		if (round2($line->price, user_price_dec()) == round2(sales_entry_unit_price($order, $line->stock_id, $line->quantity, $order->document_date), user_price_dec()))
+			$line->price = sales_entry_unit_price($order, $line->stock_id, $line->quantity, $new_date);
+	$order->document_date = $new_date;
 }
 
 function add_to_order(&$order, $new_item, $new_item_qty, $price, $discount, $description='') {
@@ -497,7 +515,7 @@ function display_order_header(&$order, $editable, $date_text) {
 		if (isset($_POST['_OrderDate_changed']) || list_updated('payment')) {
 			if ((!is_company_currency($order->customer_currency) && (get_base_sales_type() > 0))
 				|| (isset($_POST['_OrderDate_changed']) && get_company_pref('use_advanced_pricelists')))
-				$change_prices = 1;
+				$date_prices = true;
 			
 			$Ajax->activate('_ex_rate');
 			if ($order->trans_type == ST_SALESINVOICE)
@@ -555,6 +573,8 @@ function display_order_header(&$order, $editable, $date_text) {
 		}
 		$Ajax->activate('items_table');
 	}
+	elseif (!empty($date_prices))
+		sales_entry_follow_date($order);
 
 	if ($order->point_of_sale) {
 		$order->set_location($order->pos['pos_location'], $order->pos['location_name']);

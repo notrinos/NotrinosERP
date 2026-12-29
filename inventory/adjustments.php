@@ -28,8 +28,8 @@ if ($SysPrefs->use_popup_windows)
 if (user_use_date_picker())
 	$js .= get_js_date_picker();
 // A link names the mode. A submitted form belongs to the open document, which holds its mode.
-$asset_mode = isset($_GET['NewAdjustment']) || isset($_GET['AddedID']) || !isset($_SESSION['adj_items'])
-	? isset($_GET['FixedAsset']) : (bool)$_SESSION['adj_items']->fixed_asset;
+$asset_mode = isset($_GET['NewAdjustment']) || isset($_GET['AddedID']) || (!$_POST && !isset($_SESSION['adj_items']))
+	? isset($_GET['FixedAsset']) : \Notrinos\Core\SentDocument::isFixedAsset('adj_items');
 if ($asset_mode) {
 	$page_security = 'SA_ASSETDISPOSAL';
 	$_SESSION['page_title'] = _($help_context = 'Fixed Assets Disposal');
@@ -66,6 +66,9 @@ if (isset($_GET['AddedID']))  {
 	hyperlink_params($path_to_root.'/admin/attachments.php', _('Add an Attachment'), 'filterType='.$trans_type.'&trans_no='.$trans_no);
 	display_footer_exit();
 }
+if ($_POST && !isset($_GET['NewAdjustment']))
+	\Notrinos\Core\SentDocument::stopWithoutDocument('adj_items', $asset_mode
+		? array(_('Enter &Another Disposal') => 'NewAdjustment=1&FixedAsset=1') : array(_('Enter &Another Adjustment') => 'NewAdjustment=1'));
 
 //--------------------------------------------------------------------------------------------------
 
@@ -159,6 +162,7 @@ if (isset($_POST['Process']) && can_process()){
 	$approval_context = array(
 		'summary'  => sprintf(_('Inventory Adjustment: %s'), $_POST['ref']),
 		'loc_code' => $_POST['StockLocation'],
+		'cart'     => 'adj_items',
 	);
 	// DIM-INV-001: when the document will wait for approval, seal the reviewed header/line
 	// cost-recognition intent as pending draft revisions before the payload is serialized.
@@ -223,6 +227,15 @@ function check_item_data() {
 	if (!check_num('std_cost', 0)) {
 		display_error(_('The entered standard cost is negative or invalid.'));
 		set_focus('std_cost');
+		return false;
+	}
+	// A quantity that is on the line already stays possible. A part that is in stock can leave, when only whole units stay.
+	$edited_line = isset($_POST['UpdateItem'], $_POST['LineNo']) ? ($_SESSION['adj_items']->line_items[$_POST['LineNo']] ?? null) : null;
+	if ((!$edited_line || input_num('qty') != $edited_line->quantity)
+		&& ($part_refusal = \Notrinos\Inventory\WholeUnits::refusal($_POST['stock_id'], abs(input_num('qty')),
+			input_num('qty') < 0 ? get_qoh_on_date($_POST['stock_id'], $_POST['StockLocation']) : null)) !== '') {
+		display_error($part_refusal);
+		set_focus('qty');
 		return false;
 	}
 

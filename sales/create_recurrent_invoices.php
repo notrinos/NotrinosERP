@@ -28,10 +28,13 @@ if (user_use_date_picker())
 
 page(_($help_context = 'Create and Print Recurrent Invoices'), false, false, '', $js);
 
-function create_recurrent_invoices($customer_id, $branch_id, $order_no, $tmpl_no, $date, $from, $to, $memo) {
+/**
+ * Post the invoice of one customer, or send it for approval when a rule asks for it.
+ *
+ * @return array trans_no of a posted invoice, or draft_id of one that waits, or message with the reason why there is none
+ */
+function create_recurrent_invoices($run, $customer_id, $branch_id, $order_no, $date, $memo) {
 	global $Refs, $SysPrefs;
-
-	update_last_sent_recurrent_invoice($tmpl_no, $to);
 
 	$doc = new Cart(ST_SALESORDER, array($order_no));
 	
@@ -63,9 +66,56 @@ function create_recurrent_invoices($customer_id, $branch_id, $order_no, $tmpl_no
 	$cart->trans_type = ST_SALESINVOICE;
 	$cart->reference = $Refs->get_next($cart->trans_type);
 	$cart->payment_terms['cash_sale'] = false; // no way to register cash payment with recurrent invoice at once
-	$invno = $cart->write(1);
+	$approval = $run->send($cart);
+	if ($approval === false)
+		return array('trans_no' => $cart->write(1));
+	return $approval['status'] === 'pending' ? array('draft_id' => $approval['draft_id'])
+		: ($approval['status'] === 'auto_approved' ? array('trans_no' => $approval['trans_no']) : array('message' => $approval['message']));
+}
 
-	return $invno;
+/**
+ * Invoice one period of a recurrent invoice for its customer, or for every customer of its group.
+ *
+ * @return array posted invoice numbers, waiting approval requests, and a message when nothing was saved
+ */
+function run_recurrent_invoice($id, $date, $to, $memo) {
+	$answer = array('posted' => array(), 'waiting' => array(), 'message' => '');
+	begin_transaction();
+	$template = get_recurrent_invoice($id, true);
+	if ($template && recurrent_invoice_ready($id, $date)) {
+		$run = new \Notrinos\Sales\RecurrentRun($template, $to);
+		if ($run->waiting())
+			$answer['message'] = sprintf(_('%d invoice(s) of this period still wait for approval. Decide about them first.'), $run->waiting());
+		$customers = array(array('debtor_no' => $template['debtor_no'], 'branch_code' => $template['group_no']));
+		if ($template['debtor_no'] == 0) {
+			$customers = array();
+			$branches = get_cust_branches_from_group($template['group_no']);
+			while ($branch = db_fetch($branches))
+				$customers[] = $branch;
+		}
+		foreach ($customers as $customer) {
+			if ($answer['message'] !== '')
+				break;
+			if ($run->isBilled($customer['debtor_no'], $customer['branch_code']))
+				continue;
+			$result = create_recurrent_invoices($run, $customer['debtor_no'], $customer['branch_code'], $template['order_no'], $date, $memo);
+			if (isset($result['draft_id']))
+				$answer['waiting'][] = $result['draft_id'];
+			elseif (($result['trans_no'] ?? 0) > 0)
+				$answer['posted'][] = $result['trans_no'];
+			else
+				$answer['message'] = $result['message'] ?? _('An invoice could not be posted, so none was created. Check the stock and the accounts of the items.');
+		}
+		if ($customers)
+			update_last_sent_recurrent_invoice($id, $to);
+	}
+	if ($answer['message'] === '')
+		commit_transaction();
+	else {
+		cancel_transaction();
+		$answer['posted'] = $answer['waiting'] = array();
+	}
+	return $answer;
 }
 
 function calculate_from($myrow) {
@@ -108,26 +158,14 @@ if ($id != -1) {
 	*/
 
 	$Ajax->activate('_page_body');
-	$from = get_post('from');
-	$to = get_post('to');
-	$memo = get_post('memo');
-	$date = $_POST['trans_date'];
-	$myrow = get_recurrent_invoice($id);
-
-	$invs = array();
-	if (recurrent_invoice_ready($id, $date)) {
-			begin_transaction();
-
-			if ($myrow['debtor_no'] == 0) {
-				$cust = get_cust_branches_from_group($myrow['group_no']);
-				while ($row = db_fetch($cust)) {
-					$invs[] = create_recurrent_invoices($row['debtor_no'], $row['branch_code'], $myrow['order_no'], $myrow['id'], $date, $from, $to, $memo);
-				}
-			}
-			else
-				$invs[] = create_recurrent_invoices($myrow['debtor_no'], $myrow['group_no'], $myrow['order_no'], $myrow['id'], $date, $from, $to, $memo);
-			
-			commit_transaction();
+	$answer = run_recurrent_invoice($id, $_POST['trans_date'], get_post('to'), get_post('memo'));
+	$invs = $answer['posted'];
+	if ($answer['message'] !== '')
+		display_error($answer['message']);
+	if ($answer['waiting']) {
+		display_notification(sprintf(_('%d recurrent invoice(s) were sent for approval. They are posted when they are approved.'), count($answer['waiting'])));
+		if ($_SESSION['wa_current_user']->can_access('SA_APPROVALDASHBOARD'))
+			hyperlink_no_params($path_to_root.'/admin/approval_dashboard.php', _('Go to Approval Dashboard'));
 	}
 	if (count($invs) > 0) {
 		$min = min($invs);
@@ -135,7 +173,8 @@ if ($id != -1) {
 	}
 	else 
 		$min = $max = 0;
-	display_notification(sprintf(_('%s recurrent invoice(s) created, # %s - # %s.'), count($invs), $min, $max));
+	if ($invs || (!$answer['waiting'] && $answer['message'] === ''))
+		display_notification(sprintf(_('%s recurrent invoice(s) created, # %s - # %s.'), count($invs), $min, $max));
 	if (count($invs) > 0) {
 		$ar = array('PARAM_0' => $min.'-'.ST_SALESINVOICE,	'PARAM_1' => $max.'-'.ST_SALESINVOICE, 'PARAM_2' => '',
 			'PARAM_3' => 0,	'PARAM_4' => 0,	'PARAM_5' => '', 'PARAM_6' => '', 'PARAM_7' => user_def_print_orientation());

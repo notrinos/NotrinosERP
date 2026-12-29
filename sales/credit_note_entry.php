@@ -237,6 +237,14 @@ function check_item_data() {
 		set_focus('Disc');
 		return false;
 	}
+	// A quantity that is on the line already stays possible.
+	$edited_line = isset($_POST['UpdateItem'], $_POST['line_no']) ? ($_SESSION['Items']->line_items[$_POST['line_no']] ?? null) : null;
+	if ((!$edited_line || input_num('qty') != $edited_line->qty_dispatched)
+		&& ($part_refusal = \Notrinos\Inventory\WholeUnits::refusal($_POST['stock_id'], input_num('qty'))) !== '') {
+		display_error($part_refusal);
+		set_focus('qty');
+		return false;
+	}
 	return true;
 }
 

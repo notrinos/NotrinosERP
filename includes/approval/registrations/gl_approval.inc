@@ -18,6 +18,7 @@ include_once($path_to_root . '/includes/approval/ui/approval_ui.inc');
 
 ApprovalWorkflow::registerTransactionType(ST_JOURNAL, array(
 	'label'          => _('Journal Entry'),
+	'date_fields'    => array('tran_date', 'doc_date', 'event_date', 'tax_info.tax_date'),
 	'application'    => 'GL',
 	'executor'       => 'execute_approved_journal_entry',
 	'amount_getter'  => 'get_journal_draft_amount',
@@ -32,6 +33,7 @@ ApprovalWorkflow::registerTransactionType(ST_JOURNAL, array(
 
 ApprovalWorkflow::registerTransactionType(ST_BANKPAYMENT, array(
 	'label'          => _('Bank Payment'),
+	'date_fields'    => array('tran_date', 'doc_date', 'event_date'),
 	'application'    => 'GL',
 	'executor'       => 'execute_approved_bank_payment',
 	'amount_getter'  => 'get_bank_draft_amount',
@@ -41,6 +43,7 @@ ApprovalWorkflow::registerTransactionType(ST_BANKPAYMENT, array(
 
 ApprovalWorkflow::registerTransactionType(ST_BANKDEPOSIT, array(
 	'label'          => _('Bank Deposit'),
+	'date_fields'    => array('tran_date', 'doc_date', 'event_date'),
 	'application'    => 'GL',
 	'executor'       => 'execute_approved_bank_deposit',
 	'amount_getter'  => 'get_bank_draft_amount',
@@ -199,7 +202,7 @@ function execute_approved_bank_transaction($draft_data, $reserved_trans_no, $dra
 	$pay_type        = isset($draft_data['pay_type']) ? (int)$draft_data['pay_type'] : 0;
 	$person_id       = isset($draft_data['person_id']) ? $draft_data['person_id'] : '';
 	$person_detail_id = isset($draft_data['person_detail_id']) ? $draft_data['person_detail_id'] : '';
-	$ref             = $draft_data['reference'];
+	$ref             = \Notrinos\Core\WaitingDocument::reference($trans_type, $draft_data['reference'], $date_);
 	$memo_           = isset($draft_data['memo_']) ? $draft_data['memo_'] : '';
 	$settled_amount  = isset($draft_data['settled_amount']) ? $draft_data['settled_amount'] : null;
 

@@ -68,6 +68,7 @@ ApprovalWorkflow::registerTransactionType(ST_SUPPCREDIT, array(
 ApprovalWorkflow::registerTransactionType(ST_SUPPRECEIVE, array(
 	'approver_areas' => array('SA_GRN'),
 	'label'          => _('Goods Receipt'),
+	'date_fields'    => array('line_items.*.req_del_date'),
 	'application'    => 'AP',
 	'executor'       => 'Notrinos\Core\EntryDocuments::postGoodsReceipt',
 	'amount_getter'  => 'Notrinos\Core\EntryDocuments::goodsReceiptAmount',

@@ -293,7 +293,7 @@ function credit_edit_item_controls(&$order, $rowcounter, $line_no=-1) {
 		$_POST['Disc'] = percent_format($order->default_discount * 100);
 	}
 
-	qty_cells(null, 'qty', $_POST['qty'], null, null, $dec);
+	qty_cells(null, 'qty', $_POST['qty'], null, null, $dec, _('Quantity'), \Notrinos\Inventory\WholeUnits::limited($_POST['stock_id']));
 
 	label_cell($units, '', 'units');
 	amount_cells(null, 'price');

@@ -213,19 +213,74 @@ function check_data() {
 
 //--------------------------------------------------------------------------------------------------
 
+/**
+ * Send a new supplier invoice for approval when a rule asks for it.
+ *
+ * @param object $invoice Supplier invoice of the open form
+ * @return array|false Result of the submission, or false when no approval is needed
+ */
+function submit_supplier_invoice_for_approval($invoice) {
+	global $path_to_root;
+
+	include_once($path_to_root.'/includes/approval/ui/approval_ui.inc');
+	$amount = $invoice->get_items_total();
+	if (!get_approval_workflow_service()->isApprovalRequired(ST_SUPPINVOICE, $amount))
+		return false;
+	// What cannot be posted is not sent to an approver.
+	if (!supplier_invoice_matching_accepted($invoice, true))
+		return array('status' => 'refused');
+	$refusal = supplier_invoice_receipt_quantity_refusal($invoice);
+	if ($refusal !== null) {
+		display_error($refusal);
+		return array('status' => 'refused');
+	}
+	// The approver reviews the tracking values that the invoice will post with.
+	try {
+		$invoice->classification_receipt_invoice = purchasing_receipt_approval_evidence($invoice, ST_SUPPINVOICE);
+	} catch (DimensionFinancialReferenceWriteException $classification_refusal) {
+		display_error($classification_refusal->getMessage());
+		return array('status' => 'refused');
+	}
+	$draft_data = collect_supp_trans_data($invoice);
+	$draft_data['classification_intents'] = $invoice->classification_intents;
+	$match = get_last_purch_match_result();
+	// An approved difference is settled. Others are listed after the posting, as without an approval.
+	$draft_data['record_matching'] = empty($match['requires_approval']);
+	// The check ends the page when the invoice waits. Without its cart the open form cannot submit it again.
+	unset($_SESSION['supp_trans']);
+	$approval_result = approval_check_before_save(ST_SUPPINVOICE, $draft_data, $amount, array(
+		'summary' => sprintf(_('Supplier Invoice from %s'), $invoice->supplier_name),
+		'date' => $invoice->tran_date,
+		'currency' => $invoice->currency,
+		'person_type' => PT_SUPPLIER,
+		'person_id' => $invoice->supplier_id,
+		'once' => true,
+	));
+	$_SESSION['supp_trans'] = $invoice;
+	// The evidence belongs to the submitted invoice only. A later change of this entry resolves it again.
+	$invoice->classification_receipt_invoice = null;
+
+	return $approval_result;
+}
+
 function handle_commit_invoice() {
 	copy_to_trans($_SESSION['supp_trans']);
 
 	if (!check_data())
 		return;
 	$inv = $_SESSION['supp_trans'];
-	$invoice_no = add_supp_invoice($inv);
+	// Every new invoice waits when a rule asks for it, whether it matches its order and receipt or not.
+	$approval_result = $inv->trans_no ? false : submit_supplier_invoice_for_approval($inv);
+	if ($approval_result !== false && $approval_result['status'] !== 'auto_approved')
+		return;
+	$invoice_no = $approval_result === false ? add_supp_invoice($inv) : $approval_result['trans_no'];
 	if (!$invoice_no) {
 		$match_result = function_exists('get_last_purch_match_result')
 			? get_last_purch_match_result()
 			: array();
 
-		if (!empty($match_result['requires_approval'])
+		// A change of a posted invoice waits only when it no longer matches.
+		if (!empty($match_result['requires_approval']) && $inv->trans_no
 			&& class_exists('ApprovalWorkflow')
 			&& ApprovalWorkflow::isRegistered(ST_SUPPINVOICE)
 			&& function_exists('collect_supp_trans_data')) {
@@ -261,7 +316,8 @@ function handle_commit_invoice() {
 		}
 
 		if (!empty($match_result['requires_approval']))
-			display_warning(_('Invoice matching requires approval before posting. A draft submission has been prepared.'));
+			display_error(trim(_('The invoice differs from its order or receipt and needs an approval, so it was not saved.').' '
+				.\Notrinos\Core\ApprovalGuidance::submissionRefusal(ST_SUPPINVOICE)));
 
 		return;
 	}

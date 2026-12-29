@@ -61,8 +61,15 @@ function get_recurrent_invoices($date=null) {
 	return db_query($sql, 'could not get recurrent invoices');
 }
 
-function get_recurrent_invoice($selected_id) {
-	$sql = "SELECT * FROM ".TB_PREF."recurrent_invoices WHERE id=".db_escape($selected_id);
+/**
+ * Read a recurrent invoice.
+ *
+ * @param int $selected_id Recurrent invoice
+ * @param bool $lock Lock it until the transaction ends
+ * @return array|false
+ */
+function get_recurrent_invoice($selected_id, $lock = false) {
+	$sql = "SELECT * FROM ".TB_PREF."recurrent_invoices WHERE id=".db_escape($selected_id).($lock ? ' FOR UPDATE' : '');
 
 	$result = db_query($sql, 'could not get recurrent invoice');
 	return db_fetch($result);

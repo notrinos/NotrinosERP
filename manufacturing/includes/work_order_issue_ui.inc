@@ -199,7 +199,7 @@ function issue_edit_item_controls(&$order, $line_no=-1) {
 		$_POST['units'] = $item_info['units'];
 	}
 
-	qty_cells(null, 'qty', $_POST['qty'], null, null, $dec);
+	qty_cells(null, 'qty', $_POST['qty'], null, null, $dec, _('Quantity'), \Notrinos\Inventory\WholeUnits::limited($_POST['stock_id']));
 	label_cell($_POST['units'], '', 'units');
 
 	//amount_cells(null, 'std_cost', $_POST['std_cost']);

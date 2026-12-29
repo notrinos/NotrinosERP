@@ -22,6 +22,7 @@ include_once($path_to_root . '/purchasing/includes/db/purch_requisition_reopen_d
 ApprovalWorkflow::registerTransactionType(ST_PURCHORDER, array(
 	'approver_areas' => array('SA_PURCHASEORDER'),
 	'label'          => _('Purchase Order'),
+	'date_fields'    => array('orig_order_date', 'due_date', 'line_items.*.req_del_date'),
 	'application'    => 'AP',
 	'executor'       => 'execute_approved_purchase_order',
 	'action_validator' => 'validate_purchase_order_source_action',
@@ -34,6 +35,7 @@ ApprovalWorkflow::registerTransactionType(ST_PURCHORDER, array(
 ApprovalWorkflow::registerTransactionType(ST_SUPPINVOICE, array(
 	'approver_areas' => array('SA_SUPPLIERINVOICE'),
 	'label'          => _('Supplier Invoice'),
+	'date_fields'    => array('tran_date', 'orig_order_date', 'due_date', 'line_items.*.req_del_date'),
 	'application'    => 'AP',
 	'executor'       => 'execute_approved_supplier_invoice',
 	'action_validator' => 'validate_direct_supplier_financial_action',
@@ -248,8 +250,6 @@ function restore_supplier_trans_from_data($data)
 	$supp_trans->dimension = isset($data['dimension']) ? (int)$data['dimension'] : 0;
 	$supp_trans->dimension2 = isset($data['dimension2']) ? (int)$data['dimension2'] : 0;
 	$supp_trans->ex_rate = isset($data['ex_rate']) ? (float)$data['ex_rate'] : 1;
-	$supp_trans->tax_overrides = isset($data['tax_overrides']) && is_array($data['tax_overrides'])
-		? $data['tax_overrides'] : array();
 	// DIM-PUR-003: the classification the approver reviewed is what execution must reproduce.
 	$supp_trans->classification_receipt_invoice = isset($data['classification_receipt_invoice'])
 		&& is_array($data['classification_receipt_invoice']) ? $data['classification_receipt_invoice'] : null;
@@ -286,6 +286,11 @@ function restore_supplier_trans_from_data($data)
 			);
 		}
 	}
+	// Adding lines clears the taxes that were entered by hand, so they come last.
+	$supp_trans->tax_overrides = isset($data['tax_overrides']) && is_array($data['tax_overrides'])
+		? $data['tax_overrides'] : array();
+	if (isset($data['classification_intents']))
+		$supp_trans->classification_intents = $data['classification_intents'];
 
 	return $supp_trans;
 }
@@ -341,6 +346,7 @@ function execute_approved_purchase_order($draft_data, $reserved_trans_no, $draft
 	$po = restore_purchase_order_from_data($draft_data);
 	if ($po === false)
 		return false;
+	$po->reference = \Notrinos\Core\WaitingDocument::reference(ST_PURCHORDER, $po->reference, $po->orig_order_date, array('supplier' => $po->supplier_id));
 
 	$order_no = add_po($po, 0, true);
 
@@ -365,9 +371,21 @@ function execute_approved_supplier_invoice($draft_data, $reserved_trans_no, $dra
 		return false;
 	include_once($path_to_root . '/purchasing/includes/purchasing_db.inc');
 
+	if (isset($draft_data[\Notrinos\Warehouse\WaitingConsignment::PART]))
+		return \Notrinos\Warehouse\WaitingConsignment::post($draft_data);
+
 	if (isset($draft_data['grn_items']) || isset($draft_data['gl_codes'])) {
 		$supp_trans = restore_supplier_trans_from_data($draft_data);
-		$invoice_no = add_supp_invoice($supp_trans, array('skip_matching' => true, 'from_approval' => true));
+		if (!\Notrinos\Core\WaitingDocument::dateIsOpen($supp_trans->tran_date))
+			return false;
+		if (is_reference_already_there($supp_trans->supplier_id, $supp_trans->supp_reference, $supp_trans->trans_no))
+			return \Notrinos\Core\WaitingDocument::refuse(sprintf(_("The supplier's reference %s was entered on another document in the meantime."),
+				$supp_trans->supp_reference));
+		if (!$supp_trans->trans_no)
+			$supp_trans->reference = \Notrinos\Core\WaitingDocument::reference(ST_SUPPINVOICE, $supp_trans->reference, $supp_trans->tran_date,
+				array('supplier' => $supp_trans->supplier_id));
+		$invoice_no = add_supp_invoice($supp_trans, array('skip_matching' => true, 'from_approval' => true,
+			'record_matching' => !empty($draft_data['record_matching'])));
 		return $invoice_no ? $invoice_no : false;
 	}
 
@@ -375,6 +393,9 @@ function execute_approved_supplier_invoice($draft_data, $reserved_trans_no, $dra
 	if ($po === false)
 		return false;
 	$po->trans_type = ST_SUPPINVOICE;
+	if (is_reference_already_there($po->supplier_id, $po->supp_ref))
+		return \Notrinos\Core\WaitingDocument::refuse(sprintf(_("The supplier's reference %s was entered on another document in the meantime."), $po->supp_ref));
+	$po->reference = \Notrinos\Core\WaitingDocument::reference(ST_SUPPINVOICE, $po->reference, $po->orig_order_date, array('supplier' => $po->supplier_id));
 
 	$order_no = add_direct_supp_trans($po, true);
 
@@ -746,6 +767,25 @@ function get_vendor_evaluation_draft_amount($draft_data)
 // =====================================================
 
 /**
+ * A supplier invoice for receipts or accounts in the form of the other purchase documents, for the view of the approver.
+ *
+ * @param array $draft_data Decoded JSON draft data
+ * @return array The same data when it is another document
+ */
+function supplier_invoice_draft_for_view($draft_data)
+{
+	if (!isset($draft_data['grn_items']) && !isset($draft_data['gl_codes']))
+		return $draft_data;
+	$lines = array();
+	foreach ($draft_data['grn_items'] ?? array() as $line)
+		$lines[] = array('stock_id' => $line['item_code'], 'item_description' => $line['item_description'],
+			'quantity' => $line['this_quantity_inv'], 'price' => $line['chg_price']);
+	foreach ($draft_data['gl_codes'] ?? array() as $line)
+		$lines[] = array('stock_id' => $line['gl_code'], 'item_description' => trim($line['gl_act_name'].' '.$line['memo_']), 'quantity' => 1, 'price' => $line['amount']);
+	return array('line_items' => $lines, 'orig_order_date' => $draft_data['tran_date'] ?? '', 'supp_ref' => $draft_data['supp_reference'] ?? '') + $draft_data;
+}
+
+/**
  * Render a purchase transaction draft for the approval review UI.
  *
  * @param array $draft_data Decoded JSON draft data
@@ -753,6 +793,7 @@ function get_vendor_evaluation_draft_amount($draft_data)
  */
 function render_purchase_draft($draft_data)
 {
+	$draft_data = supplier_invoice_draft_for_view($draft_data);
 	$html = '<table class="tablestyle" width="100%">';
 	if (isset($draft_data['plan_conversion']['plan_id'])) {
 		$html .= '<tr><th>'._('Immutable Procurement Plan').'</th><td colspan="3">'

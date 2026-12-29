@@ -1,6 +1,7 @@
 <?php
 /** HRM-FND-007 distinct-checker immutable Typed Attribute definition publication. */
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
+require_once(__DIR__.'/../../../includes/db/json_sql.inc');
 if (!function_exists('hrm_typed_attribute_definition_append_draft'))
     include_once($path_to_root.'/hrm/includes/db/typed_attribute_definition_writer_db.inc');
 
@@ -76,6 +77,7 @@ function hrm_typed_attribute_definition_publish($definition_version_id)
     }
     if ($ok) {
         $target=$rows[$definition_version_id];
+        $target['validation_json']=hrm_typed_attribute_definition_stored_rules($target['validation_json']);
         if (!hrm_typed_attribute_definition_publish_target_is_canonical($definition, $target)) $ok=false;
     }
     if ($ok) {
@@ -100,7 +102,7 @@ function hrm_typed_attribute_definition_publish($definition_version_id)
             .(int)$definition_id.','.(int)$version_no.','.(int)$definition_version_id.','
             .db_escape($target['value_type']).','.db_escape($target['allowed_subject']).','
             .db_escape($target['sensitivity']).','.db_escape($target['owner_scope']).','
-            .db_escape($target['validation_json']).",'active',".db_escape($target['effective_from']).','
+            .db_escape_json($target['validation_json']).",'active',".db_escape($target['effective_from']).','
             .($target['effective_to']===null?'NULL':db_escape($target['effective_to'])).','.(int)$checker_id.')';
         $ok=db_query($sql,'could not append active Typed Attribute definition successor')!==false;
         if($ok){

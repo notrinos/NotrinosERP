@@ -199,7 +199,7 @@ foreach (hrm_person_worker_name_batch_rows($result, array('employee_id'), $leave
     label_cell(sql2date($row['from_date']));
     label_cell(sql2date($row['to_date']));
     qty_cell($row['days']);
-    label_cell($row['reason']);
+    label_cell(\Notrinos\Core\WaitingDocument::text($row['reason']));
     label_cell($status_labels[(int)$row['status']]);
     label_cell($row['approved_by']);
     label_cell(empty($row['approval_date']) ? '' : sql2date(substr($row['approval_date'], 0, 10)));

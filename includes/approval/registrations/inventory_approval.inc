@@ -24,6 +24,7 @@ include_once($path_to_root . '/inventory/warehouse/includes/db/warehouse_countin
 
 ApprovalWorkflow::registerTransactionType(ST_INVADJUST, array(
 	'label'          => _('Inventory Adjustment'),
+	'date_fields'    => array('date', 'tran_date', 'doc_date', 'event_date'),
 	'application'    => 'stock',
 	'executor'       => 'execute_approved_inventory_adjustment',
 	'amount_getter'  => 'get_inventory_adjustment_draft_amount',
@@ -33,6 +34,7 @@ ApprovalWorkflow::registerTransactionType(ST_INVADJUST, array(
 
 ApprovalWorkflow::registerTransactionType(ST_LOCTRANSFER, array(
 	'label'          => _('Inventory Transfer'),
+	'date_fields'    => array('date', 'tran_date', 'doc_date', 'event_date'),
 	'application'    => 'stock',
 	'executor'       => 'execute_approved_inventory_transfer',
 	'amount_getter'  => 'get_inventory_transfer_draft_amount',
@@ -132,7 +134,7 @@ function execute_approved_inventory_adjustment($draft_data, $reserved_trans_no, 
 
 	$location  = $draft_data['location'];
 	$date_     = $draft_data['date'];
-	$reference = $draft_data['reference'];
+	$reference = \Notrinos\Core\WaitingDocument::reference(ST_INVADJUST, $draft_data['reference'], $date_, array('location' => $location));
 	$memo_     = isset($draft_data['memo_']) ? $draft_data['memo_'] : '';
 
 	$trans_no = add_stock_adjustment(
@@ -168,7 +170,7 @@ function execute_approved_inventory_transfer($draft_data, $reserved_trans_no, $d
 	$from_location = $draft_data['from_location'];
 	$to_location   = $draft_data['to_location'];
 	$date_         = $draft_data['date'];
-	$reference     = $draft_data['reference'];
+	$reference     = \Notrinos\Core\WaitingDocument::reference(ST_LOCTRANSFER, $draft_data['reference'], $date_, array('location' => $from_location));
 	$memo_         = isset($draft_data['memo_']) ? $draft_data['memo_'] : '';
 
 	$trans_no = add_stock_transfer(

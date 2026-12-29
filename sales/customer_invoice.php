@@ -376,14 +376,21 @@ if (isset($_POST['process_invoice']) && check_data()) {
 
 	// --- Approval workflow check (new invoices only) ---
 	if ($newinvoice && !$fulfillment_refused) {
-		$draft_data = collect_sales_cart_data($_SESSION['Items']);
-		$amount = $_SESSION['Items']->get_items_total();
+		$waiting_cart = $_SESSION['Items'];
+		$draft_data = collect_sales_cart_data($waiting_cart);
+		$draft_data['order_no'] = $waiting_cart->order_no;
+		$amount = $waiting_cart->is_prepaid() ? $waiting_cart->get_items_total() : $waiting_cart->get_items_total_dispatch();
+		// The check ends the page when the invoice waits. Without its cart the open form cannot submit it again.
+		unset($_SESSION['Items'], $_SESSION['Processing']);
 		$approval_result = approval_check_before_save(ST_SALESINVOICE, $draft_data, $amount, array(
-			'summary'     => sprintf(_('Sales Invoice to %s'), $_SESSION['Items']->customer_name),
-			'currency'    => $_SESSION['Items']->customer_currency,
+			'summary'     => sprintf(_('Sales Invoice to %s'), $waiting_cart->customer_name),
+			'currency'    => $waiting_cart->customer_currency,
 			'person_type' => PT_CUSTOMER,
-			'person_id'   => $_SESSION['Items']->customer_id,
+			'person_id'   => $waiting_cart->customer_id,
+			'once'        => true,
 		));
+		$_SESSION['Items'] = $waiting_cart;
+		$_SESSION['Processing'] = $_SERVER['PHP_SELF'];
 		if ($approval_result !== false && $approval_result['status'] === 'auto_approved') {
 			$invoice_no = isset($approval_result['trans_no']) ? $approval_result['trans_no'] : 0;
 			processing_end();

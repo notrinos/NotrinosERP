@@ -155,6 +155,14 @@ function check_item_data() {
 		set_focus('std_cost');
 		return false;
 	}
+	// A quantity that is on the line already stays possible. A part that is in stock can leave, when only whole units stay.
+	$edited_line = isset($_POST['UpdateItem'], $_POST['LineNo']) ? ($_SESSION['issue_items']->line_items[$_POST['LineNo']] ?? null) : null;
+	if ((!$edited_line || input_num('qty') != $edited_line->quantity)
+		&& ($part_refusal = \Notrinos\Inventory\WholeUnits::refusal($_POST['stock_id'], input_num('qty'), get_qoh_on_date($_POST['stock_id'], get_post('Location')))) !== '') {
+		display_error($part_refusal);
+		set_focus('qty');
+		return false;
+	}
 
 	return true;
 }

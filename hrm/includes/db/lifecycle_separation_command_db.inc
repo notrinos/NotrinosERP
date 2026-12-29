@@ -404,10 +404,9 @@ function execute_approved_hrm_lifecycle_separation($draft_data, $reserved_trans_
             && strcmp($effective_date, (string)$employee['hire_date']) < 0))
         return false;
 
-    $monthly_salary = function_exists('get_employee_total_salary')
-        ? get_employee_total_salary($employee_id, $effective_date) : false;
+    $monthly_salary = \Notrinos\Hrm\MonthlyPay::of($employee_id, $effective_date);
     $years = hrm_lifecycle_separation_service_years((string)$employee['hire_date'], $effective_date);
-    if ($monthly_salary === false || $years === false || !function_exists('calculate_eos_amount'))
+    if ($years === false || !function_exists('calculate_eos_amount'))
         return false;
     $eos_amount = calculate_eos_amount($monthly_salary, $years, (int)$draft_data['is_resignation']);
     if ($eos_amount === false) {

@@ -17,6 +17,7 @@ include_once($path_to_root . '/includes/approval/ui/approval_ui.inc');
 
 ApprovalWorkflow::registerTransactionType(ST_WORKORDER, array(
 	'label'          => _('Work Order'),
+	'date_fields'    => array('date', 'required_by'),
 	'application'    => 'manuf',
 	'executor'       => 'execute_approved_work_order',
 	'amount_getter'  => 'get_work_order_draft_amount',
@@ -44,7 +45,7 @@ function execute_approved_work_order($draft_data, $reserved_trans_no, $draft_id)
 
 	include_once($path_to_root . '/manufacturing/includes/manufacturing_db.inc');
 
-	$wo_ref      = $draft_data['wo_ref'];
+	$wo_ref      = \Notrinos\Core\WaitingDocument::reference(ST_WORKORDER, $draft_data['wo_ref'], $draft_data['date']);
 	$loc_code    = $draft_data['location'];
 	$units_reqd  = (float)$draft_data['quantity'];
 	$stock_id    = $draft_data['stock_id'];

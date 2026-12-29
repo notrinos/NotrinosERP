@@ -12,6 +12,9 @@ final class WaitingDocument
 	/** Typed fields that hold a date, saved as year-month-day. */
 	private const DATE_FIELDS = '/^(batch_expiry_|batch_mfg_|produce_batch_expiry)/';
 
+	/** Name of the stored dates. Only the stored document has it. */
+	private const STORED_DATES = 'typed_dates';
+
 	/**
 	 * Collect typed fields of numbered lines, renumbered from zero like the restored lines.
 	 *
@@ -95,6 +98,69 @@ final class WaitingDocument
 		return $data;
 	}
 
+	/**
+	 * Add the dates of a document in a form that no date format changes. The workflow does this for every type that
+	 * names its date fields, just before the document is stored.
+	 *
+	 * @param array $data Document
+	 * @param array $paths Names of date fields. A part of a document is named with a point, and * stands for every line
+	 * @return array
+	 */
+	public static function storeTypedDates(array $data, array $paths)
+	{
+		// This order keeps its dates as year-month-day already.
+		if (isset($data['native_sales_order']))
+			return $data;
+		$dates = array();
+		foreach ($paths as $path)
+			$dates += self::datesAt($data, explode('.', $path), '');
+		if ($dates)
+			$data[self::STORED_DATES] = $dates;
+		return $data;
+	}
+
+	/** Dates found at one path: full path => year-month-day. */
+	private static function datesAt($node, array $path, $found)
+	{
+		$name = array_shift($path);
+		if ($name === null)
+			return is_string($node) && trim($node) !== '' && is_date(trim($node)) ? array($found => date2sql(trim($node))) : array();
+		if (!is_array($node))
+			return array();
+		$dates = array();
+		foreach ($name === '*' ? array_keys($node) : array($name) as $key)
+			if (isset($node[$key]))
+				$dates += self::datesAt($node[$key], $path, $found === '' ? (string)$key : $found.'.'.$key);
+		return $dates;
+	}
+
+	/**
+	 * Read a stored document: every date in the date format of the current user, and nothing added to the document.
+	 *
+	 * @param mixed $data Stored document
+	 * @return mixed
+	 */
+	public static function readTypedDates($data)
+	{
+		if (!is_array($data) || !isset($data[self::STORED_DATES]) || !is_array($data[self::STORED_DATES]))
+			return $data;
+		$dates = $data[self::STORED_DATES];
+		unset($data[self::STORED_DATES]);
+		foreach ($dates as $path => $date) {
+			$node = &$data;
+			foreach (explode('.', (string)$path) as $key) {
+				if (!is_array($node) || !array_key_exists($key, $node))
+					continue 2;
+				$node = &$node[$key];
+			}
+			// The text stays as it was typed when the current user reads it as the same day.
+			if (!is_string($node) || !is_date(trim($node)) || date2sql(trim($node)) !== $date)
+				$node = sql2date($date);
+			unset($node);
+		}
+		return $data;
+	}
+
 	/** Put the saved dates back in the date format of the current user. */
 	public static function restoreDates(array $data)
 	{
@@ -117,6 +183,19 @@ final class WaitingDocument
 	}
 
 	/**
+	 * Let approvals of the same kind of document post one after the other, so that the second one sees the reference and the
+	 * number of the first. Call it as the first step of a transaction: later reads then start after the first approval.
+	 *
+	 * @param int $type Document type. Types without a reference of their own need no lock
+	 */
+	public static function lockNumbering($type)
+	{
+		if (in_array((int)$type, array(ST_BANKPAYMENT, ST_BANKDEPOSIT, ST_INVADJUST, ST_LOCTRANSFER, ST_WORKORDER, ST_MANUISSUE, ST_MANURECEIVE, ST_PURCHORDER, ST_SUPPRECEIVE,
+			ST_SUPPINVOICE, ST_SUPPCREDIT, ST_SUPPAYMENT, ST_SALESQUOTE, ST_SALESINVOICE, ST_CUSTDELIVERY, ST_CUSTCREDIT, ST_CUSTPAYMENT), true))
+			db_query('SELECT id FROM '.TB_PREF.'reflines WHERE trans_type='.(int)$type.' ORDER BY id FOR UPDATE', 'could not lock the numbering');
+	}
+
+	/**
 	 * The typed reference, or the next one when another document took it in the meantime.
 	 *
 	 * @param int $type Document type
@@ -128,9 +207,11 @@ final class WaitingDocument
 	public static function reference($type, $reference, $date, array $context = array())
 	{
 		global $Refs;
-		if (trim((string)$reference) !== '' && is_new_reference($reference, $type))
-			return $reference;
-		return $Refs->get_next($type, null, array('date' => $date) + $context);
+		self::lockNumbering($type);
+		$taken = trim((string)$reference) === '' || !is_new_reference($reference, $type)
+			|| db_num_rows(db_query('SELECT id FROM '.TB_PREF.'refs WHERE type='.(int)$type.' AND reference='.db_escape(trim((string)$reference))
+				.' AND id NOT IN (SELECT id FROM '.TB_PREF.'voided WHERE type='.(int)$type.') LIMIT 1 LOCK IN SHARE MODE', 'could not check the reference'));
+		return $taken ? $Refs->get_next($type, null, array('date' => $date) + $context) : $reference;
 	}
 
 	/**

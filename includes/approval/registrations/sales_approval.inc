@@ -64,8 +64,11 @@ ApprovalWorkflow::registerTransactionType(ST_SALESAGREEMENT, array(
 
 ApprovalWorkflow::registerTransactionType(ST_SALESINVOICE, array(
 	'label'          => _('Sales Invoice'),
+	'date_fields'    => array('document_date', 'due_date', 'validity_date'),
 	'application'    => 'orders',
 	'executor'       => 'execute_approved_sales_invoice',
+	'rejector'       => 'release_sales_invoice_draft',
+	'canceler'       => 'release_sales_invoice_draft',
 	'amount_getter'  => 'get_sales_draft_amount',
 	'draft_renderer' => 'render_sales_draft',
 	'edit_url'       => 'sales/customer_invoice.php',
@@ -73,6 +76,7 @@ ApprovalWorkflow::registerTransactionType(ST_SALESINVOICE, array(
 
 ApprovalWorkflow::registerTransactionType(ST_SALESORDER, array(
 	'label'          => _('Sales Order'),
+	'date_fields'    => array('document_date', 'due_date', 'validity_date'),
 	'application'    => 'orders',
 	'executor'       => 'execute_approved_sales_order',
 	'amount_getter'  => 'get_sales_draft_amount',
@@ -84,6 +88,7 @@ ApprovalWorkflow::registerTransactionType(ST_SALESORDER, array(
 
 ApprovalWorkflow::registerTransactionType(ST_CUSTDELIVERY, array(
 	'label'          => _('Customer Delivery'),
+	'date_fields'    => array('document_date', 'due_date', 'validity_date'),
 	'application'    => 'orders',
 	'executor'       => 'execute_approved_customer_delivery',
 	'amount_getter'  => 'get_sales_draft_amount',
@@ -195,6 +200,8 @@ function restore_sales_cart_from_data($data)
 	$cart->prepaid           = isset($data['prepaid']) ? $data['prepaid'] : false;
 	$cart->prep_amount       = isset($data['prep_amount']) ? $data['prep_amount'] : 0;
 	$cart->ex_rate           = isset($data['ex_rate']) ? $data['ex_rate'] : 1;
+	if (!empty($data['order_no']))
+		$cart->order_no      = (int)$data['order_no'];
 	$cart->fixed_asset       = isset($data['fixed_asset']) ? $data['fixed_asset'] : false;
 	$cart->bo_policy         = isset($data['bo_policy']) ? $data['bo_policy'] : null;
 
@@ -263,13 +270,29 @@ function execute_approved_sales_invoice($draft_data, $reserved_trans_no, $draft_
 
 	$cart = restore_sales_cart_from_data($draft_data);
 	$cart->trans_type = ST_SALESINVOICE;
+	if (!\Notrinos\Sales\WaitingSale::isReady($cart))
+		return false;
 
 	$invoice_no = \Notrinos\Warehouse\TypedTracking::post($draft_data, function() use ($cart) { return $cart->write(); });
 
-	if ($invoice_no === false || $invoice_no <= 0)
+	if (!\Notrinos\Sales\WaitingSale::isPosted($invoice_no))
 		return false;
 
 	return $invoice_no;
+}
+
+/**
+ * A rejected or withdrawn invoice of a recurrent invoice makes its period due again. Other invoices need nothing.
+ *
+ * @param array $draft_data Decoded JSON draft data
+ * @param int $draft_id Approval draft ID
+ * @param string $comments Reason
+ * @return bool
+ */
+function release_sales_invoice_draft($draft_data, $draft_id, $comments = '')
+{
+	$part = is_array($draft_data) ? ($draft_data[\Notrinos\Sales\RecurrentRun::PART] ?? null) : null;
+	return !is_array($part) || \Notrinos\Sales\RecurrentRun::release($part);
 }
 
 /**
@@ -303,11 +326,13 @@ function execute_approved_customer_delivery($draft_data, $reserved_trans_no, $dr
 
 	$cart = restore_sales_cart_from_data($draft_data);
 	$cart->trans_type = ST_CUSTDELIVERY;
+	if (!\Notrinos\Sales\WaitingSale::isReady($cart))
+		return false;
 
 	$policy = isset($draft_data['bo_policy']) ? (int)$draft_data['bo_policy'] : 0;
 	$ret = \Notrinos\Warehouse\TypedTracking::post($draft_data, function() use ($cart, $policy) { return $cart->write($policy); });
 
-	if ($ret === false || $ret <= 0)
+	if (!\Notrinos\Sales\WaitingSale::isPosted($ret))
 		return false;
 
 	return key($cart->trans_no);
@@ -371,6 +396,7 @@ function cancel_sales_commission_draft($draft_data, $draft_id, $comments)
  */
 function get_sales_draft_amount($draft_data)
 {
+	$draft_data = \Notrinos\Sales\WaitingSale::ownQuantities($draft_data);
 	$total = 0;
 	if (!empty($draft_data['line_items'])) {
 		foreach ($draft_data['line_items'] as $line) {
@@ -410,6 +436,7 @@ function get_sales_commission_draft_amount($draft_data)
  */
 function render_sales_draft($draft_data)
 {
+	$draft_data = \Notrinos\Sales\WaitingSale::ownQuantities($draft_data);
 	$html = '<table class="tablestyle" width="100%">';
 	$html .= '<tr><th>' . _('Customer') . '</th><td>' . \Notrinos\Core\WaitingDocument::text(isset($draft_data['customer_name']) ? $draft_data['customer_name'] : $draft_data['customer_id']) . '</td>';
 	$html .= '<th>' . _('Reference') . '</th><td>' . \Notrinos\Core\WaitingDocument::text($draft_data['reference']) . '</td></tr>';

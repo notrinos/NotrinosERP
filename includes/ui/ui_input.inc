@@ -1163,10 +1163,10 @@ function small_amount_cells($label, $name, $init=null, $params=null, $post_label
 
 //-----------------------------------------------------------------------------------
 
-function small_qty_cells($label, $name, $init=null, $params=null, $post_label=null, $dec=null) {
+function small_qty_cells($label, $name, $init=null, $params=null, $post_label=null, $dec=null, $field_label=null, $exact=null) {
 	if (!isset($dec))
 		$dec = user_qty_dec();
-	amount_cells_ex($label, $name, 7, 12, $init, $params, $post_label, $dec);
+	amount_cells_ex($label, $name, 7, 12, $init, $params, $post_label, $dec, $field_label, $exact);
 }
 
 //-----------------------------------------------------------------------------------

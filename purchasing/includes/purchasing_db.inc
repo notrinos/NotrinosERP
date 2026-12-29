@@ -259,6 +259,7 @@ function submit_or_post_purchase_document($cart, $context = array()) {
 	foreach ($cart->line_items as $key => $line)
 		$working->line_items[$key] = clone $line;
 	if (!begin_transaction()) return false;
+	$refusal = _('The purchase document could not be submitted or posted. Reload it before retrying.');
 	try {
 		$amount = $cart->get_trans_total();
 		if ($type == ST_PURCHORDER) $working->approval_gross_amount = $amount;
@@ -290,8 +291,10 @@ function submit_or_post_purchase_document($cart, $context = array()) {
 			if ($dimension_snapshot !== null)
 				$context['dimension_snapshot'] = $dimension_snapshot;
 			$result = $approval->submit($type, $data, $amount, $context, true);
-			if (!in_array($result['status'], array('pending','auto_approved'), true))
+			if (!in_array($result['status'], array('pending','auto_approved'), true)) {
+				$refusal = !empty($result['message']) ? $result['message'] : \Notrinos\Core\ApprovalGuidance::submissionFailure($result['status'], $type);
 				throw new RuntimeException('Purchase approval submission failed.');
+			}
 		} else {
 			$number = add_direct_supp_trans($working);
 			if (!$number || ($governed && $approval->isApprovalRequired($type, $amount, true)))
@@ -310,7 +313,7 @@ function submit_or_post_purchase_document($cart, $context = array()) {
 		return $result;
 	} catch (Exception $exception) {
 		cancel_transaction();
-		display_error(_('The purchase document could not be submitted or posted. Reload it before retrying.'));
+		display_error($refusal);
 		return false;
 	} catch (Throwable $exception) {
 		cancel_transaction();

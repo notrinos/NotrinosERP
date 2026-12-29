@@ -517,7 +517,7 @@ function reconcile_pending_leave_request_approval($request_id)
 		cancel_transaction();
 		return array(
 			'status' => 'error',
-			'message' => _('The leave approval could not be recovered. No changes were committed.'),
+			'message' => approval_recovery_refusal_text(ST_LEAVE_REQUEST, _('The leave approval could not be recovered. No changes were committed.'), $result),
 		);
 	}
 
@@ -548,6 +548,8 @@ function reconcile_pending_leave_request_approval($request_id)
 // =====================================================
 
 ApprovalWorkflow::registerTransactionType(ST_LEAVE_REQUEST, array(
+	'approver_areas' => array('SA_HRM_EXECUTE_LEAVE_LEDGER'),
+	'date_fields'    => array('from_date', 'to_date'),
 	'label'          => _('Leave Request'),
 	'application'    => 'HRM',
 	'executor'       => 'execute_approved_leave_request',
@@ -843,6 +845,10 @@ function execute_approved_leave_request($draft_data, $reserved_trans_no, $draft_
 	// Get the final approver remarks from approval actions
 	$remarks = isset($draft_data['approval_remarks']) ? $draft_data['approval_remarks'] : '';
 
+	if (hrm_lve_001_tables_ready() && !user_check_access('SA_HRM_EXECUTE_LEAVE_LEDGER')) {
+		cancel_transaction();
+		return \Notrinos\Core\WaitingDocument::refuse(\Notrinos\Core\ApprovalGuidance::decisionRefusal(array('trans_type' => ST_LEAVE_REQUEST)));
+	}
 	$lve_error = null;
 	$lve_receipt = hrm_lve_001_reserve_request($request_id, $lve_error);
 	if ($lve_receipt === false
@@ -852,7 +858,8 @@ function execute_approved_leave_request($draft_data, $reserved_trans_no, $draft_
 		})
 	) {
 		cancel_transaction();
-		return false;
+		// Reasons in words have spaces, codes have none.
+		return strpos((string)$lve_error, ' ') === false ? false : \Notrinos\Core\WaitingDocument::refuse($lve_error);
 	}
 	$request_after = get_leave_request($request_id);
 	if (!$request_after || (int)$request_after['status'] !== 1) {
@@ -1321,6 +1328,21 @@ function cancel_overtime_request_draft($draft_data, $draft_id, $comments)
 		'approval_submitter_cancellation_terminal',
 		'cancelled'
 	);
+}
+
+/**
+ * Why a request that waits without an approval request could not be sent again: the missing rule or approver, in words.
+ *
+ * @param int $trans_type Document type
+ * @param string $text What happened
+ * @param array $result Answer of the approval workflow
+ * @return string
+ */
+function approval_recovery_refusal_text($trans_type, $text, $result) {
+	$reason = \Notrinos\Core\ApprovalGuidance::submissionRefusal($trans_type);
+	if ($reason === '' && isset($result['status']) && $result['status'] === 'no_approvers')
+		$reason = \Notrinos\Core\ApprovalGuidance::submissionFailure('no_approvers', $trans_type);
+	return $reason === '' ? $text : $text.' '.$reason;
 }
 
 /**
@@ -2248,7 +2270,7 @@ function reconcile_pending_payroll_period_approval($period_id)
 		cancel_transaction();
 		return array(
 			'status' => 'error',
-			'message' => _('The payroll period approval could not be recovered. No changes were committed.'),
+			'message' => approval_recovery_refusal_text(ST_PAYROLL_PERIOD, _('The payroll period approval could not be recovered. No changes were committed.'), $result),
 		);
 	}
 
@@ -2699,7 +2721,7 @@ function reconcile_pending_loan_request_approval($loan_id)
 		cancel_transaction();
 		return array(
 			'status' => 'error',
-			'message' => _('The loan approval could not be recovered. No changes were committed.'),
+			'message' => approval_recovery_refusal_text(ST_LOAN_REQUEST, _('The loan approval could not be recovered. No changes were committed.'), $result),
 		);
 	}
 
@@ -3085,7 +3107,7 @@ function reconcile_pending_employee_appraisal_approval($appraisal_id)
 		cancel_transaction();
 		return array(
 			'status' => 'error',
-			'message' => _('The appraisal approval could not be recovered. No changes were committed.'),
+			'message' => approval_recovery_refusal_text(ST_EMPLOYEE_APPRAISAL, _('The appraisal approval could not be recovered. No changes were committed.'), $result),
 		);
 	}
 
@@ -3190,10 +3212,10 @@ function render_leave_request_draft($draft_data)
 {
 	$html = '<table class="tablestyle2">';
 	$html .= '<tr><td class="label">' . _('Employee') . ':</td><td>'
-		. htmlspecialchars(isset($draft_data['employee_name']) ? $draft_data['employee_name'] : $draft_data['employee_id'])
+		. \Notrinos\Core\WaitingDocument::text(isset($draft_data['employee_name']) ? $draft_data['employee_name'] : $draft_data['employee_id'])
 		. '</td></tr>';
 	$html .= '<tr><td class="label">' . _('Leave Type') . ':</td><td>'
-		. htmlspecialchars(isset($draft_data['leave_name']) ? $draft_data['leave_name'] : '')
+		. \Notrinos\Core\WaitingDocument::text(isset($draft_data['leave_name']) ? $draft_data['leave_name'] : '')
 		. '</td></tr>';
 	$html .= '<tr><td class="label">' . _('From Date') . ':</td><td>'
 		. htmlspecialchars($draft_data['from_date'])

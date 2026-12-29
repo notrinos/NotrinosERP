@@ -241,7 +241,7 @@ function hrm_tim_002_process_csv_import($tmp_path,$original_name,$connector_key,
     $retry=$retry_of_batch_id===null||$retry_of_batch_id===''?null:(int)$retry_of_batch_id;
     if($ck===false||$bk===false||$cmd===false||($retry!==null&&$retry<=0)||!is_file($tmp_path)||is_link($tmp_path)){$error='import_identity_or_file_invalid';return false;}
     $today=date('Y-m-d');
-    $q=db_query('SELECT * FROM '.TB_PREF.'hrm_time_import_connectors WHERE connector_key='.db_escape($ck).' AND channel_kind=\'csv\' AND effective_from<='.db_escape($today).' AND (effective_to IS NULL OR effective_to>='.db_escape($today).') ORDER BY effective_from DESC,connector_id DESC LIMIT 2');
+    $q=db_query('SELECT * FROM '.TB_PREF.'hrm_time_import_connectors c WHERE connector_key='.db_escape($ck).' AND channel_kind=\'csv\' AND '.\Notrinos\Hrm\SetupRecords::sourceInForce('c', $today).' ORDER BY effective_from DESC,connector_id DESC LIMIT 2');
     if(!$q||db_num_rows($q)!==1){$error='connector_missing_or_ambiguous';return false;}
     $con=db_fetch_assoc($q);$size=filesize($tmp_path);
     if($size===false||$size<1||$size>(int)$con['max_bytes']){$error='import_size_invalid';return false;}

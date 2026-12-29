@@ -228,6 +228,7 @@ if (isset($_POST['ADD_ITEM']) && can_process()) {
 	$approval_context = array(
 		'summary'  => sprintf(_('Work Order: %s - %s'), $_POST['wo_ref'], $_POST['stock_id']),
 		'loc_code' => $_POST['StockLocation'],
+		'once'     => $draft_data,
 	);
 	// DIM-MFG-001: the posted cost-object decision; a conflicting pair (selected and unassigned) is refused.
 	$wo_cost_failed = false;

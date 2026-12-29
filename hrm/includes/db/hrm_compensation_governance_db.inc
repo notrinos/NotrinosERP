@@ -83,6 +83,13 @@ function hrm_cmp_001_refusal_text($error){
 		return _('There must be one active pay element with the category Basic Salary. Check Manage Pay Elements. With several of them, the element with the code HRM_ELEM_BASIC counts.');
 	if($error==='basic_element_inactive')
 		return _('The pay element with the code HRM_ELEM_BASIC is inactive. Add an active one with the category Basic Salary in Manage Pay Elements.');
+	if($error==='legal_entity_unknown')
+		return _('There is no active legal entity with this ID.');
+	if($error==='opening_review_workflow_missing'||$error==='go_live_workflow_missing'){
+		$type=$error==='go_live_workflow_missing'?ST_HRM_COMPENSATION_GO_LIVE:ST_HRM_COMPENSATION_OPENING_REVIEW;
+		return \Notrinos\Core\ApprovalGuidance::submissionRefusal($type)
+			?:_('The approval rule must always need a second person. Switch off self approval and the automatic approval up to an amount in Approval Rules.');
+	}
 	return (string)$error;
 }
 
@@ -1110,6 +1117,12 @@ function hrm_cmp_001_create_payroll_mapping(array $x,&$error=null)
         commit_transaction();
         return array('mapping_id'=>$pred,'mapping_sha256'=>$p['mapping_sha256'],'unchanged'=>true);
       }
+    }
+    $entity=db_query('SELECT legal_entity_id FROM '.TB_PREF.'hrm_legal_entities WHERE legal_entity_id='.(int)$x['legal_entity_id']." AND entity_status='active' LIMIT 1");
+    if(!$entity||!db_num_rows($entity)){
+      cancel_transaction();
+      $error='legal_entity_unknown';
+      return false;
     }
     $error=payroll_mapping_target_refusal($x['element_version_id'],$x['input_definition_id'],$from,$to);
     if($error!==''){

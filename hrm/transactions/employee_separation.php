@@ -104,7 +104,7 @@ if (isset($_POST['Calculate'])) {
         elseif (empty($employee['hire_date'])) display_error(_('Employee hire date is required before an EOS preview can be calculated.'));
         elseif (date_comp($_POST['separation_date'], sql2date($employee['hire_date'])) < 0) { display_error(_('Separation date cannot be before hire date.')); set_focus('separation_date'); }
         else {
-            $monthly_salary = get_employee_total_salary($_POST['employee_id'], $_POST['separation_date']);
+            $monthly_salary = \Notrinos\Hrm\MonthlyPay::of($_POST['employee_id'], $_POST['separation_date']);
             $years = employee_service_years(sql2date($employee['hire_date']), $_POST['separation_date']);
             $eos_amount = calculate_eos_amount($monthly_salary, $years, check_value('is_resignation') ? 1 : 0);
             $eos_preview_available = $eos_amount !== false;

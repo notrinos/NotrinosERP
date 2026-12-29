@@ -73,6 +73,41 @@ JsHttpRequest.isRepeated = function(button, ev) {
 	return !!(ev && ev.detail > 1) || JsHttpRequest.pressed[JsHttpRequest.pressedKey(button)] === true;
 };
 
+// A button that the page moves or redraws while the mouse is held gets no click from the browser. It is pressed here instead.
+JsHttpRequest.held = null;
+JsHttpRequest.submitButton = function(element) {
+	var button = element && element.closest ? element.closest('button, input[type=submit]') : null;
+	return button && button.type == 'submit' && button.name ? button : null;
+};
+document.addEventListener('mousedown', function(ev) {
+	var button = ev.button === 0 ? JsHttpRequest.submitButton(ev.target) : null;
+	JsHttpRequest.held = button ? {button: button, key: JsHttpRequest.pressedKey(button), x: ev.clientX, y: ev.clientY} : null;
+}, true);
+document.addEventListener('click', function(ev) {
+	var button = JsHttpRequest.submitButton(ev.target);
+	if (button && JsHttpRequest.held && JsHttpRequest.pressedKey(button) === JsHttpRequest.held.key)
+		JsHttpRequest.held = null;
+}, true);
+document.addEventListener('mouseup', function(ev) {
+	var held = JsHttpRequest.held;
+	// Who moves the pointer away before the release does not want to press the button.
+	if (!held || Math.abs(ev.clientX - held.x) > 5 || Math.abs(ev.clientY - held.y) > 5) {
+		JsHttpRequest.held = null;
+		return;
+	}
+	setTimeout(function() {
+		if (JsHttpRequest.held !== held)
+			return;
+		JsHttpRequest.held = null;
+		var buttons = document.querySelectorAll('button[name], input[type=submit][name]');
+		for (var i = 0; i < buttons.length; i++)
+			if (JsHttpRequest.pressedKey(buttons[i]) === held.key) {
+				buttons[i].click();
+				return;
+			}
+	}, 0);
+}, true);
+
 JsHttpRequest.request= function(trigger, form, tout) {
 	var pressed = JsHttpRequest.pressedKey(trigger);
 	if (pressed) {

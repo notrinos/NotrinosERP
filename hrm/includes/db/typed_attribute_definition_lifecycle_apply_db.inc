@@ -1,6 +1,7 @@
 <?php
 /** HRM-FND-007 distinct-checker immutable Typed Attribute definition lifecycle application. */
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
+require_once(__DIR__.'/../../../includes/db/json_sql.inc');
 if (!function_exists('hrm_typed_attribute_definition_lifecycle_request'))
     include_once($path_to_root.'/hrm/includes/db/typed_attribute_definition_lifecycle_writer_db.inc');
 
@@ -57,7 +58,7 @@ function hrm_typed_attribute_definition_lifecycle_apply($pending_version_id)
         $version_no=$max_version+1;$sql='INSERT INTO '.TB_PREF.'hrm_attribute_definition_versions (definition_id,version_no,predecessor_id,value_type,allowed_subject,sensitivity,owner_scope,validation_json,definition_status,effective_from,effective_to,created_by) VALUES ('
             .(int)$definition_id.','.(int)$version_no.','.(int)$pending_version_id.','.db_escape($pending['value_type']).','
               .db_escape($pending['allowed_subject']).','.db_escape($pending['sensitivity']).','.db_escape($pending['owner_scope'])
-              .','.db_escape($pending['validation_json']).','.db_escape($final).','.db_escape($pending['effective_from'])
+              .','.db_escape_json($pending['validation_json']).','.db_escape($final).','.db_escape($pending['effective_from'])
               .','.($pending['effective_to']===null?'NULL':db_escape($pending['effective_to'])).','.(int)$checker_id.')';
         $ok=db_query($sql,'could not append Typed Attribute lifecycle applied successor')!==false;
         if($ok){$return_id=(int)db_insert_id();$receipt=append_domain_audit_event(array(

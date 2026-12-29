@@ -1,6 +1,7 @@
 <?php
 /** HRM-FND-007 immutable Typed Attribute definition draft writer. */
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
+require_once(__DIR__.'/../../../includes/db/json_sql.inc');
 if (!function_exists('hrm_typed_attribute_definition_canonical_command'))
     include_once($path_to_root.'/hrm/includes/db/typed_attribute_definition_command_db.inc');
 if (!function_exists('hrm_person_worker_actor_id'))
@@ -105,7 +106,7 @@ function hrm_typed_attribute_definition_append_draft($input)
             .(int)$definition_id.','.(int)$version_no.','.($predecessor===null?'NULL':(int)$predecessor).','
             .db_escape($command['value_type']).','.db_escape($command['allowed_subject']).','
             .db_escape($command['sensitivity']).','.db_escape($command['owner_scope']).','
-            .db_escape($command['validation_json']).",'draft',".db_escape($command['effective_from']).','
+            .db_escape_json($command['validation_json']).",'draft',".db_escape($command['effective_from']).','
             .($command['effective_to']===null?'NULL':db_escape($command['effective_to'])).','.(int)$actor_id.')';
         $ok = db_query($sql, 'could not append Typed Attribute draft definition version') !== false;
         if ($ok) {

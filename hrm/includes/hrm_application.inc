@@ -30,6 +30,11 @@ class HrmApp extends application {
 		return !isset($_SESSION['wa_current_user']) || user_check_access($also) ? $access : 'SA_DENIED';
 	}
 
+	/** The first of two rights that the user has, for a page where one person enters and another approves. */
+	private function either_access($first, $second) {
+		return isset($_SESSION['wa_current_user']) && !user_check_access($first) && user_check_access($second) ? $second : $first;
+	}
+
 	/** Return the read-only guide to employee management and self service. */
 	function module_user_guide() {
 		$guide = [_('Human Resources'), _('Maintain employee records and use the authorized HR and payroll workflows.'), [
@@ -105,6 +110,8 @@ class HrmApp extends application {
 				_('Choose the month and employee, then open one working day. Check the date and hours. Save or Discard before changing filters. Reopen the day to verify the entry.')],
 			[_('Attendance Entry'), 'hrm/transactions/attendance.php', 'SA_ATTENDANCE',
 				_('Use this separate form only when the same hours apply to every date in the range. Check all selected rows before Save Attendance. Verify each day in Attendance Sheet.')],
+			[_('Attendance Import Sources'), 'hrm/manage/attendance_sources.php', 'SA_HRM_MANAGE_TIME_CONNECTOR',
+				_('Name each time clock or program that sends attendance files, with its limits and first day. Import/Export Attendance then offers it.')],
 			[_('Import/Export Attendance'), 'hrm/manage/import_attendance.php', 'SA_IMPORTATT',
 				_('Use Download Template for raw clock events. Ask HR to check any events held for review before retrying. Export Attendance downloads daily records in a different format.')],
 			[_('Attendance Report'), 'hrm/inquiry/attendance_inquiry.php', 'SA_ATTINQUIRY',
@@ -198,6 +205,10 @@ class HrmApp extends application {
 			$guide[2][] = [_('Compensation Payroll Handoff'), 'hrm/transactions/compensation_payroll_handoff.php', 'SA_HRM_EXECUTE_COMPENSATION_PAYROLL',
 				_('Confirm the award receipt and the pay period covering the effective date. Check the payroll relationship and mapping with Payroll. Sending an input requires payroll input permission as well.')];
 		}
+		$guide[2][] = [_('Self-Service Accounts'), 'hrm/manage/self_service_accounts.php', ['SA_EMPLOYEE', $this->either_access('SA_HRM_MANAGE_ESS_IDENTITY_LINK', 'SA_HRM_APPROVE_ESS_IDENTITY_LINK')],
+			_('One person asks to link a user account to an employee, another approves. Check that the account belongs to this person, because a link cannot be removed.')];
+		$guide[2][] = [_('Custom Fields'), 'hrm/manage/custom_field_definitions.php', ['SA_EMPLOYEE', $this->either_access('SA_HRM_MANAGE_TYPED_ATTRIBUTE_DEFINITION', 'SA_HRM_APPROVE_TYPED_ATTRIBUTE_DEFINITION')],
+			_('Draft a field with its type, allowed values and confidentiality. Another person publishes it before Employee Custom Fields offers it.')];
 		$guide[2][] = [_('Employee Custom Fields'), 'hrm/manage/typed_attribute_values.php', ['SA_EMPLOYEE', 'SA_HRM_VIEW_TYPED_ATTRIBUTE_VALUE'],
 			_('Confirm the subject type and ID with HR, then choose Show Values. Ask HR before saving. If a saved value cannot be shown, do not submit it again.')];
 		$guide[2][] = [_('Headcount'), 'hrm/inquiry/headcount.php', 'SA_HRMREPORTS',
@@ -341,6 +352,10 @@ class HrmApp extends application {
 		$this->add_lapp_function(2, _('&Training'),                 'hrm/manage/training.php?',                            'SA_HRSETTINGS',        MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
 
 		if ($people) {
+			$this->add_rapp_function(2, _('Self-Service Acco&unts'), 'hrm/manage/self_service_accounts.php?',
+				$this->access_with($this->either_access('SA_HRM_MANAGE_ESS_IDENTITY_LINK', 'SA_HRM_APPROVE_ESS_IDENTITY_LINK'), 'SA_HRM_VIEW_IDENTITY_DETAILS'), MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
+			$this->add_rapp_function(2, _('Custom Field&s'), 'hrm/manage/custom_field_definitions.php?',
+				$this->access_with($this->either_access('SA_HRM_MANAGE_TYPED_ATTRIBUTE_DEFINITION', 'SA_HRM_APPROVE_TYPED_ATTRIBUTE_DEFINITION'), 'SA_EMPLOYEE'), MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
 			$this->add_rapp_function(2, _('Employee Custom &Fields'),     'hrm/manage/typed_attribute_values.php?',                 'SA_HRM_VIEW_TYPED_ATTRIBUTE_VALUE', MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
 		}
 		$this->add_rapp_function(2, _('&Holiday Calendar'),         'hrm/manage/holidays.php?',                            'SA_HOLIDAY',           MENU_MAINTENANCE);
@@ -352,6 +367,7 @@ class HrmApp extends application {
 		$this->add_rapp_function(2, _('Statutory &Deductions'),     'hrm/manage/statutory_deductions.php?',                'SA_STATUTORY',         MENU_SETTINGS);
 		$this->add_rapp_function(2, _('L&oan Types'),               'hrm/manage/loan_types.php?',                          'SA_LOANTYPE',          MENU_SETTINGS, MENU_PROFILE_STANDARD);
 		$this->add_rapp_function(2, _('Import/Export &Employees'),  'hrm/manage/import_employees.php?',                    'SA_IMPORTEMP',         MENU_UPDATE, MENU_PROFILE_ADVANCED);
+		$this->add_rapp_function(2, _('Attendance Import &Sources'), 'hrm/manage/attendance_sources.php?', 'SA_HRM_MANAGE_TIME_CONNECTOR', MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
 		$this->add_rapp_function(2, _('Import/Export Atte&ndance'), 'hrm/manage/import_attendance.php?',                   'SA_IMPORTATT',         MENU_UPDATE, MENU_PROFILE_ADVANCED);
 		$this->add_rapp_function(2, _('HR Data &Check'),     'hrm/manage/migration_validation.php?',                'SA_HRSETTINGS',        MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
 		$this->add_rapp_function(2, _('Appraisa&ls'),               'hrm/manage/appraisals.php?',                          'SA_EMPLOYEE',          MENU_ENTRY, MENU_PROFILE_ADVANCED);

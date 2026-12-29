@@ -26,7 +26,7 @@ if (count($requested_routes) > 1) {
 	exit;
 }
 $page_security = $requested_routes ? reset($requested_routes)
-	: (($_SESSION['pay_items']->trans_type ?? null) == ST_BANKPAYMENT ? 'SA_PAYMENT' : 'SA_DEPOSIT');
+	: (\Notrinos\Core\SentDocument::type('pay_items') == ST_BANKPAYMENT ? 'SA_PAYMENT' : 'SA_DEPOSIT');
 enforce_declared_page_security($page_security);
 
 include_once($path_to_root.'/includes/date_functions.inc');
@@ -133,6 +133,9 @@ if (isset($_GET['UpdatedDep'])) {
 	hyperlink_params($_SERVER['PHP_SELF'], _('Enter A &Payment'), 'NewPayment=yes');
 	display_footer_exit();
 }
+
+\Notrinos\Core\SentDocument::stopWithoutDocument('pay_items', $page_security == 'SA_PAYMENT'
+	? array(_('Enter Another &Payment') => 'NewPayment=yes') : array(_('Enter Another &Deposit') => 'NewDeposit=yes'));
 
 //--------------------------------------------------------------------------------------------------
 
@@ -295,6 +298,10 @@ if (isset($_POST['Process']) && !check_trans()) {
 	// --- Approval workflow check (new entries only) ---
 	if ($new) {
 		$draft_data = collect_items_cart_data($_SESSION['pay_items']);
+		// The form keeps these three, the list of items only had them when the page was opened.
+		$draft_data['tran_date']        = $_POST['date_'];
+		$draft_data['reference']        = $_POST['ref'];
+		$draft_data['memo_']            = $_POST['memo_'];
 		$draft_data['bank_account']     = $_POST['bank_account'];
 		$draft_data['pay_type']         = $_POST['PayType'];
 		$draft_data['person_id']        = $_POST['person_id'];
@@ -304,6 +311,7 @@ if (isset($_POST['Process']) && !check_trans()) {
 		$approval_result = approval_check_before_save($trans_type, $draft_data, $amount, array(
 			'summary'  => sprintf(_('%s: %s'), ($trans_type == ST_BANKPAYMENT ? _('Bank Payment') : _('Bank Deposit')), $_POST['ref']),
 			'currency' => get_bank_account_currency(get_post('bank_account')),
+			'cart'     => 'pay_items',
 		));
 		if ($approval_result !== false && $approval_result['status'] === 'auto_approved') {
 			$trans_no = isset($approval_result['trans_no']) ? $approval_result['trans_no'] : 0;

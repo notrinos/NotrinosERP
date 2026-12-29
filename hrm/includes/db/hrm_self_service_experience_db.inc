@@ -180,6 +180,12 @@ function hrm_ess_002_submit_leave($leave_id,$from,$to,$half_day,$reason,$nonce,&
  }
  $payload=array('leave_id'=>(int)$leave_id,'from'=>$from,'to'=>$to,'days'=>$days,'half_day'=>$half_day,'reason'=>$reason);$m=hrm_ess_002_receipt_material('leave',$c,$payload,$nonce);if($m===false){$error='leave_idempotency_invalid';return false;}
  begin_transaction();$replay=hrm_ess_002_receipt_replay($m,$error);if($replay===false){cancel_transaction();return false;}if(is_array($replay)){commit_transaction();return $replay;}if(!hrm_ess_002_consume_action_nonce('leave',$nonce)){cancel_transaction();$error='leave_request_unauthorized_or_replayed';return false;}
+ $overlap=get_overlapping_leave_request($c['employee_id'],$from,$to,$half_day);
+ if($overlap){
+   cancel_transaction();
+   $error='leave_overlap:'.leave_overlap_message($overlap);
+   return false;
+ }
  $request_id=add_leave_request($c['employee_id'],(int)$leave_id,sql2date($from),sql2date($to),$days,$half_day,$reason);
  $le=null;
  if($request_id<=0||hrm_lve_001_reserve_request($request_id,$le)===false){

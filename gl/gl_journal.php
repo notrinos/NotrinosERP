@@ -100,6 +100,7 @@ elseif (isset($_GET['ModifyGL'])) {
 	}
 	create_cart($_GET['trans_type'], $_GET['trans_no']);
 }
+\Notrinos\Core\SentDocument::stopWithoutDocument('journal_items', array(_('Enter &New Journal Entry') => 'NewJournal=Yes'));
 
 function create_cart($type=0, $trans_no=0) {
 	global $Refs;
@@ -326,6 +327,7 @@ if (isset($_POST['Process'])) {
 		$approval_result = approval_check_before_save(ST_JOURNAL, $draft_data, $amount, array(
 			'summary'  => sprintf(_('Journal Entry: %s'), $cart->reference),
 			'currency' => $cart->currency,
+			'cart'     => 'journal_items',
 		));
 		if ($approval_result !== false && $approval_result['status'] === 'auto_approved') {
 			$trans_no = isset($approval_result['trans_no']) ? $approval_result['trans_no'] : 0;

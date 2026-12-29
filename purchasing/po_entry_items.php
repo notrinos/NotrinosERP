@@ -31,7 +31,7 @@ if (isset($_SESSION['PO']) && (!is_object($_SESSION['PO'])
 	display_footer_exit();
 }
 
-set_page_security( @$_SESSION['PO']->trans_type,
+set_page_security( \Notrinos\Core\SentDocument::type('PO'),
 	array(	ST_PURCHORDER => 'SA_PURCHASEORDER',
 			ST_SUPPRECEIVE => 'SA_GRN',
 			ST_SUPPINVOICE => 'SA_SUPPLIERINVOICE'),
@@ -93,7 +93,7 @@ $help_type = match (true) {
 	isset($_GET['AddedID']) => ST_PURCHORDER,
 	isset($_GET['AddedGRN']) => ST_SUPPRECEIVE,
 	isset($_GET['AddedPI']) => ST_SUPPINVOICE,
-	default => $_SESSION['PO']->trans_type ?? null,
+	default => \Notrinos\Core\SentDocument::type('PO'),
 };
 if ($help_type == ST_PURCHORDER) {
 	$editing = isset($_GET['AddedID']) ? isset($_GET['Updated']) : !empty($_SESSION['PO']->order_no);
@@ -192,6 +192,10 @@ elseif (isset($_GET['AddedPI'])) {
 	
 	display_footer_exit();	
 }
+
+$new_documents = array(ST_PURCHORDER => array(_('Enter &Another Purchase Order') => 'NewOrder=yes'), ST_SUPPRECEIVE => array(_('Enter &Another GRN') => 'NewGRN=Yes'),
+	ST_SUPPINVOICE => \Notrinos\Core\SentDocument::isFixedAsset('PO') ? array(_('Enter &Another Direct Invoice') => 'NewInvoice=Yes&FixedAsset=1') : array(_('Enter &Another Direct Invoice') => 'NewInvoice=Yes'));
+\Notrinos\Core\SentDocument::stopWithoutDocument('PO', $new_documents[\Notrinos\Core\SentDocument::type('PO')] ?? array());
 
 if ($_SESSION['PO']->fixed_asset)
 	check_db_has_purchasable_fixed_assets(_('There are no purchasable fixed assets defined in the system.'));
@@ -617,7 +621,9 @@ function handle_commit_order() {
 			));
 			if ($result === false) return;
 			if ($result['status'] === 'pending') {
-				// The normal AJAX submission refreshes the notification, not the page body.
+				// The document is closed and its filled form goes away, so a second press cannot send it again.
+				\Notrinos\Core\SentDocument::close('PO', $result['draft_id']);
+				$GLOBALS['Ajax']->activate('_page_body');
 				$notice = sprintf(_('Transaction has been submitted for approval. Draft #%d, Reference: %s'),
 					$result['draft_id'], html_specials_encode($result['reference']));
 				if ($_SESSION['wa_current_user']->can_access('SA_APPROVALDASHBOARD'))

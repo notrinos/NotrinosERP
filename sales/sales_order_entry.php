@@ -617,6 +617,37 @@ function waiting_document_has_its_goods($cart) {
 	return false;
 }
 
+/**
+ * Post a new sales order or send it for approval, and leave the page.
+ *
+ * @param object $cart Open document
+ * @return bool True when the order was refused. The page then shows the reason and keeps the entry. False for another document
+ */
+function new_sales_order_is_refused($cart) {
+	global $path_to_root;
+
+	if ($cart->trans_no != 0 || $cart->trans_type != ST_SALESORDER)
+		return false;
+	// A refusal takes back what the submission stored, so it works on a copy.
+	$copy = clone $cart;
+	foreach ($cart->line_items as $line_no => $line)
+		$copy->line_items[$line_no] = clone $line;
+	$result = submit_native_sales_order($copy);
+	if (!$result) {
+		display_error(native_sales_order_refusal() ?: _('The current company, order source or approval could not be verified. No order was saved. Reopen this document and review its source before retrying.'));
+		return true;
+	}
+	if ($result['status'] === 'pending') {
+		display_notification_centered(_('Sales order submitted for approval.'));
+		hyperlink_no_params($path_to_root.'/admin/approval_view_draft.php?draft_id='.(int)$result['draft_id'], _('Review Sales order draft'));
+		processing_end();
+		display_footer_exit();
+	}
+	new_doc_date($cart->document_date);
+	processing_end();
+	meta_forward($_SERVER['PHP_SELF'], 'AddedID='.(int)$result['trans_no']);
+}
+
 //-----------------------------------------------------------------------------
 
 if (isset($_POST['update'])) {
@@ -624,28 +655,12 @@ if (isset($_POST['update'])) {
 	$Ajax->activate('items_table');
 }
 
-if (isset($_POST['ProcessOrder']) && can_process() && waiting_document_has_its_goods($_SESSION['Items'])) {
+// Ordinary new orders retain native pricing and use the current shared policy.
+if (isset($_POST['ProcessOrder']) && can_process() && waiting_document_has_its_goods($_SESSION['Items']) && !new_sales_order_is_refused($_SESSION['Items'])) {
 
 	$modified = ($_SESSION['Items']->trans_no != 0);
 	$so_type = $_SESSION['Items']->so_type;
 	$trans_type = $_SESSION['Items']->trans_type;
-
-    // Ordinary new orders retain native pricing and use the current shared policy.
-    if(!$modified && $trans_type==ST_SALESORDER) {
-        $approval_result=submit_native_sales_order($_SESSION['Items']);
-        if(!$approval_result) {
-            display_error(_('The current company, order source or approval could not be verified. No order was saved. Reopen this document and review its source before retrying.'));
-            display_footer_exit();
-        }
-        if($approval_result['status']==='pending') {
-            display_notification_centered(_('Sales order submitted for approval.'));
-            hyperlink_no_params($path_to_root.'/admin/approval_view_draft.php?draft_id='.(int)$approval_result['draft_id'],_('Review Sales order draft'));
-            processing_end();
-            display_footer_exit();
-        }
-        new_doc_date($_SESSION['Items']->document_date);processing_end();
-        meta_forward($_SERVER['PHP_SELF'],'AddedID='.(int)$approval_result['trans_no']);
-    }
 
 	// --- Approval workflow check (new quotations, direct deliveries and direct invoices only) ---
 	$direct_invoice = $trans_type == ST_SALESINVOICE;

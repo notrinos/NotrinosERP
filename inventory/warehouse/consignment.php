@@ -202,7 +202,14 @@ if (isset($_POST['CONSUME_CONSIGNMENT'])) {
 	}
 
 	if ($input_error == 0) {
-		$result = consume_consignment_stock(
+		// The supplier invoice of a consumption waits like every other one. The page ends then.
+		$approval = \Notrinos\Warehouse\WaitingConsignment::sendConsumption($consume_id, $consume_qty, $consume_date, get_post('consume_memo'));
+		if ($approval && $approval['status'] === 'auto_approved') {
+			display_notification(sprintf(_('The consumption was posted with AP Invoice #%s.'), $approval['trans_no']));
+			unset($_POST['consume_consignment_id'], $_POST['consume_qty'], $_POST['consume_memo']);
+			$Ajax->activate('_page_body');
+		}
+		$result = $approval ? false : consume_consignment_stock(
 			$consume_id,
 			$consume_qty,
 			$consume_date,
@@ -399,13 +406,17 @@ if (isset($_POST['GENERATE_INVOICE'])) {
 	}
 
 	if ($input_error == 0) {
-		$inv_result = generate_consignment_invoice(
+		$approval = \Notrinos\Warehouse\WaitingConsignment::sendCollectedInvoice($invoice_supplier_id, $invoice_from_date, $invoice_to_date);
+		$inv_result = $approval ? false : generate_consignment_invoice(
 			$invoice_supplier_id,
 			$invoice_from_date,
 			$invoice_to_date
 		);
 
-		if ($inv_result) {
+		if ($approval) {
+			if ($approval['status'] === 'auto_approved')
+				display_notification(sprintf(_('The consumption was billed with AP Invoice #%s.'), $approval['trans_no']));
+		} elseif ($inv_result) {
 			display_notification(sprintf(
 				_('Consignment invoice #%s created for %s — %s lines, total %s'),
 				$inv_result['trans_no'],

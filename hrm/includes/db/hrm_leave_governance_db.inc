@@ -523,6 +523,50 @@ function hrm_lve_001_request_segments(array $request,array $scope,&$error=null){
 		'schedule_sha256'=>$schedule['schedule_sha256']);
 }
 
+/**
+ * Find leave of an employee that shares a day with a period. Rejected and cancelled requests do not count, and the two
+ * halves of one day do not share it.
+ *
+ * Call it inside a transaction. The employee stays locked until its end, so that two users who enter leave of the same
+ * employee in the same moment come one after the other.
+ *
+ * @param string $employee_id
+ * @param string $from Year-month-day
+ * @param string $to Year-month-day
+ * @param int $half_day 0 = full days, 1 = first half, 2 = second half
+ * @param int $except_request_id Request that is entered or approved now
+ * @param array $statuses Status of the leave that counts
+ * @return array|false
+ */
+function get_overlapping_leave_request($employee_id, $from, $to, $half_day=0, $except_request_id=0, $statuses=array(0, 1)) {
+    db_query("SELECT employee_number FROM ".TB_PREF."employees WHERE employee_id = ".db_escape($employee_id)." FOR UPDATE", 'could not lock employee for leave');
+    $result = db_query("SELECT request_id, from_date, to_date, half_day, status FROM ".TB_PREF."leave_requests
+        WHERE employee_id = ".db_escape($employee_id)."
+            AND from_date <= ".db_escape($to)." AND to_date >= ".db_escape($from)."
+            AND status IN (".implode(',', array_map('intval', $statuses)).")
+            AND request_id <> ".(int)$except_request_id
+        .((int)$half_day > 0 ? " AND half_day IN (0, ".(int)$half_day.")" : '')."
+        ORDER BY from_date, request_id LIMIT 1 LOCK IN SHARE MODE", 'could not check other leave requests');
+
+    return db_fetch($result);
+}
+
+/**
+ * Say which other leave takes the same days.
+ *
+ * @param array $request Row of get_overlapping_leave_request()
+ * @return string
+ */
+function leave_overlap_message($request) {
+    $period = $request['from_date'] === $request['to_date'] ? sql2date($request['from_date'])
+        : sprintf(_('%s to %s'), sql2date($request['from_date']), sql2date($request['to_date']));
+
+    return sprintf((int)$request['status'] === 1
+        ? _('The employee already has approved leave on these days: request #%d, %s. Choose other days.')
+        : _('The employee already has leave on these days that waits for approval: request #%d, %s. Choose other days, or cancel that request first.'),
+        $request['request_id'], $period);
+}
+
 /** Reserve the days of a pending request: HR for every employee, and an employee with self-service for the own request. */
 function hrm_lve_001_reserve_request($request_id,&$error=null){
  $error=null;
@@ -556,6 +600,12 @@ function hrm_lve_001_reserve_request($request_id,&$error=null){
    $old=db_fetch_assoc($q);
    commit_transaction();
    return $old;
+ }
+ $overlap=get_overlapping_leave_request($req['employee_id'],$req['from_date'],$req['to_date'],(int)$req['half_day'],(int)$request_id);
+ if($overlap){
+   cancel_transaction();
+   $error=leave_overlap_message($overlap);
+   return false;
  }
  $scope=hrm_lve_001_resolve_employee_scope($req['employee_id'],$req['from_date'],true,$error);if($scope===false){cancel_transaction();return false;}$parts=hrm_lve_001_request_segments($req,$scope,$error);if($parts===false){cancel_transaction();return false;}
  /* Aggregate every segment by entitlement before any reservation to prevent multi-day aggregate over-reservation. */
@@ -648,7 +698,13 @@ function hrm_lve_001_release_request_if_reserved($request_id,$reason='terminal_r
 	return true;
 }
 function hrm_lve_001_approve_request($request_id,$draft_id,$approved_by,&$error=null){
- $error=null;$actor=current_user_id_or_zero();if($actor<=0||!current_user_has_access('SA_HRM_EXECUTE_LEAVE_LEDGER')){$error='access_denied';return false;}$receipt=hrm_lve_001_request_receipt($request_id);if(!$receipt){$error='request_receipt_missing';return false;}if(hrm_lve_001_assert_request_unchanged($receipt,$error)===false)return false;
+ $error=null;$actor=current_user_id_or_zero();if($actor<=0||!current_user_has_access('SA_HRM_EXECUTE_LEAVE_LEDGER')){$error='access_denied';return false;}$receipt=hrm_lve_001_request_receipt($request_id);if(!$receipt){$error='request_receipt_missing';return false;}$req=hrm_lve_001_assert_request_unchanged($receipt,$error);if($req===false)return false;
+ // Two requests for the same day can still wait from before they were refused on entry.
+ $overlap=get_overlapping_leave_request($req['employee_id'],$req['from_date'],$req['to_date'],(int)$req['half_day'],(int)$request_id,array(1));
+ if($overlap){
+   $error=leave_overlap_message($overlap);
+   return false;
+ }
  $actor_worker=function_exists('hrm_tim_001_actor_worker_id')?hrm_tim_001_actor_worker_id():false;if($actor_worker!==false&&(int)$actor_worker===(int)$receipt['worker_id']){$error='self_approval_denied';return false;}
  $q=db_query('SELECT m.*,e.entitlement_units,e.cycle_start,e.cycle_end,e.schedule_sha256,e.command_key,e.entitlement_sha256,p.* FROM '
    .TB_PREF.'hrm_leave_movements m INNER JOIN '.TB_PREF.'hrm_leave_entitlements e ON e.entitlement_id=m.entitlement_id INNER JOIN '

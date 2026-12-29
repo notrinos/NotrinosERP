@@ -55,6 +55,7 @@ function notify_approval_level_approvers($draft_id, $workflow_id, $level,
  * hold the authority of an approver through a standing delegation. The detailed result lets
  * the transaction owner distinguish an empty recipient set from a persistence
  * failure without changing the legacy integer-returning wrapper above.
+ * The submitter does not count, unless the workflow and the document type allow self approval.
  *
  * This helper does not begin, commit, or roll back a transaction. Callers that
  * require atomic draft/notification persistence must own that boundary.
@@ -87,9 +88,11 @@ function create_approval_level_notifications($draft_id, $workflow_id, $level,
 	$draft = get_approval_draft($draft_id);
 	if ($draft)
 		$recipients = array_merge($recipients, get_approval_delegates_of_roles($draft, $roles, $lock_policy));
+	$config = $draft && class_exists('ApprovalWorkflow') ? ApprovalWorkflow::getTypeConfig((int)$draft['trans_type']) : null;
+	$maker = $draft && (empty($draft['allow_self_approve']) || !empty($config['independent_approval'])) ? (int)$draft['submitted_by'] : 0;
 
 	foreach (array_unique($recipients) as $user_id) {
-		if ($user_id <= 0)
+		if ($user_id <= 0 || $user_id === $maker)
 			continue;
 
 		$notification_id = add_approval_notification(

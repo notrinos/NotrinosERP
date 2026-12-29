@@ -39,7 +39,7 @@ final class ApprovalGuidance
 	public static function submissionFailure($status, $trans_type)
 	{
 		if ($status === 'no_approvers')
-			return sprintf(_('Nothing was saved or sent. No active user can approve it. Check the levels and roles for %s in Approval Rules, and that a user with this role is active.'),
+			return sprintf(_('Nothing was saved or sent. No active user can approve it, and the person who sends it cannot do that. Check the levels and roles for %s in Approval Rules, and that another user with this role is active.'),
 				self::documentName($trans_type));
 		return sprintf(_('Nothing was saved or sent for approval. Check the entry and the approval rule for %s, and try again.'), self::documentName($trans_type));
 	}

@@ -1,6 +1,7 @@
 <?php
 /** HRM-FND-007 immutable Typed Attribute definition lifecycle maker-request writer. */
 require_once(__DIR__.'/../../../includes/value_helpers.inc');
+require_once(__DIR__.'/../../../includes/db/json_sql.inc');
 if (!function_exists('hrm_typed_attribute_definition_lifecycle_canonical_command'))
     include_once($path_to_root.'/hrm/includes/db/typed_attribute_definition_lifecycle_command_db.inc');
 if (!function_exists('hrm_person_worker_actor_id'))
@@ -72,7 +73,7 @@ function hrm_typed_attribute_definition_lifecycle_request($input)
         $sql='INSERT INTO '.TB_PREF.'hrm_attribute_definition_versions (definition_id,version_no,predecessor_id,value_type,allowed_subject,sensitivity,owner_scope,validation_json,definition_status,effective_from,effective_to,created_by) VALUES ('
             .(int)$definition_id.','.(int)$version_no.','.(int)$command['definition_version_id'].','.db_escape($target['value_type'])
               .','.db_escape($target['allowed_subject']).','.db_escape($target['sensitivity']).','.db_escape($target['owner_scope'])
-              .','.db_escape($target['validation_json']).','.db_escape($pending).','.db_escape($command['effective_from'])
+              .','.db_escape_json($target['validation_json']).','.db_escape($pending).','.db_escape($command['effective_from'])
               .','.($target['effective_to']===null?'NULL':db_escape($target['effective_to'])).','.(int)$maker_id.')';
         $ok=db_query($sql,'could not append Typed Attribute lifecycle request')!==false;
         if($ok){$return_id=(int)db_insert_id();$receipt=append_domain_audit_event(array(

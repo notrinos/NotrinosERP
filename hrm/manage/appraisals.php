@@ -179,7 +179,8 @@ if (isset($_POST['add_appraisal'])) {
                 display_notification(_('Appraisal has been automatically approved by the core approval policy.'));
             } else {
                 cancel_transaction();
-                display_error(_('Appraisal approval returned an unexpected result. No appraisal was created.'));
+                display_error(_('No appraisal was created.').' '.(\Notrinos\Core\ApprovalGuidance::submissionRefusal(ST_EMPLOYEE_APPRAISAL)
+                    ?: \Notrinos\Core\ApprovalGuidance::submissionFailure($approval_result['status'] ?? '', ST_EMPLOYEE_APPRAISAL)));
             }
         }
     }

@@ -213,6 +213,36 @@ function supplier_invoice_approved_intent($invoice) {
 	return $state;
 }
 
+/**
+ * Compare a supplier invoice with its orders and receipts before it is posted or sent for approval. Differences are shown
+ * on the page, and get_last_purch_match_result() keeps the result.
+ *
+ * @param object $supp_trans Supplier invoice
+ * @param bool $for_approval A difference that asks for an approval is accepted, because the invoice goes to an approver
+ * @return bool False when the invoice cannot go on
+ */
+function supplier_invoice_matching_accepted($supp_trans, $for_approval = false) {
+	$match = perform_3way_match((int)$supp_trans->trans_type, (int)$supp_trans->trans_no, (int)$supp_trans->supplier_id, $supp_trans, 0);
+	if (function_exists('set_last_purch_match_result'))
+		set_last_purch_match_result($match);
+
+	if (!$match['bill_control_allowed']) {
+		display_error($match['bill_control_reason']);
+		return false;
+	}
+	if ($match['should_block']) {
+		display_error(_('Invoice cannot be posted because matching exceptions exceed configured tolerances.'));
+		foreach ($match['exceptions'] as $exception)
+			display_error($exception['message']);
+		return false;
+	}
+	if ($match['requires_approval'] && !$for_approval)
+		return false;
+	foreach ($match['warning_messages'] as $warning_message)
+		display_warning($warning_message);
+	return true;
+}
+
 function add_supp_invoice(&$supp_trans, $options = array()) {
 	global $Refs;
 	$preserve_approved_intent = !empty($options['preserve_approved_intent']);
@@ -220,39 +250,9 @@ function add_supp_invoice(&$supp_trans, $options = array()) {
 
 	$skip_matching = isset($options['skip_matching']) && $options['skip_matching'];
 
-	if ((int)$supp_trans->trans_type == ST_SUPPINVOICE && !$skip_matching && function_exists('perform_3way_match')) {
-		$pre_match_result = perform_3way_match(
-			(int)$supp_trans->trans_type,
-			(int)$supp_trans->trans_no,
-			(int)$supp_trans->supplier_id,
-			$supp_trans,
-			0
-		);
-		if (function_exists('set_last_purch_match_result'))
-			set_last_purch_match_result($pre_match_result);
-
-		if (!$pre_match_result['bill_control_allowed']) {
-			display_error($pre_match_result['bill_control_reason']);
-			return false;
-		}
-
-		if ($pre_match_result['should_block']) {
-			display_error(_('Invoice cannot be posted because matching exceptions exceed configured tolerances.'));
-			if (!empty($pre_match_result['exceptions'])) {
-				foreach ($pre_match_result['exceptions'] as $exception)
-					display_error($exception['message']);
-			}
-			return false;
-		}
-
-		if ($pre_match_result['requires_approval'])
-			return false;
-
-		if (!empty($pre_match_result['warning_messages'])) {
-			foreach ($pre_match_result['warning_messages'] as $warning_message)
-				display_warning($warning_message);
-		}
-	}
+	if ((int)$supp_trans->trans_type == ST_SUPPINVOICE && !$skip_matching && function_exists('perform_3way_match')
+		&& !supplier_invoice_matching_accepted($supp_trans))
+		return false;
 
 	$trans_no = $supp_trans->trans_no;
 	if ($preserve_approved_intent && supplier_invoice_approved_intent($supp_trans) !== $approved_intent)
@@ -565,7 +565,7 @@ function add_supp_invoice(&$supp_trans, $options = array()) {
 	$supp_trans->trans_no = $invoice_id;
 
 	$native_effects = $preserve_approved_intent ? direct_purchase_native_effect_state($trans_type, $invoice_id, $effect_context) : null;
-	if ((int)$trans_type == ST_SUPPINVOICE && !$skip_matching && function_exists('perform_3way_match')) {
+	if ((int)$trans_type == ST_SUPPINVOICE && (!$skip_matching || !empty($options['record_matching'])) && function_exists('perform_3way_match')) {
 		$post_match_result = perform_3way_match(
 			(int)$trans_type,
 			(int)$invoice_id,
