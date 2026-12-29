@@ -62,7 +62,9 @@ foreach ($suggestions as $suggestion) {
 	$current_stock = isset($suggestion['current_qty']) ? (float)$suggestion['current_qty'] : 0;
 	$projected = $current_stock + $suggestion['incoming_qty'] - $suggestion['outgoing_qty'];
 	$risk_level = get_reorder_risk_level($projected, $threshold);
-	if ($suggestion['rule_type'] === 'min_max' && $projected == $threshold && $threshold > 0)
+	// Exactly at the threshold with nothing to order: the minimum is met, or the goods on their way reach the reorder point.
+	if (in_array($suggestion['rule_type'], array('min_max', 'reorder_point'), true) && !$suggestion['suggested_qty']
+		&& $projected == $threshold && $threshold > 0)
 		$risk_level = 'near';
 
 	$suggestion['risk_level'] = $risk_level;

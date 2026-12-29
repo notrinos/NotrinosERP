@@ -126,7 +126,6 @@ if ($selected_id != '' && $Mode == 'Edit') {
     $_POST['account_code'] = $myrow['account_code'];
     $_POST['interest_account'] = $myrow['interest_account'];
     $_POST['inactive'] = $myrow['inactive'];
-    hidden('selected_id', $selected_id);
 }
 
 text_row_ex(_('Loan Type Name:'), 'loan_type_name', 40, 100);
@@ -140,6 +139,8 @@ gl_all_accounts_list_row(_('Interest Account:'), 'interest_account', null, true,
 check_row(_('Inactive:'), 'inactive');
 
 end_table(1);
+if ($selected_id != '')
+    hidden('selected_id', $selected_id); // Also after a refusal, so that the correction changes the same record.
 submit_add_or_update_center($selected_id == '', '', 'both');
 end_form();
 

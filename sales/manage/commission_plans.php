@@ -267,7 +267,6 @@ if ($tab == 0) {
         $_POST['date_start'] = $myrow['date_start'] ? sql2date($myrow['date_start']) : '';
         $_POST['date_end'] = $myrow['date_end'] ? sql2date($myrow['date_end']) : '';
         $_POST['inactive'] = $myrow['inactive'];
-        hidden('selected_id', $selected_id);
     }
 
     text_row_ex(_('Plan Name:'), 'plan_name', 50);
@@ -302,6 +301,8 @@ if ($tab == 0) {
     }
 
     end_table(1);
+    if ($selected_id != -1)
+        hidden('selected_id', $selected_id); // Also after a refusal, so that the correction changes the same record.
     submit_add_or_update_center($selected_id == -1, '', 'both');
     end_form();
 }
@@ -345,7 +346,6 @@ if ($tab == 1) {
             $_POST['commission_rate'] = percent_format($myrow_tier['commission_rate']);
             $_POST['fixed_bonus'] = price_format($myrow_tier['fixed_bonus']);
             $_POST['sort_order'] = $myrow_tier['sort_order'];
-            hidden('selected_id', $selected_id);
         }
 
         amount_row(_('Threshold From:'), 'threshold_from', price_format(0));
@@ -354,6 +354,8 @@ if ($tab == 1) {
         amount_row(_('Fixed Bonus:'), 'fixed_bonus', price_format(0));
         text_row_ex(_('Sort Order:'), 'sort_order', 5, 5, get_post('sort_order', '0'));
         end_table(1);
+        if ($selected_id != -1)
+            hidden('selected_id', $selected_id); // Also after a refusal, so that the correction changes the same record.
         submit_add_or_update_center($selected_id == -1, '', 'both');
     } else {
         display_note(_('Select a commission plan from the Plans tab before managing tiers.'));
@@ -397,7 +399,6 @@ if ($tab == 2) {
             $_POST['assign_date_start'] = $assignment_row['date_start'] ? sql2date($assignment_row['date_start']) : '';
             $_POST['assign_date_end'] = $assignment_row['date_end'] ? sql2date($assignment_row['date_end']) : '';
             $_POST['assign_target'] = price_format($assignment_row['target_amount']);
-            hidden('selected_id', $selected_id);
         }
     }
 
@@ -422,6 +423,8 @@ if ($tab == 2) {
     date_row(_('End Date:'), 'assign_date_end', '', true);
     amount_row(_('Target Amount:'), 'assign_target', price_format(0));
     end_table(1);
+    if ($selected_id != -1)
+        hidden('selected_id', $selected_id); // Also after a refusal, so that the correction changes the same record.
     submit_add_or_update_center($selected_id == -1, '', 'both');
     end_form();
 }

@@ -101,7 +101,6 @@ if ($selected_id != '' && $Mode == 'Edit') {
     $_POST['recurring'] = (int)$myrow['recurring'];
     $_POST['is_paid'] = (int)$myrow['is_paid'];
     $_POST['description'] = $myrow['description'];
-    hidden('selected_id', $selected_id);
 }
 
 text_row_ex(_('Holiday Name:'), 'holiday_name', 50, 100);
@@ -111,6 +110,8 @@ check_row(_('Recurring yearly:'), 'recurring');
 check_row(_('Paid holiday:'), 'is_paid');
 textarea_row(_('Description:'), 'description', null, 50, 3);
 end_table(1);
+if ($selected_id != '')
+    hidden('selected_id', $selected_id); // Also after a refusal, so that the correction changes the same record.
 submit_add_or_update_center($selected_id == '', '', 'both');
 
 end_form();

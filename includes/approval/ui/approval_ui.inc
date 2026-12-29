@@ -92,7 +92,9 @@ function approval_check_before_save($trans_type, $draft_data, $amount = 0, $cont
 	}
 
 	// Unexpected status — treat as error
-	display_error(sprintf(_('Approval submission failed: %s'), $result['status']));
+	global $path_to_root;
+	require_once $path_to_root.'/src/Core/ApprovalGuidance.php';
+	display_error(!empty($result['message']) ? $result['message'] : \Notrinos\Core\ApprovalGuidance::submissionFailure($result['status'], $trans_type));
 	return $result;
 }
 

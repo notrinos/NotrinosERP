@@ -153,7 +153,6 @@ if ($selected_id != '' && $Mode == 'Edit') {
     $_POST['effective_from'] = sql2date($myrow['effective_from']);
     $_POST['effective_to'] = empty($myrow['effective_to']) ? '' : sql2date($myrow['effective_to']);
     $_POST['inactive'] = (int)$myrow['inactive'];
-    hidden('selected_id', $selected_id);
 }
 
 text_row_ex(_('Name:'), 'statutory_name', 40, 100);
@@ -174,6 +173,8 @@ date_row(_('Effective To:'), 'effective_to', null, null, 0, 0, 1001); // 1001: a
 check_row(_('Inactive:'), 'inactive');
 
 end_outer_table(1);
+if ($selected_id != '')
+    hidden('selected_id', $selected_id); // Also after a refusal, so that the correction changes the same record.
 submit_add_or_update_center($selected_id == '', '', 'both');
 end_form();
 

@@ -411,16 +411,19 @@ function get_sales_commission_draft_amount($draft_data)
 function render_sales_draft($draft_data)
 {
 	$html = '<table class="tablestyle" width="100%">';
-	$html .= '<tr><th>' . _('Customer') . '</th><td>' . htmlspecialchars(isset($draft_data['customer_name']) ? $draft_data['customer_name'] : $draft_data['customer_id']) . '</td>';
-	$html .= '<th>' . _('Reference') . '</th><td>' . htmlspecialchars($draft_data['reference']) . '</td></tr>';
-	$html .= '<tr><th>' . _('Date') . '</th><td>' . htmlspecialchars($draft_data['document_date']) . '</td>';
-	$html .= '<th>' . _('Due Date') . '</th><td>' . htmlspecialchars(isset($draft_data['due_date']) ? $draft_data['due_date'] : '') . '</td></tr>';
+	$html .= '<tr><th>' . _('Customer') . '</th><td>' . \Notrinos\Core\WaitingDocument::text(isset($draft_data['customer_name']) ? $draft_data['customer_name'] : $draft_data['customer_id']) . '</td>';
+	$html .= '<th>' . _('Reference') . '</th><td>' . \Notrinos\Core\WaitingDocument::text($draft_data['reference']) . '</td></tr>';
+	$html .= '<tr><th>' . _('Date') . '</th><td>' . \Notrinos\Core\WaitingDocument::text($draft_data['document_date']) . '</td>';
+	$html .= '<th>' . _('Due Date') . '</th><td>' . \Notrinos\Core\WaitingDocument::text(isset($draft_data['due_date']) ? $draft_data['due_date'] : '') . '</td></tr>';
+
+	if (isset($draft_data['cust_ref']) && trim((string)$draft_data['cust_ref']) !== '')
+		$html .= '<tr><th>' . _('Customer Reference') . '</th><td colspan="3">' . \Notrinos\Core\WaitingDocument::text($draft_data['cust_ref']) . '</td></tr>';
 
 	if (!empty($draft_data['deliver_to']))
-		$html .= '<tr><th>' . _('Deliver To') . '</th><td colspan="3">' . htmlspecialchars($draft_data['deliver_to']) . '</td></tr>';
+		$html .= '<tr><th>' . _('Deliver To') . '</th><td colspan="3">' . \Notrinos\Core\WaitingDocument::text($draft_data['deliver_to']) . '</td></tr>';
 
 	if (!empty($draft_data['Comments']))
-		$html .= '<tr><th>' . _('Comments') . '</th><td colspan="3">' . htmlspecialchars($draft_data['Comments']) . '</td></tr>';
+		$html .= '<tr><th>' . _('Comments') . '</th><td colspan="3">' . \Notrinos\Core\WaitingDocument::text($draft_data['Comments']) . '</td></tr>';
 
 	$html .= '</table>';
 
@@ -438,8 +441,8 @@ function render_sales_draft($draft_data)
 			$line_total = round($qty * $price * (1 - $discount), 2);
 			$grand_total += $line_total;
 
-			$html .= '<tr><td>' . htmlspecialchars($line['stock_id']) . '</td>';
-			$html .= '<td>' . htmlspecialchars(isset($line['item_description']) ? $line['item_description'] : '')
+			$html .= '<tr><td>' . \Notrinos\Core\WaitingDocument::text($line['stock_id']) . '</td>';
+			$html .= '<td>' . \Notrinos\Core\WaitingDocument::text(isset($line['item_description']) ? $line['item_description'] : '')
 				. \Notrinos\Warehouse\TypedTracking::summary($line) . '</td>';
 			$html .= '<td align="right">' . number_format($qty, 2) . '</td>';
 			$html .= '<td align="right">' . number_format($price, 2) . '</td>';

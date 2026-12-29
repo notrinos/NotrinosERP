@@ -788,7 +788,7 @@ function po_item_controls(&$order, &$rowcounter, $line_no=-1) {
 		hidden('qty', 1);
 	}
 	else
-		qty_cells(null, 'qty', null, null, null, $dec, _('Quantity'));
+		qty_cells(null, 'qty', null, null, null, $dec, _('Quantity'), \Notrinos\Inventory\WholeUnits::limited($_POST['stock_id']));
 
 	if (!$new)
 		qty_cell($qty_rcvd, false, $dec);

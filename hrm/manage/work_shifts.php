@@ -104,7 +104,6 @@ if ($selected_id != '' && $Mode == 'Edit') {
     $_POST['break_duration'] = qty_format($myrow['break_duration']);
     $_POST['work_hours'] = qty_format($myrow['work_hours']);
     $_POST['is_night_shift'] = (int)$myrow['is_night_shift'];
-    hidden('selected_id', $selected_id);
 }
 
 text_row_ex(_('Shift Name:'), 'shift_name', 40, 60);
@@ -114,6 +113,8 @@ small_amount_row(_('Break Duration (minutes):'), 'break_duration');
 amount_row(_('Work Hours:'), 'work_hours');
 check_row(_('Night shift:'), 'is_night_shift');
 end_table(1);
+if ($selected_id != '')
+    hidden('selected_id', $selected_id); // Also after a refusal, so that the correction changes the same record.
 submit_add_or_update_center($selected_id == '', '', 'both');
 
 end_form();

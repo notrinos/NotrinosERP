@@ -146,6 +146,17 @@ final class WaitingDocument
 	}
 
 	/**
+	 * Text for the approver. What came from a form is encoded already, so it is not encoded a second time.
+	 *
+	 * @param mixed $value Name, note or other text
+	 * @return string HTML
+	 */
+	public static function text($value)
+	{
+		return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8', false);
+	}
+
+	/**
 	 * Facts of the document for the approver, without the empty ones.
 	 *
 	 * @param array $fields Pairs of label and plain text

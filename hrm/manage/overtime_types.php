@@ -80,7 +80,6 @@ if ($selected_id != '' && $Mode == 'Edit') {
     $_POST['overtime_name'] = $myrow['overtime_name'];
     $_POST['pay_rate'] = qty_format($myrow['pay_rate']);
     $_POST['inactive'] = $myrow['inactive'];
-    hidden('selected_id', $selected_id);
 }
 
 text_row_ex(_('Overtime Type Name:'), 'overtime_name', 40, 100);
@@ -88,6 +87,8 @@ amount_row(_('Pay Rate Multiplier:'), 'pay_rate');
 check_row(_('Inactive:'), 'inactive');
 
 end_table(1);
+if ($selected_id != '')
+    hidden('selected_id', $selected_id); // Also after a refusal, so that the correction changes the same record.
 submit_add_or_update_center($selected_id == '', '', 'both');
 end_form();
 

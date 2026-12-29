@@ -1002,7 +1002,7 @@ function percent_row($label, $name, $init=null) {
 	small_amount_row($label, $name, $_POST[$name], null, '%', user_percent_dec());
 }
 
-function amount_cells_ex($label, $name, $size, $max=null, $init=null, $params=null, $post_label=null, $dec=null, $field_label=null) {
+function amount_cells_ex($label, $name, $size, $max=null, $init=null, $params=null, $post_label=null, $dec=null, $field_label=null, $exact=null) {
 	global $Ajax;
 
 	if (!isset($dec))
@@ -1014,6 +1014,11 @@ function amount_cells_ex($label, $name, $size, $max=null, $init=null, $params=nu
 			$_POST[$name] = '';
 	}
 	$accessible_name = $field_label === null ? '' : " aria-label='".html_attribute_escape($field_label)."'";
+	// An exact field is not rounded in the browser, so that the page can refuse a quantity with too many decimals.
+	if ($exact !== null) {
+		$accessible_name .= " data-exact='".($exact ? '1' : '')."'";
+		$Ajax->addAssign($name, $name, 'data-exact', $exact ? '1' : '');
+	}
 
 	if (ui_current_table_mode() != 'table') {
 		if ($label != null) {
@@ -1108,11 +1113,11 @@ function small_amount_row($label, $name, $init=null, $params=null, $post_label=n
 
 //-----------------------------------------------------------------------------------
 
-function qty_cells($label, $name, $init=null, $params=null, $post_label=null, $dec=null, $field_label=null) {
+function qty_cells($label, $name, $init=null, $params=null, $post_label=null, $dec=null, $field_label=null, $exact=null) {
 	if (!isset($dec))
 		$dec = user_qty_dec();
 
-	amount_cells_ex($label, $name, 15, 15, $init, $params, $post_label, $dec, $field_label);
+	amount_cells_ex($label, $name, 15, 15, $init, $params, $post_label, $dec, $field_label, $exact);
 }
 
 function qty_row($label, $name, $init=null, $params=null, $post_label=null, $dec=null) {

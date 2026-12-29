@@ -238,7 +238,9 @@ if ($selected_id != '' && $Mode == 'Edit') {
         $_POST['date'] = sql2date($myrow['date']);
         $_POST['hours'] = qty_format($myrow['hours']);
         $_POST['reason'] = $myrow['reason'];
-        hidden('selected_id', $selected_id);
+    } else {
+        display_error(_('Only pending requests can be edited.'));
+        $selected_id = '';
     }
 }
 
@@ -257,6 +259,8 @@ table_section(2);
 amount_row(_('Hours:'), 'hours');
 textarea_row(_('Reason:'), 'reason', null, 50, 4);
 end_outer_table();
+if ($selected_id != '')
+    hidden('selected_id', $selected_id); // Also after a refusal, so that the correction changes the same record.
 submit_add_or_update_center($selected_id == '', '', 'both');
 br();
 

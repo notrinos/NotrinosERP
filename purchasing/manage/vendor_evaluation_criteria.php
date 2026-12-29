@@ -153,7 +153,6 @@ if ($selected_id !== '' && $Mode == 'Edit') {
 	$_POST['scoring_method'] = $criteria['scoring_method'];
 	$_POST['calculation_formula'] = $criteria['calculation_formula'];
 	$_POST['inactive'] = $criteria['inactive'];
-	hidden('selected_id', $selected_id);
 }
 
 text_row_ex(_('Criteria Name:'), 'criteria_name', 50, 100);
@@ -181,6 +180,8 @@ check_row(_('Inactive:'), 'inactive', check_value('inactive'));
 
 end_table(1);
 
+if ($selected_id != '')
+	hidden('selected_id', $selected_id); // Also after a refusal, so that the correction changes the same record.
 submit_add_or_update_center($selected_id == '', '', 'both');
 
 end_form();

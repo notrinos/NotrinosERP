@@ -121,7 +121,6 @@ if ($selected_id != '' && $Mode == 'Edit') {
     $_POST['from_value'] = qty_format($myrow['from_value']);
     $_POST['to_value'] = qty_format($myrow['to_value']);
     $_POST['deduction_rate'] = qty_format($myrow['deduction_rate']);
-    hidden('selected_id', $selected_id);
 }
 
 amount_row(_('From Absence Days:'), 'from_value');
@@ -129,6 +128,8 @@ amount_row(_('To Absence Days (0 for no limit):'), 'to_value');
 amount_row(_('Deduction Rate (days):'), 'deduction_rate');
 end_table(1);
 display_note(_('Without a rule for a number of absence days, payroll deducts the absence days themselves.'), 0, 1);
+if ($selected_id != '')
+    hidden('selected_id', $selected_id); // Also after a refusal, so that the correction changes the same record.
 submit_add_or_update_center($selected_id == '', '', 'both');
 
 end_form();

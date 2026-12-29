@@ -756,35 +756,35 @@ function render_purchase_draft($draft_data)
 	$html = '<table class="tablestyle" width="100%">';
 	if (isset($draft_data['plan_conversion']['plan_id'])) {
 		$html .= '<tr><th>'._('Immutable Procurement Plan').'</th><td colspan="3">'
-			.htmlspecialchars((string)$draft_data['plan_conversion']['plan_id']).'</td></tr>';
+			.\Notrinos\Core\WaitingDocument::text((string)$draft_data['plan_conversion']['plan_id']).'</td></tr>';
 	}
 	if (isset($draft_data['requisition_conversion']['requisition_id'])) {
 		$html .= '<tr><th>'._('Immutable Purchase Requisition').'</th><td colspan="3">'
-			.htmlspecialchars((string)$draft_data['requisition_conversion']['requisition_id']).'</td></tr>';
+			.\Notrinos\Core\WaitingDocument::text((string)$draft_data['requisition_conversion']['requisition_id']).'</td></tr>';
 	}
 	if (isset($draft_data['rfq_conversion']['rfq_id'])) {
 		$html .= '<tr><th>'._('RFQ source').'</th><td>'
-			.htmlspecialchars((string)$draft_data['rfq_conversion']['rfq_id']).'</td></tr>';
+			.\Notrinos\Core\WaitingDocument::text((string)$draft_data['rfq_conversion']['rfq_id']).'</td></tr>';
 		$html .= '<tr><th>'._('Awarded vendor').'</th><td>'
-			.htmlspecialchars((string)$draft_data['rfq_conversion']['vendor_id']).'</td></tr>';
+			.\Notrinos\Core\WaitingDocument::text((string)$draft_data['rfq_conversion']['vendor_id']).'</td></tr>';
 	}
 	if (isset($draft_data['agreement_conversion']['agreement_id'])) {
 		$html .= '<tr><th>'._('Purchase Agreement').'</th><td>'
-			.htmlspecialchars((string)$draft_data['agreement_conversion']['agreement_id']).'</td>'
+			.\Notrinos\Core\WaitingDocument::text((string)$draft_data['agreement_conversion']['agreement_id']).'</td>'
 			.'<th>'._('Tracking value IDs').'</th><td>'
-			.htmlspecialchars((string)$draft_data['dimension']).' / '.htmlspecialchars((string)$draft_data['dimension2']).'</td></tr>';
+			.\Notrinos\Core\WaitingDocument::text((string)$draft_data['dimension']).' / '.\Notrinos\Core\WaitingDocument::text((string)$draft_data['dimension2']).'</td></tr>';
 	}
 
-	$html .= '<tr><th>' . _('Supplier') . '</th><td>' . htmlspecialchars(isset($draft_data['supplier_name']) ? $draft_data['supplier_name'] : $draft_data['supplier_id']) . '</td>';
-	$html .= '<th>' . _('Reference') . '</th><td>' . htmlspecialchars(isset($draft_data['reference']) ? $draft_data['reference'] : '') . '</td></tr>';
-	$html .= '<tr><th>' . _('Date') . '</th><td>' . htmlspecialchars(isset($draft_data['orig_order_date']) ? $draft_data['orig_order_date'] : '') . '</td>';
-	$html .= '<th>' . _('Due Date') . '</th><td>' . htmlspecialchars(isset($draft_data['due_date']) ? $draft_data['due_date'] : '') . '</td></tr>';
+	$html .= '<tr><th>' . _('Supplier') . '</th><td>' . \Notrinos\Core\WaitingDocument::text(isset($draft_data['supplier_name']) ? $draft_data['supplier_name'] : $draft_data['supplier_id']) . '</td>';
+	$html .= '<th>' . _('Reference') . '</th><td>' . \Notrinos\Core\WaitingDocument::text(isset($draft_data['reference']) ? $draft_data['reference'] : '') . '</td></tr>';
+	$html .= '<tr><th>' . _('Date') . '</th><td>' . \Notrinos\Core\WaitingDocument::text(isset($draft_data['orig_order_date']) ? $draft_data['orig_order_date'] : '') . '</td>';
+	$html .= '<th>' . _('Due Date') . '</th><td>' . \Notrinos\Core\WaitingDocument::text(isset($draft_data['due_date']) ? $draft_data['due_date'] : '') . '</td></tr>';
 
 	if (!empty($draft_data['supp_ref']))
-		$html .= '<tr><th>' . _('Supplier Ref') . '</th><td colspan="3">' . htmlspecialchars($draft_data['supp_ref']) . '</td></tr>';
+		$html .= '<tr><th>' . _('Supplier Ref') . '</th><td colspan="3">' . \Notrinos\Core\WaitingDocument::text($draft_data['supp_ref']) . '</td></tr>';
 
 	if (!empty($draft_data['Comments']))
-		$html .= '<tr><th>' . _('Comments') . '</th><td colspan="3">' . htmlspecialchars($draft_data['Comments']) . '</td></tr>';
+		$html .= '<tr><th>' . _('Comments') . '</th><td colspan="3">' . \Notrinos\Core\WaitingDocument::text($draft_data['Comments']) . '</td></tr>';
 
 	$html .= '</table>';
 
@@ -801,8 +801,8 @@ function render_purchase_draft($draft_data)
 			$line_total = round($qty * $price, 2);
 			$grand_total += $line_total;
 
-			$html .= '<tr><td>' . htmlspecialchars($line['stock_id']) . '</td>';
-			$html .= '<td>' . htmlspecialchars(isset($line['item_description']) ? $line['item_description'] : '') . '</td>';
+			$html .= '<tr><td>' . \Notrinos\Core\WaitingDocument::text($line['stock_id']) . '</td>';
+			$html .= '<td>' . \Notrinos\Core\WaitingDocument::text(isset($line['item_description']) ? $line['item_description'] : '') . '</td>';
 			$html .= '<td align="right">' . number_format($qty, 2) . '</td>';
 			$html .= '<td align="right">' . number_format($price, 2) . '</td>';
 			$html .= '<td align="right">' . number_format($line_total, 2) . '</td></tr>';

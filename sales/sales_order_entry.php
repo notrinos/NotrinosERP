@@ -760,8 +760,18 @@ function check_item_data() {
 		return false;
 	}
 
-	// Only replace the automatic suggestion. Preserve a negotiated unit price.
+	// A quantity that is on the line already stays possible. A part that is in stock can leave with a direct delivery or invoice.
 	$order = $_SESSION['Items'];
+	$edited_line = isset($_POST['LineNo'], $order->line_items[$_POST['LineNo']]) ? $order->line_items[$_POST['LineNo']] : null;
+	$held = in_array($order->trans_type, array(ST_CUSTDELIVERY, ST_SALESINVOICE)) && $is_inventory_item
+		? get_qoh_on_date(get_post('stock_id'), get_post('Location', $order->Location)) : null;
+	if ((!$edited_line || input_num('qty') != $edited_line->quantity)
+		&& ($part_refusal = \Notrinos\Inventory\WholeUnits::refusal(get_post('stock_id'), input_num('qty'), $held)) !== '') {
+		display_field_error('qty', $part_refusal);
+		return false;
+	}
+
+	// Only replace the automatic suggestion. Preserve a negotiated unit price.
 	if (get_company_pref('use_advanced_pricelists')) {
 		$line = $order->line_items[get_post('LineNo', -1)] ?? null;
 		$old_qty = $line ? $line->quantity : 1;

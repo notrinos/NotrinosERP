@@ -247,7 +247,6 @@ if ($selected_id != '' && $Mode == 'Edit') {
         $_POST['due_time']         = substr($activity['date_scheduled'], 11, 5);
         $_POST['assigned_to']      = $activity['assigned_to'];
         $_POST['priority']         = $activity['priority'];
-        hidden('selected_id', $selected_id);
     } else {
         display_error(_('Activity not found.'));
         $selected_id = '';
@@ -308,6 +307,8 @@ end_outer_table(1);
 // -- Buttons -------------------------------------------------------------
 if (get_post('follow_up_of'))
     hidden('follow_up_of', (int)get_post('follow_up_of'));
+if ($selected_id != '')
+    hidden('selected_id', $selected_id); // Also after a refusal, so that the correction changes the same record.
 submit_add_or_update_center($selected_id == '', '', 'both');
 br();
 

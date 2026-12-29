@@ -257,6 +257,22 @@ function lock_scrap_source($stock_id, $site, $qty, $bin, $serial, $batch, $desti
 }
 
 /**
+ * Why goods cannot be scrapped now. Runs inside a transaction, because the checks lock the stock they read.
+ *
+ * @param array|false $source Source bin balance from lock_scrap_source(), set here
+ * @return string Refusal, or an empty string
+ */
+function scrap_stock_refusal(&$source, $stock_id, $qty, $loc_code, $date_, $reason_code, $from_bin_id, $scrap_loc_id, $serial_id, $batch_id,
+	$return_scrap = false) {
+	$source = lock_scrap_source($stock_id, $loc_code, $qty, $from_bin_id, $serial_id, $batch_id, $scrap_loc_id, $return_scrap, $reason_code);
+	if ($source === false)
+		return _('Select available stock in the source warehouse, including its bin and required serial or lot. Goods that wait for their inspection must stay. For rejected goods use the reason QC Failure, for returned lots Customer Return.');
+	if (!scrap_stock_is_available($stock_id, $loc_code, $date_, $qty))
+		return _('Insufficient stock at this warehouse for the scrap date and quantity.');
+	return '';
+}
+
+/**
  * Create a scrap entry with stock move and GL posting.
  *
  * @param string      $stock_id      Item code
@@ -285,15 +301,10 @@ function add_scrap_entry($stock_id, $qty, $loc_code, $date_, $reason_code, $reas
 	if (!is_numeric($qty) || !is_finite((float)$qty) || $qty <= 0 || !is_date($date_) || !begin_transaction())
 		return false;
 
-	$source = lock_scrap_source($stock_id, $loc_code, $qty, $from_bin_id, $serial_id, $batch_id, $scrap_loc_id, $return_scrap, $reason_code);
-	if ($source === false) {
+	$refusal = scrap_stock_refusal($source, $stock_id, $qty, $loc_code, $date_, $reason_code, $from_bin_id, $scrap_loc_id, $serial_id, $batch_id, $return_scrap);
+	if ($refusal !== '') {
 		cancel_transaction();
-		display_error(_('Select available stock in the source warehouse, including its bin and required serial or lot. Goods that wait for their inspection must stay. For rejected goods use the reason QC Failure, for returned lots Customer Return.'));
-		return false;
-	}
-	if (!scrap_stock_is_available($stock_id, $loc_code, $date_, $qty)) {
-		cancel_transaction();
-		display_error(_('Insufficient stock at this warehouse for the scrap date and quantity.'));
+		display_error($refusal);
 		return false;
 	}
 
@@ -608,7 +619,8 @@ function get_scrap_submission_data($stock_id, $qty, $loc_code, $date_, $reason_c
 	$item = stock_master_entity::find($stock_id);
 	$reason_label = get_scrap_reason_label($reason_code);
 
-	return array(
+	// The approver can write dates in another format than the person who sent the entry.
+	return \Notrinos\Core\WaitingDocument::saveDates(array(
 		'stock_id' => $stock_id,
 		'item_description' => $item ? $item['description'] : '',
 		'qty' => (float)$qty,
@@ -624,7 +636,7 @@ function get_scrap_submission_data($stock_id, $qty, $loc_code, $date_, $reason_c
 		'memo' => $memo ? $memo : '',
 		'unit_cost' => (float)get_unit_cost($stock_id),
 		'total_cost' => (float)estimate_scrap_total_cost($stock_id, $qty),
-	);
+	), array('scrap_date'));
 }
 
 /**
@@ -704,6 +716,18 @@ function submit_scrap_entry_for_core_approval($stock_id, $qty, $loc_code, $date_
 			return false;
 
 		return array('status' => 'auto_approved', 'scrap_id' => (int)$scrap_id);
+	}
+
+	// An approver can only post what is in stock, so the same checks run before the request is sent. The return line has its own.
+	if (!$return_line_id) {
+		if (!is_date($date_))
+			return array('status' => 'refused', 'message' => _('The scrap date is invalid.'));
+		if (!begin_transaction())
+			return false;
+		$refusal = scrap_stock_refusal($source, $stock_id, $qty, $loc_code, $date_, $reason_code, $from_bin_id, $scrap_loc_id, $serial_id, $batch_id);
+		cancel_transaction();
+		if ($refusal !== '')
+			return array('status' => 'refused', 'message' => $refusal);
 	}
 
 	$draft_data = get_scrap_submission_data(

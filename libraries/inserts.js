@@ -332,6 +332,9 @@ var inserts = {
 		if (e._own_click === undefined)
 			e._own_click = e.getAttribute('onclick') ? e.onclick : null;
 		e.onclick = function(ev){
+			// A form that loads a new page is sent once, also after a double click.
+			if (e.type == 'submit' && ev && ev.detail > 1)
+				return false;
 			if (validate(e) && own_click_allows(e, ev)) {
 				setTimeout(function() {	var asp = e.getAttribute('aspect');
 					if (asp && asp.indexOf('download') === -1 && asp.indexOf('popup') === -1)
@@ -354,6 +357,9 @@ var inserts = {
 	'button.ajaxsubmit,input.ajaxsubmit,input.editbutton,button.editbutton,button.navibutton':
 	function(e) {
 		e.onclick = function(ev) {
+			// Paging buttons may be pressed quickly. Every other button acts once, also after a double click.
+			if (!string_contains(e.className, 'navibutton') && JsHttpRequest.isRepeated(e, ev))
+				return false;
 			if (validate(e) && own_click_allows(e, ev)) {
 				save_focus(e);
 				var asp = e.getAttribute('aspect');
@@ -371,6 +377,9 @@ var inserts = {
 			e.onblur = function() {
 				var dec = this.getAttribute("dec");
 				var val = this.getAttribute('_last_val');
+				// The page refuses a quantity with too many decimals, so it must not be rounded here.
+				if (this.getAttribute('data-exact') && Math.abs(+get_amount(this.name).toFixed(dec) - get_amount(this.name)) > 0.000000001)
+					return;
 				if (val != get_amount(this.name)) {
 					this.setAttribute('_last_val', get_amount(this.name));
 					price_format(this.name, get_amount(this.name), dec);

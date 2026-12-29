@@ -193,7 +193,7 @@ function approval_list_amount_cell($row)
  */
 function approval_list_workflow_cell($row)
 {
-	return $row['workflow_name'] ? htmlspecialchars($row['workflow_name'], ENT_QUOTES, 'UTF-8') : '-';
+	return $row['workflow_name'] ? htmlspecialchars($row['workflow_name'], ENT_QUOTES, 'UTF-8', false) : '-';
 }
 
 /**
@@ -204,7 +204,7 @@ function approval_list_workflow_cell($row)
  */
 function approval_list_submitter_cell($row)
 {
-	return $row['submitted_by_name'] ? htmlspecialchars($row['submitted_by_name'], ENT_QUOTES, 'UTF-8') : '-';
+	return $row['submitted_by_name'] ? htmlspecialchars($row['submitted_by_name'], ENT_QUOTES, 'UTF-8', false) : '-';
 }
 
 /**
@@ -270,5 +270,5 @@ function approval_list_level_cell($row)
  */
 function approval_list_summary_cell($row)
 {
-	return $row['summary'] ? htmlspecialchars($row['summary'], ENT_QUOTES, 'UTF-8') : '-';
+	return $row['summary'] ? htmlspecialchars($row['summary'], ENT_QUOTES, 'UTF-8', false) : '-';
 }

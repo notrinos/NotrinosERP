@@ -174,6 +174,11 @@ function create_requested_sales_rma()
 				return false;
 			}
 			$item['requested'] = input_num($field);
+			$part_refusal = ReturnNumbers::partRefusal($header, array(array('stock_id' => $item['stock_id'], 'quantity_authorized' => $item['requested'])));
+			if ($part_refusal !== '') {
+				display_error($part_refusal);
+				return false;
+			}
 			if ($item['requested'] > 0)
 				$lines[] = $item;
 		}
@@ -204,14 +209,14 @@ function create_requested_sales_rma()
 	return $rma_id;
 }
 
-/** Items of a return whose serial numbers or lots are not chosen yet, in words. */
+/** Items of a return whose serial numbers or lots are not chosen yet, or that come back in parts, in words. */
 function return_numbers_refusal($rma_id)
 {
 	$lines = array();
 	$rows = get_rma_lines($rma_id);
 	while ($rows && $line = db_fetch($rows))
 		$lines[] = $line;
-	return ReturnNumbers::refusal($lines);
+	return ReturnNumbers::refusal($lines) ?: ReturnNumbers::partRefusal(get_sales_rma($rma_id), $lines);
 }
 
 /**
@@ -324,6 +329,8 @@ if (isset($_POST['CREATE_CREDIT']) && $rma_id > 0) {
 		display_notification(sprintf(_('Credit Note #%d has been created.'), $credit_no));
 	} elseif (current_user_has_access('SA_SALESCREDIT') && ($site_refusal = \Notrinos\Sales\ReturnSite::refusal($rma_id)) !== '') {
 		display_error($site_refusal);
+	} elseif (current_user_has_access('SA_SALESCREDIT') && ($number_refusal = return_numbers_refusal($rma_id)) !== '') {
+		display_error($number_refusal);
 	} else {
 		display_error(_('Cannot create the credit. Check the RMA authorization and lines. If a warehouse return is linked, receive the matching items and quantities first.'));
 	}
@@ -347,13 +354,17 @@ if (isset($_POST['ADD_RMA_LINE']) && $rma_id > 0) {
 		$Ajax->activate('_page_body');
 	} else {
 	$stock_id = get_post('line_stock_id', '');
-	$qty      = (float)get_post('line_qty', 0);
-	$price    = (float)get_post('line_price', 0);
+	$qty      = input_num('line_qty');
+	$price    = input_num('line_price');
 	$cond     = get_post('line_condition', 'good');
 	if (!$stock_id) {
 		display_error(_('Please select an item.'));
-	} elseif ($qty <= 0) {
+	} elseif (!check_num('line_qty', 0) || $qty <= 0) {
 		display_error(_('Quantity must be greater than zero.'));
+	} elseif (!check_num('line_price', 0)) {
+		display_error(_('The price must be zero or a positive number.'));
+	} elseif (($part_refusal = ReturnNumbers::partRefusal(get_sales_rma($rma_id), array(array('stock_id' => $stock_id, 'quantity_authorized' => $qty)))) !== '') {
+		display_error($part_refusal);
 	} else {
 		$item_row = get_rma_item_description_row($stock_id);
 		if (add_rma_line($rma_id, $stock_id,

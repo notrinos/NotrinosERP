@@ -125,7 +125,6 @@ if ($selected_id != '' && $Mode == 'Edit') {
     $_POST['fixed_amount'] = qty_format($myrow['fixed_amount']);
     $_POST['effective_from'] = sql2date($myrow['effective_from']);
     $_POST['effective_to'] = empty($myrow['effective_to']) ? '' : sql2date($myrow['effective_to']);
-    hidden('selected_id', $selected_id);
 }
 
 text_row_ex(_('Bracket Name:'), 'bracket_name', 40, 60);
@@ -137,6 +136,8 @@ date_row(_('Effective From:'), 'effective_from');
 date_row(_('Effective To:'), 'effective_to', null, null, 0, 0, 1001); // 1001: an empty end date stays empty
 
 end_table(1);
+if ($selected_id != '')
+    hidden('selected_id', $selected_id); // Also after a refusal, so that the correction changes the same record.
 submit_add_or_update_center($selected_id == '', '', 'both');
 end_form();
 

@@ -595,7 +595,6 @@ if ($selected_id != -1 && $Mode == 'Edit') {
 		$_POST['is_default_scrap'] = $loc['is_default_scrap'];
 		$_POST['is_default_production'] = $loc['is_default_production'];
 	}
-	hidden('selected_id', $selected_id);
 }
 
 hidden('parent_id', $parent_id);
@@ -675,6 +674,8 @@ check_row(_('Default Production Location'), 'is_default_production', get_post('i
 
 end_outer_table(1);
 
+if ($selected_id != -1)
+	hidden('selected_id', $selected_id); // Also after a refusal, so that the correction changes the same record.
 submit_add_or_update_center($selected_id == -1, '', 'both');
 
 //-------------------------------------------------------------------------------------

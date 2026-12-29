@@ -139,6 +139,31 @@ final class ReturnNumbers
 	}
 
 	/**
+	 * Words for a return line with a part of an item that is counted in whole units. A part that was sold can come back.
+	 *
+	 * @param array $rma Return header, or the source of a new one: source_type and source_no
+	 * @param array $lines Return lines
+	 * @return string Refusal, or an empty string
+	 */
+	public static function partRefusal($rma, $lines)
+	{
+		$sold = array();
+		if (in_array((int)$rma['source_type'], array(ST_SALESINVOICE, ST_CUSTDELIVERY), true)) {
+			$rows = db_query('SELECT stock_id, SUM(quantity) AS quantity FROM '.TB_PREF.'debtor_trans_details WHERE debtor_trans_type='.(int)$rma['source_type']
+				.' AND debtor_trans_no='.(int)$rma['source_no'].' AND quantity>0 GROUP BY stock_id', 'could not read the sold quantities');
+			while ($row = db_fetch($rows))
+				$sold[strtolower($row['stock_id'])] = (float)$row['quantity'];
+		}
+		foreach ($lines as $line) {
+			$item = strtolower($line['stock_id']);
+			$refusal = \Notrinos\Inventory\WholeUnits::refusal($line['stock_id'], $line['quantity_authorized'], isset($sold[$item]) ? $sold[$item] : null);
+			if ($refusal !== '')
+				return $refusal;
+		}
+		return '';
+	}
+
+	/**
 	 * Save the numbers for lines that have none. A line for several numbers becomes one line for each of them, with the
 	 * same item, price and total quantity.
 	 *

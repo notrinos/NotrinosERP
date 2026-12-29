@@ -324,7 +324,9 @@ if ($selected_id != '' && $Mode == 'Edit') {
         $_POST['loan_date'] = sql2date($myrow['loan_date']);
         $_POST['first_repayment'] = sql2date($myrow['first_repayment']);
         $_POST['notes'] = $myrow['notes'];
-        hidden('selected_id', $selected_id);
+    } else {
+        display_error(_('Only pending requests can be edited.'));
+        $selected_id = '';
     }
 }
 table_section(1);
@@ -347,6 +349,8 @@ date_row(_('First Repayment Date:'), 'first_repayment');
 textarea_row(_('Notes:'), 'notes', null, 50, 3);
 
 end_outer_table();
+if ($selected_id != '')
+    hidden('selected_id', $selected_id); // Also after a refusal, so that the correction changes the same record.
 submit_add_or_update_center($selected_id == '', '', 'both');
 
 br();

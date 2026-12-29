@@ -843,8 +843,8 @@ function create_wh_return_from_rma($rma_id, $warehouse_loc_code)
 	$lines = array();
 	while ($lines_result && $line = db_fetch($lines_result))
 		$lines[] = $line;
-	// The warehouse cannot receive goods with serial numbers or lots without knowing which ones come back.
-	if (!$lines || \Notrinos\Sales\ReturnNumbers::missing($lines)) {
+	// The warehouse cannot receive goods with serial numbers or lots without knowing which ones come back, nor half a piece.
+	if (!$lines || \Notrinos\Sales\ReturnNumbers::missing($lines) || \Notrinos\Sales\ReturnNumbers::partRefusal($rma, $lines) !== '') {
 		cancel_transaction();
 		return false;
 	}
@@ -1046,7 +1046,7 @@ function create_credit_from_rma($rma_id)
 	while ($lines_result && $line = db_fetch($lines_result))
 		$lines[] = $line;
 
-	if (!$lines || ($warehouse && !sales_rma_receipt_matches($rma, $lines))) {
+	if (!$lines || ($warehouse ? !sales_rma_receipt_matches($rma, $lines) : \Notrinos\Sales\ReturnNumbers::partRefusal($rma, $lines) !== '')) {
 		cancel_transaction();
 		return false;
 	}

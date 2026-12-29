@@ -87,7 +87,6 @@ if ($selected_id != '' && $Mode == 'Edit') {
         $_POST['job_code'] = $row['job_code'];
         $_POST['job_name'] = $row['job_name'];
         $_POST['job_status'] = $row['job_status'];
-        hidden('selected_id', $selected_id);
     }
 }
 text_row_ex(_('Code:'), 'job_code', 32, 32);
@@ -95,6 +94,8 @@ text_row_ex(_('Job:'), 'job_name', 60, 120);
 label_row(_('Status:'), array_selector('job_status', get_post('job_status', 'active'),
     array('active'=>_('Active'), 'inactive'=>_('Inactive'))));
 end_table(1);
+if ($selected_id != '')
+    hidden('selected_id', $selected_id); // Also after a refusal, so that the correction changes the same record.
 submit_add_or_update_center($selected_id == '', '', 'both');
 end_form();
 end_page();

@@ -372,6 +372,14 @@ function check_data() {
 		return false;
 	}
 
+	// A quantity that is on the line already stays possible.
+	$edited_line = isset($_POST['line_no'], $_SESSION['PO']->line_items[$_POST['line_no']]) ? $_SESSION['PO']->line_items[$_POST['line_no']] : null;
+	if ((!$edited_line || input_num('qty') != $edited_line->quantity)
+		&& ($part_refusal = \Notrinos\Inventory\WholeUnits::refusal($_POST['stock_id'], input_num('qty'))) !== '') {
+		display_field_error('qty', $part_refusal);
+		return false;
+	}
+
 	if (!check_num('price', 0)) {
 		display_field_error('price', _('The price entered must be numeric and not less than zero.'));
 		return false;	   

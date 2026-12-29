@@ -113,7 +113,6 @@ if ($selected_id != '' && $Mode == 'Edit') {
     $_POST['notify_before'] = (int)$myrow['notify_before'];
     $_POST['is_required'] = (int)$myrow['is_required'];
 	$_POST['security_class'] = $myrow['security_class'];
-    hidden('selected_id', $selected_id);
 }
 
 text_row_ex(_('Document Type Name:'), 'type_name', 40, 100);
@@ -122,6 +121,8 @@ text_row_ex(_('Notify Before (days):'), 'notify_before', 6, 6, null, get_post('n
 check_row(_('Required by default:'), 'is_required');
 
 end_table(1);
+if ($selected_id != '')
+    hidden('selected_id', $selected_id); // Also after a refusal, so that the correction changes the same record.
 submit_add_or_update_center($selected_id == '', '', 'both');
 end_form();
 

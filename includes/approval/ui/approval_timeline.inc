@@ -52,14 +52,14 @@ function display_approval_timeline($draft_id, $reverse = false)
 		$level_display = (int)$action['level'] > 0
 			? sprintf(_('Level %d'), (int)$action['level'])
 			: '-';
-		$comments = $action['comments'] ? htmlspecialchars($action['comments'], ENT_QUOTES, 'UTF-8') : '-';
+		$comments = $action['comments'] ? htmlspecialchars($action['comments'], ENT_QUOTES, 'UTF-8', false) : '-';
 		$action_date = sql2date($action['action_date']);
 		$action_time = date('H:i', strtotime($action['action_date']));
 
 		echo "<tr class='$row_class'>";
 		echo "<td>" . $action_date . " " . $action_time . "</td>";
 		echo "<td>" . $action_badge . "</td>";
-		echo "<td>" . htmlspecialchars($user_name, ENT_QUOTES, 'UTF-8') . "</td>";
+		echo "<td>" . htmlspecialchars($user_name, ENT_QUOTES, 'UTF-8', false) . "</td>";
 		echo "<td align='center'>" . $level_display . "</td>";
 		echo "<td>" . $comments . "</td>";
 		echo "</tr>\n";
@@ -176,7 +176,7 @@ function format_approval_action_badge($action_type)
 			. $badge['label'] . "</span>";
 	}
 
-	return htmlspecialchars($action_type, ENT_QUOTES, 'UTF-8');
+	return htmlspecialchars($action_type, ENT_QUOTES, 'UTF-8', false);
 }
 
 /**
@@ -204,7 +204,7 @@ function display_approval_summary_box($draft)
 		. "<td>" . $status_badge . "</td></tr>\n";
 
 	echo "<tr><td class='label'>" . _('Workflow') . ":</td>"
-		. "<td>" . htmlspecialchars($draft['workflow_name'], ENT_QUOTES, 'UTF-8') . "</td></tr>\n";
+		. "<td>" . htmlspecialchars($draft['workflow_name'], ENT_QUOTES, 'UTF-8', false) . "</td></tr>\n";
 
 	echo "<tr><td class='label'>" . _('Transaction Type') . ":</td>"
 		. "<td>" . get_trans_type_label((int)$draft['trans_type']) . "</td></tr>\n";
@@ -215,7 +215,7 @@ function display_approval_summary_box($draft)
 
 	if ($draft['reference']) {
 		echo "<tr><td class='label'>" . _('Trans. Reference') . ":</td>"
-			. "<td>" . htmlspecialchars($draft['reference'], ENT_QUOTES, 'UTF-8') . "</td></tr>\n";
+			. "<td>" . htmlspecialchars($draft['reference'], ENT_QUOTES, 'UTF-8', false) . "</td></tr>\n";
 	}
 
 	if ($draft['amount'] > 0) {
@@ -226,7 +226,7 @@ function display_approval_summary_box($draft)
 
 	if ($draft['summary']) {
 		echo "<tr><td class='label'>" . _('Summary') . ":</td>"
-			. "<td>" . htmlspecialchars($draft['summary'], ENT_QUOTES, 'UTF-8') . "</td></tr>\n";
+			. "<td>" . htmlspecialchars($draft['summary'], ENT_QUOTES, 'UTF-8', false) . "</td></tr>\n";
 	}
 
 	echo "<tr><td class='label'>" . _('Submitted Date') . ":</td>"

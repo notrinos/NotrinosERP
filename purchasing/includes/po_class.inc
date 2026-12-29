@@ -12,6 +12,9 @@
 /* Definition of the purch_order class to hold all the information for a purchase order and delivery
 */
 
+// dimension_id and dimension2_id exist only on a document that was restored from an approval draft: the tracking values are
+// read from them when they exist, so they are not declared.
+#[\AllowDynamicProperties]
 class purch_order {
 
 	var $trans_type; // order/grn/invoice (direct)
@@ -212,6 +215,7 @@ class purch_order {
 
 } /* end of class defintion */
 
+#[\AllowDynamicProperties] // See purch_order.
 class po_line_details {
 
 	var $line_no;

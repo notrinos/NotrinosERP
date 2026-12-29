@@ -371,8 +371,8 @@ while ($row = db_fetch($result)) {
 		. htmlspecialchars($row['reference']) . '</a>';
 	label_cell($link);
 
-	label_cell(htmlspecialchars($row['title']));
-	label_cell(htmlspecialchars($row['item_description']) . ' (' . htmlspecialchars($row['stock_id']) . ')');
+	label_cell(htmlspecialchars($row['title'], ENT_QUOTES, 'UTF-8', false));
+	label_cell(htmlspecialchars($row['item_description'] . ' (' . $row['stock_id'] . ')', ENT_QUOTES, 'UTF-8', false));
 
 	$recall_types = get_recall_types();
 	label_cell(htmlspecialchars(isset($recall_types[$row['recall_type']]) ? $recall_types[$row['recall_type']] : $row['recall_type']));

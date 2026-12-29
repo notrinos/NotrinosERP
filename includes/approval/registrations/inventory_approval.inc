@@ -303,6 +303,7 @@ function cancel_warehouse_transfer_order_draft($draft_data, $draft_id, $comments
  */
 function execute_approved_warehouse_scrap_entry($draft_data, $reserved_trans_no, $draft_id)
 {
+	$draft_data = \Notrinos\Core\WaitingDocument::restoreDates($draft_data);
 	$approved_by = isset($_SESSION['wa_current_user']) ? (int)$_SESSION['wa_current_user']->user : null;
 	$stock_id = isset($draft_data['stock_id']) ? $draft_data['stock_id'] : '';
 	$qty = isset($draft_data['qty']) ? (float)$draft_data['qty'] : 0;
@@ -744,9 +745,9 @@ function render_recall_outcome_draft($draft_data)
 	include_once($path_to_root . '/inventory/includes/db/warranty_recall_db.inc');
 
 	$html = '<table class="tablestyle" width="100%">';
-	$html .= '<tr><th>' . _('Recall Campaign') . '</th><td>' . htmlspecialchars($draft_data['reference'] . ' ' . $draft_data['title']) . '</td>';
-	$html .= '<th>' . _('Item') . '</th><td>' . htmlspecialchars($draft_data['stock_id']) . '</td></tr>';
-	$html .= '<tr><th>' . _('Reason') . '</th><td colspan="3">' . nl2br(htmlspecialchars($draft_data['reason'])) . '</td></tr></table>';
+	$html .= '<tr><th>' . _('Recall Campaign') . '</th><td>' . \Notrinos\Core\WaitingDocument::text($draft_data['reference'] . ' ' . $draft_data['title']) . '</td>';
+	$html .= '<th>' . _('Item') . '</th><td>' . \Notrinos\Core\WaitingDocument::text($draft_data['stock_id']) . '</td></tr>';
+	$html .= '<tr><th>' . _('Reason') . '</th><td colspan="3">' . nl2br(\Notrinos\Core\WaitingDocument::text($draft_data['reason'])) . '</td></tr></table>';
 	$names = array();
 	$items = get_recall_items($draft_data['recall_id']);
 	while ($item = db_fetch($items))
@@ -757,9 +758,9 @@ function render_recall_outcome_draft($draft_data)
 		$item = isset($names[(int)$line['item_id']]) ? $names[(int)$line['item_id']] : array();
 		$html .= '<tr><td>' . (int)$line['item_id'] . '</td>';
 		foreach (array('serial_no', 'batch_no', 'customer_name') as $field)
-			$html .= '<td>' . htmlspecialchars(isset($item[$field]) ? $item[$field] : '') . '</td>';
+			$html .= '<td>' . \Notrinos\Core\WaitingDocument::text(isset($item[$field]) ? $item[$field] : '') . '</td>';
 		$html .= '<td align="right">' . ($line['quantity'] ? number_format2($line['quantity'], user_qty_dec()) : '') . '</td>'
-			. '<td><b>' . htmlspecialchars($line['outcome_label']) . '</b></td></tr>';
+			. '<td><b>' . \Notrinos\Core\WaitingDocument::text($line['outcome_label']) . '</b></td></tr>';
 	}
 
 	return $html . '</table>';
@@ -773,17 +774,27 @@ function render_recall_outcome_draft($draft_data)
  */
 function render_warehouse_scrap_draft($draft_data)
 {
+	$draft_data = \Notrinos\Core\WaitingDocument::restoreDates($draft_data);
 	$html = '<table class="tablestyle" width="100%">';
-	$html .= '<tr><th>' . _('Item') . '</th><td>' . htmlspecialchars(isset($draft_data['stock_id']) ? $draft_data['stock_id'] : '') . '</td>';
-	$html .= '<th>' . _('Description') . '</th><td>' . htmlspecialchars(isset($draft_data['item_description']) ? $draft_data['item_description'] : '') . '</td></tr>';
-	$html .= '<tr><th>' . _('Date') . '</th><td>' . htmlspecialchars(isset($draft_data['scrap_date']) ? $draft_data['scrap_date'] : '') . '</td>';
-	$html .= '<th>' . _('Warehouse') . '</th><td>' . htmlspecialchars(isset($draft_data['loc_code']) ? $draft_data['loc_code'] : '') . '</td></tr>';
-	$html .= '<tr><th>' . _('Qty') . '</th><td>' . number_format((float)(isset($draft_data['qty']) ? $draft_data['qty'] : 0), 2) . '</td>';
-	$html .= '<th>' . _('Reason') . '</th><td>' . htmlspecialchars(isset($draft_data['reason_label']) ? $draft_data['reason_label'] : '') . '</td></tr>';
+	$html .= '<tr><th>' . _('Item') . '</th><td>' . \Notrinos\Core\WaitingDocument::text(isset($draft_data['stock_id']) ? $draft_data['stock_id'] : '') . '</td>';
+	$html .= '<th>' . _('Description') . '</th><td>' . \Notrinos\Core\WaitingDocument::text(isset($draft_data['item_description']) ? $draft_data['item_description'] : '') . '</td></tr>';
+	$html .= '<tr><th>' . _('Date') . '</th><td>' . \Notrinos\Core\WaitingDocument::text(isset($draft_data['scrap_date']) ? $draft_data['scrap_date'] : '') . '</td>';
+	$html .= '<th>' . _('Warehouse') . '</th><td>' . \Notrinos\Core\WaitingDocument::text(isset($draft_data['loc_code'])
+		? (\Notrinos\Core\DraftNames::name('loc_code', $draft_data['loc_code']) ?: $draft_data['loc_code']) : '') . '</td></tr>';
+	$html .= '<tr><th>' . _('Qty') . '</th><td>' . number_format2((float)(isset($draft_data['qty']) ? $draft_data['qty'] : 0),
+		isset($draft_data['stock_id']) ? get_qty_dec($draft_data['stock_id']) : user_qty_dec()) . '</td>';
+	$html .= '<th>' . _('Reason') . '</th><td>' . \Notrinos\Core\WaitingDocument::text(isset($draft_data['reason_label']) ? $draft_data['reason_label'] : '') . '</td></tr>';
 	$html .= '<tr><th>' . _('Unit Cost') . '</th><td>' . number_format((float)(isset($draft_data['unit_cost']) ? $draft_data['unit_cost'] : 0), 2) . '</td>';
 	$html .= '<th>' . _('Total Cost') . '</th><td><b>' . number_format((float)(isset($draft_data['total_cost']) ? $draft_data['total_cost'] : 0), 2) . '</b></td></tr>';
 	if (!empty($draft_data['memo']))
-		$html .= '<tr><th>' . _('Memo') . '</th><td colspan="3">' . htmlspecialchars($draft_data['memo']) . '</td></tr>';
+		$html .= '<tr><th>' . _('Memo') . '</th><td colspan="3">' . nl2br(\Notrinos\Core\WaitingDocument::text($draft_data['memo'])) . '</td></tr>';
+	if (!empty($draft_data['reason_detail']))
+		$html .= '<tr><th>' . _('Reason Detail') . '</th><td colspan="3">' . \Notrinos\Core\WaitingDocument::text($draft_data['reason_detail']) . '</td></tr>';
+	foreach (array('serial_id', 'batch_id', 'from_bin_id', 'scrap_loc_id') as $field)
+		if (!empty($draft_data[$field])) {
+			list($label, $name) = \Notrinos\Core\DraftNames::field($field, $draft_data[$field], false);
+			$html .= '<tr><th>' . $label . '</th><td colspan="3">' . \Notrinos\Core\WaitingDocument::text($name) . '</td></tr>';
+		}
 	$html .= '</table>';
 
 	return $html;

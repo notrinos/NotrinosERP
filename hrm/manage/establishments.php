@@ -91,7 +91,6 @@ if ($selected_id != '' && $Mode == 'Edit') {
         $_POST['establishment_code'] = $row['establishment_code'];
         $_POST['establishment_name'] = $row['establishment_name'];
         $_POST['establishment_status'] = $row['establishment_status'];
-        hidden('selected_id', $selected_id);
     }
 }
 text_row_ex(_('Code:'), 'establishment_code', 32, 32);
@@ -99,6 +98,8 @@ text_row_ex(_('Establishment:'), 'establishment_name', 60, 120);
 label_row(_('Status:'), array_selector('establishment_status', get_post('establishment_status', 'active'),
     array('active'=>_('Active'), 'inactive'=>_('Inactive'))));
 end_table(1);
+if ($selected_id != '')
+    hidden('selected_id', $selected_id); // Also after a refusal, so that the correction changes the same record.
 submit_add_or_update_center($selected_id == '', '', 'both');
 end_form();
 end_page();

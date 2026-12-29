@@ -212,7 +212,6 @@ if ($selected_id != -1 && $Mode == 'Edit') {
 		$_POST['delegation_to_date'] = $delegation_row['to_date'] ? sql2date($delegation_row['to_date']) : '';
 		$_POST['delegation_reason'] = $delegation_row['reason'];
 	}
-	hidden('selected_id', $selected_id);
 }
 
 // From User
@@ -250,6 +249,8 @@ text_row(_('Reason:'), 'delegation_reason', get_post('delegation_reason'), 60, 2
 
 end_outer_table(1);
 
+if ($selected_id != -1)
+	hidden('selected_id', $selected_id); // Also after a refusal, so that the correction changes the same record.
 submit_add_or_update_center($selected_id == -1, '', 'both');
 
 end_form();

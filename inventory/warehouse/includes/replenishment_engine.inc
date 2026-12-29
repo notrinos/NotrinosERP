@@ -20,7 +20,7 @@
  *
  * Rule types supported:
  *   - min_max: Trigger when on-hand falls below min_qty, replenish up to max_qty
- *   - reorder_point: Trigger when on-hand - outgoing + incoming <= reorder_qty
+ *   - reorder_point: Trigger when on-hand - outgoing + incoming <= reorder_qty + safety_stock
  *   - mto: Generate demand when open sales orders exist for the item
  *   - inter_warehouse: Transfer from supply_warehouse when stock is low
  *   - pick_face: Refill pick-face bin from bulk storage when below min_qty
@@ -147,7 +147,8 @@ function evaluate_min_max_rule($rule, $include_near = false) {
  * Evaluate a Reorder Point rule.
  *
  * Trigger: on_hand - outgoing + incoming <= reorder_qty + safety_stock
- * Quantity: reorder_qty (fixed order quantity)
+ * Quantity: as many times reorder_qty as it takes to reach that point, at least once. Goods that are already on their
+ * way and reach the point cover the shortage, so it is not asked for again.
  *
  * @param array $rule Rule row from DB
  * @return array List of suggestions
@@ -166,13 +167,15 @@ function evaluate_reorder_point_rule($rule, $include_near = false) {
 		$available = $on_hand - $outgoing + $incoming;
 		$safety = (float)$rule['safety_stock'];
 		$reorder_point = (float)$rule['reorder_qty'] + $safety;
+		$shortage = round($reorder_point - $available, 8);
+		$covered = $shortage < 0 || ($shortage == 0 && $incoming > 0);
 
-		if ($include_near && $available > $reorder_point && $available <= $reorder_point * 1.2) {
+		if ($include_near && $covered && $available <= $reorder_point * 1.2) {
 			$suggestions[] = build_suggestion($rule, $item, array(
 				'current_qty' => $on_hand, 'incoming_qty' => $incoming, 'outgoing_qty' => $outgoing,
 				'reason' => _('Projected stock is near the reorder point.')));
-		} elseif ($available <= $reorder_point) {
-			$suggested_qty = (float)$rule['reorder_qty'];
+		} elseif (!$covered && $rule['reorder_qty'] > 0) {
+			$suggested_qty = (float)$rule['reorder_qty'] * max(1, ceil(round($shortage / $rule['reorder_qty'], 8)));
 			if ($rule['max_qty'] > 0) {
 				// Cap at max if set
 				$suggested_qty = min($suggested_qty, (float)$rule['max_qty'] - $available);

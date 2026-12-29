@@ -29,6 +29,12 @@ final class WholeUnits
 			: sprintf(_('The unit of item %s has %d decimals. Enter a quantity with no more than that.'), $stock_id, $decimals);
 	}
 
+	/** Whether the unit of an item limits the decimals of a quantity. */
+	public static function limited($stock_id)
+	{
+		return self::decimals($stock_id) !== null;
+	}
+
 	/** Decimals of the unit of an item, or null when the unit sets no limit. */
 	private static function decimals($stock_id)
 	{

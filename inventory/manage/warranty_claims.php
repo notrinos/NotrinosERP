@@ -325,21 +325,21 @@ if ($viewing_claim) {
 		label_row(_('Batch Number'), $claim['batch_no']);
 	label_row(_('Claim Date'), sql2date($claim['claim_date']));
 	label_row(_('Issue Type'), get_warranty_issue_type_label($claim['issue_type']));
-	label_row(_('Issue Description'), nl2br(htmlspecialchars($claim['issue_description'])));
+	label_row(_('Issue Description'), nl2br(htmlspecialchars($claim['issue_description'], ENT_QUOTES, 'UTF-8', false)));
 	label_row(_('Warranty Valid'), $claim['warranty_valid'] ? _('Yes') : _('No'));
 	label_row(_('Chargeable'), $claim['is_chargeable'] ? _('Yes') : _('No'));
 	label_row(_('Status'), warranty_claim_status_badge($claim['status']));
 	if ($claim['assigned_to_name'])
 		label_row(_('Assigned To'), $claim['assigned_to_name']);
 	if ($claim['resolution_description'])
-		label_row(_('Resolution'), nl2br(htmlspecialchars($claim['resolution_description'])));
+		label_row(_('Resolution'), nl2br(htmlspecialchars($claim['resolution_description'], ENT_QUOTES, 'UTF-8', false)));
 	if ($claim['resolution_date'])
 		label_row(_('Resolution Date'), sql2date($claim['resolution_date']));
 	label_row(_('Repair Cost'), price_format($claim['repair_cost']));
 	if ($claim['replacement_serial_no'])
 		label_row(_('Replacement Serial'), $claim['replacement_serial_no']);
 	if ($claim['notes'])
-		label_row(_('Notes'), nl2br(htmlspecialchars($claim['notes'])));
+		label_row(_('Notes'), nl2br(htmlspecialchars($claim['notes'], ENT_QUOTES, 'UTF-8', false)));
 	label_row(_('Created'), sql2date($claim['created_at']) . ' ' . _('by') . ' ' . $claim['created_by_name']);
 	end_table(1);
 

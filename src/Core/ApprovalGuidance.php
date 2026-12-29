@@ -30,6 +30,21 @@ final class ApprovalGuidance
 	}
 
 	/**
+	 * Words for a document that was not sent for approval.
+	 *
+	 * @param string $status Result of the submission
+	 * @param int $trans_type Document type
+	 * @return string
+	 */
+	public static function submissionFailure($status, $trans_type)
+	{
+		if ($status === 'no_approvers')
+			return sprintf(_('Nothing was saved or sent. No active user can approve it. Check the levels and roles for %s in Approval Rules, and that a user with this role is active.'),
+				self::documentName($trans_type));
+		return sprintf(_('Nothing was saved or sent for approval. Check the entry and the approval rule for %s, and try again.'), self::documentName($trans_type));
+	}
+
+	/**
 	 * Why the signed-in user cannot decide about a document, when a right is the cause.
 	 *
 	 * @param array|false $draft Approval draft

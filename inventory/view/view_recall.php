@@ -67,6 +67,7 @@ if (isset($_POST['batch_mark_notified'])) {
 		display_notification(sprintf(_('Customer notification recorded for %d items. No message was sent.'), $count));
 		$campaign = get_recall_campaign($campaign_id);
 	}
+	$Ajax->activate('_page_body');
 }
 
 if (isset($_POST['mark_customer_notified'])) {
@@ -79,6 +80,7 @@ if (isset($_POST['mark_customer_notified'])) {
 		display_notification(sprintf(_('Customer notification recorded for %d items. No message was sent.'), $count));
 		$campaign = get_recall_campaign($campaign_id);
 	}
+	$Ajax->activate('_page_body');
 }
 
 // Handle Execute Recall from view page

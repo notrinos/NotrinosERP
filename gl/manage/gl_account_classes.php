@@ -79,9 +79,10 @@ function can_delete($selected_id) {
 if ($Mode == 'Delete') {
 
 	if (can_delete($selected_id)) {
-		if(delete_account_class($selected_id)){display_notification(_('Selected account class has been deleted'));$Mode='RESET';}
+		if(delete_account_class($selected_id)){display_notification(_('Selected account class has been deleted'));}
         else display_error(_('Cannot delete this account class because retained classification history must be preserved.'));
 	}
+	$Mode = 'RESET'; // A class that was not deleted is not open for editing either.
 }
 
 //-----------------------------------------------------------------------------------
@@ -140,7 +141,6 @@ if ($selected_id != '') {
 			$_POST['ctype'] = ($myrow['ctype'] >= CL_ASSETS && $myrow['ctype'] < CL_INCOME ? 1 : 0);
 		else
 			$_POST['ctype']  = $myrow['ctype'];
-		hidden('selected_id', $selected_id);
 	}
 	hidden('id');
 	label_row(_('Class ID:'), $_POST['id']);
@@ -158,6 +158,8 @@ else
 
 end_table(1);
 
+if ($selected_id != '')
+	hidden('selected_id', $selected_id); // Also after a refusal, so that the correction changes the same record.
 submit_add_or_update_center($selected_id == '', '', 'both');
 
 end_form();

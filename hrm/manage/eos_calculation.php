@@ -103,7 +103,6 @@ if ($selected_id != '' && $Mode == 'Edit') {
     $_POST['termination_rate'] = qty_format($myrow['termination_rate']);
     $_POST['resignation_rate'] = qty_format($myrow['resignation_rate']);
     $_POST['description'] = $myrow['description'];
-    hidden('selected_id', $selected_id);
 }
 
 amount_row(_('From Years:'), 'from_years');
@@ -113,6 +112,8 @@ amount_row(_('Resignation Rate (% per year):'), 'resignation_rate');
 textarea_row(_('Description:'), 'description', null, 50, 3);
 
 end_table(1);
+if ($selected_id != '')
+    hidden('selected_id', $selected_id); // Also after a refusal, so that the correction changes the same record.
 submit_add_or_update_center($selected_id == '', '', 'both');
 end_form();
 

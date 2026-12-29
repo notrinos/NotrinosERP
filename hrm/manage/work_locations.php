@@ -123,7 +123,6 @@ if ($selected_id != '' && $Mode == 'Edit') {
         if ($current_establishment_id > 0 && isset($establishment_labels[$current_establishment_id])
             && !isset($establishment_options[$current_establishment_id]))
             $establishment_options[$current_establishment_id] = $establishment_labels[$current_establishment_id];
-        hidden('selected_id', $selected_id);
     }
 }
 text_row_ex(_('Code:'), 'work_location_code', 32, 32);
@@ -132,6 +131,8 @@ label_row(_('Status:'), array_selector('work_location_status', get_post('work_lo
     array('active'=>_('Active'), 'inactive'=>_('Inactive'))));
 label_row(_('Establishment:'), array_selector('establishment_id', get_post('establishment_id', '0'), $establishment_options));
 end_table(1);
+if ($selected_id != '')
+    hidden('selected_id', $selected_id); // Also after a refusal, so that the correction changes the same record.
 submit_add_or_update_center($selected_id == '', '', 'both');
 end_form();
 end_page();

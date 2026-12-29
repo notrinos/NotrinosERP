@@ -170,9 +170,13 @@ while ($levels && ($level = db_fetch($levels)))
 	$level_rows[(int)$level['level']] = $level;
 $level_steps = array('approve' => array(), 'escalate' => array());
 $level_history = get_approval_history($draft_id);
-while ($level_history && ($step = db_fetch($level_history)))
+$took_part = (int)$draft['submitted_by'] === (int)$current_user_id; // Sent it, decided about it or can decide now.
+while ($level_history && ($step = db_fetch($level_history))) {
+	$took_part = $took_part || (int)$step['user_id'] === (int)$current_user_id;
 	if (isset($level_steps[$step['action_type']]))
 		$level_steps[$step['action_type']][] = (int)$step['level'];
+}
+$took_part = $took_part || get_approval_workflow_service()->canActOnDraft($draft_id);
 $level_states = approval_level_states($draft, array_keys($level_rows), $level_steps['approve'], $level_steps['escalate']);
 $applicable_levels = get_applicable_approval_levels($draft);
 foreach ($level_states as $level_no => $level_state)
@@ -241,9 +245,9 @@ if (!empty($delegation_history)) {
 	foreach ($delegation_history as $deleg) {
 		$row_class = ($row_index % 2 == 0) ? 'oddrow' : 'evenrow';
 		echo "<tr class='$row_class'>";
-		echo "<td>" . htmlspecialchars($deleg['from_name'], ENT_QUOTES, 'UTF-8') . "</td>";
-		echo "<td>" . htmlspecialchars($deleg['to_name'], ENT_QUOTES, 'UTF-8') . "</td>";
-		echo "<td>" . htmlspecialchars($deleg['reason'], ENT_QUOTES, 'UTF-8') . "</td>";
+		echo "<td>" . htmlspecialchars($deleg['from_name'], ENT_QUOTES, 'UTF-8', false) . "</td>";
+		echo "<td>" . htmlspecialchars($deleg['to_name'], ENT_QUOTES, 'UTF-8', false) . "</td>";
+		echo "<td>" . htmlspecialchars($deleg['reason'], ENT_QUOTES, 'UTF-8', false) . "</td>";
 		echo "<td>" . sql2date($deleg['delegated_date']) . "</td>";
 		echo "</tr>\n";
 		$row_index++;
@@ -274,7 +278,7 @@ if ($level_rows) {
 		$level_status = default_theme_icon($state_icon) . ' ' . $state_label;
 
 		$role_name = $level['role_name']
-			? htmlspecialchars($level['role_name'] . ' - ' . $level['role_description'], ENT_QUOTES, 'UTF-8')
+			? htmlspecialchars($level['role_name'] . ' - ' . $level['role_description'], ENT_QUOTES, 'UTF-8', false)
 			: _('Unknown Role');
 		$threshold = (float)$level['amount_threshold'] > 0
 			? number_format2($level['amount_threshold'], user_price_dec())
@@ -335,9 +339,9 @@ if ((int)$draft['trans_type'] === ST_SALESORDER && is_array($draft_data) && isse
 } elseif (in_array((int)$draft['trans_type'], $readable_types, true) && is_array($draft_data)) {
 	$config = ApprovalWorkflow::getTypeConfig((int)$draft['trans_type']);
 	echo call_user_func($config['draft_renderer'], \Notrinos\Core\WaitingDocument::restoreDates($draft_data));
-} elseif ((int)$draft['trans_type'] === ST_RECALL_OUTCOME && is_array($draft_data)) {
-	// The approver decides every item, so the request lists each one with its outcome.
-	$config = ApprovalWorkflow::getTypeConfig(ST_RECALL_OUTCOME);
+} elseif (in_array((int)$draft['trans_type'], array(ST_RECALL_OUTCOME, ST_WH_SCRAP), true) && is_array($draft_data)) {
+	// A recall request lists each item with its outcome. A scrap request names the site, the bins, the lot and the serial number.
+	$config = ApprovalWorkflow::getTypeConfig((int)$draft['trans_type']);
 	echo call_user_func($config['draft_renderer'], $draft_data);
 } elseif ($agreement_review !== null && is_array($draft_data)
 	&& isset($draft_data[$agreement_review['schema']]) && $draft_data[$agreement_review['schema']] === 'native-v1') {
@@ -426,9 +430,15 @@ if ((int)$draft['trans_type'] === ST_SALESORDER && is_array($draft_data) && isse
 		// Skip internal/technical fields
 		if (in_array($key, $skip_fields))
 			continue;
+		$named = is_array($value) ? true : \Notrinos\Core\DraftNames::field($key, $value, $took_part);
+		if ($named === false)
+			continue;
 
+		// A name in place of the number of a record
+		if (is_array($named))
+			$display_value = htmlspecialchars($named[1], ENT_QUOTES, 'UTF-8', false);
 		// Handle complex object fields — extract readable name
-		if (isset($name_extract_fields[$key]) && is_array($value)) {
+		elseif (isset($name_extract_fields[$key]) && is_array($value)) {
 			$found_name = '';
 			foreach ($name_extract_fields[$key] as $name_key) {
 				if (isset($value[$name_key]) && $value[$name_key] !== '') {
@@ -436,7 +446,7 @@ if ((int)$draft['trans_type'] === ST_SALESORDER && is_array($draft_data) && isse
 					break;
 				}
 			}
-			$display_value = $found_name ? htmlspecialchars($found_name, ENT_QUOTES, 'UTF-8') : '-';
+			$display_value = $found_name ? htmlspecialchars($found_name, ENT_QUOTES, 'UTF-8', false) : '-';
 		}
 		// Handle any other arrays — show a summary or skip
 		elseif (is_array($value)) {
@@ -452,17 +462,17 @@ if ((int)$draft['trans_type'] === ST_SALESORDER && is_array($draft_data) && isse
 		}
 		// Normal scalar value
 		else {
-			$display_value = htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
+			$display_value = htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8', false);
 		}
 
 		// Get friendly label
-		$display_key = isset($field_labels[$key])
+		$display_key = is_array($named) ? $named[0] : (isset($field_labels[$key])
 			? $field_labels[$key]
-			: ucwords(str_replace('_', ' ', $key));
+			: ucwords(str_replace('_', ' ', $key)));
 
 		$row_class = ($row_index % 2 == 0) ? 'oddrow' : 'evenrow';
 		echo "<tr class='$row_class'>";
-		echo "<td style='font-weight:bold;'>" . htmlspecialchars($display_key, ENT_QUOTES, 'UTF-8') . "</td>";
+		echo "<td style='font-weight:bold;'>" . htmlspecialchars($display_key, ENT_QUOTES, 'UTF-8', false) . "</td>";
 		echo "<td>$display_value</td>";
 		echo "</tr>\n";
 		$row_index++;
@@ -495,13 +505,13 @@ if ((int)$draft['trans_type'] === ST_SALESORDER && is_array($draft_data) && isse
 				continue;
 			$line_num++;
 
-			$stock_id = isset($item['stock_id']) ? htmlspecialchars($item['stock_id'], ENT_QUOTES, 'UTF-8') : '-';
-			$description = isset($item['item_description']) ? htmlspecialchars($item['item_description'], ENT_QUOTES, 'UTF-8')
-				: (isset($item['description']) ? htmlspecialchars($item['description'], ENT_QUOTES, 'UTF-8') : '-');
+			$stock_id = isset($item['stock_id']) ? htmlspecialchars($item['stock_id'], ENT_QUOTES, 'UTF-8', false) : '-';
+			$description = isset($item['item_description']) ? htmlspecialchars($item['item_description'], ENT_QUOTES, 'UTF-8', false)
+				: (isset($item['description']) ? htmlspecialchars($item['description'], ENT_QUOTES, 'UTF-8', false) : '-');
 			$description .= \Notrinos\Warehouse\TypedTracking::summary($item);
 			$qty_dec = isset($item['stock_id']) ? get_qty_dec($item['stock_id']) : get_qty_dec();
 			$qty = isset($item['quantity']) ? (float)$item['quantity'] : 0;
-			$units = isset($item['units']) ? htmlspecialchars($item['units'], ENT_QUOTES, 'UTF-8') : '';
+			$units = isset($item['units']) ? htmlspecialchars($item['units'], ENT_QUOTES, 'UTF-8', false) : '';
 			$price = isset($item['price']) ? (float)$item['price'] : 0;
 			$discount_percent = isset($item['discount_percent']) ? (float)$item['discount_percent'] : 0;
 			$line_total = (isset($item['quantity']) && isset($item['price']))

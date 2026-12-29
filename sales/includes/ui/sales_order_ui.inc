@@ -683,7 +683,7 @@ function sales_order_item_controls(&$order, &$rowcounter, $line_no=-1) {
 		hidden('qty', 1);
 	}
 	else 
-		qty_cells(null, 'qty', $_POST['qty'], null, null, $dec, _('Quantity'));
+		qty_cells(null, 'qty', $_POST['qty'], null, null, $dec, _('Quantity'), \Notrinos\Inventory\WholeUnits::limited($_POST['stock_id']));
 
 	if ($order->trans_no!=0)
 		qty_cell($line_no==-1 ? 0 :$order->line_items[$line_no]->qty_done, false, $dec);

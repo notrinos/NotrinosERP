@@ -76,7 +76,6 @@ if ($selected_id != '' && $Mode == 'Edit') {
     $_POST['deduction_name'] = $myrow['deduction_name'];
     $_POST['account_code'] = $myrow['account_code'];
     $_POST['inactive'] = (int)$myrow['inactive'];
-    hidden('selected_id', $selected_id);
 }
 
 text_row_ex(_('Deduction Name:'), 'deduction_name', 40, 100);
@@ -84,6 +83,8 @@ text_row_ex(_('Account Code:'), 'account_code', 20, 30);
 check_row(_('Inactive:'), 'inactive');
 
 end_table(1);
+if ($selected_id != '')
+    hidden('selected_id', $selected_id); // Also after a refusal, so that the correction changes the same record.
 submit_add_or_update_center($selected_id == '', '', 'both');
 end_form();
 

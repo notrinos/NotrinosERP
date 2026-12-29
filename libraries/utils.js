@@ -63,7 +63,23 @@ function disp_msg(msg, cl) {
 //		if form parameter exists also form values are submited, otherwise
 //		request is directed to current location
 //
+// Buttons that were pressed and wait for the answer. The same button is not sent again before the answer is there.
+JsHttpRequest.pressed = {};
+JsHttpRequest.pressedKey = function(trigger) {
+	return trigger && trigger.type == 'submit' && trigger.name ? trigger.name + '=' + trigger.value : '';
+};
+// The second press of a double click, or of a button that still waits for its answer.
+JsHttpRequest.isRepeated = function(button, ev) {
+	return !!(ev && ev.detail > 1) || JsHttpRequest.pressed[JsHttpRequest.pressedKey(button)] === true;
+};
+
 JsHttpRequest.request= function(trigger, form, tout) {
+	var pressed = JsHttpRequest.pressedKey(trigger);
+	if (pressed) {
+		if (JsHttpRequest.pressed[pressed] === true)
+			return;
+		JsHttpRequest.pressed[pressed] = true;
+	}
 	// if (trigger.type=='submit' && !validate(trigger)) return false;
 	tout = tout || 10000;	// default timeout value
 	document.getElementById('msgbox').innerHTML='';
@@ -130,6 +146,8 @@ JsHttpRequest._request = function(trigger, form, tout, retry) {
 					delete JsHttpRequest.PENDING[id];
 				}
 			}
+			if (!retry)
+				JsHttpRequest.pressed = {};
 			set_mark(retry ? 'ajax-loader2.gif':'warning.png' );
 			if (!retry)
 				disp_msg('Request failed or timed out. Please retry.', 'err_msg');
@@ -143,6 +161,7 @@ JsHttpRequest._request = function(trigger, form, tout, retry) {
 		content,
 		// Function is called when an answer arrives.
 		function(result, errors) {
+			delete JsHttpRequest.pressed[JsHttpRequest.pressedKey(trigger)];
 			// Write the answer.
 			var newwin = 0;
 			var typing = null; // field the user is typing in while the answer arrives

@@ -352,9 +352,9 @@ if ($selected_id != '' && $Mode == 'Edit') {
         $_POST['to_date'] = sql2date($myrow['to_date']);
         $_POST['half_day'] = $myrow['half_day'];
         $_POST['reason'] = $myrow['reason'];
-        hidden('selected_id', $selected_id);
     } else {
         display_error(_('Only pending requests can be edited.'));
+        $selected_id = '';
         $Mode = 'RESET';
     }
 }
@@ -381,6 +381,8 @@ date_row(_('To Date:'), 'to_date');
 textarea_row(_('Reason:'), 'reason', null, 50, 3);
 
 end_outer_table();
+if ($selected_id != '')
+    hidden('selected_id', $selected_id); // Also after a refusal, so that the correction changes the same record.
 submit_add_or_update_center($selected_id == '', '', 'both');
 
 br();
