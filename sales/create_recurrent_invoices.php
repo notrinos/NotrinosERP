@@ -173,7 +173,9 @@ if ($id != -1) {
 	}
 	else 
 		$min = $max = 0;
-	if ($invs || (!$answer['waiting'] && $answer['message'] === ''))
+	if (!$invs && !$answer['waiting'] && $answer['message'] === '')
+		display_notification(_('No invoice was created, because the invoices of this period exist already. They may have been created or sent in another window.'));
+	if ($invs)
 		display_notification(sprintf(_('%s recurrent invoice(s) created, # %s - # %s.'), count($invs), $min, $max));
 	if (count($invs) > 0) {
 		$ar = array('PARAM_0' => $min.'-'.ST_SALESINVOICE,	'PARAM_1' => $max.'-'.ST_SALESINVOICE, 'PARAM_2' => '',

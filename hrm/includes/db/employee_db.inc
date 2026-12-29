@@ -752,7 +752,7 @@ function get_employees($department_id=0, $all=false, $position_id=0, $grade_id=0
 }
 
 /**
- * Get the employees with a position who can be paid.
+ * Get the employees who can be paid. Payroll itself names those without a position, who are left out.
  *
  * @param int $department_id Department, 0 for all
  * @param string|null $left_since Also who left on or after this date. They are paid for the days until they left.
@@ -762,8 +762,7 @@ function get_active_employees($department_id=0, $left_since=null) {
 	$sql = "SELECT e.*, CONCAT(e.first_name, ' ', e.last_name) as employee_name
 			FROM ".TB_PREF."employees e
 			WHERE ((e.inactive = 0 AND (e.released_date IS NULL OR e.released_date = '0000-00-00' OR e.released_date = ''))"
-			.($left_since === null ? '' : " OR e.released_date >= ".db_escape(employee_to_sql_date($left_since))).")
-			AND e.position_id > 0";
+			.($left_since === null ? '' : " OR e.released_date >= ".db_escape(employee_to_sql_date($left_since))).")";
 
 	if (!empty($department_id))
 		$sql .= " AND e.department_id = ".db_escape($department_id);

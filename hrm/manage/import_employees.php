@@ -9,6 +9,7 @@
     MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
     See the License here <http://www.gnu.org/licenses/gpl-3.0.html>.
 ***********************************************************************/
+require_once(__DIR__.'/../../includes/value_helpers.inc');
 $page_security = 'SA_IMPORTEMP';
 $path_to_root = "../..";
 $help_context = 'Human Resources'; // Help on access denial, before the page selects its own topic.
@@ -129,8 +130,25 @@ function employee_csv_row_problem($data, $current) {
 }
 
 /**
+ * Why a new employee of the file cannot be sent for approval.
+ *
+ * @param array $data Parsed row
+ * @return string
+ */
+function employee_csv_new_row_problem($data) {
+    if (preg_match('/^[A-Za-z0-9_-]{1,20}$/D', $data['employee_id']) !== 1)
+        return _('The employee code can have up to 20 letters, digits, hyphens and underscores.');
+    if ((int)$data['inactive'] !== 0)
+        return _('A new employee cannot be inactive.');
+    if (parse_iso_calendar_date($data['hire_date']) === false)
+        return _('The hire date must be written as year-month-day, for example 2026-01-31.');
+
+    return _('A name, an address or a number is too long or has signs that cannot be stored.');
+}
+
+/**
  * Read and classify the complete upload before the first database mutation.
- * Validation-skipped rows are counted and omitted. Duplicate Employee codes,
+ * Validation-skipped rows are counted, named with their line and omitted. Duplicate Employee codes,
  * oversized files/batches, and unsafe new-Hire rows fail the whole preflight.
  *
  * @param resource $handle
@@ -139,26 +157,31 @@ function employee_csv_row_problem($data, $current) {
 function employee_csv_import_preflight($handle) {
     $line_no = 0;
     $data_rows = 0;
-    $skipped = 0;
+    $skipped = array();
     $seen = array();
     $existing_updates = array();
     $new_hires = array();
 
-    while (($row = fgetcsv($handle, 0, ',', '"', '\\')) !== false) {
+    $separator = \Notrinos\Hrm\HrmCsvDownload::start_reading($handle);
+    while (($row = fgetcsv($handle, 0, $separator, '"', '\\')) !== false) {
         $line_no++;
+        if (trim(implode('', $row)) === '')
+            continue;
+        if (!mb_check_encoding(implode('', $row), 'UTF-8'))
+            return array('ok'=>false, 'error'=>sprintf(_('Line %s of the file cannot be read. Save the file as "CSV UTF-8" and try again.'), $line_no));
         if ($line_no == 1 && isset($row[0]) && strtolower(trim($row[0])) == 'employee_id')
             continue;
         $data_rows++;
         if ($data_rows > HRM_EMPLOYEE_CSV_MAX_DATA_ROWS)
             return array('ok'=>false, 'error'=>sprintf(_('CSV import exceeds the maximum of %s data rows.'), HRM_EMPLOYEE_CSV_MAX_DATA_ROWS));
         if (count($row) < 3) {
-            $skipped++;
+            $skipped[$line_no] = _('It has fewer than three columns.');
             continue;
         }
 
         $data = parse_employee_csv_row($row);
         if ($data['employee_id'] === '' || $data['first_name'] === '' || $data['last_name'] === '') {
-            $skipped++;
+            $skipped[$line_no] = _('The employee code, the first name or the last name is missing.');
             continue;
         }
 
@@ -182,14 +205,14 @@ function employee_csv_import_preflight($handle) {
         // New Employee creation is approval-only. CSV may not seed an inactive
         // lifecycle state, and the complete Hire payload must canonicalize.
         if ((int)$data['inactive'] !== 0) {
-            $skipped++;
+            $skipped[$line_no] = employee_csv_new_row_problem($data);
             continue;
         }
         $new_payload = $data;
         unset($new_payload['inactive']);
         $canonical = hrm_lifecycle_hire_payload_canonicalize($new_payload);
         if ($canonical === false) {
-            $skipped++;
+            $skipped[$line_no] = employee_csv_new_row_problem($data);
             continue;
         }
         $new_hires[] = $canonical;
@@ -251,11 +274,16 @@ if (isset($_POST['import_employees'])) {
                 // entire file is parsed/classified before the first mutation.
                 $plan = employee_csv_import_preflight($handle);
                 fclose($handle);
+                $skipped_lines = $plan['skipped'] ?? array();
+                foreach (array_slice($skipped_lines, 0, 20, true) as $line_no => $reason)
+                    display_warning(sprintf(_('Line %s was skipped.'), $line_no).' '.$reason);
+                if (count($skipped_lines) > 20)
+                    display_warning(sprintf(_('%s more lines were skipped.'), count($skipped_lines) - 20));
 
                 if (empty($plan['ok'])) {
                     display_error(isset($plan['error']) ? $plan['error'] : _('CSV Employee import preflight failed.'));
                 } elseif (empty($plan['existing_updates']) && empty($plan['new_hires'])) {
-                    display_notification(sprintf(_('No valid Employee rows were accepted. Validation skipped: %s'), (int)$plan['skipped']));
+                    display_notification(sprintf(_('No valid Employee rows were accepted. Validation skipped: %s'), count($skipped_lines)));
                 } elseif ($waiting = get_waiting_hrm_lifecycle_hire_csv_codes($plan['new_hires'])) {
                     display_error(sprintf(_('Nothing was imported. These new employees already wait for approval: %s. Decide or cancel those requests first, or remove the rows.'),
                         implode(', ', $waiting)));
@@ -304,7 +332,7 @@ if (isset($_POST['import_employees'])) {
                         commit_transaction();
                         display_notification(sprintf(
                             _('Import complete. Hire approvals submitted: %s, Existing profiles updated: %s, Validation skipped: %s, Exact pending retries reused: %s'),
-                            $submitted, $updated, (int)$plan['skipped'], $exact_retries
+                            $submitted, $updated, count($skipped_lines), $exact_retries
                         ));
                     }
                 }
@@ -316,6 +344,7 @@ if (isset($_POST['import_employees'])) {
 start_form(true);
 display_note(_('New Employee codes are staged for maker/checker Hire approval'));
 display_note(_('2097152 bytes maximum; 500 data rows maximum; 200 new Hire rows maximum.'));
+display_note(_('Commas, semicolons or tabs between the columns can be read. Save a file from a spreadsheet as "CSV UTF-8" and write the hire date as year-month-day, for example 2026-01-31.'));
 start_table(TABLESTYLE2);
 file_row(_('CSV File:'), 'csv_file', 'csv_file');
 label_row(_('Expected columns:'), _('employee_id, first_name, last_name, middle_name, email, mobile, department_id, position_id, grade_id, hire_date, inactive'));

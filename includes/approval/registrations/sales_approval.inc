@@ -75,6 +75,7 @@ ApprovalWorkflow::registerTransactionType(ST_SALESINVOICE, array(
 ));
 
 ApprovalWorkflow::registerTransactionType(ST_SALESORDER, array(
+	'approver_areas' => array('SA_SALESORDER'),
 	'label'          => _('Sales Order'),
 	'date_fields'    => array('document_date', 'due_date', 'validity_date'),
 	'application'    => 'orders',
@@ -305,6 +306,12 @@ function release_sales_invoice_draft($draft_data, $draft_id, $comments = '')
  */
 function execute_approved_sales_order($draft_data, $reserved_trans_no, $draft_id)
 {
+	global $path_to_root;
+	if (\Notrinos\Core\OrderChange::isChange($draft_data)) {
+		include_once($path_to_root.'/sales/includes/cart_class.inc');
+		include_once($path_to_root.'/sales/includes/sales_db.inc');
+		return \Notrinos\Core\OrderChange::post(ST_SALESORDER, $draft_data);
+	}
 	if (is_array($draft_data) && array_key_exists('agreement_conversion',$draft_data))
 		return execute_agreement_sales_order($draft_data,$reserved_trans_no,$draft_id);
     if(is_array($draft_data) && isset($draft_data['native_sales_order']))return execute_native_sales_order($draft_data,$reserved_trans_no,$draft_id);

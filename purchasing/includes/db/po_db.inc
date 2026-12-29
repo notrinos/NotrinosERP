@@ -482,13 +482,13 @@ function update_po(&$po_obj) {
 			.db_escape($po_obj->order_no)." FOR UPDATE", 'Could not lock purchase order'));
 		if (!$header || $header['supplier_id'] != $po_obj->supplier_id)
 			return reject_purchase_order_update();
-		if (!$_SESSION['wa_current_user']->can_access('SA_EDITOTHERSTRANS')) {
-			// Match check_is_editable(), rechecking current ownership at the writer.
-			$audit = db_fetch(db_query("SELECT user FROM ".TB_PREF."audit_trail WHERE type=".ST_PURCHORDER
-				." AND trans_no=".db_escape($po_obj->order_no)." AND gl_seq IS NOT NULL LIMIT 1 FOR UPDATE",
-				'Could not verify purchase order edit authority'));
-			if (!$audit || $audit['user'] != $_SESSION['wa_current_user']->user)
-				return reject_purchase_order_update();
+		// Match check_is_editable(), rechecking current ownership at the writer.
+		if (!\Notrinos\Core\OrderChange::isOwner(ST_PURCHORDER, $order_no)
+			&& !\Notrinos\Core\OrderChange::mayEditOthers())
+			return reject_purchase_order_update();
+		if (\Notrinos\Core\OrderChange::isRefused($po_obj)) {
+			cancel_transaction();
+			return false;
 		}
 		// Header/kept-line metadata survives edits; only proven-empty removed lines may disappear.
 		$dimension_before = purchase_order_dimension_snapshot($order_no);

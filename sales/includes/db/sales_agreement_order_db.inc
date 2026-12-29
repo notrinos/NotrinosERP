@@ -200,6 +200,7 @@ function submit_agreement_sales_order($identity,$selections=array())
 /** Bind only converted Sales drafts; ordinary/legacy orders retain their existing registration. */
 function validate_agreement_sales_order_action($action,$data,$draft,$actor,$comments='')
 {
+    if(\Notrinos\Core\OrderChange::isChange($data))return \Notrinos\Core\OrderChange::isAllowed(ST_SALESORDER,$action);
     if(!is_array($data) || !array_key_exists('agreement_conversion',$data))return validate_native_sales_order_action($action,$data,$draft,$actor,$comments);
     if(!agreement_sales_order_envelope_authorized($data) || empty($GLOBALS['transaction_level'])
         || (int)$actor['user_id']!==(int)$_SESSION['wa_current_user']->user || (int)$actor['role_id']!==(int)$_SESSION['wa_current_user']->access)return false;
@@ -290,6 +291,7 @@ function write_agreement_sales_order($snapshot,$draft_id=0)
 function verify_agreement_sales_order_completion($outcome,$draft,$actor,$comments='')
 {
     $service=new ApprovalWorkflow($actor['role_id'],$actor['user_id']);$data=$service->decodeStoredDraftData($draft['draft_data']);
+    if(\Notrinos\Core\OrderChange::isChange($data))return true;
     if(!is_array($data) || !array_key_exists('agreement_conversion',$data))return verify_native_sales_order_completion($outcome,$draft,$actor,$comments);
     if(!agreement_sales_order_envelope_authorized($data))return false;
     $current=get_approval_draft_for_update($draft['id']);

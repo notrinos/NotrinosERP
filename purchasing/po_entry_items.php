@@ -643,7 +643,12 @@ function handle_commit_order() {
 				meta_forward($_SERVER['PHP_SELF'], 'AddedPI='.$trans_no.($cart->fixed_asset ? '&FixedAsset=1' : ''));
 		}
 		else { // order modification
-			$order_no = update_po($cart);
+			if (\Notrinos\Core\OrderChange::isForeign($cart))
+				return;
+			$approval = \Notrinos\Core\OrderChange::send($cart, array('cart' => 'PO'));
+			if ($approval !== false && $approval['status'] !== 'auto_approved')
+				return;
+			$order_no = $approval === false ? update_po($cart) : $approval['trans_no'];
 			if (!$order_no)
 				return;
 			unset($_SESSION['PO']);

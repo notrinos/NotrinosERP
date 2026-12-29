@@ -322,7 +322,12 @@ $agreement_reviews = array(
 $agreement_review = isset($agreement_reviews[(int)$draft['trans_type']]) ? $agreement_reviews[(int)$draft['trans_type']] : null;
 if ($raw_draft_data)
 	$draft_data = get_approval_workflow_service()->decodeStoredDraftData($raw_draft_data);
-if ((int)$draft['trans_type'] === ST_SALESORDER && is_array($draft_data) && isset($draft_data['native_sales_order'])) {
+if (\Notrinos\Core\OrderChange::isChange($draft_data)) {
+	if (\Notrinos\Core\OrderChange::isAllowed((int)$draft['trans_type'], 'view'))
+		echo \Notrinos\Core\OrderChange::view($draft_data), call_user_func(ApprovalWorkflow::getTypeConfig((int)$draft['trans_type'])['draft_renderer'], $draft_data);
+	else
+		display_note(_('The change of this order cannot be shown to this role.'));
+} elseif ((int)$draft['trans_type'] === ST_SALESORDER && is_array($draft_data) && isset($draft_data['native_sales_order'])) {
     if($_SESSION['wa_current_user']->can_access('SA_SALESORDER'))echo render_native_sales_order_draft($draft_data);
     else display_note(_('Sales order review is unavailable for this role.'));
 } elseif ((int)$draft['trans_type'] === ST_SALESORDER && is_array($draft_data) && isset($draft_data['agreement_conversion'])) {
@@ -393,6 +398,10 @@ if ((int)$draft['trans_type'] === ST_SALESORDER && is_array($draft_data) && isse
 		'loc_code',
 	);
 
+	$adjustment = (int)$draft['trans_type'] === ST_INVADJUST;
+	if ($adjustment && !empty($draft_data['date']))
+		$skip_fields[] = 'tran_date'; // The cart's initial date is not the adjustment date.
+
 	// Fields that are complex objects — extract a readable name
 	$name_extract_fields = array(
 		'pos'           => array('pos_name', 'name'),
@@ -424,6 +433,8 @@ if ((int)$draft['trans_type'] === ST_SALESORDER && is_array($draft_data) && isse
 		if (in_array($key, $skip_fields))
 			continue;
 		$named = is_array($value) ? true : \Notrinos\Core\DraftNames::field($key, $value, $took_part);
+		if ((int)$draft['trans_type'] === ST_HRM_LIFECYCLE_TRAINING_ASSIGNMENT && $key === 'status' && is_scalar($value))
+			$named = array(_('Training Status'), \Notrinos\Core\DraftNames::trainingStatuses()[$value] ?? _('Unknown'));
 		if ($named === false)
 			continue;
 
@@ -486,7 +497,7 @@ if ((int)$draft['trans_type'] === ST_SALESORDER && is_array($draft_data) && isse
 			_('Description'),
 			_('Quantity'),
 			_('Unit'),
-			_('Unit Price'),
+			$adjustment ? _('Standard Cost') : _('Unit Price'),
 			_('Discount %'),
 			_('Total')
 		));
@@ -505,11 +516,9 @@ if ((int)$draft['trans_type'] === ST_SALESORDER && is_array($draft_data) && isse
 			$qty_dec = isset($item['stock_id']) ? get_qty_dec($item['stock_id']) : get_qty_dec();
 			$qty = isset($item['quantity']) ? (float)$item['quantity'] : 0;
 			$units = isset($item['units']) ? htmlspecialchars($item['units'], ENT_QUOTES, 'UTF-8', false) : '';
-			$price = isset($item['price']) ? (float)$item['price'] : 0;
-			$discount_percent = isset($item['discount_percent']) ? (float)$item['discount_percent'] : 0;
-			$line_total = (isset($item['quantity']) && isset($item['price']))
-				? $qty * $price * (1 - $discount_percent)
-				: 0;
+			$price = (float)($item[$adjustment ? 'standard_cost' : 'price'] ?? 0);
+			$discount_percent = $adjustment ? 0 : (float)($item['discount_percent'] ?? 0);
+			$line_total = $qty * $price * (1 - $discount_percent);
 			$grand_total += $line_total;
 
 			start_row();

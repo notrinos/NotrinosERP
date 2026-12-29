@@ -14,6 +14,8 @@ if(isset($_POST['submit_award'])){
 		$r=submit_hrm_cmp_001_base_award(trim((string)$_POST['employee_id']),(int)$_POST['review_cycle_id'],\Notrinos\Hrm\EnteredAmount::fromForm('new_amount'),
 			(string)$_POST['award_kind'],is_date($_POST['effective_date'])?date2sql($_POST['effective_date']):'',trim((string)$_POST['purpose_code']),
 			trim((string)$_POST['evidence_sha256']),trim((string)$_POST['idempotency_key']),$e);
+		if ($r === false && $e === 'award_outside_range_or_not_increase')
+			$e = _('Enter an amount above the current base pay and within the applicable pay range.');
 		$r===false?display_error(_('Award request rejected: ').$e):display_notification(_('Award submitted to central approval workflow. Command ID: ')
 			.$r['award_command_id']);
 	}

@@ -768,6 +768,9 @@ function approval_dimension_snapshot_attach_submission($trans_type, $data, $requ
 	$key = approval_dimension_snapshot_payload_key();
 	$has_envelope = is_array($data) && array_key_exists($key, $data);
 	if ($request === null && !$has_envelope) {
+		// The writer of an order checks the tracking values of a change against the stored order.
+		if (isset($data['order_change']))
+			return $result;
 		$result['state'] = 'legacy';
 		$result['codes'][] = 'legacy_payload';
 		return $result;
@@ -971,6 +974,8 @@ function approval_dimension_snapshot_preflight($draft, $data)
 		return $result;
 	$read = approval_dimension_snapshot_read($data);
 	if ($read['state'] === 'absent') {
+		if (isset($data['order_change']))
+			return $result;
 		$result['state'] = 'legacy';
 		$result['notice'] = approval_dimension_snapshot_notice('legacy');
 		$result['codes'][] = 'legacy_payload';
@@ -1266,6 +1271,8 @@ function approval_dimension_snapshot_review($draft, $data = null)
 	}
 	$read = approval_dimension_snapshot_read($data);
 	if ($read['state'] === 'absent') {
+		if (isset($data['order_change']))
+			return $result;
 		$result['state'] = 'legacy';
 		$result['codes'][] = 'legacy_payload';
 		return $result;

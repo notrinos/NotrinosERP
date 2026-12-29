@@ -59,8 +59,9 @@ function hrm_typed_attribute_canonical_value($value_type, $value)
                 && strlen($value) <= 64
                 && preg_match('/^-?(?:0|[1-9][0-9]*)(?:\.[0-9]{1,12})?$/D', $value) === 1 ? $value : false;
         case 'boolean':
-            if ($value === true || $value === 1 || $value === '1') return 'true';
-            if ($value === false || $value === 0 || $value === '0') return 'false';
+            // The stored words stay as they are, because a value is checked again when it is read.
+            if ($value === true || $value === 1 || $value === '1' || $value === 'true') return 'true';
+            if ($value === false || $value === 0 || $value === '0' || $value === 'false') return 'false';
             return false;
         case 'date':
             if (!is_string($value) || preg_match('/^\d{4}-\d{2}-\d{2}$/D', $value) !== 1) return false;

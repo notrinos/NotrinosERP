@@ -136,6 +136,8 @@ function restore_material_request_purchase_order_snapshot($data) {
 /** Validate only material conversion envelopes; legacy ordinary PO drafts retain their own contract. */
 function validate_purchase_order_source_action($action, $data, $draft, $actor, $comments = '') {
 	global $path_to_root;
+	if (\Notrinos\Core\OrderChange::isChange($data))
+		return \Notrinos\Core\OrderChange::isAllowed(ST_PURCHORDER, $action);
 	if (is_array($data)) {
 		$markers = array_intersect(array('plan_conversion','requisition_conversion','rfq_conversion','agreement_conversion','material_request_conversion'), array_keys($data));
 		if (count($markers) > 1) return false;

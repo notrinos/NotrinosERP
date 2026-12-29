@@ -1369,6 +1369,9 @@ function overtime_submission_refusal_text($result) {
  * @return array 'ok' (bool), 'message' (string) and 'request_id' (int); 'reason' when a setting is missing
  */
 function submit_new_overtime_request($employee_id, $overtime_id, $date, $hours, $reason) {
+	$type = get_overtime_type($overtime_id, true);
+	if (!$type || $type['inactive'])
+		return array('ok' => false, 'message' => _('Choose an active overtime type. No request was created.'), 'request_id' => 0);
 	$request_id = add_overtime_request($employee_id, $overtime_id, $date, $hours, $reason);
 	$request = get_overtime_request($request_id);
 	if (!$request)
@@ -1426,6 +1429,11 @@ function revise_pending_overtime_request($request_id, $overtime_id, $date, $hour
 
 	$draft = find_approval_draft_for_hrm_request(ST_OVERTIME_REQUEST, (int)$request_id);
 	begin_transaction();
+	$type = get_overtime_type($overtime_id, true);
+	if (!$type || $type['inactive']) {
+		cancel_transaction();
+		return array('ok' => false, 'message' => _('Choose an active overtime type. The original request was not changed.'));
+	}
 	if (!$draft) {
 		$request = get_overtime_request_for_update($request_id);
 		if (!$request || (int)$request['status'] !== 0

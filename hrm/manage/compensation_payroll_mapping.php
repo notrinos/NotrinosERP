@@ -10,14 +10,16 @@ page(_($help_context = 'Compensation Payroll Mapping'));
 if(isset($_POST['create_mapping'])){
 	if(!check_csrf_token())display_error(_('Invalid CSRF token.'));
 	else{
-		$entity=(int)$_POST['legal_entity_id'];
+		// A number like 1.5 is not read as 1.
+		$id=function($field){return ctype_digit(trim((string)$_POST[$field]))?(int)$_POST[$field]:0;};
+		$entity=$id('legal_entity_id');
 		$currency=strtoupper(trim((string)$_POST['currency_code']));
 		$basis=trim((string)$_POST['pay_basis']);
 		$pred=hrm_compensation_latest_payroll_mapping_id($entity,$currency,$basis);
 		$e=null;
 		$r=hrm_cmp_001_create_payroll_mapping(array('legal_entity_id'=>$entity,'currency_code'=>$currency,'pay_basis'=>$basis,'effective_from'=>is_date($_POST['effective_from'])?date2sql($_POST['effective_from']):'',
 			'effective_to'=>empty($_POST['effective_to'])?null:(is_date($_POST['effective_to'])?date2sql($_POST['effective_to']):'invalid'),
-			'element_version_id'=>(int)$_POST['element_version_id'],'input_definition_id'=>(int)$_POST['input_definition_id'],'predecessor_mapping_id'=>$pred),
+			'element_version_id'=>$id('element_version_id'),'input_definition_id'=>$id('input_definition_id'),'predecessor_mapping_id'=>$pred),
 			$e);
 		$r===false?display_error(_('Mapping rejected: ').hrm_cmp_001_refusal_text($e)):display_notification(empty($r['unchanged'])
 			?_('Immutable payroll mapping created: ').$r['mapping_sha256']:_('This is already the current mapping. No new version was created.'));

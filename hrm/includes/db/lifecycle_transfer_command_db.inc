@@ -502,6 +502,11 @@ function execute_approved_hrm_lifecycle_transfer($draft_data, $reserved_trans_no
     }
 
     // A policy that was approved while the request waited counts too.
+    // A request that was sent before the position became required.
+    if ((int)$draft_data['new_position_id'] <= 0 && (int)$employee['position_id'] > 0) {
+        ApprovalWorkflow::explainRefusal(_('This transfer would take the position away, and the employee would get no payslip. Reject the request, so that it can be entered again with a position.'));
+        return false;
+    }
     $readiness = hrm_lifecycle_transfer_work_authorization($command['worker_id'], $command['employment_id'],
         $assignment['assignment_id'], $employee_number, $work_authorization_jurisdiction, $effective_date);
     if ($readiness === false) {

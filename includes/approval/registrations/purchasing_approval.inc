@@ -315,6 +315,9 @@ function execute_approved_purchase_order($draft_data, $reserved_trans_no, $draft
 		|| !is_scalar($draft_data['trans_type']) || (string)$draft_data['trans_type'] !== (string)ST_PURCHORDER)
 		return false;
 	include_once($path_to_root . '/purchasing/includes/purchasing_db.inc');
+	include_once($path_to_root . '/purchasing/includes/po_class.inc');
+	if (\Notrinos\Core\OrderChange::isChange($draft_data))
+		return \Notrinos\Core\OrderChange::post(ST_PURCHORDER, $draft_data);
 	$markers = array_intersect(array('plan_conversion','requisition_conversion','rfq_conversion','agreement_conversion','material_request_conversion'), array_keys($draft_data));
 	if (count($markers) > 1) return false;
 	if (array_key_exists('drop_ship_line', $draft_data))
@@ -365,7 +368,8 @@ function execute_approved_supplier_invoice($draft_data, $reserved_trans_no, $dra
 {
 	global $path_to_root;
 	if (!isset($_SESSION['wa_current_user'])
-		|| !$_SESSION['wa_current_user']->can_access('SA_SUPPLIERINVOICE') || !is_array($draft_data)
+		|| !is_array($draft_data)
+		|| !($_SESSION['wa_current_user']->can_access('SA_SUPPLIERINVOICE') || \Notrinos\Warehouse\WaitingConsignment::isPostedByItsClerk($draft_data, $draft_id))
 		|| (isset($draft_data['trans_type']) && (!is_scalar($draft_data['trans_type'])
 			|| (string)$draft_data['trans_type'] !== (string)ST_SUPPINVOICE)))
 		return false;
@@ -835,22 +839,34 @@ function render_purchase_draft($draft_data)
 		$html .= '<tr><th>' . _('Item Code') . '</th><th>' . _('Description') . '</th>';
 		$html .= '<th>' . _('Qty') . '</th><th>' . _('Price') . '</th><th>' . _('Total') . '</th></tr>';
 
+		$change = $draft_data['order_change'] ?? null;
+		$precision = $change['precision'] ?? 2;
 		$grand_total = 0;
 		foreach ($draft_data['line_items'] as $line) {
 			$price     = isset($line['price']) ? (float)$line['price'] : 0;
 			$qty       = isset($line['quantity']) ? (float)$line['quantity'] : 0;
-			$line_total = round($qty * $price, 2);
+			$line_total = round($qty * $price, $precision);
 			$grand_total += $line_total;
 
 			$html .= '<tr><td>' . \Notrinos\Core\WaitingDocument::text($line['stock_id']) . '</td>';
 			$html .= '<td>' . \Notrinos\Core\WaitingDocument::text(isset($line['item_description']) ? $line['item_description'] : '') . '</td>';
 			$html .= '<td align="right">' . number_format($qty, 2) . '</td>';
-			$html .= '<td align="right">' . number_format($price, 2) . '</td>';
-			$html .= '<td align="right">' . number_format($line_total, 2) . '</td></tr>';
+			$html .= '<td align="right">' . number_format2($price, $precision) . '</td>';
+			$html .= '<td align="right">' . number_format2($line_total, $precision) . '</td></tr>';
 		}
 
+		if (isset($change['total'][1])) {
+			$total = $change['total'][1];
+			$tax = empty($draft_data['tax_included']) ? $total - $grand_total : ($change['included_tax'] ?? null);
+			// Older tax-inclusive requests did not retain a breakdown. Do not apply today's rates.
+			$html .= '<tr><td colspan="4">'._('Subtotal').'</td><td align="right">'
+				.($tax === null ? _('Unavailable') : price_format($total - $tax)).'</td></tr>';
+			$html .= '<tr><td colspan="4">'._('Tax').'</td><td align="right">'
+				.($tax === null ? _('Unavailable') : price_format($tax)).'</td></tr>';
+			$grand_total = $total;
+		}
 		$html .= '<tr><td colspan="4"><b>' . _('Total') . '</b></td>';
-		$html .= '<td align="right"><b>' . number_format($grand_total, 2) . '</b></td></tr>';
+		$html .= '<td align="right"><b>' . number_format2($grand_total, $precision) . '</b></td></tr>';
 		$html .= '</table>';
 	}
 

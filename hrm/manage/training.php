@@ -30,7 +30,7 @@ page(_($help_context = "Training Management"));
  * @return array
  */
 function training_statuses() {
-    return array(0 => _('Planned'), 1 => _('In Progress'), 2 => _('Completed'), 3 => _('Cancelled'));
+    return \Notrinos\Core\DraftNames::trainingStatuses();
 }
 
 /**

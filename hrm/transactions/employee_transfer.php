@@ -176,9 +176,18 @@ if (!isset($_POST['work_authorization_jurisdiction']))
 if (!isset($_POST['effective_date']))
     $_POST['effective_date'] = Today();
 
-// The status and the follow-up buttons belong to the chosen employee.
-if (list_updated('employee_id'))
+// The status and the follow-up buttons belong to the chosen employee, who starts from the own position and grade.
+$employee_transfer_current = get_employee_assignment_context_projection($_POST['employee_id']);
+if (list_updated('employee_id')) {
+    $_POST['new_position_id'] = $_POST['new_grade_id'] = 0;
     $Ajax->activate('_page_body');
+}
+if (!isset($_POST['Process']) && is_array($employee_transfer_current)) {
+    if ((int)$_POST['new_position_id'] <= 0)
+        $_POST['new_position_id'] = (int)$employee_transfer_current['position_id'];
+    if ((int)$_POST['new_grade_id'] <= 0)
+        $_POST['new_grade_id'] = (int)$employee_transfer_current['grade_id'];
+}
 
 $employee_transfer_task_message = false;
 if (isset($_POST['CreateTransferTask']) || isset($_POST['CompleteTransferTask'])) {
@@ -242,6 +251,12 @@ if (isset($_POST['Process'])) {
     } elseif ((int)$_POST['new_department_id'] == 0) {
         display_error(_('New Department is required and must be selected.'));
         set_focus('new_department_id');
+    } elseif ((int)$_POST['new_position_id'] <= 0) {
+        display_error(_('New Position is required. Without a position the employee gets no payslip.'));
+        set_focus('new_position_id');
+    } elseif ((int)$_POST['new_grade_id'] <= 0 && !empty($employee_transfer_current['grade_id'])) {
+        display_error(_('New Grade is required, because the employee has a grade today.'));
+        set_focus('new_grade_id');
     } elseif (trim((string)$_POST['new_job_id']) !== '0'
         && (preg_match('/^[1-9][0-9]*$/D', trim((string)$_POST['new_job_id'])) !== 1)) {
         display_error(_('New Assignment Job selection is invalid.'));

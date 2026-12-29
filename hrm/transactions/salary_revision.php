@@ -87,7 +87,7 @@ if (isset($_POST['Process'])) {
         $has_error = true;
     }
 
-    $salary = hrm_lifecycle_salary_revision_amount($_POST['new_salary']);
+    $salary = hrm_lifecycle_salary_revision_amount(\Notrinos\Hrm\EnteredAmount::fromForm('new_salary'));
     if ($salary === false) {
         display_error(_('New salary must be a positive number with at most 6 decimal places.'));
         set_focus('new_salary');

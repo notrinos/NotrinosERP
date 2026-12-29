@@ -65,11 +65,14 @@ function update_overtime_type($overtime_id, $overtime_name, $pay_rate=1, $inacti
  * Get one overtime type.
  *
  * @param int $overtime_id
+ * @param bool $for_update Lock the type until the request transaction ends.
  * @return array|false
  */
-function get_overtime_type($overtime_id) {
+function get_overtime_type($overtime_id, $for_update=false) {
     $table = overtime_type_table();
     $sql = "SELECT * FROM ".TB_PREF.$table." WHERE overtime_id = ".db_escape((int)$overtime_id);
+    if ($for_update)
+        $sql .= ' FOR UPDATE';
     $result = db_query($sql, 'could not get overtime type');
 
     return db_fetch_assoc($result);

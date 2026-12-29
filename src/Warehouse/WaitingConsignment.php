@@ -110,6 +110,22 @@ final class WaitingConsignment
 		return (int)$posted['trans_no'];
 	}
 
+	/**
+	 * Whether the clerk who entered a consumption posts it, because the rule approves its amount at once. The right for
+	 * consignments is enough then, as without a rule.
+	 *
+	 * @param array $draft Saved supplier invoice
+	 * @param int $draft_id Approval request
+	 * @return bool
+	 */
+	public static function isPostedByItsClerk(array $draft, $draft_id)
+	{
+		if (!isset($draft[self::PART]) || !$_SESSION['wa_current_user']->can_access('SA_CONSIGNMENT'))
+			return false;
+		$request = get_approval_draft($draft_id);
+		return $request && (int)$request['submitted_by'] === (int)$_SESSION['wa_current_user']->user;
+	}
+
 	/** Whether a supplier invoice of this amount waits for approval. */
 	private static function waits($amount)
 	{

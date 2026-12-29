@@ -533,10 +533,13 @@ function check_deferred_income_act($msg) {
 }
 
 function check_is_editable($trans_type, $trans_no, $msg=null) {
-	if (!$_SESSION['wa_current_user']->can_access('SA_EDITOTHERSTRANS')) {
-		$audit = get_audit_trail_last($trans_type, $trans_no);
+	$order = in_array($trans_type, array(ST_SALESORDER, ST_PURCHORDER));
+	if (!($order ? \Notrinos\Core\OrderChange::mayEditOthers() : $_SESSION['wa_current_user']->can_access('SA_EDITOTHERSTRANS'))) {
+		// An order stays with the person who entered it, also after its approval.
+		$own = $order ? \Notrinos\Core\OrderChange::isOwner($trans_type, $trans_no)
+			: $_SESSION['wa_current_user']->user == get_audit_trail_last($trans_type, $trans_no)['user'];
 
-		if ($_SESSION['wa_current_user']->user != $audit['user']) {
+		if (!$own) {
 			if (!$msg)
 				$msg = '<b>'._('You have no edit access to transactions created by other users.').'</b>';
 			display_note($msg);

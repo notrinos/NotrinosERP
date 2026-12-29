@@ -35,7 +35,8 @@ final class SentDocument
 	}
 
 	/**
-	 * End the page when its document is not open any more. Nothing of the old form is used.
+	 * End the page when its document is not open any more. Nothing of the old form is used. An open document replaces the
+	 * one that was sent last, so an old window does not name the request of an earlier document.
 	 *
 	 * @param string $name Session name of the open document
 	 * @param array $links Text of a link => parameters of this page that start a new document
@@ -43,8 +44,10 @@ final class SentDocument
 	public static function stopWithoutDocument($name, array $links)
 	{
 		global $Ajax;
-		if (isset($_SESSION[$name]))
+		if (isset($_SESSION[$name])) {
+			$_SESSION['sent_documents'][$name] = array('type' => self::type($name), 'fixed_asset' => self::isFixedAsset($name), 'draft_id' => 0);
 			return;
+		}
 		$draft_id = $_SESSION['sent_documents'][$name]['draft_id'] ?? 0;
 		display_error($draft_id ? sprintf(_('This document was already sent for approval as draft #%d. Nothing was sent again.'), $draft_id)
 			: _('This document is no longer open. Nothing was saved. Start a new one.'));

@@ -19,6 +19,8 @@
 	prevent number conflicts with normal transaction flow.
 ***********************************************************************/
 
+require_once __DIR__.'/../../src/Core/OrderChange.php';
+
 /** Reserve independently of a source row that already exists and may return for another decision. */
 function next_source_decision_number($type, $source_id)
 {
@@ -56,6 +58,10 @@ function reserve_approval_trans_number($trans_type, $context = array())
 		$context = array();
 	if (!isset($context['date']) || !$context['date'])
 		$context['date'] = new_doc_date();
+
+	// The change of an order keeps the number and the reference of the order.
+	if (isset($context[\Notrinos\Core\OrderChange::PART]))
+		return \Notrinos\Core\OrderChange::numbering($trans_type, $context[\Notrinos\Core\OrderChange::PART]);
 
     $native_reference = null;
     if (defined('ST_SALESORDER') && (int)$trans_type === ST_SALESORDER && isset($context['native_sales_order_reference'])) {

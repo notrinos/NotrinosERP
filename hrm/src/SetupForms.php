@@ -50,6 +50,24 @@ final class SetupForms
 		return json_encode((object)$rules, JSON_UNESCAPED_SLASHES);
 	}
 
+	/** How a value of each type is typed, for the page that saves the values. */
+	public static function valueFormats() {
+		return array('text' => _('Any text.'), 'integer' => _('A whole number without separators, for example 1500.'), 'decimal' => _('A number with a point, for example 1250.50.'),
+			'boolean' => _('Yes or No.'), 'date' => _('Year-month-day, for example 2026-12-24.'), 'datetime' => _('Day and time in UTC, for example 2026-12-24T08:30:00Z.'),
+			'code' => _('Letters, digits and the characters . _ : - without spaces.'));
+	}
+
+	/** A typed value as the custom field stores it. Yes and No are read in the language of the user, too. */
+	public static function enteredValue($value_type, $value) {
+		if ($value_type !== 'boolean')
+			return $value;
+		$word = mb_strtolower(trim($value), 'UTF-8');
+		foreach (array('1' => array('yes', 'true', mb_strtolower(_('Yes'), 'UTF-8')), '0' => array('no', 'false', mb_strtolower(_('No'), 'UTF-8'))) as $stored => $words)
+			if (in_array($word, $words, true))
+				return (string)$stored;
+		return trim($value);
+	}
+
 	/** What is wrong with the entered field, or an empty string. */
 	public static function fieldRefusal($field, $earlier) {
 		require_once(__DIR__.'/../../includes/value_helpers.inc');

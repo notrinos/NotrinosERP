@@ -40,6 +40,11 @@ if ($method === 'POST') {
         $code = isset($_POST['attribute_code']) ? (string)$_POST['attribute_code'] : '';
         $value = isset($_POST['attribute_value']) ? (string)$_POST['attribute_value'] : '';
         $effective_from = isset($_POST['effective_from']) ? (string)$_POST['effective_from'] : '';
+        $value_type = '';
+        foreach (get_hrm_typed_attribute_current_definition_choices($subject_type, $subject_id, hrm_typed_attribute_browser_now(), 50, true) ?: array() as $choice)
+            if ((string)$choice['attribute_code'] === $code)
+                $value_type = (string)$choice['value_type'];
+        $value = \Notrinos\Hrm\SetupForms::enteredValue($value_type, $value);
         $result = hrm_typed_attribute_value_append_current_version(array(
             'attribute_code'=>$code,
             'subject_type'=>$subject_type,
@@ -47,7 +52,10 @@ if ($method === 'POST') {
             'value'=>$value,
             'effective_from'=>$effective_from,
         ));
-        if ($result === false)
+        if ($result === false && $value_type !== '' && hrm_typed_attribute_canonical_value($value_type, $value) === false)
+            $message = sprintf(_('The value does not fit the field %s. Type it like this: %s'), htmlspecialchars($code, ENT_QUOTES, 'UTF-8'),
+                \Notrinos\Hrm\SetupForms::valueFormats()[$value_type]);
+        elseif ($result === false)
             $message = _('The custom field value was not saved: your access, the field definition, the previous value or the validation did not allow it.');
         else
             display_notification(_('Custom field value saved.'));
@@ -105,8 +113,9 @@ if ($loaded && $subject_type !== false && $subject_id !== false) {
 
     $choices = get_hrm_typed_attribute_current_definition_choices($subject_type, $subject_id, $as_of, 50, true);
     if (is_array($choices) && count($choices) > 0) {
-        $options = array();
+        $options = $formats = array();
         foreach ($choices as $choice) {
+            $formats[(string)$choice['value_type']] = (string)$choice['value_type'].': '.\Notrinos\Hrm\SetupForms::valueFormats()[(string)$choice['value_type']];
             $options[(string)$choice['attribute_code']] = (string)$choice['attribute_code'].' — '
                 .(string)$choice['value_type'].' / '.(string)$choice['sensitivity'].' / '.(string)$choice['owner_scope'];
         }
@@ -120,6 +129,7 @@ if ($loaded && $subject_type !== false && $subject_id !== false) {
         start_table(TABLESTYLE2);
         label_row(_('Attribute:'), array_selector('attribute_code', null, $options));
         echo '<tr><td class="label">'._('New value:').'</td><td><input type="password" name="attribute_value" value="" maxlength="1024" autocomplete="new-password" required></td></tr>';
+        label_row(_('How to type a value:'), implode('<br>', $formats));
         text_row(_('Effective from (YYYY-MM-DD HH:MM:SS):'), 'effective_from', $as_of, 19, 19);
         end_table(1);
         submit_center('append', _('Save New Value'));

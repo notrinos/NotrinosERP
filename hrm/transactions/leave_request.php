@@ -166,12 +166,16 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
     } elseif (!leave_request_has_valid_date_range($_POST['from_date'], $_POST['to_date'], (int)$_POST['half_day'])) {
     } else {
         $lve_error = null;
+        $leave_messages = array(
+            'insufficient_governed_leave_balance' => _('The employee does not have enough leave left for these dates. Check the balance or request fewer days.'),
+            'policy_ambiguous' => _('More than one leave policy applies. Check the policies for these dates.')
+        );
         // The employee of a saved request does not change.
         if ($selected_id != '' && ($edited_request = get_leave_request($selected_id)))
             $_POST['employee_id'] = $edited_request['employee_id'];
         $days = leave_request_days_between($_POST['employee_id'], $_POST['from_date'], $_POST['to_date'], (int)$_POST['half_day'], $lve_error);
         if ($days === false) {
-            display_error(sprintf(_('Leave request was not created because the leave check failed: %s'), $lve_error));
+            display_error($leave_messages[$lve_error] ?? sprintf(_('Leave request was not created because the leave check failed: %s'), $lve_error));
         } elseif ($days <= 0) {
             display_error(_('The employee is not scheduled to work on any of these days.'));
             set_focus('from_date');
@@ -196,6 +200,7 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
                 $_POST['reason']
             );
             display_notification(_('Leave request has been updated.'));
+            $Mode = 'RESET';
             if (isset($Ajax))
                 $Ajax->activate('_page_body');
             }
@@ -220,8 +225,7 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
             $lve_receipt = hrm_lve_001_reserve_request($request_id, $lve_error);
             if ($lve_receipt === false) {
                 cancel_transaction();
-                display_error(sprintf(_('Leave request was not created because the leave check failed: %s'), $lve_error));
-                $Mode = 'RESET';
+                display_error($leave_messages[$lve_error] ?? sprintf(_('Leave request was not created because the leave check failed: %s'), $lve_error));
                 if (isset($Ajax)) $Ajax->activate('_page_body');
             } else {
 
@@ -262,6 +266,7 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
             } elseif ($approval_result !== false) {
                 if ($approval_result['status'] === 'pending') {
                     commit_transaction();
+                    $Mode = 'RESET';
                     display_notification(sprintf(
                         _('Leave request has been submitted for approval. Draft #%d, Reference: %s'),
                         $approval_result['draft_id'],
@@ -278,6 +283,7 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
                     display_error(trim(_('Leave approval failed. No leave request was created.').' '.ApprovalWorkflow::refusalReason()));
                 } else {
                     commit_transaction();
+                    $Mode = 'RESET';
                     display_notification(_('Leave request has been created and auto-approved under the direct policy.'));
                 }
             }
@@ -286,9 +292,6 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
             }
             }
         }
-        // After overlapping leave the entry stays, so that only the days have to be corrected.
-        if (empty($overlap))
-            $Mode = 'RESET';
     }
 }
 

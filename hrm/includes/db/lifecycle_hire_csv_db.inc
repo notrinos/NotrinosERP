@@ -154,7 +154,7 @@ function hrm_lifecycle_hire_csv_pending_payload_matches($command_id, $canonical,
 /**
  * Codes of new employees who already wait for approval through another request.
  *
- * A row that this session sent before is left out, because the same request is used again for it.
+ * A row that this session sent before is left out, because the same request is used again for it. That needs the same data.
  *
  * @param array $rows New employees of the file
  * @return string[]
@@ -166,7 +166,10 @@ function get_waiting_hrm_lifecycle_hire_csv_codes($rows)
     foreach ($rows as $row) {
         $slot = hrm_lifecycle_hire_csv_slot($row['employee_id']);
         $own_command_id = isset($store[$slot]['hire_command_id']) ? (int)$store[$slot]['hire_command_id'] : 0;
-        if (get_waiting_hrm_lifecycle_hire_command($row['employee_id'], $own_command_id))
+        $own_state = $own_command_id > 0 ? hrm_lifecycle_hire_csv_command_state($own_command_id) : false;
+        $own_differs = $own_state && (string)$own_state['command_status'] === 'pending'
+            && !hrm_lifecycle_hire_csv_pending_payload_matches($own_command_id, $row, $row['hire_date']);
+        if ($own_differs || get_waiting_hrm_lifecycle_hire_command($row['employee_id'], $own_command_id))
             $codes[] = $row['employee_id'];
     }
     return $codes;

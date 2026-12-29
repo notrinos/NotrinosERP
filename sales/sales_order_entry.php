@@ -648,6 +648,29 @@ function new_sales_order_is_refused($cart) {
 	meta_forward($_SERVER['PHP_SELF'], 'AddedID='.(int)$result['trans_no']);
 }
 
+/**
+ * Send the change of a sales order for approval when it needs one. The page ends when it waits.
+ *
+ * @param object $cart Open document
+ * @param int $order_no Set to the order when its change was approved and saved at once, otherwise 0
+ * @return bool True when the change was refused. The page then shows the reason and keeps the entry
+ */
+function changed_sales_order_is_refused($cart, &$order_no) {
+	$order_no = 0;
+	if ($cart->trans_no == 0 || $cart->trans_type != ST_SALESORDER)
+		return false;
+	if (\Notrinos\Core\OrderChange::isForeign($cart) || \Notrinos\Core\OrderChange::isWaiting($cart))
+		return true;
+	// Without its cart the open form cannot send the change a second time.
+	unset($_SESSION['Items'], $_SESSION['Processing']);
+	$approval = \Notrinos\Core\OrderChange::send($cart);
+	$_SESSION['Items'] = $cart;
+	$_SESSION['Processing'] = $_SERVER['PHP_SELF'];
+	if ($approval !== false && $approval['status'] === 'auto_approved')
+		$order_no = (int)$approval['trans_no'];
+	return $approval !== false && !$order_no;
+}
+
 //-----------------------------------------------------------------------------
 
 if (isset($_POST['update'])) {
@@ -656,11 +679,13 @@ if (isset($_POST['update'])) {
 }
 
 // Ordinary new orders retain native pricing and use the current shared policy.
-if (isset($_POST['ProcessOrder']) && can_process() && waiting_document_has_its_goods($_SESSION['Items']) && !new_sales_order_is_refused($_SESSION['Items'])) {
+if (isset($_POST['ProcessOrder']) && can_process() && waiting_document_has_its_goods($_SESSION['Items']) && !new_sales_order_is_refused($_SESSION['Items'])
+	&& !changed_sales_order_is_refused($_SESSION['Items'], $changed_order_no)) {
 
 	$modified = ($_SESSION['Items']->trans_no != 0);
 	$so_type = $_SESSION['Items']->so_type;
 	$trans_type = $_SESSION['Items']->trans_type;
+	$is_refused = false;
 
 	// --- Approval workflow check (new quotations, direct deliveries and direct invoices only) ---
 	$direct_invoice = $trans_type == ST_SALESINVOICE;
@@ -693,14 +718,14 @@ if (isset($_POST['ProcessOrder']) && can_process() && waiting_document_has_its_g
 				meta_forward($_SERVER['PHP_SELF'], 'AddedQU='.$trans_no);
 			meta_forward($_SERVER['PHP_SELF'], ($direct_invoice ? 'AddedDI=' : 'AddedDN=').$trans_no.'&Type='.$so_type);
 		}
-		if ($approval_result !== false) {
-			return; // pending approval
-		}
+		$is_refused = $approval_result !== false;
 	}
 	// --- End approval check ---
 
-	$ret = $_SESSION['Items']->write(1);
-	if ($ret == -1) {
+	$ret = $is_refused ? 0 : ($changed_order_no ?: $_SESSION['Items']->write(1));
+	if ($is_refused)
+		$Ajax->activate('_page_body'); // The reason is shown, and the entry stays.
+	elseif ($ret == -1) {
 		display_error(_('The entered reference is already in use.'));
 		$ref = $Refs->get_next($_SESSION['Items']->trans_type, null, array('date' => Today()));
 		if ($ref != $_SESSION['Items']->reference) {

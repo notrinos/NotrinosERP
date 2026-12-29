@@ -183,6 +183,8 @@ function update_sales_order($order) {
 	global $path_to_root;
 	if (!function_exists('get_discount_custom_data_for_save'))
 		include_once($path_to_root . '/sales/includes/db/sales_discount_db.inc');
+	if (\Notrinos\Core\OrderChange::isRefused($order))
+		dimension_financial_reference_failure();
 
 	return sales_order_dimension_command(key($order->trans_no),$order->trans_type,'update',function($locked_payload,$line_payloads=array()) use ($order) {
 	global $SysPrefs, $path_to_root, $Refs;

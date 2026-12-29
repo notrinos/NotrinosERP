@@ -11,7 +11,7 @@
 ***********************************************************************/
 namespace Notrinos\Hrm;
 
-/** CSV files for download from HR pages, and the text cells in them. */
+/** CSV files for download from HR pages, the text cells in them, and files that come back from a spreadsheet. */
 final class HrmCsvDownload
 {
 	/**
@@ -64,6 +64,25 @@ final class HrmCsvDownload
 		$text = html_entity_decode((string)$value, ENT_QUOTES, 'UTF-8');
 
 		return preg_match('/^[=+\-@\t\r]/', $text) === 1 ? "'".$text : $text;
+	}
+
+	/**
+	 * Start reading an uploaded file. Spreadsheets put a hidden mark in front of the first column name, and in many
+	 * countries they write semicolons or tabs between the columns.
+	 *
+	 * @param resource $in Uploaded file
+	 * @return string Sign between the columns
+	 */
+	public static function start_reading($in)
+	{
+		rewind($in);
+		$start = fread($in, 3) === "\xEF\xBB\xBF" ? 3 : 0;
+		fseek($in, $start);
+		$first_line = (string)fgets($in);
+		fseek($in, $start);
+		$found = array(',' => substr_count($first_line, ','), ';' => substr_count($first_line, ';'), "\t" => substr_count($first_line, "\t"));
+
+		return (string)array_search(max($found), $found, true);
 	}
 
 	/**

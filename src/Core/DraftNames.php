@@ -25,7 +25,7 @@ final class DraftNames
 			$label = $field === 'employee_number' ? _('Employee') : _('Manager');
 			return array($label, (int)$value > 0 ? self::employee((int)$value, $may_name) : '-');
 		}
-		if (is_string($value) && preg_match('/_date$/', $field) && preg_match('/^\d{4}-\d\d-\d\d$/', $value))
+		if (is_string($value) && (preg_match('/_date$/', $field) || in_array($field, array('period_from', 'period_to'), true)) && preg_match('/^\d{4}-\d\d-\d\d$/', $value))
 			return array(self::dateLabel($field), sql2date($value));
 		$source = self::source($field);
 		if (!$source)
@@ -72,10 +72,18 @@ final class DraftNames
 		return null;
 	}
 
+	/** Training status labels shared by entry, history and approval. */
+	public static function trainingStatuses()
+	{
+		return array(0 => _('Planned'), 1 => _('In Progress'), 2 => _('Completed'), 3 => _('Cancelled'));
+	}
+
 	/** Label of a date field. */
 	private static function dateLabel($field)
 	{
 		switch ($field) {
+			case 'period_from': return _('Period From');
+			case 'period_to': return _('Period To');
 			case 'effective_date': return _('Effective Date');
 			case 'training_date': return _('Training Date');
 			case 'completion_date': return _('Completion Date');

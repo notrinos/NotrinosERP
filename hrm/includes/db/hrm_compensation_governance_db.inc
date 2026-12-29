@@ -85,6 +85,8 @@ function hrm_cmp_001_refusal_text($error){
 		return _('The pay element with the code HRM_ELEM_BASIC is inactive. Add an active one with the category Basic Salary in Manage Pay Elements.');
 	if($error==='legal_entity_unknown')
 		return _('There is no active legal entity with this ID.');
+	if($error==='mapping_invalid')
+		return _('Check the currency with three letters, the pay basis, the dates, and the IDs of the payroll element version and the input definition.');
 	if($error==='opening_review_workflow_missing'||$error==='go_live_workflow_missing'){
 		$type=$error==='go_live_workflow_missing'?ST_HRM_COMPENSATION_GO_LIVE:ST_HRM_COMPENSATION_OPENING_REVIEW;
 		return \Notrinos\Core\ApprovalGuidance::submissionRefusal($type)
@@ -1092,7 +1094,11 @@ function hrm_cmp_001_create_payroll_mapping(array $x,&$error=null)
     $from=hrm_cmp_001_date($x['effective_from']);
     $to=empty($x['effective_to'])?null:hrm_cmp_001_date($x['effective_to']);
     $pred=empty($x['predecessor_mapping_id'])?null:(int)$x['predecessor_mapping_id'];
-    if((int)$x['legal_entity_id']<=0||$currency===false||$basis===false||$from===false||($to!==null&&($to===false||$to<$from))||(int)$x['element_version_id']<=0||(int)$x['input_definition_id']<=0){
+    if((int)$x['legal_entity_id']<=0){
+      $error='legal_entity_unknown';
+      return false;
+    }
+    if($currency===false||$basis===false||$from===false||($to!==null&&($to===false||$to<$from))||(int)$x['element_version_id']<=0||(int)$x['input_definition_id']<=0){
       $error='mapping_invalid';
       return false;
     }
