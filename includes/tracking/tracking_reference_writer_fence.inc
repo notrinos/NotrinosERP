@@ -306,6 +306,11 @@ function dimension_ordinary_master_write($owner, $key, $next, $callback, $partia
                 $old[$column] = $ref;
             }
         }
+        // Native and Entity RFQ removals hold the same parent lock as agreement linking.
+        if ($remove && $owner === 'purch_rfq') {
+            $links = db_query('SELECT id FROM '.TB_PREF.'purch_agreements WHERE rfq_id='.$identity.' LIMIT 1 FOR UPDATE');
+            if (!$links || db_num_rows($links)) { cancel_transaction(); return false; }
+        }
         $next_payload = $remove ? null : (array_key_exists('custom_data', $next) ? $next['custom_data'] : $old_payload);
         $payload = dimension_master_payload_transition($old_payload, $next_payload, $remove);
         if ($payload === false) { cancel_transaction(); return false; }

@@ -44,6 +44,19 @@ include_once($path_to_root . '/inventory/includes/db/serial_batch_db.inc');
 include_once($path_to_root . '/inventory/includes/serial_batch_ui.inc');
 include_once($path_to_root . '/inventory/includes/inventory_db.inc');
 
+
+/** A blank informational quantity keeps the original zero default. */
+$read_initial_quantity = static function ($field)
+{
+	$raw = get_post($field, '');
+	$value = $raw === '' ? 0 : \Notrinos\Core\UserAmount::parse($raw);
+	if ($value === false) {
+		display_error(_('Enter a valid initial quantity using your number format.'));
+		set_focus($field);
+	}
+	return $value;
+};
+
 simple_page_mode(true);
 
 //----------------------------------------------------------------------
@@ -69,6 +82,16 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 		display_error(_('An item must be selected.'));
 		set_focus('stock_id_edit');
 	}
+
+	if (!stock_batch_dates_are_valid(get_post('manufacturing_date'), get_post('expiry_date'),
+		get_post('best_before_date'), get_post('retest_date'))) {
+		$input_error = 1;
+		display_error(_('Enter valid dates. Expiry cannot precede manufacture.'));
+	}
+
+	$initial_qty = $read_initial_quantity('initial_qty');
+	if ($initial_qty === false)
+		$input_error = 1;
 
 	// Check duplicate
 	if ($input_error == 0) {
@@ -107,7 +130,7 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 				get_post('supplier_batch_no', null) === '' && !isset($old_batch['supplier_batch_no']) ? null : get_post('supplier_batch_no', null),
 				null /* grn_id */,
 				null /* work_order_id */,
-				get_post('initial_qty', 0),
+				$initial_qty,
 				get_post('country_of_origin', null) === '' && !isset($old_batch['country_of_origin']) ? null : get_post('country_of_origin', null),
 				get_post('certification', null) === '' && !isset($old_batch['certification']) ? null : get_post('certification', null),
 				get_post('notes', null) === '' && !isset($old_batch['notes']) ? null : get_post('notes', null)
@@ -143,7 +166,7 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 				get_post('supplier_batch_no'),
 				get_post('grn_id', null),
 				get_post('work_order_id', null),
-				get_post('initial_qty', 0),
+				$initial_qty,
 				get_post('country_of_origin'),
 				get_post('certification'),
 								get_post('notes')
@@ -189,6 +212,15 @@ if (isset($_POST['bulk_generate']) && $_POST['bulk_generate'] != '') {
 		set_focus('bulk_stock_id');
 	}
 
+	if (!stock_batch_dates_are_valid(get_post('bulk_manufacturing_date'), get_post('bulk_expiry_date'))) {
+		$input_error = 1;
+		display_error(_('Enter valid dates. Expiry cannot precede manufacture.'));
+	}
+
+	$initial_qty = $read_initial_quantity('bulk_initial_qty');
+	if ($initial_qty === false)
+		$input_error = 1;
+
 	$bulk_count = (int)get_post('bulk_count');
 	if ($bulk_count < 1 || $bulk_count > 1000) {
 		$input_error = 1;
@@ -204,14 +236,17 @@ if (isset($_POST['bulk_generate']) && $_POST['bulk_generate'] != '') {
 			get_post('bulk_manufacturing_date'),
 			get_post('bulk_expiry_date'),
 			get_post('bulk_supplier_id', null),
-			(float)get_post('bulk_initial_qty', 0),
+			$initial_qty,
 			get_post('bulk_notes')
 		);
-		display_notification(sprintf(_('%d batch numbers have been generated successfully.'), count($generated)));
+		if (!$generated)
+			display_error(_('Could not generate the batches.'));
+		else
+			display_notification(sprintf(_('%d batch numbers have been generated successfully.'), count($generated)));
 
-		if (count($generated) <= 20) {
+		if ($generated && count($generated) <= 20) {
 			display_note(_('Generated:') . ' ' . implode(', ', $generated));
-		} else {
+		} elseif ($generated) {
 			display_note(sprintf(_('Generated %d batch numbers. First: %s, Last: %s'),
 				count($generated), $generated[0], $generated[count($generated) - 1]));
 		}
@@ -231,6 +266,10 @@ if (isset($_POST['import_batches']) && $_POST['import_batches'] != '') {
 		set_focus('import_stock_id');
 	}
 
+	$initial_qty = $read_initial_quantity('import_initial_qty');
+	if ($initial_qty === false)
+		$input_error = 1;
+
 	$import_text = get_post('import_text');
 	if (strlen(trim($import_text)) == 0) {
 		$input_error = 1;
@@ -245,7 +284,7 @@ if (isset($_POST['import_batches']) && $_POST['import_batches'] != '') {
 			'active',
 			get_post('import_expiry_date'),
 			get_post('import_supplier_id', null),
-			(float)get_post('import_initial_qty', 0)
+			$initial_qty
 		);
 
 		if ($result['imported'] > 0)
@@ -515,7 +554,7 @@ if ($selected_id != -1) {
 		$_POST['supplier_batch_no'] = $myrow['supplier_batch_no'];
 		$_POST['grn_id'] = $myrow['grn_id'];
 		$_POST['work_order_id'] = $myrow['work_order_id'];
-		$_POST['initial_qty'] = $myrow['initial_qty'];
+		$_POST['initial_qty'] = $myrow['initial_qty'] == 0 ? '0' : number_format2($myrow['initial_qty'], 'max');
 		$_POST['country_of_origin'] = $myrow['country_of_origin'];
 		$_POST['certification'] = $myrow['certification'];
 		$_POST['notes'] = $myrow['notes'];
@@ -554,7 +593,8 @@ if (!$is_edit) {
 batch_status_list_row(_('Status:'), 'status', get_post('status', 'active'), false, false);
 
 // Initial Quantity
-small_amount_row(_('Initial Quantity:'), 'initial_qty', get_post('initial_qty', ''), null, null, 2);
+// Keep the original grouping for validation. Amount inputs reformat it on blur.
+text_row(_('Initial Quantity:'), 'initial_qty', get_post('initial_qty', ''), 16, 40);
 if (!$is_edit)
 	label_row('', _('For information only. Registering a batch number adds no stock. Receipts, production and adjustments do.'));
 
@@ -641,7 +681,7 @@ if ($selected_id == -1) {
 	echo "</td></tr>\n";
 
 	text_row_ex(_('Quantity (1-1000):'), 'bulk_count', 10, 10);
-	small_amount_row(_('Initial Qty per Batch:'), 'bulk_initial_qty', '', null, null, 2);
+	text_row(_('Initial Qty per Batch:'), 'bulk_initial_qty', get_post('bulk_initial_qty', ''), 16, 40);
 	label_row('', _('For information only. Registering a batch number adds no stock. Receipts, production and adjustments do.'));
 	date_row(_('Manufacturing Date:'), 'bulk_manufacturing_date', '', null, 0, 0, 1001);
 	date_row(_('Expiry Date:'), 'bulk_expiry_date', '', null, 0, 0, 1001);
@@ -671,7 +711,7 @@ if ($selected_id == -1) {
 	echo batch_tracked_items_list('import_stock_id', get_post('import_stock_id'), false, false);
 	echo "</td></tr>\n";
 
-	small_amount_row(_('Initial Qty per Batch:'), 'import_initial_qty', '', null, null, 2);
+	text_row(_('Initial Qty per Batch:'), 'import_initial_qty', get_post('import_initial_qty', ''), 16, 40);
 	label_row('', _('For information only. Registering a batch number adds no stock. Receipts, production and adjustments do.'));
 	date_row(_('Expiry Date:'), 'import_expiry_date', '', null, 0, 0, 1001);
 

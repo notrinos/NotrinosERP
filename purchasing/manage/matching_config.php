@@ -180,7 +180,7 @@ if ($edit_match_id > 0) {
         $_POST['match_type'] = $row['match_type'];
         $_POST['supplier_id'] = $row['supplier_id'];
         $_POST['tolerance_type'] = $row['tolerance_type'];
-        $_POST['tolerance_value'] = $row['tolerance_value'];
+        $_POST['tolerance_value'] = \Notrinos\Purchasing\EditableNumber::format($row['tolerance_value']);
         $_POST['action_on_exceed'] = $row['action_on_exceed'];
         $_POST['match_inactive'] = $row['inactive'];
     }

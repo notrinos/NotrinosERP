@@ -65,6 +65,22 @@ function can_save_purchase_agreement_header()
 		return false;
 	}
 
+	$rfq = get_post('rfq_id', '');
+	$current = get_post('selected_id') ? get_purch_agreement((int)get_post('selected_id')) : false;
+	$changed = dimension_writer_reference_id($rfq) !== (int)($current['rfq_id'] ?? 0);
+	if (($changed && (!get_company_pref('use_purchase_rfq') || !$_SESSION['wa_current_user']->can_access('SA_PURCHRFQ')))
+		|| !purchase_agreement_rfq_exists($rfq)) {
+		display_error(_('The linked RFQ is unavailable. Check the reference and your RFQ access.'));
+		set_focus('rfq_id');
+		return false;
+	}
+
+	if (!agreement_renewal_months_are_valid(get_post('renewal_period_months'))) {
+		display_error(_('Enter the renewal period as a whole number of months greater than zero.'));
+		set_focus('renewal_period_months');
+		return false;
+	}
+
 	if (!is_date(get_post('date_start'))) {
 		display_error(_('The agreement start date is invalid.'));
 		set_focus('date_start');
@@ -218,7 +234,7 @@ function render_purchase_agreement_line_progress($current_qty, $committed_qty, $
 }
 
 if (!$selected_id && isset($_GET['rfq_id']) && !isset($_POST['rfq_id']))
-	$_POST['rfq_id'] = (int)$_GET['rfq_id'];
+	$_POST['rfq_id'] = dimension_writer_reference_id($_GET['rfq_id']) ?: '';
 
 if (isset($_GET['notice'])) {
 	$notice_map = array(
@@ -257,7 +273,7 @@ if ((isset($_POST['ADD_AGREEMENT']) || isset($_POST['UPDATE_AGREEMENT'])) && can
 	$payment_terms = get_post('payment_terms') == ALL_TEXT ? 0 : (int)get_post('payment_terms');
 	$delivery_location = get_post('delivery_location') === ALL_TEXT ? '' : get_post('delivery_location');
 	$auto_renew = check_value('auto_renew') ? 1 : 0;
-	$renewal_period_months = max(1, (int)get_post('renewal_period_months'));
+	$renewal_period_months = (int)get_post('renewal_period_months');
 	$terms_and_conditions = trim(get_post('terms_and_conditions'));
 	$notes = trim(get_post('notes'));
 	$rfq_id = (int)get_post('rfq_id');
@@ -320,7 +336,8 @@ if ((isset($_POST['ADD_AGREEMENT']) || isset($_POST['UPDATE_AGREEMENT'])) && can
 			$reference,
 			$buyer_id,
 			$current_agreement ? $current_agreement['custom_data'] : null,
-			$header_intents
+			$header_intents,
+			get_post('agreement_revision')
 		)) {
 			display_notification(_('Purchase agreement has been updated.'));
 		} else {
@@ -347,7 +364,8 @@ if (isset($_POST['AddLine']) && $selected_id > 0 && can_save_purchase_agreement_
 		input_num('line_min_qty'),
 		get_post('line_price_valid_until') !== '' ? date2sql(get_post('line_price_valid_until')) : null,
 		array(),
-		$line_intents
+		$line_intents,
+		get_post('agreement_revision')
 	);
 
 	if ($line_id)
@@ -367,7 +385,8 @@ if ($update_line_id > 0 && $selected_id > 0 && can_save_purchase_agreement_line_
 		input_num('edit_discount_' . $update_line_id),
 		trim(get_post('edit_description_' . $update_line_id)),
 		input_num('edit_min_qty_' . $update_line_id),
-		get_post('edit_price_valid_until_' . $update_line_id) !== '' ? date2sql(get_post('edit_price_valid_until_' . $update_line_id)) : null
+		get_post('edit_price_valid_until_' . $update_line_id) !== '' ? date2sql(get_post('edit_price_valid_until_' . $update_line_id)) : null, null, null,
+		get_post('agreement_revision')
 	);
 
 	if ($updated)
@@ -378,14 +397,14 @@ if ($update_line_id > 0 && $selected_id > 0 && can_save_purchase_agreement_line_
 
 $delete_line_id = find_submit('DeleteLine');
 if ($delete_line_id > 0 && $selected_id > 0) {
-	if (delete_agreement_line($delete_line_id))
+	if (delete_agreement_line($delete_line_id, get_post('agreement_revision')))
 		display_notification(_('Agreement line has been deleted.'));
 	else
 		display_error(_('The agreement line could not be deleted.'));
 }
 
 if (isset($_POST['DeleteAgreement']) && $selected_id > 0) {
-	if (delete_purch_agreement($selected_id)) {
+	if (delete_purch_agreement($selected_id, get_post('agreement_revision'))) {
 		display_notification(_('Purchase agreement has been deleted.'));
 		$selected_id = 0;
 	} else {
@@ -458,6 +477,7 @@ if (isset($_POST['CreatePO']) && $selected_id > 0) {
 if ($selected_id > 0)
 	update_agreement_fulfillment($selected_id);
 
+$revision = \Notrinos\Core\AgreementRevision::forForm('purch', $selected_id);
 $agreement = $selected_id > 0 ? get_purch_agreement($selected_id) : false;
 $pending_draft_id = $agreement && $agreement['status'] === 'draft'
 	? (get_pending_agreement_drafts(ST_PURCHAGREEMENT)[(int)$agreement['id']] ?? 0) : 0;
@@ -509,6 +529,7 @@ if ($agreement) {
 $agreement_types = get_agreement_types();
 
 start_form();
+echo '<input type="hidden" name="agreement_revision" value="'.$revision.'">';
 echo '<input type="hidden" name="selected_id" value="' . (int)$selected_id . '">';
 
 echo '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">';
@@ -517,7 +538,7 @@ echo '<h2 style="margin:0;">' . ($agreement ? htmlspecialchars($agreement['refer
 if ($agreement) {
 	echo '<div style="margin-top:6px;">' . agreement_status_badge($agreement['status'], $pending_draft_id > 0) . '</div>';
 	if ((int)$agreement['rfq_id'] > 0)
-		echo '<div style="margin-top:8px;color:#666;">' . _('Linked RFQ: ') . htmlspecialchars($agreement['rfq_reference']) . '</div>';
+		echo '<div style="margin-top:8px;color:#666;">' . _('Linked RFQ: ') . htmlspecialchars($agreement['rfq_reference'] ?? _('Unavailable')) . '</div>';
 }
 echo '</div>';
 echo '<div>';
@@ -546,7 +567,7 @@ if ($editable) {
 	supplier_list_row(_('Supplier:'), 'supplier_id', get_post('supplier_id'), true, true);
 	users_list_row(_('Buyer:'), 'buyer_id', get_post('buyer_id'), true, true);
 	date_row(_('Start Date:'), 'date_start');
-	date_row(_('End Date:'), 'date_end');
+	date_row(_('End Date:'), 'date_end', '', null, 0, 0, 1001);
 	text_row(_('Currency:'), 'currency', get_post('currency'), 8, 8);
 	payment_terms_list_row(_('Payment Terms:'), 'payment_terms', get_post('payment_terms'));
 	locations_list_row(_('Delivery Location:'), 'delivery_location', get_post('delivery_location'), true);
@@ -631,10 +652,10 @@ if ($agreement) {
 		if ($editable) {
 			label_cell($line['stock_id']);
 			echo '<td><input type="text" name="edit_description_' . $line['id'] . '" value="' . htmlspecialchars($line['line_description'], ENT_QUOTES, 'UTF-8') . '" size="22"></td>';
-			echo '<td><input type="text" name="edit_committed_qty_' . $line['id'] . '" value="' . number_format2($line['committed_qty'], get_qty_dec($line['stock_id'])) . '" size="8" class="amount"></td>';
-			echo '<td><input type="text" name="edit_min_qty_' . $line['id'] . '" value="' . number_format2($line['min_qty_per_order'], get_qty_dec($line['stock_id'])) . '" size="8" class="amount"></td>';
-			echo '<td><input type="text" name="edit_unit_price_' . $line['id'] . '" value="' . number_format2($line['unit_price'], user_price_dec()) . '" size="8" class="amount"></td>';
-			echo '<td><input type="text" name="edit_discount_' . $line['id'] . '" value="' . number_format2($line['discount_percent'], 2) . '" size="6" class="amount"></td>';
+			echo '<td><input type="text" name="edit_committed_qty_' . $line['id'] . '" value="' . number_format2($line['committed_qty'], get_qty_dec($line['stock_id'])) . '" size="8" class="amount" data-exact="1" dec="' . get_qty_dec($line['stock_id']) . '"></td>';
+			echo '<td><input type="text" name="edit_min_qty_' . $line['id'] . '" value="' . number_format2($line['min_qty_per_order'], get_qty_dec($line['stock_id'])) . '" size="8" class="amount" data-exact="1" dec="' . get_qty_dec($line['stock_id']) . '"></td>';
+			echo '<td><input type="text" name="edit_unit_price_' . $line['id'] . '" value="' . number_format2($line['unit_price'], user_price_dec()) . '" size="8" class="amount" data-exact="1" dec="' . user_price_dec() . '"></td>';
+			echo '<td><input type="text" name="edit_discount_' . $line['id'] . '" value="' . number_format2($line['discount_percent'], 2) . '" size="6" class="amount" data-exact="1" dec="2"></td>';
 			label_cell(number_format2($remaining_qty, get_qty_dec($line['stock_id'])));
 			label_cell(render_purchase_agreement_line_progress((float)$line['ordered_qty'], (float)$line['committed_qty'], $line['stock_id'], '#0d6efd'));
 			label_cell(render_purchase_agreement_line_progress((float)$line['received_qty'], (float)$line['committed_qty'], $line['stock_id'], '#28a745'));
@@ -681,7 +702,7 @@ if ($agreement) {
 		qty_row(_('Min Qty / Order:'), 'line_min_qty', null, null, null, get_qty_dec(''));
 		amount_row(_('Unit Price:'), 'line_unit_price');
 		amount_row(_('Discount Percent:'), 'line_discount_percent');
-		date_row(_('Price Valid Until:'), 'line_price_valid_until');
+		date_row(_('Price Valid Until:'), 'line_price_valid_until', '', null, 0, 0, 1001);
 		if ((int)get_company_pref('use_dimension') > 0) {
 			dimensions_list_row(dimension_category_policy_label(1).':', 'line_dimension_id', 0,
 				true, _('Inherit header'), false, 1, false);

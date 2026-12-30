@@ -1013,7 +1013,7 @@ function stock_items_list($name, $selected_id=null, $all_option=false, $submit_o
 
 	if (isset($opts['fixed_asset']) && $opts['fixed_asset'])
 		$sql .= " AND mb_flag='F'";
-	else
+	elseif (empty($opts['include_fixed_assets']))
 		$sql .= " AND mb_flag!='F'";
 
 	if ($editkey)

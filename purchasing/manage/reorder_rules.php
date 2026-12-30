@@ -79,8 +79,8 @@ function can_save_reorder_overlay()
 		}
 	}
 
-	if (!check_num('overlay_lead_time_days', 0)) {
-		display_error(_('Lead time days must be zero or greater.'));
+	if (!check_num('overlay_lead_time_days', 0, 2147483647) || floor(input_num('overlay_lead_time_days')) != input_num('overlay_lead_time_days')) {
+		display_error(_('Enter lead time as a whole number of days, zero or greater.'));
 		set_focus('overlay_lead_time_days');
 		return false;
 	}

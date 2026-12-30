@@ -531,7 +531,7 @@ if ($selected_id > 0 || $is_new_request) {
 				echo '<td>';
 				echo '<input type="text" name="edit_line_qty_' . $line['line_id']
 					. '" value="' . htmlspecialchars(is_scalar($line_quantity_value) ? (string)$line_quantity_value : '', ENT_QUOTES, 'UTF-8')
-					. '" size="8" class="amount">';
+					. '" size="8" class="amount" data-exact="1" dec="' . max(4, get_qty_dec($line['stock_id'])) . '">';
 				echo '</td>';
 				qty_cell($line['qty_fulfilled']);
 				qty_cell($remaining);

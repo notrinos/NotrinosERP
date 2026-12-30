@@ -503,10 +503,10 @@ if ($requisition) {
 			echo '<td><input type="text" name="edit_description_' . $line['id'] . '" value="'
 				. htmlspecialchars($line['line_description'], ENT_QUOTES, 'UTF-8') . '" size="24"></td>';
 			echo '<td><input type="text" name="edit_quantity_' . $line['id'] . '" value="'
-				. number_format2($line['quantity'], get_qty_dec($line['stock_id'])) . '" size="8" class="amount"></td>';
+				. number_format2($line['quantity'], get_qty_dec($line['stock_id'])) . '" size="8" class="amount" data-exact="1" dec="' . get_qty_dec($line['stock_id']) . '"></td>';
 			qty_cell($line['qty_ordered']);
 			echo '<td><input type="text" name="edit_estimated_price_' . $line['id'] . '" value="'
-				. price_decimal_format($line['estimated_unit_price'], $user_price_decimal_places) . '" size="8" class="amount"></td>';
+				. price_decimal_format($line['estimated_unit_price'], $user_price_decimal_places) . '" size="8" class="amount" data-exact="1" dec="' . $user_price_decimal_places . '"></td>';
 			echo '<td>' . supplier_list('edit_supplier_' . $line['id'], $edit_preferred_supplier_id, true, false, true) . '</td>';
 			label_cell(purch_requisition_status_badge($line['status']));
 			echo '<td><input type="text" name="edit_notes_' . $line['id'] . '" value="'

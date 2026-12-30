@@ -74,6 +74,12 @@ function can_save_sales_agreement_header()
 		return false;
 	}
 
+	if (!agreement_renewal_months_are_valid(get_post('renewal_period_months'))) {
+		display_error(_('Enter the renewal period as a whole number of months greater than zero.'));
+		set_focus('renewal_period_months');
+		return false;
+	}
+
 	if (!is_date(get_post('date_start'))) {
 		display_error(_('The agreement start date is invalid.'));
 		set_focus('date_start');
@@ -252,7 +258,7 @@ if ((isset($_POST['ADD_AGREEMENT']) || isset($_POST['UPDATE_AGREEMENT'])) && can
 	$currency      = trim(get_post('currency'));
 	$payment_terms = get_post('payment_terms') == ALL_TEXT ? 0 : (int)get_post('payment_terms');
 	$auto_renew    = check_value('auto_renew') ? 1 : 0;
-	$renewal_period_months = max(1, (int)get_post('renewal_period_months'));
+	$renewal_period_months = (int)get_post('renewal_period_months');
 	$terms_and_conditions  = trim(get_post('terms_and_conditions'));
 	$notes         = trim(get_post('notes'));
 	$dimension_id  = (int)get_post('dimension_id');
@@ -284,7 +290,8 @@ if ((isset($_POST['ADD_AGREEMENT']) || isset($_POST['UPDATE_AGREEMENT'])) && can
 			$selected_id, $agreement_type, $debtor_no, $branch_code, $date_start, $date_end,
 			$currency, $payment_terms, $auto_renew, $renewal_period_months,
 			$terms_and_conditions, $notes, $dimension_id, $dimension2_id,
-			$reference, $salesman_id, null, $classification_intents
+			$reference, $salesman_id, null, $classification_intents,
+			get_post('agreement_revision')
 		)) {
 			display_notification(_('Sales agreement has been updated.'));
 		} else {
@@ -311,7 +318,8 @@ if (isset($_POST['AddLine']) && $selected_id > 0 && can_save_sales_agreement_lin
 		input_num('line_min_qty', 0),
 		get_post('line_price_valid_until') !== '' ? date2sql(get_post('line_price_valid_until')) : null,
 		null,
-		$line_classification_intents
+		$line_classification_intents,
+		get_post('agreement_revision')
 	);
 
 	if ($line_id) {
@@ -351,7 +359,8 @@ if ($update_line_id > 0 && $selected_id > 0 && can_save_sales_agreement_line_upd
 			? date2sql(get_post('edit_price_valid_until_' . $update_line_id))
 			: null,
 		null,
-		$line_classification_intents
+		$line_classification_intents,
+		get_post('agreement_revision')
 	);
 
 	if ($updated) {
@@ -364,7 +373,7 @@ if ($update_line_id > 0 && $selected_id > 0 && can_save_sales_agreement_line_upd
 // ---- Delete line ----
 $delete_line_id = find_submit('DeleteLine');
 if ($delete_line_id > 0 && $selected_id > 0) {
-	if (delete_sales_agreement_line($delete_line_id)) {
+	if (delete_sales_agreement_line($delete_line_id, get_post('agreement_revision'))) {
 		display_notification(_('Agreement line has been deleted.'));
 		$Ajax->activate('_page_body');
 	} else
@@ -373,7 +382,7 @@ if ($delete_line_id > 0 && $selected_id > 0) {
 
 // ---- Status transitions ----
 if (isset($_POST['DeleteAgreement']) && $selected_id > 0) {
-	if (delete_sales_agreement($selected_id)) {
+	if (delete_sales_agreement($selected_id, get_post('agreement_revision'))) {
 		meta_forward($_SERVER['PHP_SELF'], 'notice=deleted');
 	} else {
 		display_error(_('Only draft sales agreements can be deleted.'));
@@ -450,6 +459,7 @@ if (isset($_POST['CreateSO']) && $selected_id > 0) {
 // DISPLAY SETUP
 // ============================================================================
 
+$revision = \Notrinos\Core\AgreementRevision::forForm('sales', $selected_id);
 $agreement = $selected_id > 0 ? get_sales_agreement($selected_id) : false;
 $pending_draft_id = $agreement && $agreement['status'] === 'draft'
 	? (get_pending_agreement_drafts(ST_SALESAGREEMENT)[(int)$agreement['id']] ?? 0) : 0;
@@ -490,6 +500,7 @@ $agreement_types = get_agreement_types();
 // ============================================================================
 
 start_form();
+echo '<input type="hidden" name="agreement_revision" value="'.$revision.'">';
 echo '<input type="hidden" name="selected_id" value="' . (int)$selected_id . '">';
 
 // Page header row
@@ -538,7 +549,7 @@ if ($editable) {
 			'spec_option' => _('Unassigned'), 'spec_id' => 0)).'</td>';
 	end_row();
 	date_row(_('Start Date:'), 'date_start');
-	date_row(_('End Date:'), 'date_end');
+	date_row(_('End Date:'), 'date_end', '', null, 0, 0, 1001);
 	text_row(_('Currency:'), 'currency', get_post('currency'), 8, 8);
 	payment_terms_list_row(_('Payment Terms:'), 'payment_terms', get_post('payment_terms'));
 
@@ -651,16 +662,16 @@ if ($agreement) {
 				. '" size="22"></td>';
 			echo '<td><input type="text" name="edit_committed_qty_' . $line['id'] . '" value="'
 				. number_format2($line['committed_qty'], get_qty_dec($line['stock_id']))
-				. '" size="8" class="amount"></td>';
+				. '" size="8" class="amount" data-exact="1" dec="' . get_qty_dec($line['stock_id']) . '"></td>';
 			echo '<td><input type="text" name="edit_min_qty_' . $line['id'] . '" value="'
 				. number_format2($line['min_qty_per_order'], get_qty_dec($line['stock_id']))
-				. '" size="8" class="amount"></td>';
+				. '" size="8" class="amount" data-exact="1" dec="' . get_qty_dec($line['stock_id']) . '"></td>';
 			echo '<td><input type="text" name="edit_unit_price_' . $line['id'] . '" value="'
 				. number_format2($line['unit_price'], user_price_dec())
-				. '" size="8" class="amount"></td>';
+				. '" size="8" class="amount" data-exact="1" dec="' . get_qty_dec($line['stock_id']) . '"></td>';
 			echo '<td><input type="text" name="edit_discount_' . $line['id'] . '" value="'
 				. number_format2($line['discount_percent'], 2)
-				. '" size="6" class="amount"></td>';
+				. '" size="6" class="amount" data-exact="1" dec="2"></td>';
 			label_cell(number_format2($remaining_qty, get_qty_dec($line['stock_id'])));
 			label_cell(render_sales_agreement_line_progress(
 				(float)$line['ordered_qty'],   (float)$line['committed_qty'], $line['stock_id'], '#0d6efd'));
@@ -741,7 +752,7 @@ if ($agreement) {
 		qty_row(_('Min Qty / Order:'), 'line_min_qty', null, null, null, get_qty_dec(''));
 		amount_row(_('Unit Price:'), 'line_unit_price');
 		amount_row(_('Discount Percent:'), 'line_discount_percent');
-		date_row(_('Price Valid Until:'), 'line_price_valid_until');
+		date_row(_('Price Valid Until:'), 'line_price_valid_until', '', null, 0, 0, 1001);
 		if ((int)get_company_pref('use_dimension') > 0) {
 			start_row();
 			label_cell(dimension_category_policy_label(1).':');

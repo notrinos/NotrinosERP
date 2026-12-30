@@ -240,9 +240,9 @@ function generate_udi_pi($serial_no = null, $lot_number = null, $manufacturing_d
 {
 	$parts = array();
 
-	if ($serial_no)
+	if ((string)$serial_no !== '')
 		$parts[] = '(21)' . $serial_no;
-	if ($lot_number)
+	if ((string)$lot_number !== '')
 		$parts[] = '(10)' . $lot_number;
 	if ($manufacturing_date) {
 		$d = explode('-', $manufacturing_date);
@@ -276,29 +276,7 @@ function generate_udi_barcode($udi_di, $issuing_agency, $serial_no = null, $lot_
 	$manufacturing_date = null, $expiry_date = null)
 {
 	if ($issuing_agency === 'GS1') {
-		// GS1 format: (01)GTIN + production identifiers
-		$ai_values = array();
-
-		// DI = GTIN (pad to 14 digits)
-		$gtin = str_pad(preg_replace('/[^0-9]/', '', $udi_di), 14, '0', STR_PAD_LEFT);
-		$ai_values['01'] = $gtin;
-
-		if ($serial_no)
-			$ai_values['21'] = $serial_no;
-		if ($lot_number)
-			$ai_values['10'] = $lot_number;
-		if ($manufacturing_date) {
-			$d = explode('-', $manufacturing_date);
-			if (count($d) === 3)
-				$ai_values['11'] = substr($d[0], 2) . $d[1] . $d[2];
-		}
-		if ($expiry_date) {
-			$d = explode('-', $expiry_date);
-			if (count($d) === 3)
-				$ai_values['17'] = substr($d[0], 2) . $d[1] . $d[2];
-		}
-
-		return encode_gs1_barcode($ai_values);
+		return build_gs1_barcode_string($udi_di, $serial_no, $lot_number, $expiry_date, $manufacturing_date);
 
 	} elseif ($issuing_agency === 'HIBCC') {
 		// HIBCC format: +[LIC][PCN]/[unit] + secondary data

@@ -42,6 +42,13 @@ function get_agreement_statuses()
 	);
 }
 
+/** A renewal period is a positive whole number of months in the stored integer range. */
+function agreement_renewal_months_are_valid($months)
+{
+	return (is_int($months) || is_string($months)) && ctype_digit((string)$months)
+		&& $months > 0 && $months <= 2147483647;
+}
+
 /**
  * Validate one agreement line at the service layer.
  *

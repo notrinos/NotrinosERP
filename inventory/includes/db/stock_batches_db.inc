@@ -124,6 +124,18 @@ function get_batch_expiry_color($expiry_date) {
 // CRUD Operations
 //----------------------------------------------------------------------
 
+/** Check optional company-format dates before converting or generating any lots. */
+function stock_batch_dates_are_valid($manufactured, $expiry, $best_before = null, $retest = null)
+{
+	foreach (array($manufactured, $expiry, $best_before, $retest) as $date) {
+		if ($date === null || $date === '')
+			continue;
+		if (!is_string($date) || !is_date($date))
+			return false;
+	}
+	return !$manufactured || !$expiry || date2sql($manufactured) <= date2sql($expiry);
+}
+
 /**
  * Add a new batch record.
  *
@@ -152,6 +164,11 @@ function add_stock_batch($batch_no, $stock_id, $status = 'active',
 	$initial_qty = 0, $country_of_origin = null, $certification = null,
 	$notes = null)
 {
+	if (!is_numeric($initial_qty) || !is_finite((float)$initial_qty))
+		return false;
+	if (!stock_batch_dates_are_valid($manufacturing_date, $expiry_date, $best_before_date, $retest_date))
+		return false;
+
 	$sql = "INSERT INTO " . TB_PREF . "stock_batches (
 		batch_no, stock_id, status, manufacturing_date, expiry_date,
 		best_before_date, retest_date, shelf_life_days, supplier_id,
@@ -209,6 +226,11 @@ function update_stock_batch($id, $batch_no, $status = null,
 	$initial_qty = null, $country_of_origin = null, $certification = null,
 	$notes = null)
 {
+	if ($initial_qty !== null && (!is_numeric($initial_qty) || !is_finite((float)$initial_qty)))
+		return false;
+	if (!stock_batch_dates_are_valid($manufacturing_date, $expiry_date, $best_before_date, $retest_date))
+		return false;
+
 	$sets = array();
 	$sets[] = "batch_no=" . db_escape($batch_no);
 
@@ -251,7 +273,16 @@ function update_stock_batch($id, $batch_no, $status = null,
 	$sql = "UPDATE " . TB_PREF . "stock_batches SET "
 		. implode(', ', $sets)
 		. " WHERE id=" . (int)$id;
-		return traceability_dimension_write('stock_batches', (int)$id, array(), function() use ($sql, $id, $status) {
+		return traceability_dimension_write('stock_batches', (int)$id, array(), function() use ($sql, $id, $status, $manufacturing_date, $expiry_date) {
+		// A partial edit must also respect the omitted date on the locked lot.
+		if (($manufacturing_date === null) !== ($expiry_date === null)) {
+			$dates = db_fetch_assoc(db_query("SELECT manufacturing_date, expiry_date FROM ".TB_PREF
+				."stock_batches WHERE id=".(int)$id." FOR UPDATE"));
+			if (!$dates || !stock_batch_dates_are_valid(
+				$manufacturing_date ?? ($dates['manufacturing_date'] ? sql2date($dates['manufacturing_date']) : null),
+				$expiry_date ?? ($dates['expiry_date'] ? sql2date($dates['expiry_date']) : null)))
+				return false;
+		}
 		// Only an approved recall outcome takes a lot out of Recalled, and only a passed inspection frees it after that.
 		if ($status !== null) {
 			$current = db_fetch_assoc(db_query("SELECT status FROM ".TB_PREF."stock_batches WHERE id=".(int)$id, 'could not read batch status'));
@@ -362,7 +393,7 @@ function get_stock_batches($stock_id = '', $status = '', $batch_like = '',
 	if (count($where) > 0)
 		$sql .= " WHERE " . implode(' AND ', $where);
 
-	$sql .= " ORDER BY b.expiry_date ASC, b.created_at DESC";
+	$sql .= " ORDER BY b.expiry_date ASC, b.created_at DESC, b.id DESC";
 
 	if ($limit > 0)
 		$sql .= " LIMIT " . (int)$offset . ", " . (int)$limit;
@@ -488,6 +519,11 @@ function bulk_create_stock_batches($stock_id, $count, $status = 'active',
 	$manufacturing_date = null, $expiry_date = null, $supplier_id = null,
 	$initial_qty = 0, $notes = null)
 {
+	if (!is_numeric($initial_qty) || !is_finite((float)$initial_qty))
+		return array();
+	if (!stock_batch_dates_are_valid($manufacturing_date, $expiry_date))
+		return array();
+
 	$generated = array();
 
 	// Auto-calculate expiry from shelf_life if not provided
@@ -510,9 +546,12 @@ function bulk_create_stock_batches($stock_id, $count, $status = 'active',
 		if (is_batch_number_duplicate($batch_no, $stock_id))
 			$batch_no .= '-' . strtoupper(substr(md5(uniqid('', true)), 0, 4));
 
-		add_stock_batch($batch_no, $stock_id, $status,
+		if (!add_stock_batch($batch_no, $stock_id, $status,
 			$manufacturing_date, $expiry_date, null, null, null,
-			$supplier_id, null, null, null, $initial_qty, null, null, $notes);
+			$supplier_id, null, null, null, $initial_qty, null, null, $notes)) {
+			cancel_transaction();
+			return array();
+		}
 
 		$generated[] = $batch_no;
 	}
@@ -535,6 +574,11 @@ function bulk_create_stock_batches($stock_id, $count, $status = 'active',
 function import_stock_batches($stock_id, $csv_text, $status = 'active',
 	$expiry_date = null, $supplier_id = null, $initial_qty = 0)
 {
+	if (!is_numeric($initial_qty) || !is_finite((float)$initial_qty))
+		return array('imported' => 0, 'duplicates' => array(), 'errors' => array(_('Enter a valid initial quantity.')));
+	if (!stock_batch_dates_are_valid(null, $expiry_date))
+		return array('imported' => 0, 'duplicates' => array(), 'errors' => array(_('Enter a valid expiry date.')));
+
 	$result = array('imported' => 0, 'duplicates' => array(), 'errors' => array());
 
 	$lines = preg_split('/[\r\n,]+/', $csv_text);
@@ -556,9 +600,14 @@ function import_stock_batches($stock_id, $csv_text, $status = 'active',
 			continue;
 		}
 
-		add_stock_batch($batch_no, $stock_id, $status,
+		if (!add_stock_batch($batch_no, $stock_id, $status,
 			null, $expiry_date, null, null, null,
-			$supplier_id, null, null, null, $initial_qty, null, null, null);
+			$supplier_id, null, null, null, $initial_qty, null, null, null)) {
+			cancel_transaction();
+			$result['imported'] = 0;
+			$result['errors'][] = _('Could not import the batches.');
+			return $result;
+		}
 		$result['imported']++;
 	}
 

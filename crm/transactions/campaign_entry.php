@@ -267,10 +267,10 @@ $statuses = array(
 );
 array_selector_row(_('Status:'), 'status', null, $statuses);
 
-date_row(_('Start Date:'), 'start_date', '', null, 0, 0, 0);
+date_row(_('Start Date:'), 'start_date', '', null, 0, 0, 1001);
 
 table_section(2);
-date_row(_('End Date:'), 'end_date', '', null, 0, 0, 0);
+date_row(_('End Date:'), 'end_date', '', null, 0, 0, 1001);
 amount_row(_('Budget:'), 'budget', null, null, '', 0);
 textarea_row(_('Description:'), 'description', null, 60, 4);
 

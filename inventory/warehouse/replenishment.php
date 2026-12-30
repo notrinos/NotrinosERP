@@ -87,6 +87,12 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 		display_error(_('Invalid rule type selected.'));
 	}
 
+	if (get_post('lead_time_days') !== '' && (!check_num('lead_time_days', 0, 2147483647) || floor(input_num('lead_time_days')) != input_num('lead_time_days'))) {
+		$input_error = 1;
+		display_error(_('Enter lead time as a whole number of days, zero or greater.'));
+		set_focus('lead_time_days');
+	}
+
 	foreach (array('min_qty', 'max_qty', 'reorder_qty', 'safety_stock') as $field) {
 		if (get_post($field, '') !== '' && !check_num($field, 0)) {
 			$input_error = 1;
@@ -133,7 +139,7 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 				input_num('max_qty', null),
 				input_num('reorder_qty', null),
 				input_num('safety_stock', null),
-				get_post('lead_time_days') !== '' ? get_post('lead_time_days') : null,
+				input_num('lead_time_days', null),
 				get_post('supply_warehouse') ? get_post('supply_warehouse') : null,
 				get_post('supply_method', 'purchase'),
 				get_post('preferred_supplier') ? get_post('preferred_supplier') : null,
@@ -156,7 +162,7 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 				input_num('max_qty', null),
 				input_num('reorder_qty', null),
 				input_num('safety_stock', null),
-				get_post('lead_time_days') !== '' ? get_post('lead_time_days') : null,
+				input_num('lead_time_days', null),
 				get_post('supply_warehouse') ? get_post('supply_warehouse') : null,
 				get_post('supply_method', 'purchase'),
 				get_post('preferred_supplier') ? get_post('preferred_supplier') : null,

@@ -348,18 +348,19 @@ if ($selected_id > 0 && $order) {
 
 	table_section(1);
 	if ($order['status'] === 'draft') {
-		// Editable form
+		// A new selection belongs only to the open draft, never to a different return.
+		$editing = (int)get_post('selected_id') === (int)$selected_id && !isset($_POST['UPDATE_RETURN']);
 		$type_options = get_return_order_types();
-		array_selector_row(_('Return Type:'), 'return_type', $order['return_type'], $type_options, array('select_submit' => true));
-		locations_list_row(_('Warehouse:'), 'warehouse', $order['warehouse_loc_code'], false, false, false);
+		array_selector_row(_('Return Type:'), 'return_type', $editing ? get_post('return_type', $order['return_type']) : $order['return_type'], $type_options, array('select_submit' => true));
+		locations_list_row(_('Warehouse:'), 'warehouse', $editing ? get_post('warehouse', $order['warehouse_loc_code']) : $order['warehouse_loc_code'], false, false, false);
 		date_row(_('Return Date:'), 'return_date', sql2date($order['return_date']), null, 0, 0, 0);
 
 		table_section(2);
 		$return_type = get_post('return_type', $order['return_type']);
 		if ($return_type === 'customer') {
-			customer_list_row(_('Customer:'), 'customer_id', $order['customer_id'], false, true);
+			customer_list_row(_('Customer:'), 'customer_id', $editing ? get_post('customer_id', $order['customer_id']) : $order['customer_id'], false, true);
 		} else {
-			supplier_list_row(_('Supplier:'), 'supplier_id', $order['supplier_id'], false, true);
+			supplier_list_row(_('Supplier:'), 'supplier_id', $editing ? get_post('supplier_id', $order['supplier_id']) : $order['supplier_id'], false, true);
 		}
 
 		text_row(_('Reference:'), 'reference', $order['reference'], 30, 60);

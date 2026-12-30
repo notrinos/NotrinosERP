@@ -161,6 +161,8 @@ function add_sales_agreement($agreement_type, $debtor_no, $branch_code, $date_st
 	$terms_and_conditions, $notes, $dimension_id, $dimension2_id, $reference = '', $salesman_id = 0,
 	$custom_data = null, $classification_intents = null)
 {
+	if (!agreement_renewal_months_are_valid($renewal_period_months))
+		return false;
     $next=array('dimension_id'=>$dimension_id,'dimension2_id'=>$dimension2_id);
     $next['custom_data']=sales_agreement_dimension_payload($custom_data);
     return sales_agreement_dimension_write('sales_agreements',null,$next,function($admitted) use ($agreement_type,$debtor_no,$branch_code,$date_start,$date_end,$currency,$payment_terms,$auto_renew,$renewal_period_months,$terms_and_conditions,$notes,$dimension_id,$dimension2_id,$reference,$salesman_id,$custom_data,$classification_intents) {
@@ -249,8 +251,10 @@ function add_sales_agreement($agreement_type, $debtor_no, $branch_code, $date_st
 function update_sales_agreement($id, $agreement_type, $debtor_no, $branch_code, $date_start, $date_end,
 	$currency, $payment_terms, $auto_renew, $renewal_period_months,
 	$terms_and_conditions, $notes, $dimension_id, $dimension2_id, $reference = '', $salesman_id = 0,
-	$custom_data = null, $classification_intents = null)
+	$custom_data = null, $classification_intents = null, $revision = null)
 {
+	if (!agreement_renewal_months_are_valid($renewal_period_months))
+		return false;
     $next=array('dimension_id'=>$dimension_id,'dimension2_id'=>$dimension2_id);
     if(func_num_args()>=17)$next['custom_data']=sales_agreement_dimension_payload($custom_data);
     return sales_agreement_dimension_write('sales_agreements',$id,$next,function($admitted) use ($id,$agreement_type,$debtor_no,$branch_code,$date_start,$date_end,$currency,$payment_terms,$auto_renew,$renewal_period_months,$terms_and_conditions,$notes,$dimension_id,$dimension2_id,$reference,$salesman_id,$custom_data,$classification_intents) {
@@ -301,7 +305,7 @@ function update_sales_agreement($id, $agreement_type, $debtor_no, $branch_code, 
 
 	return true;
 
-    },false);
+    }, false, $revision);
 }
 
 /**
@@ -310,7 +314,7 @@ function update_sales_agreement($id, $agreement_type, $debtor_no, $branch_code, 
  * @param int $id Agreement ID
  * @return bool  True on success, false if not deletable.
  */
-function delete_sales_agreement($id)
+function delete_sales_agreement($id, $revision = null)
 {
     $next=array();
     return sales_agreement_dimension_write('sales_agreements',$id,$next,function($admitted) use ($id) {
@@ -324,7 +328,7 @@ function delete_sales_agreement($id)
 
 	return true;
 
-    },true);
+    }, true, $revision);
 }
 
 /**
@@ -477,7 +481,7 @@ function cancel_sales_agreement($id, $reason)
  */
 function add_sales_agreement_line($agreement_id, $stock_id, $committed_qty, $unit_price,
 	$discount_percent, $description = '', $min_qty_per_order = 0, $price_valid_until = null,
-	$custom_data = null, $classification_intents = null)
+	$custom_data = null, $classification_intents = null, $revision = null)
 {
     $next=array('agreement_id'=>$agreement_id);
     $next['custom_data']=sales_agreement_dimension_payload($custom_data);
@@ -530,7 +534,7 @@ function add_sales_agreement_line($agreement_id, $stock_id, $committed_qty, $uni
 
 	return $line_id;
 
-    },false);
+    }, false, $revision);
 }
 
 /**
@@ -548,7 +552,7 @@ function add_sales_agreement_line($agreement_id, $stock_id, $committed_qty, $uni
  */
 function update_sales_agreement_line($line_id, $stock_id, $committed_qty, $unit_price,
 	$discount_percent, $description = '', $min_qty_per_order = 0, $price_valid_until = null,
-	$custom_data = null, $classification_intents = null)
+	$custom_data = null, $classification_intents = null, $revision = null)
 {
     $next=array();
     if(func_num_args()>=9)$next['custom_data']=sales_agreement_dimension_payload($custom_data);
@@ -600,7 +604,7 @@ function update_sales_agreement_line($line_id, $stock_id, $committed_qty, $unit_
 
 	return true;
 
-    },false);
+    }, false, $revision);
 }
 
 /**
@@ -609,7 +613,7 @@ function update_sales_agreement_line($line_id, $stock_id, $committed_qty, $unit_
  * @param int $line_id
  * @return bool
  */
-function delete_sales_agreement_line($line_id)
+function delete_sales_agreement_line($line_id, $revision = null)
 {
     $next=array();
     return sales_agreement_dimension_write('sales_agreement_lines',$line_id,$next,function($admitted) use ($line_id) {
@@ -631,7 +635,7 @@ function delete_sales_agreement_line($line_id)
 
 	return $deleted;
 
-    },true);
+    }, true, $revision);
 }
 
 /**

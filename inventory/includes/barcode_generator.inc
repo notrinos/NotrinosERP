@@ -34,6 +34,7 @@ function get_barcode_types() {
 		'EAN8'    => _('EAN-8'),
 		'UPCA'    => _('UPC-A'),
 		'QRCODE'  => _('QR Code'),
+		'DATAMATRIX' => _('Data Matrix'),
 		'GS1-128' => _('GS1-128'),
 	);
 }
@@ -52,7 +53,7 @@ function get_default_barcode_format() {
 			'ean13'      => 'EAN13',
 			'ean8'       => 'EAN8',
 			'qrcode'     => 'QRCODE',
-			'datamatrix' => 'QRCODE',
+			'datamatrix' => 'DATAMATRIX',
 		);
 		return isset($map[$pref]) ? $map[$pref] : 'C128B';
 	}
@@ -72,6 +73,14 @@ function get_linear_barcode_content($code, $type) {
 	$function_1 = chr(241); // FNC1 for the library
 	if (!preg_match_all('/\((\d{2,4})\)([^(]*)/', $code, $fields, PREG_SET_ORDER))
 		return array($function_1 . $code, 'C128');
+	global $path_to_root;
+	require_once $path_to_root.'/inventory/includes/gs1_standards.inc';
+	if (implode('', array_column($fields, 0)) !== $code)
+		return array(false, 'C128');
+	foreach ($fields as $field) {
+		if (!gs1_trace_fields_are_valid(array($field[1] => $field[2])))
+			return array(false, 'C128');
+	}
 	$fixed_length = array('00', '01', '02', '11', '12', '13', '15', '16', '17', '20');
 	$data = $function_1;
 	foreach ($fields as $position => $field)
@@ -93,6 +102,8 @@ function get_linear_barcode_bars($code, $type) {
 	// The PDF library provides the TCPDFBarcode class.
 	include_once($path_to_root . '/reporting/includes/tcpdf.php');
 	list($data, $library_type) = get_linear_barcode_content($code, $type);
+	if ($data === false)
+		return false;
 	if (in_array($type, array('EAN13', 'EAN8', 'UPCA'), true) && !ctype_digit($data))
 		return false;
 	$barcode = new TCPDFBarcode($data, $library_type);
@@ -106,11 +117,11 @@ function get_linear_barcode_bars($code, $type) {
  * @param string $data Data to encode
  * @return array|false Rows of 1 (dark) and 0, or false when the data does not fit
  */
-function get_qr_code_modules($data) {
+function get_matrix_barcode_modules($data, $type) {
 	global $path_to_root;
 
 	include_once($path_to_root . '/reporting/includes/tcpdf.php');
-	$barcode = new TCPDF2DBarcode($data, 'QRCODE,M');
+	$barcode = new TCPDF2DBarcode($data, $type === 'DATAMATRIX' ? 'DATAMATRIX' : 'QRCODE,M');
 	$modules = $barcode->getBarcodeArray();
 	return is_array($modules) && !empty($modules['bcode']) ? $modules['bcode'] : false;
 }
@@ -124,7 +135,7 @@ function get_qr_code_modules($data) {
  */
 function can_encode_barcode($code, $type) {
 	return $code !== '' && isset(get_barcode_types()[$type])
-		&& ($type === 'QRCODE' ? get_qr_code_modules($code) : get_linear_barcode_bars($code, $type)) !== false;
+		&& (in_array($type, array('QRCODE', 'DATAMATRIX'), true) ? get_matrix_barcode_modules($code, $type) : get_linear_barcode_bars($code, $type)) !== false;
 }
 
 /**
@@ -143,7 +154,7 @@ function can_encode_barcode($code, $type) {
  */
 function generate_1d_barcode($code, $type = 'C128B', $width = 300, $height = 80, $show_text = true, $output = true) {
 
-	if (empty($code)) {
+	if ($code === '') {
 		return false;
 	}
 
@@ -221,7 +232,7 @@ function generate_1d_barcode($code, $type = 'C128B', $width = 300, $height = 80,
 }
 
 /**
- * Generate a QR code as a PNG image using GD.
+ * Generate a QR code or Data Matrix as a PNG image using GD.
  *
  * The PDF library encodes the data with error correction level M.
  *
@@ -231,12 +242,12 @@ function generate_1d_barcode($code, $type = 'C128B', $width = 300, $height = 80,
  * @param bool   $output     If true, output PNG directly; if false, return PNG string
  * @return string|bool       PNG image data if $output=false, true if output directly, false on error
  */
-function generate_qr_code($data, $size = 6, $margin = 4, $output = true) {
-	if (empty($data)) {
+function generate_qr_code($data, $size = 6, $margin = 4, $output = true, $type = 'QRCODE') {
+	if ($data === '') {
 		return false;
 	}
 
-	$matrix = get_qr_code_modules($data);
+	$matrix = get_matrix_barcode_modules($data, $type);
 	if ($matrix === false) {
 		return false;
 	}
@@ -277,7 +288,7 @@ function generate_qr_code($data, $size = 6, $margin = 4, $output = true) {
  * Generate a barcode image (auto-detecting 1D vs QR).
  *
  * @param string $code       Data to encode
- * @param string $type       Barcode type (C128B, C39, EAN13, EAN8, UPCA, QRCODE, GS1-128)
+ * @param string $type       Barcode type (C128B, C39, EAN13, EAN8, UPCA, QRCODE, DATAMATRIX, GS1-128)
  * @param int    $width      Image width (default 300 for 1D, auto for QR)
  * @param int    $height     Image height (default 80 for 1D, auto for QR)
  * @param bool   $show_text  Show text below 1D barcode (default true)
@@ -289,8 +300,8 @@ function generate_barcode_image($code, $type = null, $width = 300, $height = 80,
 		$type = get_default_barcode_format();
 	}
 
-	if ($type === 'QRCODE') {
-		return generate_qr_code($code, 6, 4, $output);
+	if ($type === 'QRCODE' || $type === 'DATAMATRIX') {
+		return generate_qr_code($code, 6, 4, $output, $type);
 	}
 
 	return generate_1d_barcode($code, $type, $width, $height, $show_text, $output);
@@ -449,7 +460,7 @@ function generate_barcode_labels_pdf($labels, $barcode_type = 'C128B', $label_si
 
 				// Barcode
 				$code = isset($label['code']) ? html_entity_decode($label['code'], ENT_QUOTES, 'UTF-8') : '';
-				if ($code) {
+				if ($code !== '') {
 					$bc_type = $barcode_type;
 					$bc_y = $y + 16;
 					$bc_h = $sz['h'] - 46;
@@ -469,9 +480,9 @@ function generate_barcode_labels_pdf($labels, $barcode_type = 'C128B', $label_si
 						'text' => false,
 					);
 
-					if ($bc_type === 'QRCODE') {
+					if ($bc_type === 'QRCODE' || $bc_type === 'DATAMATRIX') {
 						$side = min($bc_w, $bc_h);
-						$pdf->write2DBarcode($code, 'QRCODE,M', $x + ($sz['w'] - $side) / 2, $bc_y, $side, $side,
+						$pdf->write2DBarcode($code, $bc_type === 'DATAMATRIX' ? 'DATAMATRIX' : 'QRCODE,M', $x + ($sz['w'] - $side) / 2, $bc_y, $side, $side,
 							array('border' => false, 'padding' => 0, 'fgcolor' => array(0, 0, 0), 'bgcolor' => false));
 					} else {
 						list($data, $library_type) = get_linear_barcode_content($code, $bc_type);
@@ -494,7 +505,7 @@ function generate_barcode_labels_pdf($labels, $barcode_type = 'C128B', $label_si
 				}
 
 				// Code text below barcode
-				if ($code) {
+				if ($code !== '') {
 					$pdf->SetFont('dejavusans', '', 6);
 					$pdf->SetXY($x + 4, $y + $sz['h'] - 16);
 					$pdf->Cell($sz['w'] - 8, 8, $code, 0, 0, 'C', false, '', 1);
@@ -533,8 +544,8 @@ function send_barcode_labels_pdf($pdf, $filename) {
  * @param int $serial_id Serial number record ID
  * @return array|false Label data array or false
  */
-function get_serial_label_data($serial_id) {
-	$serial = get_serial_number($serial_id);
+function get_serial_label_data($serial_id, $serial = null) {
+	$serial = $serial ?? get_serial_number($serial_id);
 	if (!$serial) {
 		return false;
 	}
@@ -561,8 +572,8 @@ function get_serial_label_data($serial_id) {
  * @param int $batch_id Batch record ID
  * @return array|false Label data array or false
  */
-function get_batch_label_data($batch_id) {
-	$batch = get_stock_batch($batch_id);
+function get_batch_label_data($batch_id, $batch = null) {
+	$batch = $batch ?? get_stock_batch($batch_id);
 	if (!$batch) {
 		return false;
 	}

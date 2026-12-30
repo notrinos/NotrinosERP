@@ -47,12 +47,26 @@ include_once($path_to_root . '/inventory/includes/serial_batch_ui.inc');
 // Handle PDF label generation, a normal request that the browser saves as a file
 //-------------------------------------------------------------------------------------
 
+// Build once for preview and printing. An invalid date is not an omitted date.
+if (get_post('label_source') === 'gs1') {
+	$gtin = get_post('gs1_gtin', '');
+	$serial = get_post('gs1_serial', '');
+	$batch = get_post('gs1_batch', '');
+	$date = get_post('gs1_expiry', '');
+	$expiry = $date === '' ? '' : (is_string($date) && is_date($date) ? date2sql($date) : false);
+	$gs1_string = $expiry === false ? false : build_gs1_barcode_string($gtin, $serial, $batch, $expiry);
+	$gs1_error = _('Check the GTIN and its check digit, expiry date, lot and serial number.');
+}
+
 if (isset($_POST['print_labels'])) {
 	$label_type = get_post('label_source');
 	$barcode_type = get_post('barcode_type_label', get_default_barcode_format());
 	$label_size = get_post('label_size', 'medium');
 	$labels = array();
 	$label_errors = array();
+	// TCPDF encodes ordinary Data Matrix, without the GS1 FNC1 mode.
+	if ($barcode_type === 'DATAMATRIX' && in_array($label_type, array('gs1', 'udi'), true))
+		$label_errors[] = _('GS1 Data Matrix is unavailable. Choose GS1-128 for this label.');
 
 	if ($label_type === 'item') {
 		$stock_id = get_post('stock_id');
@@ -65,53 +79,35 @@ if (isset($_POST['print_labels'])) {
 				}
 			}
 		}
-	} elseif ($label_type === 'serial') {
-		// Get selected serial IDs
-		$serial_ids = array();
-		foreach ($_POST as $key => $val) {
-			if (strpos($key, 'sel_serial_') === 0 && $val) {
-				$serial_ids[] = (int)str_replace('sel_serial_', '', $key);
-			}
+	} elseif ($label_type === 'serial' || $label_type === 'batch') {
+		$requested = array();
+		foreach ($_POST as $key => $value) {
+			if ($value && preg_match('/^sel_'.$label_type.'_([1-9][0-9]*)$/D', $key, $match))
+				$requested[$match[1]] = true;
 		}
-		// If no checkboxes, try single serial
-		if (empty($serial_ids) && get_post('serial_id')) {
-			$serial_ids[] = (int)get_post('serial_id');
+		$single = get_post($label_type.'_id');
+		if (!$requested && is_string($single) && ctype_digit($single))
+			$requested[$single] = true;
+		$candidates = \Notrinos\Inventory\LabelSelection::candidates($label_type);
+		while ($candidates && ($candidate = db_fetch_assoc($candidates))) {
+			$id = $candidate['id'];
+			if (!isset($requested[$id]))
+				continue;
+			$labels[] = $label_type === 'serial'
+				? get_serial_label_data($id, $candidate) : get_batch_label_data($id, $candidate);
+			unset($requested[$id]);
 		}
-		foreach ($serial_ids as $sid) {
-			$lbl = get_serial_label_data($sid);
-			if ($lbl) {
-				$labels[] = $lbl;
-			}
-		}
-	} elseif ($label_type === 'batch') {
-		$batch_ids = array();
-		foreach ($_POST as $key => $val) {
-			if (strpos($key, 'sel_batch_') === 0 && $val) {
-				$batch_ids[] = (int)str_replace('sel_batch_', '', $key);
-			}
-		}
-		if (empty($batch_ids) && get_post('batch_id')) {
-			$batch_ids[] = (int)get_post('batch_id');
-		}
-		foreach ($batch_ids as $bid) {
-			$lbl = get_batch_label_data($bid);
-			if ($lbl) {
-				$labels[] = $lbl;
-			}
-		}
+		if ($requested)
+			$label_errors[] = _('The selection has changed. Select labels from the current item list.');
 	} elseif ($label_type === 'gs1') {
-		$gtin = get_post('gs1_gtin', '');
-		$serial = get_post('gs1_serial', '');
-		$batch = get_post('gs1_batch', '');
-		$expiry = is_date(get_post('gs1_expiry')) ? date2sql(get_post('gs1_expiry')) : '';
-
-		if ($gtin) {
-			$gs1_string = build_gs1_barcode_string($gtin, $serial, $batch, $expiry);
+		if ($gs1_string === false)
+			$label_errors[] = $gs1_error;
+		else {
 			$copies = max(1, min(100, (int)get_post('label_copies', 1)));
 
 			$subtitle_parts = array();
-			if ($batch) $subtitle_parts[] = 'Batch: ' . $batch;
-			if ($serial) $subtitle_parts[] = 'SN: ' . $serial;
+			if ($batch !== '') $subtitle_parts[] = 'Batch: ' . $batch;
+			if ($serial !== '') $subtitle_parts[] = 'SN: ' . $serial;
 			if ($expiry && $expiry !== '0000-00-00') $subtitle_parts[] = 'EXP: ' . sql2date($expiry);
 
 			for ($i = 0; $i < $copies; $i++) {
@@ -183,7 +179,8 @@ if (isset($_POST['preview_barcode'])) {
 }
 
 // Every label source has its own fields.
-if (list_updated('label_source') || list_updated('udi_label_item') || isset($_POST['udi_label_filter']))
+if (list_updated('serial_filter_item') || list_updated('batch_filter_item')
+	|| list_updated('label_source') || list_updated('udi_label_item') || isset($_POST['udi_label_filter']))
 	$Ajax->activate('_page_body');
 
 //-------------------------------------------------------------------------------------
@@ -306,20 +303,20 @@ if ($label_source === 'item') {
 	$serial_items = get_serial_tracked_items();
 	if (db_num_rows($serial_items) > 0) {
 		echo '<tr><td class="label">' . _('Filter by Item:') . '</td><td>';
-		echo '<select name="serial_filter_item">';
+		echo '<select class="combo" name="serial_filter_item">';
 		echo '<option value="">' . _('All Serial-Tracked Items') . '</option>';
 		while ($sitem = db_fetch_assoc($serial_items)) {
 			$sel = (get_post('serial_filter_item') === $sitem['stock_id']) ? ' selected' : '';
 			echo '<option value="' . htmlspecialchars($sitem['stock_id'], ENT_QUOTES, 'UTF-8') . '"' . $sel . '>'
 				. htmlspecialchars($sitem['stock_id'] . ' - ' . $sitem['description'], ENT_QUOTES, 'UTF-8') . '</option>';
 		}
-		echo '</select></td></tr>';
+		echo '</select>' . sprintf(SELECT_BUTTON, '', user_theme(),
+			fallback_mode() ? '' : 'display:none;', '_serial_filter_item_update') . '</td></tr>';
 	}
 	end_table();
 
 	// Show serial numbers for selection
-	$filter_item = get_post('serial_filter_item', '');
-	$serials_result = get_serial_numbers($filter_item, 'available', '', '', false, '', '', 50);
+	$serials_result = \Notrinos\Inventory\LabelSelection::candidates('serial');
 	if (db_num_rows($serials_result) > 0) {
 		start_table(TABLESTYLE);
 		$th = array('', _('Serial #'), _('Item'), _('Status'), _('Location'));
@@ -348,19 +345,19 @@ if ($label_source === 'item') {
 	$batch_items = get_batch_tracked_items();
 	if (db_num_rows($batch_items) > 0) {
 		echo '<tr><td class="label">' . _('Filter by Item:') . '</td><td>';
-		echo '<select name="batch_filter_item">';
+		echo '<select class="combo" name="batch_filter_item">';
 		echo '<option value="">' . _('All Batch-Tracked Items') . '</option>';
 		while ($bitem = db_fetch_assoc($batch_items)) {
 			$sel = (get_post('batch_filter_item') === $bitem['stock_id']) ? ' selected' : '';
 			echo '<option value="' . htmlspecialchars($bitem['stock_id'], ENT_QUOTES, 'UTF-8') . '"' . $sel . '>'
 				. htmlspecialchars($bitem['stock_id'] . ' - ' . $bitem['description'], ENT_QUOTES, 'UTF-8') . '</option>';
 		}
-		echo '</select></td></tr>';
+		echo '</select>' . sprintf(SELECT_BUTTON, '', user_theme(),
+			fallback_mode() ? '' : 'display:none;', '_batch_filter_item_update') . '</td></tr>';
 	}
 	end_table();
 
-	$filter_batch_item = get_post('batch_filter_item', '');
-	$batches_result = get_stock_batches($filter_batch_item, 'active', '', false, '', 0, 50);
+	$batches_result = \Notrinos\Inventory\LabelSelection::candidates('batch');
 	if (db_num_rows($batches_result) > 0) {
 		start_table(TABLESTYLE);
 		$th = array('', _('Batch #'), _('Item'), _('Status'), _('Expiry'));
@@ -393,17 +390,12 @@ if ($label_source === 'item') {
 	end_table();
 
 	// Show GS1 preview
-	$gs1_gtin = get_post('gs1_gtin', '');
-	if ($gs1_gtin) {
-		$gs1_preview = build_gs1_barcode_string(
-			$gs1_gtin,
-			get_post('gs1_serial', ''),
-			get_post('gs1_batch', ''),
-			is_date(get_post('gs1_expiry')) ? date2sql(get_post('gs1_expiry')) : ''
-		);
+	if ($gs1_string === false && $gtin !== '' && !isset($_POST['print_labels']))
+		display_error($gs1_error);
+	if ($gs1_string !== false) {
 		echo '<div class="barcode-preview">';
-		echo '<div style="font-family:monospace; margin-bottom:8px;">' . htmlspecialchars($gs1_preview, ENT_QUOTES, 'UTF-8') . '</div>';
-		echo display_barcode_image($gs1_preview, 'GS1-128', 500, 80);
+		echo '<div style="font-family:monospace; margin-bottom:8px;">' . htmlspecialchars($gs1_string, ENT_QUOTES, 'UTF-8') . '</div>';
+		echo display_barcode_image($gs1_string, 'GS1-128', 500, 80);
 		echo '</div>';
 	}
 

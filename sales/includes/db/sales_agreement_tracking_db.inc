@@ -23,7 +23,7 @@ function sales_agreement_dimension_context()
  * its identity is rechecked after the parent lock. No workflow status, approval
  * decision, fulfillment quantity or generated identity is authored here.
  */
-function sales_agreement_dimension_write($owner, $key, $next, $persist, $remove = false)
+function sales_agreement_dimension_write($owner, $key, $next, $persist, $remove = false, $revision = null)
 {
     $context = sales_agreement_dimension_context();
     if (!$context || !in_array($owner, array('sales_agreements','sales_agreement_lines'), true)
@@ -70,6 +70,12 @@ function sales_agreement_dimension_write($owner, $key, $next, $persist, $remove 
             while ($line = db_fetch($rows)) {
                 $children[] = $line;
                 if (!$header && (int)$line['id'] === $identity) $found = $line;
+            }
+            if ($revision !== null && (!is_string($revision)
+                || !hash_equals(\Notrinos\Core\AgreementRevision::fromRows('sales', $current, $children), $revision))) {
+                cancel_transaction();
+                display_error(_('This agreement has changed. Reload it before editing or deleting it.'));
+                return false;
             }
             if (!$header && $identity !== null && !$found) { cancel_transaction(); return false; }
             if (!$header && isset($next['agreement_id']) && dimension_writer_reference_id($next['agreement_id']) !== $parent) {

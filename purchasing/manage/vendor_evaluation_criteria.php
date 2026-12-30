@@ -57,7 +57,7 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 		set_focus('calculation_formula');
 	} else {
 		if ($selected_id !== '') {
-			update_evaluation_criteria(
+			$updated = update_evaluation_criteria(
 				$selected_id,
 				trim(get_post('criteria_name')),
 				get_post('criteria_category', 'quality'),
@@ -67,7 +67,10 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 				trim(get_post('calculation_formula')),
 				check_value('inactive') ? 1 : 0
 			);
-			display_notification(_('Vendor evaluation criteria has been updated.'));
+			if ($updated)
+				display_notification(_('Vendor evaluation criteria has been updated.'));
+			else
+				display_error(_('A scored criterion cannot be redefined. Mark it inactive and add a new criterion.'));
 		} else {
 			add_evaluation_criteria(
 				trim(get_post('criteria_name')),
@@ -90,6 +93,8 @@ if ($Mode == 'Delete') {
 		display_error(_('This criteria cannot be deleted because evaluation scores already reference it.'));
 	} elseif (delete_evaluation_criteria($selected_id)) {
 		display_notification(_('Selected criteria has been deleted.'));
+	} else {
+		display_error(_('The criterion could not be deleted.'));
 	}
 	$Mode = 'RESET';
 }
@@ -148,7 +153,7 @@ if ($selected_id !== '' && $Mode == 'Edit') {
 	$criteria = get_vendor_evaluation_criteria_row($selected_id);
 	$_POST['criteria_name'] = $criteria['name'];
 	$_POST['criteria_category'] = $criteria['category'];
-	$_POST['criteria_weight'] = $criteria['weight'];
+	$_POST['criteria_weight'] = \Notrinos\Purchasing\EditableNumber::format($criteria['weight']);
 	$_POST['criteria_description'] = $criteria['description'];
 	$_POST['scoring_method'] = $criteria['scoring_method'];
 	$_POST['calculation_formula'] = $criteria['calculation_formula'];

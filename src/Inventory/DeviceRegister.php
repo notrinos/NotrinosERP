@@ -108,8 +108,10 @@ final class DeviceRegister
             $text[] = _('Rx only');
 
         // Values of variable length come last, so a scanner without separators still gives readable text.
-        return array('code' => generate_udi_barcode($device['udi_di'], 'GS1', null, null, self::sqlDay($unit['made']), self::sqlDay($unit['expiry']))
-                .generate_udi_pi(null, $unit['batch_no']).generate_udi_pi($unit['serial_no']),
+        $identifier = generate_udi_barcode($device['udi_di'], 'GS1', null, null, self::sqlDay($unit['made']), self::sqlDay($unit['expiry']));
+        if ($identifier === false)
+            return array('error' => _('Check the device identifier and production dates.'));
+        return array('code' => $identifier.generate_udi_pi(null, $unit['batch_no']).generate_udi_pi($unit['serial_no']),
             'title' => $device['brand_name'] !== '' && $device['brand_name'] !== null ? $device['brand_name'] : $device['item_name'], 'subtitle' => implode(' | ', $text));
     }
 

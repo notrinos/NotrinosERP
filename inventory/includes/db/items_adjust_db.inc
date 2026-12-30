@@ -137,6 +137,11 @@ function validate_adjustment_tracking_input($items, $location, &$error_message) 
 
 		if (item_has_batch_tracking($stock_id)) {
 			if ($qty >= 0) {
+				if (!stock_batch_dates_are_valid($_POST['adj_batch_mfg_'.$line_no] ?? '',
+					$_POST['adj_batch_expiry_'.$line_no] ?? '')) {
+					$error_message = sprintf(_('Enter valid batch dates for %s. Expiry cannot precede manufacture.'), $stock_id);
+					return false;
+				}
 				$batch_no = isset($_POST['adj_batch_no_' . $line_no]) ? trim($_POST['adj_batch_no_' . $line_no]) : '';
 				if ($batch_no === '') {
 					$error_message = sprintf(_('Batch number is required for item %s.'), $stock_id);

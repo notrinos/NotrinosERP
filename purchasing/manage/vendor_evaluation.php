@@ -211,7 +211,7 @@ function save_vendor_evaluation_scores_from_post($evaluation_id, $criteria_rows,
 		set_evaluation_score(
 			$evaluation_id,
 			$criteria['id'],
-			(float)user_numeric($raw_score),
+			is_string($raw_score) ? (float)user_numeric($raw_score) : (float)$raw_score,
 			trim(get_post($evidence_key, '')),
 			trim(get_post($notes_key, ''))
 		);
@@ -373,6 +373,12 @@ $current_evaluation = $selected_id > 0 ? get_vendor_evaluation($selected_id) : f
 $evaluation_pending_core_approval = $selected_id > 0 ? has_pending_vendor_evaluation_approval($selected_id) : false;
 $is_editable_evaluation = (!$current_evaluation || $current_evaluation['status'] !== 'approved') && !$evaluation_pending_core_approval;
 $score_map = get_vendor_evaluation_score_map($selected_id);
+if (!$is_editable_evaluation) {
+	// Later additions to the catalogue are not part of the submitted decision.
+	$criteria_rows = array_filter($criteria_rows, static function ($criterion) use ($score_map) {
+		return isset($score_map[$criterion['id']]);
+	});
+}
 $metrics = get_vendor_form_metrics((int)get_post('supplier_id', 0), get_post('period_from'), get_post('period_to'));
 $recommendation_options = get_vendor_recommendations();
 $status_options = get_vendor_evaluation_statuses();
@@ -467,11 +473,16 @@ if (empty($criteria_rows)) {
 					? _('No goods were inspected in this period. Enter the score.') : _('This formula is not supported. Enter the score.')) . '</span>';
 		}
 
+		$score_field = 'criteria_score_' . $criteria['id'];
+		$display_score = \Notrinos\Purchasing\EditableNumber::format($display_score);
+		if ($is_editable_evaluation && (isset($_POST['save_evaluation']) || isset($_POST['submit_evaluation'])))
+			$display_score = get_post($score_field, $display_score);
+
 		label_cell(isset($category_labels[$criteria['category']]) ? $category_labels[$criteria['category']] : $criteria['category']);
 		label_cell('<strong>' . htmlspecialchars($criteria['name']) . '</strong><br><span style="font-size:11px;color:#64748b;">' . htmlspecialchars((string)$criteria['description']) . '</span>');
 		qty_cell($criteria['weight']);
 		label_cell(ucfirst($criteria['scoring_method']) . ($criteria['calculation_formula'] ? '<br><span style="font-size:11px;color:#64748b;">' . htmlspecialchars($criteria['calculation_formula']) . '</span>' : '') . $formula_note);
-		echo '<td><input type="text" name="criteria_score_' . $criteria['id'] . '" value="' . htmlspecialchars((string)$display_score, ENT_QUOTES, 'UTF-8') . '" size="8" class="amount"' . $readonly_attr . '></td>';
+		echo '<td><input type="text" name="criteria_score_' . $criteria['id'] . '" value="' . htmlspecialchars((string)$display_score, ENT_QUOTES, 'UTF-8') . '" size="8" class="amount" data-exact="1" dec="2"' . $readonly_attr . '></td>';
 		echo '<td><input type="text" name="criteria_evidence_' . $criteria['id'] . '" value="' . htmlspecialchars((string)($saved_score ? $saved_score['evidence'] : ''), ENT_QUOTES, 'UTF-8') . '" size="25"' . $readonly_attr . '></td>';
 		echo '<td><input type="text" name="criteria_notes_' . $criteria['id'] . '" value="' . htmlspecialchars((string)($saved_score ? $saved_score['notes'] : ''), ENT_QUOTES, 'UTF-8') . '" size="35"' . $readonly_attr . '></td>';
 		end_row();

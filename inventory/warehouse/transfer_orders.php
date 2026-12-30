@@ -460,7 +460,7 @@ if ($selected_id > 0 || isset($_POST['New'])) {
 				// display precision must not round the outstanding form value up.
 				echo '<input type="text" name="recv_qty_' . $line['line_id']
 					. '" value="' . number_format2($outstanding, max(4, get_qty_dec($line['stock_id'])))
-					. '" size="8" class="amount">';
+					. '" size="8" class="amount" data-exact="1" dec="' . max(4, get_qty_dec($line['stock_id'])) . '">';
 				echo '</td>';
 			}
 

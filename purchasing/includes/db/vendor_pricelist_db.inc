@@ -34,6 +34,23 @@ function normalize_vendor_pricelist_sql_date($date, $fallback = '')
 	return is_date($date) ? date2sql($date) : $fallback;
 }
 
+/** Validate the raw offer before normalization can coerce an invalid value to zero. */
+function vendor_offer_amounts_are_valid($minimum, $prices)
+{
+	if (!is_array($prices))
+		return false;
+	$values = array($minimum);
+	for ($level = 1; $level <= 4; $level++) {
+		$values[] = $prices['price_break_qty_'.$level] ?? 0;
+		$values[] = $prices['price_'.$level] ?? 0;
+	}
+	foreach ($values as $value) {
+		if (!is_numeric($value) || !is_finite((float)$value) || $value < 0)
+			return false;
+	}
+	return true;
+}
+
 /**
  * Normalize the quantity break price bundle for one vendor pricelist row.
  *
@@ -80,6 +97,15 @@ function get_purchase_data_row_direct($supplier_id, $stock_id)
 	$result = db_query($sql, 'could not retrieve supplier purchase data');
 
 	return db_fetch($result);
+}
+
+/** Include the quote's existing item even when normal costable-item rules exclude it. */
+function vendor_pricelist_item_condition($selected_id)
+{
+	$condition = "s.mb_flag NOT IN ('D', 'F')";
+	if ($selected_id > 0)
+		$condition .= " OR s.stock_id = (SELECT stock_id FROM " . TB_PREF . "vendor_pricelists WHERE id = " . (int)$selected_id . ")";
+	return $condition;
 }
 
 /**
@@ -171,6 +197,34 @@ function enrich_vendor_pricelist_row($pricelist_row, $quantity)
 }
 
 /**
+ * Identify the stored quote, excluding joined labels and computed prices.
+ * Use the raw values before enrichment converts decimal strings to floats.
+ */
+function vendor_pricelist_revision($row)
+{
+	$fields = array_filter($row, 'is_string', ARRAY_FILTER_USE_KEY);
+	unset($fields['supp_name'], $fields['supplier_currency'], $fields['stock_description'], $fields['stock_units']);
+	return hash('sha256', serialize($fields));
+}
+
+/** Hold the quote lock from the revision check through the native metadata write. */
+function change_current_vendor_pricelist_entry($id, $revision, $write)
+{
+	if (!begin_transaction())
+		return false;
+	try {
+		$row = dimension_master_metadata_row('vendor_pricelists', $id);
+		if ($row && vendor_pricelist_revision($row) === $revision && $write() && commit_transaction())
+			return true;
+		cancel_transaction();
+		return false;
+	} catch (Throwable $error) {
+		cancel_transaction();
+		throw $error;
+	}
+}
+
+/**
  * Get one vendor pricelist entry by its identifier.
  *
  * @param int $id
@@ -187,7 +241,10 @@ function get_vendor_pricelist_entry($id)
 	$result = db_query($sql, 'could not retrieve vendor pricelist entry');
 	$row = db_fetch($result);
 
-	return $row ? enrich_vendor_pricelist_row($row, 0) : false;
+	if (!$row)
+		return false;
+	$row['revision'] = vendor_pricelist_revision($row);
+	return enrich_vendor_pricelist_row($row, 0);
 }
 
 /**
@@ -204,8 +261,7 @@ function get_vendor_pricelist_entry_by_key($supplier_id, $stock_id, $currency = 
 		FROM " . TB_PREF . "vendor_pricelists
 		WHERE supplier_id = " . db_escape($supplier_id) . "
 			AND stock_id = " . db_escape($stock_id);
-	if ($currency !== '')
-		$sql .= " AND currency = " . db_escape($currency);
+	$sql .= " AND currency = " . db_escape($currency);
 	$sql .= " ORDER BY id DESC";
 	$result = db_query($sql, 'could not retrieve vendor pricelist row by key');
 
@@ -359,10 +415,12 @@ function get_supplier_pricing_context($supplier_id, $stock_id, $quantity = 0, $c
 		'last_purchase_date' => '',
 	);
 
-	if (function_exists('get_agreement_price')
+	if (function_exists('get_purch_agreement_price_row')
 		&& ((int)$agreement_id > 0 || get_company_pref('use_purchase_agreements'))) {
-		$agreement_price = get_agreement_price($supplier_id, $stock_id, $quantity, $effective_date, (int)$agreement_id);
-		if ($agreement_price > 0) {
+		$agreement = get_purch_agreement_price_row($supplier_id, $stock_id, $quantity, $effective_date, (int)$agreement_id);
+		if ($agreement && $agreement['effective_unit_price'] > 0) {
+			$agreement_price = $agreement['effective_unit_price'];
+			$pricing_context['quote_currency'] = $agreement['agreement_currency'];
 			$pricing_context['price'] = round((float)$agreement_price, user_price_dec());
 			$pricing_context['source'] = 'agreement';
 			return $pricing_context;
@@ -375,6 +433,7 @@ function get_supplier_pricing_context($supplier_id, $stock_id, $quantity = 0, $c
 			$pricing_context['entry_id'] = (int)$pricelist_row['id'];
 			$pricing_context['price'] = (float)$pricelist_row['effective_unit_price'];
 			$pricing_context['source'] = 'vendor_pricelist';
+			$pricing_context['quote_currency'] = $pricelist_row['currency'];
 			$pricing_context['currency'] = $pricelist_row['currency'] !== '' ? $pricelist_row['currency'] : $currency;
 			$pricing_context['conversion_factor'] = (float)$pricelist_row['conversion_factor'];
 			$pricing_context['lead_time_days'] = (int)$pricelist_row['lead_time_days'];
@@ -396,6 +455,14 @@ function get_supplier_pricing_context($supplier_id, $stock_id, $quantity = 0, $c
 		return $fallback_context;
 
 	return $pricing_context;
+}
+
+/** Label the source currency without converting prices or implying an exchange rate. */
+function vendor_comparison_currency($context)
+{
+	if ($context['source'] === 'purch_data')
+		return get_supplier_currency($context['supplier_id']);
+	return !empty($context['quote_currency']) ? $context['quote_currency'] : _('No currency specified');
 }
 
 /**
@@ -507,8 +574,14 @@ function get_best_vendor_price($stock_id, $quantity, $currency = '', $date = '',
  */
 function add_vendor_pricelist_entry($supplier_id, $stock_id, $vendor_product_code, $currency, $prices, $vendor_product_name = '', $vendor_uom = '', $conversion_factor = 1, $min_order_qty = 0, $lead_time_days = 0, $valid_from = '', $valid_until = '', $discount_percent = 0, $notes = '', $is_preferred = 0, $inactive = 0, $custom_data = array())
 {
+	if (!vendor_offer_amounts_are_valid($min_order_qty, $prices)
+		|| !is_numeric($discount_percent) || !is_finite((float)$discount_percent)
+		|| $discount_percent < 0 || $discount_percent > 100)
+		return false;
 	$encoded_metadata=encode_purchasing_custom_data($custom_data);
 	if($encoded_metadata===null && $custom_data!==null && $custom_data!=='' && $custom_data!==array())return false;
+	if (!is_numeric($conversion_factor) || !is_finite((float)$conversion_factor) || (float)$conversion_factor <= 0)
+		return false;
 	$prices = normalize_vendor_pricelist_prices($prices);
 	$valid_from = normalize_vendor_pricelist_sql_date($valid_from, null);
 	$valid_until = normalize_vendor_pricelist_sql_date($valid_until, null);
@@ -526,7 +599,7 @@ function add_vendor_pricelist_entry($supplier_id, $stock_id, $vendor_product_cod
 			" . db_escape($vendor_product_code) . ",
 			" . db_escape($vendor_product_name) . ",
 			" . db_escape($vendor_uom) . ",
-			" . db_escape(max(1, (float)$conversion_factor)) . ",
+			" . db_escape((float)$conversion_factor) . ",
 			" . db_escape($currency) . ",
 			" . db_escape((float)$min_order_qty) . ",
 			" . db_escape($prices['price_break_qty_1']) . ",
@@ -575,10 +648,16 @@ function add_vendor_pricelist_entry($supplier_id, $stock_id, $vendor_product_cod
  */
 function update_vendor_pricelist_entry($id, $supplier_id, $stock_id, $vendor_product_code, $currency, $prices, $vendor_product_name = '', $vendor_uom = '', $conversion_factor = 1, $min_order_qty = 0, $lead_time_days = 0, $valid_from = '', $valid_until = '', $discount_percent = 0, $notes = '', $is_preferred = 0, $inactive = 0, $custom_data = array())
 {
+	if (!vendor_offer_amounts_are_valid($min_order_qty, $prices)
+		|| !is_numeric($discount_percent) || !is_finite((float)$discount_percent)
+		|| $discount_percent < 0 || $discount_percent > 100)
+		return false;
 	$has_custom_data=func_num_args()>=18;
 	$encoded_metadata=$has_custom_data?encode_purchasing_custom_data($custom_data):null;
 	if($has_custom_data && $encoded_metadata===null && $custom_data!==null && $custom_data!=='' && $custom_data!==array())return false;
 	$next=$has_custom_data?array('custom_data'=>$encoded_metadata):array();
+	if (!is_numeric($conversion_factor) || !is_finite((float)$conversion_factor) || (float)$conversion_factor <= 0)
+		return false;
 	$prices = normalize_vendor_pricelist_prices($prices);
 	$valid_from = normalize_vendor_pricelist_sql_date($valid_from, null);
 	$valid_until = normalize_vendor_pricelist_sql_date($valid_until, null);
@@ -589,7 +668,7 @@ function update_vendor_pricelist_entry($id, $supplier_id, $stock_id, $vendor_pro
 		vendor_product_code = " . db_escape($vendor_product_code) . ",
 		vendor_product_name = " . db_escape($vendor_product_name) . ",
 		vendor_uom = " . db_escape($vendor_uom) . ",
-		conversion_factor = " . db_escape(max(1, (float)$conversion_factor)) . ",
+		conversion_factor = " . db_escape((float)$conversion_factor) . ",
 		currency = " . db_escape($currency) . ",
 		min_order_qty = " . db_escape((float)$min_order_qty) . ",
 		price_break_qty_1 = " . db_escape($prices['price_break_qty_1']) . ",
@@ -780,7 +859,35 @@ function import_vendor_pricelist($supplier_id, $csv_data)
 	if (!$stream)
 		return array('imported' => 0, 'errors' => array(_('Could not initialize CSV import stream.')));
 
-	fwrite($stream, $csv_data);
+	fwrite($stream, preg_replace('/^\xEF\xBB\xBF/', '', $csv_data));
+	rewind($stream);
+
+	// Check the entire file's layout before taking any write locks.
+	$columns = explode(', ', 'stock_id, vendor_product_code, vendor_product_name, vendor_uom, conversion_factor, currency, min_order_qty, price_break_qty_1, price_1, price_break_qty_2, price_2, price_break_qty_3, price_3, price_break_qty_4, price_4, lead_time_days, valid_from, valid_until, discount_percent, notes, is_preferred, inactive');
+	$width = null;
+	$line_number = 0;
+	$first = true;
+	while (($row = fgetcsv($stream, 0, ',', '"', '\\')) !== false) {
+		$line_number++;
+		if ($row === array(null))
+			continue;
+		$error = '';
+		if ($first && strtolower(trim($row[0])) === 'stock_id') {
+			$header_line = $line_number;
+			$width = count($row);
+			$names = array_map('strtolower', array_map('trim', $row));
+			if ($width < 10 || $names !== array_slice($columns, 0, $width))
+				$error = _('Check the column names and their order.');
+		} elseif (count($row) < 10 || count($row) > count($columns) || ($width !== null && count($row) !== $width)) {
+			$error = _('Check the number of columns.');
+		}
+		if ($error !== '') {
+			fclose($stream);
+			return array('imported'=>0, 'committed'=>false,
+				'errors'=>array(sprintf(_('Line %1$s: %2$s'), $line_number, $error)));
+		}
+		$first = false;
+	}
 	rewind($stream);
 
 	$context=dimension_financial_reference_context();
@@ -793,14 +900,61 @@ function import_vendor_pricelist($supplier_id, $csv_data)
 
 	while (($row = fgetcsv($stream, 0, ',', '"', '\\')) !== false) {
 		$line_number++;
-		if ($line_number === 1 && isset($row[0]) && strtolower(trim($row[0])) === 'stock_id')
+		if ($row === array(null) || ($width !== null && $line_number === $header_line))
 			continue;
-		if (count($row) < 10)
+		foreach (array(4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 18) as $column) {
+			$value = trim($row[$column] ?? '');
+			if ($column >= 6 && $column <= 14 && is_numeric($value) && $value < 0) {
+				$errors[] = sprintf(_('Line %1$s: negative quantity or price in column %2$s.'), $line_number, $column + 1);
+				continue 2;
+			}
+			if ($value !== '' && (!is_numeric($value) || !is_finite((float)$value))) {
+				$errors[] = sprintf(_('Line %1$s: enter a number in column %2$s.'), $line_number, $column + 1);
+				continue 2;
+			}
+		}
+		foreach (array(20, 21) as $column) {
+			if (!in_array(trim($row[$column] ?? ''), array('', '0', '1'), true)) {
+				$errors[] = sprintf(_('Line %1$s: enter 0 or 1 in column %2$s.'), $line_number, $column + 1);
+				continue 2;
+			}
+		}
+		foreach (array(16, 17) as $column) {
+			$value = trim($row[$column] ?? '');
+			if ($value === '')
+				continue;
+			$date = normalize_vendor_pricelist_sql_date($value);
+			if (!$date || !checkdate((int)substr($date, 5, 2), (int)substr($date, 8, 2), (int)substr($date, 0, 4))) {
+				$errors[] = sprintf(_('Line %s: enter valid offer dates.'), $line_number);
+				continue 2;
+			}
+			$row[$column] = $date;
+		}
+		if (!empty($row[16]) && !empty($row[17]) && $row[16] > $row[17]) {
+			$errors[] = sprintf(_('Line %s: the end date is earlier than the start date.'), $line_number);
 			continue;
+		}
+
+		if (trim($row[4]) === '')
+			$row[4] = 1;
+		if ((float)$row[4] <= 0) {
+			$errors[] = sprintf(_('Line %s: the conversion factor must be greater than zero.'), $line_number);
+			continue;
+		}
+		$discount = (float)($row[18] ?? 0);
+		if ($discount < 0 || $discount > 100) {
+			$errors[] = sprintf(_('Line %s: enter a discount between 0 and 100 percent.'), $line_number);
+			continue;
+		}
+		$days = trim($row[15] ?? '');
+		if ($days !== '' && (!is_numeric($days) || $days < 0 || $days > 2147483647 || floor((float)$days) != $days)) {
+			$errors[] = sprintf(_('Line %s: enter a whole number of lead time days, zero or greater.'), $line_number);
+			continue;
+		}
 
 		$stock_id = trim($row[0]);
-		if ($stock_id === '') {
-			$errors[] = sprintf(_('Line %s: stock_id is required.'), $line_number);
+		if ($stock_id === '' || !get_vendor_pricelist_stock_defaults($stock_id)) {
+			$errors[] = sprintf(_('Line %s: enter an existing item code.'), $line_number);
 			continue;
 		}
 
@@ -816,7 +970,7 @@ function import_vendor_pricelist($supplier_id, $csv_data)
 			'price_4' => isset($row[14]) ? (float)$row[14] : 0,
 		);
 
-		$query='SELECT * FROM '.TB_PREF.'vendor_pricelists WHERE supplier_id='.db_escape($supplier_id).' AND stock_id='.db_escape($stock_id).($currency!==''?' AND currency='.db_escape($currency):'').' ORDER BY id DESC FOR UPDATE';
+		$query='SELECT * FROM '.TB_PREF.'vendor_pricelists WHERE supplier_id='.db_escape($supplier_id).' AND stock_id='.db_escape($stock_id).' AND currency='.db_escape($currency).' ORDER BY id DESC FOR UPDATE';
 		$matches=db_query($query);if(!$matches)throw new RuntimeException('Unavailable current vendor price');
 		$existing=db_fetch_assoc($matches);
 		if ($existing) {
@@ -866,6 +1020,8 @@ function import_vendor_pricelist($supplier_id, $csv_data)
 	}
 
 	fclose($stream);
+	if (!$imported_count && !$errors)
+		$errors[] = _('The file contains no vendor prices.');
 	if(count($errors)){cancel_transaction();return array('imported'=>0,'errors'=>$errors,'committed'=>false);}
 	$hook_data = array(
 		'supplier_id' => (int)$supplier_id,

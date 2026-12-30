@@ -40,13 +40,39 @@ function can_save_vendor_pricelist_form()
 		return false;
 	}
 
-	if (trim(get_post('pricelist_stock_id')) === '') {
+	if (!get_vendor_pricelist_stock_defaults(trim(get_post('pricelist_stock_id')))) {
 		display_error(_('You must select an item.'));
 		set_focus('pricelist_stock_id');
 		return false;
 	}
 
-	if (!check_num('pricelist_conversion_factor', 0)) {
+	$numbers = array('pricelist_min_order_qty', 'pricelist_discount_percent');
+	for ($level = 1; $level <= 4; $level++) {
+		$numbers[] = 'pricelist_break_qty_' . $level;
+		$numbers[] = 'pricelist_price_' . $level;
+	}
+	foreach ($numbers as $field) {
+		if (!check_num($field, 0) || !is_finite(input_num($field))) {
+			display_error(_('Enter nonnegative quantities, prices and discount.'));
+			set_focus($field);
+			return false;
+		}
+	}
+
+	if (!check_num('pricelist_discount_percent', 0, 100)) {
+		display_error(_('Enter a discount between 0 and 100 percent.'));
+		set_focus('pricelist_discount_percent');
+		return false;
+	}
+
+	if (!check_num('pricelist_lead_time_days', 0, 2147483647) || floor(input_num('pricelist_lead_time_days')) != input_num('pricelist_lead_time_days')) {
+		display_error(_('Enter lead time as a whole number of days, zero or greater.'));
+		set_focus('pricelist_lead_time_days');
+		return false;
+	}
+
+	if (!check_num('pricelist_conversion_factor') || input_num('pricelist_conversion_factor') <= 0
+		|| !is_finite(input_num('pricelist_conversion_factor'))) {
 		display_error(_('The conversion factor must be greater than zero.'));
 		set_focus('pricelist_conversion_factor');
 		return false;
@@ -103,26 +129,27 @@ function get_vendor_pricelist_form_prices()
 function load_vendor_pricelist_form($entry)
 {
 	$_POST['selected_id'] = $entry['id'];
+	$_POST['quote_revision'] = $entry['revision'];
 	$_POST['pricelist_supplier_id'] = $entry['supplier_id'];
 	$_POST['pricelist_stock_id'] = $entry['stock_id'];
 	$_POST['pricelist_vendor_product_code'] = $entry['vendor_product_code'];
 	$_POST['pricelist_vendor_product_name'] = $entry['vendor_product_name'];
 	$_POST['pricelist_vendor_uom'] = $entry['vendor_uom'];
-	$_POST['pricelist_conversion_factor'] = $entry['conversion_factor'];
+	$_POST['pricelist_conversion_factor'] = \Notrinos\Purchasing\EditableNumber::format($entry['conversion_factor']);
 	$_POST['pricelist_currency'] = $entry['currency'];
-	$_POST['pricelist_min_order_qty'] = $entry['min_order_qty'];
-	$_POST['pricelist_break_qty_1'] = $entry['price_break_qty_1'];
-	$_POST['pricelist_price_1'] = $entry['price_1'];
-	$_POST['pricelist_break_qty_2'] = $entry['price_break_qty_2'];
-	$_POST['pricelist_price_2'] = $entry['price_2'];
-	$_POST['pricelist_break_qty_3'] = $entry['price_break_qty_3'];
-	$_POST['pricelist_price_3'] = $entry['price_3'];
-	$_POST['pricelist_break_qty_4'] = $entry['price_break_qty_4'];
-	$_POST['pricelist_price_4'] = $entry['price_4'];
+	$_POST['pricelist_min_order_qty'] = \Notrinos\Purchasing\EditableNumber::format($entry['min_order_qty']);
+	$_POST['pricelist_break_qty_1'] = \Notrinos\Purchasing\EditableNumber::format($entry['price_break_qty_1']);
+	$_POST['pricelist_price_1'] = \Notrinos\Purchasing\EditableNumber::format($entry['price_1']);
+	$_POST['pricelist_break_qty_2'] = \Notrinos\Purchasing\EditableNumber::format($entry['price_break_qty_2']);
+	$_POST['pricelist_price_2'] = \Notrinos\Purchasing\EditableNumber::format($entry['price_2']);
+	$_POST['pricelist_break_qty_3'] = \Notrinos\Purchasing\EditableNumber::format($entry['price_break_qty_3']);
+	$_POST['pricelist_price_3'] = \Notrinos\Purchasing\EditableNumber::format($entry['price_3']);
+	$_POST['pricelist_break_qty_4'] = \Notrinos\Purchasing\EditableNumber::format($entry['price_break_qty_4']);
+	$_POST['pricelist_price_4'] = \Notrinos\Purchasing\EditableNumber::format($entry['price_4']);
 	$_POST['pricelist_lead_time_days'] = $entry['lead_time_days'];
 	$_POST['pricelist_valid_from'] = $entry['valid_from'] ? sql2date($entry['valid_from']) : '';
 	$_POST['pricelist_valid_until'] = $entry['valid_until'] ? sql2date($entry['valid_until']) : '';
-	$_POST['pricelist_discount_percent'] = $entry['discount_percent'];
+	$_POST['pricelist_discount_percent'] = \Notrinos\Purchasing\EditableNumber::format($entry['discount_percent']);
 	$_POST['pricelist_notes'] = $entry['notes'];
 	$_POST['pricelist_is_preferred'] = $entry['is_preferred'];
 	$_POST['pricelist_inactive'] = $entry['inactive'];
@@ -161,7 +188,7 @@ function reset_vendor_pricelist_form()
 	$_POST['pricelist_inactive'] = 0;
 }
 
-$pricelist_save_failed=false;
+$reload_entry = false;
 $selected_id = (int)get_post('selected_id', 0);
 $edit_id = find_submit('Edit');
 $delete_id = find_submit('Delete');
@@ -169,40 +196,49 @@ $delete_id = find_submit('Delete');
 if (!empty($_POST))
 	$Ajax->activate('_page_body');
 
-if ($edit_id > 0)
+if ($edit_id > 0) {
 	$selected_id = $edit_id;
+	$reload_entry = true;
+}
 
 if ($delete_id > 0) {
-	if(delete_vendor_pricelist_entry($delete_id)){
+	if (change_current_vendor_pricelist_entry($delete_id, get_post('delete_revision_' . $delete_id), function() use ($delete_id) {
+		return delete_vendor_pricelist_entry($delete_id);
+	})) {
 		display_notification(_('Vendor pricelist entry has been deleted.'));
 		$selected_id = 0;
-	}else{$pricelist_save_failed=true;display_error(_('The vendor pricelist entry could not be deleted. No changes were saved.'));}
+	}else{display_error(_('The quote changed or could not be deleted. Refresh the list and try again.'));}
 }
 
 if ((isset($_POST['save_pricelist']) || isset($_POST['update_pricelist'])) && can_save_vendor_pricelist_form()) {
 	$prices = get_vendor_pricelist_form_prices();
 	if ((int)get_post('selected_id') > 0) {
-		$saved=update_vendor_pricelist_entry(
-			(int)get_post('selected_id'),
-			(int)get_post('pricelist_supplier_id'),
-			trim(get_post('pricelist_stock_id')),
-			trim(get_post('pricelist_vendor_product_code')),
-			trim(get_post('pricelist_currency')),
-			$prices,
-			trim(get_post('pricelist_vendor_product_name')),
-			trim(get_post('pricelist_vendor_uom')),
-			input_num('pricelist_conversion_factor', 1),
-			input_num('pricelist_min_order_qty'),
-			(int)input_num('pricelist_lead_time_days'),
-			get_post('pricelist_valid_from') !== '' ? date2sql(get_post('pricelist_valid_from')) : '',
-			get_post('pricelist_valid_until') !== '' ? date2sql(get_post('pricelist_valid_until')) : '',
-			input_num('pricelist_discount_percent'),
-			trim(get_post('pricelist_notes')),
-			check_value('pricelist_is_preferred') ? 1 : 0,
-			check_value('pricelist_inactive') ? 1 : 0
-		);
-		if($saved)display_notification(_('Vendor pricelist entry has been updated.'));
-		else{$pricelist_save_failed=true;display_error(_('The vendor pricelist entry could not be saved. No changes were saved.'));}
+		$saved = change_current_vendor_pricelist_entry($selected_id, get_post('quote_revision'), function() use ($prices) {
+			return update_vendor_pricelist_entry(
+				(int)get_post('selected_id'),
+				(int)get_post('pricelist_supplier_id'),
+				trim(get_post('pricelist_stock_id')),
+				trim(get_post('pricelist_vendor_product_code')),
+				trim(get_post('pricelist_currency')),
+				$prices,
+				trim(get_post('pricelist_vendor_product_name')),
+				trim(get_post('pricelist_vendor_uom')),
+				input_num('pricelist_conversion_factor', 1),
+				input_num('pricelist_min_order_qty'),
+				(int)input_num('pricelist_lead_time_days'),
+				get_post('pricelist_valid_from') !== '' ? date2sql(get_post('pricelist_valid_from')) : '',
+				get_post('pricelist_valid_until') !== '' ? date2sql(get_post('pricelist_valid_until')) : '',
+				input_num('pricelist_discount_percent'),
+				trim(get_post('pricelist_notes')),
+				check_value('pricelist_is_preferred') ? 1 : 0,
+				check_value('pricelist_inactive') ? 1 : 0
+			);
+		});
+		if ($saved) {
+			$reload_entry = true;
+			display_notification(_('Vendor pricelist entry has been updated.'));
+		} else
+			display_error(_('The quote changed or could not be saved. Reopen the entry before editing.'));
 	} else {
 		$selected_id = add_vendor_pricelist_entry(
 			(int)get_post('pricelist_supplier_id'),
@@ -223,8 +259,11 @@ if ((isset($_POST['save_pricelist']) || isset($_POST['update_pricelist'])) && ca
 			check_value('pricelist_inactive') ? 1 : 0,
 			array('created_by_ui' => 1)
 		);
-		if($selected_id)display_notification(_('Vendor pricelist entry has been added.'));
-		else{$pricelist_save_failed=true;display_error(_('The vendor pricelist entry could not be saved. No changes were saved.'));}
+		if ($selected_id) {
+			$reload_entry = true;
+			display_notification(_('Vendor pricelist entry has been added.'));
+		} else
+			display_error(_('The vendor pricelist entry could not be saved. No changes were saved.'));
 	}
 }
 
@@ -245,6 +284,7 @@ if (isset($_POST['import_pricelist'])) {
 			display_error(_('The uploaded CSV file could not be read.'));
 		} else {
 			$import_result = import_vendor_pricelist($import_supplier_id, $csv_data);
+			$reload_entry = !empty($import_result['committed']);
 			if (!empty($import_result['errors']))
 				display_error(implode('<br>', $import_result['errors']));
 			if(empty($import_result['errors']) && !empty($import_result['committed']))display_notification(sprintf(_('Vendor pricelist import complete. Imported: %s'), (int)$import_result['imported']));
@@ -252,7 +292,7 @@ if (isset($_POST['import_pricelist'])) {
 	}
 }
 
-if ($selected_id > 0 && !$pricelist_save_failed) {
+if ($selected_id > 0 && $reload_entry) {
 	$selected_entry = get_vendor_pricelist_entry($selected_id);
 	if ($selected_entry)
 		load_vendor_pricelist_form($selected_entry);
@@ -270,7 +310,8 @@ display_heading(_('Vendor Pricelist Filters'));
 start_table(TABLESTYLE_NOBORDER, "width='100%'");
 start_row();
 supplier_list_cells(_('Supplier:'), 'filter_supplier_id', $filter_supplier_id, true, true);
-stock_costable_items_list_cells(null, 'filter_stock_id', $filter_stock_id, true, true);
+stock_items_list_cells(null, 'filter_stock_id', $filter_stock_id, true, true, true, false,
+	array('include_fixed_assets'=>true));
 check_cells(_('Show Inactive:'), 'show_inactive', $show_inactive);
 submit_cells('filter_pricelists', _('Apply Filter'), '', _('Apply filter'), 'default');
 end_row();
@@ -284,7 +325,7 @@ table_header(array(
 	_('Vendor Code'),
 	_('Vendor Name'),
 	_('Currency'),
-	_('Best Unit Price'),
+	_('Price for one unit'),
 	_('Lead Time'),
 	_('Validity'),
 	_('Flags'),
@@ -295,13 +336,14 @@ table_header(array(
 $entries = get_vendor_pricelist($filter_supplier_id == ALL_TEXT ? 0 : (int)$filter_supplier_id, $filter_stock_id == ALL_TEXT ? '' : $filter_stock_id, !$show_inactive);
 $k = 0;
 while ($entry = db_fetch($entries)) {
+	hidden('delete_revision_' . $entry['id'], vendor_pricelist_revision($entry));
 	$entry = enrich_vendor_pricelist_row($entry, 1);
 	alt_table_row_color($k);
 	label_cell($entry['supp_name']);
 	label_cell($entry['stock_id']);
 	label_cell($entry['vendor_product_code']);
 	label_cell($entry['vendor_product_name'] !== '' ? $entry['vendor_product_name'] : $entry['stock_description']);
-	label_cell($entry['currency']);
+	label_cell(htmlspecialchars($entry['currency'] !== '' ? $entry['currency'] : _('No currency specified')));
 	amount_cell($entry['effective_unit_price']);
 	label_cell((int)$entry['lead_time_days'] . ' ' . _('days'));
 	label_cell(($entry['valid_from'] ? sql2date($entry['valid_from']) : '-') . ' - ' . ($entry['valid_until'] ? sql2date($entry['valid_until']) : '-'));
@@ -326,19 +368,20 @@ if ($filter_stock_id !== '' && $filter_stock_id != ALL_TEXT) {
 	display_heading(_('Vendor Price Comparison'));
 	$comparison_rows = get_item_vendors($filter_stock_id, true, 1, '', date2sql(Today()));
 	start_table(TABLESTYLE, "width='75%'");
-	table_header(array(_('Supplier'), _('Source'), _('Unit Price'), _('Lead Time')));
+	table_header(array(_('Supplier'), _('Source'), _('Currency'), _('Price for one unit'), _('Lead Time')));
 	$comparison_count = 0;
 	foreach ($comparison_rows as $comparison_row) {
 		alt_table_row_color($comparison_count);
 		label_cell($comparison_row['supplier_name']);
 		label_cell(get_purchase_price_source_label($comparison_row['source']));
+		label_cell(htmlspecialchars(vendor_comparison_currency($comparison_row)));
 		amount_cell($comparison_row['price']);
 		label_cell((int)$comparison_row['lead_time_days'] . ' ' . _('days'));
 		end_row();
 		$comparison_count++;
 	}
 	if ($comparison_count == 0)
-		label_row('', _('No vendor price comparison data is available for the selected item.'), 'colspan=4 align=center');
+		label_row('', _('No vendor price comparison data is available for the selected item.'), 'colspan=5 align=center');
 	end_table(2);
 }
 
@@ -348,12 +391,17 @@ start_outer_table();
 table_section(1);
 
 hidden('selected_id', $selected_id);
+hidden('quote_revision', $selected_id > 0 ? get_post('quote_revision', '') : '');
 echo '<tr><td class="label">' . _('Supplier:') . '</td>';
 supplier_list_cells(null, 'pricelist_supplier_id', get_post('pricelist_supplier_id'), false, true);
 echo '</tr>';
 start_row();
 label_cell(_('Item:'));
-stock_costable_items_list_cells(null, 'pricelist_stock_id', get_post('pricelist_stock_id'), false, true, array('layout_class'=>'combo-layout-equal'));
+// Imports may refer to assets or other items outside the normal costable list.
+$item_options = array('layout_class'=>'combo-layout-equal', 'include_fixed_assets'=>true);
+$item_options['where'] = array(vendor_pricelist_item_condition($selected_id));
+stock_items_list_cells(null, 'pricelist_stock_id', get_post('pricelist_stock_id'),
+	$selected_id > 0 ? _('Select an item') : false, true, false, false, $item_options);
 end_row();
 text_row(_('Vendor Product Code:'), 'pricelist_vendor_product_code', get_post('pricelist_vendor_product_code'), 30, 50);
 text_row(_('Vendor Product Name:'), 'pricelist_vendor_product_name', get_post('pricelist_vendor_product_name'), 40, 100);
@@ -389,8 +437,8 @@ start_row();
 	text_cells(null, 'pricelist_price_4', get_post('pricelist_price_4', 0), 10, 12);
 end_row();
 text_row(_('Lead Time (Days):'), 'pricelist_lead_time_days', get_post('pricelist_lead_time_days', 0), 8, 8);
-date_row(_('Valid From:'), 'pricelist_valid_from', get_post('pricelist_valid_from'));
-date_row(_('Valid Until:'), 'pricelist_valid_until', get_post('pricelist_valid_until'));
+date_row(_('Valid From:'), 'pricelist_valid_from', '', null, 0, 0, 1001);
+date_row(_('Valid Until:'), 'pricelist_valid_until', '', null, 0, 0, 1001);
 amount_row(_('Discount Percent:'), 'pricelist_discount_percent', get_post('pricelist_discount_percent', 0));
 check_row(_('Preferred Vendor for Item:'), 'pricelist_is_preferred', get_post('pricelist_is_preferred'));
 check_row(_('Inactive:'), 'pricelist_inactive', get_post('pricelist_inactive'));

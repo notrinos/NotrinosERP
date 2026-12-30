@@ -25,6 +25,19 @@ require_once __DIR__ . '/sales_tracking_custody_db.inc';
 // Commission Plans
 // -------------------------------------------------------------------------
 
+/** Check an optional, inclusive commission date interval in SQL format. */
+function commission_dates_are_valid($start, $end)
+{
+    foreach (array($start, $end) as $date) {
+        if ($date === '' || $date === null)
+            continue;
+        if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $date, $parts)
+            || !checkdate((int)$parts[2], (int)$parts[3], (int)$parts[1]))
+            return false;
+    }
+    return !$start || !$end || $start <= $end;
+}
+
 /**
  * Add a new commission plan.
  *
@@ -40,6 +53,8 @@ require_once __DIR__ . '/sales_tracking_custody_db.inc';
 function add_commission_plan($name, $plan_type, $calculation_base, $period_type, $status,
     $date_start, $date_end)
 {
+    if (!commission_dates_are_valid($date_start, $date_end))
+        return false;
     $sql = "INSERT INTO ".TB_PREF."sales_commission_plans
                 (name, plan_type, calculation_base, period_type, status, date_start, date_end)
             VALUES (".db_escape($name).", ".db_escape($plan_type).", ".db_escape($calculation_base).",
@@ -68,6 +83,8 @@ function add_commission_plan($name, $plan_type, $calculation_base, $period_type,
 function update_commission_plan($id, $name, $plan_type, $calculation_base, $period_type, $status,
     $date_start, $date_end, $inactive = 0)
 {
+    if (!commission_dates_are_valid($date_start, $date_end))
+        return false;
     $sql = "UPDATE ".TB_PREF."sales_commission_plans SET
                 name = ".db_escape($name).",
                 plan_type = ".db_escape($plan_type).",
@@ -141,6 +158,22 @@ function delete_commission_plan($id)
 // Commission Tiers
 // -------------------------------------------------------------------------
 
+/** Sort order is a signed database integer, never a truncated decimal. */
+function commission_sort_order_is_valid($order)
+{
+    return (is_int($order) || is_string($order)) && preg_match('/^[+-]?[0-9]+$/D', (string)$order)
+        && $order >= -2147483648 && $order <= 2147483647;
+}
+
+/**
+ * Both limits are inclusive. A zero upper limit denotes an open tier.
+ */
+function commission_tier_limits_are_valid($from, $to)
+{
+    return is_numeric($from) && is_numeric($to) && is_finite((float)$from) && is_finite((float)$to)
+        && $from >= 0 && ($to == 0 || $to >= $from);
+}
+
 /**
  * Add a tier to a commission plan.
  *
@@ -154,6 +187,10 @@ function delete_commission_plan($id)
  */
 function add_commission_tier($plan_id, $from, $to, $rate, $bonus, $sort_order = 0)
 {
+    if (!commission_tier_limits_are_valid($from, $to) || !commission_sort_order_is_valid($sort_order)
+        || !is_numeric($bonus) || !is_finite((float)$bonus)
+        || !is_numeric($rate) || !is_finite((float)$rate) || $rate < 0 || $rate > 100)
+        return false;
     $sql = "INSERT INTO ".TB_PREF."sales_commission_tiers
                 (plan_id, threshold_from, threshold_to, commission_rate, fixed_bonus, sort_order)
             VALUES (".db_escape((int)$plan_id).", ".db_escape((float)$from).", ".db_escape((float)$to).",
@@ -174,6 +211,10 @@ function add_commission_tier($plan_id, $from, $to, $rate, $bonus, $sort_order = 
  */
 function update_commission_tier($id, $from, $to, $rate, $bonus, $sort_order = 0)
 {
+    if (!commission_tier_limits_are_valid($from, $to) || !commission_sort_order_is_valid($sort_order)
+        || !is_numeric($bonus) || !is_finite((float)$bonus)
+        || !is_numeric($rate) || !is_finite((float)$rate) || $rate < 0 || $rate > 100)
+        return false;
     $sql = "UPDATE ".TB_PREF."sales_commission_tiers SET
                 threshold_from = ".db_escape((float)$from).",
                 threshold_to = ".db_escape((float)$to).",
@@ -226,6 +267,9 @@ function get_commission_tiers($plan_id)
  */
 function assign_plan_to_salesman($plan_id, $salesman_id, $date_start, $date_end, $target_amount = 0)
 {
+    if (!commission_dates_are_valid($date_start, $date_end)
+        || !is_numeric($target_amount) || !is_finite((float)$target_amount))
+        return false;
     $sql = "INSERT INTO ".TB_PREF."sales_commission_assignments
                 (plan_id, salesman_id, date_start, date_end, target_amount)
             VALUES (".db_escape((int)$plan_id).", ".db_escape((int)$salesman_id).",
@@ -249,6 +293,9 @@ function assign_plan_to_salesman($plan_id, $salesman_id, $date_start, $date_end,
  */
 function update_commission_assignment($id, $plan_id, $salesman_id, $date_start, $date_end, $target_amount = 0)
 {
+    if (!commission_dates_are_valid($date_start, $date_end)
+        || !is_numeric($target_amount) || !is_finite((float)$target_amount))
+        return false;
     $sql = "UPDATE ".TB_PREF."sales_commission_assignments SET
                 plan_id = ".db_escape((int)$plan_id).",
                 salesman_id = ".db_escape((int)$salesman_id).",

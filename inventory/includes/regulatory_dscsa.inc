@@ -565,24 +565,7 @@ function update_dscsa_verification($id, $status)
  */
 function generate_dscsa_barcode($ndc, $serial_no, $lot, $expiry)
 {
-	$gtin = ndc_to_gtin($ndc);
-	$expiry_gs1 = '';
-	if ($expiry) {
-		$parts = explode('-', $expiry);
-		if (count($parts) === 3) {
-			$expiry_gs1 = substr($parts[0], 2) . $parts[1] . $parts[2]; // YYMMDD
-		}
-	}
-
-	$ai_values = array(
-		'01' => $gtin,
-		'21' => $serial_no,
-		'10' => $lot,
-	);
-	if ($expiry_gs1)
-		$ai_values['17'] = $expiry_gs1;
-
-	return encode_gs1_barcode($ai_values);
+	return build_gs1_barcode_string(ndc_to_gtin($ndc), $serial_no, $lot, $expiry);
 }
 
 /**
@@ -760,7 +743,7 @@ function _create_dscsa_transaction($type, $delivery_id, $grn_id, $stock_id,
 
 	// Generate GS1 barcode string
 	$gs1 = '';
-	if ($ndc && $serial_no && $lot) {
+	if ($ndc && (string)$serial_no !== '' && (string)$lot !== '') {
 		$gs1 = generate_dscsa_barcode($ndc, $serial_no, $lot, $expiry);
 	}
 

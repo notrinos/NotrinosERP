@@ -278,10 +278,24 @@ function update_evaluation_criteria($criteria_id, $name, $category, $weight, $de
 		scoring_method = " . db_escape($scoring_method) . ",
 		calculation_formula = " . db_escape($calculation_formula) . ",
 		inactive = " . db_escape($inactive) . "
-		WHERE id = " . (int)$criteria_id;
+		WHERE id = " . (int)$criteria_id . "
+		AND NOT EXISTS (SELECT 1 FROM " . TB_PREF . "vendor_evaluation_scores
+			WHERE criteria_id = " . (int)$criteria_id . ")";
 
-	db_query($sql, 'could not update vendor evaluation criteria');
-	return true;
+	if (!db_query($sql, 'could not update vendor evaluation criteria'))
+		return false;
+	if (db_num_affected_rows() > 0)
+		return true;
+
+	// A used definition may be retired, but its scoring basis must remain intact.
+	$current = get_vendor_evaluation_criteria_row($criteria_id);
+	if (!$current || $current['name'] !== $name || $current['category'] !== $category
+		|| (float)$current['weight'] !== (float)$weight || (string)$current['description'] !== $description
+		|| $current['scoring_method'] !== $scoring_method
+		|| (string)$current['calculation_formula'] !== $calculation_formula)
+		return false;
+	return (bool)db_query("UPDATE ".TB_PREF."vendor_evaluation_criteria SET inactive="
+		.db_escape($inactive)." WHERE id=".(int)$criteria_id, 'could not change criterion availability');
 }
 
 /**
@@ -293,10 +307,10 @@ function update_evaluation_criteria($criteria_id, $name, $category, $weight, $de
 function delete_evaluation_criteria($criteria_id)
 {
 	$sql = "DELETE FROM " . TB_PREF . "vendor_evaluation_criteria
-		WHERE id = " . (int)$criteria_id;
-	db_query($sql, 'could not delete vendor evaluation criteria');
-
-	return true;
+		WHERE id = " . (int)$criteria_id . "
+		AND NOT EXISTS (SELECT 1 FROM " . TB_PREF . "vendor_evaluation_scores
+			WHERE criteria_id = " . (int)$criteria_id . ")";
+	return db_query($sql, 'could not delete vendor evaluation criteria') && db_num_affected_rows() === 1;
 }
 
 /**
@@ -1056,9 +1070,11 @@ function calculate_quality_performance($supplier_id, $period_from = '', $period_
 	$fail_count = $row ? (int)$row['fail_count'] : 0;
 
 	$sql = "SELECT COUNT(*) AS credit_count
-		FROM " . TB_PREF . "supp_trans
-		WHERE supplier_id = " . (int)$supplier_id . "
-		AND type = " . ST_SUPPCREDIT;
+		FROM " . TB_PREF . "supp_trans trans
+		WHERE trans.supplier_id = " . (int)$supplier_id . "
+		AND trans.type = " . ST_SUPPCREDIT . "
+		AND NOT EXISTS (SELECT 1 FROM " . TB_PREF . "voided v
+			WHERE v.type = trans.type AND v.id = trans.trans_no)";
 	if ($period_from !== '')
 		$sql .= " AND tran_date >= " . db_escape($period_from);
 	if ($period_to !== '')
@@ -1106,6 +1122,8 @@ function calculate_price_competitiveness($supplier_id, $period_from = '', $perio
 				ON trans.trans_no = item.supp_trans_no
 				AND trans.type = item.supp_trans_type
 			WHERE trans.type = " . ST_SUPPINVOICE . "
+				AND NOT EXISTS (SELECT 1 FROM " . TB_PREF . "voided v
+					WHERE v.type = trans.type AND v.id = trans.trans_no)
 				AND trans.supplier_id = " . (int)$supplier_id . "
 				AND item.stock_id <> ''" . $supplier_period_sql . "
 			GROUP BY item.stock_id
@@ -1117,6 +1135,8 @@ function calculate_price_competitiveness($supplier_id, $period_from = '', $perio
 				ON trans.trans_no = item.supp_trans_no
 				AND trans.type = item.supp_trans_type
 			WHERE trans.type = " . ST_SUPPINVOICE . "
+				AND NOT EXISTS (SELECT 1 FROM " . TB_PREF . "voided v
+					WHERE v.type = trans.type AND v.id = trans.trans_no)
 				AND item.stock_id <> ''" . $market_period_sql . "
 			GROUP BY item.stock_id
 		) market_prices ON market_prices.stock_id = supplier_prices.stock_id";
@@ -1157,9 +1177,11 @@ function calculate_payment_reliability_score($supplier_id)
 	$sql = "SELECT
 		COUNT(*) AS invoice_count,
 		SUM(CASE WHEN due_date < " . db_escape(date2sql(Today())) . " AND (ABS(ov_amount + ov_gst + ov_discount) - alloc) > 0 THEN 1 ELSE 0 END) AS overdue_count
-		FROM " . TB_PREF . "supp_trans
-		WHERE supplier_id = " . (int)$supplier_id . "
-		AND type = " . ST_SUPPINVOICE;
+		FROM " . TB_PREF . "supp_trans trans
+		WHERE trans.supplier_id = " . (int)$supplier_id . "
+		AND trans.type = " . ST_SUPPINVOICE . "
+		AND NOT EXISTS (SELECT 1 FROM " . TB_PREF . "voided v
+			WHERE v.type = trans.type AND v.id = trans.trans_no)";
 	$result = db_query($sql, 'could not calculate payment reliability score');
 	$row = db_fetch($result);
 

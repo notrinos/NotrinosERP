@@ -79,6 +79,11 @@ function print_payslip_report($email_mode=false) {
     $orientation = !empty($_POST['PARAM_5']) ? 1 : 0;
     $destination = isset($_POST['PARAM_6']) ? (int)$_POST['PARAM_6'] : 0;
 
+    if ($email_mode) {
+        require_once($path_to_root.'/reporting/includes/class.mail.inc');
+        $confirmation = \Notrinos\Hrm\PayslipDelivery::request();
+        $destination = 0;
+    }
     if ($destination)
         include_once($path_to_root.'/reporting/includes/excel_report.inc');
     else
@@ -105,6 +110,8 @@ function print_payslip_report($email_mode=false) {
         recalculate_cols($cols);
 
     $rows = \Notrinos\Hrm\HrmReportQueries::get_report_payslips($year, $month, $department_id, $employee_id);
+    if ($email_mode && (!$rows || db_num_rows($rows) !== 1 || $employee_id === '' || $employee_id === ALL_TEXT))
+        \Notrinos\Hrm\PayslipDelivery::result(_('Select one employee and a period with exactly one payslip.'));
     if (!$rows || db_num_rows($rows) == 0) {
         $rep->Font();
         $rep->Info($params, $cols, $headers, $aligns);
@@ -153,9 +160,9 @@ function print_payslip_report($email_mode=false) {
         $rep->Line($rep->row - 2);
         $rep->NewLine();
 
+        $detail_rows = array();
         $lines = \Notrinos\Hrm\HrmReportQueries::get_report_payslip_lines((int)$row['payslip_row_id']);
         if ($lines && db_num_rows($lines) > 0) {
-            $detail_rows = array();
             while ($line = db_fetch($lines))
                 $detail_rows[] = $line;
             foreach (\Notrinos\Payroll\EmployerContribution::readable($detail_rows) as $readable) {
@@ -208,6 +215,8 @@ function print_payslip_report($email_mode=false) {
             $rep->NewLine();
         }
         $rep->Font();
+        if ($email_mode)
+            \Notrinos\Hrm\PayslipDelivery::previewOrSend($rep, $row, $detail_rows, $confirmation);
     }
 
     $rep->End();

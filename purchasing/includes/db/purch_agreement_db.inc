@@ -43,6 +43,18 @@ function get_purch_agreement_editable_statuses()
 	return array('draft');
 }
 
+/** Check the optional source in this company, locking it through the agreement write. */
+function purchase_agreement_rfq_exists($value, $lock = false)
+{
+	$id = dimension_writer_reference_id($value);
+	if ($id === false)
+		return false;
+	if (!$id)
+		return true;
+	$rows = db_query('SELECT id FROM ' . TB_PREF . 'purch_rfq WHERE id=' . $id . ($lock ? ' FOR UPDATE' : ''));
+	return $rows && db_num_rows($rows) === 1;
+}
+
 /**
  * Get the current editable agreement row.
  *
@@ -355,6 +367,10 @@ function add_purch_agreement($agreement_type, $supplier_id, $date_start, $date_e
 	$terms_and_conditions = '', $notes = '', $rfq_id = 0, $dimension_id = 0, $dimension2_id = 0,
 	$reference = '', $buyer_id = 0, $custom_data = array(), $classification_intents = null)
 {
+	if (dimension_writer_reference_id($rfq_id) === false)
+		return false;
+	if (!agreement_renewal_months_are_valid($renewal_period_months))
+		return false;
 	$context = purch_agreement_dimension_context();
 	if (!$context) return false;
 	if ((int)$supplier_id <= 0 || !suppliers_entity::find((int)$supplier_id))
@@ -381,11 +397,15 @@ function add_purch_agreement($agreement_type, $supplier_id, $date_start, $date_e
 		'custom_data' => $custom_data,
 	);
 	hook_invoke_all('purch_agreement_before_save', $hook_data);
+	if (!agreement_renewal_months_are_valid($hook_data['renewal_period_months']))
+		return false;
 	if (purch_agreement_dimension_context() !== $context) return false;
 
 	$next = array('dimension_id'=>$hook_data['dimension_id'], 'dimension2_id'=>$hook_data['dimension2_id'],
 		'custom_data'=>encode_purchasing_custom_data($hook_data['custom_data']));
 	return purch_agreement_dimension_write('purch_agreements', null, $next, function($admitted) use ($hook_data, $classification_intents) {
+		if (!purchase_agreement_rfq_exists($hook_data['rfq_id'], true))
+			return false;
 		$sql = "INSERT INTO " . TB_PREF . "purch_agreements (
 			reference,
 			agreement_type,
@@ -419,7 +439,7 @@ function add_purch_agreement($agreement_type, $supplier_id, $date_start, $date_e
 			" . (int)$hook_data['payment_terms'] . ",
 			" . db_escape($hook_data['delivery_location']) . ",
 			" . (int)$hook_data['auto_renew'] . ",
-			" . max(1, (int)$hook_data['renewal_period_months']) . ",
+			" . (int)$hook_data['renewal_period_months'] . ",
 			" . ($hook_data['terms_and_conditions'] !== '' ? db_escape($hook_data['terms_and_conditions']) : 'NULL') . ",
 			" . ($hook_data['notes'] !== '' ? db_escape($hook_data['notes']) : 'NULL') . ",
 			" . (int)$hook_data['rfq_id'] . ",
@@ -476,8 +496,12 @@ function add_purch_agreement($agreement_type, $supplier_id, $date_start, $date_e
 function update_purch_agreement($agreement_id, $agreement_type, $supplier_id, $date_start, $date_end, $currency,
 	$payment_terms = 0, $delivery_location = '', $auto_renew = 0, $renewal_period_months = 12,
 	$terms_and_conditions = '', $notes = '', $rfq_id = 0, $dimension_id = 0, $dimension2_id = 0,
-	$reference = '', $buyer_id = 0, $custom_data = array(), $classification_intents = null)
+	$reference = '', $buyer_id = 0, $custom_data = array(), $classification_intents = null, $revision = null)
 {
+	if (dimension_writer_reference_id($rfq_id) === false)
+		return false;
+	if (!agreement_renewal_months_are_valid($renewal_period_months))
+		return false;
 	$context = purch_agreement_dimension_context();
 	if (!$context || !dimension_writer_reference_id($agreement_id)) return false;
 	$agreement = get_editable_purch_agreement($agreement_id);
@@ -508,11 +532,15 @@ function update_purch_agreement($agreement_id, $agreement_type, $supplier_id, $d
 		'custom_data' => $custom_data,
 	);
 	hook_invoke_all('purch_agreement_before_save', $hook_data);
+	if (!agreement_renewal_months_are_valid($hook_data['renewal_period_months']))
+		return false;
 	if (purch_agreement_dimension_context() !== $context) return false;
 
 	$next = array('dimension_id'=>$hook_data['dimension_id'], 'dimension2_id'=>$hook_data['dimension2_id'],
 		'custom_data'=>encode_purchasing_custom_data($hook_data['custom_data']));
 	return purch_agreement_dimension_write('purch_agreements', $agreement_id, $next, function($admitted) use ($hook_data, $agreement_id, $classification_intents) {
+		if (!purchase_agreement_rfq_exists($hook_data['rfq_id'], true))
+			return false;
 		$sql = "UPDATE " . TB_PREF . "purch_agreements SET
 			agreement_type = " . db_escape($hook_data['agreement_type']) . ",
 			supplier_id = " . (int)$hook_data['supplier_id'] . ",
@@ -523,7 +551,7 @@ function update_purch_agreement($agreement_id, $agreement_type, $supplier_id, $d
 			payment_terms = " . (int)$hook_data['payment_terms'] . ",
 			delivery_location = " . db_escape($hook_data['delivery_location']) . ",
 			auto_renew = " . (int)$hook_data['auto_renew'] . ",
-			renewal_period_months = " . max(1, (int)$hook_data['renewal_period_months']) . ",
+			renewal_period_months = " . (int)$hook_data['renewal_period_months'] . ",
 			terms_and_conditions = " . ($hook_data['terms_and_conditions'] !== '' ? db_escape($hook_data['terms_and_conditions']) : 'NULL') . ",
 			notes = " . ($hook_data['notes'] !== '' ? db_escape($hook_data['notes']) : 'NULL') . ",
 			rfq_id = " . (int)$hook_data['rfq_id'] . ",
@@ -546,7 +574,7 @@ function update_purch_agreement($agreement_id, $agreement_type, $supplier_id, $d
 
 		return true;
 
-	});
+	}, false, $revision);
 }
 
 /**
@@ -555,7 +583,7 @@ function update_purch_agreement($agreement_id, $agreement_type, $supplier_id, $d
  * @param int $agreement_id
  * @return bool
  */
-function delete_purch_agreement($agreement_id)
+function delete_purch_agreement($agreement_id, $revision = null)
 {
 	return purch_agreement_dimension_write('purch_agreements', $agreement_id, array(), function($admitted) use ($agreement_id) {
 		$agreement = get_purch_agreement($agreement_id);
@@ -571,7 +599,7 @@ function delete_purch_agreement($agreement_id)
 
 		return true;
 
-	}, true);
+	}, true, $revision);
 }
 
 /**
@@ -694,7 +722,7 @@ function get_purchase_agreement_item($stock_id)
  */
 function add_agreement_line($agreement_id, $stock_id, $committed_qty, $unit_price, $discount = 0,
 	$description = '', $min_qty_per_order = 0, $price_valid_until = null, $custom_data = array(),
-	$classification_intents = null)
+	$classification_intents = null, $revision = null)
 {
 	return purch_agreement_dimension_write('purch_agreement_lines', null, array('agreement_id'=>$agreement_id, 'custom_data'=>encode_purchasing_custom_data($custom_data)), function($admitted) use ($agreement_id, $stock_id, $committed_qty, $unit_price, $discount, $description, $min_qty_per_order, $price_valid_until, $custom_data, $classification_intents) {
 		$agreement = get_editable_purch_agreement($agreement_id);
@@ -749,7 +777,7 @@ function add_agreement_line($agreement_id, $stock_id, $committed_qty, $unit_pric
 
 		return $line_id;
 
-	}, false);
+	}, false, $revision);
 }
 
 /**
@@ -769,10 +797,10 @@ function add_agreement_line($agreement_id, $stock_id, $committed_qty, $unit_pric
  */
 function update_agreement_line($line_id, $stock_id, $committed_qty, $unit_price, $discount = 0,
 	$description = '', $min_qty_per_order = 0, $price_valid_until = null, $custom_data = array(),
-	$classification_intents = null)
+	$classification_intents = null, $revision = null)
 {
 	if (!purch_agreement_dimension_context() || !dimension_writer_reference_id($line_id)) return false;
-	if (func_num_args() < 9) {
+	if (func_num_args() < 9 || $custom_data === null) {
 		$current = get_purch_agreement_line($line_id);
 		if (!$current) return false;
 		$custom_data = $current['custom_data'];
@@ -826,7 +854,7 @@ function update_agreement_line($line_id, $stock_id, $committed_qty, $unit_price,
 
 		return true;
 
-	}, false);
+	}, false, $revision);
 }
 
 /**
@@ -835,7 +863,7 @@ function update_agreement_line($line_id, $stock_id, $committed_qty, $unit_price,
  * @param int $line_id
  * @return bool
  */
-function delete_agreement_line($line_id)
+function delete_agreement_line($line_id, $revision = null)
 {
 	return purch_agreement_dimension_write('purch_agreement_lines', $line_id, array(), function($admitted) use ($line_id) {
 		$line = get_purch_agreement_line($line_id);
@@ -854,7 +882,7 @@ function delete_agreement_line($line_id)
 
 		return true;
 
-	}, true);
+	}, true, $revision);
 }
 
 /**
@@ -988,6 +1016,7 @@ function get_purch_agreement_price_row($supplier_id, $stock_id, $quantity, $date
 
 	$sql = "SELECT agreement.id AS agreement_id,
 		agreement.reference AS agreement_reference,
+		agreement.currency AS agreement_currency,
 		agreement.date_start,
 		agreement.date_end,
 		agreement.delivery_location,

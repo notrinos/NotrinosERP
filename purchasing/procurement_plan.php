@@ -133,17 +133,16 @@ if ($open_plan_id > 0)
 	$selected_plan_id = $open_plan_id;
 
 $filter_status = get_post('filter_status', '');
-$filter_date_from = get_post('filter_date_from', begin_month(Today()));
-$filter_date_to = get_post('filter_date_to', Today());
+$dates = \Notrinos\Purchasing\InquiryDates::read('filter_date_from', 'filter_date_to', begin_month(Today()));
 $filter_location = get_post('filter_location', '');
 
-if ($generate_plan || $approve_line_id > 0 || $skip_line_id > 0 || $submit_plan || $create_pos || $open_plan_id > 0)
+if (isset($_POST['SearchPlans']) || $generate_plan || $approve_line_id > 0 || $skip_line_id > 0 || $submit_plan || $create_pos || $open_plan_id > 0)
 	$Ajax->activate('_page_body');
 
-$plans = get_procurement_plans(
+$plans = !$dates['valid'] ? false : get_procurement_plans(
 	$filter_status,
-	$filter_date_from !== '' ? date2sql($filter_date_from) : '',
-	$filter_date_to !== '' ? date2sql($filter_date_to) : ''
+	$dates['from'] !== '' ? date2sql($dates['from']) : '',
+	$dates['to'] !== '' ? date2sql($dates['to']) : ''
 );
 
 $selected_plan = $selected_plan_id > 0 ? get_procurement_plan($selected_plan_id) : false;
@@ -164,8 +163,7 @@ end_row();
 start_row();
 	label_cell(_('Status:'));
 	echo "<td>" . array_selector('filter_status', $filter_status, array('' => _('All Statuses')) + get_procurement_plan_statuses(), array('class' => array('nosearch'))) . "</td>";
-	date_cells(_('From:'), 'filter_date_from', $filter_date_from);
-	date_cells(_('To:'), 'filter_date_to', $filter_date_to);
+	\Notrinos\Purchasing\InquiryDates::cells('filter_date_from', 'filter_date_to');
 	submit_cells('SearchPlans', _('Search Plans'), '', '', 'default');
 end_row();
 end_table(1);
@@ -186,7 +184,7 @@ $th = array(
 table_header($th);
 
 $k = 0;
-while ($plan = db_fetch($plans)) {
+while ($plans && ($plan = db_fetch($plans))) {
 	alt_table_row_color($k);
 	label_cell($plan['reference']);
 	label_cell(sql2date($plan['plan_date']));
@@ -204,7 +202,7 @@ while ($plan = db_fetch($plans)) {
 	end_row();
 }
 
-if (db_num_rows($plans) == 0)
+if ($plans && db_num_rows($plans) == 0)
 	label_row('', _('No procurement plans matched the selected filters.'), 'colspan=7 align=center');
 
 end_table(2);
@@ -265,9 +263,17 @@ if ($selected_plan) {
 		amount_cell((float)$line['current_stock']);
 		amount_cell((float)$line['suggested_order_qty']);
 
-		if (($line['status'] === 'pending' || $line['status'] === 'approved') && $plan_can_edit_lines)
-			supplier_list_cells(null, 'approve_supplier_' . $line['id'], (int)$line['supplier_id'], _('-- Select supplier --'), false);
-		else
+		$editable = $plan_can_edit_lines && in_array($line['status'], array('pending', 'approved'), true);
+		if ($editable) {
+			$line_id = (int)$line['id'];
+			$revision = procurement_line_revision($line);
+			// A list refresh posts every row. Never carry an old choice onto a changed line.
+			$keep_inputs = $open_plan_id <= 0 && !$generate_plan
+				&& get_post('line_revision_' . $line_id) === $revision;
+			$supplier_field = 'approve_supplier_' . $line_id;
+			$supplier = $keep_inputs ? get_post($supplier_field) : $line['supplier_id'];
+			supplier_list_cells(null, $supplier_field, (int)$supplier, _('-- Select supplier --'), false);
+		} else
 			label_cell($line['supplier_name'] ? $line['supplier_name'] : '-');
 
 		$metadata = decode_purchasing_custom_data($line['custom_data']);
@@ -277,12 +283,16 @@ if ($selected_plan) {
 		label_cell(isset(get_procurement_plan_line_statuses()[$line['status']]) ? get_procurement_plan_line_statuses()[$line['status']] : $line['status']);
 
 		echo '<td nowrap>';
-		if (($line['status'] === 'pending' || $line['status'] === 'approved') && $plan_can_edit_lines) {
-			hidden('line_revision_' . $line['id'], procurement_line_revision($line));
-			echo text_input('approve_qty_' . $line['id'], number_format2($line['suggested_order_qty'], 7), 12, 24, _('Quantity'));
+		if ($editable) {
+			hidden('line_revision_' . $line_id, $revision);
+			$quantity = number_format2($line['suggested_order_qty'], 7);
+			if ($keep_inputs)
+				$quantity = html_attribute_escape(get_post('approve_qty_' . $line_id, $quantity));
+			echo text_input('approve_qty_' . $line_id, $quantity, 12, 24, _('Quantity'));
 			submit('ApproveLine' . $line['id'], _('Include'), true, _('Include this line in the plan for core approval'));
 			echo '&nbsp;';
-			echo text_input('skip_reason_' . $line['id'], '', 10, 40, _('Reason for skipping'));
+			$reason = $keep_inputs ? html_attribute_escape(get_post('skip_reason_' . $line_id)) : '';
+			echo text_input('skip_reason_' . $line_id, $reason, 10, 40, _('Reason for skipping'));
 			submit('SkipLine' . $line['id'], _('Skip'), true, _('Skip this line'));
 		} else {
 			echo $line['po_number'] > 0 ? sprintf(_('PO #%s'), (int)$line['po_number']) : '-';

@@ -777,9 +777,9 @@ if ($rfq) {
 		if ($editable) {
 			label_cell($rfq_item['stock_id']);
 			echo '<td><input type="text" name="edit_rfq_description_' . $rfq_item['id'] . '" value="' . htmlspecialchars($rfq_item['line_description'] !== null ? $rfq_item['line_description'] : '', ENT_QUOTES, 'UTF-8') . '" size="24"></td>';
-			echo '<td><input type="text" name="edit_rfq_qty_' . $rfq_item['id'] . '" value="' . number_format2($rfq_item['quantity'], get_qty_dec($rfq_item['stock_id'])) . '" size="8" class="amount"></td>';
+			echo '<td><input type="text" name="edit_rfq_qty_' . $rfq_item['id'] . '" value="' . number_format2($rfq_item['quantity'], get_qty_dec($rfq_item['stock_id'])) . '" size="8" class="amount" data-exact="1" dec="' . get_qty_dec($rfq_item['stock_id']) . '"></td>';
 			echo '<td><input type="text" name="edit_rfq_uom_' . $rfq_item['id'] . '" value="' . htmlspecialchars($rfq_item['line_unit_of_measure'] !== null ? $rfq_item['line_unit_of_measure'] : '', ENT_QUOTES, 'UTF-8') . '" size="10"></td>';
-			echo '<td><input type="text" name="edit_rfq_price_' . $rfq_item['id'] . '" value="' . price_decimal_format($rfq_item['target_price'], $user_price_decimal_places) . '" size="8" class="amount"></td>';
+			echo '<td><input type="text" name="edit_rfq_price_' . $rfq_item['id'] . '" value="' . price_decimal_format($rfq_item['target_price'], $user_price_decimal_places) . '" size="8" class="amount" data-exact="1" dec="' . $user_price_decimal_places . '"></td>';
 			label_cell((int)$rfq_item['response_count'], 'align=right');
 			label_cell($rfq_item['best_quoted_price'] !== null ? price_format($rfq_item['best_quoted_price']) : '-');
 			echo '<td><input type="text" name="edit_rfq_specs_' . $rfq_item['id'] . '" value="' . htmlspecialchars($rfq_item['specifications'] !== null ? $rfq_item['specifications'] : '', ENT_QUOTES, 'UTF-8') . '" size="24"></td>';
@@ -893,7 +893,7 @@ if ($rfq) {
 			start_table(TABLESTYLE2, "width='100%'");
 			start_row();
 			label_cell(_('Quoted Total:'), 'class="label"');
-			echo '<td><input type="text" name="response_total_' . $rfq_vendor['id'] . '" value="' . price_decimal_format($rfq_vendor['total_quoted'], $user_price_decimal_places) . '" size="10" class="amount"></td>';
+			echo '<td><input type="text" name="response_total_' . $rfq_vendor['id'] . '" value="' . price_decimal_format($rfq_vendor['total_quoted'], $user_price_decimal_places) . '" size="10" class="amount" data-exact="1" dec="' . $user_price_decimal_places . '"></td>';
 			label_cell(_('Lead Days:'), 'class="label"');
 			echo '<td><input type="text" name="response_vendor_lead_' . $rfq_vendor['id'] . '" value="' . (int)$rfq_vendor['delivery_lead_days'] . '" size="6"></td>';
 			end_row();
@@ -912,8 +912,8 @@ if ($rfq) {
 				$vendor_line = isset($vendor_line_map[(int)$rfq_item['id']]) ? $vendor_line_map[(int)$rfq_item['id']] : false;
 				alt_table_row_color($item_row_color);
 				label_cell($rfq_item['stock_id'] . ' - ' . $rfq_item['line_description']);
-				echo '<td><input type="text" name="response_price_' . $rfq_vendor['id'] . '_' . $rfq_item['id'] . '" value="' . ($vendor_line ? price_decimal_format($vendor_line['quoted_price'], $user_price_decimal_places) : '') . '" size="8" class="amount"></td>';
-				echo '<td><input type="text" name="response_qty_' . $rfq_vendor['id'] . '_' . $rfq_item['id'] . '" value="' . ($vendor_line ? number_format2($vendor_line['quoted_quantity'], get_qty_dec($rfq_item['stock_id'])) : number_format2($rfq_item['quantity'], get_qty_dec($rfq_item['stock_id']))) . '" size="8" class="amount"></td>';
+				echo '<td><input type="text" name="response_price_' . $rfq_vendor['id'] . '_' . $rfq_item['id'] . '" value="' . ($vendor_line ? price_decimal_format($vendor_line['quoted_price'], $user_price_decimal_places) : '') . '" size="8" class="amount" data-exact="1" dec="' . $user_price_decimal_places . '"></td>';
+				echo '<td><input type="text" name="response_qty_' . $rfq_vendor['id'] . '_' . $rfq_item['id'] . '" value="' . ($vendor_line ? number_format2($vendor_line['quoted_quantity'], get_qty_dec($rfq_item['stock_id'])) : number_format2($rfq_item['quantity'], get_qty_dec($rfq_item['stock_id']))) . '" size="8" class="amount" data-exact="1" dec="' . get_qty_dec($rfq_item['stock_id']) . '"></td>';
 				echo '<td><input type="text" name="response_lead_' . $rfq_vendor['id'] . '_' . $rfq_item['id'] . '" value="' . ($vendor_line ? (int)$vendor_line['delivery_lead_days'] : 0) . '" size="6"></td>';
 				echo '<td><input type="text" name="response_note_' . $rfq_vendor['id'] . '_' . $rfq_item['id'] . '" value="' . htmlspecialchars($vendor_line ? (string)$vendor_line['notes'] : '', ENT_QUOTES, 'UTF-8') . '" size="30"></td>';
 				end_row();

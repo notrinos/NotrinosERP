@@ -372,7 +372,7 @@ function get_serial_numbers($stock_id = '', $status = '', $loc_code = '', $seria
 	if (count($where) > 0)
 		$sql .= " WHERE " . implode(' AND ', $where);
 
-	$sql .= " ORDER BY sn.created_at DESC";
+	$sql .= " ORDER BY sn.created_at DESC, sn.id DESC";
 
 	if ($limit > 0)
 		$sql .= " LIMIT " . (int)$offset . ", " . (int)$limit;

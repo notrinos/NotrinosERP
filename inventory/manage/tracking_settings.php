@@ -124,7 +124,7 @@ $barcode_formats = array(
 	'ean13' => _('EAN-13'),
 	'ean8' => _('EAN-8'),
 	'qrcode' => _('QR Code'),
-	'datamatrix' => _('Data Matrix (GS1)'),
+	'datamatrix' => _('Data Matrix'),
 );
 array_selector_row(_('Default Barcode Format:'), 'barcode_format', $barcode_format, $barcode_formats);
 

@@ -272,6 +272,30 @@ function _parse_gs1_raw($data, $ai_defs) {
 	return $result;
 }
 
+/** Refuse lossy conversions of the traceability fields before either encoder runs. */
+function gs1_trace_fields_are_valid($values)
+{
+	foreach ($values as $ai => $value) {
+		if (!is_scalar($value))
+			return false;
+		$value = (string)$value;
+		if (in_array((string)$ai, array('01', '02'), true)
+			&& (strlen($value) !== 14 || !validate_gtin_check_digit($value)))
+			return false;
+		if (in_array((string)$ai, array('10', '21'), true)
+			&& !preg_match('/^[A-Za-z0-9!"%&\'*+,\-.\/:;<=>?_]{1,20}$/D', $value))
+			return false;
+		if (in_array((string)$ai, array('11', '12', '13', '15', '16', '17'), true)) {
+			if (!preg_match('/^[0-9]{6}$/D', $value))
+				return false;
+			list($year, $month, $day) = explode('-', gs1_date_to_sql($value));
+			if (!checkdate((int)$month, (int)$day, (int)$year))
+				return false;
+		}
+	}
+	return true;
+}
+
 /**
  * Encode data into a GS1 barcode string (parenthesized format).
  *
@@ -279,6 +303,8 @@ function _parse_gs1_raw($data, $ai_defs) {
  * @return string Parenthesized GS1 barcode string
  */
 function encode_gs1_barcode($ai_values) {
+	if (!gs1_trace_fields_are_valid($ai_values))
+		return false;
 	$ai_defs = get_gs1_application_identifiers();
 	$result = '';
 
@@ -317,6 +343,8 @@ function encode_gs1_barcode($ai_values) {
  * @return string Raw GS1 string with GS separators
  */
 function encode_gs1_raw($ai_values) {
+	if (!gs1_trace_fields_are_valid($ai_values))
+		return false;
 	$ai_defs = get_gs1_application_identifiers();
 	$result = '';
 	$gs = chr(29);
@@ -407,7 +435,7 @@ function sql_date_to_gs1($sql_date) {
  *
  * This is the main convenience function for encoding product data.
  *
- * @param string $gtin        GTIN (14 digits, or item stock_id padded)
+ * @param string $gtin        GTIN with its check digit
  * @param string $serial_no   Serial number (optional)
  * @param string $batch_no    Batch/Lot number (optional)
  * @param string $expiry_date SQL format expiry date (optional)
@@ -415,35 +443,21 @@ function sql_date_to_gs1($sql_date) {
  * @return string GS1 barcode string in parenthesized format
  */
 function build_gs1_barcode_string($gtin, $serial_no = '', $batch_no = '', $expiry_date = '', $prod_date = '') {
-	$ai_values = array();
-
-	// AI 01: GTIN (pad to 14 digits)
-	$gtin = preg_replace('/[^0-9]/', '', $gtin);
-	if (strlen($gtin) < 14) {
-		$gtin = str_pad($gtin, 14, '0', STR_PAD_LEFT);
+	if (!validate_gtin_check_digit($gtin))
+		return false;
+	$ai_values = array('01' => str_pad($gtin, 14, '0', STR_PAD_LEFT));
+	foreach (array('10' => $batch_no, '21' => $serial_no) as $ai => $value) {
+		if ($value !== null && $value !== '')
+			$ai_values[$ai] = $value;
 	}
-	$ai_values['01'] = substr($gtin, 0, 14);
-
-	// AI 10: Batch/Lot
-	if (!empty($batch_no)) {
-		$ai_values['10'] = substr($batch_no, 0, 20);
+	foreach (array('11' => $prod_date, '17' => $expiry_date) as $ai => $date) {
+		if ($date === null || $date === '')
+			continue;
+		if (!is_string($date) || !preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $date, $parts)
+			|| !checkdate((int)$parts[2], (int)$parts[3], (int)$parts[1]))
+			return false;
+		$ai_values[$ai] = sql_date_to_gs1($date);
 	}
-
-	// AI 17: Expiry Date
-	if (!empty($expiry_date) && $expiry_date !== '0000-00-00') {
-		$ai_values['17'] = sql_date_to_gs1($expiry_date);
-	}
-
-	// AI 21: Serial Number
-	if (!empty($serial_no)) {
-		$ai_values['21'] = substr($serial_no, 0, 20);
-	}
-
-	// AI 11: Production Date
-	if (!empty($prod_date) && $prod_date !== '0000-00-00') {
-		$ai_values['11'] = sql_date_to_gs1($prod_date);
-	}
-
 	return encode_gs1_barcode($ai_values);
 }
 
@@ -454,7 +468,9 @@ function build_gs1_barcode_string($gtin, $serial_no = '', $batch_no = '', $expir
  * @return bool True if check digit is valid
  */
 function validate_gtin_check_digit($gtin) {
-	$gtin = preg_replace('/[^0-9]/', '', $gtin);
+	if (!is_scalar($gtin) || !ctype_digit((string)$gtin))
+		return false;
+	$gtin = (string)$gtin;
 	$len = strlen($gtin);
 
 	if (!in_array($len, array(8, 12, 13, 14))) {

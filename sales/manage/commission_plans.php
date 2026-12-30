@@ -45,6 +45,26 @@ simple_page_mode(true);
 // PLAN CRUD
 // ============================================================================
 
+/** Validate both optional user-format dates before converting them for storage. */
+function valid_commission_form_dates($prefix = '')
+{
+    $start = get_post($prefix . 'date_start', '');
+    $end = get_post($prefix . 'date_end', '');
+    foreach (array('date_start'=>$start, 'date_end'=>$end) as $field=>$date) {
+        if ($date !== '' && !is_date($date)) {
+            display_error(_('Enter a valid commission date or leave it blank.'));
+            set_focus($prefix . $field);
+            return false;
+        }
+    }
+    if ($start !== '' && $end !== '' && date1_greater_date2($start, $end)) {
+        display_error(_('The end date cannot be earlier than the start date.'));
+        set_focus($prefix . 'date_end');
+        return false;
+    }
+    return true;
+}
+
 /**
  * Validate commission plan form.
  *
@@ -61,7 +81,7 @@ function can_process_plan()
 }
 
 if ($tab == 0) {
-    if (($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') && can_process_plan()) {
+    if (($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') && can_process_plan() && valid_commission_form_dates()) {
         $date_start = get_post('date_start') !== '' ? date2sql(get_post('date_start')) : '';
         $date_end   = get_post('date_end') !== '' ? date2sql(get_post('date_end')) : '';
 
@@ -117,8 +137,18 @@ if ($tab == 1) {
     if (($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM')) {
         if (!$plan_id_for_tiers) {
             display_error(_('Select a commission plan before managing tiers.'));
+        } elseif (!commission_sort_order_is_valid(get_post('sort_order'))) {
+            display_error(_('Enter a whole number for the sort order.'));
+            set_focus('sort_order');
+        } elseif (\Notrinos\Core\UserAmount::parse(get_post('fixed_bonus')) === false) {
+            display_error(_('Enter a valid fixed bonus.'));
+            set_focus('fixed_bonus');
         } elseif (!check_num('threshold_from', 0) || !check_num('commission_rate', 0, 100)) {
             display_error(_('Threshold must be >= 0 and commission rate between 0-100.'));
+        } elseif (!check_num('threshold_to', 0, null, false)
+            || !commission_tier_limits_are_valid(input_num('threshold_from'), input_num('threshold_to'))) {
+            display_error(_('Enter zero for an unlimited tier or a ceiling at least as high as the starting threshold.'));
+            set_focus('threshold_to');
         } else {
             $sort = (int)get_post('sort_order', 0);
             if ($Mode == 'ADD_ITEM') {
@@ -158,13 +188,16 @@ if ($tab == 1) {
 // ============================================================================
 
 if ($tab == 2) {
-    if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
+    if (($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') && valid_commission_form_dates('assign_')) {
         $assignment_plan_id = (int)get_post('assign_plan_id');
         $assignment_salesman_id = (int)get_post('assign_salesman_id');
         $date_start = get_post('assign_date_start') !== '' ? date2sql(get_post('assign_date_start')) : '';
         $date_end   = get_post('assign_date_end') !== '' ? date2sql(get_post('assign_date_end')) : '';
 
-        if (!$assignment_plan_id || !$assignment_salesman_id) {
+        if (\Notrinos\Core\UserAmount::parse(get_post('assign_target')) === false) {
+            display_error(_('Enter a valid target amount.'));
+            set_focus('assign_target');
+        } elseif (!$assignment_plan_id || !$assignment_salesman_id) {
             display_error(_('Select both a commission plan and a salesperson.'));
         } else {
             if ($Mode == 'ADD_ITEM') {
@@ -293,8 +326,8 @@ if ($tab == 0) {
     $statuses = array('draft' => _('Draft'), 'active' => _('Active'), 'expired' => _('Expired'));
     label_row(_('Status:'), array_selector('status', get_post('status', 'draft'), $statuses));
 
-    date_row(_('Start Date:'), 'date_start', '', true);
-    date_row(_('End Date:'), 'date_end', '', true);
+    date_row(_('Start Date:'), 'date_start', '', true, 0, 0, 1001);
+    date_row(_('End Date:'), 'date_end', '', true, 0, 0, 1001);
 
     if ($selected_id != -1) {
         check_row(_('Inactive:'), 'inactive', get_post('inactive'));
@@ -351,7 +384,8 @@ if ($tab == 1) {
         amount_row(_('Threshold From:'), 'threshold_from', price_format(0));
         amount_row(_('Threshold To (0=unlimited):'), 'threshold_to', price_format(0));
         percent_row(_('Commission Rate %:'), 'commission_rate');
-        amount_row(_('Fixed Bonus:'), 'fixed_bonus', price_format(0));
+        // Keep invalid text intact until the server can reject it, including on blur.
+        text_row(_('Fixed Bonus:'), 'fixed_bonus', get_post('fixed_bonus', price_format(0)), 16, 40);
         text_row_ex(_('Sort Order:'), 'sort_order', 5, 5, get_post('sort_order', '0'));
         end_table(1);
         if ($selected_id != -1)
@@ -419,9 +453,9 @@ if ($tab == 2) {
     }
     label_row(_('Sales Person:'), array_selector('assign_salesman_id', get_post('assign_salesman_id'), $salesmen_arr));
 
-    date_row(_('Start Date:'), 'assign_date_start', '', true);
-    date_row(_('End Date:'), 'assign_date_end', '', true);
-    amount_row(_('Target Amount:'), 'assign_target', price_format(0));
+    date_row(_('Start Date:'), 'assign_date_start', '', true, 0, 0, 1001);
+    date_row(_('End Date:'), 'assign_date_end', '', true, 0, 0, 1001);
+    text_row(_('Target Amount:'), 'assign_target', get_post('assign_target', price_format(0)), 16, 40);
     end_table(1);
     if ($selected_id != -1)
         hidden('selected_id', $selected_id); // Also after a refusal, so that the correction changes the same record.

@@ -575,7 +575,7 @@ if (isset($_GET['view_wave']) || isset($_POST['ViewPickList'])) {
 			if ($done < $planned && $pl['op_status'] !== 'done' && $pl['op_status'] !== 'cancelled') {
 				// What is picked now is added to the earlier picks of the line.
 				hidden('picked_before_' . $pl['line_id'], number_format2($done, 4));
-				echo '<input type="text" class="amount" name="qty_picked_' . $pl['line_id'] . '" value="' . number_format2($planned - $done, $decimals) . '" '
+				echo '<input type="text" class="amount" data-exact="1" dec="' . $decimals . '" name="qty_picked_' . $pl['line_id'] . '" value="' . number_format2($planned - $done, $decimals) . '" '
 					. 'title="' . html_specials_encode(_('Quantity picked now')) . '" maxlength="12" style="width:60px;font-size:11px;"> ';
 				echo '<button type="submit" name="ConfirmPickLine" value="' . $pl['line_id'] . '" class="inputsubmit" '
 					. 'style="padding:1px 6px;background:#1976d2;color:#fff;border:none;border-radius:3px;cursor:pointer;font-size:11px;">'
