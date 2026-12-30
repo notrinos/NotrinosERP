@@ -27,6 +27,11 @@
  * This module can be enabled/disabled via Company Setup → Optional Modules → CRM.
  */
 class CrmApp extends application {
+	/** Direct activity, pipeline and contract links can be refused even without the CRM tab. */
+	public static function module_denied_help_topic(string $script): string {
+		return 'CRM';
+	}
+
 	/** Return the read-only guide to the CRM workflows and their page areas. */
 	function module_user_guide() {
 		return [_('CRM'), _('Record prospects and follow their progress through the sales pipeline.'), [

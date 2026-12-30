@@ -35,6 +35,11 @@ class HrmApp extends application {
 		return isset($_SESSION['wa_current_user']) && !user_check_access($first) && user_check_access($second) ? $second : $first;
 	}
 
+	/** Keep refused self-service links separate from the staff administration guide. */
+	public static function module_denied_help_topic(string $script): string {
+		return str_starts_with($script, 'hrm/ess/') ? 'Employee Self Service' : 'Human Resources';
+	}
+
 	/** Return the read-only guide to employee management and self service. */
 	function module_user_guide() {
 		$guide = [_('Human Resources'), _('Maintain employee records and use the authorized HR and payroll workflows.'), [

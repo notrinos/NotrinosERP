@@ -75,6 +75,7 @@ if ($_POST && !isset($_GET['NewAdjustment']))
 function line_start_focus() {
 	global $Ajax;
 
+	unset($_POST['std_cost']);
 	$Ajax->activate('items_table');
 	set_focus('_stock_id_edit');
 }
@@ -158,7 +159,9 @@ if (isset($_POST['Process']) && can_process()){
 	$fixed_asset = $_SESSION['adj_items']->fixed_asset; 
 
 	// --- Approval workflow check ---
-	$amount = get_items_cart_total($_SESSION['adj_items']);
+	// Use the absolute value of each stock line. The GL entries are created only on posting.
+	approval_registrations_load();
+	$amount = get_inventory_adjustment_draft_amount(collect_items_cart_data($_SESSION['adj_items']));
 	$approval_context = array(
 		'summary'  => sprintf(_('Inventory Adjustment: %s'), $_POST['ref']),
 		'loc_code' => $_POST['StockLocation'],

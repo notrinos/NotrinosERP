@@ -15,16 +15,11 @@ final class ModuleGuides
         return static fn(string $message): string => $messages[$message] ?? $message;
     }
 
-    /** Return the Help target for the requested script, using the tab for shared screens. */
-    public static function target(string $script, string $application, bool $fixedAsset): string
+    /** Resolve the application that owns a direct link, using the tab for shared screens. */
+    private static function applicationForScript(string $script, string $application, bool $fixedAsset): string
     {
-        $index = 'admin/user_guide.php';
-        if ($script === $index) {
-            return $index;
-        }
-
         $folder = explode('/', $script, 2)[0];
-        $application = match (true) {
+        return match (true) {
             $fixedAsset && in_array($folder, ['sales', 'purchasing', 'inventory'], true) => 'assets',
             $script === 'admin/dashboard.php' => $application,
             in_array($script, ['admin/notrinos_store.php', 'admin/inst_module.php', 'admin/inst_theme.php',
@@ -42,7 +37,38 @@ final class ModuleGuides
                 default => isset($_SESSION['App']->applications[$folder]) ? $folder : $application,
             },
         };
+    }
 
+    /** A refusal can be rendered before a non-menu page sets its own Online Help topic. */
+    public static function deniedHelpTopic(string $script): string
+    {
+        if ($script === 'admin/approval_view_draft.php')
+            return 'Approval System';
+        if (str_starts_with($script, 'modules/import_export_customer/'))
+            return 'Sales';
+        if (str_starts_with($script, 'modules/import_export_item/'))
+            return 'Inventory';
+
+        // A disabled module has no menu tab, but its entry scripts can still be refused.
+        $folder = explode('/', $script, 2)[0];
+        foreach (module_applications_load() as $tab) {
+            if ($tab['module'] === $folder && is_callable([$tab['class'], 'module_denied_help_topic']))
+                return $tab['class']::module_denied_help_topic($script);
+        }
+        $application = self::applicationForScript($script, '', false);
+        $topic = $_SESSION['App']->applications[$application]->help_context ?? '';
+        return $topic !== '' ? access_string($topic, true) : 'Help';
+    }
+
+    /** Return the Help target for the requested script, using the tab for shared screens. */
+    public static function target(string $script, string $application, bool $fixedAsset): string
+    {
+        $index = 'admin/user_guide.php';
+        if ($script === $index) {
+            return $index;
+        }
+
+        $application = self::applicationForScript($script, $application, $fixedAsset);
         $app = $_SESSION['App']->applications[$application] ?? null;
         $guide = $app ? (self::registeredGuide($app) ?? self::catalog()[$application] ?? null) : null;
         if (is_string($guide)) {

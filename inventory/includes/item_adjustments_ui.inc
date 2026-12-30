@@ -264,7 +264,15 @@ function adjustment_edit_item_controls(&$order, $line_no=-1) {
 	$item_info = get_item_edit_info(get_post('stock_id'));
 	if ($item_info) {
 		$dec = $item_info['decimals'];
-		$_POST['std_cost'] = price_decimal_format($item_info['material_cost'], $dec2);
+		// A quantity refresh on the same line must keep the clerk's cost, including zero.
+		if ($order->fixed_asset || input_num('qty') < 0 || list_updated('stock_id') || !isset($_POST['std_cost']))
+			$_POST['std_cost'] = price_decimal_format($item_info['material_cost'], $dec2);
+		elseif (check_num('std_cost', null, null, null))
+			$_POST['std_cost'] = price_decimal_format(input_num('std_cost'), $dec2);
+		else {
+			$dec2 = user_price_dec();
+			$_POST['std_cost'] = html_attribute_escape($_POST['std_cost']);
+		}
 		$_POST['units'] = $item_info['units'];
 	}
 	else

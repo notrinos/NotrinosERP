@@ -171,7 +171,10 @@ class renderer {
 		echo "<div class='modern-page-title-actions'>";
 		echo $local_help;
 		if ($SysPrefs->help_base_url != null) {
-			$href = help_url();
+			$topic = http_response_code() === 403 && !isset($GLOBALS['help_context'])
+				? \Notrinos\Navigation\ModuleGuides::deniedHelpTopic(page_security_requested_script())
+				: null;
+			$href = help_url($topic);
 			$popup = $SysPrefs->use_popup_windows
 				? ' onclick="if (typeof openWindow === \'function\') { openWindow(this.href, this.target); return false; }"' : '';
 			$label = html_specials_encode(_('Online Help'));
