@@ -53,7 +53,9 @@ function edit_link($row) {
 	if ($page_nested)
 		return '';
 
-	return $row['voided'] == 1 ? '' : trans_editor_link($row['type'], $row['trans_no']);
+	if ($row['voided'] == 1 || invoice_credit_edit_denied($row['type'], $row['trans_no']))
+		return '';
+	return trans_editor_link($row['type'], $row['trans_no']);
 }
 
 function copy_link($row) {

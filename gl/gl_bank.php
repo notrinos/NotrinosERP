@@ -307,7 +307,11 @@ if (isset($_POST['Process']) && !check_trans()) {
 		$draft_data['person_id']        = $_POST['person_id'];
 		$draft_data['person_detail_id'] = get_post('PersonDetailID');
 		$draft_data['settled_amount']   = input_num('settled_amount', null);
-		$amount = abs(get_items_cart_total($_SESSION['pay_items']));
+		// Deposits carry credits, which the journal debit total omits.
+		approval_registrations_load();
+		$amount = $trans_type == ST_BANKDEPOSIT
+			? get_bank_draft_amount($draft_data)
+			: get_items_cart_total($_SESSION['pay_items']);
 		$approval_result = approval_check_before_save($trans_type, $draft_data, $amount, array(
 			'summary'  => sprintf(_('%s: %s'), ($trans_type == ST_BANKPAYMENT ? _('Bank Payment') : _('Bank Deposit')), $_POST['ref']),
 			'currency' => get_bank_account_currency(get_post('bank_account')),

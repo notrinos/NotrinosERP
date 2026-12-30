@@ -80,7 +80,7 @@ function gl_link($row) {
 
 function edit_link($row) {
 
-	$ok = true;
+	$ok = !invoice_credit_edit_denied($row['trans_type'], $row['trans_no']);
 	if ($row['trans_type'] == ST_SALESINVOICE) {
 		$myrow = get_customer_trans($row['trans_no'], $row['trans_type']);
 		if ($myrow['alloc'] != $myrow['Total'] || get_voided_entry(ST_SALESINVOICE, $row['trans_no']) !== false)

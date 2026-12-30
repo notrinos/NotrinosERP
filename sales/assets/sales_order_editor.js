@@ -66,12 +66,22 @@
                     }, 450);
                 }
 
-                function finish(request) {
+                function finish(request, saved = false) {
                     if (pending !== request) return;
                     pending = undefined;
                     request.form.inert = false;
                     root.removeAttribute('aria-busy');
                     if (dirty && !blocked) saveLater();
+                    if (request.submitter) {
+                        // Use the normal click validation and approval path only on the original form.
+                        if (saved && request.form === form() && request.submitter.form === request.form
+                            && !request.submitter.disabled && root.isConnected) {
+                            request.submitter.click();
+                        } else {
+                            if (saved) setStatus('stale');
+                            root.querySelector('[role="status"]').scrollIntoView({ block: 'nearest' });
+                        }
+                    }
                 }
 
                 function fail(request, message) {
@@ -121,6 +131,16 @@
                     }
                     event.preventDefault();
                     event.stopImmediatePropagation();
+                    if (action.name === 'ProcessOrder' && blocked) {
+                        root.querySelector('[role="status"]').scrollIntoView({ block: 'nearest' });
+                        return;
+                    }
+                    if (action.name === 'ProcessOrder' && pending?.action === 'SaveDraft' && event.detail <= 1) {
+                        // A completed click (including keyboard activation) belongs to this save only.
+                        pending.submitter = action;
+                        pending.form.inert = true;
+                        return;
+                    }
                     if (blocked || pending || document.getElementById('modern-app-shell')?.classList.contains('is-ajax-busy')) return;
                     if (validate(action)) send(action.name);
                 }, true);
@@ -170,6 +190,7 @@
 
                 document.body.addEventListener('htmx:afterRequest', event => {
                     const request = pending;
+                    if (request?.action === 'SaveDraft' && event.detail.elt !== request.form) return;
                     if (request?.action === 'SaveDraft' && event.detail.xhr.status === 422 && root.contains(event.detail.elt)) {
                         setStatus('invalid');
                         finish(request);
@@ -190,7 +211,7 @@
                         fail(request, 'failed');
                         return;
                     }
-                    finish(request);
+                    finish(request, true);
                 }, { signal: lifecycle.signal });
 
                 window.addEventListener('beforeunload', event => {

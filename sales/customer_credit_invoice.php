@@ -139,7 +139,7 @@ elseif (isset($_GET['ModifyCredit'])) {
 	}
 	if (!is_invoice_credit_note($credit_no))
 		meta_forward($path_to_root.'/sales/credit_note_entry.php', 'ModifyCredit='.$credit_no);
-	check_is_editable(ST_CUSTCREDIT, $credit_no);
+	check_invoice_credit_edit_access($credit_no);
 	processing_start();
 	$_SESSION['Items'] = new Cart(ST_CUSTCREDIT, $credit_no);
 	restore_sales_credit_options($credit_no);
@@ -161,6 +161,15 @@ function refuse_credit_without_invoice() {
 	display_error(_('This page can only be opened if an invoice has been selected for crediting.'));
 	hyperlink_no_params($path_to_root.'/sales/inquiry/customer_inquiry.php', _('Select an Invoice to Credit'));
 	display_footer_exit();
+}
+
+/** Check ownership and the posting period on opening and submitting an edit. */
+function check_invoice_credit_edit_access($credit_no) {
+	if (!can_edit_invoice_credit($credit_no)) {
+		display_note('<b>'._('You have no edit access to transactions created by other users.').'</b>');
+		display_footer_exit();
+	}
+	check_is_closed(ST_CUSTCREDIT, $credit_no);
 }
 
 function check_quantities() {
@@ -217,6 +226,16 @@ function copy_from_cart() {
 
 if (isset($_POST['ProcessCredit']) && can_process() && sales_credit_options_valid()) {
 	$new_credit = ($_SESSION['Items']->trans_no == 0);
+	if (!$new_credit) {
+		$number = $_SESSION['Items']->trans_no;
+		$credit_no = is_array($number) ? key($number) : $number;
+		if (is_voided_display(ST_CUSTCREDIT, $credit_no, _('This credit note has been voided.'))) {
+			// Replace the stale editor with the void notice on an AJAX submission.
+			$Ajax->activate('_page_body');
+			display_footer_exit();
+		}
+		check_invoice_credit_edit_access($credit_no);
+	}
 
 	copy_to_cart();
 	if ($new_credit) 

@@ -74,6 +74,29 @@ function is_invoice_credit_note($number) {
 	return $row && $row['order_'] != 0;
 }
 
+/**
+ * An invoice credit belongs to its original clerk. Later edits move gl_seq
+ * to the latest audit entry, but do not transfer ownership.
+ */
+function can_edit_invoice_credit($number) {
+	if (!user_check_access('SA_SALESCREDITINV'))
+		return false;
+	if (user_check_access('SA_EDITOTHERSTRANS'))
+		return true;
+
+	$result = db_query("SELECT user FROM ".TB_PREF."audit_trail
+		WHERE type=".ST_CUSTCREDIT." AND trans_no=".(int)$number." ORDER BY id LIMIT 1",
+		'Could not read the original invoice credit clerk');
+	$first = db_fetch($result);
+	return $first && (int)$first['user'] > 0 && (int)$first['user'] === (int)$_SESSION['wa_current_user']->user;
+}
+
+/** Only offer the invoice credit editor to a user who can open it. */
+function invoice_credit_edit_denied($type, $number) {
+	return $type == ST_CUSTCREDIT && is_invoice_credit_note($number)
+		&& (!can_edit_invoice_credit($number) || get_voided_entry(ST_CUSTCREDIT, $number));
+}
+
 // if ($writeoff_acc==0) return goods into $cart->Location
 // if src_docs!=0 => credit invoice else credit note
 //

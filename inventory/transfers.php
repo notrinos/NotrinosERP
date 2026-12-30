@@ -157,7 +157,9 @@ if (isset($_POST['Process'])) {
 if (isset($_POST['Process'])) {
 
 	// --- Approval workflow check ---
-	$amount = get_items_cart_total($_SESSION['transfer_items']);
+	// Value the stock lines for approval only. Collect the sealed draft after classification.
+	approval_registrations_load();
+	$amount = get_inventory_transfer_draft_amount(collect_items_cart_data($_SESSION['transfer_items']));
 	$approval_context = array(
 		'summary'  => sprintf(_('Inventory Transfer: %s'), $_POST['ref']),
 		'loc_code' => $_POST['FromStockLocation'],
