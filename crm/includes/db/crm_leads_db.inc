@@ -109,17 +109,38 @@ function update_crm_scoring_config($id, $weight, $active)
 // BULK LEAD CHANGES
 // ================================================================
 
+/** Lock every selected lead and the current target before applying any bulk operation. */
+function crm_lock_bulk_selection($ids, $action, $user, $tag, $status)
+{
+    if (!$ids || in_array(false, $ids, true))
+        return false;
+    $rows = db_query('SELECT id FROM '.TB_PREF.'crm_leads WHERE inactive=0 AND id IN ('
+        .implode(',', array_map('intval', $ids)).') ORDER BY id FOR UPDATE');
+    if (!$rows || db_num_rows($rows) !== count($ids))
+        return false;
+    if ($action === 'status')
+        return is_string($status) && isset(crm_lead_statuses()[$status]);
+    if ($action === 'delete')
+        return true;
+    $target = $action === 'assign' ? $user : $tag;
+    if (!is_scalar($target) || !preg_match('/^[1-9][0-9]*$/D', (string)$target))
+        return false;
+    $source = $action === 'assign' ? 'users WHERE' : 'tags WHERE type='.(int)TAG_CRM.' AND';
+    $row = db_query('SELECT id FROM '.TB_PREF.$source.' inactive=0 AND id='.db_escape($target).' FOR UPDATE');
+    return $row && db_num_rows($row) == 1;
+}
+
 /**
  * Assign a lead to a user.
  *
  * @param int $lead_id Lead id
  * @param int $user_id User id, 0 for unassigned
- * @return void
+ * @return bool
  */
 function assign_crm_lead($lead_id, $user_id)
 {
     $sql = "UPDATE " . TB_PREF . "crm_leads SET assigned_to = " . db_escape($user_id) . " WHERE id = " . db_escape($lead_id);
-    db_query($sql);
+    return db_query($sql) !== false;
 }
 
 /**
@@ -127,12 +148,12 @@ function assign_crm_lead($lead_id, $user_id)
  *
  * @param int    $lead_id Lead id
  * @param string $status  New lead status
- * @return void
+ * @return bool
  */
 function set_crm_lead_status($lead_id, $status)
 {
     $sql = "UPDATE " . TB_PREF . "crm_leads SET lead_status = " . db_escape($status) . " WHERE id = " . db_escape($lead_id);
-    db_query($sql);
+    return db_query($sql) !== false;
 }
 
 /**
@@ -140,16 +161,19 @@ function set_crm_lead_status($lead_id, $status)
  *
  * @param string $record_id Entity-prefixed record identity, such as "lead:12"
  * @param int    $tag_id    Tag id
- * @return void
+ * @return bool
  */
 function add_crm_record_tag($record_id, $tag_id)
 {
     $check = "SELECT tag_id FROM " . TB_PREF . "tag_associations WHERE record_id = " . db_escape($record_id) . " AND tag_id = " . db_escape($tag_id);
     $exists = db_query($check);
+    if (!$exists)
+        return false;
     if (!db_fetch($exists)) {
         $sql = "INSERT INTO " . TB_PREF . "tag_associations (record_id, tag_id) VALUES (" . db_escape($record_id) . ", " . db_escape($tag_id) . ")";
-        db_query($sql);
+        return db_query($sql) !== false;
     }
+    return true;
 }
 
 /**

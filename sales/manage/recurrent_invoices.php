@@ -1,4 +1,5 @@
 <?php
+use Notrinos\Core\MaintenanceRevision;
 /**********************************************************************
 	Copyright (C) NotrinosERP.
 	Released under the terms of the GNU General Public License, GPL, 
@@ -77,9 +78,12 @@ if ($Mode=='ADD_ITEM' || $Mode=='UPDATE_ITEM') {
 
 	if ($input_error != 1) {
 		if ($selected_id != -1) {
-			$saved = update_recurrent_invoice($selected_id, $_POST['description'], $_POST['order_no'], input_num('debtor_no'), input_num('group_no'), $days, $months, $_POST['begin'], $_POST['end']);
-			if ($saved && isset($_POST['last_sent']))
-				$saved = update_last_sent_recurrent_invoice($selected_id, $_POST['last_sent']);
+			$saved = MaintenanceRevision::change('recurrent_invoices', $selected_id, false,
+				function () use ($selected_id, $days, $months) {
+					return update_recurrent_invoice($selected_id, $_POST['description'], $_POST['order_no'],
+						input_num('debtor_no'), input_num('group_no'), $days, $months, $_POST['begin'], $_POST['end'])
+						&& (!isset($_POST['last_sent']) || update_last_sent_recurrent_invoice($selected_id, $_POST['last_sent']));
+				});
 			$note = _('Selected recurrent invoice has been updated');
 		} 
 		else {
@@ -90,19 +94,16 @@ if ($Mode=='ADD_ITEM' || $Mode=='UPDATE_ITEM') {
 		if ($saved) {
 			display_notification($note);
 			$Mode = 'RESET';
-		} else
+		} elseif ($selected_id == -1)
 			display_error(_('The schedule could not be saved.'));
 	}
 } 
 
 if ($Mode == 'Delete') {
 
-	$cancel_delete = 0;
-
-	if ($cancel_delete == 0) {
-		delete_recurrent_invoice($selected_id);
+	if (MaintenanceRevision::change('recurrent_invoices', $selected_id, true,
+		fn() => delete_recurrent_invoice($selected_id)))
 		display_notification(_('Selected recurrent invoice has been deleted'));
-	}
 	$Mode = 'RESET';
 } 
 
@@ -143,6 +144,7 @@ while ($myrow = db_fetch($result)) {
 	label_cell($end);
 	label_cell($last_sent);
 	edit_button_cell('Edit'.$myrow['id'], _('Edit'));
+	hidden('delete_revision_'.$myrow['id'], MaintenanceRevision::token('recurrent_invoices', $myrow));
 	delete_button_cell('Delete'.$myrow['id'], _('Delete'));
 	end_row();
 }
@@ -170,6 +172,7 @@ if ($selected_id != -1) {
 		$_POST['end']  = sql2date($myrow['end']);
 		$_POST['last_sent']  = ($myrow['last_sent']=='0000-00-00'?'':sql2date($myrow['last_sent']));
 	} 
+	MaintenanceRevision::editor('recurrent_invoices', $Mode == 'Edit' ? $myrow : null);
 	hidden('selected_id', $selected_id);
 }
 

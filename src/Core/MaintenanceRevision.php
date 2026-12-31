@@ -6,6 +6,9 @@ namespace Notrinos\Core;
 final class MaintenanceRevision
 {
     private const KEYS = [
+        'item_units' => 'abbr',
+        'exchange_rates' => 'id',
+        'recurrent_invoices' => 'id',
         'debtors_master' => 'debtor_no',
         'quality_parameters' => 'id',
         'sales_discount_programs' => 'id',
@@ -75,7 +78,7 @@ final class MaintenanceRevision
     }
 
     /** Keep the comparison and the native mutation in the same transaction. */
-    public static function change(string $table, int $id, bool $fromList, callable $write): bool
+    public static function change(string $table, int|string $id, bool $fromList, callable $write): bool
     {
         if (!self::beginChange($table, $id, $fromList))
             return false;
@@ -97,22 +100,25 @@ final class MaintenanceRevision
         if (!check_value('show_inactive') || !is_array($_POST['LInact'] ?? null))
             return;
         foreach ($_POST['LInact'] as $id => $original) {
-            $id = (int)$id;
+            $id = $table === 'item_units' ? (string)$id : (int)$id;
             $inactive = check_value('Inactive'.$id);
             if ((get_post('_Inactive'.$id.'_update') || get_post('Update')) && $inactive != $original)
                 self::change($table, $id, true,
-                    fn() => update_record_status($id, $inactive, $table, self::KEYS[$table]));
+                    fn() => $table === 'item_units'
+                        ? \item_units_entity::modify($id, ['inactive' => $inactive])
+                        : update_record_status($id, $inactive, $table, self::KEYS[$table]));
         }
         unset($_POST['LInact']);
     }
 
     /** Start a transaction only for a current form. The caller finishes it after the write. */
-    public static function beginChange(string $table, int $id, bool $deleting, ?string $stockId = null): bool
+    public static function beginChange(string $table, int|string $id, bool $deleting, ?string $stockId = null): bool
     {
         $key = self::KEYS[$table];
-        $token = get_post($deleting ? 'delete_revision_'.$id : 'edit_revision');
+        $suffix = $table === 'item_units' ? hash('sha256', \Notrinos\Inventory\UnitCode::html($id)) : $id;
+        $token = get_post($deleting ? 'delete_revision_'.$suffix : 'edit_revision');
         if (begin_transaction()) {
-            $where = $key.'='.$id;
+            $where = $key.'='.($table === 'item_units' ? \Notrinos\Inventory\UnitCode::sql($id) : (int)$id);
             if ($table === 'purch_data' || $table === 'prices')
                 $where .= ' AND stock_id='.db_escape($stockId);
             $result = db_query('SELECT * FROM '.TB_PREF.$table.' WHERE '.$where.' FOR UPDATE');

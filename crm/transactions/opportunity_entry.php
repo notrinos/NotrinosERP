@@ -112,7 +112,8 @@ if (isset($_POST['Save'])) {
         $input_error = 1;
     }
 
-    if ($_POST['expected_revenue'] != '' && !check_num('expected_revenue', 0)) {
+    $revenue = get_post('expected_revenue') === '' ? 0 : \Notrinos\Core\UserAmount::parse(get_post('expected_revenue'));
+    if ($revenue === false || $revenue < 0 || $revenue >= 1000000000000 || round($revenue, 2) != $revenue) {
         display_error(_('Expected revenue must be numeric.'));
         set_focus('expected_revenue');
         $input_error = 1;
@@ -150,36 +151,49 @@ if (isset($_POST['Save'])) {
             'country'            => $_POST['country'],
             'postal_code'        => $_POST['postal_code'],
             'lead_source_id'     => (int)$_POST['source_id'],
-            'stage_id'           => (int)$_POST['stage_id'],
+            'stage_id'           => get_post('stage_id') === '' ? 0 : get_post('stage_id'),
             'priority'           => (int)$_POST['priority'],
             'assigned_to'        => (int)$_POST['assigned_to'],
             'sales_team_id'      => (int)$_POST['team_id'],
-            'expected_revenue'   => input_num('expected_revenue', 0),
+            'expected_revenue'   => $revenue,
             'expected_close_date'=> $_POST['expected_close'] ? date2sql($_POST['expected_close']) : null,
             'linked_customer_id' => (int)$_POST['customer_id'],
             'notes'              => $_POST['notes'],
             'is_opportunity'     => 1,
         );
 
-        begin_transaction();
+        $started = begin_transaction();
+        if (!$started || (!$is_new && !crm_leads_entity::lock_revision($lead_id, get_post('edit_revision')))) {
+            cancel_transaction();
+            display_error(_('This record changed. Reopen it before saving your changes.'));
+            $input_error = 1;
+        } elseif (!in_array($data['stage_id'], array(0, '0'), true) && !crm_leads_entity::lock_stage($data['stage_id'])) {
+            cancel_transaction();
+            display_error(_('Select a current pipeline stage or leave it empty.'));
+            set_focus('stage_id');
+            $input_error = 1;
+        }
+    }
+
+    if (!$input_error) {
         if ($is_new) {
             $data['lead_ref']   = crm_next_opportunity_ref();
             $data['created_by'] = $_SESSION['wa_current_user']->user;
             $data['lead_status']= CRM_LEAD_QUALIFIED;
-            crm_leads_entity::create($data);
+            $saved = crm_leads_entity::create($data);
             $lead_id = db_insert_id();
 
             // Update stage probability
             if ($data['stage_id'] > 0) {
-                crm_leads_entity::update_stage($lead_id, $data['stage_id']);
+                $saved = $saved && crm_leads_entity::update_stage($lead_id, $data['stage_id']);
             }
             $saved_message = _('Opportunity has been created.');
         } else {
-            crm_leads_entity::modify($lead_id, $data);
+            $saved = crm_leads_entity::modify($lead_id, $data);
 
             // Update stage
             if ($data['stage_id'] > 0 && $data['stage_id'] != $opp['stage_id']) {
-                crm_leads_entity::update_stage($lead_id, $data['stage_id']);
+                $saved = $saved && crm_leads_entity::update_stage($lead_id, $data['stage_id']);
             }
             \Notrinos\Crm\StaleOpportunities::recordChange($lead_id, _('Opportunity updated'));
             $saved_message = _('Opportunity has been updated.');
@@ -193,13 +207,17 @@ if (isset($_POST['Save'])) {
                     $tag_ids[] = (int)$tid;
                 }
             }
-            crm_leads_entity::update_tags($lead_id, $tag_ids);
+            $saved = $saved && crm_leads_entity::update_tags($lead_id, $tag_ids);
         }
 
         try {
+            if (!$saved || !$lead_id)
+                throw new DimensionFinancialReferenceWriteException(_('The opportunity could not be saved.'));
             crm_opportunity_record_attribution($lead_id, 'opportunity_link', (int)$data['linked_customer_id'], $posted_agreement_id,
                 $data['lead_source_id'], $data['sales_team_id']);
-            commit_transaction();
+            $edit_saved = commit_transaction();
+            if (!$edit_saved)
+                throw new DimensionFinancialReferenceWriteException(_('The opportunity could not be saved.'));
             display_notification($saved_message);
         } catch (DimensionFinancialReferenceWriteException $exception) {
             cancel_transaction();
@@ -240,7 +258,7 @@ if (!$is_new && !isset($_POST['Save'])) {
     $_POST['priority']         = $opp['priority'];
     $_POST['assigned_to']      = $opp['assigned_to'];
     $_POST['team_id']          = $opp['sales_team_id'];
-    $_POST['expected_revenue'] = $opp['expected_revenue'];
+    $_POST['expected_revenue'] = number_format2($opp['expected_revenue'], 2);
     $_POST['expected_close']   = $opp['expected_close_date'] ? sql2date($opp['expected_close_date']) : '';
     $_POST['customer_id']      = $opp['linked_customer_id'];
     $_POST['notes']            = $opp['notes'];
@@ -256,6 +274,8 @@ start_form();
 
 if (!$is_new) {
     hidden('LeadID', $lead_id);
+    hidden('edit_revision', isset($_POST['Save']) && empty($edit_saved)
+        ? (is_string(get_post('edit_revision')) ? htmlspecialchars(get_post('edit_revision'), ENT_QUOTES) : '') : crm_leads_entity::edit_revision($opp));
 
     // Status bar
     echo "<div style='margin-bottom:10px;'>";
@@ -316,7 +336,7 @@ while ($u = db_fetch($users_result)) {
 }
 array_selector_row(_('Assigned To:'), 'assigned_to', null, $user_options);
 
-amount_row(_('Expected Revenue:'), 'expected_revenue', null, null, '', 0);
+amount_row(_('Expected Revenue:'), 'expected_revenue', null, null, '', 2);
 // 1001 years keep an empty date empty. Today would be a close date that nobody chose.
 date_row(_('Expected Close Date:'), 'expected_close', '', null, 0, 0, 1001);
 

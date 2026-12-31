@@ -74,21 +74,25 @@ if ($plan_id && isset($_POST['AddStep'])) {
     if ((int)get_post('step_type') <= 0) {
         display_error(_('Activity type is required.'));
         set_focus('step_type');
-    } elseif (!check_num('step_interval', 0, 999) || input_num('step_interval') != (int)input_num('step_interval') || !isset($units[get_post('step_unit')])) {
+    } elseif (($interval = \Notrinos\Core\UserAmount::whole(get_post('step_interval'))) === false || $interval > 999 || !isset($units[get_post('step_unit')])) {
         display_error(_('Enter a whole number from 0 to 999.'));
         set_focus('step_interval');
     } else {
         $step_user = (int)get_post('step_user');
-        append_crm_activity_plan_line($plan_id, array(
+        $added = append_crm_activity_plan_line($plan_id, array(
             'activity_type_id' => (int)get_post('step_type'),
             'summary' => trim(get_post('step_summary')),
             'assignment' => $step_user ? 'default_user' : 'ask_at_launch',
             'assigned_to' => $step_user,
-            'interval_value' => (int)input_num('step_interval'),
+            'interval_value' => $interval,
             'interval_unit' => get_post('step_unit'),
         ));
-        display_notification(_('The step has been added.'));
-        unset($_POST['step_type'], $_POST['step_summary'], $_POST['step_user'], $_POST['step_interval'], $_POST['step_unit']);
+        if ($added) {
+            display_notification(_('The step has been added.'));
+            unset($_POST['step_type'], $_POST['step_summary'], $_POST['step_user'], $_POST['step_interval'], $_POST['step_unit']);
+        } else {
+            display_error(_('Choose an available activity type.'));
+        }
     }
     $selected_id = $plan_id;
     $Ajax->activate('_page_body');

@@ -36,7 +36,7 @@ if (user_use_date_picker())
 
 // Seed first-load defaults from the incoming context.
 $entity_type = isset($_GET['entity_type']) ? $_GET['entity_type'] : '';
-$entity_id   = isset($_GET['entity_id']) ? (int)$_GET['entity_id'] : 0;
+$entity_id   = isset($_GET['entity_id']) && is_string($_GET['entity_id']) ? $_GET['entity_id'] : 0;
 $activity_id = isset($_GET['activity_id']) ? (int)$_GET['activity_id'] : (isset($_GET['selected_id']) ? (int)$_GET['selected_id'] : 0);
 
 // The suggested next step of an activity that is done fills in a new activity.
@@ -112,6 +112,13 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
         $input_error = 1;
     }
 
+    if (!$input_error && (!begin_transaction() || !crm_optional_link_valid(get_post('entity_type'), get_post('entity_id')))) {
+        cancel_transaction();
+        display_error(_('Choose an existing lead or customer, or clear both link fields.'));
+        set_focus('entity_id');
+        $input_error = 1;
+    }
+
     if ($input_error == 0) {
         // Combine date + time for date_scheduled column
         $scheduled = date2sql($_POST['due_date']);
@@ -131,21 +138,19 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
         );
 
         if ($selected_id != '') {
-            crm_activities_entity::modify($selected_id, $data);
-            display_notification(_('Activity has been updated.'));
+            $saved = lock_crm_activity_type($data['activity_type_id']) && crm_activities_entity::modify($selected_id, $data);
         } else {
             $data['created_by'] = $_SESSION['wa_current_user']->user;
             $data['status'] = CRM_ACTIVITY_PLANNED;
-            begin_transaction();
-            if (crm_activities_entity::create($data)) {
-                $new_activity_id = db_insert_id();
-                if (get_crm_suggested_follow_up((int)get_post('follow_up_of')))
-                    crm_activities_entity::modify((int)get_post('follow_up_of'), array('next_activity_id' => $new_activity_id));
-            }
-            commit_transaction();
-            display_notification(_('Activity has been scheduled.'));
+            $saved = schedule_crm_activity($data, (int)get_post('follow_up_of'));
         }
-        $Mode = 'RESET';
+        if ($saved && commit_transaction()) {
+            display_notification($selected_id != '' ? _('Activity has been updated.') : _('Activity has been scheduled.'));
+            $Mode = 'RESET';
+        } else {
+            cancel_transaction();
+            display_error(_('The activity could not be saved. Check whether the follow-up was already scheduled.'));
+        }
     }
 }
 
@@ -154,11 +159,12 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 //--------------------------------------------------------------------------
 
 if (isset($_POST['Complete']) && $selected_id != '') {
-    begin_transaction();
-    complete_crm_activity($selected_id);
-    commit_transaction();
-    display_notification(_('Activity marked as done.'));
-    $follow_up = get_crm_suggested_follow_up($selected_id);
+    $completed = complete_crm_activity($selected_id);
+    if ($completed)
+        display_notification(_('Activity marked as done.'));
+    else
+        display_error(_('The activity could not be completed. Check its current status.'));
+    $follow_up = $completed ? get_crm_suggested_follow_up($selected_id) : null;
     if ($follow_up)
         hyperlink_params('schedule_activity.php', sprintf(_('Schedule the suggested follow-up %s for %s'), $follow_up['type_name'],
             sql2date(substr($follow_up['date_scheduled'], 0, 10))), 'follow_up_of=' . (int)$selected_id . crm_sel_app_param());
@@ -167,10 +173,10 @@ if (isset($_POST['Complete']) && $selected_id != '') {
 }
 
 if (isset($_POST['CancelActivity']) && $selected_id != '') {
-    begin_transaction();
-    crm_activities_entity::modify($selected_id, array('status' => CRM_ACTIVITY_CANCELLED));
-    commit_transaction();
-    display_notification(_('Activity cancelled.'));
+    if (cancel_crm_activity($selected_id))
+        display_notification(_('Activity cancelled.'));
+    else
+        display_error(_('The activity could not be cancelled. Check its current status.'));
     $Mode = 'RESET';
     $Ajax->activate('_page_body');
 }
@@ -181,7 +187,7 @@ if (isset($_POST['CancelActivity']) && $selected_id != '') {
 
 if (isset($_POST['StartPlan'])) {
     $plan_entity_type = get_post('entity_type');
-    $plan_entity_id = (int)get_post('entity_id');
+    $plan_entity_id = get_post('entity_id');
     if (!(int)get_post('plan_id')) {
         display_error(_('Choose an activity plan.'));
         set_focus('plan_id');

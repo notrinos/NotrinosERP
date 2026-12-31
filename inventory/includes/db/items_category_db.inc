@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__.'/items_units_entity.inc';
 /**********************************************************************
 	Copyright (C) NotrinosERP.
 	Released under the terms of the GNU General Public License, GPL,
@@ -16,6 +17,7 @@ function add_item_category($description, $tax_type_id, $sales_account, $cogs_acc
 	return dimension_ordinary_master_write('stock_category', null,
 		array('dflt_dim1'=>$dim1, 'dflt_dim2'=>$dim2), function($next) use ($description, $tax_type_id, $sales_account, $cogs_account, $inventory_account, $adjustment_account, $wip_account, $units, $mb_flag, $no_sale, $no_purchase) {
 		$dim1 = $next['dflt_dim1']; $dim2 = $next['dflt_dim2'];
+		if (!item_units_entity::lock_unit($units)) return false;
 		$sql = "INSERT INTO ".TB_PREF."stock_category (description, dflt_tax_type,
 				dflt_units, dflt_mb_flag, dflt_sales_act, dflt_cogs_act,
 				dflt_inventory_act, dflt_adjustment_act, dflt_wip_act,
@@ -23,7 +25,7 @@ function add_item_category($description, $tax_type_id, $sales_account, $cogs_acc
 			VALUES ("
 			.db_escape($description).","
 			.db_escape($tax_type_id).","
-			.db_escape($units).","
+			.\Notrinos\Inventory\UnitCode::sql($units).","
 			.db_escape($mb_flag).","
 			.db_escape($sales_account).","
 			.db_escape($cogs_account).","
@@ -44,10 +46,11 @@ function update_item_category($id, $description, $tax_type_id, $sales_account, $
 	return dimension_ordinary_master_write('stock_category', $id,
 		array('dflt_dim1'=>$dim1, 'dflt_dim2'=>$dim2), function($next) use ($id, $description, $tax_type_id, $sales_account, $cogs_account, $inventory_account, $adjustment_account, $wip_account, $units, $mb_flag, $no_sale, $no_purchase) {
 		$dim1 = $next['dflt_dim1']; $dim2 = $next['dflt_dim2'];
+		if (!item_units_entity::lock_unit($units)) return false;
 		$sql = "UPDATE ".TB_PREF."stock_category SET "
 			."description = ".db_escape($description).","
 			."dflt_tax_type = ".db_escape($tax_type_id).","
-			."dflt_units = ".db_escape($units).","
+			."dflt_units = ".\Notrinos\Inventory\UnitCode::sql($units).","
 			."dflt_mb_flag = ".db_escape($mb_flag).","
 			."dflt_sales_act = ".db_escape($sales_account).","
 			."dflt_cogs_act = ".db_escape($cogs_account).","

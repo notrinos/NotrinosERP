@@ -87,6 +87,8 @@ while ($row = db_fetch($agreements)) {
 // FILTER FORM
 // ============================================================================
 
+\Notrinos\Core\AgreementReminders::show(ST_SALESAGREEMENT);
+
 start_form();
 
 start_table(TABLESTYLE_NOBORDER);

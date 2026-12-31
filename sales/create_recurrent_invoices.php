@@ -1,4 +1,5 @@
 <?php
+use Notrinos\Core\MaintenanceRevision;
 /**********************************************************************
 	Copyright (C) NotrinosERP.
 	Released under the terms of the GNU General Public License, GPL, 
@@ -82,7 +83,8 @@ function run_recurrent_invoice($id, $date, $to, $memo) {
 	$answer = array('posted' => array(), 'waiting' => array(), 'message' => '');
 	begin_transaction();
 	$template = get_recurrent_invoice($id, true);
-	if (!$template || !is_date($to) || !recurrent_invoice_ready($id, $date)
+	if (!$template || MaintenanceRevision::token('recurrent_invoices', $template) !== get_post('edit_revision')
+		|| !is_date($to) || !recurrent_invoice_ready($id, $date)
 		|| !valid_recurrent_interval(calculate_from($template), sql2date($template['end']), $template['days'], $template['monthly'])
 		|| date2sql($to) !== date2sql(add_days(calculate_next($template), 1))) {
 		$answer['message'] = _('This period is no longer due. Reopen the schedule.');
@@ -221,11 +223,10 @@ if ($id != -1) {
 		label_row(_('Template:'), get_customer_trans_view_str(ST_SALESORDER, $myrow['order_no']));
 		label_row(_('Number of invoices:'), $count);
 		date_row(_('Invoice date:'), 'trans_date');
-		$newto = add_months($to, $myrow['monthly']);
-		$newto = add_days($newto, $myrow['days']);
-		text_row(_('Invoice notice:'), 'memo', sprintf(_('Recurrent Invoice covers period %s - %s.'), $to,	 add_days($newto, -1)), 100, 100);
-		//text_row(_('Invoice notice:'), 'memo', sprintf(_('Recurrent Invoice covers period %s - %s.'), //$from, add_days($to, -1)), 100, 100);
+		text_row(_('Invoice notice:'), 'memo',
+			sprintf(_('Recurrent Invoice covers period %s - %s.'), $from, add_days($to, -1)), 100, 100);
 		end_table();
+		MaintenanceRevision::editor('recurrent_invoices', $myrow);
 		hidden('from', $from, true);
 		hidden('to', $to, true);
 		br();

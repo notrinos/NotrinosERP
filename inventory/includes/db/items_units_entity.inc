@@ -20,6 +20,7 @@
  * PK: abbr (varchar) — natural key.
  */
 include_once($path_to_root . '/includes/db/class.entity.inc');
+require_once __DIR__.'/../../../src/Inventory/UnitCode.php';
 
 class item_units_entity extends Entity {
 	function __construct() {
@@ -28,6 +29,22 @@ class item_units_entity extends Entity {
 			array('abbr', 'name', 'decimals', 'inactive'),
 			'abbr'
 		);
+	}
+
+	/** Keep a new or changed item reference valid until its writer commits. */
+	public static function lock_unit($unit) {
+		$result = db_query('SELECT abbr FROM '.TB_PREF.'item_units WHERE abbr='.\Notrinos\Inventory\UnitCode::sql($unit).' FOR UPDATE');
+		return $result && db_num_rows($result) === 1;
+	}
+
+	/** Check both item and category references while holding the unit lock. */
+	public static function can_remove($unit) {
+		foreach (array('stock_master' => 'units', 'stock_category' => 'dflt_units') as $table => $column) {
+			$result = db_query('SELECT 1 FROM '.TB_PREF.$table.' WHERE '.$column.'='.\Notrinos\Inventory\UnitCode::sql($unit).' LIMIT 1 FOR UPDATE');
+			if (!$result || db_num_rows($result))
+				return false;
+		}
+		return true;
 	}
 
 	/**
@@ -39,15 +56,17 @@ class item_units_entity extends Entity {
 	 * @return bool
 	 */
 	public static function upsert($key, $data) {
+		if (!\Notrinos\Inventory\UnitCode::valid($data['abbr'] ?? null))
+			return false;
 		$editing = $key !== '' && $key !== null;
 		if (!begin_transaction())
 			return false;
 		$unit = new static();
 		// Compare both unique keys using the database collation.
-		$sql = 'SELECT abbr FROM '.TB_PREF.'item_units WHERE (abbr='.db_escape($data['abbr'])
+		$sql = 'SELECT abbr FROM '.TB_PREF.'item_units WHERE (abbr='.\Notrinos\Inventory\UnitCode::sql($data['abbr'])
 			.' OR name='.db_escape($data['name']).')';
 		if ($editing)
-			$sql .= ' AND abbr<>'.db_escape($key);
+			$sql .= ' AND abbr<>'.\Notrinos\Inventory\UnitCode::sql($key);
 		$conflict = db_query($sql.' FOR UPDATE');
 		if (!$conflict || db_num_rows($conflict) || ($editing && !$unit->get($key))) {
 			cancel_transaction();
@@ -95,7 +114,7 @@ class item_units_entity extends Entity {
 	 * @return bool
 	 */
 	public static function is_in_use($unit) {
-		$sql = "SELECT COUNT(*) FROM " . TB_PREF . "stock_master WHERE units=" . db_escape($unit);
+		$sql = "SELECT COUNT(*) FROM " . TB_PREF . "stock_master WHERE units=" . \Notrinos\Inventory\UnitCode::sql($unit);
 		$result = db_query($sql, 'could not query stock master');
 		$myrow = db_fetch_row($result);
 		return ($myrow[0] > 0);

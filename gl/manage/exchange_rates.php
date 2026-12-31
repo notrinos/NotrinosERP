@@ -1,4 +1,5 @@
 <?php
+use Notrinos\Core\MaintenanceRevision;
 /**********************************************************************
 	Copyright (C) NotrinosERP.
 	Released under the terms of the GNU General Public License, GPL, 
@@ -57,7 +58,11 @@ function handle_submit() {
 		return false;
 
 	if ($selected_id != '')
-		update_exchange_rate($_POST['curr_abrev'], $_POST['date_'], input_num('BuyRate'), input_num('BuyRate'));
+		MaintenanceRevision::change('exchange_rates', $selected_id, false, function () use ($selected_id) {
+			$row = get_exchange_rate($selected_id);
+			return $row && $row['curr_code'] === get_post('curr_abrev') && $row['date_'] === date2sql(get_post('date_'))
+				&& update_exchange_rate($row['curr_code'], $_POST['date_'], input_num('BuyRate'), input_num('BuyRate'));
+		});
 	else
 		add_exchange_rate($_POST['curr_abrev'], $_POST['date_'], input_num('BuyRate'), input_num('BuyRate'));
 
@@ -72,7 +77,7 @@ function handle_delete() {
 
 	if ($selected_id == '')
 		return;
-	delete_exchange_rate($selected_id);
+	MaintenanceRevision::change('exchange_rates', $selected_id, true, fn() => delete_exchange_rate($selected_id));
 	$selected_id = '';
 	clear_data();
 }
@@ -84,7 +89,8 @@ function edit_link($row) {
 }
 
 function del_link($row) {
-  return delete_button('Delete'.$row['id']);
+  return hidden('delete_revision_'.$row['id'], MaintenanceRevision::token('exchange_rates', $row), false)
+		.delete_button('Delete'.$row['id']);
 }
 
 function display_rates($curr_code){
@@ -103,6 +109,12 @@ function display_rate_edit() {
 
 		$myrow = get_exchange_rate($selected_id);
 
+		if (!$myrow) {
+			display_error(_('The rate was removed. Reload the page.'));
+			end_table();
+			return;
+		}
+		MaintenanceRevision::editor('exchange_rates', $myrow);
 		$_POST['date_'] = sql2date($myrow['date_']);
 		$_POST['BuyRate'] = maxprec_format($myrow['rate_buy']);
 

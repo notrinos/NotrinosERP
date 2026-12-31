@@ -34,27 +34,30 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
     if (empty(trim($_POST['name']))) {
         display_error(_('Stage name cannot be empty.'));
         set_focus('name');
-    } elseif (!is_numeric($_POST['sequence'])) {
-        display_error(_('Sequence must be a number.'));
+    } elseif (($sequence = \Notrinos\Core\UserAmount::whole(get_post('sequence'), -2147483648)) === false) {
+        display_error(_('Sequence must be a whole number.'));
         set_focus('sequence');
-    } elseif (!is_numeric($_POST['probability']) || $_POST['probability'] < 0 || $_POST['probability'] > 100) {
-        display_error(_('Probability must be between 0 and 100.'));
+    } elseif (($probability = \Notrinos\Core\UserAmount::whole(get_post('probability'))) === false || $probability > 100) {
+        display_error(_('Probability must be a whole number between 0 and 100.'));
         set_focus('probability');
     } else {
         if ($selected_id != '') {
-            crm_sales_stages_entity::modify($selected_id, array(
+            $saved = crm_sales_stages_entity::save_stage($selected_id, array(
                 'name' => $_POST['name'],
-                'sequence' => $_POST['sequence'],
-                'probability' => $_POST['probability'],
+                'sequence' => $sequence,
+                'probability' => $probability,
                 'description' => $_POST['description'],
                 'active' => check_value('active')
             ));
-            display_notification(_('Pipeline stage has been updated.'));
+            if ($saved)
+                display_notification(_('Pipeline stage has been updated.'));
+            else
+                display_error(_('Check the stage. A stage in use cannot be deactivated.'));
         } else {
             crm_sales_stages_entity::create(array(
                 'name' => $_POST['name'],
-                'sequence' => $_POST['sequence'],
-                'probability' => $_POST['probability'],
+                'sequence' => $sequence,
+                'probability' => $probability,
                 'description' => $_POST['description']
             ));
             display_notification(_('New pipeline stage has been added.'));
@@ -64,11 +67,9 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 }
 
 if ($Mode == 'Delete') {
-    // Check if stage is used by any leads
-    if (\Notrinos\Crm\CrmLookups::countLeadsInStage($selected_id) > 0) {
-        display_error(_('This stage is in use and cannot be deleted.'));
+    if (!crm_sales_stages_entity::save_stage($selected_id)) {
+        display_error(_('This stage is in use or no longer available.'));
     } else {
-        crm_sales_stages_entity::remove($selected_id);
         display_notification(_('Pipeline stage has been deleted.'));
     }
     $Mode = 'RESET';

@@ -53,7 +53,7 @@ if (!begin_transaction()) {
 if ($action === 'complete') {
     $updated = complete_crm_activity($activity_id);
 } else {
-    $updated = crm_activities_entity::modify($activity_id, array('status' => CRM_ACTIVITY_CANCELLED));
+    $updated = cancel_crm_activity($activity_id);
 }
 
 if (!$updated || !commit_transaction()) {

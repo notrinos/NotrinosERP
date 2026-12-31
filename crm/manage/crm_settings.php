@@ -46,23 +46,33 @@ function can_save_crm_settings($factors)
         set_focus('scoring_start_date');
         return false;
     }
-    if (!check_num('auto_close_days', 0, 3650) || input_num('auto_close_days') != (int)input_num('auto_close_days')) {
+    $probability = \Notrinos\Core\UserAmount::whole(get_post('default_probability'));
+    if ($probability === false || $probability > 100) {
+        display_error(_('Probability must be a whole number between 0 and 100.'));
+        set_focus('default_probability');
+        return false;
+    }
+    $days = \Notrinos\Core\UserAmount::whole(get_post('auto_close_days'));
+    if ($days === false || $days > 3650) {
         display_error(_('Enter a whole number of days from 0 to 3650.'));
         set_focus('auto_close_days');
         return false;
     }
-    if (check_value('auto_close_enabled') && !input_num('auto_close_days')) {
+    if (check_value('auto_close_enabled') && !$days) {
         display_error(_('Enter the number of days after which a stale opportunity is closed.'));
         set_focus('auto_close_days');
         return false;
     }
     foreach ($factors as $factor) {
-        if (!check_num('weight_' . $factor['id'], 0, 100)) {
+        $weight = \Notrinos\Core\UserAmount::parse(get_post('weight_' . $factor['id']));
+        if ($weight === false || $weight < 0 || $weight > 100 || round($weight, 2) != $weight) {
             display_error(_('Enter a weight from 0 to 100.'));
             set_focus('weight_' . $factor['id']);
             return false;
         }
     }
+    $_POST['auto_close_days'] = (string)$days;
+    $_POST['default_probability'] = (string)$probability;
     return true;
 }
 

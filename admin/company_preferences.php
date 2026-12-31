@@ -206,6 +206,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['prepare_workflow'])) 
 $crm_switch = module_registry()['crm']['switch'] ?? '';
 $advanced_company_pref_definitions = get_advanced_company_pref_definitions();
 $current_company_preferences = ensure_advanced_company_preferences_exist($advanced_company_pref_definitions);
+$setup_fields = array_merge(
+	array('coy_name', 'coy_no', 'gst_no', 'tax_prd', 'tax_last', 'postal_address', 'phone', 'fax', 'email', 'coy_logo', 'domicile',
+		'use_dimension', 'curr_default', 'f_year', 'shortname_name_in_list', 'base_sales', 'ref_no_auto_increase'=>0, 'dim_on_recurrent_invoice'=>0,
+		'long_description_invoice'=>0, 'max_days_in_docs'=>180, 'company_logo_on_views'=>0, 'time_zone'=>0, 'company_logo_report'=>0,
+		'barcodes_on_stock'=>0, 'print_dialog_direct'=>0, 'add_pct', 'round_to', 'login_tout', 'auto_curr_reval', 'bcc_email',
+		'alternative_tax_include_on_docs', 'suppress_tax_rates', 'use_manufacturing', 'use_fixed_assets'),
+	array_keys(module_switches()),
+	get_advanced_company_pref_post_fields($advanced_company_pref_definitions)
+);
+$setup_names = array();
+foreach ($setup_fields as $key => $value)
+	$setup_names[] = is_int($key) ? $value : $key;
+
 
 if (!isset($_POST['prepare_workflow']) && isset($_POST['update']) && $_POST['update'] != '') {
 	if (\Notrinos\Core\CompanyWorkflows::pending('crm'))
@@ -333,10 +346,17 @@ if (!isset($_POST['prepare_workflow']) && isset($_POST['update']) && $_POST['upd
 			}
 		}
 	}
-	$warranty_locked = false;
+	$setup_locked = false;
 	if (!$input_error) {
-		$warranty_locked = begin_warranty_settings_change();
-		if (!$warranty_locked) {
+		$setup_locked = begin_transaction();
+		if ($setup_locked && \Notrinos\Core\MaintenanceRevision::token('sys_prefs', gl_setup_values($setup_names, true))
+			!== get_post('setup_revision')) {
+			cancel_transaction();
+			$setup_locked = false;
+			$entered_amounts = $entered_intervals = array();
+			display_error(_('Company settings have changed. Reload the page and try again.'));
+		}
+		if (!$setup_locked) {
 			$input_error = 1;
 			$Ajax->activate('_page_body');
 		}
@@ -372,19 +392,7 @@ if (!isset($_POST['prepare_workflow']) && isset($_POST['update']) && $_POST['upd
 			$_POST[$field] = (string)\Notrinos\Core\UserAmount::whole(get_post($field));
 		foreach ($entered_amounts as $field => $value)
 			$_POST[$field] = (string)input_num($field, $field === 'add_pct' ? -1 : 0);
-		$company_setup_updated = update_company_prefs(
-			get_post(
-				array_merge(
-					array('coy_name', 'coy_no', 'gst_no', 'tax_prd', 'tax_last', 'postal_address', 'phone', 'fax', 'email', 'coy_logo', 'domicile',
-						'use_dimension', 'curr_default', 'f_year', 'shortname_name_in_list', 'base_sales', 'ref_no_auto_increase'=>0, 'dim_on_recurrent_invoice'=>0,
-						'long_description_invoice'=>0, 'max_days_in_docs'=>180, 'company_logo_on_views'=>0, 'time_zone'=>0, 'company_logo_report'=>0,
-						'barcodes_on_stock'=>0, 'print_dialog_direct'=>0, 'add_pct', 'round_to', 'login_tout', 'auto_curr_reval', 'bcc_email',
-						'alternative_tax_include_on_docs', 'suppress_tax_rates', 'use_manufacturing', 'use_fixed_assets'),
-					array_keys(module_switches()),
-					get_advanced_company_pref_post_fields($advanced_company_pref_definitions)
-				)
-			)
-		);
+		$company_setup_updated = update_company_prefs(get_post($setup_fields));
 
 		if (!$company_setup_updated || !commit_transaction()) {
 			cancel_transaction();
@@ -418,7 +426,7 @@ if (!isset($_POST['prepare_workflow']) && isset($_POST['update']) && $_POST['upd
 			set_focus('coy_name');
 			$Ajax->activate('_page_body');
 		}
-	} elseif ($warranty_locked) {
+	} elseif ($setup_locked) {
 		cancel_transaction();
 	}
 }
@@ -432,7 +440,8 @@ start_form(true);
 
 $SysPrefs->refresh();
 $myrow = ensure_advanced_company_preferences_exist($advanced_company_pref_definitions);
-hidden('warranty_revision', warranty_settings_revision($myrow));
+hidden('setup_revision', \Notrinos\Core\MaintenanceRevision::token('sys_prefs',
+	array_intersect_key($myrow, array_flip($setup_names))));
 
 $_POST['coy_name'] = $myrow['coy_name'];
 $_POST['gst_no'] = $myrow['gst_no'];

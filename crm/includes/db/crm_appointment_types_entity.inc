@@ -20,6 +20,23 @@
 include_once($path_to_root . '/includes/db/class.entity.inc');
 
 class crm_appointment_types_entity extends Entity {
+	/** Lock the selected type while an appointment or a removal is being saved. */
+	public static function lock_type($id, $active = true) {
+		$result = db_query('SELECT id FROM '.TB_PREF.'crm_appointment_types WHERE id='.db_escape($id)
+			.($active ? ' AND active=1' : '').' FOR UPDATE');
+		return $result && db_num_rows($result) == 1;
+	}
+
+	/** Check for references after acquiring the type lock. */
+	public static function remove($key) {
+		if (begin_transaction() && self::lock_type($key, false)
+			&& !key_in_foreign_table($key, 'crm_appointments', 'appointment_type_id')
+			&& parent::remove($key) && commit_transaction())
+			return true;
+		cancel_transaction();
+		return false;
+	}
+
 	function __construct() {
 		parent::__construct(
 			'crm_appointment_types',

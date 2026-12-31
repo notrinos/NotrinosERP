@@ -91,7 +91,8 @@ if (isset($_POST['Save'])) {
         $input_error = 1;
     }
 
-    if ($_POST['expected_revenue'] != '' && !check_num('expected_revenue', 0)) {
+    $revenue = get_post('expected_revenue') === '' ? 0 : \Notrinos\Core\UserAmount::parse(get_post('expected_revenue'));
+    if ($revenue === false || $revenue < 0 || $revenue >= 1000000000000 || round($revenue, 2) != $revenue) {
         display_error(_('Expected revenue must be numeric.'));
         set_focus('expected_revenue');
         $input_error = 1;
@@ -115,10 +116,18 @@ if (isset($_POST['Save'])) {
             'priority'         => (int)$_POST['priority'],
             'assigned_to'      => (int)$_POST['assigned_to'],
             'sales_team_id'    => (int)$_POST['team_id'],
-            'expected_revenue' => input_num('expected_revenue', 0),
+            'expected_revenue' => $revenue,
             'notes'            => $_POST['notes'],
         );
 
+        if (!$is_new && (!begin_transaction() || !crm_leads_entity::lock_revision($lead_id, get_post('edit_revision')))) {
+            cancel_transaction();
+            display_error(_('This record changed. Reopen it before saving your changes.'));
+            $input_error = 1;
+        }
+    }
+
+    if (!$input_error) {
         if ($is_new) {
             $data['lead_ref']   = crm_next_lead_ref();
             $data['created_by'] = $_SESSION['wa_current_user']->user;
@@ -132,29 +141,33 @@ if (isset($_POST['Save'])) {
                 $saved_message .= ' ' . ($assigned_user ? sprintf(_('It is assigned to %s.'), $assigned_user['real_name'])
                     : _('No team member can take another lead, so it is not assigned.'));
             }
-            crm_leads_entity::create($data);
+            $saved = crm_leads_entity::create($data);
             $lead_id = db_insert_id();
-            commit_transaction();
-            $_SESSION['crm_saved_lead_forms'][$lead_form] = $lead_id;
-            $_SESSION['crm_saved_lead_forms'] = array_slice($_SESSION['crm_saved_lead_forms'], -50, null, true);
         } else {
-            crm_leads_entity::modify($lead_id, $data);
-            display_notification(_('Lead has been updated.'));
+            $saved = crm_leads_entity::modify($lead_id, $data);
             $lead_data = crm_leads_entity::find_joined($lead_id); // reload after update
         }
 
         // Save tags
-        if ($lead_id) {
+        if ($saved && $lead_id) {
             $tag_ids = array();
             if (!empty($_POST['tags']) && is_array($_POST['tags'])) {
                 foreach ($_POST['tags'] as $tid) {
                     $tag_ids[] = (int)$tid;
                 }
             }
-            crm_leads_entity::update_tags($lead_id, $tag_ids);
+            $saved = crm_leads_entity::update_tags($lead_id, $tag_ids);
         }
 
-        if ($is_new) {
+        $edit_saved = $saved && $lead_id && commit_transaction();
+        if (!$edit_saved) {
+            cancel_transaction();
+            display_error(_('The lead could not be saved.'));
+        } elseif (!$is_new) {
+            display_notification(_('Lead has been updated.'));
+        } else {
+            $_SESSION['crm_saved_lead_forms'][$lead_form] = $lead_id;
+            $_SESSION['crm_saved_lead_forms'] = array_slice($_SESSION['crm_saved_lead_forms'], -50, null, true);
             crm_forward_with_message($_SERVER['PHP_SELF'], 'LeadID=' . $lead_id . crm_sel_app_param(),
                 $saved_message);
         }
@@ -192,7 +205,7 @@ if (!$is_new && !isset($_POST['Save'])) {
     $_POST['priority']         = $lead_data['priority'];
     $_POST['assigned_to']      = $lead_data['assigned_to'];
     $_POST['team_id']          = $lead_data['sales_team_id'];
-    $_POST['expected_revenue'] = $lead_data['expected_revenue'];
+    $_POST['expected_revenue'] = number_format2($lead_data['expected_revenue'], 2);
     $_POST['notes']            = $lead_data['notes'];
 }
 
@@ -206,6 +219,8 @@ if ($is_new) {
     hidden('lead_form', $lead_form);
 } else {
     hidden('LeadID', $lead_id);
+    hidden('edit_revision', isset($_POST['Save']) && empty($edit_saved)
+        ? (is_string(get_post('edit_revision')) ? htmlspecialchars(get_post('edit_revision'), ENT_QUOTES) : '') : crm_leads_entity::edit_revision($lead_data));
     // Status bar
     echo "<div style='margin-bottom:10px;'>";
     echo crm_status_badge($lead_data['lead_status'], crm_lead_statuses());
@@ -283,7 +298,7 @@ while ($u = db_fetch($users_result)) {
 }
 array_selector_row(_('Assigned To:'), 'assigned_to', null, $user_options);
 
-amount_row(_('Expected Revenue:'), 'expected_revenue', null, null, '', 0);
+amount_row(_('Expected Revenue:'), 'expected_revenue', null, null, '', 2);
 
 end_table(1);
 echo "</div>";

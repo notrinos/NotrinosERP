@@ -34,14 +34,14 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
     if (empty(trim($_POST['name']))) {
         display_error(_('Type name cannot be empty.'));
         set_focus('name');
-    } elseif (!is_numeric($_POST['default_duration']) || $_POST['default_duration'] < 1) {
-        display_error(_('Duration must be a positive number.'));
+    } elseif (($duration = \Notrinos\Core\UserAmount::whole(get_post('default_duration'), 1)) === false) {
+        display_error(_('Duration must be a positive whole number of minutes.'));
         set_focus('default_duration');
     } else {
         if ($selected_id != '') {
             crm_appointment_types_entity::modify($selected_id, array(
                 'name'             => $_POST['name'],
-                'default_duration' => (int)$_POST['default_duration'],
+                'default_duration' => $duration,
                 'location'         => $_POST['location'],
                 'video_link'       => $_POST['video_link'],
                 'active'           => check_value('active') ? 1 : 0,
@@ -50,7 +50,7 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
         } else {
             crm_appointment_types_entity::create(array(
                 'name'             => $_POST['name'],
-                'default_duration' => (int)$_POST['default_duration'],
+                'default_duration' => $duration,
                 'location'         => $_POST['location'],
                 'video_link'       => $_POST['video_link'],
             ));
@@ -61,10 +61,9 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 }
 
 if ($Mode == 'Delete') {
-    if (key_in_foreign_table($selected_id, 'crm_appointments', 'appointment_type_id')) {
+    if (!crm_appointment_types_entity::remove($selected_id)) {
         display_error(_('Cannot delete this appointment type — it is referenced by existing appointment(s).'));
     } else {
-        crm_appointment_types_entity::remove($selected_id);
         display_notification(_('Appointment type has been deleted.'));
     }
     $Mode = 'RESET';

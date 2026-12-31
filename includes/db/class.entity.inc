@@ -570,6 +570,17 @@ class Entity extends record_set {
 		parent::__construct($name, $fields, $key, $subset);
 	}
 
+	/** Unit keys share one representation across their master and both referencing columns. */
+	private function quote_column($field, $value) {
+		if (($field === 'abbr' && $this->name === 'item_units')
+			|| ($field === 'units' && $this->name === 'stock_master')
+			|| ($field === 'dflt_units' && $this->name === 'stock_category')) {
+			require_once __DIR__.'/../../src/Inventory/UnitCode.php';
+			return \Notrinos\Inventory\UnitCode::sql($value);
+		}
+		return db_escape($value, $value === null);
+	}
+
 	/**
 	 * Get a single record by primary key.
 	 *
@@ -594,7 +605,7 @@ class Entity extends record_set {
 					return $this->error(sprintf(_("Invalid key passed reading '%s'"), $this->name));
 		}
 		else
-			$where = array($this->key => "`".$this->key."`=".db_escape($key));
+			$where = array($this->key => "`".$this->key."`=".$this->quote_column($this->key, $key));
 
 		$sql .= implode(' AND ', $where);
 		$result = db_query($sql);
@@ -844,7 +855,7 @@ class Entity extends record_set {
 			}
 			if (in_array($fld, $this->fields))
 				$updates[$fld] = "`$fld`=".($fld === 'custom_data'
-					? db_escape_json($value, $value === null) : db_escape($value, $value === null));
+					? db_escape_json($value, $value === null) : $this->quote_column($fld, $value));
 		}
 		if (count($updates) == 0)
 			return $this->error(_("Empty update data for table ").$this->name);
@@ -860,7 +871,7 @@ class Entity extends record_set {
 					return $this->error(sprintf(_("Invalid key for update '%s'"), $this->name));
 		}
 		else
-			$where = array("`".$this->key."`=".db_escape($key));
+			$where = array("`".$this->key."`=".$this->quote_column($this->key, $key));
 
 		$sql .= implode(' AND ', $where);
 		$result = db_query($sql);
@@ -899,7 +910,7 @@ class Entity extends record_set {
 					return $this->error(sprintf(_("Invalid key for update '%s'"), $this->name));
 		}
 		else
-			$where = array("`".$this->key."`=".db_escape($key));
+			$where = array("`".$this->key."`=".$this->quote_column($this->key, $key));
 
 		$sql .= " WHERE ".implode(' AND ', $where);
 		$result = db_query($sql);
@@ -937,7 +948,7 @@ class Entity extends record_set {
 			}
 			if (in_array($fld, $this->fields) || (is_array($this->key) ? in_array($fld, $this->key, true) : $fld==$this->key))
 				$fields["`$fld`"] = $fld === 'custom_data'
-					? db_escape_json($value, $value === null) : db_escape($value, $value === null);
+					? db_escape_json($value, $value === null) : $this->quote_column($fld, $value);
 		}
 		if (!count($fields))
 			return $this->error(_("Empty data set for insertion into ").$this->name);

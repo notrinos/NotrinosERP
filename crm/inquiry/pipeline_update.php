@@ -33,7 +33,7 @@ include_once($path_to_root . '/crm/includes/db/crm_sales_stages_entity.inc');
 include_once($path_to_root . '/crm/includes/db/crm_communication_db.inc');
 
 $lead_id  = isset($_POST['lead_id'])  ? (int)$_POST['lead_id']  : 0;
-$stage_id = isset($_POST['stage_id']) ? (int)$_POST['stage_id'] : 0;
+$stage_id = filter_var($_POST['stage_id'] ?? 0, FILTER_VALIDATE_INT);
 
 if ($lead_id <= 0 || $stage_id <= 0) {
     crm_ajax_response(array('error' => 'Invalid parameters'), 400);

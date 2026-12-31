@@ -58,10 +58,9 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 }
 
 if ($Mode == 'Delete') {
-    if (key_in_foreign_table($selected_id, 'crm_campaign_emails', 'email_template_id')) {
+    if (!crm_campaigns_entity::remove_email_template($selected_id)) {
         display_error(_('Cannot delete this template — it is referenced by existing campaign email(s).'));
     } else {
-        crm_campaigns_entity::remove_email_template($selected_id);
         display_notification(_('Email template has been deleted.'));
     }
     $Mode = 'RESET';

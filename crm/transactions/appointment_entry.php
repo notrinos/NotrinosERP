@@ -26,6 +26,8 @@ include_once($path_to_root . '/crm/includes/crm_constants.inc');
 include_once($path_to_root . '/crm/includes/db/crm_settings_db.inc');
 include_once($path_to_root . '/crm/includes/db/crm_leads_entity.inc');
 include_once($path_to_root . '/crm/includes/db/crm_appointments_entity.inc');
+include_once($path_to_root . '/crm/includes/db/crm_appointment_types_entity.inc');
+include_once($path_to_root . '/crm/includes/db/crm_activities_db.inc');
 include_once($path_to_root . '/crm/includes/ui/crm_ui.inc');
 
 $js = '';
@@ -80,23 +82,41 @@ if (isset($_POST['Save'])) {
         $input_error = 1;
     }
 
+    $start = get_post('start_time');
+    $end = get_post('end_time');
+    $clock = '/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/D';
+    if (!is_string($start) || !preg_match($clock, $start) || !is_string($end) || !preg_match($clock, $end) || $end <= $start) {
+        display_error(_('Enter both times. The end time must be later on the same day.'));
+        set_focus(!is_string($start) || !preg_match($clock, $start) ? 'start_time' : 'end_time');
+        $input_error = 1;
+    }
+
+    if (!$input_error && (!begin_transaction() || !crm_optional_link_valid(get_post('entity_type'), get_post('entity_id')))) {
+        cancel_transaction();
+        display_error(_('Choose an existing lead or customer, or clear both link fields.'));
+        set_focus('entity_id');
+        $input_error = 1;
+    }
+
+    $type = get_post('appt_type_id');
+    if (!$input_error && !in_array($type, array('', '0', 0), true)
+        && (!filter_var($type, FILTER_VALIDATE_INT) || !crm_appointment_types_entity::lock_type($type))) {
+        cancel_transaction();
+        display_error(_('Select an active appointment type or leave the type empty.'));
+        set_focus('appt_type_id');
+        $input_error = 1;
+    }
+
     if ($input_error == 0) {
         // Combine date and time for date_time column
         $date_time = date2sql($_POST['appointment_date']) . ' ' . $_POST['start_time'] . ':00';
 
-        // Calculate duration from start/end time
-        $duration = 60; // default
-        if (!empty($_POST['start_time']) && !empty($_POST['end_time'])) {
-            $start_ts = strtotime('2000-01-01 ' . $_POST['start_time']);
-            $end_ts   = strtotime('2000-01-01 ' . $_POST['end_time']);
-            if ($end_ts > $start_ts) {
-                $duration = ($end_ts - $start_ts) / 60;
-            }
-        }
+        $duration = 60 * ((int)substr($end, 0, 2) - (int)substr($start, 0, 2))
+            + (int)substr($end, 3) - (int)substr($start, 3);
 
         $data = array(
             'title'               => $_POST['title'],
-            'appointment_type_id' => (int)$_POST['appt_type_id'],
+            'appointment_type_id' => (int)$type,
             'lead_id'             => $_POST['entity_type'] === 'lead' ? (int)$_POST['entity_id'] : null,
             'customer_id'         => $_POST['entity_type'] === 'customer' ? (int)$_POST['entity_id'] : null,
             'date_time'           => $date_time,
@@ -107,18 +127,19 @@ if (isset($_POST['Save'])) {
             'notes'               => $_POST['notes'],
         );
 
-        begin_transaction();
         if ($is_new) {
             $data['created_by'] = $_SESSION['wa_current_user']->user;
-            crm_appointments_entity::create($data);
+            $saved = crm_appointments_entity::create($data);
             $appointment_id = db_insert_id();
         } else {
-            crm_appointments_entity::modify($appointment_id, $data);
-            display_notification(_('Appointment has been updated.'));
+            $saved = crm_appointments_entity::modify($appointment_id, $data);
         }
-        commit_transaction();
-
-        if ($is_new) {
+        if (!$saved || !commit_transaction()) {
+            cancel_transaction();
+            display_error(_('The appointment could not be saved.'));
+        } elseif (!$is_new) {
+            display_notification(_('Appointment has been updated.'));
+        } else {
             crm_forward_with_message($_SERVER['PHP_SELF'], 'AppointmentID=' . $appointment_id . crm_sel_app_param(),
                 _('Appointment has been created.'));
         }
@@ -178,8 +199,8 @@ date_row(_('Date:'), 'appointment_date');
 // Time inputs
 $start_time = get_post('start_time', '09:00');
 $end_time   = get_post('end_time', '09:30');
-label_row(_('Start Time:'), "<input type='time' name='start_time' value='" . htmlspecialchars($start_time) . "'>");
-label_row(_('End Time:'), "<input type='time' name='end_time' value='" . htmlspecialchars($end_time) . "'>");
+label_row(_('Start Time:'), "<input type='time' name='start_time' value='" . htmlspecialchars(is_string($start_time) ? $start_time : '', ENT_QUOTES) . "'>");
+label_row(_('End Time:'), "<input type='time' name='end_time' value='" . htmlspecialchars(is_string($end_time) ? $end_time : '', ENT_QUOTES) . "'>");
 
 table_section(2);
 

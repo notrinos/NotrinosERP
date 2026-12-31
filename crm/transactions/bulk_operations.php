@@ -28,6 +28,7 @@ include_once($path_to_root . '/admin/db/tags_db.inc');
 include_once($path_to_root . '/crm/includes/crm_constants.inc');
 include_once($path_to_root . '/crm/includes/db/crm_settings_db.inc');
 include_once($path_to_root . '/crm/includes/db/crm_leads_entity.inc');
+include_once($path_to_root . '/crm/includes/db/crm_leads_db.inc');
 include_once($path_to_root . '/crm/includes/ui/crm_ui.inc');
 
 page(_($help_context = 'CRM Bulk Operations'));
@@ -37,65 +38,47 @@ page(_($help_context = 'CRM Bulk Operations'));
 //--------------------------------------------------------------------------
 
 if (isset($_POST['ApplyBulk'])) {
-    $action = $_POST['bulk_action'];
+    $action = get_post('bulk_action');
     $ids = array();
-
-    // Collect checked lead IDs
     foreach ($_POST as $key => $val) {
-        if (strpos($key, 'sel_') === 0 && $val) {
-            $ids[] = (int)substr($key, 4);
-        }
+        if (preg_match('/^sel_([0-9]+)$/D', $key, $match) && $val)
+            $ids[] = filter_var($match[1], FILTER_VALIDATE_INT, array('options' => array('min_range' => 1)));
     }
-
-    if (empty($ids)) {
+    $bulk_messages = array(
+        'assign' => _('%d lead(s) assigned.'),
+        'status' => _('%d lead(s) status updated.'),
+        'tag' => _('Tag applied to %d lead(s).'),
+        'delete' => _('%d lead(s) deleted.')
+    );
+    $assign_to = get_post('bulk_assign_to');
+    $tag_id = get_post('bulk_tag_id');
+    $status = get_post('bulk_status');
+    if (!$ids) {
         display_error(_('No leads selected.'));
-    } elseif ($action == '') {
+    } elseif (!is_string($action) || !isset($bulk_messages[$action])) {
         display_error(_('Please select an action.'));
     } else {
-        begin_transaction();
-        $count = 0;
-
-        switch ($action) {
-            case 'assign':
-                $assign_to = (int)$_POST['bulk_assign_to'];
-                foreach ($ids as $id) {
-                    assign_crm_lead($id, $assign_to);
-                    $count++;
-                }
-                display_notification(sprintf(_('%d lead(s) assigned.'), $count));
+        sort($ids, SORT_NUMERIC);
+        $saved = begin_transaction() && crm_lock_bulk_selection($ids, $action, $assign_to, $tag_id, $status);
+        foreach ($ids as $id) {
+            if (!$saved)
                 break;
-
-            case 'status':
-                $new_status = $_POST['bulk_status'];
-                foreach ($ids as $id) {
-                    set_crm_lead_status($id, $new_status);
-                    $count++;
-                }
-                display_notification(sprintf(_('%d lead(s) status updated.'), $count));
-                break;
-
-            case 'tag':
-                $tag_id = (int)$_POST['bulk_tag_id'];
-                if ($tag_id > 0) {
-                    foreach ($ids as $id) {
-                        $record_id = CRM_ENTITY_LEAD . ':' . (int)$id;
-                        add_crm_record_tag($record_id, $tag_id);
-                        $count++;
-                    }
-                    display_notification(sprintf(_('Tag applied to %d lead(s).'), $count));
-                }
-                break;
-
-            case 'delete':
-                foreach ($ids as $id) {
-                    crm_leads_entity::delete_cascade($id, false); // soft delete
-                    $count++;
-                }
-                display_notification(sprintf(_('%d lead(s) deleted.'), $count));
-                break;
+            if ($action === 'assign')
+                $saved = assign_crm_lead($id, $assign_to);
+            elseif ($action === 'status')
+                $saved = set_crm_lead_status($id, $status);
+            elseif ($action === 'tag') {
+                $record_id = CRM_ENTITY_LEAD . ':' . (int)$id;
+                $saved = add_crm_record_tag($record_id, $tag_id);
+            } else
+                $saved = crm_leads_entity::delete_cascade($id, false);
         }
-
-        commit_transaction();
+        if ($saved && commit_transaction())
+            display_notification(sprintf($bulk_messages[$action], count($ids)));
+        else {
+            cancel_transaction();
+            display_error(_('Check the selected leads and action details. No changes were saved.'));
+        }
     }
 }
 

@@ -35,34 +35,30 @@ simple_page_mode(false);
 // Handle Add/Update team
 //--------------------------------------------------------------------------
 if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
+    $target = get_post('invoicing_target') === '' ? 0 : \Notrinos\Core\UserAmount::parse(get_post('invoicing_target'));
     if (empty(trim($_POST['name']))) {
         display_error(_('Team name cannot be empty.'));
         set_focus('name');
+    } elseif ($target === false || abs($target) >= 1000000000000 || round($target, 2) != $target) {
+        display_error(_('Enter a valid target with up to two decimal places.'));
+        set_focus('invoicing_target');
     } else {
-        $leader = !empty($_POST['team_leader_id']) ? $_POST['team_leader_id'] : null;
-        if ($selected_id != '') {
-            crm_sales_teams_entity::modify($selected_id, array(
-                'name'             => $_POST['name'],
-                'team_leader_id'   => $leader,
-                'email_alias'      => $_POST['email_alias'],
-                'invoicing_target' => $_POST['invoicing_target'],
-                'use_leads'        => check_value('use_leads'),
-                'active'           => check_value('active')
-            ));
-            display_notification(_('Sales team has been updated.'));
+        $data = array(
+            'name' => $_POST['name'],
+            'team_leader_id' => !empty($_POST['team_leader_id']) ? $_POST['team_leader_id'] : null,
+            'email_alias' => $_POST['email_alias'],
+            'invoicing_target' => $target,
+            'use_leads' => check_value('use_leads')
+        );
+        $saved = $selected_id != ''
+            ? crm_sales_teams_entity::modify($selected_id, $data + array('active' => check_value('active')))
+            : crm_sales_teams_entity::create($data);
+        if ($saved) {
+            display_notification($selected_id != '' ? _('Sales team has been updated.') : _('New sales team has been added.'));
+            $Mode = 'RESET';
         } else {
-            $selected_id = db_insert_id();
-            crm_sales_teams_entity::create(array(
-                'name'             => $_POST['name'],
-                'team_leader_id'   => $leader,
-                'email_alias'      => $_POST['email_alias'],
-                'invoicing_target' => $_POST['invoicing_target'],
-                'use_leads'        => check_value('use_leads')
-            ));
-            $selected_id = db_insert_id();
-            display_notification(_('New sales team has been added.'));
+            display_error(_('The sales team could not be saved.'));
         }
-        $Mode = 'RESET';
     }
 }
 
@@ -81,10 +77,16 @@ if ($Mode == 'Delete') {
 // Handle Add/Remove team member
 //--------------------------------------------------------------------------
 if (isset($_POST['AddMember']) && !empty($_POST['new_member_id']) && !empty($_POST['editing_team_id'])) {
-    crm_sales_teams_entity::add_member($_POST['editing_team_id'], $_POST['new_member_id'],
-        (int)$_POST['member_max_leads'], check_value('member_skip_auto_assign'));
-    unset($_POST['new_member_id'], $_POST['member_max_leads'], $_POST['member_skip_auto_assign']);
-    display_notification(_('Team member saved.'));
+    $limit = \Notrinos\Core\UserAmount::whole(get_post('member_max_leads'), -2147483648);
+    if ($limit === false) {
+        display_error(_('Enter a whole number for the maximum leads.'));
+        set_focus('member_max_leads');
+    } else {
+        crm_sales_teams_entity::add_member($_POST['editing_team_id'], $_POST['new_member_id'],
+            $limit, check_value('member_skip_auto_assign'));
+        unset($_POST['new_member_id'], $_POST['member_max_leads'], $_POST['member_skip_auto_assign']);
+        display_notification(_('Team member saved.'));
+    }
 }
 
 foreach ($_POST as $key => $val) {
@@ -148,7 +150,7 @@ if ($selected_id != '') {
         $_POST['name'] = $myrow['name'];
         $_POST['team_leader_id'] = $myrow['team_leader_id'];
         $_POST['email_alias'] = $myrow['email_alias'];
-        $_POST['invoicing_target'] = $myrow['invoicing_target'];
+        $_POST['invoicing_target'] = number_format2($myrow['invoicing_target'], 2);
         $_POST['use_leads'] = $myrow['use_leads'];
         $_POST['active'] = $myrow['active'];
     }
@@ -161,7 +163,7 @@ text_row_ex(_('Team Name:'), 'name', 40, 100);
 crm_team_leader_list_row(_('Team Leader:'), 'team_leader_id');
 
 text_row_ex(_('Email Alias:'), 'email_alias', 40, 100);
-amount_row(_('Invoicing Target:'), 'invoicing_target');
+amount_row(_('Invoicing Target:'), 'invoicing_target', null, null, '', 2);
 check_row(_('Use Leads:'), 'use_leads', null);
 
 if ($selected_id != '') {

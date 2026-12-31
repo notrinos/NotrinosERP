@@ -359,7 +359,7 @@ function notrinos_store_normalize_api_package($type, $package, $local_package) {
 	$available_version = isset($package['version']) ? trim((string) $package['version']) : '';
 	$downloads = isset($package['downloads']) ? (int) $package['downloads'] : -1;
 	$is_free = isset($package['pricing_model']) && $package['pricing_model'] == 'free';
-	$can_install = check_pkg_upgrade($installed_version, $available_version);
+	$can_install = (!$is_installed || preg_match('/[0-9]/', $installed_version)) && check_pkg_upgrade($installed_version, $available_version);
 	$has_update = $is_installed && $can_install;
 
 	$store_metadata = array(
@@ -505,7 +505,7 @@ function notrinos_store_normalize_packages($type, $packages) {
 		$is_free = package_meta_flag_enabled(@$package['IsFree']) || package_meta_flag_enabled(@$package['is_free']);
 		$price_label = get_package_price_label($package, '-');
 		$downloads = isset($package['downloads']) && $package['downloads'] !== null ? (int) $package['downloads'] : -1;
-		$can_install = check_pkg_upgrade($installed_version, $available_version);
+		$can_install = (!$is_installed || preg_match('/[0-9]/', $installed_version)) && check_pkg_upgrade($installed_version, $available_version);
 		$has_update = $is_installed && $can_install;
 		$search_text = implode(' ', array(
 			$package_id,
@@ -559,11 +559,7 @@ function notrinos_store_normalize_packages($type, $packages) {
 function notrinos_store_installed_label($installed_version, $is_installed) {
 	if (!$is_installed)
 		return _('None');
-	if ($installed_version == '-')
-		return _('Local/manual');
-	if ($installed_version != '')
-		return $installed_version;
-	return _('Installed');
+	return preg_match('/[0-9]/', $installed_version) ? $installed_version : _('Version unknown');
 }
 
 /**

@@ -202,6 +202,15 @@ function delete_purch_template($template_id)
 }
 
 /**
+ * Serialize template line changes with removal of the referenced item.
+ */
+function lock_purchase_template_item($stock_id)
+{
+	$result = db_query('SELECT stock_id FROM '.TB_PREF.'stock_master WHERE stock_id='.db_escape($stock_id).' FOR UPDATE');
+	return $result && db_num_rows($result) === 1;
+}
+
+/**
  * Add a purchase order template line.
  *
  * @param int    $template_id
@@ -232,7 +241,7 @@ function add_template_line($template_id, $stock_id, $description, $default_qty, 
 		$rows = db_query('SELECT id FROM ' . TB_PREF . 'purch_order_templates WHERE id=' . (int)$template_id . ' FOR UPDATE');
 		if (!$rows || db_num_rows($rows) !== 1)
 			return false;
-		if (!db_query($sql, 'could not add purchase template line'))
+		if (!lock_purchase_template_item($stock_id) || !db_query($sql, 'could not add purchase template line'))
 			return false;
 		$line_id = (int)db_insert_id();
 		// DIM-PUR-002: the line decision is appended in this same transaction.
@@ -291,7 +300,7 @@ function update_template_line($line_id, $stock_id, $description, $default_qty, $
 		$rows = db_query($scoped);
 		if (!$rows || db_num_rows($rows) !== 1)
 			return false;
-		if (!db_query($sql, 'could not update purchase template line'))
+		if (!lock_purchase_template_item($stock_id) || !db_query($sql, 'could not update purchase template line'))
 			return false;
 		$rows = db_query('SELECT template_id FROM ' . TB_PREF . 'purch_order_template_lines WHERE id=' . (int)$line_id);
 		$row = $rows ? db_fetch_assoc($rows) : false;
@@ -359,7 +368,7 @@ function get_template_line($line_id, $template_id = 0)
  */
 function get_template_lines($template_id)
 {
-	$sql = "SELECT template_line.*, stock.description AS stock_description, stock.units AS stock_units
+	$sql = "SELECT template_line.*, stock.stock_id AS matched_stock_id, stock.description AS stock_description, stock.units AS stock_units
 		FROM " . TB_PREF . "purch_order_template_lines template_line
 		LEFT JOIN " . TB_PREF . "stock_master stock ON stock.stock_id = template_line.stock_id
 		WHERE template_line.template_id = " . (int)$template_id . "
@@ -402,6 +411,17 @@ function apply_template_to_po(&$purchase_order, $template_id)
 	if (!empty($template['inactive']))
 		return false;
 
+	// Validate every saved line before replacing any part of the current order.
+	$result = get_template_lines($template_id);
+	if (!$result)
+		return false;
+	$lines = array();
+	while ($line = db_fetch($result)) {
+		if ($line['matched_stock_id'] === null)
+			return false;
+		$lines[] = $line;
+	}
+
 	$purchase_order->purch_template_id = (int)$template_id;
 
 	if ((int)$template['supplier_id'] > 0 && (int)$purchase_order->supplier_id !== (int)$template['supplier_id'])
@@ -421,9 +441,8 @@ function apply_template_to_po(&$purchase_order, $template_id)
 	if (trim($template['notes']) !== '')
 		$purchase_order->Comments = $template['notes'];
 
-	$template_lines = get_template_lines($template_id);
 	$classification_lines = array();
-	while ($template_line = db_fetch($template_lines)) {
+	foreach ($lines as $template_line) {
 		$default_quantity = (float)$template_line['default_quantity'];
 		if ($default_quantity <= 0)
 			continue;

@@ -23,6 +23,52 @@ See the License here <http://www.gnu.org/licenses/gpl-3.0.html>.
 
 include_once($path_to_root . '/crm/includes/db/crm_activities_entity.inc');
 
+/** Read the latest state before deciding whether a transition is still available. */
+function lock_crm_activity($id)
+{
+    $rows = db_query("SELECT * FROM ".TB_PREF."crm_activities WHERE id=".db_escape($id)." FOR UPDATE");
+    return $rows ? db_fetch_assoc($rows) : false;
+}
+
+/** Finish only an open activity, including its automatic successor in the same write. */
+function finish_crm_activity($id, $data)
+{
+    if (!begin_transaction())
+        return false;
+    $activity = lock_crm_activity($id);
+    if (!$activity || !in_array($activity['status'], array(CRM_ACTIVITY_PLANNED, CRM_ACTIVITY_OVERDUE), true)
+        || $activity['next_activity_id'] || !crm_activities_entity::modify($id, $data)) {
+        cancel_transaction();
+        return false;
+    }
+    $next = $data['status'] === CRM_ACTIVITY_DONE ? get_crm_chained_activity($activity, CRM_CHAIN_TRIGGER) : null;
+    if ((!$next || create_crm_activity_with_link($next, $id)) && commit_transaction())
+        return true;
+    cancel_transaction();
+    return false;
+}
+
+/** Create the successor and record it on the locked source or fail the caller's transaction. */
+function create_crm_activity_with_link($data, $source_id)
+{
+    if (!lock_crm_activity_type($data['activity_type_id']) || !crm_activities_entity::create($data))
+        return false;
+    $id = db_insert_id();
+    return $id && (!$source_id || crm_activities_entity::modify($source_id, array('next_activity_id' => $id)));
+}
+
+/** Refuse previously accepted offers instead of creating an unlinked task on replay. */
+function schedule_crm_activity($data, $source_id)
+{
+    if ($source_id) {
+        $source = lock_crm_activity($source_id);
+        $offer = $source ? get_crm_suggested_follow_up($source_id, $source) : null;
+        if (!$offer || $offer['entity_type'] !== $data['entity_type'] || (int)$offer['entity_id'] !== $data['entity_id'])
+            return false;
+    }
+    return create_crm_activity_with_link($data, $source_id);
+}
+
 /**
  * Mark an activity as done.
  *
@@ -42,20 +88,7 @@ function complete_crm_activity($id, $outcome = null)
         $data['outcome'] = $outcome;
     }
 
-    begin_transaction();
-    $ret = crm_activities_entity::modify($id, $data);
-
-    // Handle activity chaining
-    if ($ret) {
-        $activity = crm_activities_entity::find($id);
-        $next = $activity ? get_crm_chained_activity($activity, CRM_CHAIN_TRIGGER) : null;
-        if ($next && crm_activities_entity::create($next)) {
-            crm_activities_entity::modify($id, array('next_activity_id' => db_insert_id()));
-        }
-    }
-
-    commit_transaction();
-    return $ret;
+    return finish_crm_activity($id, $data);
 }
 
 /**
@@ -91,9 +124,9 @@ function get_crm_chained_activity($activity, $chaining_type)
  * @param int $id  Activity that is done
  * @return array|null  Data of the next activity with its type_name, null when there is nothing to offer
  */
-function get_crm_suggested_follow_up($id)
+function get_crm_suggested_follow_up($id, $activity = null)
 {
-    $activity = crm_activities_entity::find($id);
+    $activity = $activity ?? crm_activities_entity::find($id);
     if (!$activity || $activity['status'] !== CRM_ACTIVITY_DONE || $activity['next_activity_id']) {
         return null;
     }
@@ -111,7 +144,7 @@ function get_crm_suggested_follow_up($id)
  */
 function cancel_crm_activity($id)
 {
-    return crm_activities_entity::modify($id, array('status' => CRM_ACTIVITY_CANCELLED));
+    return finish_crm_activity($id, array('status' => CRM_ACTIVITY_CANCELLED));
 }
 
 /**
@@ -312,6 +345,30 @@ function get_crm_activity_types($include_inactive = false)
     return db_query($sql, "Could not get activity types");
 }
 
+/** Hold a type while a chain, step or activity starts using it. */
+function lock_crm_activity_type($id, $active = true)
+{
+    if (!is_scalar($id) || !preg_match('/^[1-9][0-9]*$/D', (string)$id))
+        return false;
+    $rows = db_query('SELECT active FROM '.TB_PREF.'crm_activity_types WHERE id='.db_escape($id).' FOR UPDATE');
+    $row = $rows ? db_fetch_assoc($rows) : false;
+    return $row && (!$active || $row['active']);
+}
+
+/** Commit a reference and its type check together, including nested plan edits. */
+function write_crm_activity_reference($type_id, $sql, $insert)
+{
+    if (!begin_transaction())
+        return false;
+    if (($type_id === null || lock_crm_activity_type($type_id)) && db_query($sql, 'Could not save activity settings')) {
+        $result = $insert ? db_insert_id() : true;
+        if ($result && commit_transaction())
+            return $result;
+    }
+    cancel_transaction();
+    return false;
+}
+
 /**
  * Get a single activity type.
  *
@@ -349,8 +406,7 @@ function add_crm_activity_type($name, $category, $icon = null, $chaining_type = 
         . ($chained_activity_type_id ? db_escape($chained_activity_type_id) : "NULL") . ", "
         . db_escape($schedule_days) . ", "
         . db_escape($schedule_type) . ")";
-    db_query($sql, "Could not add activity type");
-    return db_insert_id();
+    return write_crm_activity_reference($chained_activity_type_id, $sql, true);
 }
 
 /**
@@ -380,7 +436,7 @@ function update_crm_activity_type($id, $name, $category, $icon, $chaining_type,
         . "schedule_type = " . db_escape($schedule_type) . ", "
         . "active = " . db_escape($active)
         . " WHERE id = " . db_escape($id);
-    return db_query($sql, "Could not update activity type");
+    return write_crm_activity_reference($chained_activity_type_id, $sql, false);
 }
 
 /**
@@ -391,8 +447,21 @@ function update_crm_activity_type($id, $name, $category, $icon, $chaining_type,
  */
 function delete_crm_activity_type($id)
 {
-    $sql = "DELETE FROM " . TB_PREF . "crm_activity_types WHERE id = " . db_escape($id);
-    return db_query($sql, "Could not delete activity type");
+    if (!begin_transaction())
+        return false;
+    $unused = lock_crm_activity_type($id, false);
+    foreach (array('crm_activity_types' => 'chained_activity_type_id', 'crm_activity_plan_lines' => 'activity_type_id',
+        'crm_activities' => 'activity_type_id') as $table => $field) {
+        $rows = db_query('SELECT 1 FROM '.TB_PREF.$table.' WHERE '.$field.'='.db_escape($id).' LIMIT 1 FOR UPDATE');
+        if (!$rows || db_num_rows($rows)) {
+            $unused = false;
+            break;
+        }
+    }
+    if ($unused && db_query('DELETE FROM '.TB_PREF.'crm_activity_types WHERE id='.db_escape($id)) && commit_transaction())
+        return true;
+    cancel_transaction();
+    return false;
 }
 
 // ================================================================
@@ -470,7 +539,10 @@ function add_crm_activity_plan($plan_name, $description, $lines = array())
     $plan_id = db_insert_id();
 
     foreach ($lines as $seq => $line) {
-        add_crm_activity_plan_line($plan_id, $line, $seq);
+        if (!add_crm_activity_plan_line($plan_id, $line, $seq)) {
+            cancel_transaction();
+            return false;
+        }
     }
 
     commit_transaction();
@@ -499,8 +571,7 @@ function add_crm_activity_plan_line($plan_id, $line, $sequence = 0)
         . db_escape(@$line['interval_unit'] ?: 'days') . ", "
         . db_escape(@$line['trigger_timing'] ?: 'after') . ", "
         . db_escape($sequence) . ")";
-    db_query($sql, "Could not add plan line");
-    return db_insert_id();
+    return write_crm_activity_reference($line['activity_type_id'] ?? 0, $sql, true);
 }
 
 /**
@@ -537,8 +608,10 @@ function delete_crm_activity_plan_line($plan_id, $line_id)
  * @param int    $entity_id
  * @return bool
  */
-function crm_activity_entity_exists($entity_type, $entity_id)
+function crm_activity_entity_exists($entity_type, $entity_id, $lock = false)
 {
+    if (!is_scalar($entity_id) || !preg_match('/^[0-9]+$/D', (string)$entity_id) || (int)$entity_id <= 0)
+        return false;
     if ($entity_type === CRM_ENTITY_LEAD) {
         $sql = "SELECT 1 FROM " . TB_PREF . "crm_leads WHERE id = " . (int)$entity_id;
     } elseif ($entity_type === CRM_ENTITY_CUSTOMER) {
@@ -546,7 +619,15 @@ function crm_activity_entity_exists($entity_type, $entity_id)
     } else {
         return false;
     }
-    return (int)$entity_id > 0 && db_num_rows(db_query($sql, "Could not check the linked record")) > 0;
+    $rows = db_query($sql . ($lock ? ' FOR UPDATE' : ''), "Could not check the linked record");
+    return $rows && db_num_rows($rows) === 1;
+}
+
+/** An unlinked appointment or task has neither a type nor a record number. */
+function crm_optional_link_valid($type, $id)
+{
+    return $type === '' ? in_array($id, array('', '0', 0, null), true)
+        : crm_activity_entity_exists($type, $id, true);
 }
 
 /**
@@ -576,7 +657,10 @@ function update_crm_activity_plan($id, $plan_name, $description, $active, $lines
         db_query($sql, "Could not delete old plan lines");
 
         foreach ($lines as $seq => $line) {
-            add_crm_activity_plan_line($id, $line, $seq);
+            if (!add_crm_activity_plan_line($id, $line, $seq)) {
+                cancel_transaction();
+                return false;
+            }
         }
     }
 
@@ -623,7 +707,10 @@ function launch_crm_activity_plan($plan_id, $entity_type, $entity_id, $default_a
     $created_ids = array();
     $base_date = date('Y-m-d H:i:s');
 
-    begin_transaction();
+    if (!begin_transaction() || !crm_activity_entity_exists($entity_type, $entity_id, true)) {
+        cancel_transaction();
+        return array();
+    }
 
     foreach ($plan['lines'] as $line) {
         $interval = (int)$line['interval_value'];
@@ -640,7 +727,7 @@ function launch_crm_activity_plan($plan_id, $entity_type, $entity_id, $default_a
             ? $line['assigned_to']
             : $default_assigned_to;
 
-        $created = crm_activities_entity::create(array(
+        $created = lock_crm_activity_type($line['activity_type_id']) && crm_activities_entity::create(array(
             'entity_type' => $entity_type,
             'entity_id' => $entity_id,
             'activity_type_id' => $line['activity_type_id'],

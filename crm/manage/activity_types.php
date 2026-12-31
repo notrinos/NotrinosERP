@@ -35,31 +35,37 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
     if (empty(trim($_POST['name']))) {
         display_error(_('Type name cannot be empty.'));
         set_focus('name');
+    } elseif (($days = \Notrinos\Core\UserAmount::whole(get_post('schedule_days'), -2147483648)) === false) {
+        display_error(_('Enter a whole number of schedule days.'));
+        set_focus('schedule_days');
     } else {
         $chained_id = !empty($_POST['chained_activity_type_id']) ? $_POST['chained_activity_type_id'] : null;
         if ($selected_id != '') {
-            update_crm_activity_type($selected_id, $_POST['name'], $_POST['category'],
+            $saved = update_crm_activity_type($selected_id, $_POST['name'], $_POST['category'],
                 $_POST['icon'], $_POST['chaining_type'], $chained_id,
-                (int)$_POST['schedule_days'], $_POST['schedule_type'],
+                $days, $_POST['schedule_type'],
                 check_value('active'));
-            display_notification(_('Activity type has been updated.'));
+            $message = _('Activity type has been updated.');
         } else {
-            add_crm_activity_type($_POST['name'], $_POST['category'],
+            $saved = add_crm_activity_type($_POST['name'], $_POST['category'],
                 $_POST['icon'], $_POST['chaining_type'], $chained_id,
-                (int)$_POST['schedule_days'], $_POST['schedule_type']);
-            display_notification(_('New activity type has been added.'));
+                $days, $_POST['schedule_type']);
+            $message = _('New activity type has been added.');
         }
-        $Mode = 'RESET';
+        if ($saved) {
+            display_notification($message);
+            $Mode = 'RESET';
+        } else {
+            display_error(_('Check that the selected follow-up type is still available.'));
+        }
     }
 }
 
 if ($Mode == 'Delete') {
-    if (key_in_foreign_table($selected_id, 'crm_activities', 'activity_type_id')) {
-        display_error(_('Cannot delete this activity type — it is referenced by existing activity(ies).'));
-    } else {
-        delete_crm_activity_type($selected_id);
+    if (delete_crm_activity_type($selected_id))
         display_notification(_('Activity type has been deleted.'));
-    }
+    else
+        display_error(_('The type could not be deleted. Check follow-ups, plan steps and activities.'));
     $Mode = 'RESET';
 }
 

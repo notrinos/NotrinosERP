@@ -59,7 +59,7 @@ function update_last_sent_recurrent_invoice($id, $date) {
 
 function delete_recurrent_invoice($selected_id) {
 	$sql="DELETE FROM ".TB_PREF."recurrent_invoices WHERE id=".db_escape($selected_id);
-	db_query($sql, 'could not delete recurrent invoice');
+	return db_query($sql, 'could not delete recurrent invoice');
 }
 
 function get_recurrent_invoices($date=null) {

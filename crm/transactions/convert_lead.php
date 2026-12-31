@@ -76,23 +76,24 @@ function crm_active_sales_stage_ids() {
 }
 
 if (isset($_POST['ConvertToOpportunity'])) {
+    $stage_id = get_post('stage_id');
+    $active_stages = crm_active_sales_stage_ids();
     if ($lead['is_opportunity']) {
         display_error(_('This lead is already an opportunity.'));
-    } elseif (crm_active_sales_stage_ids() && !in_array((int)get_post('stage_id'), crm_active_sales_stage_ids(), true)) {
+    } elseif (!is_scalar($stage_id) || ($active_stages || $stage_id !== '')
+        && (!ctype_digit((string)$stage_id) || !in_array((int)$stage_id, $active_stages, true))) {
         display_error(_('Select the initial stage of the opportunity.'));
         set_focus('stage_id');
     } else {
-        $stage_id = (int)get_post('stage_id');
-
-        begin_transaction();
-        crm_leads_entity::convert_to_opportunity($lead_id, $stage_id);
-        commit_transaction();
-
-        crm_forward_with_message('opportunity_entry.php', 'LeadID=' . $lead_id . crm_sel_app_param(), sprintf(
-            _('Lead "%s" has been converted to an Opportunity.'),
-            $lead['title']
-        ));
-        exit;
+        if (begin_transaction() && crm_leads_entity::convert_to_opportunity($lead_id, $stage_id) && commit_transaction()) {
+            crm_forward_with_message('opportunity_entry.php', 'LeadID=' . $lead_id . crm_sel_app_param(), sprintf(
+                _('Lead "%s" has been converted to an Opportunity.'),
+                $lead['title']
+            ));
+            exit;
+        }
+        cancel_transaction();
+        display_error(_('Conversion failed. Check the selected stage.'));
     }
 }
 

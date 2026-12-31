@@ -51,7 +51,7 @@ function update_exchange_rate($curr_code, $date_, $buy_rate, $sell_rate) {
 		
 	$sql = "UPDATE ".TB_PREF."exchange_rates SET rate_buy = ".db_escape($buy_rate).", rate_sell = ".db_escape($sell_rate)." WHERE curr_code=".db_escape($curr_code)." AND date_='".date2sql($date_)."'";
 				
-	db_query($sql, 'could not add exchange rate for '.$curr_code);
+	return db_query($sql, 'could not add exchange rate for '.$curr_code);
 }
 
 function add_exchange_rate($curr_code, $date_, $buy_rate, $sell_rate) {
@@ -82,7 +82,7 @@ function add_new_exchange_rate($curr_code, $date_, $ex_rate) {
 
 function delete_exchange_rate($rate_id) {
 	$sql = "DELETE FROM ".TB_PREF."exchange_rates WHERE id=".db_escape($rate_id);
-	db_query($sql, 'could not delete exchange rate '.$rate_id);
+	return db_query($sql, 'could not delete exchange rate '.$rate_id);
 }
 
 /*
@@ -196,7 +196,7 @@ function get_extern_rate($curr_b, $provider, $date) {
 }
 
 function get_sql_for_exchange_rates($curr) {
-	return "SELECT date_, rate_buy, id FROM ".TB_PREF."exchange_rates WHERE curr_code=".db_escape($curr)." ORDER BY date_ DESC"; 
+	return "SELECT date_, rate_buy, id, curr_code, rate_sell FROM ".TB_PREF."exchange_rates WHERE curr_code=".db_escape($curr)." ORDER BY date_ DESC";
 }
 
 function getInnerStr($str, $start, $end) {

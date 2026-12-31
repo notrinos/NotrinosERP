@@ -81,10 +81,8 @@ if (isset($_POST['Save'])) {
     }
 
     // Budget validation
-    $budget_raw = trim($_POST['budget']);
-    $normalized_budget = str_replace(array(',', ' '), '', $budget_raw);
-    $budget = ($normalized_budget === '') ? 0 : (float)$normalized_budget;
-    if ($budget_raw !== '' && !is_numeric($normalized_budget)) {
+    $budget = get_post('budget') === '' ? 0 : \Notrinos\Core\UserAmount::parse(get_post('budget'));
+    if ($budget === false || round($budget, 2) != $budget) {
         display_error(_('Budget must be a numeric value.'));
         set_focus('budget');
         $input_error = 1;
@@ -113,8 +111,16 @@ if (isset($_POST['Save'])) {
     }
 
     // Date validation
-    $start_date = $_POST['start_date'] ? date2sql($_POST['start_date']) : null;
-    $end_date = $_POST['end_date'] ? date2sql($_POST['end_date']) : null;
+    foreach (array('start_date', 'end_date') as $field) {
+        $date = get_post($field);
+        if (!is_string($date) || ($date !== '' && !is_date($date))) {
+            display_error($field === 'start_date' ? _('Enter a valid start date.') : _('Enter a valid end date.'));
+            set_focus($field);
+            $input_error = 1;
+        }
+    }
+    $start_date = !$input_error && get_post('start_date') !== '' ? date2sql($_POST['start_date']) : null;
+    $end_date = !$input_error && get_post('end_date') !== '' ? date2sql($_POST['end_date']) : null;
     if ($start_date && $end_date && $end_date < $start_date) {
         display_error(_('End date cannot be before start date.'));
         set_focus('end_date');
@@ -132,18 +138,21 @@ if (isset($_POST['Save'])) {
             'description'   => $description,
         );
 
-        begin_transaction();
-        if ($is_new) {
+        $saved = begin_transaction();
+        if ($saved && $is_new) {
             $data['created_by'] = $_SESSION['wa_current_user']->user;
             $campaign_id = crm_campaigns_entity::create($data);
-            $saved_message = _('Campaign has been created.');
-        } else {
-            crm_campaigns_entity::modify($campaign_id, $data);
-            $saved_message = _('Campaign has been updated.');
+            $saved = $campaign_id > 0;
+        } elseif ($saved) {
+            $saved = crm_campaigns_entity::modify($campaign_id, $data, get_post('edit_revision'));
         }
-        commit_transaction();
-        crm_forward_with_message($_SERVER['PHP_SELF'], 'CampaignID=' . $campaign_id . crm_sel_app_param(), $saved_message);
-        $campaign = crm_campaigns_entity::find($campaign_id);
+        if ($saved && commit_transaction()) {
+            $saved_message = $is_new ? _('Campaign has been created.') : _('Campaign has been updated.');
+            crm_forward_with_message($_SERVER['PHP_SELF'], 'CampaignID=' . $campaign_id . crm_sel_app_param(), $saved_message);
+        } else {
+            cancel_transaction();
+            display_error(_('The campaign could not be saved. Reopen the campaign and check for changes.'));
+        }
     }
 }
 
@@ -152,14 +161,13 @@ if (isset($_POST['Save'])) {
 //--------------------------------------------------------------------------
 
 if (isset($_POST['EnrollLead']) && !$is_new) {
-    $enroll_lead_id = (int)$_POST['enroll_lead_id'];
-    if ($enroll_lead_id > 0) {
-        begin_transaction();
-        crm_campaigns_entity::enroll_lead($campaign_id, $enroll_lead_id);
-        commit_transaction();
+    $enroll_lead_id = filter_var(get_post('enroll_lead_id'), FILTER_VALIDATE_INT);
+    if ($enroll_lead_id > 0 && begin_transaction()
+        && crm_campaigns_entity::enroll_lead($campaign_id, $enroll_lead_id) && commit_transaction()) {
         crm_forward_with_message($_SERVER['PHP_SELF'], 'CampaignID=' . $campaign_id . crm_sel_app_param(), _('Lead enrolled in campaign.'));
     } else {
-        display_error(_('Please select a lead to enroll.'));
+        cancel_transaction();
+        display_error(_('Select an active lead that is not already enrolled.'));
     }
 }
 
@@ -180,31 +188,19 @@ if (isset($_POST['UnenrollLead']) && !$is_new) {
 //--------------------------------------------------------------------------
 
 if (isset($_POST['AddEmail']) && !$is_new) {
-    $template_id = (int)$_POST['email_template_id'];
-    $send_day_raw = trim($_POST['send_day']);
-    $send_day = (int)$send_day_raw;
+    $template_id = filter_var(get_post('email_template_id'), FILTER_VALIDATE_INT);
+    $send_day = \Notrinos\Core\UserAmount::whole(get_post('send_day'));
 
     if ($template_id <= 0) {
         display_error(_('Please select an email template.'));
-    } elseif ($send_day_raw === '' || !is_numeric($send_day_raw) || $send_day < 0) {
-        display_error(_('Send day must be a non-negative number.'));
+    } elseif ($send_day === false) {
+        display_error(_('Send day must be a non-negative whole number.'));
+    } elseif (begin_transaction() && crm_campaigns_entity::create_campaign_email($campaign_id, $template_id, $send_day)
+        && commit_transaction()) {
+        crm_forward_with_message($_SERVER['PHP_SELF'], 'CampaignID=' . $campaign_id . crm_sel_app_param(), _('Email added to schedule.'));
     } else {
-        $template = crm_campaigns_entity::email_template($template_id);
-        if (!$template) {
-            display_error(_('Selected email template was not found.'));
-        } else {
-            begin_transaction();
-            crm_campaigns_entity::create_campaign_email(
-                $campaign_id,
-                $template_id,
-                $send_day,
-                $template['subject'],
-                $template['body_html'],
-                $send_day
-            );
-            commit_transaction();
-            crm_forward_with_message($_SERVER['PHP_SELF'], 'CampaignID=' . $campaign_id . crm_sel_app_param(), _('Email added to schedule.'));
-        }
+        cancel_transaction();
+        display_error(_('Choose an active template that is not already scheduled for this day.'));
     }
 }
 
@@ -230,7 +226,7 @@ if (!$is_new && !isset($_POST['Save'])) {
     $_POST['status']        = $campaign['status'];
     $_POST['start_date']    = $campaign['start_date'] ? sql2date($campaign['start_date']) : '';
     $_POST['end_date']      = $campaign['end_date'] ? sql2date($campaign['end_date']) : '';
-    $_POST['budget']        = $campaign['budget'];
+    $_POST['budget']        = number_format2($campaign['budget'], 2);
     $_POST['description']   = $campaign['description'];
 }
 
@@ -248,6 +244,8 @@ start_form(false, false, $form_action);
 
 if (!$is_new) {
     hidden('CampaignID', $campaign_id);
+    hidden('edit_revision', isset($_POST['Save']) ? (is_string(get_post('edit_revision')) ? htmlspecialchars(get_post('edit_revision'), ENT_QUOTES) : '')
+        : hash('sha256', serialize($campaign)));
 }
 
 display_heading(_('Campaign Details'));
@@ -271,7 +269,7 @@ date_row(_('Start Date:'), 'start_date', '', null, 0, 0, 1001);
 
 table_section(2);
 date_row(_('End Date:'), 'end_date', '', null, 0, 0, 1001);
-amount_row(_('Budget:'), 'budget', null, null, '', 0);
+amount_row(_('Budget:'), 'budget', null, null, '', 2);
 textarea_row(_('Description:'), 'description', null, 60, 4);
 
 end_outer_table(1);

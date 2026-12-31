@@ -64,6 +64,8 @@ while ($agreements && ($row = db_fetch($agreements))) {
 $statuses = array('' => _('All Statuses')) + get_agreement_statuses();
 $types = array('' => _('All Types')) + get_agreement_types();
 
+\Notrinos\Core\AgreementReminders::show(ST_PURCHAGREEMENT);
+
 start_form();
 
 start_table(TABLESTYLE_NOBORDER);

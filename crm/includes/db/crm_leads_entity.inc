@@ -40,6 +40,21 @@ class crm_leads_entity extends Entity {
 		);
 	}
 
+	/** Include the editable lead row and its tags, excluding display-only join aliases. */
+	public static function edit_revision($row) {
+		$fields = array_intersect_key($row, array_flip((new static())->fields));
+		$tags = array_column(self::get_tags($row['id']), 'id');
+		sort($tags);
+		return hash('sha256', serialize(array($fields, $tags)));
+	}
+
+	/** Hold the lead through the form, tag and attribution writes. */
+	public static function lock_revision($id, $revision) {
+		$result = db_query('SELECT * FROM '.TB_PREF.'crm_leads WHERE inactive=0 AND id='.db_escape($id).' FOR UPDATE');
+		$row = $result ? db_fetch_assoc($result) : null;
+		return $row && self::edit_revision($row) === $revision;
+	}
+
 	// ================================================================
 	// JOIN-RICH QUERIES
 	// ================================================================
@@ -250,8 +265,7 @@ class crm_leads_entity extends Entity {
 		global $path_to_root;
 		include_once($path_to_root . '/admin/db/tags_db.inc');
 		$record_id = 'lead:' . (int)$lead_id;
-		update_tag_associations(TAG_CRM, $record_id, $tag_ids);
-		return true;
+		return update_tag_associations(TAG_CRM, $record_id, $tag_ids) !== false;
 	}
 
 	/**
@@ -296,26 +310,17 @@ class crm_leads_entity extends Entity {
 		);
 
 		if ($stage_id) {
-			$data['stage_id'] = $stage_id;
+			$stage = self::lock_stage($stage_id);
+			if (!$stage)
+				return false;
 		} else {
 			$sql = "SELECT id, probability FROM " . TB_PREF . "crm_sales_stages
-					WHERE active = 1 ORDER BY sequence ASC LIMIT 1";
-			$res = db_query($sql, "Could not get first stage");
-			$stage = db_fetch($res);
-			if ($stage) {
-				$data['stage_id'] = $stage['id'];
-				$data['probability'] = $stage['probability'];
-			}
+					WHERE active = 1 ORDER BY sequence ASC LIMIT 1 FOR UPDATE";
+			$stage = db_fetch(db_query($sql, "Could not get first stage"));
 		}
-
-		if (!empty($data['stage_id']) && empty($data['probability'])) {
-			$sql = "SELECT probability FROM " . TB_PREF . "crm_sales_stages
-					WHERE id = " . db_escape($data['stage_id']) . " LIMIT 1";
-			$res = db_query($sql, "Could not get stage probability");
-			$stage = db_fetch($res);
-			if ($stage) {
-				$data['probability'] = $stage['probability'];
-			}
+		if ($stage) {
+			$data['stage_id'] = $stage['id'];
+			$data['probability'] = $stage['probability'];
 		}
 
 		if (empty($lead['lead_ref']) || strpos($lead['lead_ref'], get_crm_setting('lead_ref_prefix', 'LD')) === 0) {
@@ -340,7 +345,7 @@ class crm_leads_entity extends Entity {
 			'probability' => 100,
 		);
 
-		$sql = "SELECT id FROM " . TB_PREF . "crm_sales_stages WHERE name = 'Won' LIMIT 1";
+		$sql = "SELECT id FROM " . TB_PREF . "crm_sales_stages WHERE active=1 AND name = 'Won' LIMIT 1 FOR UPDATE";
 		$res = db_query($sql, "Could not find Won stage");
 		$stage = db_fetch($res);
 		if ($stage) {
@@ -372,7 +377,7 @@ class crm_leads_entity extends Entity {
 			'probability' => 0,
 		);
 
-		$sql = "SELECT id FROM " . TB_PREF . "crm_sales_stages WHERE name = 'Lost' LIMIT 1";
+		$sql = "SELECT id FROM " . TB_PREF . "crm_sales_stages WHERE active=1 AND name = 'Lost' LIMIT 1 FOR UPDATE";
 		$res = db_query($sql, "Could not find Lost stage");
 		$stage = db_fetch($res);
 		if ($stage) {
@@ -389,6 +394,15 @@ class crm_leads_entity extends Entity {
 		return self::modify($lead_id, $data);
 	}
 
+	/** Resolve the current pipeline stage inside the caller's write transaction. */
+	public static function lock_stage($id) {
+		if (!is_scalar($id) || !preg_match('/^[1-9][0-9]*$/D', (string)$id))
+			return false;
+		$result = db_query('SELECT id, name, probability FROM '.TB_PREF.'crm_sales_stages WHERE active=1 AND id='
+			.db_escape($id).' FOR UPDATE');
+		return $result ? db_fetch_assoc($result) : false;
+	}
+
 	/**
 	 * Move an opportunity to a different pipeline stage and update probability. A lost one is open again.
 	 *
@@ -397,19 +411,15 @@ class crm_leads_entity extends Entity {
 	 * @return bool
 	 */
 	public static function update_stage($lead_id, $stage_id) {
-		$sql = "SELECT name, probability FROM " . TB_PREF . "crm_sales_stages
-				WHERE id = " . db_escape($stage_id);
-		$res = db_query($sql, "Could not get stage probability");
-		$stage = db_fetch($res);
-
+		$stage = self::lock_stage($stage_id);
+		if (!$stage)
+			return false;
 		$data = array('stage_id' => $stage_id);
-		if ($stage) {
-			$data['probability'] = $stage['probability'];
-			$lead = self::find($lead_id);
-			if ($lead && $lead['lead_status'] === CRM_LEAD_LOST && !in_array($stage['name'], array('Won', 'Lost'), true))
-				$data += array('lead_status' => CRM_LEAD_QUALIFIED, 'date_lost' => null, 'date_converted' => null,
-					'lost_reason_id' => null, 'lost_notes' => null);
-		}
+		$data['probability'] = $stage['probability'];
+		$lead = self::find($lead_id);
+		if ($lead && $lead['lead_status'] === CRM_LEAD_LOST && !in_array($stage['name'], array('Won', 'Lost'), true))
+			$data += array('lead_status' => CRM_LEAD_QUALIFIED, 'date_lost' => null, 'date_converted' => null,
+				'lost_reason_id' => null, 'lost_notes' => null);
 		return self::modify($lead_id, $data);
 	}
 }

@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__.'/items_units_entity.inc';
 /**********************************************************************
 	Copyright (C) NotrinosERP.
 	Released under the terms of the GNU General Public License, GPL, 
@@ -24,6 +25,7 @@ function update_item($stock_id, $description, $long_description, $category_id, $
 			$depreciation_start, $fa_class_id, $tracking) {
 		$dimension_id = $next['dimension_id']; $dimension2_id = $next['dimension2_id'];
         $before=item_dimension_stock_metadata_row($stock_id);if(!$before)return false;
+		if ($units != '' && !item_units_entity::lock_unit($units)) return false;
 		$sql = "UPDATE ".TB_PREF."stock_master SET long_description=".db_escape($long_description).",
 			description=".db_escape($description).",
 			category_id=".db_escape($category_id).",
@@ -44,7 +46,7 @@ function update_item($stock_id, $description, $long_description, $category_id, $
 			fa_class_id=".db_escape($fa_class_id);
 
 		if ($units != '')
-			$sql .= ", units=".db_escape($units);
+			$sql .= ", units=".\Notrinos\Inventory\UnitCode::sql($units);
 
 		if ($mb_flag != '')
 			$sql .= ", mb_flag=".db_escape($mb_flag);
@@ -84,6 +86,7 @@ function add_item($stock_id, $description, $long_description, $category_id, $tax
 			$tracking_vals = $parts['vals'];
 		}
 
+		if (!item_units_entity::lock_unit($units)) return false;
 		$sql = "INSERT INTO ".TB_PREF."stock_master (stock_id, description, long_description, category_id,
 			tax_type_id, units, mb_flag, sales_account, inventory_account, cogs_account,
 			adjustment_account, wip_account, dimension_id, dimension2_id, no_sale, no_purchase, editable,
@@ -92,7 +95,7 @@ function add_item($stock_id, $description, $long_description, $category_id, $tax
 			.$tracking_cols
 			.") VALUES (".db_escape($stock_id).", ".db_escape($description).", ".db_escape($long_description).",
 			".db_escape($category_id).", ".db_escape($tax_type_id).", "
-			.db_escape($units).", ".db_escape($mb_flag).",
+			.\Notrinos\Inventory\UnitCode::sql($units).", ".db_escape($mb_flag).",
 			".db_escape($sales_account).", ".db_escape($inventory_account)
 			.", ".db_escape($cogs_account).",".db_escape($adjustment_account)
 			.", ".db_escape($wip_account).", "
@@ -136,6 +139,9 @@ function delete_item($stock_id) {
 		$templates = db_query("SELECT 1 FROM ".TB_PREF."sales_quotation_template_lines WHERE stock_id="
 			.db_escape($stock_id)." AND line_type IN ('product','optional') LIMIT 1 FOR UPDATE");
 		if (!$templates || db_num_rows($templates)) return false;
+		$purchase_lines = db_query("SELECT 1 FROM ".TB_PREF."purch_order_template_lines WHERE stock_id="
+			.db_escape($stock_id)." LIMIT 1 FOR UPDATE");
+		if (!$purchase_lines || db_num_rows($purchase_lines)) return false;
 		$sql="DELETE FROM ".TB_PREF."stock_master WHERE stock_id=".db_escape($stock_id);
 		if (!db_query($sql, 'could not delete stock item')) return false;
 
