@@ -82,7 +82,11 @@ function run_recurrent_invoice($id, $date, $to, $memo) {
 	$answer = array('posted' => array(), 'waiting' => array(), 'message' => '');
 	begin_transaction();
 	$template = get_recurrent_invoice($id, true);
-	if ($template && recurrent_invoice_ready($id, $date)) {
+	if (!$template || !is_date($to) || !recurrent_invoice_ready($id, $date)
+		|| !valid_recurrent_interval(calculate_from($template), sql2date($template['end']), $template['days'], $template['monthly'])
+		|| date2sql($to) !== date2sql(add_days(calculate_next($template), 1))) {
+		$answer['message'] = _('This period is no longer due. Reopen the schedule.');
+	} else {
 		$run = new \Notrinos\Sales\RecurrentRun($template, $to);
 		if ($run->waiting())
 			$answer['message'] = sprintf(_('%d invoice(s) of this period still wait for approval. Decide about them first.'), $run->waiting());
@@ -106,8 +110,8 @@ function run_recurrent_invoice($id, $date, $to, $memo) {
 			else
 				$answer['message'] = $result['message'] ?? _('An invoice could not be posted, so none was created. Check the stock and the accounts of the items.');
 		}
-		if ($customers)
-			update_last_sent_recurrent_invoice($id, $to);
+		if ($customers && $answer['message'] === '' && !update_last_sent_recurrent_invoice($id, $to))
+			$answer['message'] = _('The schedule could not be advanced.');
 	}
 	if ($answer['message'] === '')
 		commit_transaction();
@@ -191,6 +195,10 @@ if ($id != -1) {
 	$Ajax->activate('_page_body');
 	$date = Today();
 	$myrow = get_recurrent_invoice($id);
+	if (!$myrow || !valid_recurrent_interval(calculate_from($myrow), sql2date($myrow['end']), $myrow['days'], $myrow['monthly'])) {
+		display_error(_('This schedule has ended or has an invalid interval.'));
+		display_footer_exit();
+	}
 	$from = calculate_from($myrow);
 	$to = add_months($from, $myrow['monthly']);
 	$to = add_days($to, $myrow['days']);

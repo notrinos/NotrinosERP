@@ -17,7 +17,7 @@
  * ::all() returns a plain PHP array (foreach-ready).
  * ::all_db_resource() returns a DB resource for streaming/backward-compat with while(db_fetch()).
  *
- * ::remove() overrides the base to also delete from exchange_rates (multi-table transaction).
+ * Removal preserves referenced currency definitions and historical rates.
  */
 include_once($path_to_root . '/includes/db/class.entity.inc');
 
@@ -30,25 +30,41 @@ class currencies_entity extends Entity {
 		);
 	}
 
-	/**
-	 * Delete a currency AND its exchange rates in a single transaction.
-	 * Overrides Entity::remove() for multi-table support.
-	 *
-	 * @param string $key Currency abbreviation (primary key)
-	 * @return bool
-	 */
+	/** Lock the definition before checking references, including historical rates and offers. */
 	public static function remove($key) {
-		$e = new static();
-		begin_transaction();
-		$result = $e->delete($key);
-		if ($result) {
-			$sql = 'DELETE FROM '.TB_PREF.'exchange_rates WHERE curr_code='.db_escape($key);
-			db_query($sql, 'could not delete exchange rates for currency '.$key);
+		if ($key === '' || !begin_transaction())
+			return false;
+		$code = db_escape($key);
+		$row = db_query('SELECT curr_abrev FROM '.TB_PREF.'currencies WHERE curr_abrev='.$code.' FOR UPDATE');
+		$home = db_query("SELECT value FROM ".TB_PREF."sys_prefs WHERE name='curr_default' FOR UPDATE");
+		$pref = $home ? db_fetch_assoc($home) : false;
+		if (!$row || !db_num_rows($row) || !$pref || strcasecmp($pref['value'], $key) === 0) {
+			cancel_transaction();
+			return false;
 		}
-		if ($result)
-			commit_transaction();
-		else
-			rollback_transaction();
-		return $result;
+		$references = array(
+			'curr_code' => array('debtors_master', 'suppliers', 'exchange_rates'),
+			'bank_curr_code' => array('bank_accounts'),
+			'curr_abrev' => array('prices'),
+			'currency' => array('journal', 'sales_pricelists', 'vendor_pricelists', 'sales_agreements',
+				'purch_agreements', 'approval_drafts'),
+			'base_currency' => array('dimension_posting_links', 'hrm_legal_entities'),
+			'currency_code' => array('hrm_person_bank_payment_elections', 'hrm_pay_balance_definitions', 'hrm_pay_balance_movements'),
+			'cost_currency' => array('project_timesheets'),
+			'billing_currency' => array('project_timesheets'),
+		);
+		foreach ($references as $field => $tables) {
+			foreach ($tables as $table) {
+				$used = db_query('SELECT 1 FROM '.TB_PREF.$table.' WHERE '.$field.'='.$code.' LIMIT 1 FOR UPDATE');
+				if (!$used || db_num_rows($used)) {
+					cancel_transaction();
+					return false;
+				}
+			}
+		}
+		if (parent::remove($key) && commit_transaction())
+			return true;
+		cancel_transaction();
+		return false;
 	}
 }

@@ -137,7 +137,7 @@ function prepare_agreement_purchase_order($agreement_id, $line_selections = arra
 		$item->tax_type = $agreement_line['stock_tax'];
 		$item->tax_type_name = $agreement_line['stock_tax_name'];
 		if (!$item->descr_editable && $agreement_line['supplier_description'] !== null && $agreement_line['supplier_description'] !== '')
-			$item->item_description = $agreement_line['supplier_description'];
+			$item->item_description = htmlspecialchars((string)$agreement_line['supplier_description'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', false);
 		$classification_lines[$line_id] = count($purchase_order->line_items) - 1;
 	}
 	// DIM-PUR-002: the conversion carries the agreement's exact header/line intent, not a default.

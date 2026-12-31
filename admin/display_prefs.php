@@ -23,13 +23,34 @@ include_once($path_to_root.'/admin/db/company_db.inc');
 
 //-------------------------------------------------------------------------------------------------
 
-if (isset($_POST['setprefs'])) {
-	if (!is_numeric($_POST['query_size']) || ($_POST['query_size']<1)) {
-		display_error($_POST['query_size']);
-		display_error( _('Query size must be integer and greater than zero.'));
-		set_focus('query_size');
+/** Validate the complete numeric preference set before changing the session or saved profile. */
+$valid_display_preferences = static function () {
+	global $SysPrefs;
+	$ranges = array('query_size' => [1, 255], 'transaction_days' => [0, 32767],
+		'save_report_selections' => [0, 32767], 'def_print_destination' => [0, 1],
+		'def_print_orientation' => [0, 1], 'prices_dec' => [0, 10], 'qty_dec' => [0, 10],
+		'rates_dec' => [0, 10], 'percent_dec' => [0, 10]);
+	foreach ($ranges as $field => [$min, $max]) {
+		$value = get_post($field);
+		if (!is_string($value) || !preg_match('/^[0-9]+$/D', $value) || $value < $min || $value > $max) {
+			display_error(sprintf(_('Enter a whole number from %d to %d for %s.'), $min, $max, str_replace('_', ' ', $field)));
+			set_focus($field);
+			return false;
+		}
 	}
-	else {
+	foreach (['date_format' => 'dateformats', 'date_sep' => 'dateseps', 'tho_sep' => 'thoseps', 'dec_sep' => 'decseps'] as $field => $choices) {
+		$value = get_post($field);
+		if (!is_string($value) || !ctype_digit($value) || !array_key_exists($value, $SysPrefs->$choices)) {
+			display_error(_('Choose a listed date or number format.'));
+			set_focus($field);
+			return false;
+		}
+	}
+	return true;
+};
+
+if (isset($_POST['setprefs'])) {
+	if ($valid_display_preferences()) {
 		$_POST['theme'] = clean_file_name($_POST['theme']);
 		$chg_theme = user_theme() != $_POST['theme'];
 		$chg_lang = $_SESSION['language']->code != $_POST['language'];
@@ -98,7 +119,7 @@ if (!isset($_POST['language']))
 
 table_section_title(_('Reports'));
 
-text_row_ex(_('Save Report Selection Days:'), 'save_report_selections', 5, 5, '', user_save_report_selections());
+text_row_ex(_('Save Report Selection Days:'), 'save_report_selections', 5, 20, '', user_save_report_selections());
 
 yesno_list_row(_('Default Report Destination:'), 'def_print_destination', user_def_print_destination(), $name_yes = _('Excel'), $name_no = _('PDF/Printer'));
 
@@ -138,9 +159,9 @@ check_row(_('Use icons instead of text links:'), 'graphic_links', user_graphic_l
 
 check_row(_('Remember last document date:'), 'sticky_doc_date', sticky_doc_date(), false, _('If set document date is remembered on subsequent documents, otherwise default is current date'));
 
-text_row_ex(_('Query page size:'), 'query_size',  5, 5, '', user_query_size());
+text_row_ex(_('Query page size:'), 'query_size',  5, 20, '', user_query_size());
 
-text_row_ex(_('Transaction days:'), 'transaction_days', 5, 5, '', user_transaction_days());
+text_row_ex(_('Transaction days:'), 'transaction_days', 5, 20, '', user_transaction_days());
 
 table_section_title(_('Language'));
 

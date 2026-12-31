@@ -22,6 +22,10 @@ function add_bank_account($account_code, $account_type, $bank_account_name, $ban
 	require_once __DIR__.'/../../../includes/tracking/tracking_reference_writer_fence.inc';
 	return dimension_ordinary_master_write('bank_accounts', null, array(),
 		function() use ($account_code, $account_type, $bank_account_name, $bank_name, $bank_account_number, $bank_address, $bank_curr_code, $dflt_curr_act, $bank_charge_act) {
+			global $path_to_root;
+			require_once $path_to_root.'/includes/agreement_rules.inc';
+			if (!offer_currency_is_valid($bank_curr_code, null, true))
+				return false;
 			if ($dflt_curr_act && !clear_dflt_curr_account($bank_curr_code)) return false;
 
 			$sql = "INSERT INTO ".TB_PREF."bank_accounts (account_code, account_type,
@@ -41,6 +45,10 @@ function update_bank_account($id, $account_code, $account_type, $bank_account_na
 	require_once __DIR__.'/../../../includes/tracking/tracking_reference_writer_fence.inc';
 	return dimension_ordinary_master_write('bank_accounts', $id, array(),
 		function() use ($id, $account_code, $account_type, $bank_account_name, $bank_name, $bank_account_number, $bank_address, $bank_curr_code, $dflt_curr_act, $bank_charge_act) {
+			global $path_to_root;
+			require_once $path_to_root.'/includes/agreement_rules.inc';
+			if (!offer_currency_is_valid($bank_curr_code, null, true))
+				return false;
 			if ($dflt_curr_act && !clear_dflt_curr_account($bank_curr_code)) return false;
 
 			$sql = "UPDATE ".TB_PREF."bank_accounts	SET account_type = ".db_escape($account_type).",
@@ -119,13 +127,13 @@ function update_quick_entry($selected_id, $description, $type, $base_amount, $ba
 		.", base_desc=".db_escape($base_desc).", bal_type=".db_escape($bal_type).", `usage`=".db_escape($usage)."
 		WHERE id = ".db_escape($selected_id);
 
-	db_query($sql, "could not update quick entry for $selected_id");
+	return db_query($sql, "could not update quick entry for $selected_id");
 }
 
 function delete_quick_entry($selected_id) {
 	$sql = "DELETE FROM ".TB_PREF."quick_entries WHERE id=".db_escape($selected_id);
 
-	db_query($sql, "could not delete quick entry $selected_id");
+	return db_query($sql, "could not delete quick entry $selected_id");
 }
 
 /** Create a template line while its native Dimension defaults are locked. */
@@ -204,6 +212,12 @@ function has_quick_entry_lines($qid) {
 
 	$result = db_query($sql, 'could not retreive quick entries');
 	return db_num_rows($result) > 0;
+}
+
+/** Check a line's parent while the editor holds the header and line locks. */
+function quick_entry_owns_line($entry_id, $line_id) {
+	$line = get_quick_entry_line($line_id);
+	return $line && (int)$line['qid'] === (int)$entry_id;
 }
 
 function get_quick_entry_line($selected_id) {

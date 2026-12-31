@@ -405,6 +405,9 @@ function add_purch_agreement($agreement_type, $supplier_id, $date_start, $date_e
 		'custom_data'=>encode_purchasing_custom_data($hook_data['custom_data']));
 	$next['currency'] = $hook_data['currency'];
 	return purch_agreement_dimension_write('purch_agreements', null, $next, function($admitted) use ($hook_data, $classification_intents) {
+		require_once $GLOBALS['path_to_root'].'/admin/db/payment_terms_entity.inc';
+		if (!payment_terms_entity::lockReference($hook_data['payment_terms']))
+			return false;
 		if (!purchase_agreement_rfq_exists($hook_data['rfq_id'], true))
 			return false;
 		$sql = "INSERT INTO " . TB_PREF . "purch_agreements (
@@ -541,6 +544,9 @@ function update_purch_agreement($agreement_id, $agreement_type, $supplier_id, $d
 		'custom_data'=>encode_purchasing_custom_data($hook_data['custom_data']));
 	$next['currency'] = $hook_data['currency'];
 	return purch_agreement_dimension_write('purch_agreements', $agreement_id, $next, function($admitted) use ($hook_data, $agreement_id, $classification_intents) {
+		require_once $GLOBALS['path_to_root'].'/admin/db/payment_terms_entity.inc';
+		if (!payment_terms_entity::lockReference($hook_data['payment_terms']))
+			return false;
 		if (!purchase_agreement_rfq_exists($hook_data['rfq_id'], true))
 			return false;
 		$sql = "UPDATE " . TB_PREF . "purch_agreements SET

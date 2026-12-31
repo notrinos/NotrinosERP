@@ -80,14 +80,15 @@ if (isset($_POST['action_batch_eval'])) {
 // ============================================================================
 if (isset($_POST['action_credit_review'])) {
     $debtor_no  = (int) get_post('review_debtor_no');
-    $new_limit  = input_num('review_new_limit', 0);
+    $new_limit  = \Notrinos\Core\UserAmount::parse(get_post('review_new_limit'));
     $new_status = (int) get_post('review_new_status');
     $risk_score = get_post('review_risk_score', 'medium');
     $notes      = trim(get_post('review_notes', ''));
     if (!$debtor_no) {
         display_error(_('Please select a customer for the credit review.'));
-    } elseif ($new_limit < 0) {
+    } elseif ($new_limit === false || $new_limit < 0) {
         display_error(_('New credit limit must be zero or greater.'));
+        set_focus('review_new_limit');
     } else {
         add_credit_review($debtor_no, (int)$_SESSION['wa_current_user']->user, $new_limit, $new_status, $risk_score, $notes);
         display_notification(_('Credit review has been recorded and customer limits updated.'));

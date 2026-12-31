@@ -11,6 +11,7 @@
 ***********************************************************************/
 
 require_once __DIR__ . '/sales_tracking_custody_db.inc';
+require_once __DIR__.'/../../../includes/agreement_rules.inc';
 
 /**
  * Add a new sales pricelist.
@@ -71,7 +72,9 @@ function add_sales_pricelist($name, $currency = '', $date_start = null, $date_en
 		)";
 
 	// A fresh reference must be open on its axis; a refusal unwinds this whole transaction.
-	$pricelist_id = sales_dimension_custody_write('sales_pricelists', null, array('custom_data' => $custom_json), function() use ($sql) {
+	$pricelist_id = sales_dimension_custody_write('sales_pricelists', null, array('custom_data' => $custom_json), function() use ($sql, $currency) {
+		if (!offer_currency_is_valid($currency, null, true))
+			return false;
 		return db_query($sql, 'Sales pricelist cannot be added') ? db_insert_id() : false;
 	});
 	if (!$pricelist_id) {
@@ -127,7 +130,9 @@ function update_sales_pricelist($id, $update_data) {
 
 	$sql = "UPDATE ".TB_PREF."sales_pricelists SET ".implode(", ", $set_clause)." WHERE id = ".db_escape($id);
 	// Updates that omit custom_data must leave the retained bytes untouched.
-	if (!sales_dimension_custody_write('sales_pricelists', $id, $next, function() use ($sql) {
+	if (!sales_dimension_custody_write('sales_pricelists', $id, $next, function() use ($sql, $update_data) {
+		if (!offer_currency_is_valid($update_data['currency'] ?? '', null, true))
+			return false;
 		return db_query($sql, 'Sales pricelist cannot be updated') ? true : false;
 	})) {
 		cancel_transaction();

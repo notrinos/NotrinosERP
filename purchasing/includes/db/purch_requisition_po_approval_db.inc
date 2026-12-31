@@ -142,7 +142,7 @@ function prepare_requisition_purchase_order($id, $supplier_id, $line_ids = array
   $units = $line['unit_of_measure'] !== '' ? $line['unit_of_measure'] : $line['stock_units'];
   $cart->add_to_order(count($cart->line_items), $line['stock_id'], $quantity, $description, $price, $units, $cart->due_date, 0, 0);
   $item = $cart->line_items[count($cart->line_items)-1];
-  $item->item_description = !$line['stock_editable'] && $line['supplier_description'] !== null && $line['supplier_description'] !== '' ? $line['supplier_description'] : $description;
+  $item->item_description = !$line['stock_editable'] && $line['supplier_description'] !== null && $line['supplier_description'] !== '' ? htmlspecialchars((string)$line['supplier_description'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', false) : $description;
   $item->descr_editable = $line['stock_editable']; $item->units = $units; $item->tax_type = $line['stock_tax']; $item->tax_type_name = $line['stock_tax_name'];
   $classification_lines[(int)$line['id']] = count($cart->line_items) - 1;
  }

@@ -28,6 +28,14 @@ require_once __DIR__ . '/sales_tracking_custody_db.inc';
 function add_discount_program($name, $program_type, $date_start, $date_end,
 	$min_order_amount, $min_quantity, $reward_type, $reward_value, $options = array()) {
 
+	foreach (array('usage_limit', 'per_customer_limit', 'priority') as $field) {
+		if (!isset($options[$field]))
+			continue;
+		$value = $options[$field];
+		if (!is_numeric($value) || $value != (int)$value || $value > 2147483647
+			|| $value < ($field === 'priority' ? -2147483648 : 0))
+			return false;
+	}
 	$date_start_sql = (!empty($date_start)) ? "'".date2sql($date_start)."'" : 'NULL';
 	$date_end_sql   = (!empty($date_end))   ? "'".date2sql($date_end)."'"   : 'NULL';
 
@@ -90,6 +98,14 @@ function add_discount_program($name, $program_type, $date_start, $date_end,
  * @return bool True on success
  */
 function update_discount_program($id, $update_data) {
+	foreach (array('usage_limit', 'per_customer_limit', 'priority') as $field) {
+		if (!isset($update_data[$field]))
+			continue;
+		$value = $update_data[$field];
+		if (!is_numeric($value) || $value != (int)$value || $value > 2147483647
+			|| $value < ($field === 'priority' ? -2147483648 : 0))
+			return false;
+	}
 	$allowed_string = array('name','program_type','status','applicable_items',
 		'applicable_categories','applicable_customers','applicable_sales_types',
 		'reward_type','reward_product_id','custom_data');
@@ -262,6 +278,9 @@ function get_applicable_programs($debtor_no, $sales_type, $date, $order_amount, 
 function generate_coupons($program_id, $count, $prefix = '', $debtor_no = 0,
 	$valid_from = '', $valid_until = '', $usage_limit = 1) {
 
+	foreach (array($count, $usage_limit) as $number)
+		if (!is_numeric($number) || $number < 1 || $number > 2147483647 || (int)$number != $number)
+			return 0;
 	$created = 0;
 	if (!begin_transaction())
 		return 0;
@@ -272,8 +291,10 @@ function generate_coupons($program_id, $count, $prefix = '', $debtor_no = 0,
 		$code = strtoupper($prefix . substr(md5(uniqid(mt_rand(), true)), 0, 8));
 		// Ensure uniqueness
 		$check = db_query("SELECT id FROM ".TB_PREF."sales_coupons WHERE code = ".db_escape($code));
-		if (db_num_rows($check) > 0)
-			continue;
+		if (db_num_rows($check) > 0) {
+			cancel_transaction();
+			return 0;
+		}
 
 		$sql = "INSERT INTO ".TB_PREF."sales_coupons
 			(code, program_id, debtor_no, valid_from, valid_until, usage_limit, is_active)

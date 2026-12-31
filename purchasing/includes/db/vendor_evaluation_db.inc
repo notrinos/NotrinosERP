@@ -1431,6 +1431,16 @@ function get_vendors_due_evaluation($days_ahead = 30)
 }
 
 /**
+ * Move from the first of the month so short months never overflow into the next one.
+ */
+function supplier_review_date($evaluation_date, $months)
+{
+	$start = new DateTimeImmutable($evaluation_date);
+	$target = $start->modify('first day of this month')->modify('+'.(int)$months.' months');
+	return $target->format('Y-m-').sprintf('%02d', min((int)$start->format('j'), (int)$target->format('t')));
+}
+
+/**
  * Update supplier operational metrics and score fields.
  *
  * @param int    $supplier_id
@@ -1468,7 +1478,7 @@ function update_supplier_vendor_metrics($supplier_id, $metrics, $score_overrides
 	if ($evaluation_date !== '') {
 		$next_evaluation_date = $evaluation_date;
 		if (!empty($supplier['evaluation_frequency_months']))
-			$next_evaluation_date = date('Y-m-d', strtotime('+' . (int)$supplier['evaluation_frequency_months'] . ' months', strtotime($evaluation_date)));
+			$next_evaluation_date = supplier_review_date($evaluation_date, $supplier['evaluation_frequency_months']);
 
 		$updates[] = "last_evaluation_date = " . db_escape($evaluation_date);
 		$updates[] = "next_evaluation_date = " . db_escape($next_evaluation_date);

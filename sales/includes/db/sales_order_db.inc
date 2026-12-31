@@ -27,6 +27,9 @@ function add_sales_order(&$order, $direct_parent=false) {
 
 	begin_transaction();
 	hook_db_prewrite($order, $order->trans_type);
+	require_once $GLOBALS['path_to_root'].'/admin/db/payment_terms_entity.inc';
+	if (!payment_terms_entity::lockReference($order->payment ?? null))
+		dimension_financial_reference_failure();
     $next=$order->trans_type==ST_SALESORDER?get_next_sales_order_approval_number():get_next_trans_no($order->trans_type);
     if(!$next)dimension_financial_reference_failure();
     $order_no = $inheritance && $inheritance['reserved_number'] ? $inheritance['reserved_number'] : $next;
@@ -203,6 +206,9 @@ function update_sales_order($order) {
 
 	begin_transaction();
 	hook_db_prewrite($order, $order->trans_type);
+	require_once $GLOBALS['path_to_root'].'/admin/db/payment_terms_entity.inc';
+	if (!payment_terms_entity::lockReference($order->payment ?? null))
+		dimension_financial_reference_failure();
 
 	if ($order->trans_type == ST_SALESORDER)
 		$allocs = get_payments_for($order_no, $order->trans_type, $order->customer_id);

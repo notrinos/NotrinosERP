@@ -127,6 +127,9 @@ function validate_adjustment_tracking_input($items, $location, &$error_message) 
 						return false;
 					}
 				} else {
+					if ($serial)
+						$serial = db_fetch(db_query("SELECT status, loc_code FROM ".TB_PREF."serial_numbers
+							WHERE inactive=0 AND id=".(int)$serial['id']." FOR UPDATE"));
 					if (!$serial || !in_array($serial['status'], array('available', 'quarantine')) || $serial['loc_code'] !== $location) {
 						$error_message = sprintf(_('Serial %s is not available at location %s for item %s.'), $serial_no, $location, $stock_id);
 						return false;
@@ -193,7 +196,8 @@ function validate_adjustment_tracking_input($items, $location, &$error_message) 
 					}
 					$seen_batches[$batch_id] = true;
 
-					$batch = get_stock_batch($batch_id);
+					$batch = db_fetch(db_query("SELECT stock_id FROM ".TB_PREF."stock_batches
+						WHERE inactive=0 AND status<>'voided' AND id=".(int)$batch_id." FOR UPDATE"));
 					if (!$batch || $batch['stock_id'] !== $stock_id) {
 						$error_message = sprintf(_('Batch id %d is invalid for item %s.'), $batch_id, $stock_id);
 						return false;
@@ -249,6 +253,18 @@ function add_stock_adjustment($items, $location, $date_, $reference, $memo_, $cl
 		cancel_transaction();
 		display_error($refusal);
 		return 0;
+	}
+
+	// A receipt can be voided between page validation and posting.
+	foreach (array_keys($_POST) as $field) {
+		if (str_starts_with((string)$field, 'adj_scrap_')) {
+			if (!validate_adjustment_tracking_input($items, $location, $refusal)) {
+				cancel_transaction();
+				display_error($refusal);
+				return 0;
+			}
+			break;
+		}
 	}
 
 	$adj_id = get_next_trans_no(ST_INVADJUST);

@@ -39,12 +39,25 @@ class item_units_entity extends Entity {
 	 * @return bool
 	 */
 	public static function upsert($key, $data) {
-		$e = new static();
-		if ($key !== '' && $key !== null && $e->get($key)) {
-			return $e->update($key, $data);
-		} else {
-			return $e->insert($data);
+		$editing = $key !== '' && $key !== null;
+		if (!begin_transaction())
+			return false;
+		$unit = new static();
+		// Compare both unique keys using the database collation.
+		$sql = 'SELECT abbr FROM '.TB_PREF.'item_units WHERE (abbr='.db_escape($data['abbr'])
+			.' OR name='.db_escape($data['name']).')';
+		if ($editing)
+			$sql .= ' AND abbr<>'.db_escape($key);
+		$conflict = db_query($sql.' FOR UPDATE');
+		if (!$conflict || db_num_rows($conflict) || ($editing && !$unit->get($key))) {
+			cancel_transaction();
+			return false;
 		}
+		$saved = $editing ? $unit->update($key, $data) : $unit->insert($data);
+		if ($saved && commit_transaction())
+			return true;
+		cancel_transaction();
+		return false;
 	}
 
 	/**

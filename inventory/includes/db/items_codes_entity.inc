@@ -32,6 +32,22 @@ class item_codes_entity extends Entity {
 		);
 	}
 
+	/** Reject nonpositive or nonnumeric quantities before the catalog write. */
+	private static function validQuantity($data) {
+		return !array_key_exists('quantity', $data) || (is_numeric($data['quantity'])
+			&& is_finite((float)$data['quantity']) && (float)$data['quantity'] > 0);
+	}
+
+	/** Validate the normalized quantity supplied by native and import callers. */
+	public function insert($data) {
+		return self::validQuantity($data) && parent::insert($data);
+	}
+
+	/** A partial maintenance write may omit quantity. */
+	public function update($key, $data) {
+		return self::validQuantity($data) && parent::update($key, $data);
+	}
+
 	/**
 	 * Update an item code.
 	 *

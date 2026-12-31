@@ -17,7 +17,7 @@
  * ::all() returns a plain PHP array (foreach-ready).
  * ::all_db_resource() returns a DB resource for streaming/backward-compat with while(db_fetch()).
  */
-include_once($path_to_root . '/includes/db/class.entity.inc');
+include_once(__DIR__.'/../../includes/db/class.entity.inc');
 
 class payment_terms_entity extends Entity {
 	function __construct() {
@@ -26,6 +26,38 @@ class payment_terms_entity extends Entity {
 			array('terms', 'days_before_due', 'day_in_following_month', 'terms_indicator', 'inactive'),
 			'terms_indicator'
 		);
+	}
+
+	/** Lock a selected term inside the caller's transaction. Zero means no default. */
+	public static function lockReference($key) {
+		if (empty($key))
+			return true;
+		$result = db_query('SELECT terms_indicator FROM '.TB_PREF.'payment_terms WHERE terms_indicator='
+			.db_escape($key).' FOR UPDATE');
+		return $result && db_num_rows($result) === 1;
+	}
+
+	/** Preserve term definitions used by accounts, saved documents and defaults. */
+	public static function remove($key) {
+		if (!begin_transaction())
+			return false;
+		if (!$key || !self::lockReference($key)) {
+			cancel_transaction();
+			return false;
+		}
+		foreach (array('debtors_master', 'suppliers', 'sales_orders', 'debtor_trans', 'sales_agreements',
+			'purch_agreements', 'sales_quotation_templates', 'purch_order_templates') as $table) {
+			$field = str_ends_with($table, '_templates') ? 'default_payment_terms' : 'payment_terms';
+			$used = db_query('SELECT 1 FROM '.TB_PREF.$table.' WHERE '.$field.'='.db_escape($key).' LIMIT 1 FOR UPDATE');
+			if (!$used || db_num_rows($used)) {
+				cancel_transaction();
+				return false;
+			}
+		}
+		if (parent::remove($key) && commit_transaction())
+			return true;
+		cancel_transaction();
+		return false;
 	}
 
 	/**

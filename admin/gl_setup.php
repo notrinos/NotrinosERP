@@ -29,31 +29,23 @@ include_once($path_to_root.'/admin/db/company_db.inc');
 //-------------------------------------------------------------------------------------------------
 
 function can_process() {
-	if (!check_num('past_due_days', 0, 100)){
-		display_error(_('The past due days interval allowance must be between 0 and 100.'));
-		set_focus('past_due_days');
+	$limits = array('past_due_days' => 100, 'default_quote_valid_days' => 32767,
+		'default_delivery_required' => 32767, 'default_receival_required' => 32767,
+		'default_workorder_required' => 2147483647, 'default_dim_required' => 2147483647);
+	foreach ($limits as $field => $maximum) {
+		$value = get_post($field);
+		if (!is_string($value) || !preg_match('/^[0-9]+$/D', $value) || $value > $maximum) {
+			display_error(sprintf(_('Enter a whole number of days from 0 to %d.'), $maximum));
+			set_focus($field);
+			return false;
+		}
+	}
+	$credit = \Notrinos\Core\UserAmount::parse(get_post('default_credit_limit'));
+	if ($credit === false || $credit < 0) {
+		display_error(_('Enter a valid nonnegative default credit limit.'));
+		set_focus('default_credit_limit');
 		return false;
 	}
-	if (!check_num('default_quote_valid_days', 0)) {
-		display_error(_('Quote Valid Days is not valid number.'));
-		set_focus('default_quote_valid_days');
-		return false;
-	}
-	if (!check_num('default_delivery_required', 0)) {
-		display_error(_('Delivery Required By is not valid number.'));
-		set_focus('default_delivery_required');
-		return false;
-	}
-	if (!check_num('default_receival_required', 0)) {
-		display_error(_('Receival Required By is not valid number.'));
-		set_focus('default_receival_required');
-		return false;
-	}
-	if (!check_num('default_workorder_required', 0)) {
-		display_error(_('Work Order Required By After is not valid number.'));
-		set_focus('default_workorder_required');
-		return false;
-	}	
 	if (!check_num('po_over_receive', 0, 100)) {
 		display_error(_('The delivery over-receive allowance must be between 0 and 100.'));
 		set_focus('po_over_receive');
@@ -62,11 +54,6 @@ function can_process() {
 	if (!check_num('po_over_charge', 0, 100)) {
 		display_error(_('The invoice over-charge allowance must be between 0 and 100.'));
 		set_focus('po_over_charge');
-		return false;
-	}
-	if (!check_num('past_due_days', 0, 100)) {
-		display_error(_('The past due days interval allowance must be between 0 and 100.'));
-		set_focus('past_due_days');
 		return false;
 	}
 	$grn_act = get_company_pref('grn_clearing_act');
@@ -94,18 +81,35 @@ function can_process() {
 
 //-------------------------------------------------------------------------------------------------
 
-if (isset($_POST['submit']) && can_process()) {
-	update_company_prefs(get_post( array('retained_earnings_act', 'profit_loss_year_act', 'debtors_act', 'pyt_discount_act',
+// Read exactly the preferences this form can replace, including optional accounts.
+$gl_fields = array('retained_earnings_act', 'profit_loss_year_act', 'debtors_act', 'pyt_discount_act',
 		'creditors_act', 'freight_act', 'deferred_income_act', 'exchange_diff_act', 'bank_charge_act', 'default_sales_act', 'default_sales_discount_act',
 		'default_prompt_payment_act', 'default_inventory_act', 'default_cogs_act', 'depreciation_period', 'default_loss_on_asset_disposal_act',
 		'default_adj_act', 'default_inv_sales_act', 'default_wip_act', 'legal_text', 'past_due_days', 'default_workorder_required',
 		'default_dim_required', 'default_receival_required', 'default_delivery_required', 'default_quote_valid_days', 'grn_clearing_act',
 		'tax_algorithm', 'no_zero_lines_amount', 'show_po_item_codes', 'accounts_alpha', 'loc_notification', 'print_invoice_no',
 		'allow_negative_prices', 'print_item_images_on_quote', 'allow_negative_stock'=> 0, 'accumulate_shipping'=> 0, 'po_over_receive' => 0.0,
-		'po_over_charge' => 0.0, 'default_credit_limit'=>0.0)));
-	\Notrinos\Accounting\AccountingMethods::save(\Notrinos\Accounting\AccountingMethods::read($_POST));
+		'po_over_charge' => 0.0, 'default_credit_limit'=>0.0);
+$names = array_merge(array_keys(get_post($gl_fields)), array_keys(\Notrinos\Accounting\AccountingMethods::read([])));
 
-	display_notification(_('The general GL setup has been updated.'));
+if (isset($_POST['submit']) && can_process()) {
+	if (!begin_transaction())
+		display_error(_('Cannot start the settings update.'));
+	else {
+		$current = gl_setup_values($names, true);
+		$revision = get_post('edit_revision');
+		if (!is_string($revision) || !hash_equals(\Notrinos\Core\MaintenanceRevision::token('sys_prefs', $current), $revision)) {
+			cancel_transaction();
+			display_error(_('The GL settings have changed. Review the current values before saving.'));
+		} elseif (update_company_prefs(get_post($gl_fields))
+			&& \Notrinos\Accounting\AccountingMethods::save(\Notrinos\Accounting\AccountingMethods::read($_POST))
+			&& commit_transaction())
+			display_notification(_('The general GL setup has been updated.'));
+		else {
+			cancel_transaction();
+			display_error(_('The GL settings could not be saved.'));
+		}
+	}
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -116,7 +120,9 @@ start_outer_table(TABLESTYLE2);
 
 table_section(1);
 
-$myrow = get_company_prefs();
+$myrow = gl_setup_values($names);
+\Notrinos\Core\MaintenanceRevision::editor('sys_prefs', $myrow);
+$_SESSION['SysPrefs']->prefs = $myrow + array_diff_key(get_company_prefs(), array_flip($names));
 
 $_POST['retained_earnings_act']  = $myrow['retained_earnings_act'];
 $_POST['profit_loss_year_act']  = $myrow['profit_loss_year_act'];
@@ -171,7 +177,7 @@ $_POST['depreciation_period'] = $myrow['depreciation_period'];
 
 table_section_title(_('General GL'));
 
-text_row(_('Past Due Days Interval:'), 'past_due_days', $_POST['past_due_days'], 6, 6, '', '', _('days'));
+text_row(_('Past Due Days Interval:'), 'past_due_days', $_POST['past_due_days'], 6, 20, '', '', _('days'));
 accounts_type_list_row(_('Accounts Type:'), 'accounts_alpha', $_POST['accounts_alpha']); 
 gl_all_accounts_list_row(_('Retained Earnings:'), 'retained_earnings_act', $_POST['retained_earnings_act']);
 gl_all_accounts_list_row(_('Profit/Loss Year:'), 'profit_loss_year_act', $_POST['profit_loss_year_act']);
@@ -183,7 +189,7 @@ tax_algorithm_list_row(_('Tax Algorithm:'), 'tax_algorithm', $_POST['tax_algorit
 
 table_section_title(_('Tracking Defaults'));
 
-text_row(_('Tracking Value Required By After:'), 'default_dim_required', $_POST['default_dim_required'], 6, 6, '', '', _('days'));
+text_row(_('Tracking Value Required By After:'), 'default_dim_required', $_POST['default_dim_required'], 6, 20, '', '', _('days'));
 
 
 table_section_title(_('Customers and Sales'));
@@ -202,8 +208,8 @@ gl_all_accounts_list_row(_('Receivable Account:'), 'debtors_act');
 gl_all_accounts_list_row(_('Sales Account:'), 'default_sales_act', null, false, false, true);
 gl_all_accounts_list_row(_('Sales Discount Account:'), 'default_sales_discount_act');
 gl_all_accounts_list_row(_('Prompt Payment Discount Account:'), 'default_prompt_payment_act');
-text_row(_('Quote Valid Days:'), 'default_quote_valid_days', $_POST['default_quote_valid_days'], 6, 6, '', '', _('days'));
-text_row(_('Delivery Required By:'), 'default_delivery_required', $_POST['default_delivery_required'], 6, 6, '', '', _('days'));
+text_row(_('Quote Valid Days:'), 'default_quote_valid_days', $_POST['default_quote_valid_days'], 6, 20, '', '', _('days'));
+text_row(_('Delivery Required By:'), 'default_delivery_required', $_POST['default_delivery_required'], 6, 20, '', '', _('days'));
 
 table_section(2);
 
@@ -215,7 +221,7 @@ percent_row(_('Invoice Over-Charge Allowance:'), 'po_over_charge');
 gl_all_accounts_list_row(_('Payable Account:'), 'creditors_act', $_POST['creditors_act']);
 gl_all_accounts_list_row(_('Purchase Discount Account:'), 'pyt_discount_act', $_POST['pyt_discount_act']);
 gl_all_accounts_list_row(_('GRN Clearing Account:'), 'grn_clearing_act', get_post('grn_clearing_act'), true, false, _('No postings on GRN'));
-text_row(_('Receival Required By:'), 'default_receival_required', $_POST['default_receival_required'], 6, 6, '', '', _('days'));
+text_row(_('Receival Required By:'), 'default_receival_required', $_POST['default_receival_required'], 6, 20, '', '', _('days'));
 check_row(_('Show PO item codes:'), 'show_po_item_codes', null);
 
 table_section_title(_('Inventory'));
@@ -246,7 +252,7 @@ array_selector_row (_('Depreciation Period:'), 'depreciation_period', $_POST['de
 
 table_section_title(_('Manufacturing Defaults'));
 
-text_row(_('Work Order Required By After:'), 'default_workorder_required', $_POST['default_workorder_required'], 6, 6, '', '', _('days'));
+text_row(_('Work Order Required By After:'), 'default_workorder_required', $_POST['default_workorder_required'], 6, 20, '', '', _('days'));
 
 end_outer_table(1);
 

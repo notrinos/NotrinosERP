@@ -37,13 +37,13 @@ include_once($path_to_root . '/inventory/includes/db/warranty_provision_db.inc')
 if (isset($_POST['save'])) {
 	$provision_account = get_post('warranty_provision_account', '');
 	$expense_account = get_post('warranty_expense_account', '');
-	$rate = input_num('warranty_provision_rate', 5.0);
+	$rate = \Notrinos\Core\UserAmount::parse(get_post('warranty_provision_rate'));
 	$enabled = check_value('warranty_provision_enabled') ? 1 : 0;
 	$input_error = 0;
 
 	// Validate: rate must be non-negative
-	if ($rate < 0) {
-		display_error(_('Warranty provision rate cannot be negative.'));
+	if ($rate === false || $rate < 0) {
+		display_error(_('Enter a valid warranty provision rate of zero or more.'));
 		set_focus('warranty_provision_rate');
 		$input_error = 1;
 	}
@@ -55,24 +55,32 @@ if (isset($_POST['save'])) {
 		$input_error = 1;
 	}
 
-	if (!$input_error) {
-		set_company_pref('warranty_provision_account', 'tracking', 'VARCHAR', 15, $provision_account);
-		set_company_pref('warranty_expense_account', 'tracking', 'VARCHAR', 15, $expense_account);
-		set_company_pref('warranty_provision_rate', 'tracking', 'REAL', 8, $rate);
-		set_company_pref('warranty_provision_enabled', 'tracking', 'TINYINT', 1, $enabled);
-		display_notification(_('Warranty provision settings have been updated.'));
+	if (!$input_error && begin_warranty_settings_change()) {
+		if (set_company_pref('warranty_provision_account', 'tracking', 'VARCHAR', 15, $provision_account)
+			&& set_company_pref('warranty_expense_account', 'tracking', 'VARCHAR', 15, $expense_account)
+			&& set_company_pref('warranty_provision_rate', 'tracking', 'REAL', 8, $rate)
+			&& set_company_pref('warranty_provision_enabled', 'tracking', 'TINYINT', 1, $enabled)
+			&& commit_transaction()) {
+			display_notification(_('Warranty provision settings have been updated.'));
+		} else {
+			cancel_transaction();
+			display_error(_('Warranty provision settings could not be saved.'));
+		}
 	}
+	$Ajax->activate('_page_body');
 }
 
 //----------------------------------------------------------------------
 // Load current settings
 //----------------------------------------------------------------------
+$SysPrefs->refresh();
 $config = get_warranty_provision_config();
 
 //----------------------------------------------------------------------
 // Form
 //----------------------------------------------------------------------
 start_form();
+hidden('warranty_revision', warranty_settings_revision(get_company_prefs()));
 
 start_outer_table(TABLESTYLE2);
 
@@ -87,8 +95,9 @@ gl_all_accounts_list_row(_('Warranty Provision Account (Liability):'), 'warranty
 gl_all_accounts_list_row(_('Warranty Expense Account (P&&L):'), 'warranty_expense_account',
 	$config['expense_account'], true, false, _('Select an expense account for warranty costs'));
 
-small_amount_row(_('Default Provision Rate (%):'), 'warranty_provision_rate',
-	$config['rate'], null, _('Percentage of item cost to accrue as warranty provision'));
+text_row(_('Default Provision Rate (%):'), 'warranty_provision_rate',
+	str_replace('.', $SysPrefs->decseps[user_dec_sep()], (string)$config['rate']), 12, 40,
+	_('Percentage of item cost to accrue as warranty provision'));
 
 table_section(2);
 table_section_title(_('How It Works'));

@@ -15,14 +15,6 @@ $js = user_use_date_picker() ? get_js_date_picker() : '';
 page(_($help_context = 'Leave Policies'), false, false, '', $js);
 simple_page_mode(false);
 
-function lve1_ui_optional_int($name)
-{
-    if (!isset($_POST[$name]) || trim((string)$_POST[$name]) === '')
-        return null;
-    $value = (int)$_POST[$name];
-    return $value > 0 ? $value : null;
-}
-
 function lve1_ui_optional_text($name)
 {
     if (!isset($_POST[$name]))
@@ -33,12 +25,12 @@ function lve1_ui_optional_text($name)
 
 if ($Mode === 'ADD_ITEM') {
     $error = null;
-    $legal_entity_id = (int)($_POST['legal_entity_id'] ?? 0);
+    $legal_entity_id = $_POST['legal_entity_id'] ?? '';
     $policy_code = trim((string)($_POST['policy_code'] ?? ''));
 
     // Predecessor identity is derived from governed state, never caller-selected.
     $predecessor = null;
-    if ($legal_entity_id > 0 && $policy_code !== '') {
+    if (leave_policy_integer_valid('legal_entity_id', $legal_entity_id) && $policy_code !== '') {
         $predecessor = hrm_leave_latest_policy_version_id($legal_entity_id, $policy_code);
     }
 
@@ -46,25 +38,25 @@ if ($Mode === 'ADD_ITEM') {
         'legal_entity_id' => $legal_entity_id,
         'policy_code' => $policy_code,
         'version_token' => trim((string)($_POST['version_token'] ?? '')),
-        'leave_id' => (int)($_POST['leave_id'] ?? 0),
+        'leave_id' => $_POST['leave_id'] ?? '',
         'source_kind' => (string)($_POST['source_kind'] ?? ''),
         'source_ref' => trim((string)($_POST['source_ref'] ?? '')),
         'source_evidence_sha256' => strtolower(trim((string)($_POST['source_evidence_sha256'] ?? ''))),
-        'employment_type' => lve1_ui_optional_int('employment_type'),
-        'grade_id' => lve1_ui_optional_int('grade_id'),
-        'assignment_id' => lve1_ui_optional_int('assignment_id'),
-        'work_location_id' => lve1_ui_optional_int('work_location_id'),
+        'employment_type' => lve1_ui_optional_text('employment_type'),
+        'grade_id' => lve1_ui_optional_text('grade_id'),
+        'assignment_id' => lve1_ui_optional_text('assignment_id'),
+        'work_location_id' => lve1_ui_optional_text('work_location_id'),
         'effective_from' => (isset($_POST['effective_from']) && is_date($_POST['effective_from'])) ? date2sql($_POST['effective_from']) : '',
         'effective_to' => (!isset($_POST['effective_to']) || trim((string)$_POST['effective_to']) === '') ? null : (is_date($_POST['effective_to']) ? date2sql($_POST['effective_to']) : 'invalid'),
-        'priority_rank' => (int)($_POST['priority_rank'] ?? 0),
+        'priority_rank' => $_POST['priority_rank'] ?? '',
         'unit_code' => (string)($_POST['unit_code'] ?? ''),
         'cycle_basis' => (string)($_POST['cycle_basis'] ?? ''),
         'entitlement_mode' => (string)($_POST['entitlement_mode'] ?? ''),
         'entitlement_units' => trim((string)($_POST['entitlement_units'] ?? '')),
         'accrual_period' => lve1_ui_optional_text('accrual_period'),
-        'waiting_days' => (int)($_POST['waiting_days'] ?? 0),
+        'waiting_days' => $_POST['waiting_days'] ?? '',
         'proration_mode' => (string)($_POST['proration_mode'] ?? ''),
-        'reference_cycle_minutes' => lve1_ui_optional_int('reference_cycle_minutes'),
+        'reference_cycle_minutes' => lve1_ui_optional_text('reference_cycle_minutes'),
         'carryover_enabled' => check_value('carryover_enabled') ? 1 : 0,
         'carryover_cap_units' => lve1_ui_optional_text('carryover_cap_units'),
         'expiry_days' => lve1_ui_optional_text('expiry_days'),
@@ -73,13 +65,18 @@ if ($Mode === 'ADD_ITEM') {
         'donation_allowed' => check_value('donation_allowed') ? 1 : 0,
         'cashout_allowed' => check_value('cashout_allowed') ? 1 : 0,
         'min_request_units' => lve1_ui_optional_text('min_request_units'),
-        'rounding_scale' => (int)($_POST['rounding_scale'] ?? 2),
+        'rounding_scale' => $_POST['rounding_scale'] ?? '',
         'predecessor_policy_version_id' => $predecessor,
     );
 
     $result = hrm_lve_001_create_policy($payload, $error);
     if ($result === false) {
-        display_error(_('Leave policy was not created: ') . $error);
+        if (str_starts_with((string)$error, 'policy_integer_invalid:')) {
+            $field = substr($error, strlen('policy_integer_invalid:'));
+            display_error(sprintf(_('Enter a valid whole number for %s.'), str_replace('_', ' ', $field)));
+            set_focus($field);
+        } else
+            display_error(_('Leave policy was not created: ') . $error);
     } else {
         display_notification(_('Leave policy version created. Its fingerprint (SHA-256): ') . $result['policy_sha256']);
         $Mode = 'RESET';

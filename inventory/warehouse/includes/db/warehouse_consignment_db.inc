@@ -905,8 +905,7 @@ function delete_vmi_level($vmi_id)
 {
 	$sql = "DELETE FROM " . TB_PREF . "wh_vmi_levels
 		WHERE id = " . db_escape($vmi_id);
-	db_query($sql, 'Could not delete VMI level');
-	return true;
+	return db_query($sql, 'Could not delete VMI level') && db_num_affected_rows() == 1;
 }
 
 /**

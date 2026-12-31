@@ -58,8 +58,19 @@ function add_exchange_rate($curr_code, $date_, $buy_rate, $sell_rate) {
 	if (is_company_currency($curr_code))
 		display_db_error('Exchange rates cannot be set for company currency', '', true);
 		
+	global $path_to_root;
+	require_once $path_to_root.'/includes/agreement_rules.inc';
+	if (!begin_transaction())
+		return false;
+	if (!offer_currency_is_valid($curr_code, null, true)) {
+		cancel_transaction();
+		return false;
+	}
 	$sql = "INSERT INTO ".TB_PREF."exchange_rates (curr_code, date_, rate_buy, rate_sell) VALUES (".db_escape($curr_code).", '".date2sql($date_)."', ".db_escape($buy_rate).", ".db_escape($sell_rate).")";
-	db_query($sql, 'could not add exchange rate for '.$curr_code);
+	if (db_query($sql, 'could not add exchange rate for '.$curr_code) && commit_transaction())
+		return true;
+	cancel_transaction();
+	return false;
 }
 
 function add_new_exchange_rate($curr_code, $date_, $ex_rate) {

@@ -89,7 +89,7 @@ function prepare_rfq_purchase_order($rfq_id, $vendor_id, $line_ids = array(), $o
 		$item = $cart->line_items[count($cart->line_items)-1];
 		$item->item_description = $description; $item->descr_editable = $line['stock_editable']; $item->units = $units;
 		$item->tax_type = $line['stock_tax']; $item->tax_type_name = $line['stock_tax_name'];
-		if (!$item->descr_editable && $line['supplier_description'] !== null && $line['supplier_description'] !== '') $item->item_description = $line['supplier_description'];
+		if (!$item->descr_editable && $line['supplier_description'] !== null && $line['supplier_description'] !== '') $item->item_description = htmlspecialchars((string)$line['supplier_description'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', false);
 		$used[] = $id;
 		$classification_lines[$id] = count($cart->line_items) - 1;
 	}

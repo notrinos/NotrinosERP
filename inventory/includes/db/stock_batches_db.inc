@@ -55,6 +55,8 @@ function get_batch_statuses() {
  * @return string Translated label
  */
 function get_batch_status_label($status) {
+	if ($status === 'voided')
+		return _('Voided');
 	$statuses = get_batch_statuses();
 	return isset($statuses[$status]) ? $statuses[$status] : $status;
 }
@@ -298,7 +300,9 @@ function update_stock_batch($id, $batch_no, $status = null,
 			$current = db_fetch_assoc(db_query("SELECT status FROM ".TB_PREF."stock_batches WHERE id=".(int)$id, 'could not read batch status'));
 			if ($status === 'active')
 				require_once $GLOBALS['path_to_root'].'/inventory/includes/db/serial_batch_db.inc';
-			if ($current && $current['status'] !== $status && ($current['status'] === 'recalled'
+			if (!$current || $current['status'] === 'voided')
+				return false;
+			if ($current['status'] !== $status && ($current['status'] === 'recalled'
 				|| ($status === 'active' && (tracking_has_open_recall(null, $id) || recall_release_not_passed(null, $id)))))
 				return false;
 		}

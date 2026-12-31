@@ -12,10 +12,21 @@
 
 require_once __DIR__.'/../../../includes/tracking/tracking_composite_metadata_writer.inc';
 
+/**
+ * SQL-quote the 50-character value, without storing the form's expanded HTML entities.
+ * BUY supplies plain CSV text. Older purchasing rows may already contain entities.
+ */
+function supplier_description_sql($description, $from_form = true) {
+	$value = $from_form ? htmlspecialchars_decode((string)$description, ENT_QUOTES) : (string)$description;
+	if (!$from_form && mb_strlen($value, 'UTF-8') > 50)
+		throw new RuntimeException(_('The supplier code or description cannot exceed 50 characters.'));
+	return "'" . db_escape_function(mb_substr($value, 0, 50, 'UTF-8')) . "'";
+}
+
 function add_item_purchasing_data($supplier_id, $stock_id, $price, $suppliers_uom, $conversion_factor, $supplier_description) {
-	$supp_desc = db_escape($supplier_description);
-	if (strlen($supp_desc) > 50) // to be fixed and removed in 2.5
-		$supp_desc = substr($supp_desc, 0, 50)."'";
+	if (!is_numeric($conversion_factor) || !is_finite((float)$conversion_factor) || (float)$conversion_factor <= 0)
+		return false;
+	$supp_desc = supplier_description_sql($supplier_description);
 	$sql = "INSERT INTO ".TB_PREF."purch_data (supplier_id, stock_id, price, suppliers_uom,
 		conversion_factor, supplier_description) VALUES (";
 	$sql .= db_escape($supplier_id).", ".db_escape($stock_id). ", "
@@ -27,9 +38,9 @@ function add_item_purchasing_data($supplier_id, $stock_id, $price, $suppliers_uo
 }
 
 function update_item_purchasing_data($selected_id, $stock_id, $price, $suppliers_uom, $conversion_factor, $supplier_description) {
-	$supp_desc = db_escape($supplier_description);
-	if (strlen($supp_desc) > 50) // to be fixed and removed in 2.5
-		$supp_desc = substr($supp_desc, 0, 50) ."'";
+	if (!is_numeric($conversion_factor) || !is_finite((float)$conversion_factor) || (float)$conversion_factor <= 0)
+		return false;
+	$supp_desc = supplier_description_sql($supplier_description);
 	$sql = "UPDATE ".TB_PREF."purch_data SET price=" . $price . ",
 		suppliers_uom=".db_escape($suppliers_uom) . ",
 		conversion_factor=" . $conversion_factor . ",

@@ -49,12 +49,15 @@ if ($Mode=='ADD_ITEM' && can_process()) {
 //-----------------------------------------------------------------------------------
 
 if ($Mode=='UPDATE_ITEM' && can_process()) {
-	display_notification(_('Selected credit status has been updated'));
-	credit_status_entity::modify($selected_id, array(
+	$data = array(
 		'reason_description' => $_POST['reason_description'],
 		'dissallow_invoices' => check_value('DisallowInvoices') ? 1 : 0
-	));
-	$Mode = 'RESET';
+	);
+	if (\Notrinos\Core\MaintenanceRevision::change('credit_status', (int)$selected_id, false,
+		fn() => credit_status_entity::modify($selected_id, $data))) {
+		display_notification(_('Selected credit status has been updated'));
+		$Mode = 'RESET';
+	}
 }
 
 //-----------------------------------------------------------------------------------
@@ -71,13 +74,13 @@ function can_delete($selected_id) {
 //-----------------------------------------------------------------------------------
 
 if ($Mode == 'Delete') {
-
-	if (can_delete($selected_id)) {
-		credit_status_entity::remove($selected_id);
+	if (can_delete($selected_id) && \Notrinos\Core\MaintenanceRevision::change('credit_status', (int)$selected_id, true,
+		fn() => credit_status_entity::remove($selected_id)))
 		display_notification(_('Selected credit status has been deleted'));
-	}
 	$Mode = 'RESET';
 }
+
+\Notrinos\Core\MaintenanceRevision::changeStatuses('credit_status');
 
 if ($Mode == 'RESET') {
 	$selected_id = -1;
@@ -109,6 +112,7 @@ foreach ($rows as $myrow) {
 	label_cell($myrow['id']);
 	label_cell($myrow['reason_description']);
 	label_cell($disallow_text);
+	hidden('delete_revision_'.$myrow['id'], \Notrinos\Core\MaintenanceRevision::token('credit_status', $myrow));
 	inactive_control_cell($myrow['id'], $myrow['inactive'], 'credit_status', 'id');
 	edit_button_cell('Edit'.$myrow['id'], _('Edit'));
 	delete_button_cell('Delete'.$myrow['id'], _('Delete'));
@@ -131,6 +135,7 @@ if ($selected_id != -1) {
 		$_POST['reason_description']  = $myrow['reason_description'];
 		$_POST['DisallowInvoices']  = $myrow['dissallow_invoices'];
 	}
+	\Notrinos\Core\MaintenanceRevision::editor('credit_status', $Mode == 'Edit' ? $myrow : null);
 	hidden('selected_id', $selected_id);
 } 
 

@@ -114,9 +114,10 @@ function check_can_delete($curr) {
 function handle_delete() {
 	global $selected_id, $Mode;
 	if (check_can_delete($selected_id)) {
-	//only delete if used in neither customer or supplier, comp prefs, bank trans accounts
-		currencies_entity::remove($selected_id);
-		display_notification(_('Selected currency has been deleted'));
+		if (currencies_entity::remove($selected_id))
+			display_notification(_('Selected currency has been deleted'));
+		else
+			display_error(_('Cannot remove this currency. Check prices, agreements, exchange rates and document history.'));
 	}
 	$Mode = 'RESET';
 }

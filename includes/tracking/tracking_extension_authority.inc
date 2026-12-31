@@ -63,7 +63,7 @@ function dimension_extension_reviews()
         'import_export_customer'=>array('digest'=>'cd895afc2a7c18e78d604d40a89687babe7bdb0d9f98265d6edb9734db6408c7',
             'storage'=>'none', 'writers'=>'core: add_customer/update_customer (B02 fenced debtors_master writer); crm contact helpers; raw UPDATE of non-Dimension debtors_master columns only',
             'tables'=>array(), 'session_classes'=>array()),
-        'import_export_item'=>array('digest'=>'fd0f68e4e89117cc366ab29262c12416e1463b1308795dc40dc8d91249b08ffa',
+        'import_export_item'=>array('digest'=>'e795f96afedb9bcc4fc59ba467d39c9ba085eafd5b3fc0cdf01e27546c4fc85b',
             'storage'=>'none', 'writers'=>'core: add_item/update_item, item_codes_entity, item price helpers; dimension_composite_metadata_write for purch_data and bom',
             'tables'=>array(), 'session_classes'=>array()),
         'reftest_a'=>array('digest'=>'dd16c8ef5f21927e01597b92e8e9d3dcd913ed9688fa4340d923a99869e13524',

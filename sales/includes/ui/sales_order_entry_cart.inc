@@ -39,6 +39,8 @@ function copy_to_cart() {
 	}
 	else {
 		$cart->due_date = $_POST['delivery_date'];
+		if ($cart->trans_type == ST_SALESQUOTE && !empty($cart->template_id))
+			$cart->validity_date = $cart->due_date;
 		$cart->cust_ref = $_POST['cust_ref'];
 		$cart->deliver_to = $_POST['deliver_to'];
 		$cart->delivery_address = $_POST['delivery_address'];

@@ -64,7 +64,7 @@ if ($wo_details === false) {
 //--------------------------------------------------------------------------------------------------
 
 function can_process($wo_details) {
-	if (input_num('costs')<=0) {
+	if (!check_num('costs') || input_num('costs') <= 0) {
 		display_error(_('The amount entered is not a valid number or less then zero.'));
 		set_focus('costs');
 		return false;

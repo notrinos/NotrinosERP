@@ -450,7 +450,7 @@ function delete_quality_parameter($parameter_id)
 {
 	$sql = "DELETE FROM " . TB_PREF . "quality_parameters"
 		. " WHERE id=" . (int)$parameter_id;
-	db_query($sql, 'could not delete quality parameter');
+	return db_query($sql, 'could not delete quality parameter');
 }
 
 /**
@@ -464,7 +464,7 @@ function set_quality_parameter_inactive($parameter_id, $inactive)
 {
 	$sql = "UPDATE " . TB_PREF . "quality_parameters SET inactive=" . (int)$inactive
 		. " WHERE id=" . (int)$parameter_id;
-	db_query($sql, 'could not set parameter inactive status');
+	return db_query($sql, 'could not set parameter inactive status');
 }
 
 // =====================================================================

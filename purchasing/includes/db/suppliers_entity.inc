@@ -66,22 +66,45 @@ class suppliers_entity extends Entity {
 			}, false, true);
 	}
 
+	/** Keep the whole month interval within the signed INT column. */
+	public static function validEvaluationFrequency($months) {
+		return is_scalar($months) && !is_bool($months) && preg_match('/^[0-9]+$/D', (string)$months)
+			&& $months > 0 && $months <= 2147483647;
+	}
+
 	/** Serialize direct/static inserts with the native master-reference protocol. */
 	function insert($data) {
-		if (!is_array($data) || (array_key_exists('supplier_id', $data)
+		if (!is_array($data) || (array_key_exists('evaluation_frequency_months', $data)
+			&& !self::validEvaluationFrequency($data['evaluation_frequency_months'])) || (array_key_exists('supplier_id', $data)
 			&& dimension_writer_reference_id($data['supplier_id']) === false)) return false;
 		$data += array('dimension_id'=>0, 'dimension2_id'=>0);
 		return dimension_ordinary_master_write('suppliers', null, $data, function($next) {
+			require_once $GLOBALS['path_to_root'].'/admin/db/payment_terms_entity.inc';
+			if (!payment_terms_entity::lockReference($next['payment_terms'] ?? null))
+				return false;
+			global $path_to_root;
+			require_once $path_to_root.'/includes/agreement_rules.inc';
+			if (!offer_currency_is_valid($next['curr_code'] ?? '', null, true))
+				return false;
 			return parent::insert($next);
 		});
 	}
 
 	/** Retain omitted coordinates under lock; primary-key reassignment is forbidden. */
 	function update($key, $data) {
-		if (!dimension_writer_reference_id($key) || !is_array($data) || (array_key_exists('supplier_id', $data)
+		if (!dimension_writer_reference_id($key) || !is_array($data)
+			|| (array_key_exists('evaluation_frequency_months', $data)
+				&& !self::validEvaluationFrequency($data['evaluation_frequency_months'])) || (array_key_exists('supplier_id', $data)
 			&& (dimension_writer_reference_id($key) === false
 				|| dimension_writer_reference_id($data['supplier_id']) !== dimension_writer_reference_id($key)))) return false;
 		return dimension_ordinary_master_write('suppliers', $key, $data, function($next) use ($key) {
+			require_once $GLOBALS['path_to_root'].'/admin/db/payment_terms_entity.inc';
+			if (!payment_terms_entity::lockReference($next['payment_terms'] ?? null))
+				return false;
+			global $path_to_root;
+			require_once $path_to_root.'/includes/agreement_rules.inc';
+			if (!offer_currency_is_valid($next['curr_code'] ?? '', null, true))
+				return false;
 			return parent::update($key, $next);
 		}, true);
 	}

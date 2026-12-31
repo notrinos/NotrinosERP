@@ -43,28 +43,32 @@ if ($Mode=='ADD_ITEM' || $Mode=='UPDATE_ITEM') {
 
 	$input_error = 0;
 
-	if (!is_numeric($_POST['DayNumber'])) {
+	$type = get_post('type');
+	$days = get_post('DayNumber');
+	if (!in_array($type, array_map('strval', [PTT_PRE, PTT_CASH, PTT_DAYS, PTT_FOLLOWING]), true)) {
 		$input_error = 1;
-		display_error( _('The number of days or the day in the following month must be numeric.'));
+		display_error(_('Select a payment type.'));
+		set_focus('type');
+	} elseif ($type == PTT_PRE || $type == PTT_CASH) {
+		$days = $type == PTT_PRE ? -1 : 0;
+	} elseif (!is_string($days) || !preg_match('/^[0-9]+$/D', $days)
+		|| $days < 1 || $days > ($type == PTT_FOLLOWING ? 31 : 32767)) {
+		$input_error = 1;
+		display_error($type == PTT_FOLLOWING
+			? _('Enter a whole day from 1 to 31 for the following month.')
+			: _('Enter a whole number of days from 1 to 32767.'));
 		set_focus('DayNumber');
-	} 
-	elseif (strlen($_POST['terms']) == 0) {
+	}
+
+	if (!$input_error && (!is_string(get_post('terms')) || $_POST['terms'] === '')) {
 		$input_error = 1;
 		display_error( _('The Terms description must be entered.'));
 		set_focus('terms');
 	}
 
-	if ($_POST['DayNumber'] == '')
-		$_POST['DayNumber'] = 0;
-
 	if ($input_error != 1) {
-		$type = get_post('type');
-		$days = input_num('DayNumber');
 		$from_now = ($type != PTT_FOLLOWING);
-		if ($type == PTT_CASH)
-			$days = 0;
-		if ($type == PTT_PRE)
-			$days = -1;
+		$days = (int)$days;
 
 		$data = array(
 			'terms' => $_POST['terms'],
@@ -73,15 +77,17 @@ if ($Mode=='ADD_ITEM' || $Mode=='UPDATE_ITEM') {
 		);
 
 		if ($selected_id != -1) {
-			payment_terms_entity::modify($selected_id, $data);
+			$saved = \Notrinos\Core\MaintenanceRevision::change('payment_terms', (int)$selected_id, false,
+				fn() => payment_terms_entity::modify($selected_id, $data));
 			$note = _('Selected payment terms have been updated');
 		} 
 		else {
-			payment_terms_entity::create($data);
+			$saved = payment_terms_entity::create($data);
 			$note = _('New payment terms have been added');
 		}
 		//run the sql from either of the above possibilites
-		display_notification($note);
+		if ($saved)
+			display_notification($note);
 		$Mode = 'RESET';
 	}
 }
@@ -94,14 +100,18 @@ if ($Mode == 'Delete') {
 		if (key_in_foreign_table($selected_id, 'suppliers', 'payment_terms'))
 			display_error(_('Cannot delete this payment term, because supplier accounts have been created referring to this term'));
 		else {
-			//only delete if used in neither customer or supplier accounts
-			payment_terms_entity::remove($selected_id);
-			display_notification(_('Selected payment terms have been deleted'));
+			if (\Notrinos\Core\MaintenanceRevision::change('payment_terms', (int)$selected_id, true,
+				fn() => payment_terms_entity::remove($selected_id)))
+				display_notification(_('Selected payment terms have been deleted'));
+			else
+				display_error(_('Check whether a template, agreement or document still uses this payment term.'));
 		}
 	}
 	//end if payment terms used in customer or supplier accounts
 	$Mode = 'RESET';
 }
+
+\Notrinos\Core\MaintenanceRevision::changeStatuses('payment_terms');
 
 if ($Mode == 'RESET') {
 	$selected_id = -1;
@@ -129,6 +139,7 @@ while ($myrow = db_fetch($result)) {
 	label_cell($myrow['terms']);
 	label_cell($pterm_types[$type]);
 	label_cell($type == PTT_DAYS ? $days.' '._('days') : ($type == PTT_FOLLOWING ? $days : _('N/A')));
+	hidden('delete_revision_'.$myrow['terms_indicator'], \Notrinos\Core\MaintenanceRevision::token('payment_terms', $myrow));
 	inactive_control_cell($myrow['terms_indicator'], $myrow['inactive'], 'payment_terms', 'terms_indicator');
 	edit_button_cell('Edit'.$myrow['terms_indicator'], _('Edit'));
 	delete_button_cell('Delete'.$myrow['terms_indicator'], _('Delete'));
@@ -157,6 +168,7 @@ if ($selected_id != -1) {
 		$_POST['DayNumber'] = term_days($myrow);
 		$_POST['type'] = term_type($myrow);
 	}
+	\Notrinos\Core\MaintenanceRevision::editor('payment_terms', $Mode == 'Edit' ? $myrow : null);
 	hidden('selected_id', $selected_id);
 }
 
@@ -165,7 +177,7 @@ text_row(_('Terms Description:'), 'terms', null, 40, 40);
 payment_type_list_row(_('Payment type:'), 'type', null, true);
 
 if ( in_array(get_post('type'), array(PTT_FOLLOWING, PTT_DAYS))) 
-	text_row_ex(_('Days (Or Day In Following Month):'), 'DayNumber', 3);
+	text_row_ex(_('Days (Or Day In Following Month):'), 'DayNumber', 6, 20);
 else
 	hidden('DayNumber', 0);
 

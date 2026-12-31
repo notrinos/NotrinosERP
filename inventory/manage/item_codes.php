@@ -33,14 +33,15 @@ simple_page_mode(true);
 if ($Mode=='ADD_ITEM' || $Mode=='UPDATE_ITEM') {
 
 	$input_error = 0;
+	$quantity = \Notrinos\Core\UserAmount::parse(get_post('quantity'));
 	if ($_POST['stock_id'] == '' || !isset($_POST['stock_id'])) {
 		$input_error = 1;
 		display_error( _('There is no item selected.'));
 		set_focus('stock_id');
 	}
-	elseif (!input_num('quantity')) {
+	elseif ($quantity === false || $quantity <= 0) {
 		$input_error = 1;
-		display_error( _('The quantity entered was not positive number.'));
+		display_error( _('Enter a positive quantity using your number format.'));
 		set_focus('quantity');
 	}
 	elseif ($_POST['description'] == '') {
@@ -64,14 +65,14 @@ if ($Mode=='ADD_ITEM' || $Mode=='UPDATE_ITEM') {
 				'stock_id' => $_POST['stock_id'],
 				'description' => $_POST['description'],
 				'category_id' => $_POST['category_id'],
-				'quantity' => $_POST['quantity'],
+				'quantity' => $quantity,
 				'is_foreign' => 1
 			));
 
 			if($saved)display_notification(_('New item code has been added.'));
 		}
 		else {
-			$saved=item_codes_entity::update_item_code($selected_id, $_POST['item_code'], $_POST['stock_id'], $_POST['description'], $_POST['category_id'], $_POST['quantity'], 1);
+			$saved=item_codes_entity::update_item_code($selected_id, $_POST['item_code'], $_POST['stock_id'], $_POST['description'], $_POST['category_id'], $quantity, 1);
 
 			if($saved)display_notification(_('Item code has been updated.'));
 		}
@@ -159,7 +160,7 @@ if ($selected_id != '') {
 	if ($Mode =='Edit') {
 		$myrow = item_codes_entity::find($selected_id);
 		$_POST['item_code'] = $myrow['item_code'];
-		$_POST['quantity'] = $myrow['quantity'];
+		$_POST['quantity'] = number_format2($myrow['quantity'], $dec);
 		$_POST['description'] = $myrow['description'];
 		$_POST['category_id'] = $myrow['category_id'];
 	}

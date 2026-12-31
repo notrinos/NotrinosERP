@@ -13,6 +13,7 @@ include_once($path_to_root . '/purchasing/includes/supp_trans_class.inc');
 
 include_once($path_to_root . '/includes/banking.inc');
 include_once($path_to_root . '/includes/inventory.inc');
+require_once __DIR__.'/../../inventory/includes/db/items_purchases_db.inc';
 
 include_once($path_to_root . '/includes/date_functions.inc');
 
@@ -96,7 +97,7 @@ function get_purchase_conversion_factor($supplier_id, $stock_id) {
 	}
 
 	$data = get_purchase_data_row($supplier_id, $stock_id);
-	if ($data !== false && !empty($data['conversion_factor']))
+	if ($data !== false && (float)$data['conversion_factor'] > 0)
 		return (float)$data['conversion_factor'];
 
 	return 1;
@@ -113,6 +114,8 @@ function get_purchase_data_row($supplier_id, $stock_id) {
 
 function get_purchase_data($supplier_id, $stock_id) {
 	$data = get_purchase_data_row($supplier_id, $stock_id);
+	if (isset($data['supplier_description']))
+		$data['supplier_description'] = htmlspecialchars((string)$data['supplier_description'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', false);
 
 	if (function_exists('get_vendor_pricelist_match')) {
 		$pricelist_row = get_vendor_pricelist_match($supplier_id, $stock_id, 0, get_supplier_currency($supplier_id), date2sql(Today()), true);
@@ -142,12 +145,12 @@ function add_or_update_purchase_data($supplier_id, $stock_id, $price, $descripti
 	if (!$rows || db_num_rows($rows)>1) dimension_financial_reference_failure();
 	$data=db_num_rows($rows)?db_fetch_assoc($rows):false;
 
-	$description = substr($description, 0, 50); // FIXME: temporary constraint to avoid db errors on long descriptions, see [0005170]
+	$description_sql = supplier_description_sql($description);
 	if ($data === false) {
 		$sql = "INSERT INTO ".TB_PREF."purch_data (supplier_id, stock_id, price, suppliers_uom,
 			conversion_factor, supplier_description) VALUES (".db_escape($supplier_id)
 			.", ".db_escape($stock_id).", ".db_escape($price).", "
-			.db_escape($uom).", 1, ".db_escape($description).")";
+			.db_escape($uom).", 1, ".$description_sql.")";
 		if (!dimension_composite_metadata_write('purch_data',null,array(),function($admitted)use($sql,$supplier_id,$stock_id){if(!db_query($sql, 'The supplier purchasing details could not be added'))return false;return !function_exists('sync_purchase_data_to_vendor_pricelist') || sync_purchase_data_to_vendor_pricelist($supplier_id,$stock_id);},false,$key)) dimension_financial_reference_failure();
 		if (!commit_transaction()) dimension_financial_reference_failure();
 		return true;
@@ -157,7 +160,7 @@ function add_or_update_purchase_data($supplier_id, $stock_id, $price, $descripti
 	if ($uom != "")
 		$sql .= ",suppliers_uom=".db_escape($uom);
 	if ($description != '')
-		$sql .= ",supplier_description=".db_escape($description);
+		$sql .= ",supplier_description=".$description_sql;
 	$sql .= " WHERE stock_id=".db_escape($stock_id)." AND supplier_id=".db_escape($supplier_id);
 	if (!dimension_composite_metadata_write('purch_data',$key,array(),function($admitted)use($sql,$supplier_id,$stock_id){if(!db_query($sql, 'The supplier purchasing details could not be updated'))return false;return !function_exists('sync_purchase_data_to_vendor_pricelist') || sync_purchase_data_to_vendor_pricelist($supplier_id,$stock_id);})) dimension_financial_reference_failure();
 	if (!commit_transaction()) dimension_financial_reference_failure();

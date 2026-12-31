@@ -1,4 +1,5 @@
 <?php
+use Notrinos\Core\MaintenanceRevision;
 /**********************************************************************
 	Copyright (C) NotrinosERP.
 	Released under the terms of the GNU General Public License, GPL, 
@@ -75,6 +76,11 @@ function can_process() {
 		set_focus('base_desc');
 		return false;
 	}
+	if (!$bal_type && \Notrinos\Core\UserAmount::parse(get_post('base_amount')) === false) {
+		display_error(_('Enter a valid base amount using your number format.'));
+		set_focus('base_amount');
+		return false;
+	}
 	if (!$bal_type && strlen($_POST['base_desc']) == 0) {
 		display_error(_('The base amount description cannot be empty.'));
 		set_focus('base_desc');
@@ -91,8 +97,9 @@ if ($Mode=='ADD_ITEM' || $Mode=='UPDATE_ITEM') {
 	if (can_process()) {
 
 		if ($selected_id != -1) {
-			update_quick_entry($selected_id, $_POST['description'], $_POST['type'], input_num('base_amount'), $_POST['base_desc'], get_post('bal_type', 0), $_POST['usage']);
-			display_notification(_('Selected quick entry has been updated'));
+			if (MaintenanceRevision::change('quick_entries', $selected_id, false,
+				fn() => update_quick_entry($selected_id, $_POST['description'], $_POST['type'], input_num('base_amount'), $_POST['base_desc'], get_post('bal_type', 0), $_POST['usage'])))
+				display_notification(_('Selected quick entry has been updated'));
 		} 
 		else {
 			add_quick_entry($_POST['description'], $_POST['type'], input_num('base_amount'), $_POST['base_desc'], get_post('bal_type', 0), $_POST['usage']);
@@ -104,34 +111,42 @@ if ($Mode=='ADD_ITEM' || $Mode=='UPDATE_ITEM') {
 
 if ($Mode2=='ADD_ITEM2' || $Mode2=='UPDATE_ITEM2') {
 	$line_saved = false;
+	$uses_amount = !in_array(strtolower(substr(get_post('actn'), 0, 1)), array('t', '='), true);
+	$amount = $uses_amount ? \Notrinos\Core\UserAmount::parse(get_post('amount')) : 0;
 	if (!get_post('dest_id')) {
 		display_error(_('You must select GL account.'));
 		set_focus('dest_id');
 	}
+	elseif ($amount === false) {
+		display_error(_('Enter a valid line amount or percentage using your number format.'));
+		set_focus('amount');
+	}
 	elseif ($selected_id2 != -1) {
-		$line_saved = update_quick_entry_line($selected_id2, $selected_id, $_POST['actn'], $_POST['dest_id'], input_num('amount', 0), $_POST['dimension_id'], $_POST['dimension2_id'], get_post('memo'));
+		$line_saved = MaintenanceRevision::change('quick_entries', $selected_id, false,
+			fn() => quick_entry_owns_line($selected_id, $selected_id2) && update_quick_entry_line($selected_id2, $selected_id, $_POST['actn'], $_POST['dest_id'], $amount, $_POST['dimension_id'], $_POST['dimension2_id'], get_post('memo')));
 		if ($line_saved) display_notification(_('Selected quick entry line has been updated'));
 	} 
 	else {
-		$line_saved = add_quick_entry_line($selected_id, $_POST['actn'], $_POST['dest_id'], input_num('amount', 0), $_POST['dimension_id'], $_POST['dimension2_id'], get_post('memo'));
+		$line_saved = MaintenanceRevision::change('quick_entries', $selected_id, false,
+			fn() => add_quick_entry_line($selected_id, $_POST['actn'], $_POST['dest_id'], $amount, $_POST['dimension_id'], $_POST['dimension2_id'], get_post('memo')));
 		if ($line_saved) display_notification(_('New quick entry line has been added'));
 	}
-	if ($line_saved) $Mode2 = 'RESET2';
-	elseif (get_post('dest_id')) display_error(_('The quick entry line could not be saved. Reload and check its tracking values before retrying.'));
+	if ($line_saved) {
+		$line_changed = true;
+		$Mode2 = 'RESET2';
+	}
+	elseif ($amount !== false && get_post('dest_id')) display_error(_('The quick entry line could not be saved. Reload and check its tracking values before retrying.'));
 }
 
 //-----------------------------------------------------------------------------------
 
 if ($Mode == 'Delete') {
-	if (!has_quick_entry_lines($selected_id)) {
-		delete_quick_entry($selected_id);
+	if (MaintenanceRevision::change('quick_entries', $selected_id, true,
+		fn() => !has_quick_entry_lines($selected_id) && delete_quick_entry($selected_id))) {
 		display_notification(_('Selected quick entry has been deleted'));
 		$Mode = 'RESET';
 	}
-	else {
-		display_error( _('The Quick Entry has Quick Entry Lines. Cannot be deleted.'));
-		set_focus('description');
-	}
+
 }
 
 if (find_submit('Edit') != -1) {
@@ -142,7 +157,9 @@ if (find_submit('BEd') != -1 || get_post('ADD_ITEM2')) {
 	set_focus('actn');
 }
 if ($Mode2 == 'BDel') {
-	if (delete_quick_entry_line($selected_id2)) {
+	if (MaintenanceRevision::change('quick_entries', $selected_id, false,
+		fn() => quick_entry_owns_line($selected_id, $selected_id2) && delete_quick_entry_line($selected_id2))) {
+		$line_changed = true;
 		display_notification(_('Selected quick entry line has been deleted'));
 		$Mode2 = 'RESET2';
 	} else display_error(_('The quick entry line could not be deleted. Reload before retrying.'));
@@ -185,6 +202,7 @@ while ($myrow = db_fetch($result)) {
 	label_cell($myrow['usage']);
 	edit_button_cell('Edit'.$myrow['id'], _('Edit'));
 	delete_button_cell('Delete'.$myrow['id'], _('Delete'));
+	hidden('delete_revision_'.$myrow['id'], MaintenanceRevision::token('quick_entries', $myrow));
 	end_row();
 }
 
@@ -207,6 +225,8 @@ if ($selected_id != -1) {
 		$_POST['bal_type']  = $myrow['bal_type'];
 		$_POST['base_amount']  = $myrow['bal_type'] ? $myrow['base_amount'] : price_format($myrow['base_amount']);
 	}	
+	$revision_row = $Mode == 'Edit' ? $myrow : (!empty($line_changed) ? get_quick_entry($selected_id) : null);
+	MaintenanceRevision::editor('quick_entries', $revision_row);
 	hidden('selected_id', $selected_id);
 } 
 
@@ -288,7 +308,7 @@ if ($selected_id != -1) {
 			$_POST['id']  = $myrow['id'];
 			$_POST['dest_id']  = $myrow['dest_id'];
 			$_POST['actn']  = $myrow['action'];
-			$_POST['amount']  = $myrow['amount'];
+			$_POST['amount']  = number_format2($myrow['amount'], user_exrate_dec());
 			$_POST['memo']  = $myrow['memo'];
 			$_POST['dimension_id']  = $myrow['dimension_id'];
 			$_POST['dimension2_id']  = $myrow['dimension2_id'];

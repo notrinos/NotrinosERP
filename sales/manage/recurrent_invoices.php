@@ -67,26 +67,31 @@ if ($Mode=='ADD_ITEM' || $Mode=='UPDATE_ITEM') {
 		display_error(_('The entered date is invalid.'));
 		set_focus('last_sent');
 	}
-	if (!$_POST['days'] && !$_POST['monthly']) {
+	$days = \Notrinos\Core\UserAmount::whole(get_post('days'));
+	$months = \Notrinos\Core\UserAmount::whole(get_post('monthly'));
+	if ($days === false || $months === false || !valid_recurrent_interval($_POST['begin'], $_POST['end'], $days, $months)) {
 		$input_error = 1;
-		display_error(_('No recurence interval has been entered.'));
+		display_error(_('Enter an ordered date range and a positive interval in whole days or months.'));
 		set_focus('days');
 	}
 
 	if ($input_error != 1) {
 		if ($selected_id != -1) {
-			update_recurrent_invoice($selected_id, $_POST['description'], $_POST['order_no'], input_num('debtor_no'), input_num('group_no'), input_num('days', 0), input_num('monthly', 0), $_POST['begin'], $_POST['end']);
-			if (isset($_POST['last_sent']))	
-				update_last_sent_recurrent_invoice($selected_id, $_POST['last_sent']);
+			$saved = update_recurrent_invoice($selected_id, $_POST['description'], $_POST['order_no'], input_num('debtor_no'), input_num('group_no'), $days, $months, $_POST['begin'], $_POST['end']);
+			if ($saved && isset($_POST['last_sent']))
+				$saved = update_last_sent_recurrent_invoice($selected_id, $_POST['last_sent']);
 			$note = _('Selected recurrent invoice has been updated');
 		} 
 		else {
-			add_recurrent_invoice($_POST['description'], $_POST['order_no'], input_num('debtor_no'), input_num('group_no'), input_num('days', 0), input_num('monthly', 0), $_POST['begin'], $_POST['end']);
+			$saved = add_recurrent_invoice($_POST['description'], $_POST['order_no'], input_num('debtor_no'), input_num('group_no'), $days, $months, $_POST['begin'], $_POST['end']);
 			$note = _('New recurrent invoice has been added');
 		}
 	
-		display_notification($note);
-		$Mode = 'RESET';
+		if ($saved) {
+			display_notification($note);
+			$Mode = 'RESET';
+		} else
+			display_error(_('The schedule could not be saved.'));
 	}
 } 
 
@@ -179,9 +184,9 @@ if ($_POST['debtor_no'] > 0)
 else	
 	sales_groups_list_row(_('Sales Group:'), 'group_no', null);
 
-small_amount_row(_('Days:'), 'days', 0, null, null, 0);
+text_row(_('Days:'), 'days', get_post('days', 0), 12, 32);
 
-small_amount_row(_('Monthly:'), 'monthly', 0, null, null, 0);
+text_row(_('Monthly:'), 'monthly', get_post('monthly', 0), 12, 32);
 
 date_row(_('Begin:'), 'begin');
 

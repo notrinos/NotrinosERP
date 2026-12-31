@@ -133,6 +133,9 @@ function delete_item($stock_id) {
 	return dimension_ordinary_master_write('stock_master', $stock_id,
 		array('dimension_id'=>0, 'dimension2_id'=>0), function($next) use ($stock_id) {
 		if (!item_dimension_cascade_removable($stock_id)) return false;
+		$templates = db_query("SELECT 1 FROM ".TB_PREF."sales_quotation_template_lines WHERE stock_id="
+			.db_escape($stock_id)." AND line_type IN ('product','optional') LIMIT 1 FOR UPDATE");
+		if (!$templates || db_num_rows($templates)) return false;
 		$sql="DELETE FROM ".TB_PREF."stock_master WHERE stock_id=".db_escape($stock_id);
 		if (!db_query($sql, 'could not delete stock item')) return false;
 

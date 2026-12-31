@@ -39,7 +39,7 @@ function add_supplier($supp_name, $supp_ref, $address, $supp_address, $gst_no, $
 		'tax_included' => $tax_included ? 1 : 0,
 		'vendor_tier' => $vendor_tier,
 		'vendor_category' => $vendor_category,
-		'evaluation_frequency_months' => (int)$evaluation_frequency_months,
+		'evaluation_frequency_months' => $evaluation_frequency_months,
 		'certifications' => $certifications,
 		'approved_categories' => $approved_categories,
 	);
@@ -72,7 +72,7 @@ function update_supplier($supplier_id, $supp_name, $supp_ref, $address, $supp_ad
 		'tax_included' => $tax_included ? 1 : 0,
 		'vendor_tier' => $vendor_tier,
 		'vendor_category' => $vendor_category,
-		'evaluation_frequency_months' => (int)$evaluation_frequency_months,
+		'evaluation_frequency_months' => $evaluation_frequency_months,
 		'certifications' => $certifications,
 		'approved_categories' => $approved_categories,
 	);

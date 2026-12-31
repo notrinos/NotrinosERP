@@ -66,6 +66,13 @@ class debtors_master_entity extends Entity {
 			&& dimension_writer_reference_id($data['debtor_no']) === false)) return false;
 		$data += array('dimension_id'=>0, 'dimension2_id'=>0);
 		return dimension_ordinary_master_write('debtors_master', null, $data, function($next) {
+			require_once $GLOBALS['path_to_root'].'/admin/db/payment_terms_entity.inc';
+			if (!payment_terms_entity::lockReference($next['payment_terms'] ?? null))
+				return false;
+			global $path_to_root;
+			require_once $path_to_root.'/includes/agreement_rules.inc';
+			if (!offer_currency_is_valid($next['curr_code'] ?? '', null, true))
+				return false;
 			return parent::insert($next);
 		});
 	}
@@ -76,6 +83,13 @@ class debtors_master_entity extends Entity {
 			&& (dimension_writer_reference_id($key) === false
 				|| dimension_writer_reference_id($data['debtor_no']) !== dimension_writer_reference_id($key)))) return false;
 		return dimension_ordinary_master_write('debtors_master', $key, $data, function($next) use ($key) {
+			require_once $GLOBALS['path_to_root'].'/admin/db/payment_terms_entity.inc';
+			if (!payment_terms_entity::lockReference($next['payment_terms'] ?? null))
+				return false;
+			global $path_to_root;
+			require_once $path_to_root.'/includes/agreement_rules.inc';
+			if (!offer_currency_is_valid($next['curr_code'] ?? '', null, true))
+				return false;
 			return parent::update($key, $next);
 		}, true);
 	}

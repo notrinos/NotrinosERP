@@ -53,12 +53,14 @@ if ($Mode=='ADD_ITEM' || $Mode=='UPDATE_ITEM') {
 	}
 
 	if ($input_error !=1) {
-		item_units_entity::upsert($selected_id, array('abbr' => $_POST['abbr'], 'name' => $_POST['description'], 'decimals' => $_POST['decimals']));
-		if($selected_id != '')
-			display_notification(_('Selected unit has been updated'));
-		else
-			display_notification(_('New unit has been added'));
-		$Mode = 'RESET';
+		$saved = item_units_entity::upsert($selected_id, array('abbr' => $_POST['abbr'], 'name' => $_POST['description'], 'decimals' => $_POST['decimals']));
+		if ($saved) {
+			display_notification($selected_id != '' ? _('Selected unit has been updated') : _('New unit has been added'));
+			$Mode = 'RESET';
+		} else {
+			display_error(_('The unit could not be saved. Use a unique abbreviation and description.'));
+			set_focus('description');
+		}
 	}
 }
 
@@ -127,7 +129,7 @@ if ($selected_id != '') {
 		$_POST['description']  = $myrow['name'];
 		$_POST['decimals']  = $myrow['decimals'];
 	}
-	hidden('selected_id', $myrow['abbr']);
+	hidden('selected_id', $selected_id);
 }
 if ($selected_id != '' && item_units_entity::is_in_use($selected_id)) {
 	label_row(_('Unit Abbreviation:'), $_POST['abbr']);

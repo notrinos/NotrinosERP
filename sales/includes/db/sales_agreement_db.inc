@@ -166,6 +166,9 @@ function add_sales_agreement($agreement_type, $debtor_no, $branch_code, $date_st
     $next=array('dimension_id'=>$dimension_id,'dimension2_id'=>$dimension2_id,'currency'=>$currency);
     $next['custom_data']=sales_agreement_dimension_payload($custom_data);
     return sales_agreement_dimension_write('sales_agreements',null,$next,function($admitted) use ($agreement_type,$debtor_no,$branch_code,$date_start,$date_end,$currency,$payment_terms,$auto_renew,$renewal_period_months,$terms_and_conditions,$notes,$dimension_id,$dimension2_id,$reference,$salesman_id,$custom_data,$classification_intents) {
+		require_once $GLOBALS['path_to_root'].'/admin/db/payment_terms_entity.inc';
+		if (!payment_terms_entity::lockReference($payment_terms))
+			return false;
     $dimension_id=$admitted['dimension_id'];$dimension2_id=$admitted['dimension2_id'];
 	global $_SESSION;
 
@@ -258,6 +261,9 @@ function update_sales_agreement($id, $agreement_type, $debtor_no, $branch_code, 
     $next=array('dimension_id'=>$dimension_id,'dimension2_id'=>$dimension2_id,'currency'=>$currency);
     if(func_num_args()>=17)$next['custom_data']=sales_agreement_dimension_payload($custom_data);
     return sales_agreement_dimension_write('sales_agreements',$id,$next,function($admitted) use ($id,$agreement_type,$debtor_no,$branch_code,$date_start,$date_end,$currency,$payment_terms,$auto_renew,$renewal_period_months,$terms_and_conditions,$notes,$dimension_id,$dimension2_id,$reference,$salesman_id,$custom_data,$classification_intents) {
+		require_once $GLOBALS['path_to_root'].'/admin/db/payment_terms_entity.inc';
+		if (!payment_terms_entity::lockReference($payment_terms))
+			return false;
     $dimension_id=$admitted['dimension_id'];$dimension2_id=$admitted['dimension2_id'];
 	$agreement = get_sales_agreement($id);
 	if (!$agreement || !is_sales_agreement_editable_status($agreement['status']))

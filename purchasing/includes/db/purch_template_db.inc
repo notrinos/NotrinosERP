@@ -125,7 +125,10 @@ function add_purch_template($name, $description, $supplier_id, $location, $payme
 			" . sql_purchasing_custom_data($encoded) . ")";
 
 	// A fresh reference must be open on its axis; the stored bytes must equal the admitted payload.
-	return purch_policy_dimension_write('purch_order_templates', null, array('custom_data' => $encoded), function() use ($sql, $header_intents) {
+	return purch_policy_dimension_write('purch_order_templates', null, array('custom_data' => $encoded), function() use ($payment_terms, $sql, $header_intents) {
+		require_once $GLOBALS['path_to_root'].'/admin/db/payment_terms_entity.inc';
+		if (!payment_terms_entity::lockReference($payment_terms))
+			return false;
 		if (!db_query($sql, 'could not add purchase template'))
 			return false;
 		$template_id = (int)db_insert_id();
@@ -170,7 +173,10 @@ function update_purch_template($template_id, $name, $description, $supplier_id, 
 		custom_data = " . sql_purchasing_custom_data($encoded) : "") . "
 		WHERE id = " . (int)$template_id;
 
-	return purch_policy_dimension_write('purch_order_templates', $template_id, $has_custom_data ? array('custom_data' => $encoded) : array(), function() use ($sql, $template_id, $header_intents) {
+	return purch_policy_dimension_write('purch_order_templates', $template_id, $has_custom_data ? array('custom_data' => $encoded) : array(), function() use ($payment_terms, $sql, $template_id, $header_intents) {
+		require_once $GLOBALS['path_to_root'].'/admin/db/payment_terms_entity.inc';
+		if (!payment_terms_entity::lockReference($payment_terms))
+			return false;
 		if (!db_query($sql, 'could not update purchase template'))
 			return false;
 		// Capture only an explicit decision, or the first decision of a legacy template. An

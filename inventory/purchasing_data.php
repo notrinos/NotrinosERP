@@ -47,9 +47,9 @@ if ($Mode=='ADD_ITEM' || $Mode=='UPDATE_ITEM') {
 		display_error( _('The price entered was not numeric.'));
 		set_focus('price');
 	}
-	elseif (!check_num('conversion_factor')) {
+	elseif (\Notrinos\Core\UserAmount::parse(get_post('conversion_factor')) <= 0) {
 		$input_error = 1;
-		display_error( _('The conversion factor entered was not numeric. The conversion factor is the number by which the price must be divided by to get the unit price in our unit of measure.'));
+		display_error( _('Enter a conversion factor greater than zero. The purchase price is divided by this factor to get the unit price.'));
 		set_focus('conversion_factor');
 	}
 	elseif ($Mode == 'ADD_ITEM' && get_item_purchasing_data($_POST['supplier_id'], $_POST['stock_id'])) {
@@ -62,22 +62,32 @@ if ($Mode=='ADD_ITEM' || $Mode=='UPDATE_ITEM') {
 			$saved = add_item_purchasing_data($_POST['supplier_id'], $_POST['stock_id'], input_num('price',0), $_POST['suppliers_uom'], input_num('conversion_factor'), $_POST['supplier_description']);
 			if ($saved) display_notification(_('This supplier purchasing data has been added.'));
 		} 
-		else {
+		elseif (\Notrinos\Core\MaintenanceRevision::beginChange('purch_data', (int)$selected_id, false, $_POST['stock_id'])) {
 			$saved = update_item_purchasing_data($selected_id, $_POST['stock_id'], input_num('price',0), $_POST['suppliers_uom'], input_num('conversion_factor'), $_POST['supplier_description']);
+			$saved = $saved && commit_transaction();
 			if ($saved) display_notification(_('Supplier purchasing data has been updated.'));
+			else cancel_transaction();
+		} else {
+			$saved = false;
+			$Mode = 'RESET';
 		}
 		if ($saved) $Mode = 'RESET';
-		else display_error(_('The supplier purchasing data could not be saved. No changes were saved.'));
+		elseif ($Mode != 'RESET') display_error(_('The supplier purchasing data could not be saved. No changes were saved.'));
 	}
 }
 
 //--------------------------------------------------------------------------------------------------
 
 if ($Mode == 'Delete') {
-	if (delete_item_purchasing_data($selected_id, $_POST['stock_id'])) {
+	if (!\Notrinos\Core\MaintenanceRevision::beginChange('purch_data', (int)$selected_id, true, $_POST['stock_id'])) {
+		$Mode = 'RESET';
+	} elseif (delete_item_purchasing_data($selected_id, $_POST['stock_id']) && commit_transaction()) {
 		display_notification(_('The purchasing data item has been successfully deleted.'));
 		$Mode = 'RESET';
-	} else display_error(_('The supplier purchasing data could not be deleted. No changes were saved.'));
+	} else {
+		cancel_transaction();
+		display_error(_('The supplier purchasing data could not be deleted. No changes were saved.'));
+	}
 }
 
 if ($Mode == 'RESET')
@@ -88,8 +98,10 @@ if (isset($_POST['_selected_id_update'])) {
 	$Ajax->activate('_page_body');
 }
 
-if (list_updated('stock_id')) 
-	$Ajax->activate('price_table');
+if (list_updated('stock_id')) {
+	$selected_id = -1;
+	$Ajax->activate('_page_body');
+}
 
 //--------------------------------------------------------------------------------------------------
 
@@ -142,7 +154,8 @@ else {
 			label_cell($myrow['curr_code']);
 			label_cell($myrow['suppliers_uom']);
 			qty_cell($myrow['conversion_factor'], false, 'max');
-			label_cell($myrow['supplier_description']);
+			label_cell(htmlspecialchars((string)$myrow['supplier_description'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', false));
+			hidden('delete_revision_'.$myrow['supplier_id'], \Notrinos\Core\MaintenanceRevision::token('purch_data', $myrow));
 			edit_button_cell('Edit'.$myrow['supplier_id'], _('Edit'));
 			delete_button_cell('Delete'.$myrow['supplier_id'], _('Delete'));
 			end_row();
@@ -161,42 +174,41 @@ else {
 
 //-----------------------------------------------------------------------------------------------
 
-$dec2 = 6;
 if ($Mode =='Edit') {
 	$myrow = get_item_purchasing_data($selected_id, $_POST['stock_id']);
 
-	$supp_name = $myrow['supp_name'];
-	$_POST['price'] = price_decimal_format($myrow['price'], $dec2);
+	if (!$myrow) {
+		display_error(_('The purchasing data no longer exists.'));
+		$Mode = 'RESET';
+		$selected_id = -1;
+	}
+}
+if ($Mode == 'Edit') {
+	$_POST['supplier_id'] = $selected_id;
+	$_POST['price'] = \Notrinos\Purchasing\EditableNumber::format($myrow['price']);
 	$_POST['suppliers_uom'] = $myrow['suppliers_uom'];
-	$_POST['supplier_description'] = $myrow['supplier_description'];
-	$_POST['conversion_factor'] = maxprec_format($myrow['conversion_factor']);
+	$_POST['supplier_description'] = htmlspecialchars((string)$myrow['supplier_description'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', false);
+	$_POST['conversion_factor'] = \Notrinos\Purchasing\EditableNumber::format($myrow['conversion_factor']);
 }
 
 br();
 hidden('selected_id', $selected_id);
+if ($selected_id != -1)
+	\Notrinos\Core\MaintenanceRevision::editor('purch_data', $Mode == 'Edit' ? $myrow : null);
 
 start_table(TABLESTYLE2);
 
-if ($Mode == 'Edit') {
-	hidden('supplier_id');
-	label_row(_('Supplier:'), $supp_name);
-}
-else {
+if ($selected_id != -1) {
+	hidden('supplier_id', $selected_id);
+	label_row(_('Supplier:'), suppliers_entity::name($selected_id));
+} else {
 	supplier_list_row(_('Supplier:'), 'supplier_id', null, false, true);
-	$_POST['price'] = '';
-	$_POST['suppliers_uom'] = '';
-	$_POST['conversion_factor'] = '';
-	$_POST['supplier_description'] = '';
+	if ($Mode == 'RESET' || list_updated('stock_id'))
+		unset($_POST['price'], $_POST['suppliers_uom'], $_POST['conversion_factor'], $_POST['supplier_description']);
 }
-echo "<tr>";
-unit_amount_cells(_("Price"), 'price', null, '', get_supplier_currency($selected_id));
-echo "</tr>\n";
+text_row(_('Price'), 'price', get_post('price'), 16, 40, null, '', get_supplier_currency(get_post('supplier_id')));
 text_row(_('Suppliers Unit of Measure:'), 'suppliers_uom', null, 50, 51);
-
-if (!isset($_POST['conversion_factor']) || $_POST['conversion_factor'] == '')
-	$_POST['conversion_factor'] = maxprec_format(1);
-
-amount_row(_('Conversion Factor (to our UOM):'), 'conversion_factor', null, null, null, 'max');
+text_row(_('Conversion Factor (to our UOM):'), 'conversion_factor', get_post('conversion_factor', '1'), 16, 40);
 text_row(_("Supplier's Code or Description:"), 'supplier_description', null, 50, 50);
 
 end_table(1);

@@ -446,6 +446,19 @@ if (isset($_POST['apply_template']) && (int)get_post('quote_template_id') > 0
 	if ($_SESSION['Items']->template_id == $template_id) {
 		display_warning(_('This template has already been applied.'));
 	} elseif ($_SESSION['Items']->load_template($template_id)) {
+		$template = get_quotation_template($template_id);
+		if ($template['default_payment_terms'] > 0) {
+			$term = payment_terms_entity::find($template['default_payment_terms']);
+			if ($term) {
+				$_POST['payment'] = $_SESSION['Items']->payment = $term['terms_indicator'];
+				$_SESSION['Items']->payment_terms = $term;
+			}
+		}
+		$quote_date = get_post('OrderDate', $_SESSION['Items']->document_date);
+		if (is_date($quote_date) && $template['validity_days'] > 0) {
+			$_POST['delivery_date'] = add_days($quote_date, $template['validity_days']);
+			$_SESSION['Items']->due_date = $_SESSION['Items']->validity_date = $_POST['delivery_date'];
+		}
 		$_POST['terms_and_conditions'] = $_SESSION['Items']->terms_and_conditions;
 		$Ajax->activate('_page_body');
 	} else {

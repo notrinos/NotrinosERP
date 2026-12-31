@@ -27,6 +27,30 @@ function hrm_lve_001_allowed_accrual_period($v){return in_array($v,array('monthl
 function hrm_lve_001_allowed_proration($v){return in_array($v,array('none','service_fraction','work_schedule_fraction'),true)?$v:false;}
 function hrm_lve_001_allowed_movement($v){return in_array($v,array('opening','grant','accrual','carryover','reservation','release','consumption','expiry','correction','reversal','donation_out','donation_in','cashout'),true)?$v:false;}
 function hrm_lve_001_business_fields_explicit(array $x,array $fields,&$error){foreach($fields as $k)if(!array_key_exists($k,$x)){$error='policy_business_field_missing:'.$k;return false;}return true;}
+/**
+ * Check the original value before a cast can alter the immutable policy.
+ * Rank is signed. Optional references may be absent, but must identify a row when given.
+ */
+function leave_policy_integer_valid($field, $value)
+{
+    $optional = in_array($field, ['employment_type','grade_id','assignment_id','work_location_id',
+        'reference_cycle_minutes','expiry_days','predecessor_policy_version_id'], true);
+    if ($optional && ($value === null || $value === ''))
+        return true;
+    if ((!is_int($value) && !is_string($value)) || !preg_match('/^-?[0-9]+$/D', (string)$value))
+        return false;
+    if ($field === 'priority_rank')
+        return $value >= -2147483648 && $value <= 2147483647;
+    $minimum = in_array($field, ['waiting_days','expiry_days','rounding_scale'], true) ? 0 : 1;
+    $maximum = match ($field) {
+        'rounding_scale' => 6,
+        'employment_type' => 2147483647,
+        'assignment_id','work_location_id','predecessor_policy_version_id' => PHP_INT_MAX,
+        default => 4294967295,
+    };
+    return $value >= $minimum && $value <= $maximum;
+}
+
 function hrm_lve_001_policy_descriptor(array $x,&$error=null){
  $error=null;
  $required=array('legal_entity_id','policy_code','version_token','leave_id','source_kind','source_ref','source_evidence_sha256',
@@ -34,6 +58,14 @@ function hrm_lve_001_policy_descriptor(array $x,&$error=null){
    'proration_mode','reference_cycle_minutes','carryover_enabled','carryover_cap_units','expiry_days','carryover_consumption_order',
    'negative_balance_limit_units','donation_allowed','cashout_allowed','min_request_units','rounding_scale','created_by');
  if(!hrm_lve_001_business_fields_explicit($x,$required,$error))return false;
+ foreach (['legal_entity_id','leave_id','employment_type','grade_id','assignment_id','work_location_id',
+           'priority_rank','waiting_days','expiry_days','reference_cycle_minutes','rounding_scale',
+           'predecessor_policy_version_id','created_by'] as $field) {
+     if (!leave_policy_integer_valid($field, $x[$field] ?? null)) {
+         $error = 'policy_integer_invalid:'.$field;
+         return false;
+     }
+ }
  $from=hrm_tim_001_date($x['effective_from']);
  $to=empty($x['effective_to'])?null:hrm_tim_001_date($x['effective_to']);
  $code=hrm_tim_001_token($x['policy_code'],64);

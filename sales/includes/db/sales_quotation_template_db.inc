@@ -49,6 +49,8 @@ function add_quotation_template($name, $description = '', $validity_days = 30,
 	$terms_and_conditions = '', $notes = '', $sales_type = 0,
 	$default_payment_terms = 0, $default_ship_via = 0, $classification_intents = null)
 {
+	if (!is_numeric($validity_days) || (int)$validity_days != $validity_days || $validity_days < 1 || $validity_days > 2147483647)
+		return false;
 	$sql = "INSERT INTO " . TB_PREF . "sales_quotation_templates
 		(name, description, validity_days, terms_and_conditions, notes,
 		 sales_type, default_payment_terms, default_ship_via, inactive)
@@ -64,7 +66,10 @@ function add_quotation_template($name, $description = '', $validity_days = 30,
 			"0)";
 
 	// The native birth writes no metadata: the stored default must stay NULL.
-	return sales_dimension_custody_write('sales_quotation_templates', null, array('custom_data' => null), function() use ($sql) {
+	return sales_dimension_custody_write('sales_quotation_templates', null, array('custom_data' => null), function() use ($default_payment_terms, $sql) {
+		require_once $GLOBALS['path_to_root'].'/admin/db/payment_terms_entity.inc';
+		if (!payment_terms_entity::lockReference($default_payment_terms))
+			return false;
 		return db_query($sql, "Could not add quotation template") ? db_insert_id() : false;
 	}, false, function($admitted, $template_id) use ($classification_intents) {
 		sales_classification_capture_template($template_id, $classification_intents);
@@ -92,6 +97,8 @@ function update_quotation_template($id, $name, $description = '', $validity_days
 	$default_payment_terms = 0, $default_ship_via = 0, $inactive = 0,
 	$classification_intents = null)
 {
+	if (!is_numeric($validity_days) || (int)$validity_days != $validity_days || $validity_days < 1 || $validity_days > 2147483647)
+		return false;
 	$sql = "UPDATE " . TB_PREF . "sales_quotation_templates SET
 		name = " . db_escape($name) . ",
 		description = " . db_escape($description) . ",
@@ -104,7 +111,10 @@ function update_quotation_template($id, $name, $description = '', $validity_days
 		inactive = " . db_escape((int)$inactive) . "
 		WHERE id = " . db_escape((int)$id);
 
-	return sales_dimension_custody_write('sales_quotation_templates', $id, array(), function() use ($sql) {
+	return sales_dimension_custody_write('sales_quotation_templates', $id, array(), function() use ($default_payment_terms, $sql) {
+		require_once $GLOBALS['path_to_root'].'/admin/db/payment_terms_entity.inc';
+		if (!payment_terms_entity::lockReference($default_payment_terms))
+			return false;
 		return db_query($sql, "Could not update quotation template") ? true : false;
 	}, false, function($admitted, $result) use ($id,$classification_intents) {
 		if ($classification_intents !== null)
@@ -157,6 +167,18 @@ function get_quotation_templates($include_inactive = false)
 // TEMPLATE LINE CRUD
 // ============================================================================
 
+/** Require a catalog item for both required and optional products. */
+function quotation_template_item_exists($type, $stock_id, $lock = false)
+{
+	if (in_array($type, array('note', 'section'), true))
+		return true;
+	if (!in_array($type, array('product', 'optional'), true) || !is_string($stock_id) || trim($stock_id) === '')
+		return false;
+	$result = db_query('SELECT stock_id FROM '.TB_PREF.'stock_master WHERE stock_id='.db_escape($stock_id)
+		.($lock ? ' FOR UPDATE' : ''));
+	return $result && db_num_rows($result) === 1;
+}
+
 /**
  * Add a line to a quotation template.
  *
@@ -188,7 +210,9 @@ function add_quotation_template_line($template_id, $line_type = 'product', $stoc
 			db_escape((int)$sort_order) . ")";
 
 	$line = array('id' => 0, 'stock_id' => $stock_id, 'quantity' => $quantity);
-	return sales_dimension_custody_write('sales_quotation_template_lines', null, array('custom_data' => null), function() use ($sql, $template_id) {
+	return sales_dimension_custody_write('sales_quotation_template_lines', null, array('custom_data' => null), function() use ($line_type, $stock_id, $sql, $template_id) {
+		if (!quotation_template_item_exists($line_type, $stock_id, true))
+			return false;
 		// The parent is held for the birth; a line cannot be born under an absent template.
 		$rows = db_query('SELECT id FROM ' . TB_PREF . 'sales_quotation_templates WHERE id=' . (int)$template_id . ' FOR UPDATE');
 		if (!$rows || db_num_rows($rows) !== 1)
@@ -227,7 +251,9 @@ function update_quotation_template_line($id, $line_type, $stock_id, $description
 		sort_order = " . db_escape((int)$sort_order) . "
 		WHERE id = " . db_escape((int)$id);
 
-	return sales_dimension_custody_write('sales_quotation_template_lines', $id, array(), function() use ($sql) {
+	return sales_dimension_custody_write('sales_quotation_template_lines', $id, array(), function() use ($line_type, $stock_id, $sql) {
+		if (!quotation_template_item_exists($line_type, $stock_id, true))
+			return false;
 		return db_query($sql, "Could not update template line") ? true : false;
 	}, false, function($admitted, $result) use ($id,$stock_id,$quantity,$classification_intents) {
 		if ($classification_intents === null)
@@ -265,7 +291,7 @@ function delete_quotation_template_line($id)
  */
 function get_quotation_template_lines($template_id)
 {
-	$sql = "SELECT tl.*, sm.long_description AS item_long_desc,
+	$sql = "SELECT tl.*, sm.stock_id AS catalog_item, sm.long_description AS item_long_desc,
 		sm.units, sm.material_cost
 		FROM " . TB_PREF . "sales_quotation_template_lines tl
 		LEFT JOIN " . TB_PREF . "stock_master sm ON sm.stock_id = tl.stock_id
@@ -298,6 +324,18 @@ function apply_template_to_cart(&$cart, $template_id)
 	if (!$template || !empty($template['inactive']))
 		return false;
 
+	// Resolve every product before changing the draft.
+	$lines = get_quotation_template_lines($template_id);
+	if (!$lines)
+		return false;
+	$products = array();
+	while ($line = db_fetch($lines)) {
+		if (in_array($line['line_type'], array('section', 'note'), true))
+			continue;
+		if (!in_array($line['line_type'], array('product', 'optional'), true) || $line['catalog_item'] === null)
+			return false;
+		$products[] = $line;
+	}
 	hook_invoke_all('sales_template_apply', $cart, $template_id);
 
 	// Set template-level defaults
@@ -306,15 +344,7 @@ function apply_template_to_cart(&$cart, $template_id)
 		$cart->terms_and_conditions = $template['terms_and_conditions'];
 	sales_classification_apply_template_header($cart, $template_id);
 
-	$lines = get_quotation_template_lines($template_id);
-	while ($line = db_fetch($lines)) {
-		// Skip section/note lines (no stock_id needed)
-		if (in_array($line['line_type'], array('section', 'note')))
-			continue;
-
-		if (empty($line['stock_id']))
-			continue;
-
+	foreach ($products as $line) {
 		// Resolve price via standard pricing engine
 		$price = get_price($line['stock_id'], $cart->customer_currency,
 			$cart->sales_type, $cart->price_factor, $cart->document_date, $cart->customer_id,

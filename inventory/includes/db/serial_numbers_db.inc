@@ -47,6 +47,8 @@ function get_serial_statuses() {
  * @return string Translated label
  */
 function get_serial_status_label($status) {
+	if ($status === 'voided')
+		return _('Voided');
 	$statuses = get_serial_statuses();
 	return isset($statuses[$status]) ? $statuses[$status] : $status;
 }
@@ -141,13 +143,14 @@ function serial_dates_are_valid($purchase, $delivery, $manufactured, $expiry, $s
  * @param float  $purchase_cost   Cost for this unit
  * @param int    $grn_id          GRN that received this serial
  * @param string $notes           Free text notes
+ * @param int|null $work_order_id Originating production order, if manufactured
  * @return int   The inserted serial id
  */
 function add_serial_number($serial_no, $stock_id, $status = 'available', $loc_code = null,
 	$wh_loc_id = null, $batch_id = null, $supplier_id = null, $purchase_date = null,
 	$manufacturing_date = null, $expiry_date = null, $warranty_start = null,
 	$warranty_end = null, $warranty_type = null, $purchase_cost = 0, $grn_id = null,
-	$notes = null)
+	$notes = null, $work_order_id = null)
 {
 	if (!serial_dates_are_valid($purchase_date, null, $manufacturing_date, $expiry_date, $warranty_start, $warranty_end))
 		return false;
@@ -163,7 +166,7 @@ function add_serial_number($serial_no, $stock_id, $status = 'available', $loc_co
 		serial_no, stock_id, status, loc_code, wh_loc_id, batch_id,
 		supplier_id, purchase_date, manufacturing_date, expiry_date,
 		warranty_start, warranty_end, warranty_type, purchase_cost,
-		grn_id, notes, created_by, created_at
+		grn_id, work_order_id, notes, created_by, created_at
 	) VALUES (
 		" . db_escape($serial_no) . ",
 		" . db_escape($stock_id) . ",
@@ -180,6 +183,7 @@ function add_serial_number($serial_no, $stock_id, $status = 'available', $loc_co
 		" . db_escape($warranty_type) . ",
 		" . (float)$purchase_cost . ",
 		" . ($grn_id !== null ? (int)$grn_id : 'NULL') . ",
+		" . ($work_order_id !== null ? (int)$work_order_id : 'NULL') . ",
 		" . db_escape($notes) . ",
 		" . (int)$_SESSION['wa_current_user']->user . ",
 		NOW()
@@ -282,7 +286,7 @@ function update_serial_number($id, $serial_no, $status = null, $loc_code = null,
 		return traceability_dimension_write('serial_numbers', (int)$id, array(), function() use ($sql, $id, $status,
 		$purchase_date, $delivery_date, $manufacturing_date, $expiry_date, $warranty_start, $warranty_end) {
 		$current = get_serial_number($id);
-		if (!$current || !serial_dates_are_valid($purchase_date, $delivery_date, $manufacturing_date,
+		if (!$current || $current['status'] === 'voided' || !serial_dates_are_valid($purchase_date, $delivery_date, $manufacturing_date,
 			$expiry_date, $warranty_start, $warranty_end, $current))
 			return false;
 		// Only an approved recall outcome takes a unit out of Recalled, and only a passed inspection frees it after that.
@@ -640,7 +644,7 @@ function update_serial_status($serial_id, $new_status, $trans_type = 0, $trans_n
 {
 	// Get current status for movement logging
 	$serial = get_serial_number($serial_id);
-	if (!$serial)
+	if (!$serial || $serial['status'] === 'voided')
 		return;
 
 	$old_status = $serial['status'];

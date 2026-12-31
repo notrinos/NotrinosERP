@@ -419,7 +419,8 @@ function work_order_produce($woid, $ref, $quantity, $date_, $memo, $close_wo) {
 							null, // warranty_type
 							$closed ? $unit_cost : 0,
 							null, // grn_id
-							sprintf(_('Produced from WO #%d'), $woid)
+							sprintf(_('Produced from WO #%d'), $woid),
+							$woid
 						);
 						if ($sid) {
 							$finished_serial_ids[] = $sid;
@@ -443,7 +444,8 @@ function work_order_produce($woid, $ref, $quantity, $date_, $memo, $close_wo) {
 							$date_, null, null, null, null,
 							$closed ? $unit_cost : 0,
 							null,
-							sprintf(_('Auto-generated from WO #%d'), $woid)
+							sprintf(_('Auto-generated from WO #%d'), $woid),
+							$woid
 						);
 						if ($sid) {
 							$finished_serial_ids[] = $sid;
@@ -574,19 +576,54 @@ function check_void_wo_production($prod_no) {
 	return $prod['closed'] ? $prod['workorder_id'] : 0;
 }
 
+/**
+ * Retire the identities created by this receipt, retaining the original movements.
+ * The caller holds the receipt lock. One serial can have a second inspection movement.
+ */
+function reverse_production_tracking($type_no, $stock_id) {
+	global $path_to_root;
+	require_once $path_to_root.'/inventory/includes/db/serial_numbers_db.inc';
+	require_once $path_to_root.'/inventory/includes/db/stock_batches_db.inc';
+
+	$serials = get_production_serials($type_no, $stock_id);
+	while ($row = db_fetch($serials)) {
+		$id = (int)$row['serial_id'];
+		traceability_dimension_update('serial_numbers', $id,
+			"UPDATE ".TB_PREF."serial_numbers SET inactive=1, status='voided' WHERE id=".$id,
+			'could not retire production serial');
+	}
+
+	$lots = db_query("SELECT batch_id, loc_code, quantity FROM ".TB_PREF."batch_movements
+		WHERE trans_type=".ST_MANURECEIVE." AND trans_no=".(int)$type_no." AND quantity>0
+		ORDER BY batch_id FOR UPDATE", 'could not read production lot receipts');
+	while ($lot = db_fetch($lots)) {
+		$id = (int)$lot['batch_id'];
+		db_query("SELECT id FROM ".TB_PREF."stock_batches WHERE id=".$id." FOR UPDATE");
+		add_batch_movement($id, ST_MANURECEIVE, $type_no, $lot['loc_code'], null,
+			-$lot['quantity'], Today(), '', _('Production receipt voided'));
+		if (get_batch_quantity_on_hand($id) <= 0)
+			traceability_dimension_update('stock_batches', $id,
+				"UPDATE ".TB_PREF."stock_batches SET inactive=1, status='voided' WHERE id=".$id,
+				'could not retire production lot');
+	}
+}
+
 function void_work_order_produce($type_no) {
 	begin_transaction();
 	hook_db_prevoid(ST_MANURECEIVE, $type_no);
 
 	// Skip processing already voided entry i.e. explicitly voided
 	$void_entry = get_voided_entry(ST_MANURECEIVE, $type_no);
-	if ($void_entry)
+	$prod = db_fetch(db_query("SELECT p.quantity, p.workorder_id, w.stock_id, w.closed FROM "
+		.TB_PREF."wo_manufacture p JOIN ".TB_PREF."workorders w ON w.id=p.workorder_id
+		WHERE p.id=".(int)$type_no." FOR UPDATE", 'could not lock production receipt'));
+	if ($void_entry || !$prod || $prod['closed'] || (float)$prod['quantity'] == 0) {
+		commit_transaction();
 		return;
+	}
 
-	$prod = get_work_order_produce($type_no);
-
-	if (work_order_is_closed($prod['workorder_id']))
-		return;
+	if ($prod['quantity'] > 0)
+		reverse_production_tracking($type_no, $prod['stock_id']);
 
 	// deduct the quantity of this production from the parent work order
 	work_order_update_finished_quantity($prod['workorder_id'], -$prod['quantity']);
@@ -611,7 +648,7 @@ function void_work_order_produce($type_no) {
  */
 function get_production_serials($production_no, $stock_id)
 {
-	$serial_sql = "SELECT sn.id AS serial_id, sn.serial_no, sn.status, sn.manufacturing_date
+	$serial_sql = "SELECT DISTINCT sn.id AS serial_id, sn.serial_no, sn.status, sn.manufacturing_date
 				FROM " . TB_PREF . "serial_movements smov
 				INNER JOIN " . TB_PREF . "serial_numbers sn ON smov.serial_id = sn.id
 				WHERE smov.trans_type = " . ST_MANURECEIVE . "

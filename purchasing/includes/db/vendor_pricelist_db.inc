@@ -371,7 +371,7 @@ function get_purchase_data_fallback_context($supplier_id, $stock_id)
 		'lead_time_days' => 0,
 		'vendor_uom' => isset($data['suppliers_uom']) ? $data['suppliers_uom'] : '',
 		'vendor_product_code' => '',
-		'vendor_product_name' => isset($data['supplier_description']) ? $data['supplier_description'] : '',
+		'vendor_product_name' => isset($data['supplier_description']) ? htmlspecialchars((string)$data['supplier_description'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', false) : '',
 		'discount_percent' => 0,
 		'matched_break_level' => 0,
 		'matched_break_qty' => 0,
@@ -798,6 +798,10 @@ function sync_purchase_data_to_vendor_pricelist($supplier_id, $stock_id)
 	if(!$rows || db_num_rows($rows)>1)dimension_financial_reference_failure();
 	$purchase_data=db_num_rows($rows)?db_fetch_assoc($rows):false;
 	if (!$purchase_data) {if(!commit_transaction())dimension_financial_reference_failure();return 0;}
+	if ((float)$purchase_data['conversion_factor'] <= 0) {
+		cancel_transaction();
+		return false;
+	}
 
 	$currency = get_supplier_currency($supplier_id);
 	$rows=db_query('SELECT * FROM '.TB_PREF.'vendor_pricelists WHERE supplier_id='.db_escape($supplier_id).' AND stock_id='.db_escape($stock_id).($currency!==''?' AND currency='.db_escape($currency):'').' ORDER BY id DESC FOR UPDATE');

@@ -1,4 +1,5 @@
 <?php
+use Notrinos\Core\MaintenanceRevision;
 /**********************************************************************
 	Copyright (C) NotrinosERP.
 	Released under the terms of the GNU General Public License, GPL,
@@ -48,10 +49,10 @@ $limit_text = function($value) {
 // Handle Delete
 //----------------------------------------------------------------------
 if ($Mode == 'Delete') {
-	if (!can_delete_quality_parameter($selected_id)) {
+	if (!MaintenanceRevision::change('quality_parameters', $selected_id, true,
+		fn() => can_delete_quality_parameter($selected_id) && delete_quality_parameter($selected_id))) {
 		display_error(_('Cannot delete this parameter because it has been used in inspections.'));
 	} else {
-		delete_quality_parameter($selected_id);
 		display_notification(_('Quality parameter has been deleted.'));
 	}
 	$Mode = 'RESET';
@@ -65,8 +66,8 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 	// Limits belong to a numeric parameter and values to a list; the form does not send the fields of another type.
 	$parameter_type = get_post('parameter_type');
 	$numeric = $parameter_type === 'numeric';
-	$min_value = $numeric ? input_num('min_value', null) : null;
-	$max_value = $numeric ? input_num('max_value', null) : null;
+	$min_value = $numeric && get_post('min_value', '') !== '' ? \Notrinos\Core\UserAmount::parse(get_post('min_value')) : null;
+	$max_value = $numeric && get_post('max_value', '') !== '' ? \Notrinos\Core\UserAmount::parse(get_post('max_value')) : null;
 	$unit = $numeric && get_post('unit_of_measure') !== '' ? get_post('unit_of_measure') : null;
 	$list_values = array();
 	if ($parameter_type === 'list')
@@ -102,7 +103,8 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 			);
 			display_notification(_('New quality parameter has been added.'));
 		} else {
-			$saved = update_quality_parameter(
+			$saved = MaintenanceRevision::change('quality_parameters', $selected_id, false,
+				fn() => update_quality_parameter(
 				$selected_id,
 				$_POST['param_name'],
 				$parameter_type,
@@ -115,7 +117,7 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 				check_value('is_required'),
 				(int)get_post('sequence'),
 				!empty($_POST['description']) ? $_POST['description'] : null
-			);
+			));
 			if ($saved)
 				display_notification(_('Quality parameter has been updated. Existing readings retain their original specification.'));
 			else
@@ -132,7 +134,8 @@ if (get_post('toggle_inactive')) {
 	$pid = (int)get_post('toggle_inactive');
 	$param = get_quality_parameter($pid);
 	if ($param)
-		set_quality_parameter_inactive($pid, $param['inactive'] ? 0 : 1);
+		MaintenanceRevision::change('quality_parameters', $pid, true,
+			fn() => set_quality_parameter_inactive($pid, $param['inactive'] ? 0 : 1));
 	$Mode = 'RESET';
 }
 
@@ -150,6 +153,7 @@ if ($Mode == 'RESET') {
 //----------------------------------------------------------------------
 // Display Parameters List
 //----------------------------------------------------------------------
+MaintenanceRevision::changeStatuses('quality_parameters');
 start_form();
 
 div_start('param_list');
@@ -198,6 +202,7 @@ while ($row = db_fetch($result)) {
 	// Edit / Delete buttons
 	edit_button_cell("Edit" . $row['parameter_id'], _('Edit'));
 	delete_button_cell("Delete" . $row['parameter_id'], _('Delete'));
+	hidden('delete_revision_'.$row['parameter_id'], MaintenanceRevision::token('quality_parameters', $row));
 
 	inactive_control_cell($row['parameter_id'], $row['inactive'],
 		'quality_parameters', 'id');
@@ -240,8 +245,10 @@ if ($Mode == 'Edit') {
 	}
 }
 
-if ($selected_id != -1)
+if ($selected_id != -1) {
+	MaintenanceRevision::editor('quality_parameters', $Mode == 'Edit' ? $row : null);
 	hidden('selected_id', $selected_id);
+}
 
 table_section(1);
 

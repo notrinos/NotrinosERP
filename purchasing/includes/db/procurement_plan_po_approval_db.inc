@@ -146,7 +146,7 @@ function prepare_plan_purchase_order($id, $supplier_id, $line_ids = array(), $or
   if ($line['stock_description'] === null || !is_finite($quantity) || $quantity <= 0 || !is_finite($price) || $price < 0) throw new RuntimeException('Plan purchase item is unavailable.');
   $cart->add_to_order(count($cart->line_items), $line['stock_id'], $quantity, $line['stock_description'], $price, $line['stock_units'], $order_date, 0, 0);
   $item = $cart->line_items[count($cart->line_items)-1];
-  $item->item_description = !$line['stock_editable'] && $line['supplier_description'] !== null && $line['supplier_description'] !== '' ? $line['supplier_description'] : $line['stock_description'];
+  $item->item_description = !$line['stock_editable'] && $line['supplier_description'] !== null && $line['supplier_description'] !== '' ? htmlspecialchars((string)$line['supplier_description'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', false) : $line['stock_description'];
   $item->descr_editable = $line['stock_editable']; $item->units = $line['stock_units']; $item->tax_type = $line['stock_tax']; $item->tax_type_name = $line['stock_tax_name'];
   $classification_lines[(int)$line['id']] = count($cart->line_items) - 1;
  }

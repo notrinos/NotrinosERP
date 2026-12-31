@@ -1,4 +1,6 @@
 <?php
+use Notrinos\Core\UserAmount;
+use Notrinos\Core\MaintenanceRevision;
 /**********************************************************************
 	Copyright (C) NotrinosERP.
 	Released under the terms of the GNU General Public License, GPL,
@@ -35,6 +37,13 @@ simple_page_mode(true);
  * @return bool True if all required fields are valid
  */
 function can_process_discount_program() {
+	foreach (array('usage_limit', 'per_customer_limit', 'priority') as $field) {
+		if (UserAmount::whole(get_post($field), $field === 'priority' ? -2147483648 : 0) === false) {
+			display_error(_('Enter whole numbers for usage limits and priority. Limits cannot be negative.'));
+			set_focus($field);
+			return false;
+		}
+	}
 	if (strlen(trim(get_post('prog_name'))) == 0) {
 		display_error(_('Program name cannot be empty.'));
 		set_focus('prog_name');
@@ -58,6 +67,13 @@ function can_process_discount_program() {
 		set_focus('date_end');
 		return false;
 	}
+	foreach (array('min_order_amount', 'min_quantity', 'reward_max_amount') as $field) {
+		if (!check_num($field, 0)) {
+			display_error(_('Enter a valid non-negative amount or quantity.'));
+			set_focus($field);
+			return false;
+		}
+	}
 	if (!check_num('reward_value', 0)) {
 		display_error(_('Reward value must be a valid number >= 0.'));
 		set_focus('reward_value');
@@ -77,7 +93,12 @@ function can_process_discount_program() {
  * @return bool True if valid
  */
 function can_process_coupon_generation() {
-	if (!check_num('coupon_count', 1)) {
+	if (UserAmount::whole(get_post('coupon_usage_limit'), 1) === false) {
+		display_error(_('Enter a positive whole number of uses per coupon.'));
+		set_focus('coupon_usage_limit');
+		return false;
+	}
+	if (UserAmount::whole(get_post('coupon_count'), 1) === false) {
 		display_error(_('Number of coupons must be at least 1.'));
 		set_focus('coupon_count');
 		return false;
@@ -114,10 +135,10 @@ if ($Mode == 'ADD_ITEM' && can_process_discount_program()) {
 		'applicable_customers'  => get_post('applicable_customers', ''),
 		'applicable_sales_types'=> get_post('applicable_sales_types', ''),
 		'reward_max_amount'     => input_num('reward_max_amount'),
-		'usage_limit'           => (int)get_post('usage_limit', 0),
-		'per_customer_limit'    => (int)get_post('per_customer_limit', 0),
+		'usage_limit'           => UserAmount::whole(get_post('usage_limit'), 0),
+		'per_customer_limit'    => UserAmount::whole(get_post('per_customer_limit'), 0),
 		'stackable'             => check_value('stackable') ? 1 : 0,
-		'priority'              => (int)get_post('priority', 10),
+		'priority'              => UserAmount::whole(get_post('priority'), -2147483648),
 	);
 	$added = add_discount_program(
 		trim(get_post('prog_name')),
@@ -152,12 +173,13 @@ if ($Mode == 'UPDATE_ITEM' && can_process_discount_program()) {
 		'reward_type'           => get_post('reward_type'),
 		'reward_value'          => input_num('reward_value'),
 		'reward_max_amount'     => input_num('reward_max_amount'),
-		'usage_limit'           => (int)get_post('usage_limit', 0),
-		'per_customer_limit'    => (int)get_post('per_customer_limit', 0),
+		'usage_limit'           => UserAmount::whole(get_post('usage_limit'), 0),
+		'per_customer_limit'    => UserAmount::whole(get_post('per_customer_limit'), 0),
 		'stackable'             => check_value('stackable') ? 1 : 0,
-		'priority'              => (int)get_post('priority', 10),
+		'priority'              => UserAmount::whole(get_post('priority'), -2147483648),
 	);
-	if (update_discount_program($selected_id, $update_data))
+	if (MaintenanceRevision::change('sales_discount_programs', $selected_id, false,
+		fn() => update_discount_program($selected_id, $update_data)))
 		display_notification(_('Discount program has been updated.'));
 	else
 		display_error(_('The discount program could not be updated.'));
@@ -165,7 +187,8 @@ if ($Mode == 'UPDATE_ITEM' && can_process_discount_program()) {
 }
 
 if ($Mode == 'Delete') {
-	if (!delete_discount_program($selected_id))
+	if (!MaintenanceRevision::change('sales_discount_programs', $selected_id, true,
+		fn() => delete_discount_program($selected_id)))
 		display_error(_('Only draft programs without a retained tracking reference can be deleted. Use Cancel status to disable active programs.'));
 	else
 		display_notification(_('Discount program and its coupons have been deleted.'));
@@ -179,7 +202,8 @@ foreach (array('ActivateProgram', 'CancelProgram', 'GenerateCoupons', 'ShowUsage
 
 // Activate / cancel program status changes
 if (isset($_POST['ActivateProgram']) && $selected_id > 0) {
-	if (update_discount_program($selected_id, array('status' => 'active')))
+	if (MaintenanceRevision::change('sales_discount_programs', $selected_id, false,
+		fn() => update_discount_program($selected_id, array('status' => 'active'))))
 		display_notification(_('Discount program has been activated.'));
 	else
 		display_error(_('The discount program could not be activated.'));
@@ -187,7 +211,8 @@ if (isset($_POST['ActivateProgram']) && $selected_id > 0) {
 }
 
 if (isset($_POST['CancelProgram']) && $selected_id > 0) {
-	if (update_discount_program($selected_id, array('status' => 'cancelled')))
+	if (MaintenanceRevision::change('sales_discount_programs', $selected_id, false,
+		fn() => update_discount_program($selected_id, array('status' => 'cancelled'))))
 		display_notification(_('Discount program has been cancelled.'));
 	else
 		display_error(_('The discount program could not be cancelled.'));
@@ -196,14 +221,15 @@ if (isset($_POST['CancelProgram']) && $selected_id > 0) {
 
 // Generate coupons sub-action
 if (isset($_POST['GenerateCoupons']) && $selected_id > 0 && can_process_coupon_generation()) {
-	$count = max(1, (int)get_post('coupon_count', 1));
+	$count = UserAmount::whole(get_post('coupon_count'), 1);
 	$prefix = trim(get_post('coupon_prefix', ''));
 	$cust_id = (int)get_post('coupon_customer', 0);
 	$valid_from  = get_post('coupon_valid_from', '');
 	$valid_until = get_post('coupon_valid_until', '');
-	$usage_limit = max(1, (int)get_post('coupon_usage_limit', 1));
-	$created = generate_coupons($selected_id, $count, $prefix, $cust_id, $valid_from, $valid_until, $usage_limit);
-	display_notification(sprintf(_('%d coupon(s) generated successfully.'), $created));
+	$usage_limit = UserAmount::whole(get_post('coupon_usage_limit'), 1);
+	if (MaintenanceRevision::change('sales_discount_programs', $selected_id, false,
+		fn() => generate_coupons($selected_id, $count, $prefix, $cust_id, $valid_from, $valid_until, $usage_limit) === $count))
+		display_notification(sprintf(_('%d coupon(s) generated successfully.'), $count));
 }
 
 if ($Mode == 'RESET') {
@@ -217,6 +243,7 @@ if ($Mode == 'RESET') {
 // PROGRAM LIST
 // ============================================================================
 
+MaintenanceRevision::changeStatuses('sales_discount_programs');
 start_form();
 start_table(TABLESTYLE, "width='100%'");
 
@@ -261,6 +288,7 @@ while ($myrow = db_fetch($result)) {
 	inactive_control_cell($myrow['id'], $myrow['inactive'], 'sales_discount_programs', 'id');
 	edit_button_cell('Edit' . $myrow['id'], _('Edit'));
 	delete_button_cell('Delete' . $myrow['id'], _('Delete'));
+	hidden('delete_revision_'.$myrow['id'], MaintenanceRevision::token('sales_discount_programs', $myrow));
 
 	end_row();
 }
@@ -280,6 +308,7 @@ if ($selected_id != -1) {
 	// The coupon and usage forms below do not send the program fields, so they are read again.
 	if ($Mode == 'Edit' || !isset($_POST['prog_name'])) {
 		$myrow = get_discount_program($selected_id);
+		$_POST['edit_revision'] = MaintenanceRevision::token('sales_discount_programs', $myrow);
 		$_POST['prog_name']             = $myrow['name'];
 		$_POST['program_type']          = $myrow['program_type'];
 		$_POST['date_start']            = $myrow['date_start'] ? sql2date($myrow['date_start']) : '';
@@ -299,6 +328,7 @@ if ($selected_id != -1) {
 		$_POST['priority']              = $myrow['priority'];
 	}
 	hidden('selected_id', $selected_id);
+	MaintenanceRevision::editor('sales_discount_programs');
 }
 
 // Set defaults for new form
@@ -343,9 +373,9 @@ amount_row(_('Maximum Discount Amount (0 = unlimited)') . ':', 'reward_max_amoun
 
 table_section(2);
 
-small_amount_row(_('Usage Limit (0 = unlimited)') . ':', 'usage_limit', null, null, null, 0);
-small_amount_row(_('Per Customer Limit (0 = unlimited)') . ':', 'per_customer_limit', null, null, null, 0);
-small_amount_row(_('Priority (lower = higher priority)') . ':', 'priority', null, null, null, 0);
+text_row(_('Usage Limit (0 = unlimited)') . ':', 'usage_limit', get_post('usage_limit', 0), 12, 32);
+text_row(_('Per Customer Limit (0 = unlimited)') . ':', 'per_customer_limit', get_post('per_customer_limit', 0), 12, 32);
+text_row(_('Priority (lower = higher priority)') . ':', 'priority', get_post('priority', 10), 12, 32);
 
 check_row(_('Stackable (can be combined with other discounts)') . ':', 'stackable', get_post('stackable', 0));
 
@@ -422,11 +452,12 @@ if ($selected_id != -1) {
 		display_heading2(_('Generate New Coupons'));
 		start_form();
 		hidden('selected_id', $selected_id);
+	MaintenanceRevision::editor('sales_discount_programs');
 		start_table(TABLESTYLE2);
 
-		small_amount_row(_('Number of Coupons') . ':', 'coupon_count', 10, null, null, 0);
+		text_row(_('Number of Coupons') . ':', 'coupon_count', get_post('coupon_count', 10), 12, 32);
 		text_row_ex(_('Code Prefix (optional)') . ':', 'coupon_prefix', 10);
-		small_amount_row(_('Usage Limit per Coupon') . ':', 'coupon_usage_limit', 1, null, null, 0);
+		text_row(_('Usage Limit per Coupon') . ':', 'coupon_usage_limit', get_post('coupon_usage_limit', 1), 12, 32);
 		customer_list_row(_('Restrict to Customer (optional)') . ':', 'coupon_customer', 0, true);
 		date_row(_('Valid From (optional)') . ':', 'coupon_valid_from', '', true, 0, 0, 1001);
 		date_row(_('Valid Until (optional)') . ':', 'coupon_valid_until', '', true, 0, 0, 1001);
@@ -451,6 +482,7 @@ if ($selected_id != -1) {
 
 	start_form();
 	hidden('selected_id', $selected_id);
+	MaintenanceRevision::editor('sales_discount_programs');
 	start_table(TABLESTYLE_NOBORDER);
 	start_row();
 	label_cell(_('From:'));

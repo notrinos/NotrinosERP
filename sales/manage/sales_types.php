@@ -52,6 +52,11 @@ if ($Mode=='ADD_ITEM' && can_process()) {
 
 //----------------------------------------------------------------------------------------------------
 
+if (($Mode == 'UPDATE_ITEM' || $Mode == 'Delete')
+	&& !\Notrinos\Core\MaintenanceRevision::beginChange('sales_types', (int)$selected_id, $Mode == 'Delete'))
+	$Mode = 'RESET';
+
+$changing_type = $Mode == 'UPDATE_ITEM' || $Mode == 'Delete';
 if ($Mode=='UPDATE_ITEM' && can_process()) {
 
 	$saved=sales_types_entity::modify($selected_id, array(
@@ -59,7 +64,11 @@ if ($Mode=='UPDATE_ITEM' && can_process()) {
 		'tax_included' => check_value('tax_included') ? 1 : 0,
 		'factor' => input_num('factor')
 	));
-	if($saved!==false){display_notification(_('Selected sales type has been updated'));$Mode='RESET';}
+	if ($saved !== false && commit_transaction()) {
+		$changing_type = false;
+		display_notification(_('Selected sales type has been updated'));
+		$Mode = 'RESET';
+	}
     else display_error(_('Cannot save this sales type because its retained classification could not be verified.'));
 }
 
@@ -75,10 +84,33 @@ if ($Mode == 'Delete') {
 			display_error(_('Cannot delete this sale type because customers are currently set up to use this sales type.'));
 		else {
 			$removed=sales_types_entity::remove($selected_id);
-			if($removed){display_notification(_('Selected sales type has been deleted'));$Mode='RESET';}
-        else display_error(_('Cannot delete this sales type because retained classification history must be preserved.'));
+			if ($removed && commit_transaction()) {
+				$changing_type = false;
+				display_notification(_('Selected sales type has been deleted'));
+				$Mode = 'RESET';
+			}
+			else display_error(_('Cannot delete this sales type because retained classification history must be preserved.'));
 		}
 	} //end if sales type used in debtor transactions or in customers set up
+}
+
+if ($changing_type)
+	cancel_transaction();
+
+// Only submit a checkbox transition that the operator actually made.
+if (check_value('show_inactive') && isset($_POST['LInact']) && is_array($_POST['LInact'])) {
+	foreach ($_POST['LInact'] as $id => $old_status) {
+		$id = (int)$id;
+		$inactive = check_value('Inactive'.$id);
+		if ((get_post('_Inactive'.$id.'_update') || get_post('Update')) && $inactive != $old_status
+			&& \Notrinos\Core\MaintenanceRevision::beginChange('sales_types', $id, true)) {
+			if (!update_record_status($id, $inactive, 'sales_types', 'id') || !commit_transaction()) {
+				cancel_transaction();
+				display_error(_('The sales type status could not be saved.'));
+			}
+		}
+	}
+	unset($_POST['LInact']);
 }
 
 if ($Mode == 'RESET') {
@@ -90,7 +122,7 @@ if ($Mode == 'RESET') {
 
 //----------------------------------------------------------------------------------------------------
 
-$result = sales_types_entity::all_db_resource(check_value('show_inactive') ? '' : '!inactive');
+$result = sales_types_entity::maintenanceRows(check_value('show_inactive'));
 
 start_form();
 start_table(TABLESTYLE, "width='80%'");
@@ -116,6 +148,7 @@ while ($myrow = db_fetch($result)) {
 	
 	label_cell($f);
 	label_cell($myrow['tax_included'] ? _('Yes'):_('No'), 'align=center');
+	hidden('delete_revision_'.$myrow['id'], \Notrinos\Core\MaintenanceRevision::token('sales_types', $myrow));
 	inactive_control_cell($myrow['id'], $myrow['inactive'], 'sales_types', 'id');
 	edit_button_cell('Edit'.$myrow['id'], _('Edit'));
 	delete_button_cell('Delete'.$myrow['id'], _('Delete'));
@@ -136,10 +169,13 @@ br();
 
 start_table(TABLESTYLE2);
 
+if ($Mode == 'Edit' && !($myrow = sales_types_entity::find($selected_id))) {
+	display_error(_('The sales type no longer exists.'));
+	$selected_id = -1;
+}
 if ($selected_id != -1) {
-
+	\Notrinos\Core\MaintenanceRevision::editor('sales_types', $Mode == 'Edit' ? $myrow : null);
 	if ($Mode == 'Edit') {
-		$myrow = sales_types_entity::find($selected_id);
 
 		$_POST['sales_type']  = $myrow['sales_type'];
 		$_POST['tax_included']  = $myrow['tax_included'];

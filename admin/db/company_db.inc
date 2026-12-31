@@ -82,6 +82,45 @@ function set_company_pref($pref, $category, $type, $length, $value) {
 	return db_query($sql, 'cannot set company pref');
 }
 
+/** Fetch the displayed GL preferences from storage, independently of the session cache. */
+function gl_setup_values($names, $lock = false) {
+	$rows = db_query("SELECT name, value FROM ".TB_PREF."sys_prefs WHERE name IN ("
+		.implode(',', array_map(fn($name) => db_escape($name), $names)).") ORDER BY name".($lock ? ' FOR UPDATE' : ''));
+	$values = array();
+	while ($row = db_fetch_assoc($rows))
+		$values[$row['name']] = $row['value'];
+	return $values;
+}
+
+/** Identify the four warranty preferences shown together in both settings forms. */
+function warranty_settings_revision($preferences) {
+	$values = array();
+	foreach (array('warranty_provision_enabled', 'warranty_provision_account',
+		'warranty_expense_account', 'warranty_provision_rate') as $name)
+		$values[$name] = isset($preferences[$name]) ? (string)$preferences[$name] : null;
+	return \Notrinos\Core\MaintenanceRevision::token('sys_prefs', $values);
+}
+
+/** Lock the displayed settings until the caller commits the entire form. */
+function begin_warranty_settings_change() {
+	$token = get_post('warranty_revision');
+	if (is_string($token) && begin_transaction()) {
+		$rows = db_query("SELECT name, value FROM ".TB_PREF."sys_prefs
+			WHERE name IN ('warranty_provision_enabled', 'warranty_provision_account',
+				'warranty_expense_account', 'warranty_provision_rate') ORDER BY name FOR UPDATE");
+		if ($rows) {
+			$values = array();
+			while ($row = db_fetch_assoc($rows))
+				$values[$row['name']] = $row['value'];
+			if (hash_equals(warranty_settings_revision($values), $token))
+				return true;
+		}
+		cancel_transaction();
+	}
+	display_error(_('Warranty settings have changed or could not be verified. Reload the page and try again.'));
+	return false;
+}
+
 function get_base_sales_type() {
 	return get_company_pref('base_sales');
 }

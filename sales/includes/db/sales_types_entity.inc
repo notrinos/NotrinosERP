@@ -30,6 +30,12 @@ class sales_types_entity extends Entity {
 		);
 	}
 
+	/** Read the complete revision for list actions, including retained metadata. */
+	public static function maintenanceRows($includeInactive) {
+		return db_query('SELECT * FROM '.TB_PREF.'sales_types'.($includeInactive ? '' : ' WHERE !inactive'),
+			'Could not read the sales types for maintenance');
+	}
+
 	/**
 	 * Delete a sales type and its associated prices.
 	 *

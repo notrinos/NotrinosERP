@@ -1,4 +1,5 @@
 ﻿<?php
+use Notrinos\Core\UserAmount;
 /**********************************************************************
 	Copyright (C) NotrinosERP.
 	Released under the terms of the GNU General Public License, GPL,
@@ -56,7 +57,7 @@ function can_process_template()
 		set_focus('tpl_name');
 		return false;
 	}
-	if (!check_num('tpl_validity_days', 1)) {
+	if (UserAmount::whole(get_post('tpl_validity_days'), 1) === false) {
 		display_error(_('Validity days must be a positive number.'));
 		set_focus('tpl_validity_days');
 		return false;
@@ -72,12 +73,15 @@ function can_process_template()
 function can_process_line()
 {
 	$line_type = get_post('line_line_type', 'product');
-	if (in_array($line_type, array('product', 'optional'))) {
-		if (strlen(trim(get_post('line_stock_id'))) == 0) {
-			display_error(_('Stock item is required for product lines.'));
-			set_focus('line_stock_id');
-			return false;
-		}
+	if (!quotation_template_item_exists($line_type, get_post('line_stock_id'))) {
+		display_error(_('Select an existing stock item for a product or optional line.'));
+		set_focus('line_stock_id');
+		return false;
+	}
+	if (UserAmount::whole(get_post('line_sort_order'), -2147483648) === false) {
+		display_error(_('Sort order must be a whole number.'));
+		set_focus('line_sort_order');
+		return false;
 	}
 	if (!check_num('line_quantity', 0)) {
 		display_error(_('Quantity must be a valid non-negative number.'));
@@ -107,7 +111,7 @@ if ($Mode == 'ADD_ITEM' && can_process_template()) {
 	} else {
 		$id = add_quotation_template(
 			get_post('tpl_name'), get_post('tpl_description'),
-			(int)get_post('tpl_validity_days', 30), get_post('tpl_terms'),
+			UserAmount::whole(get_post('tpl_validity_days'), 1), get_post('tpl_terms'),
 			get_post('tpl_notes'), (int)get_post('tpl_sales_type', 0),
 			(int)get_post('tpl_payment_terms', 0), (int)get_post('tpl_ship_via', 0),
 			$tpl_classification_intents);
@@ -131,7 +135,7 @@ elseif ($Mode == 'UPDATE_ITEM' && can_process_template()) {
 	} else {
 		$updated = update_quotation_template(
 			$selected_id, get_post('tpl_name'), get_post('tpl_description'),
-			(int)get_post('tpl_validity_days', 30), get_post('tpl_terms'),
+			UserAmount::whole(get_post('tpl_validity_days'), 1), get_post('tpl_terms'),
 			get_post('tpl_notes'), (int)get_post('tpl_sales_type', 0),
 			(int)get_post('tpl_payment_terms', 0), (int)get_post('tpl_ship_via', 0),
 			check_value('tpl_inactive') ? 1 : 0, $tpl_classification_intents);
@@ -204,7 +208,7 @@ if ($selected_id != -1) {
 					input_num('line_quantity', 1),
 					input_num('line_discount', 0),
 					$is_optional,
-					(int)get_post('line_sort_order', 0),
+					UserAmount::whole(get_post('line_sort_order'), -2147483648),
 					$line_classification_intents
 				))
 					display_notification(_('Template line has been updated.'));
@@ -219,7 +223,7 @@ if ($selected_id != -1) {
 					input_num('line_quantity', 1),
 					input_num('line_discount', 0),
 					$is_optional,
-					(int)get_post('line_sort_order', 0),
+					UserAmount::whole(get_post('line_sort_order'), -2147483648),
 					$line_classification_intents
 				))
 					display_notification(_('Template line has been added.'));
@@ -295,7 +299,7 @@ if ($selected_id != -1) {
 
 text_row(_('Template Name') . ':', 'tpl_name', null, 60, 100);
 text_row(_('Description') . ':', 'tpl_description', null, 60, 200);
-amount_row(_('Default Validity (days)') . ':', 'tpl_validity_days', get_post('tpl_validity_days', 30), null, null, 0);
+text_row(_('Default Validity (days)') . ':', 'tpl_validity_days', get_post('tpl_validity_days', 30), 12, 32);
 sales_types_list_row(_('Default Sales Type (0 = inherit from order)') . ':', 'tpl_sales_type', get_post('tpl_sales_type', 0), true);
 payment_terms_list_row(_('Default Payment Terms (0 = inherit)') . ':', 'tpl_payment_terms', get_post('tpl_payment_terms', 0), true);
 shippers_list_row(_('Default Shipper (0 = inherit)') . ':', 'tpl_ship_via', get_post('tpl_ship_via', 0), true);
@@ -417,7 +421,7 @@ if ($selected_id != -1) {
 	text_row(_('Description (overrides item name)') . ':', 'line_description', get_post('line_description'), 60, 200);
 	amount_row(_('Quantity') . ':', 'line_quantity', get_post('line_quantity', 1), null, null, user_qty_dec());
 	amount_row(_('Discount %') . ':', 'line_discount', get_post('line_discount', 0), null, null, 2);
-	amount_row(_('Sort Order') . ':', 'line_sort_order', get_post('line_sort_order', 0), null, null, 0);
+	text_row(_('Sort Order') . ':', 'line_sort_order', get_post('line_sort_order', 0), 12, 32);
 	$line_dimension_axes = (int)get_company_pref('use_dimension');
 	if ($line_dimension_axes > 0) {
 		dimensions_list_row(dimension_category_policy_label(1).':', 'line_dimension_id',

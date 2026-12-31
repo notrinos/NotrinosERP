@@ -489,7 +489,7 @@ function check_int($postname, $min=null, $max=null) {
 function check_num($postname, $min=null, $max=null, $dflt=0) {
 	if(!isset($_POST[$postname]))
 		return 0;
-	$num = input_num($postname, $dflt);
+	$num = $_POST[$postname] === '' ? $dflt : \Notrinos\Core\UserAmount::parse($_POST[$postname]);
 	if ($num === false || $num === null) 
 		return 0;
 	if (isset($min) && ($num<$min)) 

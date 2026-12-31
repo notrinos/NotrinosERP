@@ -211,6 +211,11 @@ if (!isset($_POST['prepare_workflow']) && isset($_POST['update']) && $_POST['upd
 	if (\Notrinos\Core\CompanyWorkflows::pending('crm'))
 		unset($_POST[$crm_switch]);
 	$input_error = 0;
+	$calendar_fields = array('tax_prd', 'tax_last', 'max_days_in_docs', 'sales_agreement_expiry_alert_days',
+		'rfq_default_deadline_days', 'purchase_agreement_expiry_alert_days', 'login_tout');
+	$entered_intervals = array_intersect_key($_POST, array_flip($calendar_fields));
+	$entered_amounts = array_intersect_key($_POST, array_flip(array('round_to', 'add_pct',
+		'requisition_auto_approval_limit', 'default_matching_tolerance_pct', 'warranty_provision_rate')));
 	// The stored logo preference is authoritative, never the hidden form field.
 	$_POST['coy_logo'] = get_company_pref('coy_logo');
 	$optional_modules_changed =
@@ -229,8 +234,8 @@ if (!isset($_POST['prepare_workflow']) && isset($_POST['update']) && $_POST['upd
 		$input_error = 1;
 	}
 
-	if (!check_num('login_tout', 10)) {
-		display_error(_('Login timeout must be positive number not less than 10.'));
+	if (\Notrinos\Core\UserAmount::whole(get_post('login_tout'), 10) === false) {
+		display_error(_('Login timeout must be a whole number of at least 10 seconds.'));
 		set_focus('login_tout');
 		$input_error = 1;
 	}
@@ -239,13 +244,13 @@ if (!isset($_POST['prepare_workflow']) && isset($_POST['update']) && $_POST['upd
 		display_error(_('The company name must be entered.'));
 		set_focus('coy_name');
 	}
-	if (!check_num('tax_prd', 1)) {
-		display_error(_('Tax Periods must be positive number.'));
+	if (\Notrinos\Core\UserAmount::whole(get_post('tax_prd'), 1) === false) {
+		display_error(_('Tax Periods must be a positive whole number.'));
 		set_focus('tax_prd');
 		$input_error = 1;
 	}
-	if (!check_num('tax_last', 1)) {
-		display_error(_('Tax Last Periods must be positive number.'));
+	if (\Notrinos\Core\UserAmount::whole(get_post('tax_last'), 1) === false) {
+		display_error(_('Tax Last Periods must be a positive whole number.'));
 		set_focus('tax_last');
 		$input_error = 1;
 	}
@@ -254,13 +259,13 @@ if (!isset($_POST['prepare_workflow']) && isset($_POST['update']) && $_POST['upd
 		set_focus('round_to');
 		$input_error = 1;
 	}
-	if (!check_num('max_days_in_docs', 1)) {
-		display_error(_('Max day range in Documents must be a positive number.'));
+	if (\Notrinos\Core\UserAmount::whole(get_post('max_days_in_docs'), 1) === false) {
+		display_error(_('Max day range in Documents must be a positive whole number.'));
 		set_focus('max_days_in_docs');
 		$input_error = 1;
 	}
-	if (!check_num('sales_agreement_expiry_alert_days', 0)) {
-		display_error(_('Sales agreement expiry alert days must be zero or a positive number.'));
+	if (\Notrinos\Core\UserAmount::whole(get_post('sales_agreement_expiry_alert_days'), 0) === false) {
+		display_error(_('Sales agreement expiry alert days must be a non-negative whole number.'));
 		set_focus('sales_agreement_expiry_alert_days');
 		$input_error = 1;
 	}
@@ -269,13 +274,13 @@ if (!isset($_POST['prepare_workflow']) && isset($_POST['update']) && $_POST['upd
 		set_focus('requisition_auto_approval_limit');
 		$input_error = 1;
 	}
-	if (!check_num('rfq_default_deadline_days', 0)) {
-		display_error(_('RFQ default deadline days must be zero or a positive number.'));
+	if (\Notrinos\Core\UserAmount::whole(get_post('rfq_default_deadline_days'), 0) === false) {
+		display_error(_('RFQ default deadline days must be a non-negative whole number.'));
 		set_focus('rfq_default_deadline_days');
 		$input_error = 1;
 	}
-	if (!check_num('purchase_agreement_expiry_alert_days', 0)) {
-		display_error(_('Purchase agreement expiry alert days must be zero or a positive number.'));
+	if (\Notrinos\Core\UserAmount::whole(get_post('purchase_agreement_expiry_alert_days'), 0) === false) {
+		display_error(_('Purchase agreement expiry alert days must be a non-negative whole number.'));
 		set_focus('purchase_agreement_expiry_alert_days');
 		$input_error = 1;
 	}
@@ -284,7 +289,8 @@ if (!isset($_POST['prepare_workflow']) && isset($_POST['update']) && $_POST['upd
 		set_focus('default_matching_tolerance_pct');
 		$input_error = 1;
 	}
-	if (!check_num('warranty_provision_rate', 0)) {
+	$warranty_rate = \Notrinos\Core\UserAmount::parse(get_post('warranty_provision_rate'));
+	if ($warranty_rate === false || $warranty_rate < 0) {
 		display_error(_('Warranty provision rate must be zero or a positive number.'));
 		set_focus('warranty_provision_rate');
 		$input_error = 1;
@@ -298,7 +304,7 @@ if (!isset($_POST['prepare_workflow']) && isset($_POST['update']) && $_POST['upd
 			$input_error = 1;
 		}
 	}
-	if ($_POST['add_pct'] != '' && !is_numeric($_POST['add_pct'])) {
+	if ($_POST['add_pct'] != '' && !check_num('add_pct')) {
 		display_error(_('Add Price from Std Cost field must be number.'));
 		set_focus('add_pct');
 		$input_error = 1;
@@ -327,6 +333,14 @@ if (!isset($_POST['prepare_workflow']) && isset($_POST['update']) && $_POST['upd
 			}
 		}
 	}
+	$warranty_locked = false;
+	if (!$input_error) {
+		$warranty_locked = begin_warranty_settings_change();
+		if (!$warranty_locked) {
+			$input_error = 1;
+			$Ajax->activate('_page_body');
+		}
+	}
 	if ($input_error != 1 && !check_value('del_coy_logo')
 		&& isset($_FILES['pic']) && $_FILES['pic']['name'] != '') {
 		$logo_error = '';
@@ -351,13 +365,13 @@ if (!isset($_POST['prepare_workflow']) && isset($_POST['update']) && $_POST['upd
 		}
 		$_POST['coy_logo'] = '';
 	}
-	if ($_POST['add_pct'] == '')
-		$_POST['add_pct'] = -1;
-	if ($_POST['round_to'] <= 0)
-		$_POST['round_to'] = 1;
 	if ($_POST['udi_issuing_agency'] == '')
 		$_POST['udi_issuing_agency'] = 'GS1';
 	if ($input_error != 1) {
+		foreach ($calendar_fields as $field)
+			$_POST[$field] = (string)\Notrinos\Core\UserAmount::whole(get_post($field));
+		foreach ($entered_amounts as $field => $value)
+			$_POST[$field] = (string)input_num($field, $field === 'add_pct' ? -1 : 0);
 		$company_setup_updated = update_company_prefs(
 			get_post(
 				array_merge(
@@ -372,7 +386,9 @@ if (!isset($_POST['prepare_workflow']) && isset($_POST['update']) && $_POST['upd
 			)
 		);
 
-		if (!$company_setup_updated) {
+		if (!$company_setup_updated || !commit_transaction()) {
+			cancel_transaction();
+			$SysPrefs->refresh();
 			// DIM-CFG-001: a refused axis reduction wrote nothing. Show exactly which active sources,
 			// stored defaults, drafts, HRM bindings or declared policy rules must be resolved first.
 			require_once($path_to_root.'/includes/tracking/tracking_category_policy.inc');
@@ -402,6 +418,8 @@ if (!isset($_POST['prepare_workflow']) && isset($_POST['update']) && $_POST['upd
 			set_focus('coy_name');
 			$Ajax->activate('_page_body');
 		}
+	} elseif ($warranty_locked) {
+		cancel_transaction();
 	}
 }
 
@@ -412,7 +430,9 @@ if (isset($_SESSION['company_setup_updated_notice']) && $_SESSION['company_setup
 
 start_form(true);
 
+$SysPrefs->refresh();
 $myrow = ensure_advanced_company_preferences_exist($advanced_company_pref_definitions);
+hidden('warranty_revision', warranty_settings_revision($myrow));
 
 $_POST['coy_name'] = $myrow['coy_name'];
 $_POST['gst_no'] = $myrow['gst_no'];
@@ -465,6 +485,17 @@ foreach ($advanced_company_pref_definitions as $preference_name => $definition) 
 }
 if ($_POST['udi_issuing_agency'] == '')
 	$_POST['udi_issuing_agency'] = 'GS1';
+
+foreach (array('round_to', 'add_pct', 'requisition_auto_approval_limit', 'default_matching_tolerance_pct', 'warranty_provision_rate') as $field) {
+	$_POST[$field] = !empty($input_error) && isset($entered_amounts[$field]) && is_string($entered_amounts[$field])
+		? $entered_amounts[$field]
+		: str_replace('.', $SysPrefs->decseps[user_dec_sep()], (string)$_POST[$field]);
+}
+
+if (!empty($input_error))
+	foreach ($entered_intervals as $field => $value)
+		if (is_string($value))
+			$_POST[$field] = $value;
 
 start_outer_table(TABLESTYLE2);
 
@@ -573,9 +604,12 @@ label_row('', '&nbsp;');
 table_section(2);
 table_section_title(_('Warranty Provision Controls'));
 check_row(_('Enable Automatic Warranty Provision:'), 'warranty_provision_enabled', $_POST['warranty_provision_enabled']);
-gl_all_accounts_list_row(_('Warranty Provision Account:'), 'warranty_provision_account', $_POST['warranty_provision_account'], true, false);
-gl_all_accounts_list_row(_('Warranty Expense Account:'), 'warranty_expense_account', $_POST['warranty_expense_account'], true, false);
-small_amount_row(_('Warranty Provision Rate (%):'), 'warranty_provision_rate', $_POST['warranty_provision_rate']);
+gl_all_accounts_list_row(_('Warranty Provision Account:'), 'warranty_provision_account', $_POST['warranty_provision_account'], true, false,
+	_('Select a liability account for warranty provision'));
+gl_all_accounts_list_row(_('Warranty Expense Account:'), 'warranty_expense_account', $_POST['warranty_expense_account'], true, false,
+	_('Select an expense account for warranty costs'));
+text_row(_('Warranty Provision Rate (%):'), 'warranty_provision_rate',
+	$_POST['warranty_provision_rate'], 12, 40);
 label_row(_('Detailed warranty setup:'), "<a href='$path_to_root/inventory/manage/warranty_provision_settings.php?sel_app=stock'>"._('Warranty Provision Settings')."</a>");
 
 table_section(2);

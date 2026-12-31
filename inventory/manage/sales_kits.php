@@ -59,7 +59,7 @@ function display_kit_items($selected_kit) {
 function update_kit($selected_kit, $component_id) {
 	global $Mode, $Ajax;
 
-	if (!check_num('quantity', 0)) {
+	if (\Notrinos\Core\UserAmount::parse(get_post('quantity')) <= 0) {
 		display_error(_('The quantity entered must be numeric and greater than zero.'));
 		set_focus('quantity');
 		return 0;

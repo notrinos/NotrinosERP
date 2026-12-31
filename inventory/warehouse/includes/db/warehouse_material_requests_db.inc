@@ -619,7 +619,7 @@ function prepare_material_request_purchase_order($request_id, $supplier_id, $ord
 		$item->tax_type = $line['item_tax_type'];
 		$item->tax_type_name = $line['item_tax_name'];
 		if (!$item->descr_editable && $line['supplier_description'] !== null && $line['supplier_description'] !== '')
-			$item->item_description = $line['supplier_description'];
+			$item->item_description = htmlspecialchars((string)$line['supplier_description'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', false);
 	}
 	if (!$cart->order_has_items())
 		throw new RuntimeException('Material request has no outstanding lines.');

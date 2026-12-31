@@ -373,9 +373,13 @@ if ($delete_vmi_id != -1) {
 	$vmi_id = (int)$delete_vmi_id;
 	if ($vmi_id <= 0) {
 		display_error(_('Invalid VMI level selected for deletion.'));
-	} else {
-		delete_vmi_level($vmi_id);
-		display_notification(_('VMI level has been deleted.'));
+	} elseif (\Notrinos\Core\MaintenanceRevision::beginChange('wh_vmi_levels', $vmi_id, true)) {
+		if (delete_vmi_level($vmi_id) && commit_transaction())
+			display_notification(_('VMI level has been deleted.'));
+		else {
+			cancel_transaction();
+			display_error(_('The VMI level could not be deleted.'));
+		}
 		if (isset($Ajax)) {
 			$Ajax->activate('_page_body');
 		}
@@ -853,6 +857,7 @@ if ($current_tab == 'vmi') {
 		}
 		label_cell($badge);
 
+		hidden('delete_revision_'.$row['id'], \Notrinos\Core\MaintenanceRevision::token('wh_vmi_levels', $row));
 		// Delete button (POST + CSRF token via the enclosing form)
 		echo '<td>' . delete_button('DELETE_VMI' . (int)$row['id'], '', _('Delete this VMI level?')) . '</td>';
 		end_row();

@@ -46,6 +46,11 @@ function dimension_composite_metadata_write($owner,$key,$next,$persist,$remove=f
 {
     $context=dimension_financial_reference_context();$columns=dimension_composite_metadata_columns($owner);
     if (!$context || !$columns || !is_array($next) || !is_callable($persist)) return false;
+    // Generic catalog edits can supply a divisor without calling the purchasing form.
+    if ($owner === 'purch_data' && array_key_exists('conversion_factor', $next)) {
+        $factor = $next['conversion_factor'];
+        if (!is_numeric($factor) || !is_finite((float)$factor) || (float)$factor <= 0) return false;
+    }
     if ($key!==null && ($key=dimension_composite_metadata_key($owner,$key))===false) return false;
     $final=$final_key!==null?$final_key:($key===null?$next:$key);
     if (($final=dimension_composite_metadata_key($owner,$final))===false) return false;

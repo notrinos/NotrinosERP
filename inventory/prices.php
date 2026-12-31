@@ -82,11 +82,14 @@ if ($Mode=='ADD_ITEM' || $Mode=='UPDATE_ITEM') {
 
 	if ($input_error != 1) {
 
-		if ($selected_id != -1) {
-			//editing an existing price
+		if ($selected_id != -1 && !\Notrinos\Core\MaintenanceRevision::beginChange('prices', (int)$selected_id, false, $_POST['stock_id'])) {
+			$Mode = 'RESET';
+		} elseif ($selected_id != -1) {
 			$saved=update_item_price($selected_id, $_POST['sales_type_id'],
 			$_POST['curr_abrev'], input_num('price'));
 
+			$saved = $saved !== false && commit_transaction();
+			if (!$saved) cancel_transaction();
 			$msg = _('This price has been updated.');
 		}
 		else {
@@ -94,8 +97,12 @@ if ($Mode=='ADD_ITEM' || $Mode=='UPDATE_ITEM') {
 
 			$msg = _('The new price has been added.');
 		}
-		if($saved!==false){display_notification($msg);$Mode='RESET';}
-        else display_error(_('Cannot save this price because its retained classification could not be verified.'));
+		if ($Mode != 'RESET') {
+			if ($saved !== false) {
+				display_notification($msg);
+				$Mode = 'RESET';
+			} else display_error(_('Cannot save this price because its retained classification could not be verified.'));
+		}
 	}
 }
 
@@ -103,16 +110,23 @@ if ($Mode=='ADD_ITEM' || $Mode=='UPDATE_ITEM') {
 
 if ($Mode == 'Delete') {
 	//the link to delete a selected record was clicked
-	if(delete_item_price($selected_id)){display_notification(_('The selected price has been deleted.'));$Mode='RESET';}
-    else display_error(_('Cannot delete this price because retained classification history must be preserved.'));
+	if (!\Notrinos\Core\MaintenanceRevision::beginChange('prices', (int)$selected_id, true, $_POST['stock_id'])) {
+		$Mode = 'RESET';
+	} elseif (delete_item_price($selected_id) && commit_transaction()) {
+		display_notification(_('The selected price has been deleted.'));
+		$Mode = 'RESET';
+	} else {
+		cancel_transaction();
+		display_error(_('Cannot delete this price because retained classification history must be preserved.'));
+	}
 }
 
 if ($Mode == 'RESET')
 	$selected_id = -1;
 
 if (list_updated('stock_id')) {
-	$Ajax->activate('price_table');
-	$Ajax->activate('price_details');
+	$selected_id = -1;
+	$Ajax->activate('_page_body');
 }
 if (list_updated('stock_id') || isset($_POST['_curr_abrev_update']) || isset($_POST['_sales_type_id_update'])) {
 	// after change of stock, currency or salestype selector
@@ -140,6 +154,7 @@ while ($myrow = db_fetch($prices_list)) {
 	label_cell($myrow['curr_abrev']);
 	label_cell($myrow['sales_type']);
 	amount_cell($myrow['price']);
+	hidden('delete_revision_'.$myrow['id'], \Notrinos\Core\MaintenanceRevision::token('prices', $myrow));
 	edit_button_cell('Edit'.$myrow['id'], _('Edit'));
 	delete_button_cell('Delete'.$myrow['id'], _('Delete'));
 	end_row();
@@ -159,12 +174,21 @@ echo '<br>';
 
 if ($Mode == 'Edit') {
 	$myrow = get_stock_price($selected_id);
+	if (!$myrow || $myrow['stock_id'] !== $_POST['stock_id']) {
+		display_error(_('The price no longer exists for this item.'));
+		$Mode = 'RESET';
+		$selected_id = -1;
+	}
+}
+if ($Mode == 'Edit') {
 	$_POST['curr_abrev'] = $myrow['curr_abrev'];
 	$_POST['sales_type_id'] = $myrow['sales_type_id'];
 	$_POST['price'] = price_format($myrow['price']);
 }
 
 hidden('selected_id', $selected_id);
+if ($selected_id != -1)
+	\Notrinos\Core\MaintenanceRevision::editor('prices', $Mode == 'Edit' ? $myrow : null);
 
 div_start('price_details');
 start_table(TABLESTYLE2);

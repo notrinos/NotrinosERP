@@ -59,6 +59,9 @@ function write_customer_trans($trans_type, $trans_no, $debtor_no, $BranchNo, $da
     $dimension_id=dimension_writer_reference_id($dimension_id);$dimension2_id=dimension_writer_reference_id($dimension2_id);
     if($dimension_id===false||$dimension2_id===false)dimension_financial_reference_failure();
     if(!begin_transaction())dimension_financial_reference_failure();
+	require_once $GLOBALS['path_to_root'].'/admin/db/payment_terms_entity.inc';
+	if (!payment_terms_entity::lockReference($payment_terms))
+		dimension_financial_reference_failure();
     try {
 	$new = $trans_no == 0;
 	$curr = get_customer_currency($debtor_no);

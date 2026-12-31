@@ -305,6 +305,11 @@ if (isset($_POST['addupdate'])) {
 
 	$storage_category_id = get_post('storage_category_id', '');
 	$abc_class = get_post('abc_class', '');
+	$measurements = array();
+	foreach (array('item_weight', 'item_volume') as $field) {
+		$raw = get_post($field, '');
+		$measurements[$field] = $raw === '' ? null : \Notrinos\Core\UserAmount::parse($raw);
+	}
 	if (!get_post('fixed_asset') && isset($_POST['storage_category_id']) && is_array($_POST['storage_category_id'])) {
 		$input_error = 1;
 		display_field_error('storage_category_id', _('Storage category must be a valid selection.'));
@@ -321,11 +326,11 @@ if (isset($_POST['addupdate'])) {
 		$input_error = 1;
 		display_field_error('abc_class', _('ABC class must be a valid selection.'));
 	}
-	elseif (!get_post('fixed_asset') && get_post('item_weight') !== '' && input_num('item_weight') < 0) {
+	elseif (!get_post('fixed_asset') && ($measurements['item_weight'] === false || $measurements['item_weight'] < 0 || $measurements['item_weight'] > 99999999999.9999)) {
 		$input_error = 1;
 		display_field_error('item_weight', _('Item weight must be a non-negative number.'));
 	}
-	elseif (!get_post('fixed_asset') && get_post('item_volume') !== '' && input_num('item_volume') < 0) {
+	elseif (!get_post('fixed_asset') && ($measurements['item_volume'] === false || $measurements['item_volume'] < 0 || $measurements['item_volume'] > 99999999999.9999)) {
 		$input_error = 1;
 		display_field_error('item_volume', _('Item volume must be a non-negative number.'));
 	}
@@ -422,8 +427,8 @@ if (isset($_POST['addupdate'])) {
 				'warranty_days' => ($track_by === 'serial' || $track_by === 'serial_batch') ? $warranty_days : null,
 				'shelf_life_days' => ($track_by === 'batch' || $track_by === 'serial_batch') ? $shelf_life_days : null,
 				'quality_inspection_required' => check_value('quality_inspection_required'),
-				'item_weight' => get_post('item_weight') !== '' ? input_num('item_weight') : null,
-				'item_volume' => get_post('item_volume') !== '' ? input_num('item_volume') : null,
+				'item_weight' => $measurements['item_weight'],
+				'item_volume' => $measurements['item_volume'],
 				'storage_category_id' => ($storage_category_id !== '' && $storage_category_id != -1 && $storage_category_id != 0) ? (int)$storage_category_id : null,
 				'abc_class' => $abc_class !== '' ? $abc_class : null,
 			);

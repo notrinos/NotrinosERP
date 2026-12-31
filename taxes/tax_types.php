@@ -32,8 +32,8 @@ function can_process() {
 		set_focus('name');
 		return false;
 	}
-	elseif (!check_num('rate', 0)) {
-		display_error( _('The default tax rate must be numeric and not less than zero.'));
+	elseif (($rate = \Notrinos\Core\UserAmount::parse(get_post('rate'))) === false || $rate < 0) {
+		display_error( _('Enter a nonnegative tax rate using your number format.'));
 		set_focus('rate');
 		return false;
 	}
@@ -63,15 +63,17 @@ if ($Mode=='ADD_ITEM' && can_process()) {
 //-----------------------------------------------------------------------------------
 
 if ($Mode=='UPDATE_ITEM' && can_process()) {
-
-	$saved=tax_types_entity::modify($selected_id, array(
+	$data = array(
 		'name'             => $_POST['name'],
 		'sales_gl_code'    => $_POST['sales_gl_code'],
 		'purchasing_gl_code' => $_POST['purchasing_gl_code'],
 		'rate'             => input_num('rate')
-	));
-	if($saved!==false){display_notification(_('Selected tax type has been updated'));$Mode='RESET';}
-    else display_error(_('Cannot update this tax type because its retained classification could not be verified.'));
+	);
+	if (\Notrinos\Core\MaintenanceRevision::change('tax_types', (int)$selected_id, false,
+		fn() => tax_types_entity::modify($selected_id, $data))) {
+		display_notification(_('Selected tax type has been updated'));
+		$Mode = 'RESET';
+	}
 }
 
 //-----------------------------------------------------------------------------------
@@ -90,12 +92,13 @@ function can_delete($selected_id) {
 //-----------------------------------------------------------------------------------
 
 if ($Mode == 'Delete') {
-
-	if (can_delete($selected_id)) {
-		if(tax_types_entity::remove($selected_id)){display_notification(_('Selected tax type has been deleted'));$Mode='RESET';}
-        else display_error(_('Cannot delete this tax type because retained classification history must be preserved.'));
-	}
+	if (can_delete($selected_id) && \Notrinos\Core\MaintenanceRevision::change('tax_types', (int)$selected_id, true,
+		fn() => tax_types_entity::remove($selected_id)))
+		display_notification(_('Selected tax type has been deleted'));
+	$Mode = 'RESET';
 }
+
+\Notrinos\Core\MaintenanceRevision::changeStatuses('tax_types');
 
 if ($Mode == 'RESET') {
 	$selected_id = -1;
@@ -129,6 +132,7 @@ while ($myrow = db_fetch($result)) {
 	label_cell($myrow['sales_gl_code'] . '&nbsp;' . $myrow['SalesAccountName']);
 	label_cell($myrow['purchasing_gl_code'] . '&nbsp;' . $myrow['PurchasingAccountName']);
 
+	hidden('delete_revision_'.$myrow['id'], \Notrinos\Core\MaintenanceRevision::token('tax_types', $myrow));
 	inactive_control_cell($myrow['id'], $myrow['inactive'], 'tax_types', 'id');
 	edit_button_cell('Edit'.$myrow['id'], _('Edit'));
 	delete_button_cell('Delete'.$myrow['id'], _('Delete'));
@@ -154,6 +158,7 @@ if ($selected_id != -1) {
 		$_POST['sales_gl_code']  = $myrow['sales_gl_code'];
 		$_POST['purchasing_gl_code']  = $myrow['purchasing_gl_code'];
 	}
+	\Notrinos\Core\MaintenanceRevision::editor('tax_types', $Mode == 'Edit' ? $myrow : null);
 	hidden('selected_id', $selected_id);
 }
 text_row_ex(_('Description:'), 'name', 50);

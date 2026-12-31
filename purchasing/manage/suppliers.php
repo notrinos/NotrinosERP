@@ -56,8 +56,14 @@ function can_process() {
 		set_focus('supp_ref');
 		return false;
 	}
-	if (!check_num('evaluation_frequency_months', 1)) {
-		display_error(_('Evaluation frequency must be at least one month.'));
+	$limit = get_post('credit_limit');
+	if ($limit !== '' && \Notrinos\Core\UserAmount::parse($limit) === false) {
+		display_error(_('Enter a valid amount for the credit limit.'));
+		set_focus('credit_limit');
+		return false;
+	}
+	if (!suppliers_entity::validEvaluationFrequency(get_post('evaluation_frequency_months'))) {
+		display_error(_('Enter a positive whole number of months for the evaluation frequency.'));
 		set_focus('evaluation_frequency_months');
 		return false;
 	}
@@ -124,7 +130,7 @@ function handle_submit(&$supplier_id) {
 	global $path_to_root, $Ajax, $SysPrefs;
 	
 	if (!can_process())
-		return;
+		return false;
 	if ($supplier_id) {
 		if (!\Notrinos\Core\MaintenanceRevision::beginChange('suppliers', (int)$supplier_id, false)) {
 			$Ajax->activate('_page_body');
@@ -178,8 +184,7 @@ function handle_submit(&$supplier_id) {
 	display_notification($is_new ? _('A new supplier has been added.') : _('Supplier has been updated.'));
 }
 
-if (isset($_POST['submit'])) 
-	handle_submit($supplier_id);
+$invalid_supplier = isset($_POST['submit']) && handle_submit($supplier_id) === false;
 
 if (isset($_POST['delete']) && $_POST['delete'] != '') {
 	//the link to delete a selected record was clicked instead of the submit button
@@ -217,14 +222,16 @@ if (isset($_POST['delete']) && $_POST['delete'] != '') {
 
 //--------------------------------------------------------------------------------------------
 
-function supplier_settings(&$supplier_id) {
+function supplier_settings(&$supplier_id, $invalid_supplier) {
 	global $page_nested;
 	
 	start_outer_table(TABLESTYLE2);
 
 	table_section(1);
 
-	if ($supplier_id) {
+	if ($supplier_id && $invalid_supplier) {
+		\Notrinos\Core\MaintenanceRevision::editor('suppliers');
+	} elseif ($supplier_id) {
 		//SupplierID exists - either passed when calling the form or from the form itself
 		$myrow = suppliers_entity::find((int)$_POST['supplier_id']);
 		if (!$myrow) {
@@ -316,7 +323,7 @@ function supplier_settings(&$supplier_id) {
 
 	table_section_title(_('Purchasing'));
 	text_row(_('Bank Name/Account:'), 'bank_account', null, 42, 40);
-	amount_row(_('Credit Limit:'), 'credit_limit', null);
+	text_row(_('Credit Limit:'), 'credit_limit', null, 16, 40);
 	payment_terms_list_row(_('Payment Terms:'), 'payment_terms', null);
 
 	table_section_title(_('Vendor Management'));
@@ -324,7 +331,7 @@ function supplier_settings(&$supplier_id) {
 	echo array_selector('vendor_tier', get_post('vendor_tier', 'standard'), supplier_vendor_tier_options(), array('class' => array('nosearch')));
 	echo "</td></tr>\n";
 	text_row(_('Vendor Category:'), 'vendor_category', null, 32, 50);
-	qty_row(_('Evaluation Frequency (months):'), 'evaluation_frequency_months', get_post('evaluation_frequency_months', 6), 6);
+	text_row(_('Evaluation Frequency (months):'), 'evaluation_frequency_months', get_post('evaluation_frequency_months', 6), 6, 10);
 	textarea_row(_('Certifications:'), 'certifications', null, 35, 2);
 	textarea_row(_('Approved Categories:'), 'approved_categories', null, 35, 2);
 	if ($supplier_id)
@@ -430,7 +437,7 @@ tabbed_content_start('tabs', array(
 	switch (get_post('_tabs_sel')) {
 		default:
 		case 'settings':
-			supplier_settings($supplier_id); 
+			supplier_settings($supplier_id, $invalid_supplier);
 			break;
 		case 'contacts':
 			$contacts = new contacts('contacts', $supplier_id, 'supplier');

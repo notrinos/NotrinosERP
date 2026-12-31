@@ -150,6 +150,8 @@ function display_serial_detail_card($serial) {
 		label_row(_('Purchase Date:'), sql2date($serial['purchase_date']));
 	if ($serial['delivery_date'])
 		label_row(_('Delivery Date:'), sql2date($serial['delivery_date']));
+	if (!empty($serial['work_order_id']) && user_check_access('SA_MANUFTRANSVIEW'))
+		label_row(_('Work Order:'), get_trans_view_str(ST_WORKORDER, (int)$serial['work_order_id']));
 	if ($serial['manufacturing_date'])
 		label_row(_('Manufacturing Date:'), sql2date($serial['manufacturing_date']));
 	if ($serial['expiry_date'])
