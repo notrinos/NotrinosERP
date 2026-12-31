@@ -141,6 +141,16 @@ if (isset($_POST['Save'])) {
                 $saved_message .= ' ' . ($assigned_user ? sprintf(_('It is assigned to %s.'), $assigned_user['real_name'])
                     : _('No team member can take another lead, so it is not assigned.'));
             }
+        }
+        if (empty($GLOBALS['transaction_level']) || !crm_leads_entity::lock_choices(get_post('source_id'), get_post('team_id'), $lead_data)) {
+            cancel_transaction();
+            display_error(_('Choose a current lead source and sales team or clear the selection.'));
+            $input_error = 1;
+        }
+    }
+
+    if (!$input_error) {
+        if ($is_new) {
             $saved = crm_leads_entity::create($data);
             $lead_id = db_insert_id();
         } else {
@@ -285,10 +295,10 @@ echo "<div class='crm-section-block'>";
 display_heading(_('Classification'));
 start_table(TABLESTYLE2);
 
-crm_lead_source_list_row(_('Lead Source:'), 'source_id', null);
+crm_lead_source_list_row(_('Lead Source:'), 'source_id', $lead_data['lead_source_id'] ?? null);
 crm_lead_status_list_row(_('Status:'), 'status', null);
 crm_priority_list_row(_('Priority:'), 'priority', null);
-crm_sales_team_list_row(_('Sales Team:'), 'team_id', null, true);
+crm_sales_team_list_row(_('Sales Team:'), 'team_id', $lead_data['sales_team_id'] ?? null, true);
 
 // Assigned To â€“ simple user dropdown
 $users_result = \Notrinos\Crm\CrmLookups::assignableUsers();

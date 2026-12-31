@@ -48,6 +48,23 @@ class crm_leads_entity extends Entity {
 		return hash('sha256', serialize(array($fields, $tags)));
 	}
 
+	/** Lock each optional assignment through save. An existing link may survive retirement. */
+	public static function lock_choices($source, $team, $previous) {
+		foreach (array('lead_source_id' => $source, 'sales_team_id' => $team) as $key => $id) {
+			if (in_array($id, array('', '0', 0), true))
+				continue;
+			if (!filter_var($id, FILTER_VALIDATE_INT) || $id < 1)
+				return false;
+			$sql = $key === 'lead_source_id' ? 'SELECT active FROM '.TB_PREF.'crm_lead_sources'
+				: 'SELECT active FROM '.TB_PREF.'crm_sales_teams';
+			$result = db_query($sql.' WHERE id='.db_escape($id).' FOR UPDATE');
+			$row = $result ? db_fetch_assoc($result) : null;
+			if (!$row || (!$row['active'] && (int)($previous[$key] ?? 0) !== (int)$id))
+				return false;
+		}
+		return true;
+	}
+
 	/** Hold the lead through the form, tag and attribution writes. */
 	public static function lock_revision($id, $revision) {
 		$result = db_query('SELECT * FROM '.TB_PREF.'crm_leads WHERE inactive=0 AND id='.db_escape($id).' FOR UPDATE');

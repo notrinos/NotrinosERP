@@ -132,12 +132,14 @@ if (isset($_POST['Save'])) {
             $saved = crm_appointments_entity::create($data);
             $appointment_id = db_insert_id();
         } else {
-            $saved = crm_appointments_entity::modify($appointment_id, $data);
+            $saved = crm_appointments_entity::lock_revision($appointment_id, get_post('appointment_revision'))
+                && crm_appointments_entity::modify($appointment_id, $data);
         }
         if (!$saved || !commit_transaction()) {
             cancel_transaction();
-            display_error(_('The appointment could not be saved.'));
+            display_error(_('The appointment could not be saved. Reopen it to check the current time and status.'));
         } elseif (!$is_new) {
+            $reload_appointment = true;
             display_notification(_('Appointment has been updated.'));
         } else {
             crm_forward_with_message($_SERVER['PHP_SELF'], 'AppointmentID=' . $appointment_id . crm_sel_app_param(),
@@ -151,7 +153,8 @@ if (isset($_POST['Save'])) {
 // Load data into POST
 //--------------------------------------------------------------------------
 
-if (!$is_new && !isset($_POST['Save'])) {
+if (!$is_new && (!isset($_POST['Save']) || !empty($reload_appointment))) {
+    $_POST['appointment_revision'] = crm_appointments_entity::edit_revision($appointment);
     $_POST['title']            = $appointment['title'];
     $_POST['appt_type_id']     = $appointment['appointment_type_id'];
     // Derive entity_type/entity_id from lead_id/customer_id
@@ -186,6 +189,7 @@ start_form();
 
 if (!$is_new) {
     hidden('AppointmentID', $appointment_id);
+    hidden('appointment_revision', is_string(get_post('appointment_revision')) ? htmlspecialchars(get_post('appointment_revision'), ENT_QUOTES) : '');
 }
 
 display_heading(_('Appointment Details'));

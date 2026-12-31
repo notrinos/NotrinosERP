@@ -158,7 +158,8 @@ function crm_lead_source_list($name, $selected_id = null, $submit_on_change = fa
 {
     if ($spec_option === null)
         $spec_option = _('-- Select Source --');
-    $sql = "SELECT id, name FROM " . TB_PREF . "crm_lead_sources WHERE active = 1";
+    $sql = "SELECT id, name FROM " . TB_PREF . "crm_lead_sources WHERE (active = 1 OR id = ".(int)$selected_id.")";
+    $selected_id = get_post($name, $selected_id);
     return combo_input($name, $selected_id, $sql, 'id', 'name',
         array(
             'select_submit' => $submit_on_change,
@@ -349,7 +350,8 @@ function crm_sales_team_list($name, $selected_id = null, $submit_on_change = fal
 {
     if ($spec_option === null)
         $spec_option = _('-- Select Team --');
-    $sql = "SELECT id, name FROM " . TB_PREF . "crm_sales_teams WHERE active = 1";
+    $sql = "SELECT id, name FROM " . TB_PREF . "crm_sales_teams WHERE (active = 1 OR id = ".(int)$selected_id.")";
+    $selected_id = get_post($name, $selected_id);
     return combo_input($name, $selected_id, $sql, 'id', 'name',
         array(
             'select_submit' => $submit_on_change,

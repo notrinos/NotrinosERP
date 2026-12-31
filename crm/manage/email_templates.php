@@ -47,8 +47,10 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
         );
         if ($selected_id != '') {
             $template_data['active'] = check_value('active');
-            crm_campaigns_entity::modify_email_template($selected_id, $template_data);
-            display_notification(_('Email template has been updated.'));
+            if (crm_campaigns_entity::modify_email_template($selected_id, $template_data, get_post('template_revision')))
+                display_notification(_('Email template has been updated.'));
+            else
+                display_error(_('This template changed. Reopen it before saving.'));
         } else {
             crm_campaigns_entity::create_email_template($template_data);
             display_notification(_('New email template has been added.'));
@@ -58,8 +60,8 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 }
 
 if ($Mode == 'Delete') {
-    if (!crm_campaigns_entity::remove_email_template($selected_id)) {
-        display_error(_('Cannot delete this template — it is referenced by existing campaign email(s).'));
+    if (!crm_campaigns_entity::remove_email_template($selected_id, get_post('remove_template_'.$selected_id))) {
+        display_error(_('Cannot delete this template. Check for changes or linked campaign emails.'));
     } else {
         display_notification(_('Email template has been deleted.'));
     }
@@ -94,6 +96,7 @@ while ($myrow = db_fetch($result)) {
     label_cell($myrow['category'] ?: '-');
     label_cell($myrow['active'] ? _('Yes') : _('No'));
     edit_button_cell('Edit' . $myrow['id'], _('Edit'));
+    hidden('remove_template_'.$myrow['id'], crm_campaigns_entity::template_revision($myrow));
     delete_button_cell('Delete' . $myrow['id'], _('Delete'));
     end_row();
 }
@@ -104,13 +107,20 @@ start_table(TABLESTYLE2);
 if ($selected_id != '') {
     if ($Mode == 'Edit') {
         $myrow = crm_campaigns_entity::email_template($selected_id);
-        $_POST['name'] = $myrow['name'];
-        $_POST['subject'] = $myrow['subject'];
-        $_POST['body_html'] = $myrow['body_html'];
-        $_POST['category'] = $myrow['category'];
-        $_POST['variables_json'] = $myrow['variables_json'];
-        $_POST['active'] = $myrow['active'];
+        if (!$myrow) {
+            display_error(_('This template no longer exists.'));
+            $selected_id = '';
+        } else {
+            $_POST['template_revision'] = crm_campaigns_entity::template_revision($myrow);
+            $_POST['name'] = $myrow['name'];
+            $_POST['subject'] = $myrow['subject'];
+            $_POST['body_html'] = $myrow['body_html'];
+            $_POST['category'] = $myrow['category'];
+            $_POST['variables_json'] = $myrow['variables_json'];
+            $_POST['active'] = $myrow['active'];
+        }
     }
+    hidden('template_revision', is_string(get_post('template_revision')) ? htmlspecialchars(get_post('template_revision'), ENT_QUOTES) : '');
     hidden('selected_id', $selected_id);
 }
 

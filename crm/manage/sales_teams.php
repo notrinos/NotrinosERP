@@ -64,10 +64,9 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 
 if ($Mode == 'Delete') {
     // Check if team is assigned to any leads
-    if (\Notrinos\Crm\CrmLookups::countLeadsInTeam($selected_id) > 0) {
+    if (!crm_sales_teams_entity::remove($selected_id)) {
         display_error(_('This team has assigned leads and cannot be deleted.'));
     } else {
-        crm_sales_teams_entity::remove($selected_id);
         display_notification(_('Sales team has been deleted.'));
     }
     $Mode = 'RESET';

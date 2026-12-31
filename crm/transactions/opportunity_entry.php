@@ -167,6 +167,10 @@ if (isset($_POST['Save'])) {
             cancel_transaction();
             display_error(_('This record changed. Reopen it before saving your changes.'));
             $input_error = 1;
+        } elseif (!crm_leads_entity::lock_choices(get_post('source_id'), get_post('team_id'), $is_new ? null : $opp)) {
+            cancel_transaction();
+            display_error(_('Choose a current lead source and sales team or clear the selection.'));
+            $input_error = 1;
         } elseif (!in_array($data['stage_id'], array(0, '0'), true) && !crm_leads_entity::lock_stage($data['stage_id'])) {
             cancel_transaction();
             display_error(_('Select a current pipeline stage or leave it empty.'));
@@ -324,9 +328,9 @@ display_heading(_('Pipeline'));
 start_table(TABLESTYLE2);
 
 crm_sales_stage_list_row(_('Sales Stage:'), 'stage_id', null);
-crm_lead_source_list_row(_('Source:'), 'source_id', null);
+crm_lead_source_list_row(_('Source:'), 'source_id', $opp['lead_source_id'] ?? null);
 crm_priority_list_row(_('Priority:'), 'priority', null);
-crm_sales_team_list_row(_('Sales Team:'), 'team_id', null, true);
+crm_sales_team_list_row(_('Sales Team:'), 'team_id', $opp['sales_team_id'] ?? null, true);
 
 // Assigned To
 $users_result = \Notrinos\Crm\CrmLookups::assignableUsers();

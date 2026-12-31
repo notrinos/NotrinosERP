@@ -23,6 +23,20 @@
 include_once($path_to_root . '/includes/db/class.entity.inc');
 
 class crm_activities_entity extends Entity {
+	/** Ignore lookup labels and numeric aliases when comparing the original scheduling form. */
+	public static function edit_revision($row) {
+		$fields = array_intersect_key($row, array_flip((new static())->fields));
+		ksort($fields);
+		return hash('sha256', serialize($fields));
+	}
+
+	/** Caller owns the transaction through the requested edit or transition. */
+	public static function lock_revision($id, $revision) {
+		$current = lock_crm_activity($id);
+		return $current && in_array($current['status'], array(CRM_ACTIVITY_PLANNED, CRM_ACTIVITY_OVERDUE), true)
+			&& !$current['next_activity_id'] && self::edit_revision($current) === $revision;
+	}
+
 	function __construct() {
 		parent::__construct(
 			'crm_activities',

@@ -68,6 +68,19 @@ function can_process()
 	$from_date = get_post('delegation_from_date');
 	$to_date = get_post('delegation_to_date');
 
+	// date2sql needs three separated parts, even when is_date accepts a compact numeric date.
+	global $SysPrefs;
+	foreach (array('delegation_from_date' => $from_date, 'delegation_to_date' => $to_date) as $field => $value) {
+		if ($field === 'delegation_to_date' && $value === '')
+			continue;
+		$parts = is_string($value) ? explode($SysPrefs->dateseps[user_date_sep()], trim($value)) : array();
+		if (count($parts) != 3 || (user_date_format() < 3 && !ctype_digit(implode('', $parts))) || !is_date($value)) {
+			display_error(_('Enter a valid start date and a valid end date or leave the end date blank.'));
+			set_focus($field);
+			return false;
+		}
+	}
+
 	if ($to_date != '' && date2sql($to_date) < date2sql($from_date)) {
 		display_error(_('End date cannot be before start date.'));
 		set_focus('delegation_to_date');
@@ -86,50 +99,25 @@ function can_process()
 }
 
 // =====================================================
-// Processing — Add
+// Processing — Add or replace
 // =====================================================
 
-if ($Mode == 'ADD_ITEM' && can_process()) {
+if (($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') && can_process()) {
+	$adding = $Mode == 'ADD_ITEM';
 	$from_date = date2sql(get_post('delegation_from_date'));
 	$to_date = get_post('delegation_to_date') != '' ? date2sql(get_post('delegation_to_date')) : null;
 	$trans_type = get_post('delegation_trans_type') != '' ? (int)get_post('delegation_trans_type') : null;
 
-	add_approval_delegation(
-		(int)get_post('from_user_id'),
-		(int)get_post('to_user_id'),
-		$trans_type,
-		$from_date,
-		$to_date,
-		get_post('delegation_reason')
-	);
-
-	display_notification(_('New approval delegation has been added.'));
-	$Mode = 'RESET';
-}
-
-// =====================================================
-// Processing — Update
-// =====================================================
-
-if ($Mode == 'UPDATE_ITEM' && can_process()) {
-	$from_date = date2sql(get_post('delegation_from_date'));
-	$to_date = get_post('delegation_to_date') != '' ? date2sql(get_post('delegation_to_date')) : null;
-	$trans_type = get_post('delegation_trans_type') != '' ? (int)get_post('delegation_trans_type') : null;
-
-	// Deactivate old and create new (simpler than updating all fields)
-	deactivate_approval_delegation($selected_id);
-
-	add_approval_delegation(
-		(int)get_post('from_user_id'),
-		(int)get_post('to_user_id'),
-		$trans_type,
-		$from_date,
-		$to_date,
-		get_post('delegation_reason')
-	);
-
-	display_notification(_('Approval delegation has been updated.'));
-	$Mode = 'RESET';
+	// A replacement keeps its predecessor for approval history. Either both changes commit or neither does.
+	if (begin_transaction() && ($adding || deactivate_approval_delegation($selected_id))
+		&& add_approval_delegation((int)get_post('from_user_id'), (int)get_post('to_user_id'),
+			$trans_type, $from_date, $to_date, get_post('delegation_reason')) && commit_transaction()) {
+		display_notification($adding ? _('New approval delegation has been added.') : _('Approval delegation has been updated.'));
+		$Mode = 'RESET';
+	} else {
+		cancel_transaction();
+		display_error(_('Could not save the delegation. Reload the current delegation and try again.'));
+	}
 }
 
 // =====================================================
@@ -137,8 +125,10 @@ if ($Mode == 'UPDATE_ITEM' && can_process()) {
 // =====================================================
 
 if ($Mode == 'Delete') {
-	deactivate_approval_delegation($selected_id);
-	display_notification(_('Approval delegation has been deactivated.'));
+	if (deactivate_approval_delegation($selected_id))
+		display_notification(_('Approval delegation has been deactivated.'));
+	else
+		display_error(_('This delegation is no longer active. Check the current coverage.'));
 	$Mode = 'RESET';
 }
 

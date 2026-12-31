@@ -51,14 +51,18 @@ class crm_sales_teams_entity extends Entity {
 		return $result;
 	}
 
-	/** Override remove for team members. */
+	/** Serialize removal with new references, including opportunities and inactive leads. */
 	public static function remove($key) {
-		begin_transaction();
-		$e = new static();
-		$e->_delete_members($key);
-		$result = $e->delete($key);
-		if ($result) commit_transaction(); else rollback_transaction();
-		return $result;
+		if (!begin_transaction())
+			return false;
+		$parent = db_query('SELECT id FROM '.TB_PREF.'crm_sales_teams WHERE id='.db_escape($key).' FOR UPDATE');
+		$used = db_query('SELECT id FROM '.TB_PREF.'crm_leads WHERE sales_team_id='.db_escape($key).' LIMIT 1 FOR UPDATE');
+		if ($parent && db_num_rows($parent) && $used && !db_num_rows($used)
+			&& db_query('DELETE FROM '.TB_PREF.'crm_sales_team_members WHERE team_id='.db_escape($key))
+			&& parent::remove($key) && commit_transaction())
+			return true;
+		cancel_transaction();
+		return false;
 	}
 
 	function _add_member($team_id, $user_id, $max_leads, $skip_auto_assign = false) {

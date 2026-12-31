@@ -30,6 +30,8 @@ require_once __DIR__.'/../../../includes/agreement_rules.inc';
  */
 function add_sales_pricelist($name, $currency = '', $date_start = null, $date_end = null, $priority = 10, 
 	$applicable_to = 'all', $applicable_id = 0, $description = '', $is_default = false, $custom_data = array()) {
+	if (!sales_pricelist_numbers_valid(array('priority' => $priority)))
+		return false;
 	
 	$pricelist_data = array(
 		'name' => $name,
@@ -99,6 +101,8 @@ function add_sales_pricelist($name, $currency = '', $date_start = null, $date_en
  * @return bool True on success
  */
 function update_sales_pricelist($id, $update_data) {
+	if (!sales_pricelist_numbers_valid($update_data))
+		return false;
 	if (!begin_transaction())
 		return false;
 	hook_invoke_all('sales_pricelist_before_save', $update_data);
@@ -165,8 +169,8 @@ function delete_sales_pricelist($id) {
  * @param int $id Pricelist ID
  * @return array|null Pricelist data or null if not found
  */
-function get_sales_pricelist($id) {
-	$sql = "SELECT * FROM ".TB_PREF."sales_pricelists WHERE id = ".db_escape($id);
+function get_sales_pricelist($id, $lock = false) {
+	$sql = "SELECT * FROM ".TB_PREF."sales_pricelists WHERE id = ".db_escape($id).($lock ? " FOR UPDATE" : "");
 	$result = db_query($sql, 'Pricelist cannot be retrieved');
 	
 	if (db_num_rows($result) > 0) {
@@ -287,6 +291,8 @@ function add_pricelist_rule($pricelist_id, $stock_id = '', $category_id = 0, $mi
 	$computation_type = 'fixed', $fixed_price = 0, $percentage = 0, $base_price_type = 'list_price', 
 	$base_pricelist_id = 0, $surcharge = 0, $rounding = 0.01, $priority = 10, 
 		$date_start = null, $date_end = null, $custom_data = array()) {
+	if (!sales_pricelist_numbers_valid(array('priority' => $priority, 'rounding' => $rounding)))
+		return false;
 
 	$custom_json = json_encode($custom_data);
 	if (!is_string($custom_json))
@@ -320,10 +326,10 @@ function add_pricelist_rule($pricelist_id, $stock_id = '', $category_id = 0, $mi
 			0
 		)";
 
-	$rule_id = sales_dimension_custody_write('sales_pricelist_rules', null, array('custom_data' => $custom_json), function() use ($sql, $pricelist_id) {
+	$rule_id = sales_dimension_custody_write('sales_pricelist_rules', null, array('custom_data' => $custom_json), function() use ($sql, $pricelist_id, $stock_id) {
 		// The parent is held for the birth; a rule cannot be born under an absent pricelist.
 		$rows = db_query('SELECT id FROM '.TB_PREF.'sales_pricelists WHERE id='.(int)$pricelist_id.' FOR UPDATE');
-		if (!$rows || db_num_rows($rows) !== 1)
+		if (!$rows || db_num_rows($rows) !== 1 || !sales_pricelist_item_exists($stock_id, true))
 			return false;
 		return db_query($sql, 'Pricelist rule cannot be added') ? db_insert_id() : false;
 	});
@@ -335,6 +341,32 @@ function add_pricelist_rule($pricelist_id, $stock_id = '', $category_id = 0, $mi
 }
 
 /**
+ * Only a blank selector covers all items. Hold the exact item through the rule write.
+ */
+function sales_pricelist_item_exists($stock_id, $lock = false) {
+	if ($stock_id === '')
+		return true;
+	if (!is_scalar($stock_id))
+		return false;
+	$result = db_query("SELECT stock_id FROM ".TB_PREF."stock_master WHERE stock_id = ".db_escape($stock_id)
+		." AND BINARY stock_id = BINARY ".db_escape($stock_id).($lock ? " FOR UPDATE" : ""), 'Cannot check pricelist item');
+	return $result && db_num_rows($result) == 1;
+}
+
+/**
+ * Reject malformed values from direct callers before the database can coerce them.
+ */
+function sales_pricelist_numbers_valid($data) {
+	if (array_key_exists('priority', $data)) {
+		$value = $data['priority'];
+		if (!is_numeric($value) || !preg_match('/^[+-]?[0-9]+$/D', (string)$value)
+			|| $value < -2147483648 || $value > 2147483647)
+			return false;
+	}
+	return !array_key_exists('rounding', $data) || (is_numeric($data['rounding']) && is_finite((float)$data['rounding']));
+}
+
+/**
  * Update a pricelist rule.
  * 
  * @param int $id Rule ID
@@ -342,6 +374,8 @@ function add_pricelist_rule($pricelist_id, $stock_id = '', $category_id = 0, $mi
  * @return bool True on success
  */
 function update_pricelist_rule($id, $update_data) {
+	if (!sales_pricelist_numbers_valid($update_data))
+		return false;
 	if (!begin_transaction())
 		return false;
 
@@ -373,7 +407,9 @@ function update_pricelist_rule($id, $update_data) {
 	}
 
 	$sql = "UPDATE ".TB_PREF."sales_pricelist_rules SET ".implode(", ", $set_clause)." WHERE id = ".db_escape($id);
-	if (!sales_dimension_custody_write('sales_pricelist_rules', $id, $next, function() use ($sql) {
+	if (!sales_dimension_custody_write('sales_pricelist_rules', $id, $next, function() use ($sql, $update_data) {
+		if (array_key_exists('stock_id', $update_data) && !sales_pricelist_item_exists($update_data['stock_id'], true))
+			return false;
 		return db_query($sql, 'Pricelist rule cannot be updated') ? true : false;
 	}) || !commit_transaction()) {
 		cancel_transaction();
@@ -394,6 +430,41 @@ function delete_pricelist_rule($id) {
 	return sales_dimension_custody_write('sales_pricelist_rules', $id, array(), function() use ($sql) {
 		return db_query($sql, 'Pricelist rule cannot be deleted') ? true : false;
 	}, true) ? true : false;
+}
+
+/**
+ * Collect rule revisions by parent, including inactive rules that list removal would delete.
+ * The maintenance list reads these together. A writer locks only its own list.
+ */
+function sales_pricelist_rule_revisions($list_id = null) {
+	$sql = "SELECT * FROM ".TB_PREF."sales_pricelist_rules";
+	if ($list_id !== null)
+		$sql .= " WHERE pricelist_id = ".db_escape($list_id);
+	$rows = db_query($sql." ORDER BY id".($list_id !== null ? " FOR UPDATE" : ""), 'Cannot check price rules');
+	$revisions = array();
+	while ($row = db_fetch_assoc($rows)) {
+		if (!empty($row['custom_data']))
+			$row['custom_data'] = json_decode($row['custom_data'], true);
+		$revisions[$row['pricelist_id']][$row['id']] = hash('sha256', serialize($row));
+	}
+	return $revisions;
+}
+
+/** Compare the original form with current terms while holding the rows through the existing tracking writer. */
+function sales_pricelist_change($list_id, $revision, $write, $rule_id = null, $remove_list = false) {
+	if (!begin_transaction())
+		return false;
+	$list = get_sales_pricelist($list_id, true);
+	$current = $list ? hash('sha256', serialize($list)) : null;
+	if ($list && ($remove_list || $rule_id !== null)) {
+		$rules = sales_pricelist_rule_revisions($list_id)[$list_id] ?? array();
+		$current = $remove_list ? hash('sha256', serialize(array($list, $rules))) : ($rules[$rule_id] ?? null);
+	}
+	if (!$current || $current !== $revision || !$write() || !commit_transaction()) {
+		cancel_transaction();
+		return false;
+	}
+	return true;
 }
 
 /**
@@ -535,7 +606,7 @@ function compute_pricelist_price($stock_id, $quantity, $customer_id = 0, $branch
  * @return bool
  */
 function pricelist_rule_applies($rule, $stock_id, $quantity, $rule_date) {
-	return (empty($rule['stock_id']) || $rule['stock_id'] == $stock_id)
+	return ($rule['stock_id'] === '' || (string)$rule['stock_id'] === (string)$stock_id)
 		&& $quantity >= $rule['min_quantity']
 		&& (is_null($rule['date_start']) || strtotime($rule_date) >= strtotime($rule['date_start']))
 		&& (is_null($rule['date_end']) || strtotime($rule_date) <= strtotime($rule['date_end']));

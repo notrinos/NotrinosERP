@@ -213,6 +213,18 @@ class crm_campaigns_entity extends Entity {
 		return db_insert_id();
 	}
 
+	/** Compare the complete stored template, including retirement and campaign copy. */
+	public static function template_revision($row) {
+		return hash('sha256', serialize(array_filter($row, 'is_string', ARRAY_FILTER_USE_KEY)));
+	}
+
+	/** Hold the revision through update or through the linked-step check and removal. */
+	private static function lock_template($id, $revision) {
+		$result = db_query('SELECT * FROM '.TB_PREF.'crm_email_templates WHERE id='.db_escape($id).' FOR UPDATE');
+		$row = $result ? db_fetch_assoc($result) : null;
+		return $row && self::template_revision($row) === $revision;
+	}
+
 	/**
 	 * Update an email template.
 	 *
@@ -220,7 +232,11 @@ class crm_campaigns_entity extends Entity {
 	 * @param array $data Keys: name, subject, body_html, category, variables_json, active
 	 * @return bool
 	 */
-	public static function modify_email_template($id, $data) {
+	public static function modify_email_template($id, $data, $revision) {
+		if (!begin_transaction() || !self::lock_template($id, $revision)) {
+			cancel_transaction();
+			return false;
+		}
 		$sql = "UPDATE " . TB_PREF . "crm_email_templates SET "
 			. "name = " . db_escape($data['name']) . ", "
 			. "subject = " . db_escape($data['subject']) . ", "
@@ -229,7 +245,10 @@ class crm_campaigns_entity extends Entity {
 			. "variables_json = " . db_escape($data['variables_json']) . ", "
 			. "active = " . db_escape($data['active'])
 			. " WHERE id = " . db_escape($id);
-		return db_query($sql, "Could not update email template");
+		if (db_query($sql, "Could not update email template") && commit_transaction())
+			return true;
+		cancel_transaction();
+		return false;
 	}
 
 	/**
@@ -238,12 +257,12 @@ class crm_campaigns_entity extends Entity {
 	 * @param int $id
 	 * @return bool
 	 */
-	public static function remove_email_template($id) {
+	public static function remove_email_template($id, $revision) {
 		if (!begin_transaction())
 			return false;
-		$template = db_query('SELECT id FROM '.TB_PREF.'crm_email_templates WHERE id='.db_escape($id).' FOR UPDATE');
+		$template = self::lock_template($id, $revision);
 		$linked = db_query('SELECT id FROM '.TB_PREF.'crm_campaign_emails WHERE email_template_id='.db_escape($id).' LIMIT 1 FOR UPDATE');
-		if ($template && db_num_rows($template) && $linked && !db_num_rows($linked)
+		if ($template && $linked && !db_num_rows($linked)
 			&& db_query('DELETE FROM '.TB_PREF.'crm_email_templates WHERE id='.db_escape($id)) && commit_transaction())
 			return true;
 		cancel_transaction();

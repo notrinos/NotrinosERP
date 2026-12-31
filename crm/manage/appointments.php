@@ -44,8 +44,13 @@ if (isset($_GET['delete']))
 
 $delete_id = find_submit('crm_delete');
 if ($delete_id > 0) {
-    crm_appointments_entity::remove($delete_id);
-    display_notification(_('Appointment has been deleted.'));
+    if (begin_transaction() && crm_appointments_entity::lock_revision($delete_id, get_post('remove_appointment_'.$delete_id))
+        && crm_appointments_entity::remove($delete_id) && commit_transaction())
+        display_notification(_('Appointment has been deleted.'));
+    else {
+        cancel_transaction();
+        display_error(_('Check the current appointment before deleting it.'));
+    }
 }
 
 //--------------------------------------------------------------------------
@@ -108,6 +113,7 @@ while ($myrow = db_fetch($result)) {
     label_cell(crm_activity_status_badge($myrow['status']));
     label_cell($myrow['location'] ?: '-');
     hyperlink_params_td($path_to_root . '/crm/transactions/appointment_entry.php', _('Edit'), "AppointmentID=".$myrow['id'].crm_sel_app_param(), ICON_EDIT2);
+    hidden('remove_appointment_'.$myrow['id'], crm_appointments_entity::edit_revision($myrow));
     // Delete button posts through the enclosing form so the CSRF token is checked.
     echo '<td>' . delete_button('crm_delete' . (int)$myrow['id'], '', _('Are you sure delete the selected appointment ?')) . '</td>';
 

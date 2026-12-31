@@ -263,6 +263,13 @@ function get_customer_lifetime_value($debtor_no)
 // Product Analysis
 // -------------------------------------------------------------------------
 
+/** Net price per invoiced unit, using the same signed header adjustment as Margin Analysis. */
+function sales_product_net_unit_sql()
+{
+    return "(detail.unit_price - trans.tax_included * detail.unit_tax) * (1 - detail.discount_percent)
+        * (1 + COALESCE(trans.ov_discount / NULLIF(trans.ov_amount, 0), 0))";
+}
+
 /**
  * Get top products by revenue for a date range.
  *
@@ -276,7 +283,7 @@ function get_top_products($date_from, $date_to, $top_n = 10)
     $sql = "SELECT detail.stock_id,
                 COALESCE(stock.description, detail.description, detail.stock_id) AS product_name,
                 SUM(detail.quantity) AS total_qty,
-                SUM(detail.quantity * detail.unit_price * (1 - detail.discount_percent / 100)) AS total_revenue
+                SUM(detail.quantity * ".sales_product_net_unit_sql().") AS total_revenue
             FROM ".TB_PREF."debtor_trans_details detail
             INNER JOIN ".TB_PREF."debtor_trans trans
                 ON trans.trans_no = detail.debtor_trans_no AND trans.type = detail.debtor_trans_type
@@ -315,10 +322,9 @@ function get_product_analysis($date_from, $date_to, $top_n = 20)
 {
     $sql = "SELECT detail.stock_id,
                 COALESCE(stock.description, detail.stock_id) AS product_name,
-                stock.material_cost + stock.labour_cost + stock.overhead_cost AS standard_cost,
                 SUM(detail.quantity) AS total_qty,
-                SUM(detail.quantity * detail.unit_price * (1 - detail.discount_percent / 100)) AS total_revenue,
-                SUM(detail.quantity * (detail.unit_price * (1 - detail.discount_percent / 100) - COALESCE(stock.material_cost + stock.labour_cost + stock.overhead_cost, 0))) AS total_margin
+                SUM(detail.quantity * ".sales_product_net_unit_sql().") AS total_revenue,
+                SUM(detail.quantity * (".sales_product_net_unit_sql()." - detail.standard_cost)) AS total_margin
             FROM ".TB_PREF."debtor_trans_details detail
             INNER JOIN ".TB_PREF."debtor_trans trans
                 ON trans.trans_no = detail.debtor_trans_no AND trans.type = detail.debtor_trans_type
@@ -328,7 +334,7 @@ function get_product_analysis($date_from, $date_to, $top_n = 20)
                 AND v.id IS NULL
                 AND trans.tran_date >= ".db_escape($date_from)."
                 AND trans.tran_date <= ".db_escape($date_to)."
-            GROUP BY detail.stock_id, stock.description, stock.material_cost, stock.labour_cost, stock.overhead_cost
+            GROUP BY detail.stock_id, stock.description
             ORDER BY total_revenue DESC
             LIMIT ".((int)$top_n);
     $result = db_query($sql, 'Cannot get product analysis');
@@ -543,7 +549,7 @@ function get_sales_price_variance_report($date_from, $date_to)
     $sql = "SELECT detail.stock_id,
                 COALESCE(stock.description, detail.stock_id) AS product_name,
                 SUM(detail.quantity) AS total_qty,
-                AVG(detail.unit_price * (1 - detail.discount_percent / 100)) AS avg_sell_price,
+                AVG(".sales_product_net_unit_sql().") AS avg_sell_price,
                 COALESCE(prices.price, 0) AS standard_price
             FROM ".TB_PREF."debtor_trans_details detail
             INNER JOIN ".TB_PREF."debtor_trans trans

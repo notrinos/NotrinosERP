@@ -54,10 +54,9 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 }
 
 if ($Mode == 'Delete') {
-    if (key_in_foreign_table($selected_id, 'crm_leads', 'lead_source_id')) {
+    if (!crm_lead_sources_entity::remove($selected_id)) {
         display_error(_('Cannot delete this lead source — it is referenced by existing lead(s).'));
     } else {
-        crm_lead_sources_entity::remove($selected_id);
         display_notification(_('Lead source has been deleted.'));
     }
     $Mode = 'RESET';

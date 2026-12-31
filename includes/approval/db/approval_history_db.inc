@@ -157,9 +157,7 @@ function add_approval_delegation($from_user_id, $to_user_id, $trans_type = null,
 		. db_escape($reason, true) . ", "
 		. "1, NOW())";
 
-	db_query($sql, 'could not add approval delegation');
-
-	return db_insert_id();
+	return db_query($sql, 'could not add approval delegation') ? db_insert_id() : false;
 }
 
 /**
@@ -180,15 +178,16 @@ function approval_delegation_valid_today_sql()
  * Deactivate a delegation
  *
  * @param int $delegation_id Delegation record ID
- * @return void
+ * @return bool Whether this exact revision was still active
  */
 function deactivate_approval_delegation($delegation_id)
 {
 	$sql = "UPDATE " . TB_PREF . "approval_delegations
 		SET is_active = 0
-		WHERE id = " . db_escape($delegation_id);
+		WHERE is_active = 1 AND id = " . db_escape($delegation_id);
 
-	db_query($sql, 'could not deactivate approval delegation');
+	// Replacements always get a new id. The conditional write locks and consumes the old revision once.
+	return db_query($sql, 'could not deactivate approval delegation') && db_num_affected_rows() == 1;
 }
 
 /**

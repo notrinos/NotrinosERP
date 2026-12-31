@@ -24,6 +24,20 @@
 include_once($path_to_root . '/includes/db/class.entity.inc');
 
 class crm_appointments_entity extends Entity {
+	/** Ignore lookup labels and numeric aliases when comparing the original scheduling form. */
+	public static function edit_revision($row) {
+		$fields = array_intersect_key($row, array_flip((new static())->fields));
+		ksort($fields);
+		return hash('sha256', serialize($fields));
+	}
+
+	/** Caller owns the transaction through the requested edit or transition. */
+	public static function lock_revision($id, $revision) {
+		$rows = db_query('SELECT * FROM '.TB_PREF.'crm_appointments WHERE id='.db_escape($id).' FOR UPDATE');
+		$current = $rows ? db_fetch_assoc($rows) : null;
+		return $current && self::edit_revision($current) === $revision;
+	}
+
 	function __construct() {
 		parent::__construct(
 			'crm_appointments',

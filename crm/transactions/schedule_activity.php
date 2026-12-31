@@ -138,7 +138,8 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
         );
 
         if ($selected_id != '') {
-            $saved = lock_crm_activity_type($data['activity_type_id']) && crm_activities_entity::modify($selected_id, $data);
+            $saved = crm_activities_entity::lock_revision($selected_id, get_post('activity_revision'))
+                && lock_crm_activity_type($data['activity_type_id']) && crm_activities_entity::modify($selected_id, $data);
         } else {
             $data['created_by'] = $_SESSION['wa_current_user']->user;
             $data['status'] = CRM_ACTIVITY_PLANNED;
@@ -149,7 +150,7 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
             $Mode = 'RESET';
         } else {
             cancel_transaction();
-            display_error(_('The activity could not be saved. Check whether the follow-up was already scheduled.'));
+            display_error(_('The activity could not be saved. Reopen the activity to check its schedule, status and follow-up.'));
         }
     }
 }
@@ -159,7 +160,10 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 //--------------------------------------------------------------------------
 
 if (isset($_POST['Complete']) && $selected_id != '') {
-    $completed = complete_crm_activity($selected_id);
+    $completed = begin_transaction() && crm_activities_entity::lock_revision($selected_id, get_post('activity_revision'))
+        && complete_crm_activity($selected_id) && commit_transaction();
+    if (!$completed)
+        cancel_transaction();
     if ($completed)
         display_notification(_('Activity marked as done.'));
     else
@@ -173,10 +177,13 @@ if (isset($_POST['Complete']) && $selected_id != '') {
 }
 
 if (isset($_POST['CancelActivity']) && $selected_id != '') {
-    if (cancel_crm_activity($selected_id))
+    if (begin_transaction() && crm_activities_entity::lock_revision($selected_id, get_post('activity_revision'))
+        && cancel_crm_activity($selected_id) && commit_transaction())
         display_notification(_('Activity cancelled.'));
-    else
+    else {
+        cancel_transaction();
         display_error(_('The activity could not be cancelled. Check its current status.'));
+    }
     $Mode = 'RESET';
     $Ajax->activate('_page_body');
 }
@@ -213,8 +220,13 @@ if (isset($_POST['StartPlan'])) {
 //--------------------------------------------------------------------------
 
 if ($Mode == 'Delete') {
-    crm_activities_entity::remove($selected_id);
-    display_notification(_('Activity has been deleted.'));
+    if (begin_transaction() && crm_activities_entity::lock_revision($selected_id, get_post('remove_activity_'.$selected_id))
+        && crm_activities_entity::remove($selected_id) && commit_transaction())
+        display_notification(_('Activity has been deleted.'));
+    else {
+        cancel_transaction();
+        display_error(_('Check the current activity before deleting it.'));
+    }
     $Mode = 'RESET';
 }
 
@@ -244,6 +256,7 @@ if ($Mode == 'RESET') {
 if ($selected_id != '' && $Mode == 'Edit') {
     $activity = get_crm_activity($selected_id);
     if ($activity) {
+        $_POST['activity_revision'] = crm_activities_entity::edit_revision($activity);
         $_POST['activity_type_id'] = $activity['activity_type_id'];
         $_POST['entity_type']      = $activity['entity_type'];
         $_POST['entity_id']        = $activity['entity_id'];
@@ -315,6 +328,7 @@ if (get_post('follow_up_of'))
     hidden('follow_up_of', (int)get_post('follow_up_of'));
 if ($selected_id != '')
     hidden('selected_id', $selected_id); // Also after a refusal, so that the correction changes the same record.
+hidden('activity_revision', is_string(get_post('activity_revision')) ? htmlspecialchars(get_post('activity_revision'), ENT_QUOTES) : '');
 submit_add_or_update_center($selected_id == '', '', 'both');
 br();
 
@@ -371,6 +385,7 @@ while ($row = db_fetch($result)) {
 
     if ($row['status'] == CRM_ACTIVITY_PLANNED) {
         edit_button_cell('Edit' . $row['id'], _('Edit'));
+        hidden('remove_activity_'.$row['id'], crm_activities_entity::edit_revision($row));
         delete_button_cell('Delete' . $row['id'], _('Delete'));
     } else {
         label_cell('');

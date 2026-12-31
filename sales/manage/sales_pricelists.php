@@ -69,7 +69,18 @@ function get_rule_base_pricelist() {
 	return $_POST['rule_base_price_type'] == 'other_pricelist' ? (int)get_post('rule_base_pricelist_id') : 0;
 }
 
+/** A priority is a signed database integer, never a rounded amount. */
+function pricelist_priority_valid($field) {
+	if (\Notrinos\Core\UserAmount::whole(get_post($field), -2147483648) !== false)
+		return true;
+	display_error(_('Enter a whole number for priority.'));
+	set_focus($field);
+	return false;
+}
+
 function can_process_pricelist() {
+	if (!pricelist_priority_valid('priority'))
+		return false;
 	if (strlen($_POST['pricelist_name']) == 0) {
 		display_error(_('Pricelist name cannot be empty.'));
 		set_focus('pricelist_name');
@@ -86,6 +97,19 @@ function can_process_pricelist() {
 }
 
 function can_process_rule() {
+	if (!pricelist_priority_valid('rule_priority'))
+		return false;
+	if (\Notrinos\Core\UserAmount::parse(get_post('rule_rounding')) === false) {
+		display_error(_('Enter a number for rounding.'));
+		set_focus('rule_rounding');
+		return false;
+	}
+	if (!sales_pricelist_item_exists(get_post('rule_stock_id', null))) {
+		display_error(_('Enter an existing stock code or leave the item blank for all items.'));
+		set_focus('rule_stock_id');
+		return false;
+	}
+
 	if (!isset($_POST['rule_min_qty']) || $_POST['rule_min_qty'] == '') {
 		display_error(_('Minimum quantity cannot be empty.'));
 		set_focus('rule_min_qty');
@@ -165,18 +189,22 @@ if ($Mode=='UPDATE_ITEM' && can_process_pricelist()) {
 		'applicable_id' => $applicable_id
 	);
 	
-	if (update_sales_pricelist($selected_id, $update_data))
+	if (sales_pricelist_change($selected_id, get_post('list_revision'), function() use ($selected_id, $update_data) {
+		return update_sales_pricelist($selected_id, $update_data);
+	}))
 		display_notification(_('Pricelist has been updated'));
 	else
-		display_error(_('The pricelist could not be updated'));
+		display_error(_('The pricelist could not be updated. Reload the current terms.'));
 	$Mode = 'RESET';
 }
 
 if ($Mode == 'Delete') {
-	if (delete_sales_pricelist($selected_id))
+	if (sales_pricelist_change($selected_id, get_post('remove_list_'.$selected_id), function() use ($selected_id) {
+		return delete_sales_pricelist($selected_id);
+	}, null, true))
 		display_notification(_('Pricelist and all its rules have been deleted'));
 	else
-		display_error(_('The pricelist cannot be deleted while it or one of its rules retains a tracking reference'));
+		display_error(_('Check for changed terms or retained tracking references before deleting the pricelist.'));
 	$Mode = 'RESET';
 }
 
@@ -206,6 +234,9 @@ if (isset($_POST['rule_edit']) && $selected_id > 0) {
 	$rule_result = get_pricelist_rule($selected_rule_id, $selected_id);
 	if (db_num_rows($rule_result) > 0) {
 		$rule_row = db_fetch_assoc($rule_result);
+		if (!empty($rule_row['custom_data']))
+			$rule_row['custom_data'] = json_decode($rule_row['custom_data'], true);
+		$_POST['rule_revision'] = hash('sha256', serialize($rule_row));
 		$_POST['rule_stock_id'] = $rule_row['stock_id'];
 		$_POST['rule_category_id'] = $rule_row['stock_category_id'];
 		$_POST['rule_min_qty'] = price_format($rule_row['min_quantity']);
@@ -215,7 +246,7 @@ if (isset($_POST['rule_edit']) && $selected_id > 0) {
 		$_POST['rule_base_price_type'] = $rule_row['base_price_type'];
 		$_POST['rule_base_pricelist_id'] = $rule_row['base_pricelist_id'];
 		$_POST['rule_surcharge'] = price_format($rule_row['surcharge']);
-		$_POST['rule_rounding'] = price_format($rule_row['rounding']);
+		$_POST['rule_rounding'] = str_replace('.', $SysPrefs->decseps[user_dec_sep()], (string)$rule_row['rounding']);
 		$_POST['rule_priority'] = $rule_row['priority'];
 		$_POST['rule_date_start'] = $rule_row['date_start'] ? sql2date($rule_row['date_start']) : '';
 		$_POST['rule_date_end'] = $rule_row['date_end'] ? sql2date($rule_row['date_end']) : '';
@@ -250,7 +281,7 @@ if (isset($_POST['add_rule']) && $selected_id > 0 && can_process_rule()) {
 
 if (isset($_POST['update_rule']) && $selected_id > 0 && $selected_rule_id > 0 && can_process_rule()) {
 	// The category has no field on this form and keeps its saved value.
-	$rule_updated = update_pricelist_rule($selected_rule_id, array(
+	$changes = array(
 		'stock_id' => $_POST['rule_stock_id'],
 		'min_quantity' => input_num('rule_min_qty'),
 		'computation_type' => $_POST['rule_computation_type'],
@@ -263,21 +294,26 @@ if (isset($_POST['update_rule']) && $selected_id > 0 && $selected_rule_id > 0 &&
 		'priority' => input_num('rule_priority'),
 		'date_start' => $_POST['rule_date_start'] ? $_POST['rule_date_start'] : null,
 		'date_end' => $_POST['rule_date_end'] ? $_POST['rule_date_end'] : null
-	));
+	);
+	$rule_updated = sales_pricelist_change($selected_id, get_post('rule_revision'), function() use ($selected_rule_id, $changes) {
+		return update_pricelist_rule($selected_rule_id, $changes);
+	}, $selected_rule_id);
 	if ($rule_updated)
 		display_notification(_('Rule has been updated.'));
 	else
-		display_error(_('The rule could not be updated.'));
+		display_error(_('The rule could not be updated. Reload the current rule.'));
 	$selected_rule_id = -1;
 	clear_pricelist_rule_form();
 }
 
 if (isset($_POST['rule_delete']) && $selected_id > 0) {
 	$rule_id = (int) key($_POST['rule_delete']);
-	if (delete_pricelist_rule($rule_id))
+	if (sales_pricelist_change($selected_id, get_post('remove_rule_'.$rule_id), function() use ($rule_id) {
+		return delete_pricelist_rule($rule_id);
+	}, $rule_id))
 		display_notification(_('Rule has been deleted from the pricelist'));
 	else
-		display_error(_('The rule cannot be deleted while it retains a tracking reference'));
+		display_error(_('Check for changes or retained tracking references before deleting the rule.'));
 	if ($selected_rule_id == $rule_id) {
 		$selected_rule_id = -1;
 		unset($_POST['selected_rule_id']);
@@ -297,10 +333,18 @@ inactive_control_column($th);
 table_header($th);
 
 $pricelists = get_sales_pricelists(check_value('show_inactive'));
+if ($selected_id > 0 && !get_sales_pricelist($selected_id)) {
+	display_error(_('This pricelist no longer exists.'));
+	$selected_id = -1;
+	$selected_rule_id = -1;
+	unset($_POST);
+}
 $k = 0;
 
 
+$rule_revisions = sales_pricelist_rule_revisions();
 foreach ($pricelists as $myrow) {
+	hidden('remove_list_'.$myrow['id'], hash('sha256', serialize(array($myrow, $rule_revisions[$myrow['id']] ?? array()))));
 	alt_table_row_color($k);
 	
 	label_cell($myrow['name']);
@@ -330,6 +374,7 @@ if ($selected_id != -1) {
 	// The rule form below does not send the pricelist fields, so they are read again after a rule was saved.
 	if ($Mode == 'Edit' || !isset($_POST['pricelist_name'])) {
 		$myrow = get_sales_pricelist($selected_id);
+		$_POST['list_revision'] = hash('sha256', serialize($myrow));
 
 		$_POST['pricelist_name'] = $myrow['name'];
 		$_POST['pricelist_description'] = $myrow['description'];
@@ -340,6 +385,7 @@ if ($selected_id != -1) {
 		$_POST['applicable_to'] = $myrow['applicable_to'];
 		$_POST['applicable_id'] = $myrow['applicable_id'];
 	}
+	hidden('list_revision', is_string(get_post('list_revision')) ? htmlspecialchars(get_post('list_revision'), ENT_QUOTES) : '');
 	hidden('selected_id', $selected_id);
 }
 
@@ -359,7 +405,7 @@ text_row_ex(_('Pricelist Name') . ':', 'pricelist_name', 40);
 textarea_row(_('Description') . ':', 'pricelist_description', null, 40, 4);
 
 currencies_list_row(_('Currency (empty = all)') . ':', 'currency', null, false, _('All'));
-amount_row(_('Priority (lower = higher priority)') . ':', 'priority', null, null, null, 0);
+text_row(_('Priority (lower = higher priority)') . ':', 'priority', get_post('priority', '0'), 16, 40);
 
 $applicable_options = array(
 	'all' => _('All Customers'),
@@ -433,10 +479,11 @@ if ($selected_id != -1) {
 	
 	if (count($rules) > 0) {
 		foreach ($rules as $rule) {
+			hidden('remove_rule_'.$rule['id'], hash('sha256', serialize($rule)));
 			alt_table_row_color($k);
 			
 			label_cell($rule['min_quantity']);
-			label_cell($rule['stock_id'] ? $rule['stock_id'] : _('All'));
+			label_cell($rule['stock_id'] !== '' ? $rule['stock_id'] : _('All'));
 			label_cell($computation_types[$rule['computation_type']]);
 			
 			if ($rule['computation_type'] == 'fixed') {
@@ -469,6 +516,7 @@ if ($selected_id != -1) {
 	end_table();
 	hidden('selected_id', $selected_id);
 	hidden('selected_rule_id', $selected_rule_id);
+	hidden('rule_revision', is_string(get_post('rule_revision')) ? htmlspecialchars(get_post('rule_revision'), ENT_QUOTES) : '');
 	
 	// Rule addition form
 	start_table(TABLESTYLE2);
@@ -486,8 +534,8 @@ if ($selected_id != -1) {
 		get_base_pricelist_choices($selected_id, (int)get_post('rule_base_pricelist_id')), array('spec_option' => _('None'), 'spec_id' => 0));
 	
 	amount_row(_('Surcharge') . ':', 'rule_surcharge');
-	amount_row(_('Rounding') . ':', 'rule_rounding', null, null, null, 4);
-	amount_row(_('Priority (lower = higher priority)') . ':', 'rule_priority', null, null, null, 0);
+	text_row(_('Rounding') . ':', 'rule_rounding', get_post('rule_rounding', '0'), 16, 40);
+	text_row(_('Priority (lower = higher priority)') . ':', 'rule_priority', get_post('rule_priority', '0'), 16, 40);
 	
 	date_row(_('Date Start') . ':', 'rule_date_start', '', null, 0, 0, 1001);
 	date_row(_('Date End') . ':', 'rule_date_end', '', null, 0, 0, 1001);

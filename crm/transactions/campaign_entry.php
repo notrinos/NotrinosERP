@@ -65,12 +65,12 @@ if (isset($_POST['Save'])) {
     $input_error = 0;
 
     // Campaign name validation
-    $campaign_name = trim(strip_tags($_POST['campaign_name']));
-    if (strlen($campaign_name) < 1) {
+    $campaign_name = trim(html_entity_decode($_POST['campaign_name'], ENT_QUOTES, 'UTF-8'));
+    if (mb_strlen($campaign_name, 'UTF-8') < 1) {
         display_error(_('Campaign name is required.'));
         set_focus('campaign_name');
         $input_error = 1;
-    } elseif (strlen($campaign_name) > 100) {
+    } elseif (mb_strlen($campaign_name, 'UTF-8') > 100) {
         display_error(_('Campaign name is too long (max 100 chars).'));
         set_focus('campaign_name');
         $input_error = 1;
@@ -97,14 +97,13 @@ if (isset($_POST['Save'])) {
     }
 
     // Description validation (strip tags, limit length)
-    $description = trim($_POST['description']);
+    $description = trim(html_entity_decode($_POST['description'], ENT_QUOTES, 'UTF-8'));
     if (preg_match('/[<>]/', $description)) {
         display_error(_('Description cannot contain < or > characters.'));
         set_focus('description');
         $input_error = 1;
     }
-    $description = strip_tags($description);
-    if (strlen($description) > 1000) {
+    if (mb_strlen($description, 'UTF-8') > 1000) {
         display_error(_('Description is too long (max 1000 chars).'));
         set_focus('description');
         $input_error = 1;
@@ -270,7 +269,7 @@ date_row(_('Start Date:'), 'start_date', '', null, 0, 0, 1001);
 table_section(2);
 date_row(_('End Date:'), 'end_date', '', null, 0, 0, 1001);
 amount_row(_('Budget:'), 'budget', null, null, '', 2);
-textarea_row(_('Description:'), 'description', null, 60, 4);
+textarea_row(_('Description:'), 'description', null, 60, 4, 1000);
 
 end_outer_table(1);
 
