@@ -364,6 +364,27 @@ function get_criteria_by_category($category)
 }
 
 /**
+ * Compare the entire draft, including evidence and score notes, in a stable order.
+ * The edit transaction locks the header before its score rows through submission.
+ */
+function vendor_evaluation_revision($evaluation_id, $lock = false)
+{
+	$suffix = $lock ? ' FOR UPDATE' : '';
+	$id = (int)$evaluation_id;
+	$headers = db_query('SELECT * FROM '.TB_PREF.'vendor_evaluations WHERE id='.$id.$suffix);
+	$header = $headers ? db_fetch_assoc($headers) : false;
+	if (!$header)
+		return '';
+	$result = db_query('SELECT * FROM '.TB_PREF.'vendor_evaluation_scores WHERE evaluation_id='.$id.' ORDER BY id'.$suffix);
+	if (!$result)
+		return '';
+	$scores = [];
+	while ($score = db_fetch_assoc($result))
+		$scores[] = $score;
+	return hash('sha256', serialize([TB_PREF, $header, $scores]));
+}
+
+/**
  * Get one vendor evaluation header row.
  *
  * @param int $evaluation_id
@@ -677,7 +698,8 @@ function set_evaluation_score($evaluation_id, $criteria_id, $score, $evidence = 
 				" . db_escape($notes) . ")";
 	}
 
-	db_query($sql, 'could not save vendor evaluation score');
+	if (!db_query($sql, 'could not save vendor evaluation score'))
+		return false;
 	calculate_evaluation_totals($evaluation_id);
 
 	return true;

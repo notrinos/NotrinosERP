@@ -1,4 +1,5 @@
 <?php
+require_once(__DIR__.'/../../includes/value_helpers.inc');
 /**********************************************************************
 	Copyright (C) NotrinosERP.
 	Released under the terms of the GNU General Public License, GPL,
@@ -64,6 +65,13 @@ if (isset($_POST['print_labels'])) {
 	$label_size = get_post('label_size', 'medium');
 	$labels = array();
 	$label_errors = array();
+	if (in_array($label_type, ['item', 'custom', 'gs1', 'udi'], true)) {
+		$copies = parse_positive_integer_strict(get_post('label_copies'));
+		if ($copies === false || $copies > 100) {
+			$label_errors[] = _('Enter a whole number of copies from 1 to 100.');
+			$copies = 0;
+		}
+	}
 	// TCPDF encodes ordinary Data Matrix, without the GS1 FNC1 mode.
 	if ($barcode_type === 'DATAMATRIX' && in_array($label_type, array('gs1', 'udi'), true))
 		$label_errors[] = _('GS1 Data Matrix is unavailable. Choose GS1-128 for this label.');
@@ -71,7 +79,6 @@ if (isset($_POST['print_labels'])) {
 	if ($label_type === 'item') {
 		$stock_id = get_post('stock_id');
 		if ($stock_id) {
-			$copies = max(1, min(100, (int)get_post('label_copies', 1)));
 			$lbl = get_item_label_data($stock_id);
 			if ($lbl) {
 				for ($i = 0; $i < $copies; $i++) {
@@ -103,7 +110,6 @@ if (isset($_POST['print_labels'])) {
 		if ($gs1_string === false)
 			$label_errors[] = $gs1_error;
 		else {
-			$copies = max(1, min(100, (int)get_post('label_copies', 1)));
 
 			$subtitle_parts = array();
 			if ($batch !== '') $subtitle_parts[] = 'Batch: ' . $batch;
@@ -121,7 +127,6 @@ if (isset($_POST['print_labels'])) {
 	} elseif ($label_type === 'udi' && \Notrinos\Inventory\ComplianceRules::apply('udi')) {
 		if ($barcode_type !== 'QRCODE')
 			$barcode_type = 'GS1-128';
-		$copies = max(1, min(100, (int)get_post('label_copies', 1)));
 		foreach ($_POST as $key => $val) {
 			if (!$val || !preg_match('/^sel_(serial|batch)_(\d+)$/', $key, $unit))
 				continue;
@@ -138,9 +143,8 @@ if (isset($_POST['print_labels'])) {
 		$custom_code = get_post('custom_code', '');
 		$custom_title = get_post('custom_title', '');
 		$custom_subtitle = get_post('custom_subtitle', '');
-		$copies = max(1, min(100, (int)get_post('label_copies', 1)));
 
-		if ($custom_code) {
+		if (is_string($custom_code) && trim($custom_code) !== '') {
 			for ($i = 0; $i < $copies; $i++) {
 				$labels[] = array(
 					'code'     => $custom_code,
@@ -238,7 +242,7 @@ end_table();
 // Show preview if barcode type and code are set
 $preview_code = get_post('preview_code', '');
 $preview_type = get_post('barcode_type', get_default_barcode_format());
-if ($preview_code) {
+if (is_string($preview_code) && trim($preview_code) !== '') {
 	echo '<div class="barcode-preview">';
 	echo display_barcode_image($preview_code, $preview_type, 400, 100);
 	echo '<div style="margin-top:8px; font-family:monospace; color:#666;">' . htmlspecialchars($preview_code, ENT_QUOTES, 'UTF-8') . '</div>';
@@ -294,7 +298,7 @@ if ($label_source === 'item') {
 	stock_items_list_cells(null, 'stock_id', get_post('stock_id'), false, true);
 	end_row();
 	start_row();
-	small_amount_row(_('Number of Copies:'), 'label_copies', get_post('label_copies', 1), null, null, 0);
+	text_row(_('Number of Copies:'), 'label_copies', get_post('label_copies', 1), 6, 10);
 	end_table();
 
 } elseif ($label_source === 'serial') {
@@ -386,7 +390,7 @@ if ($label_source === 'item') {
 	text_row(_('Batch / Lot Number:'), 'gs1_batch', get_post('gs1_batch', ''), 25, 20);
 	text_row(_('Serial Number:'), 'gs1_serial', get_post('gs1_serial', ''), 25, 20);
 	date_row(_('Expiry Date:'), 'gs1_expiry', get_post('gs1_expiry', ''), false, 0, 0, 1001);
-	small_amount_row(_('Number of Copies:'), 'label_copies', get_post('label_copies', 1), null, null, 0);
+	text_row(_('Number of Copies:'), 'label_copies', get_post('label_copies', 1), 6, 10);
 	end_table();
 
 	// Show GS1 preview
@@ -407,7 +411,7 @@ if ($label_source === 'item') {
 		start_table(TABLESTYLE2);
 		array_selector_row(_('Device:'), 'udi_label_item', null, $devices, array('select_submit' => true));
 		text_row(_('Serial or lot number contains:'), 'udi_label_search', null, 25, 100);
-		small_amount_row(_('Number of Copies:'), 'label_copies', get_post('label_copies', 1), null, null, 0);
+		text_row(_('Number of Copies:'), 'label_copies', get_post('label_copies', 1), 6, 10);
 		end_table();
 		submit_center('udi_label_filter', _('Search'), true, '', 'default');
 		br();
@@ -436,7 +440,7 @@ if ($label_source === 'item') {
 	text_row(_('Barcode Data:'), 'custom_code', get_post('custom_code', ''), 40, 100);
 	text_row(_('Title (top line):'), 'custom_title', get_post('custom_title', ''), 40, 60);
 	text_row(_('Subtitle (bottom):'), 'custom_subtitle', get_post('custom_subtitle', ''), 40, 60);
-	small_amount_row(_('Number of Copies:'), 'label_copies', get_post('label_copies', 1), null, null, 0);
+	text_row(_('Number of Copies:'), 'label_copies', get_post('label_copies', 1), 6, 10);
 	end_table();
 }
 

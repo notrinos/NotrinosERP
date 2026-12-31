@@ -369,8 +369,23 @@ JsHttpRequest.formInputs = function(inp, objForm, upload) {
 //
 //	User price formatting
 //
+// Check the original entry before the blur handler can turn invalid text into zero.
+function validAmountEntry(value) {
+	const parts = value.trim().replace(/^[+-]/, '').split(user.ds);
+	if (parts.length > 2 || (parts.length === 2 && !/^\d*$/.test(parts[1])))
+		return false;
+	const groups = user.ts ? parts[0].split(user.ts) : [parts[0]];
+	if (groups.length > 1)
+		return /^\d{1,3}$/.test(groups[0]) && groups.slice(1).every(group => /^\d{3}$/.test(group));
+	return /^\d+$/.test(parts[0]) || (!parts[0] && !!parts[1]);
+}
+
 function price_format(post, num, dec, label, color) {
 	var el = label ? document.getElementById(post) : document.getElementsByName(post)[0];
+	// Only protect a field being formatted from its own input. Leave calculated outputs alone.
+	if (!label && el && /\bamount\b/.test(el.className) && el.getAttribute('_last_val') == num
+		&& el.value.trim() && !validAmountEntry(el.value) && get_amount(el) === num)
+		return;
 	//num = num.toString().replace(/\$|\,/g,'');
 	if(isNaN(num))
 		num = "0";

@@ -44,6 +44,7 @@ function reset_reorder_overlay_form()
 function load_reorder_overlay_form($rule)
 {
 	$_POST['selected_rule_id'] = (int)$rule['rule_id'];
+	$_POST['edit_revision'] = \Notrinos\Core\MaintenanceRevision::token('wh_replenishment_rules', $rule);
 	$_POST['overlay_supplier_id'] = (int)$rule['effective_supplier_id'];
 	$_POST['overlay_auto_create_rfq'] = (int)$rule['auto_create_rfq'];
 	$_POST['overlay_auto_create_po'] = (int)$rule['auto_create_po'];
@@ -98,17 +99,20 @@ if (!empty($_POST))
 	$Ajax->activate('_page_body');
 
 if (isset($_POST['SaveOverlay']) && can_save_reorder_overlay()) {
-	if (set_preferred_supplier_for_rule(
+	if (!\Notrinos\Core\MaintenanceRevision::beginChange('wh_replenishment_rules', (int)get_post('selected_rule_id'), false)) {
+		reset_reorder_overlay_form();
+	} elseif (set_preferred_supplier_for_rule(
 		(int)get_post('selected_rule_id'),
 		(int)get_post('overlay_supplier_id'),
 		check_value('overlay_auto_create_rfq') ? 1 : 0,
 		check_value('overlay_auto_create_po') ? 1 : 0,
 		(int)input_num('overlay_lead_time_days')
-	)) {
+	) && commit_transaction()) {
 		display_notification(_('Reorder rule purchasing overlay has been updated.'));
 		$load_rule_id = (int)get_post('selected_rule_id');
 	} else {
-		display_error(_('The selected replenishment rule no longer exists. Refresh and try again.'));
+		cancel_transaction();
+		display_error(_('The rule could not be saved. Refresh and try again.'));
 		reset_reorder_overlay_form();
 	}
 }
@@ -209,6 +213,7 @@ if ((int)get_post('selected_rule_id') > 0) {
 	end_row();
 	end_table(1);
 	hidden('selected_rule_id', get_post('selected_rule_id'));
+	\Notrinos\Core\MaintenanceRevision::editor('wh_replenishment_rules');
 	submit_center_first('SaveOverlay', _('Save Overlay'));
 	submit_center_last('ResetOverlay', _('Reset'));
 }

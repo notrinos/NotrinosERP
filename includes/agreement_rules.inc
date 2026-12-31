@@ -12,6 +12,19 @@
 	these functions.
 ***********************************************************************/
 
+/** Allow neutral offers and retained codes, but require new codes in this company. */
+function offer_currency_is_valid($currency, $previous = null, $lock = false)
+{
+	if (!is_string($currency))
+		return false;
+	if ($currency === '' || $currency === $previous)
+		return true;
+	$rows = db_query('SELECT curr_abrev FROM '.TB_PREF.'currencies WHERE curr_abrev = '
+		.db_escape($currency).($lock ? ' FOR UPDATE' : ''));
+	$row = $rows ? db_fetch($rows) : false;
+	return $row && $row['curr_abrev'] === $currency;
+}
+
 /**
  * Return the agreement types that sales and purchase agreements offer.
  *

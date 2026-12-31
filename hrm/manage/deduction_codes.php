@@ -19,6 +19,12 @@ page(_($help_context = "Deduction Codes"));
 
 simple_page_mode(false);
 
+$changing_code = $selected_id != '' && in_array($Mode, ['ADD_ITEM', 'UPDATE_ITEM', 'Delete'], true);
+if ($changing_code && !\Notrinos\Core\MaintenanceRevision::beginChange('deduction_codes', (int)$selected_id, $Mode == 'Delete')) {
+    $changing_code = false;
+    $Mode = 'RESET';
+}
+
 if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
     if (trim($_POST['deduction_name']) == '') {
         display_error(_('Deduction name is required.'));
@@ -40,6 +46,9 @@ if ($Mode == 'Delete') {
     display_notification(_('Selected deduction code has been deleted.'));
     $Mode = 'RESET';
 }
+
+if ($changing_code)
+    commit_transaction();
 
 if ($Mode == 'RESET') {
     $selected_id = '';
@@ -64,6 +73,7 @@ while ($row = db_fetch($result)) {
     label_cell($row['account_code']);
     label_cell($row['inactive'] ? _('Yes') : _('No'));
     edit_button_cell('Edit'.$row['deduction_id'], _('Edit'));
+    hidden('delete_revision_'.$row['deduction_id'], \Notrinos\Core\MaintenanceRevision::token('deduction_codes', $row));
     delete_button_cell('Delete'.$row['deduction_id'], _('Delete'));
     end_row();
 }
@@ -83,8 +93,10 @@ text_row_ex(_('Account Code:'), 'account_code', 20, 30);
 check_row(_('Inactive:'), 'inactive');
 
 end_table(1);
-if ($selected_id != '')
-    hidden('selected_id', $selected_id); // Also after a refusal, so that the correction changes the same record.
+if ($selected_id != '') {
+    \Notrinos\Core\MaintenanceRevision::editor('deduction_codes', $Mode == 'Edit' ? $myrow : null);
+    hidden('selected_id', $selected_id);
+}
 submit_add_or_update_center($selected_id == '', '', 'both');
 end_form();
 

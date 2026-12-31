@@ -403,6 +403,7 @@ function add_purch_agreement($agreement_type, $supplier_id, $date_start, $date_e
 
 	$next = array('dimension_id'=>$hook_data['dimension_id'], 'dimension2_id'=>$hook_data['dimension2_id'],
 		'custom_data'=>encode_purchasing_custom_data($hook_data['custom_data']));
+	$next['currency'] = $hook_data['currency'];
 	return purch_agreement_dimension_write('purch_agreements', null, $next, function($admitted) use ($hook_data, $classification_intents) {
 		if (!purchase_agreement_rfq_exists($hook_data['rfq_id'], true))
 			return false;
@@ -538,6 +539,7 @@ function update_purch_agreement($agreement_id, $agreement_type, $supplier_id, $d
 
 	$next = array('dimension_id'=>$hook_data['dimension_id'], 'dimension2_id'=>$hook_data['dimension2_id'],
 		'custom_data'=>encode_purchasing_custom_data($hook_data['custom_data']));
+	$next['currency'] = $hook_data['currency'];
 	return purch_agreement_dimension_write('purch_agreements', $agreement_id, $next, function($admitted) use ($hook_data, $agreement_id, $classification_intents) {
 		if (!purchase_agreement_rfq_exists($hook_data['rfq_id'], true))
 			return false;

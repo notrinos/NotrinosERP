@@ -47,6 +47,14 @@ page(_('Purchase Agreement Entry'), false, false, '', $js);
  */
 function can_save_purchase_agreement_header()
 {
+	global $selected_id;
+	$previous = $selected_id > 0 ? get_purch_agreement($selected_id) : false;
+	if (!offer_currency_is_valid(trim(get_post('currency')), $previous ? $previous['currency'] : null)) {
+		display_error(_('Enter a currency registered in this company.'));
+		set_focus('currency');
+		return false;
+	}
+
 	if (get_post('supplier_id') === '' || get_post('supplier_id') == ALL_TEXT) {
 		display_error(_('You must select a supplier.'));
 		set_focus('supplier_id');

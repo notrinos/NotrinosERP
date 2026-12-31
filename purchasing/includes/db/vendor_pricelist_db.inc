@@ -10,6 +10,7 @@
 	See the License here <http://www.gnu.org/licenses/gpl-3.0.html>.
 ***********************************************************************/
 
+require_once(__DIR__.'/../../../includes/agreement_rules.inc');
 require_once __DIR__.'/vendor_pricelist_tracking_db.inc';
 include_once($path_to_root . '/includes/date_functions.inc');
 include_once($path_to_root . '/includes/hooks.inc');
@@ -419,6 +420,7 @@ function get_supplier_pricing_context($supplier_id, $stock_id, $quantity = 0, $c
 		&& ((int)$agreement_id > 0 || get_company_pref('use_purchase_agreements'))) {
 		$agreement = get_purch_agreement_price_row($supplier_id, $stock_id, $quantity, $effective_date, (int)$agreement_id);
 		if ($agreement && $agreement['effective_unit_price'] > 0) {
+			$pricing_context['agreement_id'] = (int)$agreement['agreement_id'];
 			$agreement_price = $agreement['effective_unit_price'];
 			$pricing_context['quote_currency'] = $agreement['agreement_currency'];
 			$pricing_context['price'] = round((float)$agreement_price, user_price_dec());
@@ -620,7 +622,7 @@ function add_vendor_pricelist_entry($supplier_id, $stock_id, $vendor_product_cod
 			" . db_escape((int)$is_preferred) . ",
 			" . db_escape((int)$inactive) . ",
 			" . sql_purchasing_custom_data($encoded_metadata) . ")";
-	return dimension_master_metadata_write('vendor_pricelists',null,array('custom_data'=>$encoded_metadata),function($admitted)use($sql){return db_query($sql, 'could not add vendor pricelist entry')?db_insert_id():false;});
+	return dimension_master_metadata_write('vendor_pricelists',null,array('currency'=>$currency,'custom_data'=>$encoded_metadata),function($admitted)use($sql){return db_query($sql, 'could not add vendor pricelist entry')?db_insert_id():false;});
 }
 
 /**
@@ -656,6 +658,7 @@ function update_vendor_pricelist_entry($id, $supplier_id, $stock_id, $vendor_pro
 	$encoded_metadata=$has_custom_data?encode_purchasing_custom_data($custom_data):null;
 	if($has_custom_data && $encoded_metadata===null && $custom_data!==null && $custom_data!=='' && $custom_data!==array())return false;
 	$next=$has_custom_data?array('custom_data'=>$encoded_metadata):array();
+	$next['currency'] = $currency;
 	if (!is_numeric($conversion_factor) || !is_finite((float)$conversion_factor) || (float)$conversion_factor <= 0)
 		return false;
 	$prices = normalize_vendor_pricelist_prices($prices);

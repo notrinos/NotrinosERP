@@ -61,11 +61,14 @@ simple_page_mode(true);
 
 // --- Delete rule ---
 if ($Mode == 'Delete') {
-	if (can_delete_replenishment_rule($selected_id)) {
-				if (delete_replenishment_rule($selected_id))
+	if (can_delete_replenishment_rule($selected_id)
+		&& \Notrinos\Core\MaintenanceRevision::beginChange('wh_replenishment_rules', (int)$selected_id, true)) {
+		if (delete_replenishment_rule($selected_id) && commit_transaction())
 			display_notification(_('Replenishment rule has been deleted.'));
-		else
+		else {
+			cancel_transaction();
 			display_error(_('The replenishment rule cannot be deleted while it retains a tracking reference.'));
+		}
 	}
 	$Mode = 'RESET';
 	$Ajax->activate('_page_body');
@@ -190,29 +193,23 @@ if ($Mode == 'RESET') {
 		$_POST['rule_active']);
 }
 
-// --- Toggle auto-execute from list ---
-if (isset($_POST['toggle_auto'])) {
-	$tid = (int)$_POST['toggle_auto'];
-	$rule = get_replenishment_rule($tid);
-	if ($rule) {
-				if (toggle_replenishment_rule_auto_execute($tid, $rule['auto_execute'] ? 0 : 1))
-			display_notification(_('Auto-execute toggled.'));
-		else
-			display_error(_('The auto-execute setting could not be changed.'));
-		$Ajax->activate('_page_body');
+// Toggle only the state shown in the list that the user clicked.
+if (isset($_POST['toggle_auto']) || isset($_POST['toggle_active'])) {
+	$auto = isset($_POST['toggle_auto']);
+	$tid = (int)$_POST[$auto ? 'toggle_auto' : 'toggle_active'];
+	if (\Notrinos\Core\MaintenanceRevision::beginChange('wh_replenishment_rules', $tid, true)) {
+		$rule = get_replenishment_rule($tid, true);
+		$saved = $rule && ($auto
+			? toggle_replenishment_rule_auto_execute($tid, $rule['auto_execute'] ? 0 : 1)
+			: toggle_replenishment_rule_active($tid, $rule['active'] ? 0 : 1));
+		if ($saved && commit_transaction())
+			display_notification($auto ? _('Auto-execute toggled.') : _('Rule active status toggled.'));
+		else {
+			cancel_transaction();
+			display_error(_('The rule could not be changed.'));
+		}
 	}
-	$active_tab = 'rules';
-}
-
-// --- Toggle active from list ---
-if (isset($_POST['toggle_active'])) {
-	$tid = (int)$_POST['toggle_active'];
-	$rule = get_replenishment_rule($tid);
-	if ($rule) {
-		toggle_replenishment_rule_active($tid, $rule['active'] ? 0 : 1);
-		display_notification(_('Rule active status toggled.'));
-		$Ajax->activate('_page_body');
-	}
+	$Ajax->activate('_page_body');
 	$active_tab = 'rules';
 }
 
@@ -565,6 +562,7 @@ function display_rules_tab($selected_id, $Mode) {
 		echo '</button></td>';
 
 		// Edit / Delete
+		hidden('delete_revision_'.$rule['rule_id'], \Notrinos\Core\MaintenanceRevision::token('wh_replenishment_rules', $rule));
 		edit_button_cell('Edit' . $rule['rule_id'], _('Edit'));
 		delete_button_cell('Delete' . $rule['rule_id'], _('Delete'));
 

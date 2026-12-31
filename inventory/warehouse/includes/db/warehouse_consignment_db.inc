@@ -854,6 +854,12 @@ function get_vmi_levels($supplier_id = 0, $stock_id = '')
  */
 function set_vmi_level($stock_id, $supplier_id, $min_level, $max_level, $reorder_qty, $loc_code = '')
 {
+	foreach (array($min_level, $max_level, $reorder_qty) as $value)
+		if (!is_numeric($value) || !is_finite((float)$value) || $value < 0)
+			return false;
+	if ($max_level > 0 && $min_level > $max_level)
+		return false;
+
 	// Settings of earlier versions can hold NULL instead of an empty site.
 	$sql = "SELECT id FROM " . TB_PREF . "wh_vmi_levels
 		WHERE stock_id = " . db_escape($stock_id) . "
@@ -886,8 +892,7 @@ function set_vmi_level($stock_id, $supplier_id, $min_level, $max_level, $reorder
 			ON DUPLICATE KEY UPDATE " . $levels;
 	}
 
-	db_query($sql, 'Could not save VMI level');
-	return true;
+	return (bool)db_query($sql, 'Could not save VMI level');
 }
 
 /**

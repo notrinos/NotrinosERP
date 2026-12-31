@@ -125,7 +125,12 @@ function handle_submit(&$supplier_id) {
 	
 	if (!can_process())
 		return;
-	if (!begin_transaction()) {
+	if ($supplier_id) {
+		if (!\Notrinos\Core\MaintenanceRevision::beginChange('suppliers', (int)$supplier_id, false)) {
+			$Ajax->activate('_page_body');
+			return;
+		}
+	} elseif (!begin_transaction()) {
 		display_error(_("The supplier could not be saved. Please retry."));
 		return;
 	}
@@ -195,7 +200,10 @@ if (isset($_POST['delete']) && $_POST['delete'] != '') {
 
 	}
 	if ($cancel_delete == 0) {
-		if (!delete_supplier($_POST['supplier_id'])) {
+		if (!\Notrinos\Core\MaintenanceRevision::beginChange('suppliers', (int)$supplier_id, false)) {
+			$Ajax->activate('_page_body');
+		} elseif (!delete_supplier($_POST['supplier_id']) || !commit_transaction()) {
+			cancel_transaction();
 			display_error(_("The supplier could not be deleted. Please retry."));
 		} else {
 
@@ -219,6 +227,12 @@ function supplier_settings(&$supplier_id) {
 	if ($supplier_id) {
 		//SupplierID exists - either passed when calling the form or from the form itself
 		$myrow = suppliers_entity::find((int)$_POST['supplier_id']);
+		if (!$myrow) {
+			end_outer_table(1);
+			display_error(_('The supplier no longer exists. Select another supplier.'));
+			return;
+		}
+		\Notrinos\Core\MaintenanceRevision::editor('suppliers', $myrow);
 
 		$_POST['supp_name'] = $myrow['supp_name'];
 		$_POST['supp_ref'] = $myrow['supp_ref'];
@@ -233,7 +247,7 @@ function supplier_settings(&$supplier_id) {
 		$_POST['dimension2_id']  = $myrow['dimension2_id'];
 		$_POST['curr_code']  = $myrow['curr_code'];
 		$_POST['payment_terms']  = $myrow['payment_terms'];
-		$_POST['credit_limit']  = price_format($myrow['credit_limit']);
+		$_POST['credit_limit'] = \Notrinos\Purchasing\EditableNumber::format($myrow['credit_limit']);
 		$_POST['tax_group_id'] = $myrow['tax_group_id'];
 		$_POST['tax_included'] = $myrow['tax_included'];
 		$_POST['payable_account']  = $myrow['payable_account'];

@@ -104,8 +104,15 @@ function get_linear_barcode_bars($code, $type) {
 	list($data, $library_type) = get_linear_barcode_content($code, $type);
 	if ($data === false)
 		return false;
-	if (in_array($type, array('EAN13', 'EAN8', 'UPCA'), true) && !ctype_digit($data))
+	// TCPDF otherwise uppercases Code 39 and pads short retail identifiers.
+	if ($type === 'C39' && !preg_match('~^[0-9A-Z .$/+%-]+$~D', $data))
 		return false;
+	$lengths = ['EAN13' => 13, 'EAN8' => 8, 'UPCA' => 12];
+	if (isset($lengths[$type])) {
+		require_once $path_to_root.'/inventory/includes/gs1_standards.inc';
+		if (strlen($data) !== $lengths[$type] || !validate_gtin_check_digit($data))
+			return false;
+	}
 	$barcode = new TCPDFBarcode($data, $library_type);
 	$bars = $barcode->getBarcodeArray();
 	return is_array($bars) && !empty($bars['bcode']) && $bars['maxw'] > 0 ? $bars : false;

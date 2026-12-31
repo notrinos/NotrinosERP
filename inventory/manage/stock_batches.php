@@ -1,4 +1,5 @@
 <?php
+require_once(__DIR__.'/../../includes/value_helpers.inc');
 /**********************************************************************
 	Copyright (C) NotrinosERP.
 	Released under the terms of the GNU General Public License, GPL,
@@ -50,8 +51,9 @@ $read_initial_quantity = static function ($field)
 {
 	$raw = get_post($field, '');
 	$value = $raw === '' ? 0 : \Notrinos\Core\UserAmount::parse($raw);
-	if ($value === false) {
-		display_error(_('Enter a valid initial quantity using your number format.'));
+	if ($value === false || $value < 0) {
+		$value = false;
+		display_error(_('Enter zero or a positive initial quantity. Use a stock adjustment for corrections.'));
 		set_focus($field);
 	}
 	return $value;
@@ -68,6 +70,12 @@ if (isset($_GET['stock_id']))
 //----------------------------------------------------------------------
 // Handle ADD / UPDATE
 //----------------------------------------------------------------------
+$changing_record = $selected_id != -1 && in_array($Mode, ['ADD_ITEM', 'UPDATE_ITEM', 'Delete'], true);
+if ($changing_record && !\Notrinos\Core\MaintenanceRevision::beginChange('stock_batches', (int)$selected_id, $Mode == 'Delete')) {
+	$changing_record = false;
+	$Mode = 'RESET';
+}
+
 if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 	$input_error = 0;
 
@@ -87,6 +95,12 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 		get_post('best_before_date'), get_post('retest_date'))) {
 		$input_error = 1;
 		display_error(_('Enter valid dates. Expiry cannot precede manufacture.'));
+	}
+
+	if (!stock_batch_shelf_life_is_valid(get_post('shelf_life_days'))) {
+		$input_error = 1;
+		display_error(_('Enter zero to 99999 whole days for shelf life, or leave it empty.'));
+		set_focus('shelf_life_days');
 	}
 
 	$initial_qty = $read_initial_quantity('initial_qty');
@@ -200,6 +214,9 @@ if ($Mode == 'Delete') {
 	$Mode = 'RESET';
 }
 
+if ($changing_record)
+	commit_transaction();
+
 //----------------------------------------------------------------------
 // Handle BULK GENERATE
 //----------------------------------------------------------------------
@@ -221,8 +238,8 @@ if (isset($_POST['bulk_generate']) && $_POST['bulk_generate'] != '') {
 	if ($initial_qty === false)
 		$input_error = 1;
 
-	$bulk_count = (int)get_post('bulk_count');
-	if ($bulk_count < 1 || $bulk_count > 1000) {
+	$bulk_count = parse_positive_integer_strict(get_post('bulk_count'));
+	if ($bulk_count === false || $bulk_count > 1000) {
 		$input_error = 1;
 		display_error(_('Quantity must be between 1 and 1000.'));
 		set_focus('bulk_count');
@@ -373,8 +390,8 @@ if (isset($_POST['auto_generate_batch']) && $_POST['auto_generate_batch'] != '')
 // Handle Calculate Expiry button
 //----------------------------------------------------------------------
 if (isset($_POST['calc_expiry']) && $_POST['calc_expiry'] != '') {
-	$batch_life = trim(get_post('shelf_life_days', ''));
-	if ($batch_life !== '' && !preg_match('/^[1-9][0-9]{0,4}$/D', $batch_life)) {
+	$batch_life = get_post('shelf_life_days', '');
+	if (!stock_batch_shelf_life_is_valid($batch_life)) {
 		display_error(_('Enter the shelf life in whole days, or leave it empty to use the shelf life of the item.'));
 		set_focus('shelf_life_days');
 	} elseif (strlen(get_post('stock_id_edit')) > 0 && is_date(get_post('manufacturing_date'))) {
@@ -382,7 +399,7 @@ if (isset($_POST['calc_expiry']) && $_POST['calc_expiry'] != '') {
 		$calc = calculate_expiry_from_shelf_life(get_post('stock_id_edit'), get_post('manufacturing_date'), (int)$batch_life);
 		if ($calc) {
 			$_POST['expiry_date'] = $calc;
-			display_note($batch_life !== '' ? sprintf(_('Expiry date calculated: %s, from the %d days entered for this batch.'), $calc, $batch_life)
+			display_note((int)$batch_life > 0 ? sprintf(_('Expiry date calculated: %s, from the %d days entered for this batch.'), $calc, $batch_life)
 				: sprintf(_('Expiry date calculated: %s, from the shelf life of the item.'), $calc));
 		} else {
 			display_warning(_('Could not calculate expiry. Enter a shelf life for this batch, or set one on the item.'));
@@ -524,6 +541,7 @@ while ($myrow = db_fetch($result)) {
 
 	inactive_control_cell($myrow['id'], $myrow['inactive'], 'stock_batches', 'id');
 	edit_button_cell("Edit" . $myrow['id'], _('Edit'));
+	hidden('delete_revision_'.$myrow['id'], \Notrinos\Core\MaintenanceRevision::token('stock_batches', $myrow));
 	delete_button_cell("Delete" . $myrow['id'], _('Delete'));
 
 	end_row();
@@ -559,6 +577,7 @@ if ($selected_id != -1) {
 		$_POST['certification'] = $myrow['certification'];
 		$_POST['notes'] = $myrow['notes'];
 	}
+	\Notrinos\Core\MaintenanceRevision::editor('stock_batches', $Mode == 'Edit' ? $myrow : null);
 	hidden('selected_id', $selected_id);
 }
 

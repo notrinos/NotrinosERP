@@ -1,4 +1,5 @@
 <?php
+require_once(__DIR__.'/../../../includes/agreement_rules.inc');
 /** Purchase-agreement reference custody shared by native and generic writers. */
 require_once __DIR__.'/../../../includes/tracking/tracking_reference_writer_fence.inc';
 
@@ -81,6 +82,11 @@ function purch_agreement_dimension_write($owner, $key, $next, $persist, $remove 
                 if (!dimension_ordinary_master_write('purch_agreement_lines', $line['id'], array(),
                     function($admitted) { return true; }, true, true)) { cancel_transaction(); return false; }
             }
+        }
+        if ($header && !$remove && array_key_exists('currency', $next)
+            && !offer_currency_is_valid($next['currency'], $identity === null ? null : $current['currency'], true)) {
+            cancel_transaction();
+            return false;
         }
         $result = dimension_ordinary_master_write($owner, $identity, $next,
             function($admitted) use ($persist, $context, $owner, $identity, $header, $remove, $parent) {

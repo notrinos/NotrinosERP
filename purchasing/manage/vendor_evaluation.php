@@ -84,7 +84,7 @@ function can_save_vendor_evaluation_scores($criteria_rows)
 		if ($raw_score === '')
 			continue;
 
-		$normalized_score = input_num($score_key, false);
+		$normalized_score = \Notrinos\Core\UserAmount::parse($raw_score);
 		if ($normalized_score === false || $normalized_score === null) {
 			display_error(sprintf(_('Score for "%s" must be numeric.'), $criteria['name']));
 			set_focus($score_key);
@@ -208,14 +208,16 @@ function save_vendor_evaluation_scores_from_post($evaluation_id, $criteria_rows,
 		if ($raw_score === '' || $raw_score === null)
 			continue;
 
-		set_evaluation_score(
+		if (!set_evaluation_score(
 			$evaluation_id,
 			$criteria['id'],
 			is_string($raw_score) ? (float)user_numeric($raw_score) : (float)$raw_score,
 			trim(get_post($evidence_key, '')),
 			trim(get_post($notes_key, ''))
-		);
+		))
+			return false;
 	}
+	return true;
 }
 
 /**
@@ -278,6 +280,20 @@ if (isset($_GET['notice'])) {
 		display_notification($notices[$_GET['notice']]);
 }
 
+$editing = isset($_POST['save_evaluation']) || isset($_POST['submit_evaluation']) || isset($_POST['delete_evaluation']);
+$revision = $selected_id > 0 ? vendor_evaluation_revision($selected_id) : '';
+$can_write = true;
+if ($editing) {
+	$can_write = begin_transaction();
+	$posted_revision = get_post('evaluation_revision');
+	if (!$can_write || ($selected_id > 0 && (!is_string($posted_revision) || $posted_revision === ''
+		|| !hash_equals(vendor_evaluation_revision($selected_id, true), $posted_revision)))) {
+		cancel_transaction();
+		$can_write = false;
+		display_error(_('The evaluation has changed or was removed. Reopen it before making changes.'));
+	}
+}
+
 $criteria_rows = array();
 $criteria_result = get_evaluation_criteria(false);
 $scored_criteria = get_vendor_evaluation_score_map($selected_id);
@@ -286,15 +302,15 @@ while ($row = db_fetch($criteria_result))
 	if (!$row['inactive'] || isset($scored_criteria[(int)$row['id']]))
 		$criteria_rows[] = $row;
 
-if (isset($_POST['delete_evaluation']) && $selected_id > 0) {
+if ($can_write && isset($_POST['delete_evaluation']) && $selected_id > 0) {
 	$supplier_id = isset($_POST['supplier_id']) ? (int)$_POST['supplier_id'] : 0;
-	if (delete_vendor_evaluation($selected_id))
+	if (delete_vendor_evaluation($selected_id) && commit_transaction())
 		meta_forward($_SERVER['PHP_SELF'], get_vendor_evaluation_nav_params('supplier_id=' . $supplier_id . '&notice=deleted'));
 	else
 		display_error(_('The selected evaluation could not be deleted.'));
 }
 
-if ((isset($_POST['save_evaluation']) || isset($_POST['submit_evaluation'])) && can_save_vendor_evaluation_header() && can_save_vendor_evaluation_scores($criteria_rows)) {
+if ($can_write && (isset($_POST['save_evaluation']) || isset($_POST['submit_evaluation'])) && can_save_vendor_evaluation_header() && can_save_vendor_evaluation_scores($criteria_rows)) {
 	$can_process = true;
 	if ($selected_id > 0) {
 		$existing_eval = get_vendor_evaluation($selected_id);
@@ -342,25 +358,35 @@ if ((isset($_POST['save_evaluation']) || isset($_POST['submit_evaluation'])) && 
 
 	if ($can_process) {
 	$metrics = get_vendor_form_metrics((int)get_post('supplier_id'), get_post('period_from'), get_post('period_to'));
-	save_vendor_evaluation_scores_from_post($selected_id, $criteria_rows, $metrics);
-	calculate_evaluation_totals($selected_id);
+	$can_process = save_vendor_evaluation_scores_from_post($selected_id, $criteria_rows, $metrics);
+	if (!$can_process)
+		display_error(_('The evaluation scores could not be saved.'));
+	else
+		calculate_evaluation_totals($selected_id);
 
-	if (isset($_POST['submit_evaluation'])) {
+	$notice = 'saved';
+	if ($can_process && isset($_POST['submit_evaluation'])) {
 		$approval_result = submit_vendor_evaluation_for_core_approval($selected_id);
 		if (!$approval_result) {
 			display_error(_('The selected evaluation could not be submitted for core approval.'));
 			$can_process = false;
-		} elseif (isset($approval_result['status']) && $approval_result['status'] === 'pending') {
-			meta_forward($_SERVER['PHP_SELF'], get_vendor_evaluation_nav_params('evaluation_id=' . $selected_id . '&notice=core_submitted'));
-		} elseif (isset($approval_result['status']) && $approval_result['status'] === 'auto_approved') {
-			meta_forward($_SERVER['PHP_SELF'], get_vendor_evaluation_nav_params('evaluation_id=' . $selected_id . '&notice=auto_approved'));
+		} elseif (($approval_result['status'] ?? '') === 'pending') {
+			$notice = 'core_submitted';
+		} elseif (($approval_result['status'] ?? '') === 'auto_approved') {
+			$notice = 'auto_approved';
 		}
 	}
 
-	if ($can_process)
-		meta_forward($_SERVER['PHP_SELF'], get_vendor_evaluation_nav_params('evaluation_id=' . $selected_id . '&notice=saved'));
+	if ($can_process && commit_transaction())
+		meta_forward($_SERVER['PHP_SELF'], get_vendor_evaluation_nav_params('evaluation_id=' . $selected_id . '&notice='.$notice));
 	}
 	}
+}
+
+if ($editing) {
+	cancel_transaction();
+	if ($revision === '')
+		$selected_id = 0;
 }
 
 if ($selected_id > 0 && !isset($_POST['save_evaluation']) && !isset($_POST['submit_evaluation'])) {
@@ -371,7 +397,7 @@ if ($selected_id > 0 && !isset($_POST['save_evaluation']) && !isset($_POST['subm
 
 $current_evaluation = $selected_id > 0 ? get_vendor_evaluation($selected_id) : false;
 $evaluation_pending_core_approval = $selected_id > 0 ? has_pending_vendor_evaluation_approval($selected_id) : false;
-$is_editable_evaluation = (!$current_evaluation || $current_evaluation['status'] !== 'approved') && !$evaluation_pending_core_approval;
+$is_editable_evaluation = $can_write && (!$current_evaluation || $current_evaluation['status'] !== 'approved') && !$evaluation_pending_core_approval;
 $score_map = get_vendor_evaluation_score_map($selected_id);
 if (!$is_editable_evaluation) {
 	// Later additions to the catalogue are not part of the submitted decision.
@@ -386,6 +412,7 @@ $category_labels = get_vendor_evaluation_categories();
 
 start_form();
 hidden('selected_id', $selected_id);
+hidden('evaluation_revision', $revision);
 
 if ($current_evaluation) {
 	echo '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;">';

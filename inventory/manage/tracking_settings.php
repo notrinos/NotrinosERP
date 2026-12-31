@@ -59,33 +59,47 @@ if (isset($_POST['update']) && $_POST['update'] != '') {
 	}
 
 	if ($input_error == 0) {
-		set_tracking_setting('serial_number_format', trim((string)get_post('serial_number_format')));
-		set_tracking_setting('batch_number_format', trim((string)get_post('batch_number_format')));
-		set_tracking_setting('expiry_warning_days', $_POST['expiry_warning_days']);
-		set_tracking_setting('enforce_fefo', check_value('enforce_fefo') ? '1' : '0');
-		set_tracking_setting('barcode_format', get_post('barcode_format'));
-		set_tracking_setting('auto_generate_serial', check_value('auto_generate_serial') ? '1' : '0');
-		set_tracking_setting('auto_generate_batch', check_value('auto_generate_batch') ? '1' : '0');
-
-		// The form and its previews show what was saved.
+		$changes = array(
+			'serial_number_format' => trim($serial_fmt),
+			'batch_number_format' => trim($batch_fmt),
+			'expiry_warning_days' => $_POST['expiry_warning_days'],
+			'enforce_fefo' => check_value('enforce_fefo') ? '1' : '0',
+			'barcode_format' => get_post('barcode_format'),
+			'auto_generate_serial' => check_value('auto_generate_serial') ? '1' : '0',
+			'auto_generate_batch' => check_value('auto_generate_batch') ? '1' : '0',
+		);
+		$started = begin_transaction();
+		$current = $started ? read_tracking_form_settings(true) : false;
+		$saved = $current && \Notrinos\Core\MaintenanceRevision::token('sys_prefs', $current) === get_post('edit_revision');
+		if ($saved) {
+			foreach ($changes as $name => $value) {
+				if (!set_tracking_setting($name, $value)) {
+					$saved = false;
+					break;
+				}
+			}
+		}
+		if ($saved && commit_transaction())
+			display_notification(_('Tracking settings have been updated.'));
+		else {
+			if ($started)
+				cancel_transaction();
+			display_error(_('The tracking settings changed or could not be saved. Review the current values and try again.'));
+		}
 		$SysPrefs->refresh();
 		$Ajax->activate('_page_body');
-		display_notification(_('Tracking settings have been updated.'));
 	}
 }
 
-//-------------------------------------------------------------------------------------
-
-// Load current values
-$serial_number_format = get_tracking_setting('serial_number_format', '{PREFIX}{YYYY}{MM}{SEQ:6}');
-$batch_number_format = get_tracking_setting('batch_number_format', '{PREFIX}{YYYY}{MM}{SEQ:5}');
-$expiry_warning_days = get_tracking_setting('expiry_warning_days', '30');
-$enforce_fefo = get_tracking_setting('enforce_fefo', '0');
-$barcode_format = get_tracking_setting('barcode_format', 'code128');
-$auto_generate_serial = get_tracking_setting('auto_generate_serial', '1');
-$auto_generate_batch = get_tracking_setting('auto_generate_batch', '1');
+$settings = read_tracking_form_settings();
+if (!$settings) {
+	display_error(_('Could not load tracking settings.'));
+	end_page();
+	exit;
+}
 
 start_form();
+\Notrinos\Core\MaintenanceRevision::editor('sys_prefs', $settings);
 
 start_outer_table(TABLESTYLE2);
 
@@ -93,27 +107,27 @@ table_section(1);
 
 table_section_title(_('Serial Number Settings'));
 
-text_row(_('Serial Number Format:'), 'serial_number_format', $serial_number_format, 40, 100);
-label_row(_('Preview:'), '<em>' . htmlspecialchars(preview_number_format($serial_number_format, 'SN', 1)) . '</em>');
+text_row(_('Serial Number Format:'), 'serial_number_format', $settings['serial_number_format'], 40, 100);
+label_row(_('Preview:'), '<em>' . htmlspecialchars(preview_number_format($settings['serial_number_format'], 'SN', 1)) . '</em>');
 label_row(_('Format tokens:'), '<small>{PREFIX} {YYYY} {YY} {MM} {DD} {SEQ:n}</small>');
 
-check_row(_('Auto-generate serial numbers on receive:'), 'auto_generate_serial', $auto_generate_serial);
+check_row(_('Auto-generate serial numbers on receive:'), 'auto_generate_serial', $settings['auto_generate_serial']);
 
 table_section_title(_('Batch/Lot Number Settings'));
 
-text_row(_('Batch Number Format:'), 'batch_number_format', $batch_number_format, 40, 100);
-label_row(_('Preview:'), '<em>' . htmlspecialchars(preview_number_format($batch_number_format, 'LOT', 1)) . '</em>');
+text_row(_('Batch Number Format:'), 'batch_number_format', $settings['batch_number_format'], 40, 100);
+label_row(_('Preview:'), '<em>' . htmlspecialchars(preview_number_format($settings['batch_number_format'], 'LOT', 1)) . '</em>');
 
-check_row(_('Auto-generate batch numbers on receive:'), 'auto_generate_batch', $auto_generate_batch);
+check_row(_('Auto-generate batch numbers on receive:'), 'auto_generate_batch', $settings['auto_generate_batch']);
 
 table_section(2);
 
 table_section_title(_('Expiry & Compliance'));
 
-text_row(_('Expiry Warning Days:'), 'expiry_warning_days', $expiry_warning_days, 10, 10);
+text_row(_('Expiry Warning Days:'), 'expiry_warning_days', $settings['expiry_warning_days'], 10, 10);
 label_row('', '<small>' . _('Number of days before expiry to show warnings') . '</small>');
 
-check_row(_('Enforce FEFO (First Expiry First Out):'), 'enforce_fefo', $enforce_fefo);
+check_row(_('Enforce FEFO (First Expiry First Out):'), 'enforce_fefo', $settings['enforce_fefo']);
 label_row('', '<small>' . _('When enabled, system will enforce dispatching items with earliest expiry first') . '</small>');
 
 table_section_title(_('Barcode Settings'));
@@ -126,7 +140,7 @@ $barcode_formats = array(
 	'qrcode' => _('QR Code'),
 	'datamatrix' => _('Data Matrix'),
 );
-array_selector_row(_('Default Barcode Format:'), 'barcode_format', $barcode_format, $barcode_formats);
+array_selector_row(_('Default Barcode Format:'), 'barcode_format', $settings['barcode_format'], $barcode_formats);
 
 end_outer_table(1);
 

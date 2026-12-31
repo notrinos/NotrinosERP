@@ -17,6 +17,7 @@ $help_context = 'Purchases'; // Help on access denial, before the page selects i
 include_once($path_to_root . '/includes/session.inc');
 include_once($path_to_root . '/includes/date_functions.inc');
 include_once($path_to_root . '/includes/data_checks.inc');
+require_once($path_to_root . '/includes/agreement_rules.inc');
 include_once($path_to_root . '/includes/ui.inc');
 include_once($path_to_root . '/includes/ui/ui_lists.inc');
 include_once($path_to_root . '/purchasing/includes/purchasing_db.inc');
@@ -34,6 +35,14 @@ page(_($help_context = 'Vendor Pricelists'), false, false, '', $js);
  */
 function can_save_vendor_pricelist_form()
 {
+	global $selected_id;
+	$previous = $selected_id > 0 ? get_vendor_pricelist_entry($selected_id) : false;
+	if (!offer_currency_is_valid(trim(get_post('pricelist_currency')), $previous ? $previous['currency'] : null)) {
+		display_error(_('Enter a currency registered in this company.'));
+		set_focus('pricelist_currency');
+		return false;
+	}
+
 	if ((int)get_post('pricelist_supplier_id') <= 0 || get_post('pricelist_supplier_id') == ALL_TEXT) {
 		display_error(_('You must select a supplier.'));
 		set_focus('pricelist_supplier_id');

@@ -312,6 +312,29 @@ function get_tracking_setting($name, $default = null) {
 	return ($val !== null && $val !== '') ? $val : $default;
 }
 
+/** Read exactly the preference set rendered by this form, optionally for update. */
+function read_tracking_form_settings($lock = false)
+{
+	$settings = array(
+		'serial_number_format' => '{PREFIX}{YYYY}{MM}{SEQ:6}',
+		'batch_number_format' => '{PREFIX}{YYYY}{MM}{SEQ:5}',
+		'expiry_warning_days' => '30',
+		'enforce_fefo' => '0',
+		'barcode_format' => 'code128',
+		'auto_generate_serial' => '1',
+		'auto_generate_batch' => '1',
+	);
+	$names = array_map('db_escape', array_keys($settings));
+	$rows = db_query('SELECT name, value FROM '.TB_PREF.'sys_prefs WHERE name IN ('
+		.implode(',', $names).') ORDER BY name'.($lock ? ' FOR UPDATE' : ''));
+	if (!$rows)
+		return false;
+	while ($row = db_fetch_assoc($rows))
+		if ($row['value'] !== null && $row['value'] !== '')
+			$settings[$row['name']] = $row['value'];
+	return $settings;
+}
+
 /**
  * Save a tracking setting to sys_prefs.
  *
@@ -319,7 +342,7 @@ function get_tracking_setting($name, $default = null) {
  * @param string $value  Setting value
  */
 function set_tracking_setting($name, $value) {
-	set_company_pref($name, 'inventory.tracking', 'varchar', 60, $value);
+	return set_company_pref($name, 'inventory.tracking', 'varchar', 60, $value);
 }
 
 /**

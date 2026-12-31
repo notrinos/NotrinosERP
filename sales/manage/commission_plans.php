@@ -41,9 +41,23 @@ $plan_id_for_tiers = isset($_GET['plan_id']) ? (int)$_GET['plan_id']
 
 simple_page_mode(true);
 
+$commission_table = ['sales_commission_plans', 'sales_commission_tiers', 'sales_commission_assignments'][$tab] ?? null;
+$changing_record = $commission_table && $selected_id != -1 && in_array($Mode, ['ADD_ITEM', 'UPDATE_ITEM', 'Delete'], true);
+if ($changing_record && !\Notrinos\Core\MaintenanceRevision::beginChange($commission_table, (int)$selected_id, $Mode == 'Delete')) {
+    $changing_record = false;
+    $Mode = 'RESET';
+}
+
 // ============================================================================
 // PLAN CRUD
 // ============================================================================
+
+/** Use the stored precision for editing, independently of report display decimals. */
+function commission_edit_value($value)
+{
+    global $SysPrefs;
+    return str_replace('.', $SysPrefs->decseps[user_dec_sep()], (string)$value);
+}
 
 /** Validate both optional user-format dates before converting them for storage. */
 function valid_commission_form_dates($prefix = '')
@@ -143,9 +157,12 @@ if ($tab == 1) {
         } elseif (\Notrinos\Core\UserAmount::parse(get_post('fixed_bonus')) === false) {
             display_error(_('Enter a valid fixed bonus.'));
             set_focus('fixed_bonus');
-        } elseif (!check_num('threshold_from', 0) || !check_num('commission_rate', 0, 100)) {
+        } elseif (\Notrinos\Core\UserAmount::parse(get_post('threshold_from')) === false
+            || \Notrinos\Core\UserAmount::parse(get_post('commission_rate')) === false
+            || !check_num('threshold_from', 0) || !check_num('commission_rate', 0, 100)) {
             display_error(_('Threshold must be >= 0 and commission rate between 0-100.'));
-        } elseif (!check_num('threshold_to', 0, null, false)
+        } elseif (\Notrinos\Core\UserAmount::parse(get_post('threshold_to')) === false
+            || !check_num('threshold_to', 0, null, false)
             || !commission_tier_limits_are_valid(input_num('threshold_from'), input_num('threshold_to'))) {
             display_error(_('Enter zero for an unlimited tier or a ceiling at least as high as the starting threshold.'));
             set_focus('threshold_to');
@@ -231,6 +248,9 @@ if ($tab == 2) {
     }
 }
 
+if ($changing_record)
+    commit_transaction();
+
 if ($Mode == 'RESET') {
     $selected_id = -1;
     unset($_POST['plan_name'], $_POST['plan_type'], $_POST['calculation_base'],
@@ -284,6 +304,7 @@ if ($tab == 0) {
         label_cell($row['date_end'] ? sql2date($row['date_end']) : '-');
         label_cell("<a href='commission_plans.php?tab=1&plan_id=" . (int)$row['id'] . $selected_application_query . "'>" . _('Tiers') . "</a>");
         edit_button_cell('Edit' . $row['id'], _('Edit'));
+        hidden('delete_revision_'.$row['id'], \Notrinos\Core\MaintenanceRevision::token($commission_table, $row));
         delete_button_cell('Delete' . $row['id'], _('Delete'));
         end_row();
     }
@@ -334,8 +355,10 @@ if ($tab == 0) {
     }
 
     end_table(1);
-    if ($selected_id != -1)
-        hidden('selected_id', $selected_id); // Also after a refusal, so that the correction changes the same record.
+    if ($selected_id != -1) {
+        \Notrinos\Core\MaintenanceRevision::editor($commission_table, $Mode == 'Edit' ? $myrow : null);
+        hidden('selected_id', $selected_id);
+    }
     submit_add_or_update_center($selected_id == -1, '', 'both');
     end_form();
 }
@@ -366,6 +389,7 @@ if ($tab == 1) {
             amount_cell($row['fixed_bonus']);
             label_cell($row['sort_order']);
             edit_button_cell('Edit' . $row['id'], _('Edit'));
+            hidden('delete_revision_'.$row['id'], \Notrinos\Core\MaintenanceRevision::token($commission_table, $row));
             delete_button_cell('Delete' . $row['id'], _('Delete'));
             end_row();
         }
@@ -374,22 +398,24 @@ if ($tab == 1) {
         start_table(TABLESTYLE2);
         if ($selected_id != -1 && $Mode == 'Edit') {
             $myrow_tier = get_commission_tier($selected_id);
-            $_POST['threshold_from'] = price_format($myrow_tier['threshold_from']);
-            $_POST['threshold_to'] = price_format($myrow_tier['threshold_to']);
-            $_POST['commission_rate'] = percent_format($myrow_tier['commission_rate']);
-            $_POST['fixed_bonus'] = price_format($myrow_tier['fixed_bonus']);
+            $_POST['threshold_from'] = commission_edit_value($myrow_tier['threshold_from']);
+            $_POST['threshold_to'] = commission_edit_value($myrow_tier['threshold_to']);
+            $_POST['commission_rate'] = commission_edit_value($myrow_tier['commission_rate']);
+            $_POST['fixed_bonus'] = commission_edit_value($myrow_tier['fixed_bonus']);
             $_POST['sort_order'] = $myrow_tier['sort_order'];
         }
 
-        amount_row(_('Threshold From:'), 'threshold_from', price_format(0));
-        amount_row(_('Threshold To (0=unlimited):'), 'threshold_to', price_format(0));
-        percent_row(_('Commission Rate %:'), 'commission_rate');
+        text_row(_('Threshold From:'), 'threshold_from', get_post('threshold_from', price_format(0)), 16, 40);
+        text_row(_('Threshold To (0=unlimited):'), 'threshold_to', get_post('threshold_to', price_format(0)), 16, 40);
+        text_row(_('Commission Rate %:'), 'commission_rate', get_post('commission_rate', price_format(0)), 16, 40);
         // Keep invalid text intact until the server can reject it, including on blur.
         text_row(_('Fixed Bonus:'), 'fixed_bonus', get_post('fixed_bonus', price_format(0)), 16, 40);
         text_row_ex(_('Sort Order:'), 'sort_order', 5, 5, get_post('sort_order', '0'));
         end_table(1);
-        if ($selected_id != -1)
-            hidden('selected_id', $selected_id); // Also after a refusal, so that the correction changes the same record.
+        if ($selected_id != -1) {
+            \Notrinos\Core\MaintenanceRevision::editor($commission_table, $Mode == 'Edit' ? $myrow_tier : null);
+            hidden('selected_id', $selected_id);
+        }
         submit_add_or_update_center($selected_id == -1, '', 'both');
     } else {
         display_note(_('Select a commission plan from the Plans tab before managing tiers.'));
@@ -420,6 +446,7 @@ if ($tab == 2) {
         label_cell($row['date_end'] ? sql2date($row['date_end']) : '-');
         amount_cell($row['target_amount']);
         edit_button_cell('Edit' . $row['id'], _('Edit'));
+        hidden('delete_revision_'.$row['id'], \Notrinos\Core\MaintenanceRevision::token($commission_table, $row));
         delete_button_cell('Delete' . $row['id'], _('Remove'));
         end_row();
     }
@@ -432,7 +459,7 @@ if ($tab == 2) {
             $_POST['assign_salesman_id'] = $assignment_row['salesman_id'];
             $_POST['assign_date_start'] = $assignment_row['date_start'] ? sql2date($assignment_row['date_start']) : '';
             $_POST['assign_date_end'] = $assignment_row['date_end'] ? sql2date($assignment_row['date_end']) : '';
-            $_POST['assign_target'] = price_format($assignment_row['target_amount']);
+            $_POST['assign_target'] = commission_edit_value($assignment_row['target_amount']);
         }
     }
 
@@ -457,8 +484,10 @@ if ($tab == 2) {
     date_row(_('End Date:'), 'assign_date_end', '', true, 0, 0, 1001);
     text_row(_('Target Amount:'), 'assign_target', get_post('assign_target', price_format(0)), 16, 40);
     end_table(1);
-    if ($selected_id != -1)
-        hidden('selected_id', $selected_id); // Also after a refusal, so that the correction changes the same record.
+    if ($selected_id != -1) {
+        \Notrinos\Core\MaintenanceRevision::editor($commission_table, $Mode == 'Edit' ? $assignment_row : null);
+        hidden('selected_id', $selected_id);
+    }
     submit_add_or_update_center($selected_id == -1, '', 'both');
     end_form();
 }

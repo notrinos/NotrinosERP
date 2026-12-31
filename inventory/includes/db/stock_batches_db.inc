@@ -1,4 +1,5 @@
 <?php
+require_once(__DIR__.'/../../../includes/value_helpers.inc');
 /**********************************************************************
 	Copyright (C) NotrinosERP.
 	Released under the terms of the GNU General Public License, GPL,
@@ -124,6 +125,13 @@ function get_batch_expiry_color($expiry_date) {
 // CRUD Operations
 //----------------------------------------------------------------------
 
+/** Match the five-digit batch expiry field, including blank and explicit zero. */
+function stock_batch_shelf_life_is_valid($days)
+{
+	return $days === null || $days === '' || ((is_string($days) || is_int($days))
+		&& preg_match('/^[0-9]{1,5}$/D', trim((string)$days)));
+}
+
 /** Check optional company-format dates before converting or generating any lots. */
 function stock_batch_dates_are_valid($manufactured, $expiry, $best_before = null, $retest = null)
 {
@@ -164,9 +172,10 @@ function add_stock_batch($batch_no, $stock_id, $status = 'active',
 	$initial_qty = 0, $country_of_origin = null, $certification = null,
 	$notes = null)
 {
-	if (!is_numeric($initial_qty) || !is_finite((float)$initial_qty))
+	if (!is_numeric($initial_qty) || !is_finite((float)$initial_qty) || $initial_qty < 0)
 		return false;
-	if (!stock_batch_dates_are_valid($manufacturing_date, $expiry_date, $best_before_date, $retest_date))
+	if (!stock_batch_shelf_life_is_valid($shelf_life_days)
+		|| !stock_batch_dates_are_valid($manufacturing_date, $expiry_date, $best_before_date, $retest_date))
 		return false;
 
 	$sql = "INSERT INTO " . TB_PREF . "stock_batches (
@@ -226,9 +235,10 @@ function update_stock_batch($id, $batch_no, $status = null,
 	$initial_qty = null, $country_of_origin = null, $certification = null,
 	$notes = null)
 {
-	if ($initial_qty !== null && (!is_numeric($initial_qty) || !is_finite((float)$initial_qty)))
+	if ($initial_qty !== null && (!is_numeric($initial_qty) || !is_finite((float)$initial_qty) || $initial_qty < 0))
 		return false;
-	if (!stock_batch_dates_are_valid($manufacturing_date, $expiry_date, $best_before_date, $retest_date))
+	if (!stock_batch_shelf_life_is_valid($shelf_life_days)
+		|| !stock_batch_dates_are_valid($manufacturing_date, $expiry_date, $best_before_date, $retest_date))
 		return false;
 
 	$sets = array();
@@ -519,7 +529,10 @@ function bulk_create_stock_batches($stock_id, $count, $status = 'active',
 	$manufacturing_date = null, $expiry_date = null, $supplier_id = null,
 	$initial_qty = 0, $notes = null)
 {
-	if (!is_numeric($initial_qty) || !is_finite((float)$initial_qty))
+	$count = parse_positive_integer_strict($count);
+	if ($count === false || $count > 1000)
+		return [];
+	if (!is_numeric($initial_qty) || !is_finite((float)$initial_qty) || $initial_qty < 0)
 		return array();
 	if (!stock_batch_dates_are_valid($manufacturing_date, $expiry_date))
 		return array();
@@ -574,7 +587,7 @@ function bulk_create_stock_batches($stock_id, $count, $status = 'active',
 function import_stock_batches($stock_id, $csv_text, $status = 'active',
 	$expiry_date = null, $supplier_id = null, $initial_qty = 0)
 {
-	if (!is_numeric($initial_qty) || !is_finite((float)$initial_qty))
+	if (!is_numeric($initial_qty) || !is_finite((float)$initial_qty) || $initial_qty < 0)
 		return array('imported' => 0, 'duplicates' => array(), 'errors' => array(_('Enter a valid initial quantity.')));
 	if (!stock_batch_dates_are_valid(null, $expiry_date))
 		return array('imported' => 0, 'duplicates' => array(), 'errors' => array(_('Enter a valid expiry date.')));

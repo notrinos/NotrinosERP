@@ -131,10 +131,18 @@ function get_vendor_price_comparison_text($stock_id, $current_supplier_id, $quan
 		return '';
 
 	$vendors = get_item_vendors($stock_id, true, $quantity, $currency, $date);
-	if (!count($vendors))
-		return '';
-
 	$parts = array();
+	if ((int)$current_supplier_id > 0 && (int)$agreement_id > 0 && function_exists('get_supplier_pricing_context')) {
+		$current = get_supplier_pricing_context($current_supplier_id, $stock_id, $quantity, $currency, $date, $agreement_id, true);
+		if ($current['source'] === 'agreement' && $current['price'] > 0) {
+			$selected_agreement = $current['agreement_id'];
+			$current['supplier_name'] = suppliers_entity::name($current_supplier_id);
+			$vendors = array_filter($vendors, function ($vendor) use ($selected_agreement) {
+				return !isset($vendor['agreement_id']) || $vendor['agreement_id'] !== $selected_agreement;
+			});
+			array_unshift($vendors, $current);
+		}
+	}
 	foreach ($vendors as $vendor) {
 		$label = $vendor['supplier_name'] . ': ' . price_format($vendor['price']) . ' ' . vendor_comparison_currency($vendor) . ' [' . get_purchase_price_source_label($vendor['source']) . ']';
 		if (!empty($vendor['lead_time_days']))
@@ -142,12 +150,6 @@ function get_vendor_price_comparison_text($stock_id, $current_supplier_id, $quan
 		if ((int)$vendor['supplier_id'] === (int)$current_supplier_id)
 			$label = '* ' . $label;
 		$parts[] = $label;
-	}
-
-	if ((int)$current_supplier_id > 0 && (int)$agreement_id > 0 && function_exists('get_supplier_pricing_context')) {
-		$current_context = get_supplier_pricing_context($current_supplier_id, $stock_id, $quantity, $currency, $date, $agreement_id, true);
-		if ($current_context['source'] === 'agreement' && $current_context['price'] > 0)
-			array_unshift($parts, '* ' . suppliers_entity::name($current_supplier_id) . ': ' . price_format($current_context['price']) . ' ' . vendor_comparison_currency($current_context) . ' [' . get_purchase_price_source_label('agreement') . ']');
 	}
 
 	return implode(' | ', array_slice($parts, 0, 4));

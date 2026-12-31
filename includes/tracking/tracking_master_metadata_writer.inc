@@ -1,6 +1,7 @@
 <?php
 /** Fixed ordinary master metadata custody using the existing writer fence and transaction manager. */
 require_once __DIR__.'/tracking_financial_reference_writer.inc';
+require_once(__DIR__.'/../../includes/agreement_rules.inc');
 
 /** Only these native key/metadata contracts are admitted here; no caller-selected schema. */
 function dimension_master_metadata_sources(){
@@ -47,6 +48,12 @@ function dimension_master_metadata_write($owner,$key,$next,$persist,$remove=fals
         if(!begin_transaction())return false;
         if(!db_query('SELECT custom_data FROM '.TB_PREF.$owner.' LIMIT 0')){cancel_transaction();return false;}
         $before=$key===null?null:dimension_master_metadata_row($owner,$key);if($key!==null && !$before){cancel_transaction();return false;}
+        if ($owner === 'vendor_pricelists' && !$remove && array_key_exists('currency', $next)) {
+            if (!offer_currency_is_valid($next['currency'], $before ? $before['currency'] : null, true)) {
+                cancel_transaction();
+                return false;
+            }
+        }
         $insert_id=0;$result=dimension_ordinary_master_write($owner,$key,$next,function($admitted)use($owner,$sources,$key,$before,$persist,$remove,$final_key,$context,&$insert_id){
             $result=call_user_func($persist,$admitted);if(!$result || dimension_financial_reference_context()!==$context)return false;
             $identity=$final_key!==null?$final_key:($key!==null?$key:(array_key_exists($sources[$owner],$admitted)?$admitted[$sources[$owner]]:db_insert_id()));

@@ -313,42 +313,46 @@ if (isset($_POST['SAVE_VMI'])) {
 		$input_error = 1;
 	}
 
-	$vmi_min = input_num('vmi_min_level', 0);
-	$vmi_max = input_num('vmi_max_level', 0);
-	$vmi_reorder = input_num('vmi_reorder_qty', 0);
-
-	if ($vmi_min < 0 || $vmi_max < 0) {
-		display_error(_('Level values cannot be negative.'));
-		$input_error = 1;
+	$levels = array();
+	foreach (array('vmi_min_level' => _('Minimum Level'), 'vmi_max_level' => _('Maximum Level'),
+		'vmi_reorder_qty' => _('Reorder Quantity')) as $field => $label) {
+		$input = get_post($field, '');
+		$value = $input === '' ? 0 : \Notrinos\Core\UserAmount::parse($input);
+		if ($value === false || $value < 0) {
+			display_error(sprintf(_('Enter a valid non-negative quantity for %s.'), $label));
+			set_focus($field);
+			$input_error = 1;
+			break;
+		}
+		$levels[$field] = $value;
 	}
 
-	if ($vmi_reorder < 0) {
-		display_error(_('Reorder quantity cannot be negative.'));
-		$input_error = 1;
-	}
-
-	if ($vmi_max > 0 && $vmi_min > $vmi_max) {
+	if (!$input_error && $levels['vmi_max_level'] > 0 && $levels['vmi_min_level'] > $levels['vmi_max_level']) {
 		display_error(_('Minimum level cannot exceed maximum level.'));
 		$input_error = 1;
 	}
 
 	if ($input_error == 0) {
-		set_vmi_level(
+		$saved = set_vmi_level(
 			$vmi_stock_id,
 			$vmi_supplier_id,
-			$vmi_min,
-			$vmi_max,
-			$vmi_reorder,
+			$levels['vmi_min_level'],
+			$levels['vmi_max_level'],
+			$levels['vmi_reorder_qty'],
 			get_post('vmi_loc_code')
 		);
 
-		display_notification(_('VMI level has been saved.'));
-		$current_tab = 'vmi';
-		if (isset($Ajax)) {
-			$Ajax->activate('_page_body');
+		if (!$saved) {
+			display_error(_('The VMI level could not be saved.'));
+		} else {
+			display_notification(_('VMI level has been saved.'));
+			$current_tab = 'vmi';
+			if (isset($Ajax)) {
+				$Ajax->activate('_page_body');
+			}
+			unset($_POST['vmi_stock_id'], $_POST['vmi_supplier_id'], $_POST['vmi_min_level'],
+				$_POST['vmi_max_level'], $_POST['vmi_reorder_qty'], $_POST['vmi_loc_code']);
 		}
-		unset($_POST['vmi_stock_id'], $_POST['vmi_supplier_id'], $_POST['vmi_min_level'],
-			$_POST['vmi_max_level'], $_POST['vmi_reorder_qty'], $_POST['vmi_loc_code']);
 	}
 }
 

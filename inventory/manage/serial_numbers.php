@@ -1,4 +1,5 @@
 <?php
+require_once(__DIR__.'/../../includes/value_helpers.inc');
 /**********************************************************************
 	Copyright (C) NotrinosERP.
 	Released under the terms of the GNU General Public License, GPL,
@@ -51,6 +52,12 @@ if (isset($_GET['stock_id']))
 //----------------------------------------------------------------------
 // Handle ADD / UPDATE
 //----------------------------------------------------------------------
+$changing_record = $selected_id != -1 && in_array($Mode, ['ADD_ITEM', 'UPDATE_ITEM', 'Delete'], true);
+if ($changing_record && !\Notrinos\Core\MaintenanceRevision::beginChange('serial_numbers', (int)$selected_id, $Mode == 'Delete')) {
+	$changing_record = false;
+	$Mode = 'RESET';
+}
+
 if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 	$input_error = 0;
 	$_POST['serial_no'] = trim(get_post('serial_no'));
@@ -75,6 +82,20 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 		$input_error = 1;
 		display_error(_('An item must be selected.'));
 		set_focus('stock_id_edit');
+	}
+
+	$cost_input = get_post('purchase_cost');
+	$purchase_cost = $cost_input === '' ? 0 : \Notrinos\Core\UserAmount::parse($cost_input);
+	if ($purchase_cost === false) {
+		$input_error = 1;
+		display_error(_('Enter a valid purchase cost.'));
+		set_focus('purchase_cost');
+	}
+
+	if (!serial_dates_are_valid(get_post('purchase_date'), null, get_post('manufacturing_date'),
+		get_post('expiry_date'), get_post('warranty_start'), get_post('warranty_end'))) {
+		$input_error = 1;
+		display_error(_('Enter valid dates. Expiry cannot precede manufacture and warranty end cannot precede its start.'));
 	}
 
 	// Check duplicate
@@ -118,7 +139,7 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 				get_post('warranty_start'),
 				get_post('warranty_end'),
 				get_post('warranty_type', null) === '' && !isset($old_serial['warranty_type']) ? null : get_post('warranty_type', null),
-				get_post('purchase_cost', 0),
+				$purchase_cost,
 				null /* grn_id */,
 				null /* delivery_note_id */,
 				null /* work_order_id */,
@@ -155,7 +176,7 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
 				get_post('warranty_start'),
 				get_post('warranty_end'),
 				get_post('warranty_type'),
-				get_post('purchase_cost', 0),
+				$purchase_cost,
 				get_post('grn_id', null),
 								get_post('notes')
 			);
@@ -197,6 +218,9 @@ if ($Mode == 'Delete') {
 	$Mode = 'RESET';
 }
 
+if ($changing_record)
+	commit_transaction();
+
 //----------------------------------------------------------------------
 // Handle BULK GENERATE
 //----------------------------------------------------------------------
@@ -209,8 +233,14 @@ if (isset($_POST['bulk_generate']) && $_POST['bulk_generate'] != '') {
 		set_focus('bulk_stock_id');
 	}
 
-	$bulk_count = (int)get_post('bulk_count');
-	if ($bulk_count < 1 || $bulk_count > 1000) {
+	if (!serial_dates_are_valid(get_post('bulk_purchase_date'), null, null, null, null, null)) {
+		$input_error = 1;
+		display_error(_('Enter a valid purchase date or leave it blank.'));
+		set_focus('bulk_purchase_date');
+	}
+
+	$bulk_count = parse_positive_integer_strict(get_post('bulk_count'));
+	if ($bulk_count === false || $bulk_count > 1000) {
 		$input_error = 1;
 		display_error(_('Quantity must be between 1 and 1000.'));
 		set_focus('bulk_count');
@@ -227,12 +257,15 @@ if (isset($_POST['bulk_generate']) && $_POST['bulk_generate'] != '') {
 			get_post('bulk_purchase_date'),
 			get_post('bulk_notes')
 		);
-		display_notification(sprintf(_('%d serial numbers have been generated successfully.'), count($generated)));
+		if (!$generated)
+			display_error(_('The serial numbers could not be generated.'));
+		else
+			display_notification(sprintf(_('%d serial numbers have been generated successfully.'), count($generated)));
 
 		// Show the generated serials
-		if (count($generated) <= 20) {
+		if ($generated && count($generated) <= 20) {
 			display_note(_('Generated:') . ' ' . implode(', ', $generated));
-		} else {
+		} elseif ($generated) {
 			display_note(sprintf(_('Generated %d serial numbers. First: %s, Last: %s'),
 				count($generated), $generated[0], $generated[count($generated) - 1]));
 		}
@@ -415,6 +448,7 @@ while ($myrow = db_fetch($result)) {
 
 	inactive_control_cell($myrow['id'], $myrow['inactive'], 'serial_numbers', 'id');
 	edit_button_cell("Edit" . $myrow['id'], _('Edit'));
+	hidden('delete_revision_'.$myrow['id'], \Notrinos\Core\MaintenanceRevision::token('serial_numbers', $myrow));
 	delete_button_cell("Delete" . $myrow['id'], _('Delete'));
 
 	end_row();
@@ -448,12 +482,13 @@ if ($selected_id != -1) {
 		$_POST['warranty_start'] = $myrow['warranty_start'] ? sql2date($myrow['warranty_start']) : '';
 		$_POST['warranty_end'] = $myrow['warranty_end'] ? sql2date($myrow['warranty_end']) : '';
 		$_POST['warranty_type'] = $myrow['warranty_type'];
-		$_POST['purchase_cost'] = $myrow['purchase_cost'];
+		$_POST['purchase_cost'] = str_replace('.', $SysPrefs->decseps[user_dec_sep()], (string)$myrow['purchase_cost']);
 		$_POST['grn_id'] = $myrow['grn_id'];
 		$_POST['delivery_note_id'] = $myrow['delivery_id'];
 		$_POST['work_order_id'] = $myrow['work_order_id'];
 		$_POST['notes'] = $myrow['notes'];
 	}
+	\Notrinos\Core\MaintenanceRevision::editor('serial_numbers', $Mode == 'Edit' ? $myrow : null);
 	hidden('selected_id', $selected_id);
 }
 
@@ -518,7 +553,7 @@ $warranty_types = array('' => _('None'), 'standard' => _('Standard'), 'extended'
 array_selector_row(_('Warranty Type:'), 'warranty_type', get_post('warranty_type', ''), $warranty_types);
 
 // Cost
-small_amount_row(_('Purchase Cost:'), 'purchase_cost', get_post('purchase_cost', ''), null, null, 2);
+text_row(_('Purchase Cost:'), 'purchase_cost', get_post('purchase_cost', ''), 16, 40);
 
 // Notes
 textarea_row(_('Notes:'), 'notes', get_post('notes', ''), 40, 4);

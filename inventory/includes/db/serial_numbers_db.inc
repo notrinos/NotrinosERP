@@ -1,4 +1,5 @@
 <?php
+require_once(__DIR__.'/../../../includes/value_helpers.inc');
 /**********************************************************************
 	Copyright (C) NotrinosERP.
 	Released under the terms of the GNU General Public License, GPL,
@@ -99,6 +100,29 @@ function get_serial_warehouse_loc_code_from_bin($wh_loc_id) {
 //----------------------------------------------------------------------
 
 /**
+ * Validate supplied user dates, resolving omitted endpoints from the locked serial on partial edits.
+ * An empty string clears an endpoint, whereas null leaves it unchanged.
+ */
+function serial_dates_are_valid($purchase, $delivery, $manufactured, $expiry, $start, $end, $stored = [])
+{
+	foreach ([$purchase, $delivery, $manufactured, $expiry, $start, $end] as $date) {
+		if ($date !== null && $date !== '' && (!is_string($date) || !is_date($date)))
+			return false;
+	}
+	foreach ([['manufacturing_date' => $manufactured, 'expiry_date' => $expiry],
+		['warranty_start' => $start, 'warranty_end' => $end]] as $range) {
+		if (array_values($range) === [null, null])
+			continue;
+		$dates = [];
+		foreach ($range as $field => $value)
+			$dates[] = $value === null ? ($stored[$field] ?? null) : ($value === '' ? null : date2sql($value));
+		if ($dates[0] && $dates[1] && $dates[0] > $dates[1])
+			return false;
+	}
+	return true;
+}
+
+/**
  * Add a single serial number record.
  *
  * @param string $serial_no       The serial number string
@@ -125,6 +149,10 @@ function add_serial_number($serial_no, $stock_id, $status = 'available', $loc_co
 	$warranty_end = null, $warranty_type = null, $purchase_cost = 0, $grn_id = null,
 	$notes = null)
 {
+	if (!serial_dates_are_valid($purchase_date, null, $manufacturing_date, $expiry_date, $warranty_start, $warranty_end))
+		return false;
+	if ($purchase_cost !== null && (!is_numeric($purchase_cost) || !is_finite((float)$purchase_cost)))
+		return false;
 	if (($loc_code === null || trim((string)$loc_code) === '') && $wh_loc_id !== null && $wh_loc_id !== '') {
 		$resolved_loc_code = get_serial_warehouse_loc_code_from_bin($wh_loc_id);
 		if ($resolved_loc_code !== null)
@@ -193,6 +221,8 @@ function update_serial_number($id, $serial_no, $status = null, $loc_code = null,
 	$warranty_type = null, $purchase_cost = null, $grn_id = null,
 	$delivery_id = null, $work_order_id = null, $notes = null)
 {
+	if ($purchase_cost !== null && (!is_numeric($purchase_cost) || !is_finite((float)$purchase_cost)))
+		return false;
 	if (($loc_code === null || trim((string)$loc_code) === '') && $wh_loc_id !== null && $wh_loc_id !== '') {
 		$resolved_loc_code = get_serial_warehouse_loc_code_from_bin($wh_loc_id);
 		if ($resolved_loc_code !== null)
@@ -249,9 +279,13 @@ function update_serial_number($id, $serial_no, $status = null, $loc_code = null,
 	$sql = "UPDATE " . TB_PREF . "serial_numbers SET "
 		. implode(', ', $sets)
 		. " WHERE id=" . (int)$id;
-		return traceability_dimension_write('serial_numbers', (int)$id, array(), function() use ($sql, $id, $status) {
+		return traceability_dimension_write('serial_numbers', (int)$id, array(), function() use ($sql, $id, $status,
+		$purchase_date, $delivery_date, $manufacturing_date, $expiry_date, $warranty_start, $warranty_end) {
+		$current = get_serial_number($id);
+		if (!$current || !serial_dates_are_valid($purchase_date, $delivery_date, $manufacturing_date,
+			$expiry_date, $warranty_start, $warranty_end, $current))
+			return false;
 		// Only an approved recall outcome takes a unit out of Recalled, and only a passed inspection frees it after that.
-		$current = $status !== null ? get_serial_number($id) : false;
 		if ($current && $current['status'] === 'recalled' && $status !== 'recalled')
 			return false;
 		if (in_array($status, array('available', 'reserved'), true)) {
@@ -482,6 +516,11 @@ function delete_serial_number($id) {
 function bulk_create_serial_numbers($stock_id, $count, $status = 'available', $loc_code = null,
 	$wh_loc_id = null, $supplier_id = null, $purchase_date = null, $notes = null)
 {
+	$count = parse_positive_integer_strict($count);
+	if ($count === false || $count > 1000)
+		return [];
+	if (!serial_dates_are_valid($purchase_date, null, null, null, null, null))
+		return [];
 	$generated = array();
 
 	begin_transaction();
@@ -503,6 +542,10 @@ function bulk_create_serial_numbers($stock_id, $count, $status = 'available', $l
 
 		$serial_id = add_serial_number($serial_no, $stock_id, $status, $loc_code, $wh_loc_id,
 			null, $supplier_id, $purchase_date, null, null, null, null, null, 0, null, $notes);
+		if (!$serial_id) {
+			cancel_transaction();
+			return [];
+		}
 		$serial = get_serial_number($serial_id);
 		$movement_loc_code = $serial && isset($serial['loc_code']) ? $serial['loc_code'] : $loc_code;
 		add_serial_movement(
