@@ -171,6 +171,22 @@ function hrm_lve_001_schedule_day(array $patterns,array $shifts,$date,&$error=nu
 }
 function hrm_lve_001_scheduled_minutes_between($assignment_id,$from,$to,&$error=null){$r=hrm_lve_001_schedule_range($assignment_id,$from,$to,$error);if($r===false)return false;$n=0;foreach($r['days'] as $d)$n+=(int)$d['scheduled_minutes'];return array('minutes'=>$n,'schedule_sha256'=>$r['schedule_sha256']);}
 
+/** Apply the company calendar to new leave quantities and reservations, never to entitlement accrual. */
+function leave_chargeable_schedule($assignment_id, $from, $to, &$error) {
+	$schedule = hrm_lve_001_schedule_range($assignment_id, $from, $to, $error);
+	if ($schedule === false || !get_company_pref('leave_exclude_holidays'))
+		return $schedule;
+
+	global $path_to_root;
+	require_once $path_to_root.'/hrm/includes/db/attendance_db.inc';
+	$holidays = get_holiday_dates($from, $to);
+	foreach ($schedule['days'] as $index => $day)
+		if (isset($holidays[$day['date']]))
+			unset($schedule['days'][$index]);
+
+	return $schedule;
+}
+
 /**
  * Days of a leave request: the days between two dates on which the employee is scheduled to work, half for a half day.
  *
@@ -182,7 +198,7 @@ function hrm_lve_001_scheduled_minutes_between($assignment_id,$from,$to,&$error=
  * @return float|false False when the schedule cannot be read
  */
 function hrm_lve_001_scheduled_days(array $scope,$from,$to,$half_day=false,&$error=null){
-	$schedule=hrm_lve_001_schedule_range($scope['assignment_id'],$from,$to,$error);
+	$schedule=leave_chargeable_schedule($scope['assignment_id'],$from,$to,$error);
 	if($schedule===false)return false;
 	$days=0;
 	foreach($schedule['days'] as $day)if((int)$day['scheduled_minutes']>0)$days++;
@@ -486,7 +502,7 @@ function hrm_lve_001_request_segments(array $request,array $scope,&$error=null){
 		$error='half_day_multi_day_invalid';
 		return false;
 	}
-	$schedule=hrm_lve_001_schedule_range($scope['assignment_id'],$from,$to,$error);
+	$schedule=leave_chargeable_schedule($scope['assignment_id'],$from,$to,$error);
 	if($schedule===false)return false;
 	$segments=array();
 	$policies=array();

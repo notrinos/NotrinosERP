@@ -19,6 +19,7 @@ $test_level = array(
 );
 
 include_once(__DIR__.'/db/database_charset.inc');
+require_once __DIR__.'/../src/Core/PhpRequirements.php';
 
 /**
  * True for a supported database server: MariaDB 10.5 or later, or MySQL 8.0 or later (owner decision D-04).
@@ -76,11 +77,13 @@ function tst_phpmysql() {
 }
 
 function tst_php() {
-	$test['descr'] = _('PHP version').' >=8.1.0';
+	$test['descr'] = _('PHP version').' ('.implode(', ', \Notrinos\Core\PhpRequirements::branchMinimums()).')';
 	$test['type'] = 3;
 	$test['test'] = phpversion();
-	$test['result'] = version_compare(PHP_VERSION, '8.1.0', '>=');
-	$test['comments'] = _('Upgrade PHP to version at least 8.1.0');
+	$test['result'] = \Notrinos\Core\PhpRequirements::supportsRuntime();
+	if ($test['result'] && !\Notrinos\Core\PhpRequirements::supportsRelease(PHP_VERSION))
+		$test['test'] .= ' '._('(distribution fixes confirmed in config.php)');
+	$test['comments'] = \Notrinos\Core\PhpRequirements::warning();
 
 	return $test;
 }

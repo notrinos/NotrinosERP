@@ -41,6 +41,11 @@ function leave_request_days_between($employee_id, $from_date, $to_date, $half_da
     $from_sql = date2sql($from_date);
     $to_sql = date2sql($to_date);
     $days = (strtotime($to_sql) - strtotime($from_sql)) / 86400 + 1;
+    if ($days > 0 && get_company_pref('leave_exclude_holidays')) {
+        global $path_to_root;
+        require_once $path_to_root.'/hrm/includes/db/attendance_db.inc';
+        $days -= count(get_holiday_dates($from_sql, $to_sql));
+    }
     if ($days < 0)
         $days = 0;
     if ((int)$half_day > 0)

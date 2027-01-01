@@ -178,7 +178,7 @@ function do_install() {
 			return false;
 		}
 
-		if (!copy($path_to_root.'/config.default.php', $path_to_root.'/config.php')) {
+		if (!file_exists($path_to_root.'/config.php') && !copy($path_to_root.'/config.default.php', $path_to_root.'/config.php')) {
 			display_error(_("Cannot save system configuration file 'config.php'."));
 			return false;
 		}
@@ -223,7 +223,10 @@ if (!isset($_SESSION['inst_set']))  // default settings
 if (!@$_POST['Tests'])
 	$_POST['Page'] = 1; // set to start page
 
-if (isset($_POST['back']) && (@$_POST['Page']>1)) {
+// Recheck before dispatching any action, including a direct request for a later step.
+if (!\Notrinos\Core\PhpRequirements::supportsRuntime())
+	$_POST['Page'] = 1;
+elseif (isset($_POST['back']) && (@$_POST['Page']>1)) {
 	if ($_POST['Page'] == 5)
 		$_POST['Page'] = 2;
 	else

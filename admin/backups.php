@@ -25,7 +25,7 @@ function prepare_backup_response() {
 	header('X-Content-Type-Options: nosniff');
 }
 
-if (get_post('view')) {
+if (!get_post('check_zip') && get_post('view')) {
 	if (!get_post('backups'))
 		display_error(_('Select backup file first.'));
 	else {
@@ -56,7 +56,7 @@ if (get_post('view')) {
 	}
 }
 
-if (get_post('download')) {
+if (!get_post('check_zip') && get_post('download')) {
 	if (get_post('backups')) {
 		download_file($SysPrefs->backup_dir().clean_file_name(get_post('backups')));
 		exit;
@@ -147,13 +147,28 @@ $conn = $db_connections[user_company()];
 $backup_name = clean_file_name(get_post('backups'));
 $backup_path = $SysPrefs->backup_dir().$backup_name;
 
-if (get_post('creat')) {
+// A check request must never fall through to any other submitted maintenance action.
+if (get_post('check_zip')) {
+	$selection = get_post('backups');
+	if (!is_string($selection) || !preg_match('/\.sql\.zip$/iD', $selection)
+		|| $selection !== clean_file_name($selection) || strpbrk($selection, "/\\:") !== false)
+		display_error(_('Select a ZIP backup first.'));
+	else {
+		$status = inspect_backup_zip($SysPrefs->backup_dir().$selection);
+		if ($status === 'incomplete')
+			display_error(_('Incomplete backup. Older ZIP exports may contain only the last part of the SQL. Do not restore this file. Obtain a complete backup.'));
+		elseif ($status === 'markers_found')
+			display_notification(_('The SQL header, table definitions and ending are present. Verify with a test restore before relying on this backup.'));
+		else
+			display_warning(_('Cannot verify this ZIP backup. It may be damaged or use a different format. Do not rely on it without a test restore.'));
+	}
+}
+elseif (get_post('creat')) {
 	generate_backup($conn, get_post('comp'), get_post('comments'));
 	$Ajax->activate('backups');
 	$SysPrefs->refresh(); // re-read system setup
-};
-
-if (get_post('restore')) {
+}
+elseif (get_post('restore')) {
 	if ($backup_name) {
 		if (db_import($backup_path, $conn, true, false, check_value('protect')))
 			display_notification(_('Restore backup completed.'));
@@ -163,7 +178,7 @@ if (get_post('restore')) {
 		display_error(_('Select backup file first.'));
 }
 
-if (get_post('deldump')) {
+elseif (get_post('deldump')) {
 	if ($backup_name) {
 		if (unlink($backup_path)) {
 			display_notification(_('File successfully deleted.').' '._('Filename').': '.$backup_name);
@@ -176,7 +191,7 @@ if (get_post('deldump')) {
 		display_error(_('Select backup file first.'));
 }
 
-if (get_post('upload')) {
+elseif (get_post('upload')) {
 	$tmpname = $_FILES['uploadfile']['tmp_name'];
 	$fname = trim(basename($_FILES['uploadfile']['name']));
 
@@ -215,6 +230,7 @@ start_row();
 echo "<td style='padding-left:20px' align='left'>".get_backup_file_combo()."</td>";
 echo "<td style='padding-left:20px' valign='top'>";
 start_table();
+submit_row('check_zip', _('Check ZIP Backup'), false, '', '', true);
 submit_row('view',_('View Backup'), false, '', '', false);
 submit_row('download',_('Download Backup'), false, '', '', 'download');
 submit_row('restore',_('Restore Backup'), false, '', '', 'process');

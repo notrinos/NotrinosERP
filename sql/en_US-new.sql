@@ -5434,6 +5434,8 @@ INSERT INTO `0_sys_prefs` VALUES
 ('auto_generate_serial', 'inventory.tracking', 'varchar', '60', '1'),
 ('barcode_format', 'inventory.tracking', 'varchar', '60', 'code128'),
 ('batch_number_format', 'inventory.tracking', 'varchar', '60', '{PREFIX}{YYYY}{MM}{SEQ:5}'),
+('leave_exclude_holidays', 'hrm.attendance', 'tinyint', '1', '0'),
+('payroll_deduct_unpaid_holidays', 'hrm.payroll', 'tinyint', '1', '0'),
 ('calculate_extra_absent_days', 'hrm.attendance', 'tinyint', '1', '0'),
 ('company_logo_on_views', 'setup.company', 'tinyint', '1', '0'),
 ('credit_check_on_delivery', 'setup.company', 'tinyint', '1', '1'),

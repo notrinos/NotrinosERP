@@ -77,6 +77,18 @@ function hr_setting_definitions() {
             'length' => 1,
             'default' => '0'
         ),
+        'leave_exclude_holidays' => array(
+            'category' => 'hrm.attendance',
+            'type' => 'tinyint',
+            'length' => 1,
+            'default' => '0'
+        ),
+        'payroll_deduct_unpaid_holidays' => array(
+            'category' => 'hrm.payroll',
+            'type' => 'tinyint',
+            'length' => 1,
+            'default' => '0'
+        ),
         'calculate_extra_absent_days' => array(
             'category' => 'hrm.attendance',
             'type' => 'tinyint',

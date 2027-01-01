@@ -103,6 +103,8 @@ if (isset($_POST['update']) && validate_hr_settings_form()) {
     $settings = array(
         'attendance_deduction_type' => (int)$_POST['attendance_deduction_type'],
         'hrm_absence_deduct_from' => (int)$_POST['hrm_absence_deduct_from'],
+        'leave_exclude_holidays' => check_value('leave_exclude_holidays') ? 1 : 0,
+        'payroll_deduct_unpaid_holidays' => check_value('payroll_deduct_unpaid_holidays') ? 1 : 0,
         'calculate_extra_absent_days' => check_value('calculate_extra_absent_days') ? 1 : 0,
         'payroll_attendance_calculate' => check_value('payroll_attendance_calculate') ? 1 : 0,
         'payroll_month_work_days' => (int)input_num('payroll_month_work_days'),
@@ -149,6 +151,8 @@ $_POST['payroll_payable_act'] = isset($current['payroll_payable_act']) ? $curren
 $_POST['payroll_deduct_act'] = isset($current['payroll_deduct_act']) ? $current['payroll_deduct_act'] : '';
 $_POST['payroll_tax_act'] = isset($current['payroll_tax_act']) ? $current['payroll_tax_act'] : '';
 $_POST['payroll_department_account'] = !empty($current['payroll_department_account']) ? 1 : 0;
+$_POST['leave_exclude_holidays'] = !empty($current['leave_exclude_holidays']) ? 1 : 0;
+$_POST['payroll_deduct_unpaid_holidays'] = !empty($current['payroll_deduct_unpaid_holidays']) ? 1 : 0;
 $_POST['calculate_extra_absent_days'] = !empty($current['calculate_extra_absent_days']) ? 1 : 0;
 
 for ($day = 0; $day <= 6; $day++) {
@@ -193,6 +197,8 @@ if (tab_visible('tabs', 'defaults')) {
     table_section_title(_('Attendance Defaults'));
     array_selector_row(_('Deduction By:'), 'attendance_deduction_type', null, $deduction_by_options);
     array_selector_row(_('Absence Deduct From:'), 'hrm_absence_deduct_from', null, $absence_deduct_from);
+    check_row(_('Exclude Public Holidays from Leave:'), 'leave_exclude_holidays', null);
+    check_row(_('Deduct Unpaid Holidays as Absence:'), 'payroll_deduct_unpaid_holidays', null);
     check_row(_('Calculate Extra Absent Days:'), 'calculate_extra_absent_days', null);
     label_row(null, _('Payslips do not use Deduction By and Absence Deduct From yet: the choices are saved, but the pay stays the same.')
         .' '._('A payslip deducts absence by the day from basic pay, as the Attendance Deduction Rules say.'), '', 'colspan=2');

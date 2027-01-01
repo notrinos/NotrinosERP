@@ -670,8 +670,13 @@ function db_import($filename, $connection, $force=true, $init=true, $protect=fal
 					$query_table = $table;
 					$skip = false;
 					if ($protect) {
+						// Export defers foreign keys. A reference to a retained parent
+						// does not modify it. Only the ALTER target owns the constraint.
+						$protected_target = $line;
+						if (preg_match('/^ALTER TABLE `([^`]+)` ADD CONSTRAINT `[^`]+` FOREIGN KEY\s*\(/i', $line, $foreign_key))
+							$protected_target = $foreign_key[1];
 						foreach($protected as $protbl)
-							if (strpos($line, $connection['tbpref'].$protbl) !== false) {
+							if (strpos($protected_target, $connection['tbpref'].$protbl) !== false) {
 								$skip = true;
 								break;
 							}
@@ -906,6 +911,54 @@ function db_unzip($mode, $path) {
 			return false;
 		return $mode === 'lines' ? explode("\n", $data) : $data;
 	} finally {
+		$archive->close();
+	}
+}
+
+/**
+ * Check for a legacy ZIP containing only the last SQL chunk. Stream without extracting or executing anything.
+ * A matching dump envelope cannot prove that all records are present or that the database can be restored.
+ */
+function inspect_backup_zip($path) {
+	if (!extension_loaded('zip') || !is_file($path) || is_link($path))
+		return 'unreadable';
+	$archive = new ZipArchive();
+	if ($archive->open($path, ZipArchive::RDONLY) !== true)
+		return 'unreadable';
+	$stream = false;
+	try {
+		$entry = $archive->numFiles === 1 ? $archive->statIndex(0) : false;
+		if (!$entry || !preg_match('/^[^\\\\\/]+\.sql$/iD', $entry['name']))
+			return 'unreadable';
+		$stream = $archive->getStream($entry['name']);
+		if (!$stream)
+			return 'unreadable';
+
+		$crc = hash_init('crc32b');
+		$bytes = 0;
+		$header = $table = false;
+		$tail = '';
+		while (!feof($stream)) {
+			$chunk = fread($stream, 65536);
+			if ($chunk === false || ($chunk === '' && !feof($stream)))
+				return 'unreadable';
+			if (!$bytes)
+				$header = str_starts_with($chunk, '# MySQL dump of database ');
+			hash_update($crc, $chunk);
+			$bytes += strlen($chunk);
+			$window = $tail.$chunk;
+			$table = $table || stripos($window, "\nCREATE TABLE ") !== false;
+			$tail = substr($window, -512);
+		}
+		if ($bytes !== $entry['size'] || hash_final($crc) !== sprintf('%08x', $entry['crc']))
+			return 'unreadable';
+		$footer = preg_match('/(?:^|\n)ALTER DATABASE CHARACTER SET \w+(?: COLLATE \w+)?;\s*$/iD', $tail);
+		if (!$table || (!$header && $footer))
+			return 'incomplete';
+		return $header && $footer ? 'markers_found' : 'unrecognized';
+	} finally {
+		if ($stream)
+			fclose($stream);
 		$archive->close();
 	}
 }

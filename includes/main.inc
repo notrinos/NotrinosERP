@@ -44,6 +44,8 @@ function page($title, $no_menu=false, $is_index=false, $onload='', $js='', $scri
 
 	page_header($title, $no_menu, $is_index, $onload, $js, $css);
 	check_page_security($page_security);
+	if (!$no_menu && !\Notrinos\Core\PhpRequirements::supportsRuntime() && user_check_access('SA_SOFTWAREUPGRADE'))
+		display_warning(\Notrinos\Core\PhpRequirements::warning());
 	// error_box();
 	if($script_only) {
 		echo '<noscript>';

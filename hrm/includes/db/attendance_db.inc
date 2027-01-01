@@ -366,10 +366,11 @@ function get_monthly_attendance($year, $month, $department_id = 0, $employee_id 
  *
  * @param string $from_sql SQL date
  * @param string $to_sql SQL date
- * @return array SQL date => holiday name
+ * @param bool $paid_flags Return paid flags instead of names. Paid takes precedence for overlapping closures.
+ * @return array SQL date => holiday name or paid flag
  */
-function get_holiday_dates($from_sql, $to_sql) {
-	$result = db_query("SELECT holiday_name, holiday_date, `to_date`, recurring FROM ".TB_PREF."holidays
+function get_holiday_dates($from_sql, $to_sql, $paid_flags=false) {
+	$result = db_query("SELECT holiday_name, is_paid, holiday_date, `to_date`, recurring FROM ".TB_PREF."holidays
 		WHERE holiday_date <= ".db_escape($to_sql)."
 		AND (recurring = 1 OR COALESCE(`to_date`, holiday_date) >= ".db_escape($from_sql).")
 		ORDER BY holiday_date, holiday_id", 'could not get holidays');
@@ -383,8 +384,10 @@ function get_holiday_dates($from_sql, $to_sql) {
 		for ($years = $first; $years <= $last; $years++) {
 			$day = holiday_date_after_years($start, $years, '03-01');
 			$until = min($to_sql, holiday_date_after_years($end, $years, '02-28'));
-			for ($date = new DateTime(max($from_sql, $day)); $date->format('Y-m-d') <= $until; $date->modify('+1 day'))
-				$dates[$date->format('Y-m-d')] = $row['holiday_name'];
+			for ($date = new DateTime(max($from_sql, $day)); $date->format('Y-m-d') <= $until; $date->modify('+1 day')) {
+				$key = $date->format('Y-m-d');
+				$dates[$key] = $paid_flags ? (!empty($dates[$key]) || !empty($row['is_paid'])) : $row['holiday_name'];
+			}
 		}
 	}
 

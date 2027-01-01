@@ -3583,6 +3583,22 @@ function calculate_statutory_deductions($base_salary, $gross_salary, $as_of_date
     return $rows;
 }
 
+/** Unpaid closures on scheduled work days. Use company working days for employees without a work pattern. */
+function payroll_unpaid_holiday_dates($employee_id, array $holidays) {
+    $dates = array();
+    foreach ($holidays as $date => $paid) {
+        if ($paid)
+            continue;
+        $scope = hrm_lve_001_resolve_employee_scope($employee_id, $date);
+        $schedule = $scope ? hrm_lve_001_schedule_range($scope['assignment_id'], $date, $date) : false;
+        $working = $schedule ? $schedule['days'][0]['scheduled_minutes'] > 0
+            : _payroll_is_working_day((int)date('w', strtotime($date)));
+        if ($working)
+            $dates[] = $date;
+    }
+    return $dates;
+}
+
 /**
  * Get attendance summary for employee within period.
  *
@@ -3594,16 +3610,21 @@ function calculate_statutory_deductions($base_salary, $gross_salary, $as_of_date
 function get_attendance_summary($employee_id, $from_date, $to_date) {
     static $attendance_cache = array();
 
-    $cache_key = $employee_id.'|'.$from_date.'|'.$to_date;
+    $deduct_holidays = (bool)get_company_pref('payroll_deduct_unpaid_holidays');
+    $cache_key = user_company().'|'.(int)$deduct_holidays.'|'.$employee_id.'|'.$from_date.'|'.$to_date;
     if (isset($attendance_cache[$cache_key]))
         return $attendance_cache[$cache_key];
 
     $from_sql = date2sql($from_date);
     $to_sql = date2sql($to_date);
 
+    $holidays = $deduct_holidays ? get_holiday_dates($from_sql, $to_sql, true) : array();
+    $unpaid_dates = payroll_unpaid_holiday_dates($employee_id, $holidays);
+    // Replace, rather than add to, any full or half absence already recorded on the holiday.
+    $holiday_case = $holidays ? 'WHEN date IN ('.implode(',', array_map('db_escape', array_keys($holidays))).') THEN 0 ' : '';
     $sql = "SELECT
             COUNT(*) as records_count,
-            SUM(CASE WHEN status = 1 THEN 1 WHEN status = 2 THEN 0.5 ELSE 0 END) as absent_days,
+            SUM(CASE ".$holiday_case."WHEN status = 1 THEN 1 WHEN status = 2 THEN 0.5 ELSE 0 END) as absent_days,
             SUM(CASE WHEN status = 0 THEN 1 WHEN status = 2 THEN 0.5 ELSE 0 END) as worked_days,
             SUM(IFNULL(overtime_hours, 0)) as overtime_hours,
             SUM(IFNULL(regular_hours, 0)) as regular_hours
@@ -3632,9 +3653,11 @@ function get_attendance_summary($employee_id, $from_date, $to_date) {
     // also count as absent).
     $extra_absent_days = 0.0;
     if ($absent_days > 0 && !empty(get_hr_setting_value('calculate_extra_absent_days', 0))) {
-        $extra_absent_days = _calculate_extra_absent_days($employee_id, $from_sql, $to_sql);
+        $extra_absent_days = _calculate_extra_absent_days($employee_id, $from_sql, $to_sql, $holidays);
     }
 
+    // The holiday calendar already excludes these dates from days worked. Apply the normal absence rule once.
+    $absent_days += count($unpaid_dates);
     $payable_days = $worked_days + $paid_leave_days;
     if ($payable_days > $working_days)
         $payable_days = (float)$working_days;
@@ -4140,7 +4163,7 @@ function _payroll_is_holiday($sql_date) {
  * @param string $to_sql SQL date Y-m-d
  * @return float
  */
-function _calculate_extra_absent_days($employee_id, $from_sql, $to_sql) {
+function _calculate_extra_absent_days($employee_id, $from_sql, $to_sql, $holidays=array()) {
     // Get all absent dates for this employee in the period
     $sql = "SELECT date FROM ".TB_PREF."attendance
         WHERE employee_id = ".db_escape($employee_id)."
@@ -4152,7 +4175,8 @@ function _calculate_extra_absent_days($employee_id, $from_sql, $to_sql) {
 
     $absent_dates = array();
     while ($row = db_fetch_assoc($result))
-        $absent_dates[] = $row['date'];
+        if (!isset($holidays[$row['date']]))
+            $absent_dates[] = $row['date'];
 
     if (count($absent_dates) < 2)
         return 0.0;
@@ -4172,7 +4196,8 @@ function _calculate_extra_absent_days($employee_id, $from_sql, $to_sql) {
                 $all_non_working = false;
                 break;
             }
-            $gap_non_working++;
+            if (!isset($holidays[$d->format('Y-m-d')]))
+                $gap_non_working++;
         }
 
         // Only count if the gap contains only non-working days

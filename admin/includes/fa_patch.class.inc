@@ -11,6 +11,7 @@ use Notrinos\Security\AreaCode;
 	See the License here <http://www.gnu.org/licenses/gpl-3.0.html>.
 ***********************************************************************/
 include_once($path_to_root.'/includes/packages.inc');
+require_once __DIR__.'/../../src/Core/PhpRequirements.php';
 //
 //	Utility class contains basic database upgrade routines.
 //
