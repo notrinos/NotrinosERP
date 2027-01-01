@@ -350,10 +350,15 @@ function print_serial_lifecycle_report($search_text, $params, $orientation, $des
 
 	// Summary stats
 	$summary = get_serial_lifecycle_summary($serial['id']);
-	$rep->TextCol(0, 5, sprintf(_('Movements: %d | QC: %d | Warranty: %d | Recalls: %d | Days in service: %d'),
-		$summary['total_movements'], $summary['total_inspections'],
-		$summary['total_warranty_claims'], $summary['total_recalls'],
-		$summary['days_in_service']));
+	if (isset($summary['total_warranty_claims']))
+		$rep->TextCol(0, 5, sprintf(_('Movements: %d | QC: %d | Warranty: %d | Recalls: %d | Days in service: %d'),
+			$summary['total_movements'], $summary['total_inspections'],
+			$summary['total_warranty_claims'], $summary['total_recalls'],
+			$summary['days_in_service']));
+	else
+		$rep->TextCol(0, 5, sprintf(_('Movements: %d | QC: %d | Recalls: %d | Days in service: %d'),
+			$summary['total_movements'], $summary['total_inspections'], $summary['total_recalls'],
+			$summary['days_in_service']));
 	$rep->NewLine();
 	$rep->Line($rep->row - 2);
 	$rep->NewLine();

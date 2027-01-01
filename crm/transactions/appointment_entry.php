@@ -222,14 +222,6 @@ $statuses = array(
 );
 array_selector_row(_('Status:'), 'status', null, $statuses);
 
-// Assigned To
-$users_result = \Notrinos\Crm\CrmLookups::assignableUsers();
-$user_options = array(0 => _('-- Unassigned --'));
-while ($u = db_fetch($users_result)) {
-    $user_options[$u['id']] = $u['real_name'];
-}
-array_selector_row(_('Assigned To:'), 'assigned_to', null, $user_options);
-
 end_outer_table(1);
 
 // -- Link to Entity (Lead/Customer) --------------------------------------

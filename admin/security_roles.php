@@ -113,14 +113,18 @@ if (get_post('addupdate')) {
 			set_role_start_page($role_id, get_post('start_page'));
 			display_notification(_('New security role has been added.'));
 		}
-		else {
-			update_security_role($_POST['role'], $_POST['name'], $_POST['description'], $sections, $areas);
-			update_record_status($_POST['role'], get_post('inactive'), 'security_roles', 'id');
+		elseif (save_security_role_access($_POST['role'], $_POST['name'], $_POST['description'], $sections, $areas, (bool)get_post('inactive'))) {
 			set_role_start_page($_POST['role'], get_post('start_page'));
 			display_notification(_('Security role has been updated.'));
 		}
-		$new_role = true;
-		clear_data();
+		else {
+			display_error(_('The role could not be saved. Keep your own role active and retain an administrator with user and access setup rights.'));
+			$input_error = 1;
+		}
+		if (!$input_error) {
+			$new_role = true;
+			clear_data();
+		}
 		$Ajax->activate('_page_body');
 	}
 }

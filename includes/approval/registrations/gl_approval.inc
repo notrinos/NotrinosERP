@@ -21,6 +21,7 @@ ApprovalWorkflow::registerTransactionType(ST_JOURNAL, array(
 	'date_fields'    => array('tran_date', 'doc_date', 'event_date', 'tax_info.tax_date'),
 	'application'    => 'GL',
 	'executor'       => 'execute_approved_journal_entry',
+	'action_validator' => array(\Notrinos\Core\JournalCorrection::class, 'validateAction'),
 	'amount_getter'  => 'get_journal_draft_amount',
 	'draft_renderer' => 'render_journal_draft',
 	'edit_url'       => 'gl/gl_journal.php',
@@ -36,6 +37,7 @@ ApprovalWorkflow::registerTransactionType(ST_BANKPAYMENT, array(
 	'date_fields'    => array('tran_date', 'doc_date', 'event_date'),
 	'application'    => 'GL',
 	'executor'       => 'execute_approved_bank_payment',
+	'action_validator' => array(\Notrinos\Core\BankCorrection::class, 'validateAction'),
 	'amount_getter'  => 'get_bank_draft_amount',
 	'draft_renderer' => 'render_bank_draft',
 	'edit_url'       => 'gl/gl_bank.php',
@@ -46,6 +48,7 @@ ApprovalWorkflow::registerTransactionType(ST_BANKDEPOSIT, array(
 	'date_fields'    => array('tran_date', 'doc_date', 'event_date'),
 	'application'    => 'GL',
 	'executor'       => 'execute_approved_bank_deposit',
+	'action_validator' => array(\Notrinos\Core\BankCorrection::class, 'validateAction'),
 	'amount_getter'  => 'get_bank_draft_amount',
 	'draft_renderer' => 'render_bank_draft',
 	'edit_url'       => 'gl/gl_bank.php',
@@ -100,6 +103,9 @@ function execute_approved_journal_entry($draft_data, $reserved_trans_no, $draft_
 	if (isset($draft_data['tax_info']) && $draft_data['tax_info']) {
 		$cart->tax_info = $draft_data['tax_info'];
 	}
+
+	if ($cart->order_id || isset($draft_data['journal_correction']))
+		return \Notrinos\Core\JournalCorrection::post($cart, $draft_data, $draft_id);
 
 	$trans_no = write_journal_entries($cart);
 
@@ -194,6 +200,12 @@ function execute_approved_bank_transaction($draft_data, $reserved_trans_no, $dra
 	include_once($path_to_root . '/gl/includes/gl_db.inc');
 
 	$cart = restore_items_cart_from_data($draft_data);
+
+	if ($cart->order_id || isset($draft_data['bank_correction'])) {
+		include_once($path_to_root.'/admin/db/attachments_db.inc');
+		include_once($path_to_root.'/admin/db/voiding_db.inc');
+		return \Notrinos\Core\BankCorrection::post($cart, $draft_data, $draft_id);
+	}
 
 	// Restore bank-specific fields
 	$trans_type      = (int)$draft_data['trans_type'];
@@ -371,7 +383,17 @@ function render_journal_draft($draft_data)
 {
 	$home = get_company_pref('curr_default');
 	$currency = !empty($draft_data['currency']) ? $draft_data['currency'] : $home;
-	$html = render_gl_draft_fields(array(
+	$html = '';
+	if (isset($draft_data['journal_correction'])) {
+		$html = '<h3>'.sprintf(_('Correction of journal #%d'), (int)$draft_data['order_id']).'</h3>';
+		$tax = $draft_data['tax_info'];
+		$fields = array(array(_('VAT date'), $tax['tax_date'] ?? _('Not included in the tax register')));
+		foreach (($tax['net_amount'] ?? array()) as $id => $net)
+			if ($net)
+				$fields[] = array(sprintf(_('Tax #%d at %s%%'), $id, $tax['rate'][$id]), price_format($net));
+		$html .= render_gl_draft_fields($fields);
+	}
+	$html .= render_gl_draft_fields(array(
 		array(_('Reference'), $draft_data['reference']),
 		array(_('Journal Date'), $draft_data['tran_date']),
 		array(_('Document Date'), isset($draft_data['doc_date']) ? $draft_data['doc_date'] : ''),
@@ -408,6 +430,16 @@ function render_bank_draft($draft_data)
 			? html_entity_decode((string)payment_person_name((int)$draft_data['pay_type'], $draft_data['person_id']), ENT_QUOTES, 'UTF-8') : ''),
 		array(_('Memo'), isset($draft_data['memo_']) ? $draft_data['memo_'] : '')));
 
+	if (isset($draft_data['bank_correction'])) {
+		$fields = array(array(_('Correction of transaction'), '#'.(int)$draft_data['order_id']));
+		if (!empty($draft_data['person_detail_id']))
+			$fields[] = array(_('Branch'), $draft_data['person_detail_id']);
+		if (isset($draft_data['settled_amount']))
+			$fields[] = array(_('Settled Amount'), $draft_data['settled_amount']);
+		foreach ($draft_data['bank_taxes'] as $tax)
+			$fields[] = array(_('Tax'), sprintf('%s%% (%s)', $tax[1], $tax[2]));
+		$html .= render_gl_draft_fields($fields);
+	}
 	if (!empty($draft_data['gl_items']))
 		$html .= render_gl_draft_lines($draft_data['gl_items'], $currency);
 

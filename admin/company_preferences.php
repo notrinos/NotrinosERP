@@ -91,15 +91,12 @@ function get_advanced_company_pref_definitions() {
 		'dscsa_enabled' => array('category' => 'tracking', 'type' => 'TINYINT', 'length' => 1, 'default' => '0', 'checkbox' => true),
 		'fsma204_enabled' => array('category' => 'tracking', 'type' => 'TINYINT', 'length' => 1, 'default' => '0', 'checkbox' => true),
 		'udi_enabled' => array('category' => 'tracking', 'type' => 'TINYINT', 'length' => 1, 'default' => '0', 'checkbox' => true),
-		'fmda_enabled' => array('category' => 'tracking', 'type' => 'TINYINT', 'length' => 1, 'default' => '0', 'checkbox' => true),
 		'dscsa_company_license' => array('category' => 'tracking', 'type' => 'VARCHAR', 'length' => 50, 'default' => '', 'checkbox' => false),
 		'dscsa_company_dea' => array('category' => 'tracking', 'type' => 'VARCHAR', 'length' => 20, 'default' => '', 'checkbox' => false),
 		'fsma204_firm_name' => array('category' => 'tracking', 'type' => 'VARCHAR', 'length' => 100, 'default' => '', 'checkbox' => false),
 		'fsma204_fda_registration' => array('category' => 'tracking', 'type' => 'VARCHAR', 'length' => 30, 'default' => '', 'checkbox' => false),
 		'udi_company_name' => array('category' => 'tracking', 'type' => 'VARCHAR', 'length' => 100, 'default' => '', 'checkbox' => false),
 		'udi_issuing_agency' => array('category' => 'tracking', 'type' => 'VARCHAR', 'length' => 10, 'default' => 'GS1', 'checkbox' => false),
-		'fmda_company_license' => array('category' => 'tracking', 'type' => 'VARCHAR', 'length' => 50, 'default' => '', 'checkbox' => false),
-		'fmda_authority_reference' => array('category' => 'tracking', 'type' => 'VARCHAR', 'length' => 50, 'default' => '', 'checkbox' => false)
 	);
 }
 
@@ -639,9 +636,6 @@ text_row_ex(_('UDI Issuing Agency:'), 'udi_issuing_agency', 20, 10);
 
 table_section(2);
 table_section_title(_('Regulatory Compliance Controls'));
-check_row(_('Enable FMD Compliance:'), 'fmda_enabled', $_POST['fmda_enabled']);
-text_row_ex(_('FMD Company License:'), 'fmda_company_license', 30, 50);
-text_row_ex(_('FMD Authority Reference:'), 'fmda_authority_reference', 30, 50);
 require_once $path_to_root.'/inventory/includes/db/regulatory_compliance_db.inc';
 $sleeping_rules_note = \Notrinos\Inventory\ComplianceRules::sleepingNote($_POST);
 if ($sleeping_rules_note !== '')

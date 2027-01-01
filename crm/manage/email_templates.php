@@ -31,19 +31,28 @@ page(_($help_context = 'CRM Email Templates'));
 simple_page_mode(false);
 
 if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
+    $variables = get_post('variables_json');
+    if (is_string($variables))
+        $variables = htmlspecialchars_decode($variables, ENT_QUOTES);
+    else
+        $_POST['variables_json'] = '';
+
     if (empty(trim($_POST['name']))) {
         display_error(_('Template name cannot be empty.'));
         set_focus('name');
     } elseif (empty(trim($_POST['subject']))) {
         display_error(_('Subject cannot be empty.'));
         set_focus('subject');
+    } elseif (!crm_campaigns_entity::valid_template_variables($variables)) {
+        display_error(_('Enter valid JSON in Variables JSON or leave it blank.'));
+        set_focus('variables_json');
     } else {
         $template_data = array(
             'name' => $_POST['name'],
             'subject' => $_POST['subject'],
             'body_html' => $_POST['body_html'],
             'category' => $_POST['category'],
-            'variables_json' => $_POST['variables_json'],
+            'variables_json' => $variables,
         );
         if ($selected_id != '') {
             $template_data['active'] = check_value('active');
@@ -51,9 +60,10 @@ if ($Mode == 'ADD_ITEM' || $Mode == 'UPDATE_ITEM') {
                 display_notification(_('Email template has been updated.'));
             else
                 display_error(_('This template changed. Reopen it before saving.'));
-        } else {
-            crm_campaigns_entity::create_email_template($template_data);
+        } elseif (crm_campaigns_entity::create_email_template($template_data)) {
             display_notification(_('New email template has been added.'));
+        } else {
+            display_error(_('The email template could not be added.'));
         }
         $Mode = 'RESET';
     }
@@ -116,7 +126,11 @@ if ($selected_id != '') {
             $_POST['subject'] = $myrow['subject'];
             $_POST['body_html'] = $myrow['body_html'];
             $_POST['category'] = $myrow['category'];
-            $_POST['variables_json'] = $myrow['variables_json'];
+            $variables = (string)$myrow['variables_json'];
+            // Older templates stored the form's HTML entities instead of JSON text.
+            if (!crm_campaigns_entity::valid_template_variables($variables))
+                $variables = htmlspecialchars_decode($variables, ENT_QUOTES);
+            $_POST['variables_json'] = html_specials_encode($variables);
             $_POST['active'] = $myrow['active'];
         }
     }

@@ -183,39 +183,6 @@ if (isset($_POST['UnenrollLead']) && !$is_new) {
 }
 
 //--------------------------------------------------------------------------
-// Handle Email Schedule
-//--------------------------------------------------------------------------
-
-if (isset($_POST['AddEmail']) && !$is_new) {
-    $template_id = filter_var(get_post('email_template_id'), FILTER_VALIDATE_INT);
-    $send_day = \Notrinos\Core\UserAmount::whole(get_post('send_day'));
-
-    if ($template_id <= 0) {
-        display_error(_('Please select an email template.'));
-    } elseif ($send_day === false) {
-        display_error(_('Send day must be a non-negative whole number.'));
-    } elseif (begin_transaction() && crm_campaigns_entity::create_campaign_email($campaign_id, $template_id, $send_day)
-        && commit_transaction()) {
-        crm_forward_with_message($_SERVER['PHP_SELF'], 'CampaignID=' . $campaign_id . crm_sel_app_param(), _('Email added to schedule.'));
-    } else {
-        cancel_transaction();
-        display_error(_('Choose an active template that is not already scheduled for this day.'));
-    }
-}
-
-if (isset($_POST['DeleteEmail']) && !$is_new) {
-    $delete_email_id = (int)$_POST['DeleteEmail'];
-    if ($delete_email_id > 0) {
-        begin_transaction();
-        crm_campaigns_entity::remove_campaign_email($delete_email_id, $campaign_id);
-        commit_transaction();
-        crm_forward_with_message($_SERVER['PHP_SELF'], 'CampaignID=' . $campaign_id . crm_sel_app_param(), _('Email removed from schedule.'));
-    } else {
-        display_error(_('Invalid email schedule row selected for removal.'));
-    }
-}
-
-//--------------------------------------------------------------------------
 // Load data into POST
 //--------------------------------------------------------------------------
 
@@ -278,7 +245,7 @@ submit('Save', $is_new ? _('Create Campaign') : _('Update Campaign'), true, '', 
 echo "</center><br>";
 
 //--------------------------------------------------------------------------
-// Campaign Stats, Leads, Email Schedule (existing only)
+// Campaign Stats and Leads (existing only)
 //--------------------------------------------------------------------------
 
 if (!$is_new) {
@@ -329,37 +296,6 @@ if (!$is_new) {
 
     echo "<center>";
     submit('EnrollLead', _('Enroll Lead'), true);
-    echo "</center><br>";
-
-    // -- Email Schedule ------------------------------------------------------
-    display_heading(_('Email Schedule'));
-    start_table(TABLESTYLE, "width='95%'");
-    $th = array(_('Day'), _('Template'), _('Subject'), '');
-    table_header($th);
-
-    $emails = crm_campaigns_entity::campaign_emails($campaign_id);
-    $k = 0;
-    while ($row = db_fetch($emails)) {
-        alt_table_row_color($k);
-        label_cell(_('Day') . ' ' . (int)$row['day_offset']);
-        label_cell($row['template_name']);
-        label_cell($row['subject']);
-        echo '<td>';
-        echo "<button type='submit' name='DeleteEmail' value='" . (int)$row['id'] . "' class='ajaxsubmit'>"
-            . _('Remove') . "</button>";
-        echo '</td>';
-        end_row();
-    }
-    end_table(1);
-
-    // Add email to schedule
-    start_table(TABLESTYLE2);
-    crm_email_template_list_row(_('Email Template:'), 'email_template_id', null);
-    text_row(_('Send on Day:'), 'send_day', '0', 5, 5);
-    end_table(1);
-
-    echo "<center>";
-    submit('AddEmail', _('Add to Schedule'), true);
     echo "</center><br>";
 }
 

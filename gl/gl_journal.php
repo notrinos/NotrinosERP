@@ -87,11 +87,13 @@ elseif (isset($_GET['UpdatedID'])) {
 if (isset($_GET['NewJournal']))
 	create_cart(0,0);
 elseif (isset($_GET['ModifyGL'])) {
-	check_is_editable($_GET['trans_type'], $_GET['trans_no']);
-
 	if (!isset($_GET['trans_type']) || $_GET['trans_type']!= 0) {
 		display_error(_('You can edit directly only journal entries created via Journal Entry page.'));
 		hyperlink_params($path_to_root.'/gl/gl_journal.php', _('Entry &New Journal Entry'), 'NewJournal=Yes');
+		display_footer_exit();
+	}
+	if (!\Notrinos\Core\JournalCorrection::mayEdit($_GET['trans_no'])) {
+		display_error(_('You have no edit access to transactions created by other users.'));
 		display_footer_exit();
 	}
 	if (\Notrinos\Inventory\WarrantyProvisionRelease::isReleaseJournal($_GET['trans_no'])) {
@@ -320,7 +322,9 @@ if (isset($_POST['Process'])) {
 	else
 		$cart->tax_info = false;
 
-	// --- Approval workflow check (new entries only) ---
+	if (!$new && \Notrinos\Core\JournalCorrection::submitIfRequired($cart))
+		return;
+
 	if ($new) {
 		$draft_data = collect_items_cart_data($cart);
 		$amount = abs($cart->gl_items_total_debit());

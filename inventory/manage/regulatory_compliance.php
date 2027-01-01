@@ -161,7 +161,6 @@ if (isset($_POST['save_settings'])) {
 	save_regulatory_company_pref('dscsa_enabled', 'TINYINT', 1, check_value('dscsa_enabled') ? '1' : '0');
 	save_regulatory_company_pref('fsma204_enabled', 'TINYINT', 1, check_value('fsma204_enabled') ? '1' : '0');
 	save_regulatory_company_pref('udi_enabled', 'TINYINT', 1, check_value('udi_enabled') ? '1' : '0');
-	save_regulatory_company_pref('fmda_enabled', 'TINYINT', 1, check_value('fmda_enabled') ? '1' : '0');
 
 	save_regulatory_company_pref('dscsa_company_license', 'VARCHAR', 50, get_post('dscsa_company_license'));
 	save_regulatory_company_pref('dscsa_company_dea', 'VARCHAR', 20, get_post('dscsa_company_dea'));
@@ -170,8 +169,6 @@ if (isset($_POST['save_settings'])) {
 	save_regulatory_company_pref('udi_company_name', 'VARCHAR', 100, get_post('udi_company_name'));
 	save_regulatory_company_pref('udi_issuing_agency', 'VARCHAR', 10, get_post('udi_issuing_agency'));
 
-	save_regulatory_company_pref('fmda_company_license', 'VARCHAR', 50, get_post('fmda_company_license'));
-	save_regulatory_company_pref('fmda_authority_reference', 'VARCHAR', 50, get_post('fmda_authority_reference'));
 	display_notification(_('Regulatory compliance settings have been updated.'));
 	$active_tab = 'settings';
 }
@@ -480,7 +477,6 @@ if ($active_tab === 'settings') {
 	$dscsa_on = get_company_pref('dscsa_enabled');
 	$fsma_on = get_company_pref('fsma204_enabled');
 	$udi_on = get_company_pref('udi_enabled');
-	$fmda_on = get_company_pref('fmda_enabled');
 
 	start_form();
 	hidden('tab', 'settings');
@@ -542,10 +538,6 @@ if ($active_tab === 'settings') {
 	if (!$current_agency) $current_agency = 'GS1';
 	array_selector_row(_('Default Issuing Agency:'), 'udi_issuing_agency', $current_agency, $agencies);
 
-	table_section_title(_('FMD — Falsified Medicines Directive (EU Pharma)'));
-	check_row(_('Enable FMD Compliance:'), 'fmda_enabled', $fmda_on);
-	text_row(_('FMD License Number:'), 'fmda_company_license', get_company_pref('fmda_company_license'), 50, 50);
-	text_row(_('Authority Reference Number:'), 'fmda_authority_reference', get_company_pref('fmda_authority_reference'), 50, 50);
 
 	end_outer_table(1);
 	$sleeping_rules_note = ComplianceRules::sleepingNote(array(ComplianceRules::MAIN_SWITCH => $reg_enabled,

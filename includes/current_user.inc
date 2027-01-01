@@ -117,7 +117,7 @@ class current_user {
 					$this->access = $myrow['role_id'];
 					// store area codes available for current user role
 					$role = get_security_role($this->access);
-					if (!$role) 
+					if (!$role || !empty($role['inactive']))
 						return false;
 					$this->role_set = AreaCode::enabled($role['areas'], $role['sections']);
 				}

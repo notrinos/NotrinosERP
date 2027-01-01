@@ -136,14 +136,13 @@ function write_journal_entries(&$cart) {
 		}
 		$cart->reference = $ref;
 	}
+	$correction = $new ? '' : \Notrinos\Core\JournalCorrection::authorizeWrite($cart);
 	hook_db_prewrite($cart, ST_JOURNAL);
 
 	if (!$new) {
 		$msg = void_transaction($trans_type, $cart->order_id, Today(), _('Document reentered.'));
-		if ($msg) {
-			display_error($msg);
-			return false;
-		}
+		if ($msg)
+			throw new DimensionFinancialReferenceWriteException($msg);
 	}
 
 	$trans_id = $cart->order_id = get_next_trans_no($trans_type);
@@ -159,6 +158,8 @@ function write_journal_entries(&$cart) {
 	}
 	$total = $cart->gl_items_total_debit();
 
+	if (!$new && isset($cart->tax_info['tax_date']))
+		$cart->tax_info['correction_date'] = $cart->tax_info['tax_date'];
 	$cart->write_gl();
 
 	add_journal($trans_type, $trans_id, $total,	$date_ , $cart->currency, $ref, $cart->source_ref, $cart->rate, $cart->event_date, $cart->doc_date);
@@ -169,7 +170,7 @@ function write_journal_entries(&$cart) {
 	else
 		update_comments($trans_type, $trans_id, null, $memo_);
 
-	add_audit_trail($trans_type, $trans_id, $date_);
+	add_audit_trail($trans_type, $trans_id, $date_, $correction);
 
 	hook_db_postwrite($cart, ST_JOURNAL);
     if(isset($cart->reconciled_date)) {

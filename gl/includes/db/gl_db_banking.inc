@@ -444,6 +444,7 @@ function write_bank_transaction($trans_type, $trans_no, $from_account, $items, $
 
 	$aid = 0;
 	if ($trans_no) {
+		$correction = \Notrinos\Core\BankCorrection::authorizeWrite($args);
 		$old_trans = $trans_no;
 		$Refs->restore_last($trans_type, $trans_no);
 		$aid = has_attachment($trans_type, $trans_no);
@@ -548,7 +549,7 @@ function write_bank_transaction($trans_type, $trans_no, $from_account, $items, $
 	add_comments($trans_type, $trans_no, $date_, $memo_);
 
 	$Refs->save($trans_type, $trans_no, $ref);
-	add_audit_trail($trans_type, $trans_no, $date_);
+	add_audit_trail($trans_type, $trans_no, $date_, $correction ?? '');
 
 	// Repoint the original matches before void removes them. Invoice balances and allocation dates stay intact.
 	if ($old_trans && $trans_type == ST_BANKDEPOSIT

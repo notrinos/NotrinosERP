@@ -121,13 +121,14 @@ function session_registry_register_current_session()
 		(session_key_hash, user_id, role_id, auth_method, assurance_level,
 		 created_at, last_seen_at, idle_expires_at, absolute_expires_at,
 		 user_agent_hash)
-		VALUES (".db_escape(session_registry_hash($secret)).", ".(int)$user->user.",
+		SELECT ".db_escape(session_registry_hash($secret)).", ".(int)$user->user.",
 		".(int)$user->access.", ".db_escape($auth_method).", 1,
 		UTC_TIMESTAMP(), UTC_TIMESTAMP(),
 		DATE_ADD(UTC_TIMESTAMP(), INTERVAL ".$idle_lifetime." SECOND),
 		DATE_ADD(UTC_TIMESTAMP(), INTERVAL ".SESSION_REGISTRY_ABSOLUTE_LIFETIME." SECOND),
-		".db_escape(session_registry_user_agent_hash()).")";
-	if (!db_query($sql, 'Could not register authenticated session')) {
+		".db_escape(session_registry_user_agent_hash())."
+		FROM ".TB_PREF."security_roles WHERE id=".(int)$user->access." AND inactive=0";
+	if (!db_query($sql, 'Could not register authenticated session') || db_num_affected_rows() !== 1) {
 		session_log_security_event('denied_session_registry_write_failed');
 		return false;
 	}
@@ -270,6 +271,7 @@ function session_registry_validate_current_session()
 	$sql = "SELECT s.*, u.role_id AS current_role_id, u.inactive AS user_inactive
 		FROM ".TB_PREF."user_sessions s
 		JOIN ".TB_PREF."users u ON u.id=s.user_id
+		JOIN ".TB_PREF."security_roles r ON r.id=u.role_id AND r.inactive=0
 		WHERE s.id=".(int)$_SESSION['security_session_registry_id']."
 			AND s.user_id=".(int)$user->user;
 	$result = db_query($sql, 'Could not validate authenticated session');

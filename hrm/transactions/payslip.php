@@ -371,7 +371,7 @@ textarea_row(_('Comments:'), 'Comments', null, 50, 5);
 end_table();
 echo "</section>";
 
-display_note(_('Generate Payslip Details only shows the result. Process Payslip posts it to the general ledger at once, without payroll approval. Payslips that need approval and payment are prepared in Payroll Processing.'), 0, 1);
+display_note(_('Generate Payslip Details shows a preview. Process Payslip waits for approval if a rule requires it. Otherwise, it posts to the general ledger immediately. Payment Batch does not pay manual payslips. Ask Finance to record the payment.'), 0, 1);
 submit_center('Process', _('Process Payslip'), true, '', 'default');
 
 // var_dump($_SESSION['hrm_items']);

@@ -29,7 +29,7 @@ final class SetupRecords
 	{
 		require_once(__DIR__.'/../../includes/value_helpers.inc');
 		$names = array();
-		foreach (self::rows('SELECT u.id, u.login_id, u.real_name FROM '.TB_PREF.'users u LEFT JOIN '.TB_PREF.'hrm_ess_identity_links l ON l.user_id=u.id
+		foreach (self::rows('SELECT u.id, u.login_id, u.real_name FROM '.TB_PREF.'users u LEFT JOIN '.TB_PREF.'hrm_ess_identity_links l ON l.user_id=u.id AND l.active_link=1
 			WHERE u.inactive=0 AND l.link_id IS NULL AND u.id<>'.current_user_id_or_zero().' ORDER BY u.login_id', 'could not read user accounts') as $row)
 			$names[$row['id']] = $row['login_id'].' '.$row['real_name'];
 		return $names;
@@ -40,7 +40,7 @@ final class SetupRecords
 	{
 		$names = array();
 		foreach (self::rows('SELECT m.worker_id, m.employee_id FROM '.TB_PREF.'hrm_employee_worker_map m JOIN '.TB_PREF."hrm_workers w ON w.worker_id=m.worker_id AND w.worker_status='active'
-			LEFT JOIN ".TB_PREF.'hrm_ess_identity_links l ON l.worker_id=m.worker_id
+			LEFT JOIN ".TB_PREF.'hrm_ess_identity_links l ON l.worker_id=m.worker_id AND l.active_link=1
 			WHERE m.retired_at IS NULL AND l.link_id IS NULL ORDER BY m.employee_id', 'could not read employees without self service') as $row)
 			$names[$row['worker_id']] = EmployeeNames::withCode($row['employee_id']);
 		return $names;
@@ -49,17 +49,20 @@ final class SetupRecords
 	/**
 	 * Requests to link an account and an employee, the newest first.
 	 *
-	 * Each row has the state linked, taken (the account or the employee has another link now), inactive or waiting.
+	 * A closed request retains its original maker, checker, decision and reason.
 	 */
 	public static function accountLinkRequests()
 	{
 		return self::rows("SELECT r.request_id, r.user_id, r.requested_by, r.requested_at, u.login_id account, u.real_name, m.employee_id, maker.login_id maker, l.linked_at, checker.login_id checker,
-				CASE WHEN l.link_id IS NOT NULL THEN 'linked'
-					WHEN EXISTS (SELECT 1 FROM ".TB_PREF."hrm_ess_identity_links x WHERE x.user_id=r.user_id OR x.worker_id=r.worker_id) THEN 'taken'
+				r.closed_at, r.close_reason, closer.login_id closer,
+				CASE WHEN r.closed_at IS NOT NULL THEN IF(l.link_id IS NULL, 'refused', 'ended')
+					WHEN l.link_id IS NOT NULL THEN 'linked'
+					WHEN EXISTS (SELECT 1 FROM ".TB_PREF."hrm_ess_identity_links x WHERE x.active_link=1 AND (x.user_id=r.user_id OR x.worker_id=r.worker_id)) THEN 'taken'
 					WHEN u.inactive<>0 OR w.worker_status<>'active' OR m.employee_id IS NULL THEN 'inactive' ELSE 'waiting' END state
 			FROM ".TB_PREF."hrm_ess_identity_link_requests r JOIN ".TB_PREF."users u ON u.id=r.user_id JOIN ".TB_PREF."hrm_workers w ON w.worker_id=r.worker_id
 			LEFT JOIN ".TB_PREF."hrm_employee_worker_map m ON m.worker_id=r.worker_id AND m.retired_at IS NULL
 			LEFT JOIN ".TB_PREF."users maker ON maker.id=r.requested_by LEFT JOIN ".TB_PREF."hrm_ess_identity_links l ON l.request_id=r.request_id
+			LEFT JOIN ".TB_PREF."users closer ON closer.id=r.closed_by
 			LEFT JOIN ".TB_PREF."users checker ON checker.id=l.linked_by ORDER BY r.request_id DESC", 'could not read self-service account requests');
 	}
 

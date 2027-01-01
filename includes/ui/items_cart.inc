@@ -420,7 +420,7 @@ class items_cart {
 					continue;
 
 				$tax_nominal = $this->tax_info['rate'][$tax_id]/100*$net;
-				add_trans_tax_details($this->trans_type, $this->order_id, $tax_id, $this->tax_info['rate'][$tax_id], 0, $tax_nominal, $net, $this->rate, $this->tran_date, $this->source_ref, $reg);
+				add_trans_tax_details($this->trans_type, $this->order_id, $tax_id, $this->tax_info['rate'][$tax_id], 0, $tax_nominal, $net, $this->rate, $this->tax_info['correction_date'] ?? $this->tran_date, $this->source_ref, $reg);
 			}
 		}
 	}

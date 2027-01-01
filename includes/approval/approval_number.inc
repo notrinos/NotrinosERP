@@ -20,6 +20,7 @@
 ***********************************************************************/
 
 require_once __DIR__.'/../../src/Core/OrderChange.php';
+require_once __DIR__.'/../../src/Core/JournalCorrection.php';
 
 /** Reserve independently of a source row that already exists and may return for another decision. */
 function next_source_decision_number($type, $source_id)
@@ -62,6 +63,12 @@ function reserve_approval_trans_number($trans_type, $context = array())
 	// The change of an order keeps the number and the reference of the order.
 	if (isset($context[\Notrinos\Core\OrderChange::PART]))
 		return \Notrinos\Core\OrderChange::numbering($trans_type, $context[\Notrinos\Core\OrderChange::PART]);
+
+	if (isset($context['journal_correction']) && (int)$trans_type === ST_JOURNAL)
+		return \Notrinos\Core\JournalCorrection::numbering($context['journal_correction']);
+
+	if (isset($context['bank_correction']) && in_array((int)$trans_type, array(ST_BANKPAYMENT, ST_BANKDEPOSIT), true))
+		return \Notrinos\Core\BankCorrection::numbering((int)$trans_type, (int)$context['bank_correction']);
 
     $native_reference = null;
     if (defined('ST_SALESORDER') && (int)$trans_type === ST_SALESORDER && isset($context['native_sales_order_reference'])) {

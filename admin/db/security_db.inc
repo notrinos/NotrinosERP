@@ -38,6 +38,60 @@ function add_security_role($name, $description, $sections, $areas) {
 
 //--------------------------------------------------------------------------------------------------
 
+/** Whether this role can administer both accounts and access levels. */
+function security_role_is_administrator($areas, $sections) {
+	global $security_areas;
+	$enabled = \Notrinos\Security\AreaCode::enabled($areas, $sections);
+	return in_array($security_areas['SA_SECROLES'][0], $enabled)
+		&& in_array($security_areas['SA_USERS'][0], $enabled);
+}
+
+/** Lock the roles in a consistent order and preserve the last usable administrator. */
+function security_role_change_allowed($id, $inactive, $areas, $sections) {
+	$current = $_SESSION['wa_current_user'];
+	if ((int)$id === (int)$current->access
+		&& ($inactive || !in_array($GLOBALS['security_areas']['SA_SECROLES'][0], \Notrinos\Security\AreaCode::enabled($areas, $sections))))
+		return false;
+	$roles = db_query('SELECT id, areas, sections, inactive FROM '.TB_PREF.'security_roles ORDER BY id FOR UPDATE');
+	$found = $was_admin = $another_admin = false;
+	while ($role = db_fetch($roles)) {
+		$target = (int)$role['id'] === (int)$id;
+		$found = $found || $target;
+		if ($role['inactive'] || !security_role_is_administrator(explode(';', $role['areas']), explode(';', $role['sections'])))
+			continue;
+		if ($target)
+			$was_admin = true;
+		else {
+			$users = db_query('SELECT id FROM '.TB_PREF.'users WHERE inactive=0 AND role_id='.(int)$role['id'].' LIMIT 1 FOR UPDATE');
+			if (db_num_rows($users))
+				$another_admin = true;
+		}
+	}
+	return $found && (!$was_admin || $another_admin || (!$inactive && security_role_is_administrator($areas, $sections)));
+}
+
+/** Save status and rights together. A later reactivation must never revive an old session. */
+function save_security_role_access($id, $name, $description, $sections, $areas, $inactive) {
+	begin_transaction();
+	if (!security_role_change_allowed($id, $inactive, $areas, $sections)) {
+		cancel_transaction();
+		return false;
+	}
+	update_security_role($id, $name, $description, $sections, $areas);
+	db_query('UPDATE '.TB_PREF.'security_roles SET inactive='.(int)$inactive.' WHERE id='.(int)$id);
+	if ($inactive) {
+		$sql = "UPDATE ".TB_PREF."user_sessions SET revoked_at=UTC_TIMESTAMP(),
+			revocation_reason='role_inactive', revoked_by=".(int)$_SESSION['wa_current_user']->user."
+			WHERE role_id=".(int)$id." AND revoked_at IS NULL";
+		if (!db_query($sql, 'Could not end sessions for the inactive role')) {
+			cancel_transaction();
+			return false;
+		}
+	}
+	commit_transaction();
+	return true;
+}
+
 function update_security_role($id, $name, $description, $sections, $areas) {
 	$sql = "UPDATE ".TB_PREF."security_roles SET role=".db_escape($name).",description=".db_escape($description).",sections=".db_escape(implode(';', $sections)).",areas=".db_escape(implode(';', $areas))." WHERE id=".(int)$id;
 	db_query($sql, 'could not update role');

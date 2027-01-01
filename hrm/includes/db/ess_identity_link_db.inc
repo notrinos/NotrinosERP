@@ -75,7 +75,7 @@ function get_hrm_ess_identity_link_request($request_id, $for_update = false)
     $request_id = (int)$request_id;
     if ($request_id <= 0)
         return false;
-    $sql = 'SELECT request_id,user_id,worker_id,evidence_digest,request_nonce_hash,request_digest,requested_at,requested_by '
+    $sql = 'SELECT request_id,user_id,worker_id,evidence_digest,request_nonce_hash,request_digest,requested_at,requested_by,closed_at '
         .'FROM '.TB_PREF.'hrm_ess_identity_link_requests WHERE request_id='.$request_id;
     if ($for_update)
         $sql .= ' FOR UPDATE';
@@ -105,7 +105,7 @@ function get_hrm_ess_identity_link_for_request($request_id, $for_update = false)
 function hrm_ess_identity_link_pair_available($user_id, $worker_id)
 {
     $r = db_query('SELECT link_id,user_id,worker_id FROM '.TB_PREF.'hrm_ess_identity_links '
-        .'WHERE user_id='.(int)$user_id.' OR worker_id='.(int)$worker_id.' ORDER BY link_id FOR UPDATE',
+        .'WHERE active_link=1 AND (user_id='.(int)$user_id.' OR worker_id='.(int)$worker_id.') ORDER BY link_id FOR UPDATE',
         'could not lock ESS identity-link conflicts');
     if (!$r)
         return false;
@@ -140,7 +140,7 @@ function request_hrm_ess_identity_link($user_id, $worker_id, $evidence_digest, $
         cancel_transaction();
         return false;
     }
-    $r = db_query('SELECT request_id,user_id,worker_id,evidence_digest,request_nonce_hash,request_digest,requested_by '
+    $r = db_query('SELECT request_id,user_id,worker_id,evidence_digest,request_nonce_hash,request_digest,requested_by,closed_at '
         .'FROM '.TB_PREF.'hrm_ess_identity_link_requests WHERE request_digest='.db_escape($request_digest).' FOR UPDATE',
         'could not lock existing ESS identity-link request');
     if (!$r) {
@@ -149,7 +149,7 @@ function request_hrm_ess_identity_link($user_id, $worker_id, $evidence_digest, $
     }
     if (db_num_rows($r) === 1) {
         $row = db_fetch_assoc($r);
-        $ok = (int)$row['user_id'] === $user_id && (int)$row['worker_id'] === $worker_id
+        $ok = $row['closed_at'] === null && (int)$row['user_id'] === $user_id && (int)$row['worker_id'] === $worker_id
             && (int)$row['requested_by'] === $actor
             && hash_equals((string)$row['evidence_digest'], $evidence_digest)
             && hash_equals((string)$row['request_nonce_hash'], $nonce_hash)
@@ -205,7 +205,7 @@ function approve_hrm_ess_identity_link($request_id, $approval_digest)
 
     begin_transaction();
     $request = get_hrm_ess_identity_link_request($request_id, true);
-    if (!is_array($request) || (int)$request['requested_by'] <= 0
+    if (!is_array($request) || $request['closed_at'] !== null || (int)$request['requested_by'] <= 0
         || (int)$request['requested_by'] === $actor || (int)$request['user_id'] === $actor
         || !is_sha256_hex((string)$request['evidence_digest'])
         || !is_sha256_hex((string)$request['request_digest'])) {
@@ -264,4 +264,51 @@ function approve_hrm_ess_identity_link($request_id, $approval_digest)
     }
     commit_transaction();
     return $link_id;
+}
+
+/**
+ * Refuse an unlinked request or end its approved link. Check the expected
+ * state under the approval lock so a stale refusal cannot end a link.
+ */
+function close_hrm_ess_identity_link($request_id, $action, $reason)
+{
+    $actor = current_user_id_or_zero();
+    $request_id = (int)$request_id;
+    $reason = is_string($reason) ? trim($reason) : '';
+    if ($actor <= 0 || !hrm_ess_identity_link_user_can_approve() || !hrm_ess_identity_link_tables_ready()
+        || !in_array($action, array('refused', 'ended'), true) || $reason === '' || mb_strlen($reason) > 240)
+        return false;
+
+    begin_transaction();
+    $request = get_hrm_ess_identity_link_request($request_id, true);
+    if (!$request || $request['closed_at'] !== null || (int)$request['requested_by'] === $actor
+        || (int)$request['user_id'] === $actor) {
+        cancel_transaction();
+        return false;
+    }
+    $link = get_hrm_ess_identity_link_for_request($request_id, true);
+    if ($link === false || is_array($link) !== ($action === 'ended')) {
+        cancel_transaction();
+        return false;
+    }
+    if ($link && !db_query('UPDATE '.TB_PREF.'hrm_ess_identity_links SET active_link=NULL WHERE link_id='.(int)$link['link_id'],
+        'could not end self-service access')) {
+        cancel_transaction();
+        return false;
+    }
+    $ok = db_query('UPDATE '.TB_PREF.'hrm_ess_identity_link_requests SET closed_at=UTC_TIMESTAMP(),closed_by='.$actor
+        .',close_reason='.db_escape($reason).' WHERE request_id='.$request_id, 'could not record self-service decision');
+    if (!$ok || append_domain_audit_event(array(
+        'company_id'=>(int)user_company(), 'legal_entity_id'=>0,
+        'entity_type'=>'hrm_ess_identity_link_request', 'entity_key'=>array('request_id'=>$request_id),
+        'action'=>'hrm.ess.identity_link.'.$action, 'reason_code'=>'identity_link_'.$action,
+        'before'=>array('link_id'=>$link ? (int)$link['link_id'] : null),
+        'after'=>array('state'=>$action,'checker_actor_id'=>$actor),
+        'restricted_diff'=>array('reason_digest'=>hash('sha256', $reason))
+    )) === false) {
+        cancel_transaction();
+        return false;
+    }
+    commit_transaction();
+    return true;
 }

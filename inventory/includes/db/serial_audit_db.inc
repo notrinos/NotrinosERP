@@ -102,35 +102,37 @@ function get_serial_lifecycle_events($serial_id) {
 	}
 
 	// 3. Warranty claims
-	$sql = "SELECT wc.id, wc.reference, wc.claim_date, wc.status,
-			wc.issue_type, wc.issue_description, wc.resolution_description,
-			wc.resolution_date, wc.repair_cost,
-			dm.name AS customer_name,
-			u.real_name AS user_name
-		FROM " . TB_PREF . "warranty_claims wc
-		LEFT JOIN " . TB_PREF . "debtors_master dm ON wc.customer_id = dm.debtor_no
-		LEFT JOIN " . TB_PREF . "users u ON wc.created_by = u.id
-		WHERE wc.serial_id = ".(int)$serial_id."
-		ORDER BY wc.claim_date DESC";
-	$result = db_query($sql, 'could not get warranty events for lifecycle');
-	while ($row = db_fetch($result)) {
-		$events[] = array(
-			'event_type'   => 'warranty_claim',
-			'event_date'   => $row['claim_date'],
-			'event_time'   => null,
-			'trans_type'   => 0,
-			'trans_no'     => $row['id'],
-			'reference'    => $row['reference'],
-			'from_loc'     => null,
-			'to_loc'       => null,
-			'from_status'  => null,
-			'to_status'    => $row['status'],
-			'notes'        => $row['issue_description'],
-			'user_name'    => $row['user_name'],
-			'detail'       => sprintf(_('Warranty Claim %s: %s — %s (Customer: %s)'),
-				$row['reference'], ucfirst($row['issue_type']), ucfirst($row['status']),
-				$row['customer_name'] ? $row['customer_name'] : _('N/A')),
-		);
+	if (user_check_access('SA_WARRANTY')) {
+		$sql = "SELECT wc.id, wc.reference, wc.claim_date, wc.status,
+				wc.issue_type, wc.issue_description, wc.resolution_description,
+				wc.resolution_date, wc.repair_cost,
+				dm.name AS customer_name,
+				u.real_name AS user_name
+			FROM " . TB_PREF . "warranty_claims wc
+			LEFT JOIN " . TB_PREF . "debtors_master dm ON wc.customer_id = dm.debtor_no
+			LEFT JOIN " . TB_PREF . "users u ON wc.created_by = u.id
+			WHERE wc.serial_id = ".(int)$serial_id."
+			ORDER BY wc.claim_date DESC";
+		$result = db_query($sql, 'could not get warranty events for lifecycle');
+		while ($row = db_fetch($result)) {
+			$events[] = array(
+				'event_type'   => 'warranty_claim',
+				'event_date'   => $row['claim_date'],
+				'event_time'   => null,
+				'trans_type'   => 0,
+				'trans_no'     => $row['id'],
+				'reference'    => $row['reference'],
+				'from_loc'     => null,
+				'to_loc'       => null,
+				'from_status'  => null,
+				'to_status'    => $row['status'],
+				'notes'        => $row['issue_description'],
+				'user_name'    => $row['user_name'],
+				'detail'       => sprintf(_('Warranty Claim %s: %s — %s (Customer: %s)'),
+					$row['reference'], ucfirst($row['issue_type']), ucfirst($row['status']),
+					$row['customer_name'] ? $row['customer_name'] : _('N/A')),
+			);
+		}
 	}
 
 	// 4. Recall items
@@ -492,7 +494,6 @@ function get_serial_lifecycle_summary($serial_id) {
 	$summary = array(
 		'total_movements' => 0,
 		'total_inspections' => 0,
-		'total_warranty_claims' => 0,
 		'total_recalls' => 0,
 		'first_event_date' => null,
 		'last_event_date' => null,
@@ -510,9 +511,11 @@ function get_serial_lifecycle_summary($serial_id) {
 	$row = db_fetch(db_query($sql, 'count serial QC'));
 	$summary['total_inspections'] = (int)$row['cnt'];
 
-	$sql = "SELECT COUNT(*) AS cnt FROM " . TB_PREF . "warranty_claims WHERE serial_id = ".(int)$serial_id;
-	$row = db_fetch(db_query($sql, 'count serial warranty'));
-	$summary['total_warranty_claims'] = (int)$row['cnt'];
+	if (user_check_access('SA_WARRANTY')) {
+		$sql = "SELECT COUNT(*) AS cnt FROM " . TB_PREF . "warranty_claims WHERE serial_id = ".(int)$serial_id;
+		$row = db_fetch(db_query($sql, 'count serial warranty'));
+		$summary['total_warranty_claims'] = (int)$row['cnt'];
+	}
 
 	$sql = "SELECT COUNT(*) AS cnt FROM " . TB_PREF . "recall_items WHERE serial_id = ".(int)$serial_id;
 	$row = db_fetch(db_query($sql, 'count serial recalls'));

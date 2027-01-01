@@ -15,7 +15,7 @@ function get_hrm_ess_current_self_scope()
         return false;
     $sql = 'SELECT l.link_id,l.user_id,l.worker_id,w.person_id,m.mapping_id,m.employee_number,m.employee_id '
         .'FROM '.TB_PREF.'hrm_ess_identity_links l '
-        .'INNER JOIN '.TB_PREF.'users u ON u.id=l.user_id AND u.inactive=0 '
+        .'INNER JOIN '.TB_PREF.'users u ON u.id=l.user_id AND u.inactive=0 AND l.active_link=1 '
         .'INNER JOIN '.TB_PREF."hrm_workers w ON w.worker_id=l.worker_id AND w.worker_status='active' "
         .'INNER JOIN '.TB_PREF.'hrm_employee_worker_map m ON m.worker_id=l.worker_id AND m.retired_at IS NULL '
         .'WHERE l.user_id='.$actor.' ORDER BY l.link_id';

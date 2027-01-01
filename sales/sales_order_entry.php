@@ -610,10 +610,10 @@ function can_process() {
 	return true;
 }
 
-/** Whether a new quotation, direct delivery or direct invoice goes through the approval check. Point of sale and asset sales post at once. */
+/** Whether a new quotation, direct delivery or direct invoice goes through the approval check. Asset sales follow the invoice rule. Point of sale posts at once. */
 function direct_document_can_wait($cart) {
 	return !$cart->trans_no && ($cart->trans_type == ST_CUSTDELIVERY || $cart->trans_type == ST_SALESQUOTE
-		|| ($cart->trans_type == ST_SALESINVOICE && !$cart->point_of_sale && !$cart->fixed_asset));
+		|| ($cart->trans_type == ST_SALESINVOICE && !$cart->point_of_sale));
 }
 
 /** Check lots, serial numbers and expired stock before a document waits for approval, because it is posted without this form. */

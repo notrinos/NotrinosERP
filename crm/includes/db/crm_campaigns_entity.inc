@@ -195,6 +195,21 @@ class crm_campaigns_entity extends Entity {
 		return db_fetch(db_query($sql, "Could not get email template"));
 	}
 
+	/** Accept an empty field or valid JSON, including the literal null. */
+	public static function valid_template_variables($text) {
+		if (!is_string($text))
+			return false;
+		if (trim($text, " \t\r\n") === '')
+			return true;
+		json_decode($text);
+		return json_last_error() === JSON_ERROR_NONE;
+	}
+
+	/** Store the original JSON text without HTML encoding or reformatting. */
+	private static function quote_template_variables($text) {
+		return trim($text) === '' ? "''" : db_escape_json($text);
+	}
+
 	/**
 	 * Add an email template.
 	 *
@@ -202,15 +217,17 @@ class crm_campaigns_entity extends Entity {
 	 * @return int|false
 	 */
 	public static function create_email_template($data) {
+		$variables = $data['variables_json'] ?? '';
+		if (!self::valid_template_variables($variables))
+			return false;
 		$sql = "INSERT INTO " . TB_PREF . "crm_email_templates
 				(name, subject, body_html, category, variables_json) VALUES ("
 			. db_escape($data['name']) . ", "
 			. db_escape($data['subject']) . ", "
 			. db_escape($data['body_html']) . ", "
 			. db_escape(@$data['category']) . ", "
-			. db_escape(@$data['variables_json']) . ")";
-		db_query($sql, "Could not add email template");
-		return db_insert_id();
+			. self::quote_template_variables($variables) . ")";
+		return db_query($sql, "Could not add email template") ? db_insert_id() : false;
 	}
 
 	/** Compare the complete stored template, including retirement and campaign copy. */
@@ -233,6 +250,8 @@ class crm_campaigns_entity extends Entity {
 	 * @return bool
 	 */
 	public static function modify_email_template($id, $data, $revision) {
+		if (!self::valid_template_variables($data['variables_json'] ?? null))
+			return false;
 		if (!begin_transaction() || !self::lock_template($id, $revision)) {
 			cancel_transaction();
 			return false;
@@ -242,7 +261,7 @@ class crm_campaigns_entity extends Entity {
 			. "subject = " . db_escape($data['subject']) . ", "
 			. "body_html = " . db_escape($data['body_html']) . ", "
 			. "category = " . db_escape($data['category']) . ", "
-			. "variables_json = " . db_escape($data['variables_json']) . ", "
+			. "variables_json = " . self::quote_template_variables($data['variables_json']) . ", "
 			. "active = " . db_escape($data['active'])
 			. " WHERE id = " . db_escape($id);
 		if (db_query($sql, "Could not update email template") && commit_transaction())

@@ -122,7 +122,8 @@ if ($serial_id > 0) {
 
 		display_lifecycle_stat_card(_('Movements'), $summary['total_movements'], '#337ab7');
 		display_lifecycle_stat_card(_('QC Inspections'), $summary['total_inspections'], '#5bc0de');
-		display_lifecycle_stat_card(_('Warranty Claims'), $summary['total_warranty_claims'], '#f0ad4e');
+		if (isset($summary['total_warranty_claims']))
+			display_lifecycle_stat_card(_('Warranty Claims'), $summary['total_warranty_claims'], '#f0ad4e');
 		display_lifecycle_stat_card(_('Recalls'), $summary['total_recalls'], '#d9534f');
 		display_lifecycle_stat_card(_('Days in Service'), $summary['days_in_service'], '#5cb85c');
 

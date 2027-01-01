@@ -53,11 +53,9 @@ else if(isset($_GET['NewDeposit'])) {
 }
 else if(isset($_GET['ModifyPayment'])) {
 	$_SESSION['page_title'] = _($help_context = 'Modify Bank Account Entry').' #'.$_GET['trans_no'];
-	create_cart(ST_BANKPAYMENT, $_GET['trans_no']);
 }
 else if(isset($_GET['ModifyDeposit'])) {
 	$_SESSION['page_title'] = _($help_context = 'Modify Bank Deposit Entry').' #'.$_GET['trans_no'];
-	create_cart(ST_BANKDEPOSIT, $_GET['trans_no']);
 }
 page($_SESSION['page_title'], false, false, '', $js);
 
@@ -65,8 +63,16 @@ page($_SESSION['page_title'], false, false, '', $js);
 
 check_db_has_bank_accounts(_('There are no bank accounts defined in the system.'));
 
-if (isset($_GET['ModifyDeposit']) || isset($_GET['ModifyPayment']))
-	check_is_editable($_SESSION['pay_items']->trans_type, $_SESSION['pay_items']->order_id);
+if (isset($_GET['ModifyDeposit']) || isset($_GET['ModifyPayment'])) {
+	$type = isset($_GET['ModifyPayment']) ? ST_BANKPAYMENT : ST_BANKDEPOSIT;
+	$number = (int)$_GET['trans_no'];
+	if (!\Notrinos\Core\BankCorrection::mayEdit($type, $number)) {
+		display_error(_('You have no edit access to transactions created by other users.'));
+		display_footer_exit();
+	}
+	check_is_closed($type, $number);
+	create_cart($type, $number);
+}
 
 //-----------------------------------------------------------------------------------------------
 
@@ -295,18 +301,19 @@ if (isset($_POST['Process']) && !check_trans()) {
 	$new = $_SESSION['pay_items']->order_id == 0;
 	$trans_type = $_SESSION['pay_items']->trans_type;
 
-	// --- Approval workflow check (new entries only) ---
+	// Use the submitted header for both new entries and corrections.
+	$draft_data = collect_items_cart_data($_SESSION['pay_items']);
+	$draft_data['tran_date']        = $_POST['date_'];
+	$draft_data['reference']        = $_POST['ref'];
+	$draft_data['memo_']            = $_POST['memo_'];
+	$draft_data['bank_account']     = $_POST['bank_account'];
+	$draft_data['pay_type']         = $_POST['PayType'];
+	$draft_data['person_id']        = $_POST['person_id'];
+	$draft_data['person_detail_id'] = get_post('PersonDetailID');
+	$draft_data['settled_amount']   = input_num('settled_amount', null);
+	if (!$new && \Notrinos\Core\BankCorrection::submitIfRequired($draft_data, input_num('_ex_rate')))
+		return;
 	if ($new) {
-		$draft_data = collect_items_cart_data($_SESSION['pay_items']);
-		// The form keeps these three, the list of items only had them when the page was opened.
-		$draft_data['tran_date']        = $_POST['date_'];
-		$draft_data['reference']        = $_POST['ref'];
-		$draft_data['memo_']            = $_POST['memo_'];
-		$draft_data['bank_account']     = $_POST['bank_account'];
-		$draft_data['pay_type']         = $_POST['PayType'];
-		$draft_data['person_id']        = $_POST['person_id'];
-		$draft_data['person_detail_id'] = get_post('PersonDetailID');
-		$draft_data['settled_amount']   = input_num('settled_amount', null);
 		// Deposits carry credits, which the journal debit total omits.
 		approval_registrations_load();
 		$amount = $trans_type == ST_BANKDEPOSIT

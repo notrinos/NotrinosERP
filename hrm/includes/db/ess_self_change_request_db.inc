@@ -133,7 +133,7 @@ function hrm_ess_self_change_link_matches($user_id, $worker_id)
 {
     $result = db_query('SELECT l.link_id,l.user_id,l.worker_id,w.worker_status,m.mapping_id,m.employee_number,m.employee_id,m.retired_at '
         .'FROM '.TB_PREF.'hrm_ess_identity_links l '
-        .'INNER JOIN '.TB_PREF.'users u ON u.id=l.user_id AND u.inactive=0 '
+        .'INNER JOIN '.TB_PREF.'users u ON u.id=l.user_id AND u.inactive=0 AND l.active_link=1 '
         .'INNER JOIN '.TB_PREF.'hrm_workers w ON w.worker_id=l.worker_id '
         .'INNER JOIN '.TB_PREF.'hrm_employee_worker_map m ON m.worker_id=l.worker_id AND m.retired_at IS NULL '
         .'WHERE l.user_id='.(int)$user_id.' AND l.worker_id='.(int)$worker_id.' FOR UPDATE',

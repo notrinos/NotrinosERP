@@ -63,8 +63,18 @@ if (isset($_POST['request_link']) && $can_request) {
 	}
 }
 
+$refuse = find_submit('RefuseLink');
+$end = find_submit('EndLink');
 $approved = find_submit('Approve');
-if ($approved > 0 && $can_approve) {
+if (($refuse > 0 || $end > 0) && $can_approve) {
+	$id = max($refuse, $end);
+	if (!close_hrm_ess_identity_link($id, $refuse > 0 ? 'refused' : 'ended', get_post('reason'.$id)))
+		display_error(_('Enter a reason and check that the request or link is still open. Only an independent reviewer can close it.'));
+	else
+		display_notification($refuse > 0 ? _('The request was refused.') : _('Self-service access through this link has ended.'));
+	$Ajax->activate('_page_body');
+}
+elseif ($approved > 0 && $can_approve) {
 	$request = current(array_filter(SetupRecords::accountLinkRequests(), function ($request) use ($approved) { return (int)$request['request_id'] === $approved; }));
 	if (!$request || $request['state'] !== 'waiting')
 		display_error(_('This request does not wait any more.'));
@@ -83,10 +93,10 @@ if ($approved > 0 && $can_approve) {
 
 start_form();
 
-$states = array('linked' => _('Linked'), 'taken' => _('Not possible: the account or the employee has another link'), 'inactive' => _('Not possible: the account or the employee is inactive'),
+$states = array('refused' => _('Refused'), 'ended' => _('Ended'), 'linked' => _('Linked'), 'taken' => _('Not possible: the account or the employee has another link'), 'inactive' => _('Not possible: the account or the employee is inactive'),
 	'waiting' => _('Waiting for approval'));
 start_table(TABLESTYLE, "width='90%'");
-table_header(array(_('User account'), _('Employee'), _('Requested by'), _('Requested on'), _('Approved by'), _('Status'), ''));
+table_header(array(_('User account'), _('Employee'), _('Requested by'), _('Requested on'), _('Approved by'), _('Status'), '', _('Reason for refusal or ending access'), ''));
 $k = 0;
 foreach (SetupRecords::accountLinkRequests() as $request) {
 	alt_table_row_color($k);
@@ -96,10 +106,24 @@ foreach (SetupRecords::accountLinkRequests() as $request) {
 	label_cell(sql2date(substr($request['requested_at'], 0, 10)));
 	label_cell(WaitingDocument::text($request['checker']));
 	label_cell($states[$request['state']]);
-	if ($request['state'] === 'waiting' && $can_approve && !in_array(current_user_id_or_zero(), array((int)$request['requested_by'], (int)$request['user_id']), true))
+	$independent = $can_approve && !in_array(current_user_id_or_zero(), array((int)$request['requested_by'], (int)$request['user_id']), true);
+	if ($request['state'] === 'waiting' && $independent)
 		submit_cells('Approve'.$request['request_id'], _('Approve'), '', _('Link this account and this employee'), true);
 	else
 		label_cell('');
+	if ($request['closed_at'] !== null) {
+		label_cell(WaitingDocument::text($request['close_reason']));
+		label_cell(WaitingDocument::text($request['closer'].' '.$request['closed_at'].' UTC'));
+	}
+	elseif ($independent) {
+		$linked = $request['state'] === 'linked';
+		text_cells(null, 'reason'.$request['request_id'], '', 24, 240, _('Reason'));
+		submit_cells(($linked ? 'EndLink' : 'RefuseLink').$request['request_id'], $linked ? _('End link') : _('Refuse'), '', false, true);
+	}
+	else {
+		label_cell('');
+		label_cell('');
+	}
 	end_row();
 }
 end_table(1);
@@ -113,7 +137,7 @@ if ($can_request) {
 	array_selector_row(_('Employee:'), 'worker', null, array('' => _('Select the employee')) + $employees);
 	text_row(_('Evidence:'), 'evidence', null, 50, 160, null, '', _('For example the number of the signed form'));
 	end_table(1);
-	display_note(_('A link cannot be changed or removed later. Check that the account belongs to this person. The evidence is not stored, only a check value of it, so keep the form.'), 0, 1);
+	display_note(_('Check that the account belongs to this person. An independent reviewer can refuse a request or end an existing link with a reason. To change accounts, end the old link and request a new one. Keep the evidence because only its check value is saved.'), 0, 1);
 	submit_center('request_link', _('Send for Approval'), true, false, 'default');
 }
 

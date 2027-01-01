@@ -44,6 +44,13 @@ function approval_check_before_save($trans_type, $draft_data, $amount = 0, $cont
 	if (!$approval->isApprovalRequired($trans_type, $amount))
 		return false;
 
+	return approval_submit_for_review($trans_type, $draft_data, $amount, $context);
+}
+
+/** Submit after the caller has established the applicable rule, including mandatory corrections. */
+function approval_submit_for_review($trans_type, $draft_data, $amount, $context)
+{
+	$approval = get_approval_workflow_service();
 	$mark = empty($context['once']) ? '' : hash('sha256', $trans_type.json_encode(is_array($context['once']) ? $context['once'] : $draft_data));
 	$cart_name = $context['cart'] ?? '';
 	unset($context['once'], $context['cart']);
