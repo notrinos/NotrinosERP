@@ -577,6 +577,35 @@ function purchasing_classification_ensure_draft_identity($cart)
 	return $key;
 }
 
+/** Resolve the same header for conversion review and for the eventual draft capture. */
+function purchasing_classification_resolve_cart_header($cart, $header_source, $header_snapshot)
+{
+	$header = purchasing_classification_resolve_entry($cart, null, -1, false,
+		$header_source, $header_snapshot, false, array('state' => 'none'), 'purchasing');
+	if (!$header['ok'])
+		throw new DimensionFinancialReferenceWriteException(implode(' ', $header['errors']));
+	return $header;
+}
+
+/** Include inherited values in the reviewed cart without turning defaults into explicit selections. */
+function purchasing_classification_prepare_conversion_header($cart)
+{
+	if (!purchasing_classification_schema_ready())
+		return;
+	$source = purchasing_classification_native_header_source($cart);
+	$snapshot = $source === false ? array('state' => 'none')
+		: purchasing_classification_source_snapshot($source);
+	$header = purchasing_classification_resolve_cart_header($cart, $source, $snapshot);
+	foreach (array(1 => 'dimension', 2 => 'dimension2') as $axis => $field) {
+		$value = (int)$header['axes'][$axis]['value'];
+		if ($cart->$field === $value)
+			continue;
+		if (!isset($cart->classification_intents[$axis]) && $snapshot['state'] !== 'available')
+			$cart->classification_intents[$axis] = purchasing_classification_header_intent($cart, $axis, true)['intent'];
+		$cart->$field = $value;
+	}
+}
+
 /**
  * Capture a new draft source, or a current edited final source, for a purchase order cart.
  *
@@ -600,10 +629,7 @@ function purchasing_classification_capture_cart($cart, $document_key = null, $fi
 	$header_source = purchasing_classification_native_header_source($cart);
 	$header_snapshot = $header_source === false ? array('state' => 'none')
 		: purchasing_classification_source_snapshot($header_source);
-	$header = purchasing_classification_resolve_entry($cart, null, -1, false,
-		$header_source, $header_snapshot, false, array('state' => 'none'), 'purchasing');
-	if (!$header['ok'])
-		throw new DimensionFinancialReferenceWriteException(implode(' ', $header['errors']));
+	$header = purchasing_classification_resolve_cart_header($cart, $header_source, $header_snapshot);
 	$cart->dimension = (int)$header['axes'][1]['value'];
 	$cart->dimension2 = (int)$header['axes'][2]['value'];
 	$header_capture = purchasing_classification_persist_revision(ST_PURCHORDER,
@@ -1371,6 +1397,7 @@ function purchasing_classification_apply_conversion($cart, $trans_type, $documen
 {
 	if (!purchasing_classification_apply_header_source($cart, $trans_type, $document_no))
 		return false;
+	purchasing_classification_prepare_conversion_header($cart);
 	foreach ((array)$line_map as $source_line_id => $line_index) {
 		if (!isset($cart->line_items[$line_index]) || !is_object($cart->line_items[$line_index]))
 			continue;

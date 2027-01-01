@@ -588,6 +588,8 @@ function prepare_material_request_purchase_order($request_id, $supplier_id, $ord
 	$cart->Comments = sprintf(_('Created from Material Request %s'), format_material_request_no($mr['request_no']));
 	get_supplier_details_to_order($cart, (int)$supplier_id, true);
 	$cart->dimension = $cart->dimension2 = 0;
+	if (function_exists('purchasing_classification_prepare_conversion_header'))
+		purchasing_classification_prepare_conversion_header($cart);
 	$cart->reference = 'auto';
 	$line_query = 'SELECT line.*, item.description AS item_description, item.units AS item_units,
 		item.editable AS item_editable, item.tax_type_id AS item_tax_type, tax.name AS item_tax_name,

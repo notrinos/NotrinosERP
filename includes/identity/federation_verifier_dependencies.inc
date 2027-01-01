@@ -12,7 +12,7 @@
 if (!defined('FEDERATION_VERIFIER_DEPLOYMENT_MIN_PHP'))
     define('FEDERATION_VERIFIER_DEPLOYMENT_MIN_PHP', '7.3.0');
 if (!defined('FEDERATION_VERIFIER_DEPLOYMENT_MAX_PHP'))
-    define('FEDERATION_VERIFIER_DEPLOYMENT_MAX_PHP', '8.5.0');
+    define('FEDERATION_VERIFIER_DEPLOYMENT_MAX_PHP', '8.7.0');
 if (!defined('FEDERATION_VERIFIER_DEPLOYMENT_OIDC_VERSION'))
     define('FEDERATION_VERIFIER_DEPLOYMENT_OIDC_VERSION', '1.0.2');
 if (!defined('FEDERATION_VERIFIER_DEPLOYMENT_SAML_VERSION'))
@@ -62,7 +62,7 @@ function federation_verifier_dependency_manifest_status($root)
     if (!is_array($decoded) || !isset($decoded['require']) || !is_array($decoded['require']))
         return array('valid'=>false, 'reason'=>'deployment_manifest_invalid');
     $required = $decoded['require'];
-    if (!isset($required['php']) || $required['php'] !== '>=7.3 <8.5')
+    if (!isset($required['php']) || $required['php'] !== '>=7.3 <8.7')
         return array('valid'=>false, 'reason'=>'deployment_php_boundary_changed');
     foreach ($policy['extensions'] as $extension) {
         $key = 'ext-'.$extension;
