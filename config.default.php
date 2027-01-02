@@ -14,6 +14,9 @@
 #   User configuration variables
 ########################################
 
+// Set true only in config.php after verifying both CVE-2026-109618 and CVE-2026-109619 fixes with your PHP vendor.
+$php_distribution_patched = false;
+
 /*  
     Show debug messages returned from an error on the page.
     Debugging info level also determined by settings in PHP.ini

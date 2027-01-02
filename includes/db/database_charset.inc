@@ -109,11 +109,46 @@ function db_utf8mb4_alter_statement($table, $entry, $create_table)
 }
 
 /**
+ * Foreign keys of one company whose own or referenced text column is about to change.
+ *
+ * Newer MariaDB servers (seen on 11.3 and 13.1) refuse to change such a column while the key exists, also with foreign
+ * key checks off. MariaDB 10.5 allows it.
+ *
+ * @param string $prefix Company table prefix, for example 0_.
+ * @param array $tables Result of db_tables_needing_utf8mb4().
+ * @return array|false Rows with table, name and definition (from SHOW CREATE TABLE), or false when one cannot be read.
+ */
+function db_text_foreign_keys($prefix, $tables)
+{
+	$like = str_replace(array('\\', '_', '%'), array('\\\\', '\\_', '\\%'), $prefix).'%';
+	$result = db_query_params('SELECT TABLE_NAME, CONSTRAINT_NAME, COLUMN_NAME, REFERENCED_TABLE_NAME, REFERENCED_COLUMN_NAME
+		FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = DATABASE() AND REFERENCED_TABLE_SCHEMA = DATABASE()
+		AND TABLE_NAME LIKE ? ORDER BY TABLE_NAME, CONSTRAINT_NAME, ORDINAL_POSITION', array($like), 'could not read the foreign keys');
+	if (!$result)
+		return false;
+	$keys = array();
+	while ($row = db_fetch_assoc($result))
+		if (isset($tables[$row['TABLE_NAME']]['columns'][$row['COLUMN_NAME']])
+			|| isset($tables[$row['REFERENCED_TABLE_NAME']]['columns'][$row['REFERENCED_COLUMN_NAME']]))
+			$keys[$row['TABLE_NAME'].'.'.$row['CONSTRAINT_NAME']] = array('table' => $row['TABLE_NAME'], 'name' => $row['CONSTRAINT_NAME']);
+	foreach ($keys as $id => $key) {
+		$result = db_query('SHOW CREATE TABLE `'.str_replace('`', '``', $key['table']).'`', 'could not read the table '.$key['table']);
+		$row = $result ? db_fetch_row($result) : false;
+		$quoted = preg_quote('`'.str_replace('`', '``', $key['name']).'`', '/');
+		if (!$row || !preg_match('/^\s*(CONSTRAINT '.$quoted.' FOREIGN KEY .+?),?$/m', $row[1], $matches))
+			return false;
+		$keys[$id]['definition'] = $matches[1];
+	}
+	return array_values($keys);
+}
+
+/**
  * Convert every utf8 (3-byte) table and text column of one company prefix to utf8mb4, and give every one that is not
  * binary the company collation (db_company_text_collation()).
  *
  * The database default for new tables moves to the company collation too. Foreign key checks are off while the tables change,
- * because both sides of a foreign key change in the same run. Running it again on a converted database changes nothing.
+ * because both sides of a foreign key change in the same run. Foreign keys on a changing text column are removed first and
+ * added again with the same rules after the conversion. Running it again on a converted database changes nothing.
  *
  * @param string $prefix Company table prefix, for example 0_.
  * @return array array(converted table count, list of tables that could not be converted with the reason).
@@ -122,6 +157,7 @@ function db_convert_tables_to_utf8mb4($prefix)
 {
 	$converted = 0;
 	$failed = array();
+	$removed = array();
 	db_query('SET FOREIGN_KEY_CHECKS = 0', 'could not pause foreign key checks');
 	try {
 		$result = db_query('SELECT DEFAULT_COLLATION_NAME FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = DATABASE()',
@@ -130,7 +166,17 @@ function db_convert_tables_to_utf8mb4($prefix)
 		if ($row && $row[0] !== db_company_text_collation()
 			&& !db_query('ALTER DATABASE CHARACTER SET utf8mb4 COLLATE '.db_company_text_collation()))
 			$failed['(database default)'] = 'server error '.db_error_no();
-		foreach (db_tables_needing_utf8mb4($prefix) as $table => $entry) {
+		$tables = db_tables_needing_utf8mb4($prefix);
+		$foreign_keys = db_text_foreign_keys($prefix, $tables);
+		if ($foreign_keys === false)
+			return array(0, $failed + array('(foreign keys)' => 'definition not understood'));
+		foreach ($foreign_keys as $key) {
+			if (db_query('ALTER TABLE `'.str_replace('`', '``', $key['table']).'` DROP FOREIGN KEY `'.str_replace('`', '``', $key['name']).'`'))
+				$removed[] = $key;
+			else
+				$failed[$key['table'].'.'.$key['name']] = 'server error '.db_error_no();
+		}
+		foreach ($tables as $table => $entry) {
 			$result = db_query('SHOW CREATE TABLE `'.str_replace('`', '``', $table).'`', 'could not read the table '.$table);
 			$row = $result ? db_fetch_row($result) : false;
 			$statement = $row ? db_utf8mb4_alter_statement($table, $entry, $row[1]) : false;
@@ -145,6 +191,13 @@ function db_convert_tables_to_utf8mb4($prefix)
 		}
 	} finally {
 		db_query('SET FOREIGN_KEY_CHECKS = 1', 'could not restore foreign key checks');
+		// Checks are on, so the server verifies the rows again. COPY keeps the RESTRICT rules on MariaDB.
+		$result = $removed ? db_query('SELECT VERSION()', 'could not read the server version') : false;
+		$row = $result ? db_fetch_row($result) : false;
+		$algorithm = $row && stripos($row[0], 'MariaDB') !== false ? ', ALGORITHM=COPY' : '';
+		foreach ($removed as $key)
+			if (!db_query('ALTER TABLE `'.str_replace('`', '``', $key['table']).'` ADD '.$key['definition'].$algorithm))
+				$failed[$key['table'].'.'.$key['name']] = 'foreign key not restored, server error '.db_error_no();
 	}
 	return array($converted, $failed);
 }

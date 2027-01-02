@@ -30,8 +30,8 @@ if (!session_transport_is_https() || !current_session_is_anonymous()
 }
 
 federation_first_link_pending_request_clear();
-$company = (int)$request['company_id'];
-if (!isset($db_connections[$company])) {
+$company = federation_oidc_authorization_start_company($request, $db_connections);
+if ($company === false) {
     federation_oidc_authorization_start_redirect_local($federation_oidc_script_name, 'failed');
     exit;
 }
@@ -40,6 +40,8 @@ set_global_connection($company);
 db_set_encoding($_SESSION['language']->encoding);
 
 $selected = federation_oidc_authorization_start_enabled_configuration();
+if (is_array($selected))
+    \Notrinos\Security\FederatedLoginSettings::refreshOldKeys($company);
 $callback_path = federation_oidc_authorization_start_callback_path($federation_oidc_script_name);
 if (!is_array($selected) || $callback_path === false) {
     federation_oidc_authorization_start_redirect_local($federation_oidc_script_name, 'failed');

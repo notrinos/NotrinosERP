@@ -10,7 +10,7 @@
 function hrm_migration_head_registry()
 {
     return array(
-        'active_database_version'=>'1.0.1089',
+        'active_database_version'=>'1.2.0',
         'active_legacy_payroll_contract'=>'1.0.780',
         'next_backlog_item'=>'HRM-FND-007',
         'next_slice_changed_files'=>array(),

@@ -108,10 +108,13 @@ function federation_issue_existing_link_session($company,$decision_id,$session_s
             ||(int)$row['verified_assurance_level']!==1||(string)$row['assurance_method']!=='oidc_rs256'
             ||(int)$row['assurance_level_cap']<1||$valid_until_epoch===false||$verified_at_epoch===false
             ||$now>=$valid_until_epoch||$verified_at_epoch>$now+$skew)break;
-        $absolute_epoch=min($valid_until_epoch,$now+SESSION_REGISTRY_ABSOLUTE_LIFETIME);
+        // The ID token proves who signed in; it does not limit the work session. The session gets the normal limits of
+        // every sign-in, and only the proof of identity (assurance) still ends with the token.
+        $absolute_epoch=$now+SESSION_REGISTRY_ABSOLUTE_LIFETIME;
+        $assurance_epoch=min($valid_until_epoch,$absolute_epoch);
         $idle_epoch=min($absolute_epoch,$now+session_registry_idle_lifetime(SESSION_REGISTRY_IDLE_LIFETIME));
         if($absolute_epoch<=$now||$idle_epoch<=$now||$verified_at_epoch>$absolute_epoch)break;
-        $absolute=gmdate('Y-m-d H:i:s',$absolute_epoch);$idle=gmdate('Y-m-d H:i:s',$idle_epoch);$observed=gmdate('Y-m-d H:i:s',$now);
+        $absolute=gmdate('Y-m-d H:i:s',$absolute_epoch);$assurance_expires=gmdate('Y-m-d H:i:s',$assurance_epoch);$idle=gmdate('Y-m-d H:i:s',$idle_epoch);$observed=gmdate('Y-m-d H:i:s',$now);
         $existing=federation_session_existing_binding_for_update($request['verifier_decision_id']);
         if($existing===false)break;
         if(is_array($existing)){
@@ -131,7 +134,7 @@ function federation_issue_existing_link_session($company,$decision_id,$session_s
         }
         $sql="INSERT INTO ".TB_PREF."user_sessions(session_key_hash,user_id,role_id,auth_method,assurance_level,assurance_method,assurance_issued_at,assurance_expires_at,created_at,last_seen_at,idle_expires_at,absolute_expires_at,user_agent_hash) VALUES ("
             .db_escape($request['session_key_hash']).",".(int)$row['user_id'].",".(int)$row['role_id'].",'federated_oidc',1,'oidc_rs256',"
-            .db_escape((string)$row['verified_at']).",".db_escape($absolute).",".db_escape($observed).",".db_escape($observed).",".db_escape($idle).",".db_escape($absolute).",".db_escape($request['user_agent_hash']).")";
+            .db_escape((string)$row['verified_at']).",".db_escape($assurance_expires).",".db_escape($observed).",".db_escape($observed).",".db_escape($idle).",".db_escape($absolute).",".db_escape($request['user_agent_hash']).")";
         if(!db_query($sql,'could not create PAY-SEC-004 federated durable session'))break;
         $session_id=(int)db_insert_id();if($session_id<=0)break;
         $binding="INSERT INTO ".TB_PREF."user_federation_session_bindings(session_id,verifier_decision_id,external_subject_link_id,bound_at) VALUES ("

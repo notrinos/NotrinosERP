@@ -79,27 +79,68 @@ function federation_first_link_collisions_for_update($row)
     return $rows;
 }
 
-/** Accept only the exact still-active row as an idempotent retry; every other collision fails closed. */
+/**
+ * Compare the request with every link that shares its user, provider account or sign-in.
+ *
+ * A removed link does not stand in the way of a new one, but the sign-in that made it cannot be used a second time.
+ *
+ * @param array $collisions Locked rows of federation_first_link_collisions_for_update().
+ * @param array $row        Locked request.
+ * @return array|null|false The active link that is exactly this request, null when a link can be made, false when not.
+ */
 function federation_first_link_existing_exact($collisions, $row)
 {
     if (!is_array($collisions))
         return false;
-    if (count($collisions)===0)
-        return null;
-    if (count($collisions)!==1)
-        return false;
-    $existing=$collisions[0];
-    if ((int)$existing['provider_id']!==(int)$row['provider_id']
-        || (int)$existing['user_id']!==(int)$row['user_id']
-        || (string)$existing['external_subject_hash']!==(string)$row['external_subject_hash']
-        || (int)$existing['verifier_transaction_id']!==(int)$row['verifier_transaction_id']
-        || (string)$existing['link_status']!=='active' || $existing['deprovisioned_at']!==null)
-        return false;
-    return $existing;
+    $exact=null;
+    foreach ($collisions as $existing) {
+        $same_sign_in=(int)$existing['verifier_transaction_id']===(int)$row['verifier_transaction_id'];
+        if ((string)$existing['link_status']!=='active' || $existing['deprovisioned_at']!==null) {
+            if ($same_sign_in || (string)$existing['link_status']!=='deprovisioned' || $existing['deprovisioned_at']===null)
+                return false;
+            continue;
+        }
+        if (!$same_sign_in || (int)$existing['provider_id']!==(int)$row['provider_id']
+            || (int)$existing['user_id']!==(int)$row['user_id']
+            || (string)$existing['external_subject_hash']!==(string)$row['external_subject_hash'])
+            return false;
+        $exact=$existing;
+    }
+    return $exact;
+}
+
+/**
+ * Write the link. The table allows one row per user and one per provider account, so a removed row of the same user is
+ * used again, and a removed row of another user gives the account up. The audit trail keeps the earlier links.
+ *
+ * @param array $collisions Locked rows; the removed ones may be changed.
+ * @param array $row        Locked request.
+ * @return int Link number, 0 when nothing was written.
+ */
+function federation_first_link_write($collisions, $row)
+{
+    $own_link_id=0;
+    foreach ($collisions as $removed) {
+        $link_id=(int)$removed['external_subject_link_id'];
+        if ((int)$removed['user_id']===(int)$row['user_id'])
+            $own_link_id=$link_id;
+        elseif (!db_query("UPDATE ".TB_PREF."user_federation_external_subject_links SET external_subject_hash=".db_escape(hash('sha256',"removed-link\0".$link_id))
+            ." WHERE external_subject_link_id=".$link_id." AND link_status='deprovisioned'",'could not release the provider account of a removed link')
+            || (int)db_num_affected_rows()!==1)
+            return 0;
+    }
+    if ($own_link_id===0)
+        return db_query("INSERT INTO ".TB_PREF."user_federation_external_subject_links(provider_id,user_id,external_subject_hash,verifier_transaction_id,link_status,linked_at,deprovisioned_at,deprovisioned_by,deprovision_reason) VALUES ("
+            .(int)$row['provider_id'].",".(int)$row['user_id'].",".db_escape((string)$row['external_subject_hash']).",".(int)$row['verifier_transaction_id'].",'active',UTC_TIMESTAMP(),NULL,NULL,NULL)",
+            'could not create PAY-SEC-004 explicit first link') ? db_insert_id_or_zero() : 0;
+    return db_query("UPDATE ".TB_PREF."user_federation_external_subject_links SET external_subject_hash=".db_escape((string)$row['external_subject_hash'])
+        .",verifier_transaction_id=".(int)$row['verifier_transaction_id'].",link_status='active',linked_at=UTC_TIMESTAMP(),deprovisioned_at=NULL,deprovisioned_by=NULL,deprovision_reason=NULL"
+        ." WHERE external_subject_link_id=".$own_link_id." AND link_status='deprovisioned'",'could not link a user again')
+        && (int)db_num_affected_rows()===1 ? $own_link_id : 0;
 }
 
 /** Append restricted-value-free evidence before commit. */
-function federation_first_link_audit($company, $row, $external_subject_link_id, $actor_id)
+function federation_first_link_audit($company, $row, $external_subject_link_id, $actor_id, $replaces_removed_link)
 {
     return append_domain_audit_event(array('company_id'=>(int)$company,'legal_entity_id'=>0,
         'entity_type'=>'security_federation_subject_link','entity_key'=>array('external_subject_link_id'=>(int)$external_subject_link_id),
@@ -108,7 +149,7 @@ function federation_first_link_audit($company, $row, $external_subject_link_id, 
         'restricted_diff'=>array('provider_id'=>(int)$row['provider_id'],'verifier_config_id'=>(int)$row['verifier_config_id'],
             'verifier_decision_id'=>(int)$row['verifier_decision_id'],'verifier_transaction_id'=>(int)$row['verifier_transaction_id'],
             'user_id'=>(int)$row['user_id'],'role_id'=>(int)$row['role_id'],'actor_id'=>(int)$actor_id,
-            'email_claim_used'=>false,'display_name_claim_used'=>false,'login_id_claim_used'=>false,'raw_external_subject_stored'=>false,
+            'replaces_removed_link'=>(bool)$replaces_removed_link,'email_claim_used'=>false,'display_name_claim_used'=>false,'login_id_claim_used'=>false,'raw_external_subject_stored'=>false,
             'raw_token_or_assertion_stored'=>false,'session_issued'=>false,'browser_session_activated'=>false,'assurance_elevated'=>false,
             'role_granted'=>false,'provider_or_configuration_mutated'=>false,'payment_authority_changed'=>false,
             'payroll_authority_changed'=>false,'accounting_authority_changed'=>false)))!==false;
@@ -118,8 +159,8 @@ function federation_first_link_audit($company, $row, $external_subject_link_id, 
  * Create exactly one first link from an accepted decision to one explicit local user.
  *
  * Link creation is committed before any separate existing-link session issuance call.
- * Exact retry returns the same link without a second row/audit event. Deprovisioned
- * or conflicting rows never auto-relink.
+ * Exact retry returns the same link without a second row/audit event. An active link of
+ * the user or the account stays. A removed link is replaced only by this explicit request.
  */
 function federation_create_first_external_subject_link($company, $verifier_decision_id, $user_id, $now_epoch=null)
 {
@@ -148,7 +189,7 @@ function federation_create_first_external_subject_link($company, $verifier_decis
         $now=(int)$request['now_epoch'];$valid_until=strtotime((string)$row['valid_until'].' UTC');$verified_at=strtotime((string)$row['verified_at'].' UTC');
         if ((string)$row['provider_status']!=='enabled' || (string)$row['config_status']!=='enabled'
             || $row['consumed_at']===null || (int)$row['user_inactive']!==0 || (int)$row['role_inactive']!==0
-            || (string)$row['verifier_profile']!=='oidc_rs256' || (int)$row['verified_assurance_level']!==1 || (string)$row['assurance_method']!=='oidc_rs256'
+            || (string)$row['verifier_profile']!=='oidc_code_pkce_v1' || (int)$row['verified_assurance_level']!==1 || (string)$row['assurance_method']!=='oidc_rs256'
             || (int)$row['assurance_level_cap']<1 || $valid_until===false || $verified_at===false
             || $now >= $valid_until || $verified_at > $now+(int)$row['max_clock_skew_seconds'])
             break;
@@ -164,12 +205,8 @@ function federation_create_first_external_subject_link($company, $verifier_decis
                 'provider_id'=>(int)$row['provider_id'],'user_id'=>(int)$row['user_id'],'verifier_decision_id'=>(int)$row['verifier_decision_id'],
                 'idempotent_retry'=>true,'session_issued'=>false,'browser_session_activated'=>false);break;
         }
-        $sql="INSERT INTO ".TB_PREF."user_federation_external_subject_links(provider_id,user_id,external_subject_hash,verifier_transaction_id,link_status,linked_at,deprovisioned_at,deprovisioned_by,deprovision_reason) VALUES ("
-            .(int)$row['provider_id'].",".(int)$row['user_id'].",".db_escape((string)$row['external_subject_hash']).",".(int)$row['verifier_transaction_id'].",'active',UTC_TIMESTAMP(),NULL,NULL,NULL)";
-        if (!db_query($sql,'could not create PAY-SEC-004 explicit first link'))
-            break;
-        $link_id=db_insert_id_or_zero();
-        if ($link_id<=0 || !federation_first_link_audit($request['company'],$row,$link_id,current_user_id_or_zero()))
+        $link_id=federation_first_link_write($collisions,$row);
+        if ($link_id<=0 || !federation_first_link_audit($request['company'],$row,$link_id,current_user_id_or_zero(),count($collisions)>0))
             break;
         commit_transaction();
         $committed=true;$result_value=array('external_subject_link_id'=>$link_id,'provider_id'=>(int)$row['provider_id'],

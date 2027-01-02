@@ -18,6 +18,7 @@ class SetupApp extends application {
 		$this->add_lapp_function(0, _('All Se&ttings'), 'admin/settings_overview.php?', 'SA_OPEN', MENU_SETTINGS);
 		$this->add_lapp_function(0, _('&User Accounts Setup'), 'admin/users.php?', 'SA_USERS', MENU_SETTINGS);
 		$this->add_lapp_function(0, _('Authenticated &Sessions'), 'admin/user_sessions.php?', 'SA_USERS', MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
+		$this->add_lapp_function(0, _('&Federated Login Settings'), 'admin/federated_login_settings.php?', 'SA_USERS', MENU_SETTINGS, MENU_PROFILE_ADVANCED);
 		$this->add_lapp_function(0, _('Federated Identity &Links'), 'admin/federation_first_link.php?', 'SA_USERS', MENU_MAINTENANCE, MENU_PROFILE_ADVANCED);
 		$this->add_lapp_function(0, _('&Access Setup'), 'admin/security_roles.php?', 'SA_SECROLES', MENU_SETTINGS);
 		$this->add_lapp_function(0, _('&Display Setup'), 'admin/display_prefs.php?', 'SA_SETUPDISPLAY', MENU_SETTINGS);

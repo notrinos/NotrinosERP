@@ -174,24 +174,36 @@ foreach($_SESSION['timeout']['post'] as $p => $val) {
 }
 end_form(1);
 
-// PAY-SEC-004: explicit existing-link federation start. Provider/configuration are server-selected.
-if (!$login_timeout && isset($db_connections) && is_array($db_connections) && count($db_connections) > 0) {
-    include_once($path_to_root.'/includes/identity/federation_oidc_existing_link_authorization_start_route.inc');
-    $federation_csrf = federation_oidc_authorization_start_issue_csrf();
-    if (is_string($federation_csrf)) {
-        echo "<form method='post' action='".$path_to_root."/access/oidc_login.php' autocomplete='off'>\n";
-        echo "<div class='login-field'><div class='input_container'>".default_theme_icon('building', '', _('Company'));
-        echo "<select name='company_login_name' required>\n";
-        foreach ($db_connections as $i => $connection) {
-            if (!is_int($i) && !ctype_digit((string)$i)) continue;
-            $name = isset($connection['name']) ? (string)$connection['name'] : (string)$i;
-            echo "<option value='".(int)$i."'>".htmlspecialchars($name)."</option>";
-        }
-        echo "</select></div></div>\n";
-        echo "<input type='hidden' name='federation_csrf' value='".htmlspecialchars($federation_csrf)."'>\n";
-        echo "<div class='login-submit'><input type='submit' value='"._('Federated login')." &#8250;'></div>\n";
-        echo "</form>\n";
-    }
+// Sign-in with an identity provider, only where a company has turned it on and the site is open over HTTPS.
+$federation_offers = !$login_timeout && session_transport_is_https() && isset($db_connections) && is_array($db_connections)
+	? \Notrinos\Security\FederatedLoginSettings::offers(array_keys($db_connections)) : array();
+if ($federation_offers) {
+	include_once($path_to_root.'/includes/identity/federation_oidc_existing_link_authorization_start_route.inc');
+	$federation_csrf = federation_oidc_authorization_start_issue_csrf();
+	if (is_string($federation_csrf)) {
+		echo "<form method='post' action='".$path_to_root."/access/oidc_login.php' autocomplete='off'>\n";
+		if (count($db_connections) > 1 && (count($federation_offers) > 1 || @$SysPrefs->text_company_selection)) {
+			echo "<div class='login-field'><div class='input_container'>".default_theme_icon('building', '', _('Company'));
+			if (@$SysPrefs->text_company_selection)
+				echo "<input required type='text' name='company_login_nickname' placeholder='"._('Company')."'>";
+			else {
+				echo "<select name='company_login_name' required>\n";
+				foreach (array_keys($federation_offers) as $i)
+					echo "<option value='".$i."'".($i == $coy ? ' selected' : '').'>'.htmlspecialchars($db_connections[$i]['name'], ENT_QUOTES, 'UTF-8', false)."</option>\n";
+				echo '</select>';
+			}
+			echo "</div></div>\n";
+		} else {
+			echo "<input type='hidden' name='company_login_name' value='".key($federation_offers)."'>\n";
+			if (count($db_connections) > 1)
+				echo "<div class='login-message'>".htmlspecialchars($db_connections[key($federation_offers)]['name'], ENT_QUOTES, 'UTF-8', false)."</div>\n";
+		}
+		echo "<input type='hidden' name='federation_csrf' value='".htmlspecialchars($federation_csrf)."'>\n";
+		$federation_label = array_unique(array_values($federation_offers)) === array(\Notrinos\Security\FederatedLoginSettings::GOOGLE)
+			? _('Sign in with Google') : _('Federated login');
+		echo "<div class='login-submit'><input type='submit' value='".$federation_label." &#8250;'></div>\n";
+		echo "</form>\n";
+	}
 }
 
 // PAY-SEC-004: public recovery-redemption route. Legacy email reset remains retired.

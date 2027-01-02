@@ -4,17 +4,16 @@
  *
  * This file does not verify assertions, fetch trust material, create protocol
  * transactions, authenticate users, issue sessions, or elevate assurance. It
- * only reports whether a separately installed, reviewed verifier dependency is
- * present at an accepted version/runtime boundary. Absence or ambiguity fails
- * closed.
+ * only reports whether the reviewed verifier library in vendor/ is present at an
+ * accepted version/runtime boundary. Absence or ambiguity fails closed.
  */
 
 if (!defined('FEDERATION_VERIFIER_OIDC_PACKAGE'))
-    define('FEDERATION_VERIFIER_OIDC_PACKAGE', 'jumbojett/openid-connect-php');
+    define('FEDERATION_VERIFIER_OIDC_PACKAGE', 'phpseclib/phpseclib');
 if (!defined('FEDERATION_VERIFIER_OIDC_MIN_VERSION'))
-    define('FEDERATION_VERIFIER_OIDC_MIN_VERSION', '1.0.2');
+    define('FEDERATION_VERIFIER_OIDC_MIN_VERSION', '3.0.60');
 if (!defined('FEDERATION_VERIFIER_OIDC_MAX_VERSION'))
-    define('FEDERATION_VERIFIER_OIDC_MAX_VERSION', '2.0.0');
+    define('FEDERATION_VERIFIER_OIDC_MAX_VERSION', '4.0.0');
 if (!defined('FEDERATION_VERIFIER_OIDC_MIN_PHP'))
     define('FEDERATION_VERIFIER_OIDC_MIN_PHP', '7.2.0');
 if (!defined('FEDERATION_VERIFIER_SAML_PACKAGE'))
@@ -36,7 +35,7 @@ function federation_verifier_runtime_profile_policy($profile)
             'min_version' => FEDERATION_VERIFIER_OIDC_MIN_VERSION,
             'max_version_exclusive' => FEDERATION_VERIFIER_OIDC_MAX_VERSION,
             'min_php' => FEDERATION_VERIFIER_OIDC_MIN_PHP,
-            'required_class' => 'Jumbojett\\OpenIDConnectClient',
+            'required_class' => 'phpseclib3\\Crypt\\RSA',
             'private_material_kind' => 'oidc_jwks'
         );
     }

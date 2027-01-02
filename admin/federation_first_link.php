@@ -31,8 +31,18 @@ if (isset($_POST['CreateFederationLink']) && check_csrf_token()) {
             $decision_value = '';
             $user_value = '';
         } else {
-            display_error(_('The federated identity link could not be created. Recheck the request ID, active user/role, provider/configuration state, decision expiry, and collision/deprovision status. No automatic relink was attempted.'));
+            display_error(_('The federated identity link could not be created. The request may have expired or been used before, this user or this provider account may already be linked, or the user or role is inactive. Ask the user to start Federated login again for a new request ID.'));
         }
+    }
+}
+
+$links = new \Notrinos\Security\FederatedLoginLinks(user_company());
+$remove_link_id = find_submit('RemoveFederationLink');
+if ($remove_link_id > 0 && check_csrf_token()) {
+    try {
+        display_notification(sprintf(_('The link has been removed. Sessions ended: %d. The user can still sign in with a password.'), $links->remove($remove_link_id)));
+    } catch (RuntimeException $problem) {
+        display_error(htmlspecialchars($problem->getMessage(), ENT_QUOTES));
     }
 }
 
@@ -58,6 +68,31 @@ label_row(_('Linking policy:'), _('Use only the numeric request shown to the fed
 end_table(1);
 if (is_array($options) && count($options) > 0)
     submit_center('CreateFederationLink', _('Create explicit federation link'), true, '', 'default');
+
+display_heading(_('Linked users'));
+start_table(TABLESTYLE);
+table_header(array(_('User login'), _('Full Name'), _('Provider'), _('Linked'), _('Last sign-in'), _('Status'), ''));
+$row_color = 0;
+$linked_users = $links->all();
+foreach ($linked_users as $link) {
+    alt_table_row_color($row_color);
+    label_cell(htmlspecialchars($link['login_id'], ENT_QUOTES, 'UTF-8', false));
+    label_cell(htmlspecialchars($link['real_name'], ENT_QUOTES, 'UTF-8', false));
+    label_cell(htmlspecialchars($link['provider'], ENT_QUOTES));
+    label_cell($link['linked_at'].' UTC');
+    label_cell($link['last_sign_in'] === null ? _('Never') : $link['last_sign_in'].' UTC');
+    label_cell($link['active'] ? _('Active') : sprintf(_('Removed %s UTC'), $link['removed_at']));
+    if ($link['active']) {
+        $remove_button = 'RemoveFederationLink'.$link['id'];
+        submit_cells($remove_button, _('Remove'), '', _('Remove this link and end its sessions'), false);
+        submit_js_confirm($remove_button, _('Remove this link? Sessions opened with it end at once.'));
+    } else
+        label_cell('');
+    end_row();
+}
+if (!$linked_users)
+    label_row('', _('No user is linked yet.'), "colspan='7'");
+end_table(1);
 end_form();
 
 end_page();

@@ -148,44 +148,59 @@ function federation_oidc_callback_route_decode_component($value)
     return rawurldecode($value);
 }
 
-/** Parse the exact callback query without using mutated/sanitized $_GET values. */
+/**
+ * Parse the callback query without using mutated/sanitized $_GET values.
+ *
+ * Providers add their own parameters (Google sends scope, authuser, prompt and iss). RFC 6749 section 4.1.2 requires
+ * a client to ignore the ones it does not know, so they are checked for form and dropped. Only state, code, error and
+ * iss are returned; the caller must check iss with federation_oidc_callback_route_issuer_matches().
+ *
+ * @param string $method    HTTP request method.
+ * @param string $raw_query Undecoded query string.
+ * @return array|false kind (code or error), state, code or error, and iss (null when absent); false when refused.
+ */
 function federation_oidc_callback_route_parse_request($method, $raw_query)
 {
     if ($method !== 'GET' || !is_string($raw_query) || $raw_query === ''
         || strlen($raw_query) > FEDERATION_OIDC_CALLBACK_ROUTE_MAX_QUERY_BYTES)
         return false;
     $values = array();
+    $seen = array();
     foreach (explode('&', $raw_query) as $pair) {
         if ($pair === '') return false;
         $parts = explode('=', $pair, 2);
         if (count($parts) !== 2) return false;
         $key = federation_oidc_callback_route_decode_component($parts[0]);
         $value = federation_oidc_callback_route_decode_component($parts[1]);
-        if ($key === false || $value === false || !in_array($key, array('state','code','error','error_description'), true)
-            || isset($values[$key]))
+        if ($key === false || $value === false || isset($seen[$key]))
             return false;
-        $values[$key] = $value;
+        $seen[$key] = true;
+        if (in_array($key, array('state','code','error','error_description','iss'), true))
+            $values[$key] = $value;
     }
     if (!isset($values['state']) || !federation_oidc_callback_route_valid_state($values['state']))
+        return false;
+    $issuer = isset($values['iss']) ? $values['iss'] : null;
+    if ($issuer !== null && (strlen($issuer) < 1 || strlen($issuer) > 2048 || preg_match('/[\x00-\x20\x7f]/', $issuer)))
         return false;
     $has_code = isset($values['code']);
     $has_error = isset($values['error']);
     if ($has_code === $has_error)
         return false;
     if ($has_code) {
-        if (count($values) !== 2 || !is_string($values['code']) || strlen($values['code']) < 1
+        if (!is_string($values['code']) || strlen($values['code']) < 1
             || strlen($values['code']) > FEDERATION_OIDC_CALLBACK_ROUTE_MAX_CODE_BYTES
             || preg_match('/[\x00-\x1f\x7f]/', $values['code']))
             return false;
-        return array('kind'=>'code','state'=>$values['state'],'code'=>$values['code']);
+        return array('kind'=>'code','state'=>$values['state'],'code'=>$values['code'],'iss'=>$issuer);
     }
-    if (count($values) > 3 || !is_string($values['error']) || strlen($values['error']) < 1 || strlen($values['error']) > 64
+    if (!is_string($values['error']) || strlen($values['error']) < 1 || strlen($values['error']) > 64
         || preg_match('/^[A-Za-z0-9_.-]+$/D', $values['error']) !== 1)
         return false;
     if (isset($values['error_description']) && (strlen($values['error_description']) > 256
         || preg_match('/[\x00-\x1f\x7f]/', $values['error_description'])))
         return false;
-    return array('kind'=>'error','state'=>$values['state'],'error'=>$values['error']);
+    return array('kind'=>'error','state'=>$values['state'],'error'=>$values['error'],'iss'=>$issuer);
 }
 
 function federation_oidc_callback_route_consume_attempt($now)
@@ -221,6 +236,26 @@ function federation_oidc_callback_route_transaction_matches_binding($state, $bin
     return (int)$row['verifier_config_id'] === (int)$binding['verifier_config_id']
         && $row['consumed_at'] === null
         && strtotime((string)$row['expires_at'].' UTC') > time();
+}
+
+/**
+ * Check the issuer of a callback against the provider that the sign-in was started with (RFC 9207).
+ *
+ * @param string|null $issuer  iss parameter of the callback, null when the provider sent none.
+ * @param array       $binding Pending browser binding with verifier_config_id.
+ * @return bool true when the provider sent no issuer or exactly the configured one.
+ */
+function federation_oidc_callback_route_issuer_matches($issuer, $binding)
+{
+    if ($issuer === null)
+        return true;
+    if (!is_string($issuer) || !is_array($binding) || !isset($binding['verifier_config_id']) || !defined('TB_PREF'))
+        return false;
+    $sql = "SELECT p.issuer_hash FROM ".TB_PREF."user_federation_provider_verifier_configs c INNER JOIN "
+        .TB_PREF."user_federation_providers p ON p.provider_id=c.provider_id WHERE c.verifier_config_id=".(int)$binding['verifier_config_id'];
+    $result = db_query($sql, 'could not read the identity provider of a federated sign-in callback');
+    $row = $result ? db_fetch_assoc($result) : false;
+    return is_array($row) && hash_equals((string)$row['issuer_hash'], hash('sha256', $issuer));
 }
 
 function federation_oidc_callback_route_security_headers()

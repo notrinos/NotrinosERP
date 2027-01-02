@@ -15,8 +15,7 @@ if (!defined('FEDERATION_OIDC_TOKEN_VERIFIER_MAX_JSON_BYTES'))
     define('FEDERATION_OIDC_TOKEN_VERIFIER_MAX_JSON_BYTES', 65536);
 if (!defined('FEDERATION_OIDC_TOKEN_VERIFIER_MAX_CLOCK_SKEW'))
     define('FEDERATION_OIDC_TOKEN_VERIFIER_MAX_CLOCK_SKEW', 60);
-if (!defined('FEDERATION_OIDC_TOKEN_VERIFIER_PINNED_JWKS_URI'))
-    define('FEDERATION_OIDC_TOKEN_VERIFIER_PINNED_JWKS_URI', 'urn:notrinoserp:pinned-private-jwks');
+require_once(__DIR__.'/federation_verifier_runtime.inc');
 
 function federation_oidc_token_verifier_base64url_decode($value)
 {
@@ -102,42 +101,45 @@ function federation_oidc_token_verifier_audience_matches($audience, $azp, $clien
 }
 
 /**
- * Verify an RS256 signature with the selected library while hard-blocking all
- * network/discovery fetches. The library may only read the supplied pinned JWKS.
+ * Verify the RS256 signature of a token with the key of the pinned private JWKS that its header names.
+ *
+ * phpseclib does the cryptography. It never touches the network, and the algorithm is fixed here instead of being
+ * read from the token, so a token cannot choose another one.
+ *
+ * @param string $jwt        Complete token.
+ * @param string $jwks_bytes Pinned key set, checked by federation_oidc_token_private_jwks().
+ * @param array  $header     Decoded token header with alg and kid.
+ * @return bool true only for a valid signature.
  */
-function federation_oidc_token_verifier_library_signature($jwt, $jwks_bytes, $issuer, $client_id)
+function federation_oidc_token_verifier_library_signature($jwt, $jwks_bytes, $header)
 {
-    if (!class_exists('Jumbojett\\OpenIDConnectClient') || !class_exists('Jumbojett\\OpenIDConnectClientException'))
+    if (!federation_verifier_runtime_available('oidc_code_pkce_v1') || !is_string($jwt) || !is_array($header)
+        || !isset($header['alg'], $header['kid']) || $header['alg'] !== 'RS256' || !is_string($header['kid']))
         return false;
-    if (!is_string($jwks_bytes) || federation_oidc_token_private_jwks($jwks_bytes) === false)
+    $jwks = federation_oidc_token_private_jwks($jwks_bytes);
+    $parts = explode('.', $jwt);
+    $signature = count($parts) === 3 ? federation_oidc_token_verifier_base64url_decode($parts[2]) : false;
+    if ($jwks === false || $signature === false)
         return false;
-    try {
-        $client = new class($issuer, $client_id, $jwks_bytes) extends \Jumbojett\OpenIDConnectClient {
-            private $pinnedJwks;
-            public function __construct($issuer, $client_id, $pinned_jwks)
-            {
-                parent::__construct($issuer, $client_id, '', $issuer);
-                $this->pinnedJwks = $pinned_jwks;
-                $this->providerConfigParam(array('jwks_uri'=>FEDERATION_OIDC_TOKEN_VERIFIER_PINNED_JWKS_URI));
-            }
-            protected function fetchURL(string $url, ?string $post_body = null, array $headers = [])
-            {
-                if ($url === FEDERATION_OIDC_TOKEN_VERIFIER_PINNED_JWKS_URI && $post_body === null && count($headers) === 0)
-                    return $this->pinnedJwks;
-                throw new \Jumbojett\OpenIDConnectClientException('Network/discovery fetch denied by pinned OIDC verifier adaptor.');
-            }
-            public function verifyPinnedSignature($jwt)
-            {
-                $this->verifySignatures($jwt);
-                return true;
-            }
-        };
-        return $client->verifyPinnedSignature($jwt) === true;
-    } catch (Exception $e) {
-        return false;
-    } catch (Error $e) {
-        return false;
+    foreach ($jwks['keys'] as $jwk) {
+        if ($jwk['kid'] !== $header['kid'])
+            continue;
+        $modulus = federation_oidc_token_verifier_base64url_decode($jwk['n']);
+        $exponent = federation_oidc_token_verifier_base64url_decode($jwk['e']);
+        if ($modulus === false || $exponent === false)
+            return false;
+        try {
+            $key = \phpseclib3\Crypt\RSA::loadPublicKey(array(
+                'n' => new \phpseclib3\Math\BigInteger($modulus, 256),
+                'e' => new \phpseclib3\Math\BigInteger($exponent, 256)
+            ));
+            return $key->withHash('sha256')->withPadding(\phpseclib3\Crypt\RSA::SIGNATURE_PKCS1)
+                ->verify($parts[0].'.'.$parts[1], $signature) === true;
+        } catch (Throwable $e) {
+            return false;
+        }
     }
+    return false;
 }
 
 /**
@@ -200,7 +202,7 @@ function federation_oidc_token_verifier_verify($jwt, $expectations, $materials, 
         }
     } else {
         $signature_ok = federation_oidc_token_verifier_library_signature(
-            $parsed['jwt'], $materials['oidc_jwks'], $expectations['issuer'], $expectations['client_id']);
+            $parsed['jwt'], $materials['oidc_jwks'], $parsed['header']);
     }
     if (!$signature_ok)
         return false;

@@ -7,6 +7,8 @@ $baseDir = dirname($vendorDir);
 
 return array(
     'setasign\\Fpdi\\' => array($vendorDir . '/setasign/fpdi/src'),
+    'phpseclib3\\' => array($vendorDir . '/phpseclib/phpseclib/phpseclib'),
+    'ParagonIE\\ConstantTime\\' => array($vendorDir . '/paragonie/constant_time_encoding/src'),
     'Notrinos\\Tracking\\' => array($baseDir . '/tracking/src'),
     'Notrinos\\Hrm\\' => array($baseDir . '/hrm/src'),
     'Notrinos\\Crm\\' => array($baseDir . '/crm/src'),

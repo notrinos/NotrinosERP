@@ -576,6 +576,8 @@ final class ModuleGuides
                 [_('Break-glass security recovery'), 'admin/break_glass_security_recovery.php', 'SA_CHGPASSWD',
                     _('For a designated local account only. If the page says recovery is inactive, contact your security team. This does not add permissions.')],
                 ...(self::menuProfileShows('advanced') ? [
+                    [_('Federated Login Settings'), 'admin/federated_login_settings.php', 'SA_USERS',
+                        _('Copy the callback address to the provider first. Then save the client ID and the client secret, choose Test Connection and turn the login on. Turning it off ends the sessions that were opened with it.')],
                     [_('Federated Identity Links'), 'admin/federation_first_link.php', 'SA_USERS',
                         _('Verify the request and the intended local user independently. Never match by name or email alone. After linking, ask the user to start Federated login again.')],
                     [_('Authenticated Sessions'), 'admin/user_sessions.php', 'SA_USERS',

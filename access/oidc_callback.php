@@ -39,7 +39,8 @@ $_SESSION['wa_current_user']->set_company($company);
 set_global_connection($company);
 db_set_encoding($_SESSION['language']->encoding);
 
-if (!federation_oidc_callback_route_transaction_matches_binding($request['state'], $binding)) {
+if (!federation_oidc_callback_route_transaction_matches_binding($request['state'], $binding)
+    || !federation_oidc_callback_route_issuer_matches($request['iss'], $binding)) {
     federation_oidc_callback_route_clear_pending($request['state']);
     federation_oidc_callback_route_redirect($federation_oidc_script_name, 'restart');
     exit;

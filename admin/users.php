@@ -134,6 +134,10 @@ if ($Mode == 'Delete' && check_csrf_token()) {
 		$cancel_delete = 1;
 		display_error(_('Cannot delete this user because entries are associated with this user.'));
 	}
+	elseif (key_in_foreign_table($selected_id, 'user_federation_external_subject_links', 'user_id')) {
+		$cancel_delete = 1;
+		display_error(_('Cannot delete this user because the user has or had a Federated login link. Make the user inactive instead.'));
+	}
 	if ($cancel_delete == 0) {
 		if (delete_user($selected_id))
 			display_notification_centered(_('User has been deleted.'));

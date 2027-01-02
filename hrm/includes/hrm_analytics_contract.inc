@@ -11,7 +11,7 @@ if (!defined('HRM_ANL_001_CONTRACT_VERSION')) define('HRM_ANL_001_CONTRACT_VERSI
 /** @return bool */
 function hrm_anl_001_version_at_least($database_version, $minimum)
 {
-    return is_string($database_version) && preg_match('/^1\.0\.\d+$/D', $database_version) === 1
+    return is_string($database_version) && preg_match('/^\d+\.\d+\.\d+$/D', $database_version) === 1
         && version_compare($database_version, $minimum, '>=');
 }
 

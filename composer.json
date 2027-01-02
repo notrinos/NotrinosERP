@@ -24,9 +24,10 @@
         "docs": "https://support.notrinos.com/ERP1.0/"
     },
     "require" : {
-        "php" : ">=8.1.0",
+        "php": ">=8.2.35 <8.3 || >=8.3.36 <8.4 || >=8.4.27 <8.5 || >=8.5.12",
         "ext-curl": "*",
         "ext-zip": "*",
+        "phpseclib/phpseclib": "^3.0.60",
         "setasign/fpdi": "^2.6",
         "tecnickcom/tcpdf": "^6.11"
     },
@@ -40,8 +41,9 @@
     },
     "config": {
         "platform": {
-            "php": "8.1.0"
+            "php": "8.2.35"
         },
+        "platform-check": true,
         "sort-packages": true
     },
     "minimum-stability": "stable",

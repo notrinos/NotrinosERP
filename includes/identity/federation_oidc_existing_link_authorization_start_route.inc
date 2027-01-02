@@ -101,16 +101,39 @@ function federation_oidc_authorization_start_parse_request($method, $content_typ
         $key = federation_oidc_authorization_start_decode_component($parts[0]);
         $value = federation_oidc_authorization_start_decode_component($parts[1]);
         if ($key === false || $value === false
-            || !in_array($key, array('company_login_name','federation_csrf'), true)
+            || !in_array($key, array('company_login_name','company_login_nickname','federation_csrf'), true)
             || isset($values[$key]))
             return false;
         $values[$key] = $value;
     }
-    if (count($values) !== 2 || !isset($values['company_login_name'], $values['federation_csrf'])
-        || preg_match('/^[0-9]{1,4}$/D', (string)$values['company_login_name']) !== 1
+    if (count($values) !== 2 || !isset($values['federation_csrf'])
         || preg_match('/^[A-Za-z0-9_-]{43}$/D', (string)$values['federation_csrf']) !== 1)
         return false;
+    if (isset($values['company_login_nickname']))
+        return strlen($values['company_login_nickname']) < 1 || strlen($values['company_login_nickname']) > 255
+            || preg_match('/[\x00-\x1f\x7f]/', $values['company_login_nickname'])
+            ? false : array('company_name'=>$values['company_login_nickname'], 'csrf'=>(string)$values['federation_csrf']);
+    if (preg_match('/^[0-9]{1,4}$/D', (string)$values['company_login_name']) !== 1)
+        return false;
     return array('company_id'=>(int)$values['company_login_name'], 'csrf'=>(string)$values['federation_csrf']);
+}
+
+/**
+ * Return the company of a start request. Sites that hide the company list let the user type the company name.
+ *
+ * @param array $request        Parsed request with company_id or company_name.
+ * @param array $db_connections Companies of config_db.php.
+ * @return int|false Company number, or false when there is no such company.
+ */
+function federation_oidc_authorization_start_company($request, $db_connections)
+{
+    if (isset($request['company_id']))
+        return isset($db_connections[$request['company_id']]) ? (int)$request['company_id'] : false;
+    foreach ($db_connections as $company => $connection)
+        if (isset($connection['name'], $request['company_name'])
+            && in_array((string)$connection['name'], array($request['company_name'], htmlspecialchars($request['company_name'], ENT_QUOTES)), true))
+            return (int)$company;
+    return false;
 }
 
 function federation_oidc_authorization_start_consume_attempt($now = null)

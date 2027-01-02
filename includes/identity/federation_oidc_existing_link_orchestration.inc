@@ -225,6 +225,11 @@ function federation_oidc_orchestrate_existing_link_callback($company, $state, $a
         federation_oidc_terminalize_callback_claim($company, $claim_token, 'verifier_rejected');
         return federation_oidc_existing_link_orchestration_result('denied', 'nonce_rejected');
     }
+    // A provider may sign with a new key at any time. Fetch its keys once more when the token names one that is not saved.
+    $parsed = federation_oidc_token_verifier_parse((string)$exchange['id_token']);
+    if (is_array($parsed) && isset($parsed['header']['kid']))
+        $materials = (new \Notrinos\Security\FederatedLoginSettings($company))->materialsForKey(
+            (string)$parsed['header']['kid'], (string)$context['trust_material_ref_hash'], $materials);
     $candidate = federation_oidc_token_verifier_verify((string)$exchange['id_token'], array(
         'company_id'=>$company,
         'provider_id'=>(int)$context['provider_id'],
@@ -247,7 +252,8 @@ function federation_oidc_orchestrate_existing_link_callback($company, $state, $a
     $eligibility = federation_oidc_existing_link_eligibility((int)$decision['verifier_decision_id'], $now);
     if (!is_array($eligibility) || empty($eligibility['eligible'])) {
         $reason = is_array($eligibility) && isset($eligibility['reason']) ? (string)$eligibility['reason'] : 'existing_link_ineligible';
-        if ($reason === 'existing_link_required')
+        // A removed link counts as no link: the user gets a new request that an administrator can accept or ignore.
+        if (in_array($reason, array('existing_link_required', 'link_inactive'), true))
             return federation_oidc_existing_link_orchestration_result('link_required', 'existing_link_required', array('verifier_decision_id'=>(int)$decision['verifier_decision_id']));
         return federation_oidc_existing_link_orchestration_result('denied', $reason);
     }
